@@ -525,7 +525,10 @@ export default function JobsResultsPage() {
                   result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
                   style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
                   stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
-              {!desktop && nav.selectedId !== null ? null : rankedPlace !== undefined && rankedTotal !== undefined
+              {/* The rows wait only while the sheet is actually up. Keyed on `selected`, not on `selectedId`: a link
+                  to a role that is not in these results has no job to open, and the panel that says so tells the
+                  person to choose another role - so the roles have to be there. */}
+              {!desktop && selected !== undefined ? null : rankedPlace !== undefined && rankedTotal !== undefined
                 ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
               {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
