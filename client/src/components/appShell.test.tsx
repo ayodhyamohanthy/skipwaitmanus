@@ -432,7 +432,11 @@ describe("D-222: the person's allowance follows the person", () => {
       const pills = screen.queryAllByTestId("goal-credits-pill");
       for (const pill of pills) expect(pill.tagName, route).not.toBe("A");
       expect(screen.queryByRole("link", { name: /Open plan details/ }), route).toBeNull();
-      expect(screen.queryAllByText("9 referrals left", { exact: false }).length, route).toBeGreaterThan(0);
+      // The count text is not always one text node, so read it off the pills themselves.
+      expect(
+        pills.some(pill => `${pill.getAttribute("aria-label") ?? ""} ${pill.textContent ?? ""}`.includes("9 referrals left")),
+        route,
+      ).toBe(true);
       expect(screen.queryByRole("button", { name: "Retry" }), route).toBeNull();
       expect(screen.getByRole("banner").textContent, route).not.toMatch(/plans|pricing|premium|upgrade|buy/i);
       expect(screen.getAllByRole("link", { name: "Alerts" })[0].getAttribute("href"), route).toBe("/alerts");
