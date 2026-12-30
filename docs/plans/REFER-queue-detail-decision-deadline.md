@@ -56,3 +56,5 @@
 ## Status
 
 - REFER-queue-detail-decision-deadline: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `eecce05d7fa24d67dd53deac6218cb15297679fb`; live API/web `f4a874f03c084bcb41870a9633ad003238723d45`.
+- REFER-queue-detail-decision-deadline: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · dbc5 — 2026-12-31 — branch agent/queue/refer-queue-detail-decision-deadline
+- REFER-queue-detail-decision-deadline: built, gate green — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · dbc5 — 2026-12-31 — branch @ `6761b03317` (merged origin/main `51557b979b`). `Preview` carries `decisionDueAt`; the claim success quietly re-reads the preview for the holder-aware deadline and `QueueDetail` renders the queue's own `decisionDue` line in its meta beside `received` at both widths; red-first `client/src/pages/myCompanyInbox.detailDeadline.test.tsx` (3 tests) and all `myCompanyInbox.*` tests (13 files, 118 tests) pass; the five key queue test files (75 tests) re-run green after the merge; `pnpm check` and `pnpm build` pass; live readback pending the release.

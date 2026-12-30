@@ -2056,7 +2056,7 @@ describe("llms.txt (D-443)", () => {
       expect(acting).toContain("never acts as a referrer");
       const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/payment-grant"));
       expect(line).toBeDefined();
-      expect(line).toContain("`/me`, `/payment-grant`, `/requests`");
+      expect(line).toContain("`/me`, `/events`, `/payment-grant`, `/requests`");
       expect(line).toContain("The agent payment-grant route covers the grant owner's own payment grant for the calling agent");
       expect(line).toContain("`GET /api/agent/v1/payment-grant` returns the calling grant's own payment-grant state");
       expect(line).toContain("`agentPaymentGrantStateSchema`");
@@ -2064,6 +2064,25 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("404 when the agent switch or `AGENT_PAYMENT_GRANTS_ENABLED` is off");
       expect(line).toContain("503 `paymentGrantUnavailable`");
       expect(line).toContain("the audit log records only the outcome, never the settings, scopes, cap, spent count or key prefix");
+    }
+  });
+
+  it("documents the agent activity-events route and the truthful acting sentence in both files (D-443, D-21000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the calling grant's own activity events through the grant surface (the same event rows the `/agents` Activity panel shows: `id`, `agentName`, `action`, `outcome`, `detail`, `createdAt`; any live grant; read-only, never another grant's or another person's)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/events"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/me`, `/events`, `/payment-grant`, `/requests`");
+      expect(line).toContain("The agent events route covers the calling grant's own activity events");
+      expect(line).toContain("`GET /api/agent/v1/events` returns the calling grant's own activity events");
+      expect(line).toContain("`agentAgentEventsResponseSchema`");
+      expect(line).toContain("read-only, no scope, newest first, never another grant's or another person's");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `agentEventsUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never an event's detail, action, request id or company domain");
     }
   });
 
@@ -2399,6 +2418,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
+      "The agent events route covers",
       "The referrer extend-deadline route covers",
       "The Skippy access route covers",
       "The both-roles-prompt routes cover",
