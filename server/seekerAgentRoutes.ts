@@ -283,6 +283,8 @@ import {
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
+  agentReferrerAvailabilityRequestSchema,
+  agentReferrerAvailabilityResponseSchema,
   agentRequestDetailResponseSchema,
   agentReferrerPreviewResponseSchema,
   type AgentReferrerPreferencesPatch,
@@ -1589,6 +1591,19 @@ export type SeekerAgentRouteDeps = {
   referrerInbox?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
+   * capacity through the same verified-work-email check, `openCompanyReferralAvailability` store,
+   * slot-opened alert recipients and alert sender the person's POST
+   * /api/company-referrals/availability/open route uses, always on the grant owner's own id.
+   * Optional so an older caller answers 503 typed and never calls the store.
+   */
+  referrerAvailability?: {
+    access: (userId: number) => Promise<unknown>;
+    open: (userId: number, input: { slotCount?: number }) => Promise<{ companyDomain: string; requestedSlotCount: number; allocatedRequestIds: number[]; allocatedCount: number }>;
+    alertRecipients: (userId: number, requestIds: number[]) => Promise<Array<{ email: string; companyDomain: string }>>;
+    sendAlert: (input: { to: string; companyDomain: string; requestsUrl: string }) => Promise<{ sent: boolean; reason: string }>;
   };
   /**
    * D-443 (2), D-690000 (AGENT-ACT-request-detail): the grant owner's own claimed referral request
@@ -3957,6 +3972,76 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+    }
+  });
+
+  // ---- D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral capacity ----
+  // Same verified-work-email check, `openCompanyReferralAvailability` store, 1-3 slot rule,
+  // oldest-first hand-over, D-034 charge at first visibility and slot-opened alert as the person's
+  // POST /api/company-referrals/availability/open route, always on the grant owner's own id.
+  // Needs the `send` scope; every refusal is typed; the audit log records only the outcome.
+  const referrerAvailabilityLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/referrer/availability/open", referrerAvailabilityLimit, async (req, res) => {
+    const action = "agent.referrer_availability_opened";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerAvailabilityScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityScope });
+    }
+    const parsed = agentReferrerAvailabilityRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid slot count" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerAvailabilitySlots });
+    }
+    const availabilityDep = deps.referrerAvailability;
+    if (!availabilityDep) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+    }
+    try {
+      const access = await availabilityDep.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityUnverified });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+    }
+    try {
+      const result = await availabilityDep.open(grant.userId, parsed.data.slotCount === undefined ? {} : { slotCount: parsed.data.slotCount });
+      if (result.allocatedRequestIds.length > 0) {
+        let alertFailed = false;
+        try {
+          const recipients = await availabilityDep.alertRecipients(grant.userId, result.allocatedRequestIds);
+          const origin = publicOutboundOrigin(req);
+          const deliveries = await Promise.all(recipients.map(recipient => availabilityDep.sendAlert({
+            to: recipient.email, companyDomain: recipient.companyDomain, requestsUrl: `${origin}/requests`,
+          })));
+          if (deliveries.some(delivery => !delivery.sent)) alertFailed = true;
+        } catch {
+          alertFailed = true;
+        }
+        if (alertFailed) event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_availability_alert_failed", outcome: "failure" });
+      }
+      const body = agentReferrerAvailabilityResponseSchema.parse({ availability: result });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(body);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/verify your company email/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: message });
+      }
+      if (!message || /database|unavailable|timed? ?out|econn|connection|network/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAvailabilityUnavailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(409).json({ error: message });
     }
   });
 

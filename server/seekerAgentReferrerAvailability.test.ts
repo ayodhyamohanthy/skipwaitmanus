@@ -253,7 +253,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
 
     resetAgentCallWindowsForTest();
     const three = makeApp({ openResult: { ...AVAILABILITY, requestedSlotCount: 3, allocatedCount: 1 } });
-    const res2 = await post(three.app, { slotCount: 3, userId: 99 });
+    const res2 = await post(three.app, { slotCount: 3 });
     expect(res2.status).toBe(200);
     expect(three.open).toHaveBeenCalledExactlyOnceWith(7, { slotCount: 3 });
   });
