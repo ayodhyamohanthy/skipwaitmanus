@@ -117,3 +117,7 @@ Written by D-500000 on origin/main `676326c3d1` (30 Dec 2026). Read `server/_cor
 `scripts/release-smoke.mjs`, `.github/workflows/release-verify.yml`, `scripts/nextTaskCore.mjs`
 (`releaseFixTasks`), live `/api/health`, `/api/health/ready`, `/api/health/latency`, release-verify run
 52691768642 and 52693876382, and issue #7081.
+
+## Status
+
+- P0-health-latency-db-ping: in progress — DeepSeek · 9e83 — 2026-12-30 — branch agent/queue/p0-health-latency-db-ping
