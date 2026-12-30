@@ -205,7 +205,7 @@ export default function Ask() {
                     <Link href={composer.creditGap.href} onClick={composer.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
                   </p>
                 ) : null}
-                {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
+                {/* D-438 (on: shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
@@ -277,9 +277,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
             onBlur={composer.onUrlBlur}
           />
         </GoalField>
-        {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+        {/* MOBILE-device-native (on: client/src/lib/deviceNative.ts:12, MOBILE_DEVICE_NATIVE = true): paste a job link in one tap while the field is empty. */}
         {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
-        {/* D-094 item 2 (switch off): what the posting says, under its link. */}
+        {/* D-094 item 2 (on: client/src/pages/explore/jobLinkPrefill.ts:14, JOB_LINK_PREFILL_ENABLED = true): what the posting says, under its link. */}
         <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
         {/* D-781: an unreadable link keeps the typed reasons while the seeker chooses a company and role. */}
         {composer.chooseCompany ? (
