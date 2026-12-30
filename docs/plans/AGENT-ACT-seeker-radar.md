@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-seeker-radar: registered — DeepSeek · 8f25 — 2026-12-30 — branch docs/ceo-review-agent-act-seeker-radar-20261230 (decision D-61000)
+- AGENT-ACT-seeker-radar: done — fb6d586a7d — DeepSeek 4.1 Flash · 97ea — 2026-12-30 — branch agent/queue/agent-act-seeker-radar — GET /api/agent/v1/radar (any live grant, same exported loadSeekerRadarFromDb and seekerRadarSchema, strict optional since with the 30-day clamp, 404 switch-off including repeated disabled reads, 400 AGENT_ERROR.seekerRadarQuery, 503 AGENT_ERROR.seekerRadarUnavailable, 60/min limiter, outcome-only audit agent.seeker_radar_read); llms.txt/llms-full.txt document the route and acting sentence with llmsTxt pins; server/seekerAgentSeekerRadar.test.ts 12/12, server/seekerRadarRoutes.test.ts 10/10, scripts/llmsTxt.test.ts 97/97; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; PR #7025; exact-head CI and served readback follow.

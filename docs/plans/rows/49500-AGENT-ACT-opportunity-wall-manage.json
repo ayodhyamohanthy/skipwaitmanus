@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-opportunity-wall-manage",
   "branch": "agent/queue/agent-act-opportunity-wall-manage",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-49500",
   "dependsOn": [],
   "epic": "ROADMAP",

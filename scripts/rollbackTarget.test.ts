@@ -707,3 +707,44 @@ describe("readLiveApiWithRetry (DEPLOY-web-target-503-retry)", () => {
     expect(slept).not.toHaveBeenCalled();
   });
 });
+
+// DEPLOY-web-target-5xx-retry (D-140000, incident #7017): a single transient HTTP 5xx from /api/health/ready during a
+// rollout is the same edge/container answer as the 503 class, so the web-target read retries any 5xx inside the same
+// bounded window and still fails closed; a 401, a non-ready 200 and a short SHA still refuse at once.
+describe("readLiveApiWithRetry 5xx retry (DEPLOY-web-target-5xx-retry)", () => {
+  const answer = (status: number, body: unknown) => ({ status, body });
+  const ready = answer(200, { ok: true, state: "ready", commitSha: T });
+
+  it("resolves a 500 followed by a 200 ready answer, sleeping between attempts", async () => {
+    const answers = [answer(500, null), ready];
+    const read = vi.fn(async () => answers.shift() ?? ready);
+    const sleeps: number[] = [];
+    const retries: number[] = [];
+    const sha = await readLiveApiWithRetry({ read, attempts: 6, intervalMs: 3_000, sleep: async (ms: number) => { sleeps.push(ms); }, onRetry: (_error: unknown, attempt: number) => retries.push(attempt) });
+    expect(sha).toBe(T);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(sleeps).toEqual([3_000]);
+    expect(retries).toEqual([1]);
+  });
+
+  it.each([
+    ["502", 502],
+    ["504", 504],
+  ])("retries a transient %s answer the same way", async (_label, status) => {
+    const answers = [answer(status, null), answer(status, null), ready];
+    const read = vi.fn(async () => answers.shift() ?? ready);
+    const sleeps: number[] = [];
+    const sha = await readLiveApiWithRetry({ read, attempts: 6, intervalMs: 3_000, sleep: async (ms: number) => { sleeps.push(ms); } });
+    expect(sha).toBe(T);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(sleeps).toEqual([3_000, 3_000]);
+  });
+
+  it("refuses after the bound on a persistent 500 with the existing message", async () => {
+    const read = vi.fn(async () => answer(500, null));
+    const sleeps: number[] = [];
+    await expect(readLiveApiWithRetry({ read, attempts: 4, intervalMs: 50, sleep: async (ms: number) => { sleeps.push(ms); } })).rejects.toThrow(/the health endpoint answered HTTP 500/);
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(sleeps).toEqual([50, 50, 50]);
+  });
+});

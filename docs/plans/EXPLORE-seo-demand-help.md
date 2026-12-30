@@ -45,4 +45,4 @@
 
 ## Status
 
-- EXPLORE-seo-demand-help: todo — registered by the CEO review D-81000; no implementation yet.
+- EXPLORE-seo-demand-help: done — 75ea3e8b87 — DeepSeek · 9584 — 2026-12-30 — branch agent/queue/explore-seo-demand-help; PR #6990 merged 75ea3e8b87; `DemandHelpLine` exported from `CompanyDemandLine.tsx` and rendered under the SEO demand sentence in `ExploreCompany.tsx`; red-first `companySeo.test.tsx` cases (few/count, state-aware link, click event, absent/none), `pnpm check`, `pnpm build` and focused vitest (61) green on the branch merged with main; live readback after release pending (D-082 release proof).

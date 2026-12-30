@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-talent-consent",
   "branch": "agent/queue/agent-act-talent-consent",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1953",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -74,8 +74,10 @@ export async function readWithOneRetry(read, { onRetry = () => {} } = {}) {
 /**
  * DEPLOY-web-target-503-retry (D-212, incident #4462): the live API answers HTTP 503 from /api/health/ready while
  * its container starts or the schema reconcile validates, so one 503 read is not proof the API cannot be reached.
+ * DEPLOY-web-target-5xx-retry (D-140000, incident #7017): a single transient HTTP 5xx (500, 502, 504, ...) from the
+ * same health read is the same edge/container answer during a rollout and is retried the same way.
  * Read the health answer up to `attempts` times, `intervalMs` apart (6 attempts over 15 s by default), retrying
- * only a 503. A 401, a non-ready 200 or a missing SHA still refuses at once, and a persistent 503 refuses after
+ * only a 5xx. A 401, a non-ready 200 or a missing SHA still refuses at once, and a persistent 5xx refuses after
  * the bound with the same message. Fail closed stays the rule: no target is written without a ready release.
  */
 export async function readLiveApiWithRetry({ read, attempts = 6, intervalMs = 3_000, sleep = sleepMs, onRetry = () => {} } = {}) {
@@ -84,7 +86,7 @@ export async function readLiveApiWithRetry({ read, attempts = 6, intervalMs = 3_
     try {
       return liveApiCommit({ status, body });
     } catch (error) {
-      if (status !== 503 || attempt >= attempts) throw error;
+      if (!((status === 503 || status >= 500) && attempt < attempts)) throw error;
       onRetry(error, attempt, attempts);
       await sleep(intervalMs);
     }

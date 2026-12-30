@@ -1,7 +1,7 @@
 // Job catalog contracts (D-174-job-catalog, packet
 // docs/plans/D-193-journey-foundations.md section 5.5). Shared between the
-// server and tests. The catalog ships behind a switch and starts OFF
-// (D-097: a cut ships off until QA turns it on). While the switch is off the
+// server and tests. JOB_CATALOG_ENABLED is on below (D-174-job-catalog; false is
+// the one-line rollback). While the switch is off the
 // jobs route answers completeness "unavailable" and the sync job does
 // nothing.
 

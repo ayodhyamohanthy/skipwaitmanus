@@ -380,8 +380,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("any live grant may list the grant owner's own hidden companies");
     expect(line).toContain("adding or removing one needs the `send` scope");
     expect(line).toContain("same directory-resolution, duplicate and ownership rules as Settings → Privacy");
-    expect(line).toContain("never changes talent-discovery consent");
+    expect(line).toContain("consent changes only through the talent-consent routes");
     expect(line).toContain("never the hidden company's name or domain");
+    expect(line).toContain("`/talent-consent`");
+    expect(line).toContain("`/talent-consent/access-history`");
+    expect(line).toContain("`/talent-consent/grant`");
+    expect(line).toContain("`/talent-consent/revoke`");
+    expect(line).toContain("`/talent-consent/revoke-employer`");
+    expect(line).toContain("any live grant may read it");
+    expect(line).toContain("grant, revoke and revoke-employer need the `send` scope");
+    expect(line).toContain('record `source: "agent"` on the grant');
+    expect(line).toContain("follow the same policy-version, field, active-job-seeker-profile and immediate-revoke rules as Settings → Privacy");
+    expect(line).toContain("record only counts and flags in the audit — never a field value, employer name, employer id, policy text or reason text");
   });
 
   it("documents the agent notification routes on the grant REST surface and the truthful acting sentence (D-443, D-878)", () => {
@@ -996,6 +1006,22 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own referral settings through the grant surface (any live grant reads them; the `send` scope changes them; the same rules as the person: capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications, paused)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-preferences"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-preferences`");
+      expect(line).toContain("The referrer preferences routes cover the person's own referral settings");
+      expect(line).toContain("`GET /api/agent/v1/referrer-preferences` returns the grant owner's own settings (any live grant; the same `{ preferences }` shape the person's `/api/referrer-preferences` returns, with the person's own defaults, capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications and paused)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-preferences` needs the `send` scope");
+      expect(line).toContain("takes a strict partial patch of those seven settings and uses the same store, defaults and validation as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the changed setting keys, never a value");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1173,6 +1199,82 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is posted to LinkedIn");
     expect(line).toContain("no counts, requests or seekers appear");
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
+  it("documents the agent referral-link routes and the truthful acting sentence (D-443, D-80001)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and managing that person's own personal referral link through the grant surface");
+    expect(acting).toContain("naming its screen name, pausing it and resuming it need the `send` scope");
+    expect(acting).toContain("a verified company email is required");
+    expect(acting).toContain("REQUEST_INBOX_LINK_ENABLED");
+    expect(acting).toContain("the link code, alias, screen name, company domain and URL never enter the audit log");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/referral-link/resume"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/referral-link`");
+    expect(line).toContain("`/referral-link/screen-name`");
+    expect(line).toContain("`/referral-link/pause`");
+    expect(line).toContain("`/referral-link/resume`");
+    expect(line).toContain("`GET /api/agent/v1/referral-link` returns the grant owner's own link");
+    expect(line).toContain("`GET /api/referrer-fast-track/me`");
+    expect(line).toContain("`PUT /api/agent/v1/referral-link/screen-name` needs the `send` scope");
+    expect(line).toContain("`screenNameInputSchema`");
+    expect(line).toContain("`POST /api/agent/v1/referral-link/pause` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/referral-link/resume` needs the `send` scope");
+    expect(line).toContain("`REQUEST_INBOX_LINK_ENABLED` off returns 404 on screen-name and resume");
+    expect(line).toContain("400 `referralLinkInvalid`");
+    expect(line).toContain("403 `referralLinkScope`");
+    expect(line).toContain("503 `referralLinkUnavailable`");
+    expect(line).toContain("never the link code, vanity alias, screen name, company domain or URL");
+    expect(line).toContain("never another account's link");
+  });
+
+  it("documents the agent own-employer-domains route and the truthful acting sentence (D-443, D-121000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own verified employer domains through the grant surface");
+    expect(acting).toContain("any live grant reads them");
+    expect(acting).toContain("domains only, never an address");
+    expect(acting).toContain("used to leave the person's own employer out of warm matches");
+    expect(acting).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(acting).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/account/own-employer-domains"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/account/own-employer-domains`");
+    expect(line).toContain("`GET /api/agent/v1/account/own-employer-domains` returns the grant owner's own verified work-email domains");
+    expect(line).toContain("any live grant");
+    expect(line).toContain("domains only, never an address");
+    expect(line).toContain("used to leave the person's own employer out of warm matches");
+    expect(line).toContain("warmOwnDomainsResponseSchema");
+    expect(line).toContain("404 when the agent switch or the warm-path switch is off");
+    expect(line).toContain("503 `ownEmployerDomainsUnavailable`");
+    expect(line).toContain("never a domain");
+  });
+
+  it("documents the agent giving-card routes and the truthful acting sentence (D-443, D-95000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own giving-card settings through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("changing it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/giving-card`");
+    expect(line).toContain("`GET /api/agent/v1/giving-card` returns the grant owner's own settings, card counts and share URL");
+    expect(line).toContain("givingCardOwnerResponseSchema");
+    expect(line).toContain("`PUT /api/agent/v1/giving-card` needs the `send` scope");
+    expect(line).toContain("replaces the same settings as **Save giving card** on `/referrer/impact`");
+    expect(line).toContain("403 `givingCardVerifiedOnly`");
+    expect(line).toContain("400 `givingCardInvalid`");
+    expect(line).toContain("403 `givingCardScope`");
+    expect(line).toContain("503 `givingCardUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never card counts or the share URL");
+    expect(line).toContain("never reaches another person's card and never writes the public card");
   });
 
   it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
@@ -1463,6 +1565,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("target companies from their saved alerts, Open to referrals consent and requested companies");
+    expect(line).toContain("new roles published since a dated `since` window (7 days by default, clamped to 30 days)");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   it("documents the agent request reviewState field and its limits (D-1157)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -1516,6 +1631,17 @@ describe("llms-full.txt (D-1367)", () => {
     expect(fullText).toContain("No referral or interview is guaranteed.");
   });
 
+  it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
+    const acting = fullText.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own radar (the target companies from their saved alerts, Open to referrals consent and requested companies, with new roles since a dated window, insider and circle coverage and their latest request state) through the grant surface");
+    const line = fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/radar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/radar`");
+    expect(line).toContain("The radar route (`GET /api/agent/v1/radar`) reads the grant owner's own composed radar");
+    expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
+  });
+
   // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
   // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
   it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
@@ -1535,12 +1661,16 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The referral-link routes cover",
+      "The own-employer-domains route covers",
+      "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
+      "The referrer preferences routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
