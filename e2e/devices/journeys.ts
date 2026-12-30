@@ -796,10 +796,19 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
             + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
         };
+        // Whatever the app says while it decides where the navigation goes: if the redirect is the app's, it usually
+        // says so on the console before it moves, and that is the difference between the app redirecting and the edge
+        // serving the wrong document.
+        const consoleTrail: string[] = [];
+        const onConsoleTrail = (message: { type(): string; text(): string }) => {
+          if (consoleTrail.length >= 8) return;
+          consoleTrail.push(`${stamp()} console.${message.type()}: ${message.text().replace(/\s+/g, " ").slice(0, 120)}`);
+        };
         page.on("framenavigated", onNavigated);
         page.on("request", onDocument);
         page.on("requestfailed", onDocumentFailed);
         page.on("response", onDocumentResponse);
+        page.on("console", onConsoleTrail);
         await page.addInitScript(NAV_RECORDER).catch(() => {});
         await page.evaluate(NAV_RECORDER).catch(() => {});
         // A stale "1" on this profile changes which shell the home document renders, so it is read before the move.
@@ -851,6 +860,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               try { return sessionStorage.getItem(key) ?? "[]"; } catch { return "unreadable"; }
             }, NAV_LOG_KEY).catch(() => "unreadable");
             measured.taken.push(
+              { name: "jobs-filters.console", value: consoleTrail.join(" | ").slice(0, 800) || "none" },
               { name: "jobs-filters.nav_log", value: navLog.slice(0, 900) },
               { name: "jobs-filters.framenavigated", value: navEvidence.events.join(" ; ").slice(0, 600) || "none" },
               { name: "jobs-filters.document_requests", value: navEvidence.documents.join(" ; ").slice(0, 600) || "none" },
@@ -859,7 +869,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             measured.taken.push({ name: "jobs-filters.service_worker", value: serviceWorker });
             const leftTheRoute = !/\/jobs(?:$|[?#])/.test(landingState.url) || landingState.snapshot !== "jobs";
             if (leftTheRoute) {
-              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
+              throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 500) || "none"}] [console during the window: ${consoleTrail.join(" | ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
             }
             throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
@@ -881,7 +891,23 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           // aria-modal narrows it to the sheet: the cookie banner is also role=dialog on this page, with no box and no
           // aria-modal, and matching it first is how this step would report a closed sheet that never closed.
           const sheet = page.locator('[role="dialog"][aria-modal="true"]').first();
-          await sheet.waitFor({ state: "visible", timeout: 30_000 });
+          // A bare 30s waitFor on the tablet told us nothing. If the sheet does not arrive, say what is on the page.
+          const sheetAppeared = await sheet.waitFor({ state: "visible", timeout: 30_000 }).then(() => true).catch(() => false);
+          if (!sheetAppeared) {
+            const state = await page.evaluate(() => ({
+              path: location.pathname,
+              dialogs: [...document.querySelectorAll('[role="dialog"]')].map(element => ({
+                modal: element.getAttribute("aria-modal"),
+                label: element.getAttribute("aria-label"),
+                box: `${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`,
+              })),
+              triggerExpanded: document.querySelector('[aria-haspopup="dialog"]')?.getAttribute("aria-expanded") ?? "no trigger",
+              text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200),
+            })).catch(() => null);
+            throw new Error(`the filter sheet did not open within 30s after tapping Filters: path=${state?.path ?? "?"}`
+              + ` dialogs=${JSON.stringify(state?.dialogs ?? "unreadable")} trigger aria-expanded=${state?.triggerExpanded ?? "?"}`
+              + ` page="${state?.text ?? ""}"`);
+          }
           const openShot = await page.screenshot({ path: info.outputPath("jobs-filters-open.png"), fullPage: false, timeout: 20_000 })
             .catch(() => null);
           if (openShot) await info.attach("jobs-filters-open", { body: openShot, contentType: "image/png" });
@@ -963,9 +989,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             const active = document.activeElement as HTMLElement | null;
             const body = getComputedStyle(document.body);
             const html = getComputedStyle(document.documentElement);
+            // A 8628px document in a 796px viewport that ignores window.scrollTo is not a locked page - it is a page
+            // whose scroller is somewhere else. So find the nearest scrollable ancestor of a list row, try both it and
+            // the document's scrolling element, and report what each of them did.
+            const row = document.querySelector('[id^="jobs-result-details-"], a[href*="/jobs/"]') as HTMLElement | null;
+            let scroller: HTMLElement | null = row;
+            while (scroller && scroller !== document.body) {
+              const style = getComputedStyle(scroller);
+              if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) break;
+              scroller = scroller.parentElement;
+            }
+            if (scroller === document.body) scroller = null;
+            const scrollingElement = document.scrollingElement as HTMLElement | null;
             const before = window.scrollY;
+            const scrollerBefore = scroller?.scrollTop ?? null;
+            const scrollingElementBefore = scrollingElement?.scrollTop ?? 0;
             window.scrollTo(0, 600);
-            const moved = window.scrollY;
+            scroller?.scrollTo?.({ top: 600 });
+            const moved = window.scrollY > before
+              || (scroller ? scroller.scrollTop > (scrollerBefore ?? 0) : false)
+              || (scrollingElement ? scrollingElement.scrollTop > scrollingElementBefore : false);
+            const scrollerAfter = scroller?.scrollTop ?? null;
+            const scrollingElementAfter = scrollingElement?.scrollTop ?? 0;
             window.scrollTo(0, before);
             // Which mechanism is still holding the page, when it is: overflow or position on body or html, a class or an
             // inline style left behind, or a full-viewport fixed layer. Three common mechanisms, three different fixes,
@@ -995,6 +1040,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               viewportHeight: innerHeight,
               fullViewportFixed,
               scrollY: before,
+              scroller: scroller ? `${scroller.tagName.toLowerCase()}.${(scroller.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".")}` : "none found",
+              scrollerBefore,
+              scrollerAfter,
+              scrollingElementBefore,
+              scrollingElementAfter,
             };
           });
           const expandedClosed = await filters.evaluate(node => node.getAttribute("aria-expanded")).catch(() => null);
@@ -1007,6 +1057,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             { name: "jobs-filters.lock_body", value: `overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} class=${closedAfter.bodyClass || "none"} style=${closedAfter.bodyInlineStyle}` },
             { name: "jobs-filters.lock_html", value: `overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition} class=${closedAfter.htmlClass || "none"} style=${closedAfter.htmlInlineStyle}` },
             { name: "jobs-filters.lock_page", value: `scrollY=${closedAfter.scrollY} viewport=${closedAfter.viewportHeight} scrollHeight=${closedAfter.documentScrollHeight} fullViewportFixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]` },
+            { name: "jobs-filters.scroller", value: `${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter}` },
             { name: "jobs-filters.page_errors", value: pageErrors },
           );
 
@@ -1014,7 +1065,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
           if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
           if (!closedAfter.scrollMoved) {
-            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}])`);
+            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
           }
           if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
           if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
@@ -1026,6 +1077,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           page.off("request", onDocument);
           page.off("requestfailed", onDocumentFailed);
           page.off("response", onDocumentResponse);
+          page.off("console", onConsoleTrail);
         }
       });
     }
@@ -1036,12 +1088,24 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
     // this suite does not own.
     if (!failure) {
       await step(page, info, "jobs-detail-focus", async () => {
-        const rowSelector = '[class*="jobs-result-details"], [data-testid*="jobs-result-details"], [id*="jobs-result-details"]';
+        // The hook is real and it is an id: JobsResultsPage renders the row control with
+        // id={`jobs-result-details-${job.id}`} and aria-label "Details for <title>", and the page's own focus restore
+        // finds it by that id and retries through requestAnimationFrame until it holds. The list is fetched after the
+        // document loads, so the control has to be waited for - counting at once is how the last run recorded not-run
+        // on every device.
+        const rowSelector = '[id^="jobs-result-details-"]';
         await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
         const rows = page.locator(rowSelector);
+        const appeared = await rows.first().waitFor({ state: "visible", timeout: 45_000 }).then(() => true).catch(() => false);
         const count = await rows.count().catch(() => 0);
-        if (count === 0) {
-          measured.taken.push({ name: "jobs-detail-focus", value: "not-run reason=no jobs-result-details control in the DOM" });
+        if (!appeared || count === 0) {
+          const seen = await page.evaluate(() => ({
+            path: location.pathname,
+            rows: document.querySelectorAll('[id^="jobs-result-details-"]').length,
+            anyDetails: document.querySelectorAll('[id*="details"]').length,
+            text: document.body.innerText.replace(/\s+/g, " ").slice(0, 200),
+          })).catch(() => null);
+          measured.taken.push({ name: "jobs-detail-focus", value: `not-run reason=no row control appeared in 45s (path=${seen?.path ?? "?"} rows=${seen?.rows ?? "?"} ids-with-details=${seen?.anyDetails ?? "?"} text="${seen?.text ?? ""}")` });
           return;
         }
         const beforeFocus = await page.evaluate(() => (document.activeElement?.tagName ?? "none").toLowerCase());
