@@ -63,3 +63,23 @@ describe("D-393: a sandbox request says only the demo referrer sees it, never th
     expect(text).not.toMatch(/\ban ask\b|\byour ask\b/i);
   });
 });
+
+// RULES-post-release-truth (D-517 (4), D-71000): a rules post never opens to colleagues; a pass closes it.
+describe("rules post sent copy (D-517 (4))", () => {
+  it.each([true, false])("no-expiry %s: says the poster decides alone and a pass closes the request, never colleague release", noExpiry => {
+    const text = sentAskDetail({ ...base, firstLook: true, rulesPost: true }, noExpiry);
+    expect(text).toContain("The employee who posted this role sees your referral request and decides it alone, because the post has rules.");
+    expect(text).toContain("If they pass, the request closes with the line they give and does not open to other verified referrers at the company.");
+    expect(text).not.toMatch(/other verified .*employees can see it/i);
+    expect(text).not.toContain("reopens to other verified employees");
+    expect(text).not.toContain("24 hours");
+    expect(text).toContain("You'll see every update in My referrals and in your notifications.");
+    expect(text).not.toMatch(/credit/i);
+  });
+
+  it("the plain firstLook branch stays byte-for-byte and still names the 24-hour colleague release", () => {
+    const text = sentAskDetail({ ...base, firstLook: true }, true);
+    expect(text).toContain("The employee who posted this role sees your request first. If they pass, or don’t accept within 24 hours, other verified acme.com employees can see it.");
+    expect(text).toContain("reopens to other verified employees");
+  });
+});

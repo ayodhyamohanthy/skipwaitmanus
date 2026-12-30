@@ -1,0 +1,20 @@
+{
+  "id": "A11Y-status-contrast",
+  "title": "The public /status page's own stylesheet sets its eyebrow (p.eyebrow \"skipwait.me\", 11px) and its three table column headers (thead th \"Service\", \"State\", \"Last checked\", 12px) to --ink-3:#7a7a7a on #ffffff — a measured 4.29:1 against WCAG 2.2 AA's 4.5:1 for normal text (docs/DESIGN-BENCHMARKS.md:46), with axe-core 4.14.1 on live /status at 390x844 reporting color-contrast serious on those four nodes — while functions/status.ts:92 defines --ink-3:#7a7a7a used at :109 (.eyebrow) and :115 (thead th) and the product's own --g-ink-3 is #6b6b73 (client/src/index.css:430, 5.28:1 on white) — darken the status page's muted ink to at least 4.5:1 with a red-first contrast pin (D-100000, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "lane": "a11y-status-contrast",
+  "branch": "agent/queue/a11y-status-contrast",
+  "status": "done",
+  "syncedTo": "D-100000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/A11Y-status-contrast.md",
+  "owns": [
+    "functions/status.ts",
+    "scripts/statusPage.test.ts",
+    "docs/plans/A11Y-status-contrast.md",
+    "docs/plans/rows/100000-A11Y-status-contrast.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — accessibility on a live public page, D-437), 30 Dec 2026, origin/main 6a18af4ef9; live https://skipwait.me/status read at web 508e36cb775b568aa1f4b8fca5e9971ddfae661c with axe-core 4.14.1 (@axe-core/playwright) at 390x844 signed out. Rule: docs/DESIGN-BENCHMARKS.md:46 requires 4.5:1 for normal text (WCAG 2.2 AA 1.4.3, measured on rendered colours); DESIGN-BENCHMARK-AUDIT.md:106 records contrast passing on the five surfaces it measured (/ , /explore, /plans, /ask, job page) and /status was not among them. Measured: one color-contrast violation (serious, 4 nodes), each 'insufficient color contrast of 4.29 (foreground color: #7a7a7a, background color: #ffffff), expected contrast ratio of 4.5:1': p.eyebrow 'skipwait.me' (11px/8.3pt normal) and th[scope=col] 'Service', 'State', 'Last checked' (12px/9.0pt weight 600). Tokens: #7a7a7a on #ffffff = 4.29:1, on --surface:#fafafa = 4.11:1; the product's --g-ink-3 #6b6b73 (client/src/index.css:430) = 5.28:1 on white, 5.06:1 on #fafafa. Code: functions/status.ts:92 defines --ink-3:#7a7a7a, :109 .eyebrow{color:var(--ink-3)}, :115 thead th{color:var(--ink-3)}, :153 the markup. Tests today: scripts/statusPage.test.ts:34 probes and :72 44px phone targets, no contrast pin. Not covered (30 Dec 2026; rows, decisions, open PR files searched for status with contrast/ink-3/7a7a7a): AUDIT-status-page (row 113, done), OPS-status-probes (row 1136, done) and PUBLIC-reading-targets (D-9996, done: 44px hit areas only) did not cover text contrast. Fix: in functions/status.ts STATUS_CSS change --ink-3 from #7a7a7a to #6b6b73 (the product's --g-ink-3) keeping selectors, every other colour, size, layout, markup and copy unchanged; red-first test in scripts/statusPage.test.ts renders renderStatusHtml, reads --ink-3 from the CSS and asserts contrast >= 4.5:1 against #ffffff and #fafafa plus .eyebrow/thead th use var(--ink-3); no route/API/server/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal-text/ranking change; server stays rendered and probe-fed. Packet docs/plans/A11Y-status-contrast.md."
+}
