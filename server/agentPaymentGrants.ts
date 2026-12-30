@@ -2,8 +2,8 @@
  * AGENT-PAY-backend (D-443, D-475): bounded, user-scoped agent payment and
  * spend grants over the existing banded checkout and referral-spend paths.
  *
- * Nothing here turns the capability on: AGENT_PAYMENT_GRANTS_ENABLED stays
- * false until AGENT-PAY-release proves it on the sandbox. Card entry and 3-D
+ * AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc; false is the
+ * one-line rollback. Card entry and 3-D
  * Secure always stay on Chargebee's hosted page with the person present; this
  * module never sees or stores card data and never charges a saved card.
  */

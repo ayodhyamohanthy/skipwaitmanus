@@ -1,4 +1,4 @@
-// One-tap flags (D-095, D-097): each slice ships off until QA verifies it.
+// One-tap flags (D-095, D-097): VITE_ONE_TAP_PAY_SIGNIN is "true" in deploy-pages.yml (AUTH-one-tap-pay-release); false is the one-line rollback.
 // Build-time Vite flags; enabling one needs a deploy with the variable set.
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
