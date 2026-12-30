@@ -58,7 +58,9 @@ const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 // EXPLORE-real-device-paint (D-1168, issue 4994): opening a company loads the ask drawer's 43-asset chunk
 // graph (~75 KB, ~1.5 s on slow 4G) before the drawer's first paint. Warm that chunk after the first paint
 // so the drawer opens without waiting for it; the visible page is unchanged.
-const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer");
+// FIX-unit-explore-teardown-flake (D-1372): the warm-up is an optimisation only. Handle a late or aborted
+// chunk load so a test file that tears its jsdom environment down mid-import never leaves an unhandled rejection.
+const warmExploreAskDrawer = () => import("./explore/ExploreAskDrawer").catch(() => undefined);
 // PERF-phone-budget-2500-next: the below-the-fold panels (best bets, company demand, discovered-company
 // jobs) are not needed for the first paint; loading them on demand keeps their chunks out of the graph.
 const BestBets = lazy(() => import("@/components/home/BestBets"));
@@ -146,8 +148,9 @@ export default function Explore() {
       };
     }
     if (typeof window.requestAnimationFrame === "function") {
-      const frame = window.requestAnimationFrame(() => { window.setTimeout(warm, 0); });
-      return () => { cancelled = true; window.cancelAnimationFrame(frame); };
+      let timer: number | undefined;
+      const frame = window.requestAnimationFrame(() => { timer = window.setTimeout(warm, 0); });
+      return () => { cancelled = true; window.cancelAnimationFrame(frame); if (timer !== undefined) window.clearTimeout(timer); };
     }
     const timer = window.setTimeout(warm, 0);
     return () => { cancelled = true; window.clearTimeout(timer); };

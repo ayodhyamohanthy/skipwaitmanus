@@ -18,7 +18,7 @@ const EMPLOYER_PW = "employer-fixture-password-03";
 const API_SHA = "a".repeat(40);
 const WEB_SHA = "b".repeat(40);
 
-type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean;
+type PageScript = { status?: number; pageError?: string; consoleError?: string; failed5xx?: boolean; failed4xx?: string; sideways?: boolean; finalPath?: string; accountMenuButtonVisible?: boolean; accountMenuButtonLate?: boolean; accountMenuButtonAfterRetry?: boolean; signOutVisible?: boolean; throws?: string; savedStatus?: number; savedNetworkFailure?: boolean; savedRenderError?: boolean; savedNeverSettles?: boolean; savedSideways?: boolean; savedClickDelayMs?: number; savedResponseDelayMs?: number;
   visible?: string[]; afterCapture?: string[]; screenshotError?: boolean; retry?: PageScript;
 };
 type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabled" | "allow" };
@@ -53,6 +53,9 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
           const handlers: Record<string, (arg: unknown) => void> = {};
           let width = 0, current = "", menuOpen = false, savedOpen = false, savedSettled = false;
           let savedResponse: (() => void) | undefined;
+          // BUG-7167: models Playwright's real response deadline without wall-clock waits. A logical clock runs from
+          // the wait's creation: the click resolves after savedClickDelayMs and the GET answers savedResponseDelayMs later.
+          let savedWaitTimeout = Number.POSITIVE_INFINITY, savedWake: (() => void) | undefined;
           const appeared = new Set<string>(); // QA-account-menu-wait: a late button shows once waited for
           const menuChecks = new Map<string, number>(); // BUG-4402: a signed-out first render shows the button after a reload
           let retry: PageScript | undefined, captured = false;
@@ -70,6 +73,7 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               calls.push(`GOTO ${url} ${width}`);
               current = new URL(url).pathname;
               savedOpen = false; savedSettled = false;
+              savedWaitTimeout = Number.POSITIVE_INFINITY; savedWake = undefined; savedResponse = undefined;
               captured = false;
               retry = undefined;
               if (menuChecks.has(`${role}${current}@${width}`)) retry = pageScript().retry;
@@ -85,11 +89,16 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
             waitForLoadState: async () => { if (savedOpen) calls.push(`IDLE Saved alerts ${role}${current}@${width}`); },
             waitForResponse: (predicate: (response: ReadResponse) => boolean, opts: { timeout: number }) => new Promise<ReadResponse>((resolve, reject) => {
               calls.push(`WAIT saved response ${role}${current}@${width} ${opts.timeout}`);
+              savedWaitTimeout = opts.timeout;
+              let done = false;
+              savedWake = () => { if (done) return; done = true; reject(new Error(`Timeout ${opts.timeout}ms exceeded.`)); };
               savedResponse = () => {
-                if (pageScript().savedNetworkFailure) { reject(new Error(`network failure ${SEEKER_PW} ?token=private`)); return; }
+                if (done) return;
+                if (pageScript().savedNetworkFailure) { done = true; reject(new Error(`network failure ${SEEKER_PW} ?token=private`)); return; }
                 const status = pageScript().savedStatus ?? 200;
                 const response = { status: () => status, ok: () => status >= 200 && status < 300, url: () => `${ORIGIN}/api/seeker-alerts`, request: () => ({ method: () => "GET" }) };
-                if (!predicate(response)) { reject(new Error("unexpected response predicate")); return; }
+                if (!predicate(response)) { done = true; reject(new Error("unexpected response predicate")); return; }
+                done = true;
                 handlers.response?.(response); resolve(response);
               };
             }),
@@ -116,7 +125,9 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
               if (roleName === "button" && options.name === "Saved alerts" && options.exact === true) {
                 return { click: async () => {
                   calls.push(`CLICK Saved alerts ${key}`); savedOpen = true;
-                  calls.push(`GET ${ORIGIN}/api/seeker-alerts`); savedResponse?.();
+                  calls.push(`GET ${ORIGIN}/api/seeker-alerts`);
+                  const elapsed = (pageScript().savedClickDelayMs ?? 0) + (pageScript().savedResponseDelayMs ?? 0);
+                  if (elapsed >= savedWaitTimeout) savedWake?.(); else savedResponse?.();
                 } };
               }
               if (roleName === "button" && options.name === "Account menu" && options.exact === true) {
@@ -482,6 +493,37 @@ describe("runLiveQa", () => {
       });
     }
     expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
+  });
+
+  it("BUG-7167: a slow Saved alerts click keeps the full click-plus-response window instead of filing a false timeout", async () => {
+    // The live failure (run 52740540416, 320 px): a cold page delayed the click past the old shared 10 s quiet window,
+    // the GET then answered 200 and the Saved view loaded, yet the expired waiter recorded "failed or timed out".
+    const h = harness({ pages: { "seeker/alerts@320": { savedClickDelayMs: 11_000 } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === 320);
+    expect(route).toMatchObject({ savedAlertsStatus: 200, savedAlertsCapture: "seeker/alerts-saved-320.png", fails: [] });
+    expect(bugsFromSummary(summary)).toEqual([]);
+    const wait = h.calls.find(c => c.startsWith("WAIT saved response seeker/alerts@320"));
+    // The deadline covers the click's own wait (15 s) plus the response window (10 s), not only the quiet window.
+    expect(Number(wait?.split(" ").at(-1))).toBeGreaterThanOrEqual(25_000);
+  });
+
+  it("BUG-7167: a cold API response inside the combined window still records 200", async () => {
+    const h = harness({ pages: { "seeker/alerts@390": { savedResponseDelayMs: 11_000 } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(0);
+    expect(summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === 390))
+      .toMatchObject({ savedAlertsStatus: 200, fails: [] });
+  });
+
+  it("BUG-7167: a response that never arrives inside the combined window still fails the route", async () => {
+    const h = harness({ pages: { "seeker/alerts@320": { savedResponseDelayMs: 30_000 } } });
+    const { code, summary } = await run(h);
+    expect(code).toBe(1);
+    const route = summary.roles[0].routes.find((r: { route: string; width: number }) => r.route === "/alerts" && r.width === 320);
+    expect(route.fails).toContain("saved alerts: GET /api/seeker-alerts failed or timed out");
+    expect(route.savedAlertsStatus).toBeNull();
   });
 
   it.each([
