@@ -231,7 +231,12 @@ import {
   agentAssistantTokensResponseSchema,
   agentAssistantActivityResponseSchema,
   agentAssistantRevokedResponseSchema,
+  agentReferralLinkResponseSchema,
+  agentReferralLinkScreenNameResponseSchema,
+  agentReferralLinkPauseResponseSchema,
+  agentReferralLinkResumeResponseSchema,
   type AgentAssistantActivityEvent,
+  type AgentReferralLinkResponse,
   agentOpportunityPostSchema,
   agentOpportunityRulesUpdateSchema,
   agentOpportunityLastRulesResponseSchema,
@@ -331,7 +336,9 @@ import { getApprovalExpiresAtMs, type AssistantConnection, type AssistantToken, 
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
-import { COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { companySlugFromDomain, COMPANY_SLUG_PATTERN } from "../shared/companies";
+import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor } from "../shared/requestInboxLink";
+import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { askDraftInputSchema, type AskDraft, type AskDraftInput } from "../shared/askDraft";
 import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
 import { bonusPagesEnabled } from "./referralBonusRoutes";
@@ -957,6 +964,21 @@ export type SeekerAgentRouteDeps = {
     read: (userId: number) => Promise<WallReferrerLinkManage | null>;
     save: (userId: number, input: WallReferrerLinkUpdate) => Promise<WallReferrerLinkManage | null>;
     revoke: (userId: number) => Promise<WallReferrerLinkManage | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referral-link (D-80001): the grant owner's own personal referral link
+   * (`/fast/<code>` and `/refer/<company>/<alias>`), through the same four store functions
+   * (`getOrCreateReferrerFastTrackLink`, `setReferrerScreenName`, `deactivateReferrerFastTrackLink`,
+   * `resumeReferrerFastTrackLink`), verified-company-email gate, screen-name rules and
+   * `REQUEST_INBOX_LINK_ENABLED` switch the person's `/api/referrer-fast-track/me*` routes use,
+   * always on the grant owner's user id. The store's verified-company-email check throws its own
+   * sentence (the route answers 403 with it). Optional so an older caller answers 503.
+   */
+  referralLink?: {
+    read: (userId: number) => Promise<{ linkCode: string; vanityAlias: string; companyDomain: string; isActive: boolean }>;
+    setScreenName: (userId: number, input: { screenName: string }) => Promise<{ vanityAlias: string; renamed: boolean }>;
+    pause: (userId: number) => Promise<{ deactivated: boolean }>;
+    resume: (userId: number) => Promise<{ linkCode: string; vanityAlias: string; companyDomain: string; isActive: boolean; resumed: boolean }>;
   };
   /**
    * D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the grant owner's own verified employer
@@ -6229,6 +6251,144 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referral-link (D-443 (2), D-80001): the grant owner's own personal referral link ----
+  // Same four store calls, verified-company-email gate, screen-name rules and
+  // `REQUEST_INBOX_LINK_ENABLED` switch as the person's own `/api/referrer-fast-track/me*` routes,
+  // always on the grant owner's user id. Any live grant reads; naming the screen name, pausing and
+  // resuming need the `send` scope. Audit detail carries only the outcome and the renamed/resumed/
+  // isActive/deactivated flag — never the link code, alias, screen name, company domain or URL.
+  const referralLinkLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referralLinkEmptyBodySchema = z.object({}).strict();
+  const referralLinkView = (req: Request, link: { linkCode: string; vanityAlias: string; companyDomain: string; isActive: boolean }): AgentReferralLinkResponse => {
+    const origin = publicOutboundOrigin(req);
+    const url = `${origin}/fast/${encodeURIComponent(link.linkCode)}`;
+    const vanityUrl = `${origin}/refer/${encodeURIComponent(companySlugFromDomain(link.companyDomain))}/${encodeURIComponent(link.vanityAlias)}`;
+    const screenName = REQUEST_INBOX_LINK_ENABLED ? { screenName: publicScreenName(link.vanityAlias) } : {};
+    return agentReferralLinkResponseSchema.parse({
+      link: { ...link, url, vanityUrl, suggestedBioCopy: `Private referral requests at ${link.companyDomain} via skipwait.me.`, ...screenName },
+    });
+  };
+
+  app.get("/api/agent/v1/referral-link", referralLinkLimit, async (req, res) => {
+    const action = "agent.referral_link_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referralLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+    try {
+      const link = await deps.referralLink.read(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(referralLinkView(req, link));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/verify your company email/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/referral-link/screen-name", referralLinkLimit, async (req, res) => {
+    const action = "agent.referral_link_screen_name_set";
+    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+    }
+    const parsed = screenNameInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(422).json(screenNameRefusalFor("screen_name_invalid"));
+    }
+    if (!deps.referralLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+    try {
+      const result = await deps.referralLink.setScreenName(grant.userId, parsed.data);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `renamed ${result.renamed}` });
+      return noStore(res).json(agentReferralLinkScreenNameResponseSchema.parse({ screenName: publicScreenName(result.vanityAlias), renamed: result.renamed }));
+    } catch (error) {
+      if (error instanceof ScreenNameRefusedError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: error.code });
+        return noStore(res).status(screenNameRefusalStatus(error.code)).json(screenNameRefusalFor(error.code));
+      }
+      if (error instanceof Error && /verify your company email/i.test(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: "Verify your company email before naming your link" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/referral-link/pause", referralLinkLimit, async (req, res) => {
+    const action = "agent.referral_link_paused";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+    }
+    const parsed = referralLinkEmptyBodySchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralLinkInvalid });
+    }
+    if (!deps.referralLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+    try {
+      const result = await deps.referralLink.pause(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `deactivated ${result.deactivated}` });
+      return noStore(res).json(agentReferralLinkPauseResponseSchema.parse({ deactivated: result.deactivated }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/referral-link/resume", referralLinkLimit, async (req, res) => {
+    const action = "agent.referral_link_resumed";
+    if (!deps.enabled() || !REQUEST_INBOX_LINK_ENABLED) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referralLinkScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referralLinkScope });
+    }
+    const parsed = referralLinkEmptyBodySchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referralLinkInvalid });
+    }
+    if (!deps.referralLink) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
+    }
+    try {
+      const result = await deps.referralLink.resume(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `resumed ${result.resumed} isActive ${result.isActive}` });
+      return noStore(res).json(agentReferralLinkResumeResponseSchema.parse({ resumed: result.resumed, isActive: result.isActive }));
+    } catch (error) {
+      if (error instanceof Error && /verify your company email/i.test(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: "Verify your company email before turning your link back on" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referralLinkUnavailable });
     }
   });
 
