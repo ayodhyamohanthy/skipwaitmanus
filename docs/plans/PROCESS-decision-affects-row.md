@@ -13,7 +13,7 @@ What catches related mistakes today, and what does not:
 - `validateAssignments` (`scripts/nextTaskCore.mjs:1119-1124`) checks a row's own `syncedTo` is an entry in the register.
 - Nothing resolves a decision's `affects` against `docs/plans/rows/`.
 
-So a decision whose `affects` names an unregistered row passes every gate. D-710001 landed that way on 30 Dec 2026 and the owner question it opens was invisible to the board, the priority counts, claims and re-sync until D-920000 registered the row late. `docs/decisions/README.md` states the contract (`affects: TASK-KEY, TASK-KEY`), with no enforcement.
+So a decision whose `affects` names an unregistered row passes every gate. D-710001 landed that way on 30 Dec 2026 and the owner question it opens was invisible to the board, the priority counts, claims and re-sync until D-930000 registered the row late. `docs/decisions/README.md` states the contract (`affects: TASK-KEY, TASK-KEY`), with no enforcement.
 
 ## What the check should be
 
