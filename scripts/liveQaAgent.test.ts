@@ -66,7 +66,11 @@ describe("live agent response projections", () => {
   });
 
   it("uses the exact tool list, callback and key format expected by the agent product", () => {
-    expect(REQUIRED_MCP_TOOLS).toEqual(["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "propose_ask"]);
+    expect(REQUIRED_MCP_TOOLS).toEqual([
+      "search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes",
+      "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles",
+      "propose_ask",
+    ]);
     expect(AGENT_REDIRECT_URI).toBe("https://qa-agent-live.invalid/callback");
     expect(AGENT_KEY_PATTERN.test(KEY)).toBe(true);
     expect(AGENT_KEY_PATTERN.test("sw_abc")).toBe(false);

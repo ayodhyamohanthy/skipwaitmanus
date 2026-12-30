@@ -337,7 +337,7 @@ export default function MyCompanyInbox() {
     if (!verified || !Number.isInteger(requestedId) || requestedId <= 0 || !requests.length || selectedId) return;
     const requested = requests.find(item => item.id === requestedId);
     if (!requested) return;
-    if (requested.status !== "pending" || requested.isClaimedByYou) go(`/conversation/${requested.id}?from=inbox`);
+    if (requested.status !== "pending" || requested.isClaimedByYou) go(`/conversation/${requested.id}`);
     else setSelectedId(requested.id);
   }, [verified, requestedId, requests, selectedId]);
 
@@ -398,7 +398,7 @@ export default function MyCompanyInbox() {
       openerRef.current = null;
       leaveDetailEntry();
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
-      notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
+      notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}`);
     };
     try {
       const option = passReason ? PASS_REASON_OPTIONS.find(entry => entry.code === passReason) : null;
@@ -477,7 +477,7 @@ export default function MyCompanyInbox() {
         clearStaleNotice();
         const next = key === "j" ? Math.min(requests.length - 1, openIndex + 1) : Math.max(0, openIndex < 0 ? 0 : openIndex - 1);
         const nextAsk = requests[next];
-        if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
+        if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}`);
         else if (nextAsk) openDetail(nextAsk.id);
       } else if (key === "p" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); setPassOpen(true); }
       else if (key === "a" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); openAccept(); }
@@ -598,7 +598,7 @@ export default function MyCompanyInbox() {
         <GoalButton variant="primary" className="mt-4" onClick={() => {
           clearStaleNotice();
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
-          if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
+          if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}`);
           else openDetail(next.id);
         }}>Read next request</GoalButton>
       </section> : null}
@@ -616,7 +616,7 @@ export default function MyCompanyInbox() {
                 id={`queue-row-${item.id}`}
                 density="queue"
                 selected={item.id === selectedId}
-                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}?from=inbox`); else openDetail(item.id); }}
+                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}`); else openDetail(item.id); }}
                 title={roleTitle(item)}
                 trailing={<GoalStatus status={claimed ? "queue_review" : "queue_new"} label={claimed ? "Under review" : "New"} />}
                 meta={<span>{displayJobFunction(item.jobFunction) ?? item.companyName ?? item.companyDomain}{left ? <>{" · "}<GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></> : null}{due ? <>{" · "}<GoalNum>{due}</GoalNum></> : null}</span>}
@@ -647,7 +647,7 @@ export default function MyCompanyInbox() {
               const next = Math.max(0, Math.min(requests.length - 1, openIndex + step));
               const nextAsk = requests[next];
               if (nextAsk && nextAsk.id !== selected.id) {
-                if (nextAsk.status !== "pending" || nextAsk.isClaimedByYou) go(`/conversation/${nextAsk.id}?from=inbox`);
+                if (nextAsk.status !== "pending" || nextAsk.isClaimedByYou) go(`/conversation/${nextAsk.id}`);
                 else openDetail(nextAsk.id);
               }
             }}

@@ -253,11 +253,21 @@ export const creditUsedPhrase = (levelCost: boolean): string => (levelCost ? "it
 /** Administrator-only copy (approval queue/record), not a public surface: left as-is by D-180. */
 export const creditReservedPhrase = (levelCost: boolean): string => (levelCost ? "Credits reserved" : "1 credit reserved");
 
+/**
+ * D-720000 (MONEY-free-card-claims-how-it-works, D-079, D-1259): the two landing cost sentences carry the
+ * verified-card condition the other public claims carry while the production mirror requires it; with the
+ * mirror off both are byte-identical to the earlier words. The flag parameter exists for the mirror-off pin.
+ */
+export const landingReferralCostCopy = (verifiedCard: boolean = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD): { stepBody: string; fairRule: string } => ({
+  stepBody: `See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance${verifiedCard ? " with a verified card" : ""}, then one you purchased.`,
+  fairRule: `A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies${verifiedCard ? ", with a verified card" : ""}.`,
+});
+
 /** Current request-level allowances (D-219/D-367), shared by mounted and prerendered landing pages. */
 export const LANDING_REFERRAL_COST = {
-  stepBody: "See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.",
+  stepBody: landingReferralCostCopy().stepBody,
   waitBody: "A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
-  fairRule: "A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.",
+  fairRule: landingReferralCostCopy().fairRule,
 } as const;
 
 /**

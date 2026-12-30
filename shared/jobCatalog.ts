@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 
-/** Launch switch. QA flips this on after the deployed-unavailable check. */
+/** Launch switch, on: shared/jobCatalog.ts:11, JOB_CATALOG_ENABLED = true (false is the one-line rollback). */
 export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;

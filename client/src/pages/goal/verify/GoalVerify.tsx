@@ -19,6 +19,7 @@ import { companyInitialsFromDomain, companySlugFromDomain } from "@shared/compan
 import { fetchCompanyAccess, fetchProfileHandle, fetchReferrerInboxCount, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { trackClarityEvent } from "@/lib/clarity";
 import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -367,6 +368,8 @@ export default function GoalVerify() {
         if (inviteCode) { try { window.sessionStorage.removeItem(COVERAGE_INVITE_SESSION_KEY); } catch { /* storage is best effort */ } }
         if (enrolled.rewarded) setInviteOutcome("rewarded");
         else if (enrolled.pendingFirstDecision) setInviteOutcome("pending");
+        // REFER-coverage-invite-funnel-events (D-3500): the verify step of a coverage invitation, once per invite outcome, no identifier.
+        if (enrolled.rewarded || enrolled.pendingFirstDecision) trackClarityEvent("journey_coverage_invite_verified");
       }
       catch (reason) {
         // A rejected receipt is spent or expired: the next try needs a new code.
