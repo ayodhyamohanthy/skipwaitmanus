@@ -1865,6 +1865,25 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent payment-grant route and the truthful acting sentence in both files (D-443, D-770000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the calling grant's own payment-grant state through the grant surface (the paid-spend and checkout-prepare settings, the cap, the allowed referral levels and plans and the lifetime spent count the `/agents` payment controls show; any live grant; read-only, never changing the settings or spending)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/payment-grant"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/me`, `/payment-grant`, `/requests`");
+      expect(line).toContain("The agent payment-grant route covers the grant owner's own payment grant for the calling agent");
+      expect(line).toContain("`GET /api/agent/v1/payment-grant` returns the calling grant's own payment-grant state");
+      expect(line).toContain("`agentPaymentGrantStateSchema`");
+      expect(line).toContain("read-only, no `send` scope, never another agent's or another person's");
+      expect(line).toContain("404 when the agent switch or `AGENT_PAYMENT_GRANTS_ENABLED` is off");
+      expect(line).toContain("503 `paymentGrantUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the settings, scopes, cap, spent count or key prefix");
+    }
+  });
+
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2171,6 +2190,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request preview route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
+      "The agent payment-grant route covers",
       "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
