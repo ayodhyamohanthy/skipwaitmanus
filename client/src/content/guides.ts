@@ -26,6 +26,7 @@ import {
 } from "@shared/employerRulesCopy";
 
 import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "@shared/planFamily";
+import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 
 /** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every free-allowance claim carries while the production mirror requires it. */
 const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
@@ -1025,8 +1026,11 @@ const REFERRAL_REFUND_RULES: Guide = {
     },
     {
       question: "Does skipwait.me refund a request nobody answers?",
-      answer:
-        "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up or the request expires unclaimed. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
+      // GUIDES-refund-no-expiry (D-31000000, D-174, D-411): live has no request expiry, so the answer states the
+      // no-expiry rule; with the switch off it keeps the expiring answer byte-for-byte.
+      answer: ASK_NO_EXPIRY_ENABLED
+        ? "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request stays open until someone answers it or you withdraw it; it does not expire."
+        : "The moment one can see your referral request, 1 is deducted from your balance, and it comes back if you withdraw before anyone picks it up or the request expires unclaimed. If a claimed request reopens after an employee declines, you can withdraw it, but the referral stays used - a decline does not return it, only a withdrawal before pickup does. A request to a company where no verified employee is available yet waits at no cost and does not expire.",
     },
     {
       question: "Is a paid referral worth it?",
