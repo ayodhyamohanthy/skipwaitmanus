@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-assistants-access",
   "branch": "agent/queue/agent-act-assistants-access-20261230",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-630000",
   "dependsOn": [],
   "epic": "ROADMAP",
