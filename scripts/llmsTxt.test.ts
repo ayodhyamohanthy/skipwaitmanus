@@ -1056,6 +1056,29 @@ describe("llms.txt (D-443)", () => {
     expect(line).not.toContain("the joiner's claim");
   });
 
+  it("documents the agent ask-invite claim route and the truthful acting sentence (D-443, D-5200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("claiming a one-time referral invite link the person received (`/r/:token`) through the grant surface");
+      expect(acting).toContain("the `send` scope is required");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/ask-invites/claim"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/ask-invites/claim`");
+      expect(line).toContain("The referral invite claim route covers");
+      expect(line).toContain("`POST /api/agent/v1/ask-invites/claim` takes `{ token }`");
+      expect(line).toContain("needs the `send` scope");
+      expect(line).toContain("the token never goes in the URL, log or audit");
+      expect(line).toContain("`{ outcome: delivered | held | reserved }`");
+      expect(line).toContain("404 when the agent switch or `BYOR_LINK_ENABLED` is off");
+      expect(line).toContain("403 `askInviteClaimScope` without the `send` scope");
+      expect(line).toContain("400 `askInviteClaimInvalid`");
+      expect(line).toContain("503 `askInviteClaimUnavailable` when the store is unavailable");
+      expect(line).toContain("the audit log records only the outcome");
+    }
+  });
+
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2282,6 +2305,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request review decision routes cover",
       "The request preview route covers",
       "The referrer claim route covers",
+      "The referral invite claim route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
