@@ -669,7 +669,7 @@ export const agentProfileSchema = z.strictObject({
   bio: z.string().max(2000).nullable(),
   skills: z.string().max(1000).nullable(),
   openTo: z.string().max(1000).nullable(),
-  handle: z.string().max(64).nullable(),
+  handle: z.string().max(40).nullable(),
   profileVisibility: z.enum(["public", "link", "private"]),
   updatedAt: z.iso.datetime().nullable(),
 });
@@ -715,8 +715,7 @@ const agentIso = (value: unknown): string | null => {
 };
 const agentText = (value: unknown, max: number): string | null => (typeof value === "string" ? value.slice(0, max) : null);
 
-/** D-443 (2), AGENT-MCP-read-tools: pure mappers shared by the REST handlers and the MCP tools. */
-export function agentCreditsSummaryView(row: {
+export type AgentCreditsSummaryInput = {
   plan: string;
   monthlyAllowance: number;
   monthlyCreditsRemaining: number;
@@ -732,7 +731,10 @@ export function agentCreditsSummaryView(row: {
   ledger?: unknown;
   cardValidated: boolean;
   freeCreditsLocked: boolean;
-}, slots?: unknown): AgentCreditsSummary {
+};
+
+/** D-443 (2), AGENT-MCP-read-tools: pure mappers shared by the REST handlers and the MCP tools. */
+export function agentCreditsSummaryView(row: AgentCreditsSummaryInput, slots?: unknown): AgentCreditsSummary {
   return agentCreditsSummarySchema.parse({
     plan: row.plan,
     monthlyAllowance: row.monthlyAllowance,
@@ -767,14 +769,12 @@ export function agentSavedRoleView(row: unknown): AgentSavedRole {
   });
 }
 
-export function agentWorkItemView(row: {
-  id: number; title: string; kind: string; source: string | null; url: string | null;
-  pinned: boolean; visibleOnProfile: boolean; createdAt: Date | string; updatedAt: Date | string;
-}): AgentWorkItemView {
+export function agentWorkItemView(row: unknown): AgentWorkItemView {
+  const record = row && typeof row === "object" ? row as Record<string, unknown> : {};
   return agentWorkItemSchema.parse({
-    id: row.id, title: row.title, kind: row.kind, source: row.source ?? null, url: row.url ?? null,
-    pinned: Boolean(row.pinned), visibleOnProfile: Boolean(row.visibleOnProfile),
-    createdAt: agentIso(row.createdAt) ?? "", updatedAt: agentIso(row.updatedAt) ?? "",
+    id: record.id, title: record.title, kind: record.kind, source: record.source ?? null, url: record.url ?? null,
+    pinned: Boolean(record.pinned), visibleOnProfile: Boolean(record.visibleOnProfile),
+    createdAt: agentIso(record.createdAt) ?? "", updatedAt: agentIso(record.updatedAt) ?? "",
   });
 }
 
@@ -805,9 +805,18 @@ export function agentProfileView(row: unknown): AgentProfile | null {
     bio: agentText(record.bio, 2000),
     skills: agentText(record.skills, 1000),
     openTo: agentText(record.openTo, 1000),
-    handle: agentText(record.handle, 64),
+    handle: agentText(record.handle, 40),
     profileVisibility: visibility,
     updatedAt: agentIso(record.updatedAt),
+  });
+}
+
+export function agentProfileResponseView(mine: { displayName: unknown; profile: unknown; workItems: unknown[]; setup: unknown }): AgentProfileResponse {
+  return agentProfileResponseSchema.parse({
+    displayName: agentText(mine.displayName, 200),
+    profile: agentProfileView(mine.profile),
+    workItems: mine.workItems.map(agentWorkItemView),
+    setup: mine.setup,
   });
 }
 
