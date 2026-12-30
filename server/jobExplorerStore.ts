@@ -423,7 +423,10 @@ export function buildCombinedAggregateQuery(input: JobsResultsQuery, now: Date, 
   // The facet union's own branches, each keeping its facet name and its two value columns.
   const facetBranch = (facet: string, value: SQL, dimension: Dimension, extra: SQL = sql``) => {
     const grouped = sql`CAST(${value} AS CHAR(255))`;
-    return sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', ${sqlString(facet)}, 'a', ${grouped}, 'b', '') AS payload, COUNT(*) AS n ${source}
+    // ANY_VALUE around the grouped expression, not the bare one: MySQL's only_full_group_by matches a
+    // SELECT item to its GROUP BY item syntactically, and an expression nested inside JSON_OBJECT is not
+    // recognised as the same expression - it refuses the statement instead.
+    return sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', ${sqlString(facet)}, 'a', ANY_VALUE(${grouped}), 'b', '') AS payload, COUNT(*) AS n ${source}
       WHERE ${predicates(query, now, dimension, locationFilter, presentIds)} ${extra} GROUP BY ${grouped}`;
   };
   const facetBranches: SQL[] = [
@@ -445,11 +448,11 @@ export function buildCombinedAggregateQuery(input: JobsResultsQuery, now: Date, 
 
   const branches: SQL[] = [
     sql`SELECT 'summary' AS kind, JSON_OBJECT(${sql.join(summary, sql`, `)}) AS payload, COUNT(*) AS n ${source} WHERE ${where}`,
-    sql`SELECT 'locations' AS kind, JSON_OBJECT('locations', ANY_VALUE(j.locations), 'workMode', j.workMode) AS payload, COUNT(*) AS n ${source}
+    sql`SELECT 'locations' AS kind, JSON_OBJECT('locations', ANY_VALUE(j.locations), 'workMode', ANY_VALUE(j.workMode)) AS payload, COUNT(*) AS n ${source}
       WHERE ${predicates(query, now, "locations", locationFilter, presentIds)} GROUP BY SHA2(j.locations, 256), j.workMode`,
-    sql`SELECT 'companies' AS kind, JSON_OBJECT('slug', c.slug, 'name', c.name) AS payload, COUNT(*) AS n ${source}
+    sql`SELECT 'companies' AS kind, JSON_OBJECT('slug', ANY_VALUE(c.slug), 'name', ANY_VALUE(c.name)) AS payload, COUNT(*) AS n ${source}
       WHERE ${predicates(query, now, "companies", locationFilter, presentIds)} GROUP BY c.id, c.slug, c.name`,
-    sql`SELECT 'industries' AS kind, JSON_OBJECT('value', c.industry) AS payload, COUNT(*) AS n ${source}
+    sql`SELECT 'industries' AS kind, JSON_OBJECT('value', ANY_VALUE(c.industry)) AS payload, COUNT(*) AS n ${source}
       WHERE ${predicates(query, now, "industries", locationFilter, presentIds)} AND c.industry <> '' GROUP BY c.industry`,
     ...facetBranches,
   ];
