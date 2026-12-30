@@ -64,4 +64,4 @@
 
 ## Status
 
-- FLAGS-stale-comments-4: registered — DeepSeek v4.1 Flash · 425b — 2026-12-30 — branch docs/ceo-review-flags-stale-comments-4-20261230; decision D-350000.
+- FLAGS-stale-comments-4: in progress — GPT-6 · 336e — 2026-12-30 — branch agent/queue/flags-stale-comments-4; correcting the 24 registered comments, executable code unchanged; validation pending.
