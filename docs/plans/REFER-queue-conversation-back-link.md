@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-queue-conversation-back-link: in progress — DeepSeek V4.1 · 156d — 2026-12-30 — branch agent/queue/refer-queue-conversation-back-link
+- REFER-queue-conversation-back-link: done — 7828a4a518 — DeepSeek V4.1 · 156d — 2026-12-30 — branch agent/queue/refer-queue-conversation-back-link (merged with main 65de5e646e as 22018a5ed1): `MyCompanyInbox.tsx` drops `?from=inbox` from the six conversation navigations (lines 340, 401, 480, 601, 619, 650) so a queue-opened conversation returns to `/queue`; `ReferrerConversation.tsx` labels the `/queue` back and state links `Referral queue`, keeping `Inbox` for `/inbox` and `All requests` otherwise. Red-first: the five suites failed 15/126 before and pass 126/126 after on the merged head; `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `pnpm build` pass; required CI and the live readback are unverified until the PR lands.
