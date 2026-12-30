@@ -77,4 +77,4 @@
 
 ## Status
 
-- AGENT-ACT-ask-invite-claim: todo — registered by the D-5200000 CEO review (docs only); no build, and no code written.
+- AGENT-ACT-ask-invite-claim: in progress — DeepSeek · 0486 — 2026-12-31 — branch agent/queue/agent-act-ask-invite-claim
