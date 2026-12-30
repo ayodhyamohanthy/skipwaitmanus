@@ -263,8 +263,10 @@ import {
   agentOpportunityClosedResponseSchema,
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
+  agentReferrerMonthlyHomeResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
+  type AgentReferrerMonthlyHome,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -1382,6 +1384,15 @@ export type SeekerAgentRouteDeps = {
   referrerPreferences?: {
     read: (userId: number) => Promise<AgentReferrerPreferencesStoreView | null>;
     update: (userId: number, input: AgentReferrerPreferencesPatch) => Promise<AgentReferrerPreferencesStoreView | null>;
+  };
+  /**
+   * D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the person's own monthly
+   * capacity read model (`getReferrerHome` in server/db.ts), always on the grant owner's
+   * user id; the read model, D-062 allocated slots and routing state stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  referrerHome?: {
+    load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -2974,6 +2985,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
       return referrerPreferencesUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-monthly-home (D-443 (2), D-420000): the grant owner's own monthly capacity read model ----
+  // Same `getReferrerHome` / `buildReferrerHome` read model the person's GET /api/referrer/home route
+  // uses, always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and
+  // nothing changes routing, state or credits. The audit event carries only the outcome — never the
+  // capacity counts, routing state, waiting/expiring counts, company domain or another account's row.
+  const referrerHomeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/home", referrerHomeLimit, async (req, res) => {
+    const action = "agent.referrer_home_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerHome) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+    try {
+      const home = await deps.referrerHome.load(grant.userId);
+      const view = agentReferrerMonthlyHomeResponseSchema.parse({ home });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
     }
   });
 
