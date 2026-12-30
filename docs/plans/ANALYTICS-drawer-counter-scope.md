@@ -51,4 +51,4 @@
 
 ## Status
 
-- ANALYTICS-drawer-counter-scope: todo — registered by D-3200000 (30 Dec 2026); no build yet.
+- ANALYTICS-drawer-counter-scope: in progress — DeepSeek · 6a4a — 2026-12-31 — branch agent/queue/analytics-drawer-counter-scope
