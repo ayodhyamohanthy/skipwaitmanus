@@ -380,8 +380,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("any live grant may list the grant owner's own hidden companies");
     expect(line).toContain("adding or removing one needs the `send` scope");
     expect(line).toContain("same directory-resolution, duplicate and ownership rules as Settings → Privacy");
-    expect(line).toContain("never changes talent-discovery consent");
+    expect(line).toContain("consent changes only through the talent-consent routes");
     expect(line).toContain("never the hidden company's name or domain");
+    expect(line).toContain("`/talent-consent`");
+    expect(line).toContain("`/talent-consent/access-history`");
+    expect(line).toContain("`/talent-consent/grant`");
+    expect(line).toContain("`/talent-consent/revoke`");
+    expect(line).toContain("`/talent-consent/revoke-employer`");
+    expect(line).toContain("any live grant may read it");
+    expect(line).toContain("grant, revoke and revoke-employer need the `send` scope");
+    expect(line).toContain('record `source: "agent"` on the grant');
+    expect(line).toContain("follow the same policy-version, field, active-job-seeker-profile and immediate-revoke rules as Settings → Privacy");
+    expect(line).toContain("record only counts and flags in the audit — never a field value, employer name, employer id, policy text or reason text");
   });
 
   it("documents the agent notification routes on the grant REST surface and the truthful acting sentence (D-443, D-878)", () => {
