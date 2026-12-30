@@ -41,6 +41,14 @@ export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-
 // bugs on /plans, /billing and /suggest-company (issues #4402-#4404) whenever the API was cold or rolling out.
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 15_000, MAX_LINE = 300;
 
+// Issue #7167 (previously filed as #2405, #2447 and #2505, each closed by the next passing run): the Saved alerts click
+// and its response waiter shared one 10 s quiet budget. On a slow or cold page the click's actionability wait can
+// outlast that budget, the waiter expires before the click fires GET /api/seeker-alerts, and the run files a false
+// "failed or timed out" bug while the Saved alerts view loads normally (the 320 px capture in run 52740540416 shows
+// the loaded list). The waiter is still created before the click so no fast response is missed, but its deadline
+// covers the click's own wait plus the response window.
+const SAVED_ALERTS_RESPONSE_TIMEOUT_MS = ACCOUNT_MENU_TIMEOUT_MS + QUIET_TIMEOUT_MS;
+
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
   const v = value || "both";
@@ -244,10 +252,9 @@ async function visit(page, role, route, viewport, current, io, redact) {
 /** Reads the seeker's real Saved view without creating, pausing or removing an alert. */
 async function captureSavedAlerts(page, viewport, current, io) {
   try {
-    const [response] = await Promise.all([
-      page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: QUIET_TIMEOUT_MS }).catch(() => null),
-      page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS }),
-    ]);
+    const responsePromise = page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: SAVED_ALERTS_RESPONSE_TIMEOUT_MS }).catch(() => null);
+    await page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
+    const response = await responsePromise;
     current.savedAlertsStatus = response?.status() ?? null;
     if (!response?.ok()) current.savedAlertsError = response ? `GET /api/seeker-alerts answered ${response.status()}` : "GET /api/seeker-alerts failed or timed out";
     const saved = page.locator('[data-skipwait-saved-alerts="live"]');

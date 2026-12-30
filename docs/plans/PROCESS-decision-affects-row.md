@@ -55,3 +55,8 @@ Do not touch any decision body, `docs/DECISIONS.md`, `docs/plans/DEVICE-preview-
 ## Out of scope
 
 No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. No change to `scripts/nextTaskCore.mjs` or the picker. No retroactive renumbering of any decision id. No new decision file for this row's build; it lands as the code and metadata change the packet describes.
+
+## Status
+
+- PROCESS-decision-affects-row: in progress — DeepSeek · 0152 — 2026-12-30 — branch agent/queue/process-decision-affects-row.
+- PROCESS-decision-affects-row: done — 969a775253 — DeepSeek · 0152 — 2026-12-30 — branch agent/queue/process-decision-affects-row — added the affects resolution test to `scripts/decisionFileShape.test.ts` using the picker's `parseDecisionFile`, `decisionFilesIn`, `parseDecisionRegister`, `mergeDecisionRegister` and `readRowRegister` (every affects token must resolve to a row id in `docs/plans/rows/` or a decision id in the register; `none`/absent valid); the red run named only D-1141 `NO-SHOW-ban`, D-1246 `GATE-dispatch-measurement`, D-640001 `d222-referral-count-on-referrer-surfaces` and D-9993 `NO-SHOW-ban`, `SAFETY-report-reasons` (D-710001 not named); corrected only the `affects:` front-matter lines of those four decisions to `NO-SHOW-call-ui, NO-SHOW-decision-evidence, REFER-email-review-no-show, AGENT-ACT-referral-calls`, `none`, `D-222-referral-count-shell` and `none`; focused 3 files 683/683, `pnpm check` and `node scripts/queueJsonCanonical.mjs --check` pass.

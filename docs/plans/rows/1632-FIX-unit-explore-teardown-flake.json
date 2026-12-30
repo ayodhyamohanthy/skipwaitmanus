@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "fix-unit-explore-teardown-flake",
   "branch": "agent/queue/fix-unit-explore-teardown-flake",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1372",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "process-decision-affects-row",
   "branch": "agent/queue/process-decision-affects-row",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-930000",
   "dependsOn": [],
   "epic": "ROADMAP",

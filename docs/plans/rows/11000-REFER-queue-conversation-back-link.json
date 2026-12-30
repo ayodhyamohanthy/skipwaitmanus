@@ -18,6 +18,9 @@
     "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
     "client/src/pages/myCompanyInbox.goalReview.test.tsx",
     "client/src/pages/myCompanyInbox.vouch.test.tsx",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "e2e/mobile-install-release.e2e.ts",
+    "e2e/mobile-v2-release.e2e.ts",
     "docs/plans/REFER-queue-conversation-back-link.md",
     "docs/plans/rows/11000-REFER-queue-conversation-back-link.json"
   ],

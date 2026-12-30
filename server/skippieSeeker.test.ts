@@ -523,3 +523,55 @@ describe("flow guards", () => {
     expect(draft.suggestedNote).not.toContain("Node.js");
   });
 });
+
+// COPY-skippy-ask-words (D-910000, D-180): the chat replies used to call the referral request an "ask".
+describe("chat replies say referral request, not the noun ask (D-910000)", () => {
+  it("restart reply uses referral request", async () => {
+    const { deps } = makeDeps();
+    const out = await advanceSkippieSeeker(7, newSkippieSession(), { kind: "restart" }, deps);
+    expect(out.replies[0]).toContain("strongest referral request");
+    expect(out.replies[0]).not.toMatch(/\basks?\b/i);
+  });
+
+  it("unreadable-resume reply uses referral request", async () => {
+    const { deps } = makeDeps({ extractResumeText: vi.fn(async () => "") });
+    const { session } = await drive(
+      7,
+      newSkippieSession(),
+      [{ kind: "text", text: "https://careers.acme.com/jobs/123" }, { kind: "choose_resume", attachmentId: 11 }],
+      deps,
+    );
+    const out = await advanceSkippieSeeker(7, session, { kind: "consent", allow: true }, deps);
+    const reply = out.replies.join(" ");
+    expect(reply).toContain("send your referral request");
+    expect(reply).not.toMatch(/\basks?\b/i);
+  });
+
+  it("tailored-resume build, guard and saved replies use referral request", async () => {
+    const { deps } = makeDeps();
+    let { session } = await drive(7, newSkippieSession(), [...toFit, { kind: "tailor_start" }], deps);
+    const gaps = session.gaps ?? [];
+    expect(gaps.length).toBeGreaterThan(0);
+    ({ session } = await drive(7, session, [{ kind: "tailor_skill", skill: gaps[0], knows: true }], deps));
+    const built = await advanceSkippieSeeker(7, session, { kind: "tailor_build" }, deps);
+    expect(built.replies[0]).toContain("use it for this referral request, or keep your original");
+    expect(built.replies[0]).not.toMatch(/\basks?\b/i);
+    const guarded = await advanceSkippieSeeker(7, built.session, { kind: "text", text: "hello" }, deps);
+    expect(guarded.replies[0]).toBe("Use the tailored resume for this referral request, or keep your original?");
+    const saved = await advanceSkippieSeeker(7, guarded.session, { kind: "tailor_approve", approve: true }, deps);
+    expect(saved.replies[0]).toContain("as the resume for this referral request");
+    expect(saved.replies[0]).not.toMatch(/\basks?\b/i);
+  });
+
+  it("done reply uses referral request and keeps the verb ask at another company", async () => {
+    const { deps } = makeDeps();
+    let { session } = await drive(7, newSkippieSession(), [...toFit, { kind: "submit_note", text: NOTE }], deps);
+    ({ session } = await drive(7, session, [{ kind: "confirm_send", send: true }], deps));
+    expect(session.step).toBe("done");
+    const out = await advanceSkippieSeeker(7, session, { kind: "text", text: "hello" }, deps);
+    const reply = out.replies[0];
+    expect(reply).toContain("Your referral request is already in.");
+    expect(reply).toContain("ask at another company");
+    expect(reply.replace(/ask at another company/i, "")).not.toMatch(/\basks?\b/i);
+  });
+});
