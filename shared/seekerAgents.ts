@@ -1550,6 +1550,10 @@ export const AGENT_ERROR = {
   askDraftScope: "This agent cannot change your saved draft",
   /** D-443 (2), D-1223 (AGENT-ACT-ask-draft): the person's saved ask draft store is unavailable right now. */
   askDraftUnavailable: "Your saved draft is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): the composed radar read is unavailable right now. */
+  seekerRadarUnavailable: "Your radar is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-61000 (AGENT-ACT-seeker-radar): only an optional `since` date inside the past 30 days is accepted. */
+  seekerRadarQuery: "Use only a since date in the past 30 days.",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
   /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */

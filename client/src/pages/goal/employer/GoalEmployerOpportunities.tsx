@@ -21,6 +21,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { EmployerGoalFrame } from "./EmployerGoalFrame";
 import { SPONSOR_TIERS, type SponsorTier } from "./sponsorTiers";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 
 export const GOAL_PAGE = { goalLine: "Sponsor a role." } as const;
 
@@ -47,6 +48,8 @@ export default function GoalEmployerOpportunities() {
   const [postPay, setPostPay] = useState("");
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState("");
+  // MOBILE-custom-dialog-back (D-217530): the sponsor sheet owns one marked history entry, so Back closes it.
+  useSheetBackClose(sponsorFor !== null, () => setSponsorFor(null));
 
   useEffect(() => {
     applySeo({ title: "Sponsor a role on skipwait.me", description: "A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.", path: "/employer/opportunities" });
