@@ -2751,7 +2751,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // ---- AGENT-ACT-seeker-radar (D-443 (2), D-61000): the person's own composed /radar payload ----
   // Same loader, query schema, clamp, caps and coverage rules the signed-in /radar home uses, always
   // on the grant owner's own user id. Any live grant may read; the audit event carries the outcome only.
-  const seekerRadarLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const seekerRadarLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
 
   app.get("/api/agent/v1/radar", seekerRadarLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });

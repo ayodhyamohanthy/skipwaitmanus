@@ -103,6 +103,14 @@ describe("agent radar route: switches and grant checks (D-443 (2), D-61000)", ()
     expect(h.events).toEqual([]);
   });
 
+  it("keeps answering 404 under repeated reads while the agent switch is off", async () => {
+    const h = makeApp({ enabled: false });
+    for (let i = 0; i < 70; i += 1) expect((await getRadar(h.app)).status).toBe(404);
+    expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(h.load).not.toHaveBeenCalled();
+    expect(h.events).toEqual([]);
+  });
+
   it("answers 401 for a missing, malformed or unknown key", async () => {
     const h = makeApp();
     const missing = await request(h.app).get(RADAR_PATH);
