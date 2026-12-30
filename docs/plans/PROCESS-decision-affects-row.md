@@ -55,3 +55,7 @@ Do not touch any decision body, `docs/DECISIONS.md`, `docs/plans/DEVICE-preview-
 ## Out of scope
 
 No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. No change to `scripts/nextTaskCore.mjs` or the picker. No retroactive renumbering of any decision id. No new decision file for this row's build; it lands as the code and metadata change the packet describes.
+
+## Status
+
+- PROCESS-decision-affects-row: in progress — DeepSeek · 0152 — 2026-12-30 — branch agent/queue/process-decision-affects-row.
