@@ -69,4 +69,4 @@
 
 ## Status
 
-- AGENT-ACT-prep-note: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `a8c05b5170`.
+- AGENT-ACT-prep-note: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · e087 — 2026-12-30 — branch agent/queue/agent-act-prep-note
