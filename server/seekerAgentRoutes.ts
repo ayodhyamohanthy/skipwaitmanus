@@ -287,6 +287,8 @@ import {
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
+  agentReferrerSaveRequestSchema,
+  agentReferrerSaveResultSchema,
   agentReferrerAvailabilityRequestSchema,
   agentReferrerAvailabilityResponseSchema,
   agentRequestDetailResponseSchema,
@@ -1624,6 +1626,13 @@ export type SeekerAgentRouteDeps = {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
   };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner's own save or unsave on a
+   * pending referral request through the same `saveCompanyReferralRequest` store the person's
+   * POST /api/company-referrals/:requestId/save route calls, always on the grant owner's own id;
+   * answers the store's own `{ requestId, saved }` shape. Optional so an older caller answers 503.
+   */
+  saveReferralRequest?: (userId: number, requestId: number, saved: boolean) => Promise<{ requestId: number; saved: boolean }>;
   /**
    * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
    * capacity through the same verified-work-email check, `openCompanyReferralAvailability` store,
@@ -4310,6 +4319,75 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-save (D-443 (2), D-5100000): the grant owner's own save or unsave on a pending ask ----
+  // The same `saveCompanyReferralRequest` store, verified-work-email check, company listed-domain
+  // family, D-393 sandbox pair, block, first-look and pending-state rules the person's
+  // POST /api/company-referrals/:requestId/save route uses, always on the grant owner's own id.
+  // Needs the existing `draft` scope (a personal bookmark like saved roles and job alerts). The
+  // answer is the store's own strict `{ requestId, saved }`; the audit event carries only the
+  // outcome and `request <id> saved=<bool>` — never the company domain, seeker, referrer identity,
+  // note or another account's row.
+  const referrerSaveRequestId = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/save", agentActLimit, async (req, res) => {
+    const action = "agent.request_saved";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSaveScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveScope });
+    }
+    const requestId = referrerSaveRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+    }
+    const parsed = agentReferrerSaveRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} invalid body` });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+    }
+    const saved = parsed.data.saved;
+    const detail = `request ${requestId} saved=${saved}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
+    };
+    if (!deps.saveReferralRequest || !deps.getBlockedReferralRequestIds) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+    }
+    try {
+      const result = agentReferrerSaveResultSchema.parse(await deps.saveReferralRequest(grant.userId, requestId, saved));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/verify your work email before saving referrals/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveUnverified });
+      }
+      if (/no longer available to save/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
     }
   });
 
