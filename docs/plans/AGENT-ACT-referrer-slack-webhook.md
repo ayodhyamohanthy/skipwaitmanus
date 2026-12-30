@@ -70,4 +70,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-slack-webhook: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `e32b48b65c4e9bab8a5d7418b1a04748c97bf23a`.
+- AGENT-ACT-referrer-slack-webhook: in progress — DeepSeek V4.1 Flash · 7329 — 2026-12-30 — branch agent/queue/agent-act-referrer-slack-webhook
