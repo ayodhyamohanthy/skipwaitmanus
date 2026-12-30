@@ -1,6 +1,7 @@
 // OPEN-interest-inbox tests (D-425, D-471, D-480): the seeker inbox, accept/decline
 // decisions, privacy revalidation, one-transaction acceptance seam, outbox events and
-// default-off private routes. The ordinary creator is injected here; its own wrapper and
+// private routes (OPEN_TO_REFERRALS_ENABLED = true, shared/openToReferrals.ts:9; OPEN-release row 0297 is done).
+// The ordinary creator is injected here; its own wrapper and
 // rollback/replay proof lives in server/db.opportunityFirstLook.test.ts.
 import express from "express";
 import request from "supertest";

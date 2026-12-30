@@ -6,8 +6,9 @@
  * is not a `companyCoverageInvitations` code (which recruits a colleague to become
  * a referrer).
  *
- * Everything here is behind `BYOR_LINK_ENABLED` (server) and `VITE_BYOR_LINK`
- * (client), both off (D-097). The raw token exists only in the 201 that creates it
+ * Everything here is behind `BYOR_LINK_ENABLED` ("true" in `wrangler.jsonc:131`) and
+ * `VITE_BYOR_LINK` ("true" in `.github/workflows/deploy-pages.yml:162`; BYOR-release,
+ * row 0231, is done; false is the one-line rollback). The raw token exists only in the 201 that creates it
  * and in the URL the seeker sends; the database stores its SHA-256 and no read
  * path ever returns it again.
  */

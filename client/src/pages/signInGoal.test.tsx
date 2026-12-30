@@ -311,12 +311,19 @@ describe("goal /sign-in footer: the money rule follows the chosen side (D-467, J
     expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe("/privacy");
   });
 
-  it("switching sides swaps the sentence both ways", () => {
+  it("the footer follows the side: Give a referral meets the /refer door, and the referrer destination switches back in place", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
-    stubLocation();
+    const assign = stubLocation();
     render(<SignIn />);
     expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(footer()?.textContent).toContain(MONEY_SENTENCE_SHORT);
+    expect(footer()?.textContent).not.toContain(REFERRING_FREE_LINE);
+    cleanup();
+    stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });
+    stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
+    render(<SignIn />);
     expect(footer()?.textContent).toContain(REFERRING_FREE_LINE);
     expect(footer()?.textContent).not.toContain(ASK_COST_SENTENCE);
     fireEvent.click(screen.getByRole("button", { name: /Find a referral/ }));
@@ -343,14 +350,19 @@ describe("goal /sign-in: referrer (work-email account only, D-030/D-057/D-494)",
     expect(screen.getByText("Work email only. We never use personal email or social logins for referrers.")).toBeTruthy();
   });
 
-  it("switching to Give a referral removes every personal and social option", () => {
+  it("Give a referral on the shared screen meets the /refer door first; ?intent=referrer keeps the work-email-only form", () => {
     stubFetch({
       "/api/auth/passkey/availability": { status: 200, body: { enabled: false } },
       "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } },
     });
-    stubLocation();
-    const { container } = render(<SignIn />);
+    const assign = stubLocation();
+    render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Company email")).toBeNull();
+    cleanup();
+    stubLocation("?intent=referrer");
+    const { container } = render(<SignIn />);
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(screen.getByLabelText("Company email")).toBeTruthy();

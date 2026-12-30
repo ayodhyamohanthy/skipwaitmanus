@@ -36,7 +36,7 @@ const accessOf = (status: ReferrerAccessState["status"], companyName: string | n
   return { status, access: { verified: status !== "unverified", domain: "acme.com", companyName, companyInitials: null, codeRequired: status === "code_required" } } as ReferrerAccessState;
 };
 
-function renderShell(props: { active?: "queue" | "find" | "inbox"; referrerSurface?: boolean } = {}) {
+function renderShell(props: { active?: "queue" | "find" | "inbox" | "asks"; referrerSurface?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -97,6 +97,22 @@ describe("GoalAppShell give-referral link keeps the page return target (D-1378)"
     renderShell({ active: "inbox", referrerSurface: true });
     expect(giveLinks().length).toBeGreaterThan(0);
     for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Freferrer-setup");
+  });
+
+  // REFER-shared-pages-give-referral-return (D-2800000): the real signed-out /conversation/:id gate
+  // (ConversationSignInGate) renders GoalAppShell with referrerSurface unset, so onReferrerSurface is false
+  // there; the give links must still carry the conversation's own return target like the gate's work-email
+  // link (D-716).
+  it("signed out on the conversation gate (referrerSurface unset), the give links keep the conversation and from=inbox", () => {
+    openAt("/conversation/12?from=inbox");
+    renderShell({ active: "inbox" });
+    expect(giveLinks().length).toBeGreaterThan(0);
+    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Fconversation%2F12%3Ffrom%3Dinbox");
+    cleanup();
+    openAt("/conversation/12");
+    renderShell({ active: "asks" });
+    expect(giveLinks().length).toBeGreaterThan(0);
+    for (const href of giveHrefs()) expect(href).toBe("/refer?returnTo=%2Fconversation%2F12");
   });
 
   it("a non-referrer GoalAppShell surface keeps GoalShell's bare /refer default", () => {
