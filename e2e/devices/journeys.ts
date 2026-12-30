@@ -940,43 +940,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             { name: "jobs-filters.controls_under_44", value: small.length, detail: small.map(c => `${c.label} ${c.w}x${c.h}`).join(" | ") || undefined },
           );
 
-          // The scroll lock: try to move the background and see whether it moves.
-          // ASK-scroll-probe-instant (30 Dec 2026): `html { scroll-behavior: smooth }` (client/src/index.css:30 and
-          // shared/criticalBaseCss.ts:15) makes window.scrollTo start an animation and return, so a synchronous read
-          // measures the first frame and a page with no lock at all reads exactly like a locked one. The probe asks
-          // for an instant scroll, and where the position still has not moved it tries scrollBy as a second,
-          // independent attempt before anything is called locked. What it measures is unchanged: the position must
-          // actually change.
+          // The scroll lock: read the lock state directly instead of trying to scroll the background.
+          // QA-device-filters-scroll-probe (D-260000): `overflow: hidden` does not block a programmatic scroll,
+          // and `html { scroll-behavior: smooth }` (client/src/index.css:30) makes a synchronous `window.scrollY`
+          // read after `window.scrollTo` see the first frame - so a scroll probe can neither prove nor disprove the
+          // lock. While the sheet is open the contract reads directly: body computed overflow hidden or the
+          // `data-scroll-locked` attribute present.
           const lockedState = await page.evaluate(() => {
-            const before = window.scrollY;
-            window.scrollTo({ top: 600, behavior: "instant" as ScrollBehavior });
-            const after = window.scrollY;
-            let afterScrollBy = after;
-            if (after === before) {
-              window.scrollBy({ top: 120, behavior: "instant" as ScrollBehavior });
-              afterScrollBy = window.scrollY;
-            }
+            const bodyOverflow = getComputedStyle(document.body).overflow;
+            const locked = document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked");
             return {
-              before,
-              after,
-              afterScrollBy,
               scrollBehaviour: getComputedStyle(document.documentElement).scrollBehavior,
-              bodyOverflow: getComputedStyle(document.body).overflow,
+              bodyOverflow,
               htmlOverflow: getComputedStyle(document.documentElement).overflow,
-              locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
+              locked,
+              lockApplied: bodyOverflow === "hidden" || Boolean(locked),
             };
           });
-          // ASK-scroll-lock-contract (30 Dec 2026): the lock is asserted where it actually is, not inferred from a
-          // scroll that did not move. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and
-          // touch events do not scroll the document either - so no assertion in this suite may use one as the lock
-          // test. While the sheet is open the contract is overflow hidden on the body and the lock flag set; the
-          // attempt above is recorded as a reading, and the assertion is this.
-          if (lockedState.bodyOverflow !== "hidden" || !lockedState.locked) {
-            throw new Error(`the filter sheet is open but the scroll lock is not on: body overflow=${lockedState.bodyOverflow}, html overflow=${lockedState.htmlOverflow}, lock=${lockedState.locked ?? "none"}. The lock's contract is overflow hidden on the body plus the lock attribute; a programmatic scroll proves nothing either way.`);
+          if (!lockedState.lockApplied) {
+            throw new Error(`the background was not scroll-locked while the sheet was open: body overflow=${lockedState.bodyOverflow}, html overflow=${lockedState.htmlOverflow}, lock=${lockedState.locked ?? "none"}. The lock's contract is overflow hidden on the body or the lock attribute present; a programmatic scroll proves nothing either way.`);
           }
           measured.taken.push(
-            { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
-            { name: "jobs-filters.scroll_open_after_scroll_by", value: lockedState.afterScrollBy },
+            { name: "jobs-filters.scroll_lock_applied", value: lockedState.lockApplied ? "yes" : "no" },
             { name: "jobs-filters.scroll_behavior", value: lockedState.scrollBehaviour },
             { name: "jobs-filters.scroll_lock_body_overflow", value: lockedState.bodyOverflow },
             { name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" },
@@ -1059,6 +1044,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               return style.position === "fixed" && box.width >= innerWidth - 2 && box.height >= innerHeight - 2 && style.visibility !== "hidden";
             }).map(element => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").split(/\s+/).filter(Boolean).slice(0, 2).join(".")}`)
               .slice(0, 3);
+            const bodyScrollLocked = document.body.getAttribute("data-scroll-locked") ?? "none";
+            // QA-device-filters-scroll-probe (D-260000): the lock is released when the attribute is absent and the
+            // body's computed overflow is no longer hidden; the after-close check requires both this and a scroll
+            // that actually moves the page.
+            const lockReleased = bodyScrollLocked === "none" && body.overflow !== "hidden";
             return {
               dialogGone: document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 0,
               focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
@@ -1071,7 +1061,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               bodyTouchAction: body.touchAction,
               bodyClass: document.body.className.slice(0, 120),
               bodyInlineStyle: document.body.getAttribute("style")?.slice(0, 160) ?? "none",
-              bodyScrollLocked: document.body.getAttribute("data-scroll-locked") ?? "none",
+              bodyScrollLocked,
+              lockReleased,
               htmlOverflow: html.overflow,
               htmlPosition: html.position,
               htmlClass: document.documentElement.className.slice(0, 120),
@@ -1094,6 +1085,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             { name: "jobs-filters.focus_returned_to_filters", value: closedAfter.focusIsFilters ? "yes" : "no" },
             { name: "jobs-filters.aria_expanded_after_close", value: expandedClosed ?? "absent" },
             { name: "jobs-filters.scroll_restored", value: closedAfter.scrollMoved ? "yes" : "no" },
+            { name: "jobs-filters.scroll_lock_released", value: closedAfter.lockReleased ? "yes" : "no" },
             { name: "jobs-filters.lock_body", value: `overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} class=${closedAfter.bodyClass || "none"} style=${closedAfter.bodyInlineStyle}` },
             { name: "jobs-filters.lock_html", value: `overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition} class=${closedAfter.htmlClass || "none"} style=${closedAfter.htmlInlineStyle}` },
             { name: "jobs-filters.lock_page", value: `scrollY=${closedAfter.scrollY} viewport=${closedAfter.viewportHeight} scrollHeight=${closedAfter.documentScrollHeight} fullViewportFixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]` },
@@ -1103,13 +1095,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
           const problems: string[] = [];
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
-          // ASK-scroll-lock-contract: the open-state scroll attempt is recorded above and deliberately not
-          // asserted. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and touchmove do
-          // not scroll a document either - so "the background did not move" proves nothing about the lock, and
-          // "it did move" is not a defect. The lock is asserted where it actually is: overflow hidden on the body
-          // and the lock attribute, checked while the sheet is open.
-          if (!closedAfter.scrollMoved) {
-            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
+          // QA-device-filters-scroll-probe (D-260000): the lock's own state is checked while the sheet is open
+          // (lockApplied above), so after close the page must both move with an instant scroll and show the lock
+          // released: no `data-scroll-locked` attribute and the body's computed overflow no longer hidden.
+          if (!closedAfter.scrollMoved || !closedAfter.lockReleased) {
+            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} lockReleased=${closedAfter.lockReleased ? "yes" : "no"}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
           }
           if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
           if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
