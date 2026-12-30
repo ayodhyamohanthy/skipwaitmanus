@@ -10,6 +10,20 @@ const fullText = readFileSync(path.join(__dirname, "..", "client/public/llms-ful
 const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
 const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
 
+describe("agent pitch-card documentation (D-49000)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the owned read and its limits in %s", (_name, body) => {
+    const acting = body.split("\n").find(line => line.includes("Acting for a person"));
+    expect(acting).toContain("reading that person's own pitch-card prefill through the grant surface");
+    const routes = body.split("\n").find(line => line.includes("authenticated REST surface"));
+    expect(routes?.split("). Each request")[0]).toContain("/pitch-card");
+    const rule = body.split("\n").find(line => line.startsWith("- Pitch-card prefill (D-49000):"));
+    expect(rule).toBeDefined();
+    for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
+      expect(rule).toContain(detail);
+    }
+  });
+});
+
 // This single-group source uses prefix rules and $ for an exact request target.
 function crawlerMayRead(target: string): boolean {
   const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {
@@ -1027,12 +1041,12 @@ describe("llms.txt (D-443)", () => {
   it("documents the agent employer-tools routes and the truthful acting sentence (D-443, D-1078)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
-    expect(acting).toContain("reading that person's own employer account, anonymized talent list, opportunities and spend history through the grant surface");
+    expect(acting).toContain("reading that person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"));
     expect(line).toBeDefined();
-    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/opportunities`, `/employer/spend-history`");
-    expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, opportunities and spend history");
+    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/opportunities`, `/employer/spend-history`");
+    expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history");
     expect(line).toContain("`GET /api/agent/v1/employer/account` returns the grant owner's own employer account");
     expect(line).toContain("`{ account: null }` when the person has no employer account");
     expect(line).toContain("`GET /api/agent/v1/employer/talent` (`{ talent }` rows with `displayRef`, `headline`, `location`, `skills` and `isUnlocked`; optional `query` and `location` up to 120 characters each)");
@@ -1042,6 +1056,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
     expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
+  });
+
+  it("documents the agent employer talent-profile detail route and keeps the six person-only actions (D-85000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading that person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/employer/talent/<displayRef>`");
+      expect(line).toContain("`GET /api/agent/v1/employer/talent/<displayRef>` returns the grant owner's own unlocked talent profile snapshot");
+      expect(line).toContain("`{ profile }` with the disclosed `headline`, `location`, `skills`, `experience` and `expertise` fields, each present only when the seeker shared it, plus the unlock's `unlockedAt` and `expiresAt`");
+      expect(line).toContain("never a name, email, contact, displayRef or seeker user id");
+      expect(line).toContain("through the same `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls");
+      expect(line).toContain("any live grant, read-only, no credit movement (the credit was spent at unlock)");
+      expect(line).toContain("an approved employer only (403 for a non-employer or unapproved account), 404 `Talent profile not found` for an unknown or foreign ref, 402 `Unlock this profile with credits before viewing it` when no active consented unlock exists, 404 while the agent switch is off, and 503 when the store is unavailable");
+      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    }
   });
 
   it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
@@ -1150,6 +1183,60 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is posted to LinkedIn");
     expect(line).toContain("no counts, requests or seekers appear");
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
+  it("documents the agent giving-card routes and the truthful acting sentence (D-443, D-95000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own giving-card settings through the grant surface");
+    expect(acting).toContain("any live grant reads it");
+    expect(acting).toContain("changing it needs the `send` scope");
+    expect(acting).toContain("a verified work email is required");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/giving-card`");
+    expect(line).toContain("`GET /api/agent/v1/giving-card` returns the grant owner's own settings, card counts and share URL");
+    expect(line).toContain("givingCardOwnerResponseSchema");
+    expect(line).toContain("`PUT /api/agent/v1/giving-card` needs the `send` scope");
+    expect(line).toContain("replaces the same settings as **Save giving card** on `/referrer/impact`");
+    expect(line).toContain("403 `givingCardVerifiedOnly`");
+    expect(line).toContain("400 `givingCardInvalid`");
+    expect(line).toContain("403 `givingCardScope`");
+    expect(line).toContain("503 `givingCardUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never card counts or the share URL");
+    expect(line).toContain("never reaches another person's card and never writes the public card");
+  });
+
+  it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, sharing and managing that person's own Opportunity Wall openings through the grant surface");
+    expect(acting).toContain("any live grant reads their own openings and last rules");
+    expect(acting).toContain("sharing a role, editing rules, renewing or closing needs the `send` scope");
+    expect(acting).toContain("a verified work email is required to post or manage");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/opportunities/<id>/close"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/opportunities`");
+    expect(line).toContain("`/opportunities/mine`");
+    expect(line).toContain("`/opportunities/last-rules`");
+    expect(line).toContain("`/opportunities/<id>/rules`");
+    expect(line).toContain("`/opportunities/<id>/renew`");
+    expect(line).toContain("`GET /api/agent/v1/opportunities/mine` returns the grant owner's own openings");
+    expect(line).toContain("myOpportunitiesResponseSchema");
+    expect(line).toContain("`POST /api/agent/v1/opportunities` needs the `send` scope");
+    expect(line).toContain("same fields, posting allowance, validated role link and rules check");
+    expect(line).toContain("`PUT /api/agent/v1/opportunities/<id>/rules` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/opportunities/<id>/renew` and `POST /api/agent/v1/opportunities/<id>/close` need the `send` scope");
+    expect(line).toContain("403 `opportunityWallScope`");
+    expect(line).toContain("403 `opportunityWallVerifiedOnly`");
+    expect(line).toContain("400 `opportunityWallInvalid`");
+    expect(line).toContain("404 `opportunityWallNotFound`");
+    expect(line).toContain("503 `opportunityWallUnavailable`");
+    expect(line).toContain("404 when the agent switch is off");
+    expect(line).toContain("never the role title, link, location, pay or company");
+    expect(line).toContain("never another person's openings and no new scope");
   });
 
   it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
@@ -1482,6 +1569,8 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The giving-card routes cover",
+      "The opportunity-wall routes cover",
       "The impact-card routes cover",
       "The follow routes cover",
       "The connected-assistants routes cover",

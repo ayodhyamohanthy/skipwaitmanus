@@ -1,5 +1,5 @@
-// D-094 item 2 (D-264 (2), packet §4.0–4.5): behind a code switch that ships
-// false, the ask composer asks the existing public preview route which company
+// D-094 item 2 (D-264 (2), packet §4.0–4.5): behind JOB_LINK_PREFILL_ENABLED
+// (on below; false is the one-line rollback), the ask composer asks the existing public preview route which company
 // and role a pasted job link is for. The line is text, never an input the
 // seeker must accept, and the send body never carries a preview value
 // (askSend.ts is untouched): the server stays the authority. Nothing here

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { PublicCompany } from "./companies";
 import type { WarmCompanyMatch, WarmConnection } from "./warmPathFinder";
 
-/** D-566: off until WARM-sources-release proves the zero-network-leak journey; false is the rollback. */
+/** D-566: on since WARM-sources-release (WARM_SOURCES_ENABLED below); false is the rollback. */
 export const WARM_SOURCES_ENABLED = true;
 
 export const WARM_SOURCE_IDS = ["linkedin", "college", "past_employer"] as const;

@@ -102,7 +102,7 @@ const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGrou
 const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
 // GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
 const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
-// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+// DRIVE-ui (D-177, D-476): shareable team referral drives; REFERRAL_DRIVES_ENABLED is true (shared/clientRouteFlags.ts).
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
