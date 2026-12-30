@@ -107,3 +107,7 @@ told everywhere it is said.
 `client/src/content/guides*.ts`, `shared/publicRoutes.ts`, `wrangler.jsonc`, `shared/planFamily.ts`,
 the llms files, `waitBody`, any route, API, server, schema, migration, switch, environment key,
 dependency, price, plan contents, money rule, login, identity, privacy, legal text or ranking order.
+
+## Status
+
+- MONEY-free-card-claims-how-it-works: in progress — DeepSeek · 61ec — 2026-12-30 — branch agent/queue/money-free-card-claims-how-it-works
