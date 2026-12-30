@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-thank-yous: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `711969e4173224c4b612e26b5693f9f55e223109`.
+- AGENT-ACT-referrer-thank-yous: in progress — DeepSeek · 87a1 — 2026-12-30 — branch agent/queue/agent-act-referrer-thank-yous; registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `711969e4173224c4b612e26b5693f9f55e223109`.
