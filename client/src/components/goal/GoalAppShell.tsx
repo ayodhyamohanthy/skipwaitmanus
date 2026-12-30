@@ -3,7 +3,7 @@
 // referrer verdict and the seeker's spendable credits — and renders nothing
 // else. Unmoved surfaces keep AppShell until their own packet.
 import { useLocation } from "wouter";
-import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { isReferrerSurfacePath, referDoorHref, referrerPageReturnTo, sharedPageReferrerReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { Suspense, type ReactNode } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
@@ -37,6 +37,10 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
   // but is the composer, not discovery.
   const onFindEntry = active === "find" && (path === "/explore" || path.startsWith("/explore/") || path === "/companies" || path.startsWith("/companies/"));
   const onReferrerSurface = referrerSurface || isReferrerSurfacePath(path);
+  // REFER-shared-pages-give-referral-return (D-2800000): the signed-out /conversation/:id gate renders this
+  // shell with onReferrerSurface false, so its give-referral control keeps the conversation target its own
+  // work-email link carries (D-716); every other shared page keeps GoalShell's bare /refer default (D-948).
+  const sharedPageReturnTo = onReferrerSurface ? null : sharedPageReferrerReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`);
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   // EXPLORE-real-device-paint (D-1168, issue 4994): the verdict is not needed for the first paint, so the
@@ -83,8 +87,9 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       alertsHref="/alerts"
       // REFER-goalappshell-give-referral-return (D-1378): on a referrer surface the shell's Refer / Give a
       // referral control opens the same door with the same safe return target as the header Sign in,
-      // the same pass AppShell makes (D-1340); non-referrer surfaces keep GoalShell's /refer default (D-948).
-      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
+      // the same pass AppShell makes (D-1340); non-referrer surfaces keep GoalShell's /refer default (D-948),
+      // except the shared /inbox and /conversation/<n> pages (REFER-shared-pages-give-referral-return, D-2800000).
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : sharedPageReturnTo === null ? undefined : referDoorHref(sharedPageReturnTo)}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision

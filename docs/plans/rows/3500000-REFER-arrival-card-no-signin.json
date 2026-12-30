@@ -1,0 +1,21 @@
+{
+  "id": "REFER-arrival-card-no-signin",
+  "title": "On an arrival link (/refer?company=...&request=...), choosing No to the employer-policy question hides the header Sign in and the policy commit but leaves the arrival card's Accept and Pass links visible, both still opening /sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D<n> — violating D-1131's rule that No removes every sign-in control on /refer; remove every sign-in link from the arrival card while No is chosen, leaving the arrival content, other answers and return targets unchanged (D-3500000, D-1131, D-508 (5), D-511, D-1269, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-arrival-card-no-signin.md",
+  "tier": 2,
+  "lane": "refer-arrival-card-no-signin",
+  "branch": "agent/queue/refer-arrival-card-no-signin",
+  "status": "todo",
+  "syncedTo": "D-3500000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/ReferDoor.tsx",
+    "client/src/components/refer/ReferralRequestCard.tsx",
+    "client/src/pages/referDoor.test.tsx",
+    "docs/plans/REFER-arrival-card-no-signin.md",
+    "docs/plans/rows/3500000-REFER-arrival-card-no-signin.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — referrer journey: sign-in), 30 Dec 2026 ~18:38-18:50 UTC (31 Dec IST), origin/main 7eccbc65ab8017f6fefc83f383edaf0f6926e0b0; live API 1ed4b6f67c9475f54cd9c4914297e81b31214664, web fbc1e2438ebfff950be619bfcb58a65f3e85f1f3 (builtAt 2026-12-30T18:28:22.662Z); live Playwright probes at 390x844 and 1280x840, signed out. Evidence: on /refer (control, both widths) choosing No leaves no sign-in href (header Sign in and Continue with work email hide, D-1131); on /refer?company=Acme.com&request=123&role=Designer&location=Pune&employment=Full-time&posted=2026-12-29 (both widths) choosing No hides the header Sign in and policy commit but leaves Accept and Pass visible, both href=/sign-in?intent=referrer&returnTo=%2Freferrer%3Frequest%3D123. Code: ReferDoor.tsx:42 owns answer; :50 hideSignIn={answer === \"no\"}; :70 renders <ReferralRequestCard arrival={arrival} /> without the answer; ReferralRequestCard.tsx:23 nextStep = referrerSignInHref(... referDoorSignInReturnTo(window.location.search)); :38 and :41 render Accept and Pass anchors href={nextStep} on every answer. D-1131: 'On /refer, an employee who answers No to the employer-policy question must not be offered sign-in anywhere on the page'; its contract says render no sign-in control (not CSS-hidden or undefined href) and proof says remove every sign-in href, accessible action and keyboard target across the document; its live proof and referDoor.test.tsx:101-125 render a door with no arrival query. referDoor.test.tsx:262-309 covers arrival content and returnTo hrefs initial-state only; no test clicks No on an arrival link. Not covered: D-1131 / REFER-policy-no-signin (done) fixed plain /refer No; D-1269 / REFER-door-arrival-return (done) fixed only arrival links' returnTo; D-973/D-1375/D-1322 cover other entries' return targets; no open PR touches ReferDoor.tsx or ReferralRequestCard.tsx; no row/packet/decision/PR/open issue names Accept/Pass on an arrival link under No. Fix per packet docs/plans/REFER-arrival-card-no-signin.md: in ReferDoor.tsx pass the answer to ReferralRequestCard (hideActions={answer === \"no\"} or typed answer prop); in ReferralRequestCard.tsx while answer is no render no Accept or Pass anchor (no CSS-hidden link, no undefined href), keep the card content and nextStep/returnTo for other answers, restoring both links on Yes/Not sure; red-first tests in client/src/pages/referDoor.test.tsx for the arrival No case (no a[href*=/sign-in] anywhere; content shown; keyboard back to Yes restores links), keeping :101-125 and arrival tests green; not in scope: arrival content/copy, nextStep/returnTo (D-1269), header Sign in/commit (D-1131), GoalStaticFrame/PublicHeader, other answers, login rule, API, server, schema, migration, switch, env, dependency, price, money, identity, privacy, legal or ranking. Packet docs/plans/REFER-arrival-card-no-signin.md."
+}
