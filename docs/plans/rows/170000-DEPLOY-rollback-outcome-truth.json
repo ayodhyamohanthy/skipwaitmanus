@@ -3,7 +3,7 @@
   "title": "Deploy API's rollback verification asserts a state it never read: after rollback_to_current times out waiting 600 s for before_sha while production is answering the promoted EXPECTED_SHA state ready (#6845 run 52541399508 attempts=28 finalHTTP=200 sha=69667b0de63e state=ready; #6911 run 52590641181 attempts=37 finalHTTP=200 sha=e7f576759b28 state=ready), it prints Rollback to <version> was issued but production does not answer <before_sha>; the container image may still be the new one. Re-deploy the previous release with rollback.yml — guidance the owner ruled takes a healthy production backwards; read what production actually answers after the rollback poll and report that state honestly (a ready EXPECTED_SHA is named as the rollback not taking, never followed by Re-deploy the previous release with rollback.yml), and make poll_cloudflare_readiness's timeout line name the expected sha when the last answer was HTTP 200 state ready on another sha (D-170000, D-212, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-170000",
   "dependsOn": [],
   "epic": "ROADMAP",

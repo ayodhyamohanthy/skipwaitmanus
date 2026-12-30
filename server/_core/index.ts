@@ -256,6 +256,11 @@ async function startServer() {
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
+  // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
+  // PERF-api-transport (30 Dec 2026): mounted before the route registrations below, not after them. It used to sit
+  // further down, so every route registered earlier - including /api/jobs/:id, the one route in the performance row
+  // with no timing - answered without the header, while the health routes registered after it carried one.
+  app.use("/api", apiTiming);
   registerInviteUnfurlRoutes(app);
   // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
   registerCompanyCoverageRoutes(app);
@@ -330,8 +335,6 @@ async function startServer() {
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
-  // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
-  app.use("/api", apiTiming);
   app.use((req, res, next) => {
     if (req.path === "/api/documents" || req.path === "/api/documents/opaque") return next();
     smallJson(req, res, error => error ? res.status(jsonBodyError(error).status).json(jsonBodyError(error).body) : next());
@@ -341,7 +344,37 @@ async function startServer() {
 
 // Liveness is process-only; readiness gates on schema reconciliation. The
 // legacy endpoint stays 200-compatible for existing SHA verification clients.
-registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:async()=>{const d=await db.getDb();if(!d)throw new Error("no db");const r=await d.execute(sql`SELECT @@lower_case_table_names AS v, @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`);const row=(r as unknown as Array<Array<{v:number|string;maxConnections:number|string|null;threadsConnected:number|string|null;maxUsedConnections:number|string|null}>>)[0]?.[0];if(row)rememberPoolFacts(row);return row??undefined},productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+/**
+ * HEALTH-latency-wiring (30 Dec 2026): /api/health/latency read dbRoundTripMs:null and samplesMs:[] on every
+ * deployed read while the rest of the process was talking to MySQL, so the diagnostic reported a broken database
+ * that was not broken. It asked for the handle through the module namespace; every other caller in the server takes
+ * it from the named import, and the two failure modes - no handle, and a handle whose query throws - were
+ * indistinguishable because the route swallows the throw by design. This asks the same way the rest of the server
+ * asks, and says in the log which of the two it was, so the next read of that route is evidence rather than a guess.
+ *
+ * POOL-headroom-facts (#7047) is kept: the ping still reads the ceiling, the live count and the peak in the same
+ * statement and still hands them to rememberPoolFacts, because the hourly [pool-facts] line depends on it. The
+ * conflict this resolved was the patch dropping that query and resolveIdentity along with it.
+ */
+async function pingDatabaseRoundTrip() {
+  const d = await getDb();
+  if (!d) {
+    console.warn("[health-latency] no database handle");
+    throw new Error("no db");
+  }
+  try {
+    const r = await d.execute(sql`SELECT @@lower_case_table_names AS v, @@max_connections AS maxConnections, @@threads_connected AS threadsConnected, @@max_used_connections AS maxUsedConnections`);
+    const row = (r as unknown as Array<Array<{ v: number | string; maxConnections: number | string | null; threadsConnected: number | string | null; maxUsedConnections: number | string | null }>>)[0]?.[0];
+    if (row) rememberPoolFacts(row);
+    return row ?? undefined;
+  } catch (error) {
+    console.warn("[health-latency] ping failed:", error instanceof Error ? error.message : error);
+    throw error;
+  }
+}
+
+registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:pingDatabaseRoundTrip,productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+
 
   // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes
   // answer a retryable 503 instead of throwing on tables the validation has not confirmed yet. Registered after the

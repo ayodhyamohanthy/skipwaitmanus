@@ -176,10 +176,13 @@ function notFoundDocument(nowMs: number): CompanySeoDocument {
   });
 }
 
+/** No cache directive on these subrequests, and none is needed: inside a Worker `fetch()` has no HTTP cache to
+ *  bypass. Only the Cache API caches here, and this module drives it explicitly (STALE_PREFIX below), so a
+ *  no-store cache field never changed what was served. It also is not part of the Worker RequestInit type. */
 function containerDocumentRequest(lookup: CompanySeoLookup): Request {
   const key = lookup.kind === "directory" ? lookup.slug : lookup.domain;
   return new Request(`${CANONICAL_ORIGIN}/api/company-seo/${lookup.kind}/${encodeURIComponent(key)}`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
@@ -191,13 +194,13 @@ type UnlistedOpeningPageCheck =
 
 function companyPageRequest(slug: string): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
 function companyAliasRequest(slug: string): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}/alias`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
@@ -421,9 +424,10 @@ function hasRootElement(text: string): boolean {
   return /<div\b[^>]*\bid\s*=\s*["']root["']/i.test(text);
 }
 
+// Same as the subrequests above: fetch() caches nothing, so there is no cache directive to set.
 async function fetchTemplate(request: Request, deps: CompanySeoEdgeDeps, deadlineMs: number): Promise<TemplateShell | null> {
   const templateRequest = new Request(request.url, {
-    method: "GET", headers: templateHeaders(request), redirect: "manual", cache: "no-store",
+    method: "GET", headers: templateHeaders(request), redirect: "manual",
   });
   try {
     const response = await fetchWithDeadline(deps.originFetch, templateRequest, deadlineMs);
@@ -520,7 +524,7 @@ function baseHeaders(): Headers {
 }
 
 /**
- * STYLE-company-failure-page (owner, 29 Dec 2026): a document the edge builds itself has no shell, so it has no
+ * STYLE-company-failure-page (main's operator, 29 Dec 2026): a document the edge builds itself has no shell, so it has no
  * <link rel="stylesheet"> for the inliner to defer - and the snapshot it carries is written in the product's own
  * classes. Without its rules such a page painted as bare browser HTML (black serif text, blue underlined links,
  * no product), which is what a reader saw on /explore/wipro when the company read failed at 21:32 on 28 Dec.
@@ -663,7 +667,7 @@ async function fallbackResponse(request: Request, status: 503 | 404): Promise<Re
   const message = notFound
     ? "Search for a company to browse jobs and request a private referral."
     : "Try again or search for another company. Your name and resume stay private.";
-  // STYLE-company-failure-page (owner, 29 Dec 2026): this page used to be bare tags - no stylesheet link, no
+  // STYLE-company-failure-page (main's operator, 29 Dec 2026): this page used to be bare tags - no stylesheet link, no
   // classes - so an outage looked like a document that had lost the product. It now carries the snapshot's own
   // classes, the same critical rules every other company document paints with, and both ways out.
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
