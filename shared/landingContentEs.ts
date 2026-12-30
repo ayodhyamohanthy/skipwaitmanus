@@ -18,7 +18,11 @@ import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 import { COOKIE_COPY_ES } from "./cookieCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
+
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition the "¿Cuánto cuesta?" answer carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " con una tarjeta verificada" : "";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
 // PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
@@ -32,7 +36,7 @@ const CREDIT_RULE_ES = `Una solicitud de referido en una empresa donde todavía 
 const FAQ_ES: LandingContent["faq"] = [
     { question: "¿Es skipwait.me un portal de empleo público?", answer: "No. Una solicitud de referido solo la ven los empleados verificados de la empresa del enlace de empleo que pegues, y tu currículum permanece privado." },
     { question: "¿Quién puede revisar mi solicitud?", answer: "Solo empleados que verificaron un correo de empresa de ese empleador. Ven el puesto y tu nota breve. Tu nombre y tu currículum permanecen ocultos hasta que un empleado acepta referirte." },
-    { question: "¿Cuánto cuesta?", get answer() { return `3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${firstPack().inr} en India, ${firstPack().usd} en otros países) y nunca caducan. ${CREDIT_RULE_ES}`; } },
+    { question: "¿Cuánto cuesta?", get answer() { return `3 referidos gratis cada mes${VERIFIED_CARD}; las solicitudes de referido extra usan tu saldo. Quienes refieren nunca reciben dinero ni te piden dinero. Los créditos de referido extra se venden en paquetes únicos (desde ${firstPack().inr} en India, ${firstPack().usd} en otros países) y nunca caducan. ${CREDIT_RULE_ES}`; } },
     { question: "¿Un referido garantiza una entrevista?", answer: "No. Los empleados eligen si ayudar, y un referido nunca garantiza una entrevista, una oferta ni un empleo. Puedes retirar una solicitud no reclamada en cualquier momento." },
 ];
 
