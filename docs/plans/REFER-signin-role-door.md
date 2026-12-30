@@ -53,4 +53,4 @@
 
 ## Status
 
-- REFER-signin-role-door: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 30 Dec 2026, origin/main `fbc1e2438e`; live API/web `04c188b2a5`.
+- REFER-signin-role-door: in progress — DeepSeek V4.1 Flash · fe16 — 2026-12-30 — branch agent/queue/refer-signin-role-door.
