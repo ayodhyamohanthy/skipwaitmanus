@@ -45,6 +45,13 @@ const FAQ_PT_BR: LandingContent["faq"] = [
 // than ship a translated 40%/3% number without a translated attribution and sample, which would be a
 // number without its source. When the copy is translated with the attribution intact, the claim moves
 // here too.
+//
+// 30 Dec 2026 (copy): the hero h1 stopped mid-clause at "trabalham na" and leaned on the logo strip's own
+// heading to finish it, with the search bar and the subhead in between - at 390 a sighted reader got a
+// clause that simply ended. It is now a complete sentence on its own, keeping the argument it already
+// made ("a referral from people already on the inside"): "Consiga uma indicação de quem já está dentro."
+// h1Sr carries the strip heading as its own sentence, then the strip's disclaimer, so a screen reader
+// still learns what the logos below are.
 
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
@@ -138,8 +145,8 @@ export const LANDING_PT_BR: LandingContent = {
     { title: "Legal", links: [["/terms", "Termos"], ["/privacy", "Privacidade"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelamento"]] },
   ],
   global: {
-    h1Lines: ["Consiga uma indicação de", "pessoas que trabalham na"],
-    h1Sr: "empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
+    h1Lines: ["Consiga uma indicação de", "quem já está dentro."],
+    h1Sr: "Empresas onde já trabalha gente que pode te indicar. Os logotipos de empresas abaixo são ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
     wordmarkLead: "Busque vagas abertas nessas empresas e peça uma indicação; seu pedido fica esperando de graça até que um funcionário entre.",
     slotUnknownCompany: "essa empresa",
@@ -193,7 +200,7 @@ export const LANDING_PT_BR: LandingContent = {
       { id: "noPromise", label: "Não garantido", line: "Os funcionários decidem se indicam. Uma solicitação não é uma indicação garantida." },
     ],
   },
-  goalH1: "Consiga uma indicação de pessoas que trabalham na empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
+  goalH1: "Consiga uma indicação de quem já está dentro. Empresas onde já trabalha gente que pode te indicar. Os logotipos de empresas abaixo são ilustrativos.",
   costCopy: {
     stepBody: "Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal e depois uma que você comprou.",
     waitBody: "Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação. A cobrança é reembolsada se você retirar antes de alguém aceitar, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso.",
