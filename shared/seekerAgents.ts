@@ -15,6 +15,9 @@ import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses, referralStatuses } from "./referral";
+import {
+  referHandoffColleagueEmailSchema, referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema,
+} from "./referHandoff";
 import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
@@ -1969,6 +1972,16 @@ export const AGENT_ERROR = {
   referrerClaimNotAvailable: "This private request is not available",
   /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
   referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): handing a claimed referral request to a verified colleague needs the `send` scope. */
+  referrerHandoffScope: "This agent cannot hand off referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner has no verified work email, so there is no request to hand off. */
+  referrerHandoffUnverified: "Verify your work email to hand off referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the hand-off body failed the strict colleague-email, note and operation-id schema. */
+  referrerHandoffInvalid: referHandoffErrorCopy("invalid_input"),
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the request is malformed, foreign or no longer held by the grant owner. */
+  referrerHandoffNotAvailable: referHandoffErrorCopy("not_available"),
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the hand-off store or access check is unavailable right now. */
+  referrerHandoffUnavailable: referHandoffErrorCopy("unavailable"),
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -2562,6 +2575,20 @@ export const agentReferrerClaimResponseSchema = z.strictObject({
   replayed: z.boolean(),
 });
 export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner's own hand-off of a claimed
+ * pending referral request to a verified colleague at the same company — the person body without
+ * the path `requestId` and the person route's own strict result, with the field schemas and error
+ * copy single-sourced from shared/referHandoff.ts.
+ */
+export const agentReferrerHandoffBodySchema = z.strictObject({
+  colleagueWorkEmail: referHandoffColleagueEmailSchema,
+  note: referrerHandoffNoteSchema,
+  operationId: z.uuid(),
+});
+export type AgentReferrerHandoffBody = z.infer<typeof agentReferrerHandoffBodySchema>;
+export const agentReferrerHandoffResponseSchema = referHandoffResultSchema;
+export type AgentReferrerHandoffResponse = z.infer<typeof agentReferrerHandoffResponseSchema>;
 /**
  * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
  * capacity at their verified company — the same strict body and `{ availability }` answer the
