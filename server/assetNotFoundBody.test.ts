@@ -115,10 +115,13 @@ describe("a missing chunk is answered from the newest kept build that still has 
   it("answers from the second generation when the newest build has dropped the chunk", async () => {
     resetPreviousAssetOriginForTests();
     const tried: string[] = [];
+    // Compare the parsed host, never a string prefix: CodeQL's incomplete-URL-substring rule is right that
+    // `startsWith` on a URL can be satisfied by an attacker's host, and a test is where that habit should not start.
+    const newestHost = new URL(ORIGIN_NEW).host;
     vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
-      const url = String(input);
-      tried.push(url);
-      if (url.startsWith(ORIGIN_NEW)) return new Response("", { status: 404 });
+      const url = new URL(String(input));
+      tried.push(url.href);
+      if (url.host === newestHost) return new Response("", { status: 404 });
       return new Response("export{I as CompanyDemandList}", { status: 200, headers: { "content-type": "application/javascript" } });
     }));
     const until = Date.now() + 60_000;
