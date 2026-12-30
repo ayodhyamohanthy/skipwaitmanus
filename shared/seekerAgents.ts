@@ -1662,6 +1662,12 @@ export const AGENT_ERROR = {
   referrerRecordUnverified: "Verify your work email to see your referral record",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
   referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the person has no verified work email, so there are no Slack review alerts to manage. */
+  referrerSlackWebhookUnverified: "Verify your work email to manage your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): connecting or disconnecting the person's Slack review alerts needs the `send` scope. */
+  referrerSlackWebhookScope: "This agent cannot change your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the Slack review-alert store is unavailable right now. */
+  referrerSlackWebhookUnavailable: "Slack review alerts are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1960,3 +1966,25 @@ export const agentReferrerPreferencesPatchSchema = z.strictObject({
   paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
 });
 export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+ * review-alert delivery as the agent routes answer it — the same `{ connected, active }` booleans
+ * the person's own GET /api/referrer/slack-webhook route returns; never the webhook URL, hint or
+ * updatedAt. The connect body is the strict `{ webhookUrl }` shape the person's PUT route reads,
+ * trimmed and at most 512 characters; `isValidSlackIncomingWebhookUrl` stays single-sourced in
+ * server/referrerSlackDelivery.ts and is applied by the route.
+ */
+export const agentReferrerSlackWebhookStatusSchema = z.strictObject({
+  connected: z.boolean(),
+  active: z.boolean(),
+});
+export type AgentReferrerSlackWebhookStatus = z.infer<typeof agentReferrerSlackWebhookStatusSchema>;
+export const agentReferrerSlackWebhookConnectBodySchema = z.strictObject({
+  webhookUrl: z.string().trim().min(1).max(512),
+});
+export type AgentReferrerSlackWebhookConnectBody = z.infer<typeof agentReferrerSlackWebhookConnectBodySchema>;
+export const agentReferrerSlackWebhookConnectResponseSchema = z.strictObject({ connected: z.literal(true) });
+export type AgentReferrerSlackWebhookConnectResponse = z.infer<typeof agentReferrerSlackWebhookConnectResponseSchema>;
+export const agentReferrerSlackWebhookDisconnectResponseSchema = z.strictObject({ connected: z.literal(false) });
+export type AgentReferrerSlackWebhookDisconnectResponse = z.infer<typeof agentReferrerSlackWebhookDisconnectResponseSchema>;

@@ -65,6 +65,7 @@ import {
 import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
+import { isValidSlackIncomingWebhookUrl } from "./referrerSlackDelivery";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
@@ -265,6 +266,10 @@ import {
   agentReferrerPreferencesResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
+  agentReferrerSlackWebhookStatusSchema,
+  agentReferrerSlackWebhookConnectBodySchema,
+  agentReferrerSlackWebhookConnectResponseSchema,
+  agentReferrerSlackWebhookDisconnectResponseSchema,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -958,6 +963,19 @@ export type SeekerAgentRouteDeps = {
    */
   referrerRecord?: {
     load: (userId: number) => Promise<ReferrerRecordResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+   * review-alert delivery, through the same verified work email check, store functions,
+   * `isValidSlackIncomingWebhookUrl` validator and encryption the person's own
+   * `/api/referrer/slack-webhook` routes use, always on the grant owner's own id. Optional so an
+   * older caller answers 503.
+   */
+  referrerSlackWebhook?: {
+    access: (userId: number) => Promise<unknown>;
+    status: (userId: number) => Promise<{ connected: boolean; active: boolean; updatedAt?: Date }>;
+    connect: (userId: number, webhookUrl: string) => Promise<{ connected: true }>;
+    disconnect: (userId: number) => Promise<{ deactivated: boolean }>;
   };
   /**
    * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
@@ -6329,6 +6347,103 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-slack-webhook (D-443 (2), D-430000): the grant owner's own referrer Slack review-alert delivery ----
+  // The same verified work email check, store functions, `isValidSlackIncomingWebhookUrl` validator,
+  // encryption and strict `{ connected, active }` shape the person's own `/api/referrer/slack-webhook`
+  // routes use, always on the grant owner's own id. Any live grant reads the connection status;
+  // connecting or disconnecting needs the `send` scope; a verified work email is required on all
+  // three. The webhook URL, hint and updatedAt are never returned or audited.
+  const referrerSlackWebhookLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  /** The dep and the grant owner's own verified work email; undefined means the response was already sent. */
+  const referrerSlackWebhookAllowed = async (grant: GrantRow, res: Response, action: string): Promise<NonNullable<SeekerAgentRouteDeps["referrerSlackWebhook"]> | undefined> => {
+    const dep = deps.referrerSlackWebhook;
+    if (!dep) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return undefined;
+    }
+    try {
+      const access = await dep.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookUnverified });
+        return undefined;
+      }
+      return dep;
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+      return undefined;
+    }
+  };
+
+  app.get("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    try {
+      const status = await dep.status(grant.userId);
+      const view = agentReferrerSlackWebhookStatusSchema.parse({ connected: status.connected, active: status.connected ? status.active !== false : false });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+    }
+  });
+
+  app.put("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_connect";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+    }
+    const parsed = agentReferrerSlackWebhookConnectBodySchema.safeParse(req.body);
+    if (!parsed.success || !isValidSlackIncomingWebhookUrl(parsed.data.webhookUrl)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: "Use a valid Slack incoming-webhook URL (https://hooks.slack.com/...)" });
+    }
+    try {
+      await dep.connect(grant.userId, parsed.data.webhookUrl);
+      const view = agentReferrerSlackWebhookConnectResponseSchema.parse({ connected: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
+    }
+  });
+
+  app.delete("/api/agent/v1/referrer/slack-webhook", referrerSlackWebhookLimit, async (req, res) => {
+    const action = "agent.referrer_slack_webhook_disconnect";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const dep = await referrerSlackWebhookAllowed(grant, res, action);
+    if (!dep) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSlackWebhookScope });
+    }
+    try {
+      await dep.disconnect(grant.userId);
+      const view = agentReferrerSlackWebhookDisconnectResponseSchema.parse({ connected: false });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSlackWebhookUnavailable });
     }
   });
 
