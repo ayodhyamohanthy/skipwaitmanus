@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "plans-region-copy-truth",
   "branch": "agent/queue/plans-region-copy-truth",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-30000000",
   "dependsOn": [],
   "epic": "ROADMAP",
