@@ -229,7 +229,7 @@ describe("queue empty state follows routing state", () => {
   it("paused referrers see the paused state with a settings path and no open-capacity button", async () => {
     stubRouting("paused");
     render(<Queue />);
-    expect(await screen.findByText("New requests are paused")).toBeTruthy();
+    expect(await screen.findByText("New referral requests are paused")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -237,17 +237,17 @@ describe("queue empty state follows routing state", () => {
   it("active referrers with the review email on see the email promise and no open-capacity button", async () => {
     stubRouting("active", true);
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. We'll email you when a private request for your company arrives.")).toBeTruthy();
-    expect(screen.queryByText(/New requests show up here/)).toBeNull();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. We'll email you when a private referral request for your company arrives.")).toBeTruthy();
+    expect(screen.queryByText(/New referral requests show up here/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
   it("active referrers who turned the review email off see the plain quiet line and no email promise", async () => {
     stubRouting("active", false);
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New referral requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -255,8 +255,8 @@ describe("queue empty state follows routing state", () => {
   it("keeps the plain quiet line when the email preference is unknown", async () => {
     stubRouting("active");
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New referral requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
   });
 
@@ -294,8 +294,8 @@ describe("queue empty state follows routing state", () => {
   });
 
   const retryCases: Array<[state: "paused" | "active" | "at_capacity", expectedText: string, expectedAction: string | null]> = [
-    ["paused", "New requests are paused", "Open settings"],
-    ["active", "No requests right now.", null],
+    ["paused", "New referral requests are paused", "Open settings"],
+    ["active", "No referrals to review right now.", null],
     ["at_capacity", "Ready to help?", "Open referral capacity"],
   ];
   it.each(retryCases)("retry re-reads only the routing read and then shows the %s state", async (state, expectedText, expectedAction) => {
