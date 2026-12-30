@@ -67,3 +67,4 @@
 ## Status
 
 - AGENT-ACT-referrer-step-back: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `112bbd49fbd19b8dd75b0a755670d71b4c799e69`.
+- AGENT-ACT-referrer-step-back: in progress — DeepSeek · 191c — 2026-12-30 — branch agent/queue/agent-act-referrer-step-back.
