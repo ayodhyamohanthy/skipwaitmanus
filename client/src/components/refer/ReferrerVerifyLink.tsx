@@ -39,7 +39,10 @@ export function ReferrerVerifyLink({ children, companyDomain, className, onClick
   );
   if (access.status === "checking") return <span className={className}>{children}</span>;
   if (access.status === "unverified") {
-    return <Link href="/verify" className={className} onClick={onClick}>{children}</Link>;
+    // REFER-verify-company-context (D-1012): keep the company page's company on the enrollment link,
+    // so the colleague lands on /verify with their employer preselected instead of searching for it.
+    const domain = normalizeDomain(companyDomain);
+    return <Link href={domain ? `/verify?company=${encodeURIComponent(domain)}` : "/verify"} className={className} onClick={onClick}>{children}</Link>;
   }
   if (access.status === "verified") {
     const domain = normalizeDomain(companyDomain);

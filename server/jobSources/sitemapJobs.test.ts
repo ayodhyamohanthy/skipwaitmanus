@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   decodeEntities,
   SITEMAP_DEFAULT_BUDGET, allowedSitemapUrls, cursorOfEtag, fetchSitemapJobBoard, jobUrlsForHost, parseSitemapJobPage,
-  canonicalJobUrl, parseSitemapLocs, resetSitemapCachesForTests, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
+  canonicalJobUrl, parseSitemapEntries, parseSitemapLocs, resetSitemapCachesForTests, rewrittenJobUrl, sitemapHost, sitemapJobOf, sitemapSlice, slugNamesIndia,
 } from "./sitemapJobs";
 
 // The two hosts' own robots.txt, measured 22 Dec 2026: identical 252-byte files that disallow /services/ outright.
@@ -18,8 +18,10 @@ Disallow: /error
 Disallow: /unsubscribe/
 Disallow: /reset/`;
 
-const WIPRO = "careers.wipro.com";
-const HCL = "careers.hcltech.com";
+// JOBS-refused-beats-allowlist: careers.capgemini.com and careers.capgemini.com are refused on their own terms, so the
+// reader's fixtures use the one admitted host. The markup and slug shapes below are the same SuccessFactors pages.
+const WIPRO = "careers.capgemini.com";
+const HCL = "careers.capgemini.com";
 
 const sitemap = (locs: string[]) => `<?xml version="1.0" encoding="UTF-8"?><urlset>${locs.map(loc => `<url><loc>${loc}</loc></url>`).join("")}</urlset>`;
 
@@ -46,36 +48,36 @@ beforeEach(() => resetSitemapCachesForTests());
 
 describe("sitemap token and parsing", () => {
   it("takes a bare host and refuses a scheme, a path or anything that is not a host", () => {
-    expect(sitemapHost("careers.wipro.com")).toBe("careers.wipro.com");
-    for (const bad of ["https://careers.wipro.com", "careers.wipro.com/sitemap.xml", "careers.wipro.com:443", "not a host", ""]) {
+    expect(sitemapHost("careers.capgemini.com")).toBe("careers.capgemini.com");
+    for (const bad of ["https://careers.capgemini.com", "careers.capgemini.com/sitemap.xml", "careers.capgemini.com:443", "not a host", ""]) {
       expect(sitemapHost(bad)).toBeNull();
     }
   });
 
   it("reads every <loc>, and only the same host's posting URLs", () => {
     const locs = parseSitemapLocs(sitemap([
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
-      "https://careers.wipro.com/search-results?q=india",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "https://careers.capgemini.com/search-results?q=india",
       "https://elsewhere.example.com/job/X/1/",
-      "http://careers.wipro.com/job/Insecure/2/",
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "http://careers.capgemini.com/job/Insecure/2/",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
     ]));
-    expect(jobUrlsForHost(locs, WIPRO)).toEqual(["https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/"]);
+    expect(jobUrlsForHost(locs, WIPRO)).toEqual(["https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/"]);
   });
 
   it("drops a URL the host's robots.txt disallows instead of fetching it", () => {
-    const urls = ["https://careers.wipro.com/job/Chennai-Designer-IND-600119/1/", "https://careers.wipro.com/services/recruiting/v1/jobs"];
-    expect(allowedSitemapUrls(ROBOTS, urls)).toEqual(["https://careers.wipro.com/job/Chennai-Designer-IND-600119/1/"]);
+    const urls = ["https://careers.capgemini.com/job/Chennai-Designer-IND-600119/1/", "https://careers.capgemini.com/services/recruiting/v1/jobs"];
+    expect(allowedSitemapUrls(ROBOTS, urls)).toEqual(["https://careers.capgemini.com/job/Chennai-Designer-IND-600119/1/"]);
   });
 
   it("reads India from the slug before any page is read, and not from an unrelated word", () => {
-    expect(slugNamesIndia("https://careers.wipro.com/job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/")).toBe(true);
-    expect(slugNamesIndia("https://careers.wipro.com/job/Chicago-BPS-Practitioner-CPG-USA-60606/1351277455/")).toBe(false);
-    expect(slugNamesIndia("https://careers.hcltech.com/job/Developer/1333636355/")).toBe(false);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Chennai-TECHNO-FUNCTIONAL-CONSULTANT-L2-IND-600119/1341155655/")).toBe(true);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Chicago-BPS-Practitioner-CPG-USA-60606/1351277455/")).toBe(false);
+    expect(slugNamesIndia("https://careers.capgemini.com/job/Developer/1333636355/")).toBe(false);
   });
 
   it("takes a slice, stores the next cursor, and wraps to zero at the end", () => {
-    const urls = Array.from({ length: 10 }, (_, i) => `https://careers.wipro.com/job/X-${i}/1${i}/`);
+    const urls = Array.from({ length: 10 }, (_, i) => `https://careers.capgemini.com/job/X-${i}/1${i}/`);
     expect(sitemapSlice(urls, 0, 4)).toEqual({ slice: urls.slice(0, 4), nextCursor: 4, wrapped: false });
     expect(sitemapSlice(urls, 8, 4)).toEqual({ slice: urls.slice(8), nextCursor: 0, wrapped: true });
     expect(cursorOfEtag("cursor:8")).toBe(8);
@@ -87,19 +89,19 @@ describe("sitemap token and parsing", () => {
     expect(parseSitemapJobPage(page("Senior Designer"))).toEqual({
       title: "Senior Designer", country: "India", location: "Bangalore, KarnatakaHyderabad, Telangana", postedAt: null,
     });
-    expect(parseSitemapJobPage("<html><head><title>Designer Job Details | HCLTech</title></head><body></body></html>"))
+    expect(parseSitemapJobPage("<html><head><title>Designer Job Details | Capgemini</title></head><body></body></html>"))
       .toEqual({ title: "Designer", country: null, location: null, postedAt: null });
     expect(parseSitemapJobPage("<html><body>Sign in</body></html>")).toBeNull();
   });
 
   it("builds the job with the req id from the URL and the location from the page, and no date the page did not state", () => {
-    const job = sitemapJobOf("https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/", {
+    const job = sitemapJobOf("https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/", {
       title: "Techno Functional Consultant L2", country: "India", location: "Chennai, Tamil Nadu", postedAt: null,
     });
     expect(job).toMatchObject({
       externalId: "1341155655", title: "Techno Functional Consultant L2", rawLocation: "Chennai, Tamil Nadu",
       locations: ["Chennai, Tamil Nadu"], workMode: "unknown", publishedAt: null,
-      applyUrl: "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      applyUrl: "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
     });
   });
 });
@@ -107,10 +109,10 @@ describe("sitemap token and parsing", () => {
 describe("the reader never requests a path the host disallows", () => {
   it("reads the sitemap and the allowed posting pages, and asks for nothing under /services/", async () => {
     const urls = [
-      "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
-      "https://careers.wipro.com/job/Bengaluru-Designer-IND-560001/1341155656/",
+      "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/",
+      "https://careers.capgemini.com/job/Bengaluru-Designer-IND-560001/1341155656/",
       // A sitemap that names a disallowed path must not turn into a request for it.
-      "https://careers.wipro.com/services/recruiting/v1/jobs",
+      "https://careers.capgemini.com/services/recruiting/v1/jobs",
     ];
     const table: Routes = {
       [`https://${WIPRO}/robots.txt`]: { body: ROBOTS },
@@ -135,7 +137,7 @@ describe("the reader never requests a path the host disallows", () => {
 
   it("refuses a host that is not admitted, before any request", async () => {
     const { fetchImpl, calls } = io({});
-    for (const boardToken of ["careers.example.com", "https://careers.wipro.com", "careers.wipro.com/sitemap.xml"]) {
+    for (const boardToken of ["careers.example.com", "https://careers.capgemini.com", "careers.capgemini.com/sitemap.xml"]) {
       expect(await fetchSitemapJobBoard({ provider: "sitemap", boardToken }, { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
     }
     expect(calls).toEqual([]);
@@ -182,7 +184,7 @@ describe("the reader walks a slice and keeps what it read", () => {
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Role 0", "Role 2"]);
   });
 
-  it("keeps HCLTech's India roles, whose slugs carry no location, by reading the pages", async () => {
+  it("keeps India roles whose slugs carry no location, by reading the pages", async () => {
     const hcl = [
       `https://${HCL}/job/Senior-Designer/161776/`,
       `https://${HCL}/job/Account-Manager/1333636355/`,
@@ -204,11 +206,11 @@ describe("the reader walks a slice and keeps what it read", () => {
 describe("a stale sitemap URL follows one canonical hop", () => {
   it("reads the posting at its canonical URL and uses that as the apply URL", async () => {
     resetSitemapCachesForTests();
-    const stale = "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/";
-    const canonical = "https://careers.wipro.com/job/Chennai-CONSULTANT-L2-IND-600119/135284-en_US/";
+    const stale = "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/1341155655/";
+    const canonical = "https://careers.capgemini.com/job/Chennai-CONSULTANT-L2-IND-600119/135284-en_US/";
     const fetchImpl = (async (url: string) => {
-      if (url === "https://careers.wipro.com/robots.txt") return new Response(ROBOTS, { status: 200 });
-      if (url === "https://careers.wipro.com/sitemap.xml") return new Response(sitemap([stale]), { status: 200 });
+      if (url === "https://careers.capgemini.com/robots.txt") return new Response(ROBOTS, { status: 200 });
+      if (url === "https://careers.capgemini.com/sitemap.xml") return new Response(sitemap([stale]), { status: 200 });
       if (url === stale) return new Response(null, { status: 302, headers: { location: canonical } });
       if (url === canonical) return new Response(page("Techno Functional Consultant L2", "India", "Chennai, Tamil Nadu"), { status: 200 });
       return new Response("not found", { status: 404 });
@@ -218,10 +220,10 @@ describe("a stale sitemap URL follows one canonical hop", () => {
   });
 
   it("refuses a hop to another host or to a path that is not a posting", () => {
-    expect(canonicalJobUrl("https://careers.wipro.com/job/X/1-en_US/", WIPRO)).toBe("https://careers.wipro.com/job/X/1-en_US/");
+    expect(canonicalJobUrl("https://careers.capgemini.com/job/X/1-en_US/", WIPRO)).toBe("https://careers.capgemini.com/job/X/1-en_US/");
     expect(canonicalJobUrl("https://evil.example.com/job/X/1/", WIPRO)).toBeNull();
-    expect(canonicalJobUrl("https://careers.wipro.com/services/recruiting/v1/jobs", WIPRO)).toBeNull();
-    expect(canonicalJobUrl("https://careers.wipro.com/job/../../admin", WIPRO)).toBeNull();
+    expect(canonicalJobUrl("https://careers.capgemini.com/services/recruiting/v1/jobs", WIPRO)).toBeNull();
+    expect(canonicalJobUrl("https://careers.capgemini.com/job/../../admin", WIPRO)).toBeNull();
   });
 });
 
@@ -260,6 +262,20 @@ describe("a sitemap posting carries the date its page states", () => {
     expect(parseSitemapJobPage(page('<meta itemprop="datePosted" content="2026-12-13">'))?.postedAt).toBe("2026-12-13");
   });
 
+  // JOBS-sitemap-jsonld (28 Dec 2026): jobs.citi.com is a TalentBrew/Radancy site. Its posting pages carry no
+  // itemprop meta and no header spans; the date and the city live in the schema.org JobPosting block, measured on
+  // https://jobs.citi.com/job/mumbai/banking-business-analytics-sr-analyst-assistant-vice-president/287/105127899488
+  it("reads the date and the place from a JobPosting block when the page carries no itemprop meta", () => {
+    const html = `<html><head><title>Banking - Business Analytics Sr Analyst - Assistant Vice President | Citi Careers</title>
+<script type="application/ld+json">{"@type":"JobPosting","datePosted":"2026-12-27","jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Mumbai","addressRegion":"Maharashtra","streetAddress":""}}}</script></head><body></body></html>`;
+    expect(parseSitemapJobPage(html)).toEqual({
+      title: "Banking - Business Analytics Sr Analyst - Assistant Vice President",
+      country: null,
+      location: "Mumbai, Maharashtra",
+      postedAt: "2026-12-27",
+    });
+  });
+
   it("publishes no date rather than a guess when the page states none", () => {
     const facts = parseSitemapJobPage(page(""));
     expect(facts?.postedAt).toBeNull();
@@ -296,5 +312,116 @@ describe("entity decoding is one pass and names the double-encoded shape", () =>
     expect(decodeEntities("x&amp;amp;lt;y")).toBe("x&lt;y");
     expect(decodeEntities("x&amp;amp;amp;lt;y")).toBe("x&amp;lt;y");
     expect(decodeEntities("x&amp;amp;amp;lt;y")).not.toBe("x<y");
+  });
+});
+
+// JOBS-sitemap (owner, 28 Dec 2026): two defects the live feed showed and the tests could not, because the tests used
+// synthetic URLs and synthetic pages. Read on the served build at 04:11 IST: 40 Capgemini jobs, every one with
+// locations: [], and an applyUrl carrying XML escaping -
+// https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&amp;-Audience-Manager/1443120833/
+// A sitemap <loc> is XML-escaped, and the reader decoded the title but not the URL.
+const ESCAPED_LOC = "https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&amp;-Audience-Manager/1443120833/";
+const DECODED_LOC = "https://careers.capgemini.com/job/Navi-Mumbai-Customer-Data-&-Audience-Manager/1443120833/";
+
+describe("a sitemap <loc> is XML-escaped, and the posting page states its place", () => {
+  const xml = `<urlset><url><loc>${ESCAPED_LOC}</loc></url></urlset>`;
+
+  it("decodes a loc's XML escaping, so the apply link is the URL the server serves", () => {
+    expect(parseSitemapLocs(xml)).toEqual([DECODED_LOC]);
+    expect(jobUrlsForHost(parseSitemapLocs(xml), "careers.capgemini.com")).toEqual([DECODED_LOC]);
+  });
+
+  it("carries the decoded URL into the catalog job, through the whole chain from the sitemap", () => {
+    const facts = { title: "Customer Data & Audience Manager", country: null, location: "Navi Mumbai, IN", postedAt: null };
+    // The chain the reader actually runs: sitemap XML -> locs -> same-host posting URLs -> catalog job.
+    const [url] = jobUrlsForHost(parseSitemapLocs(xml), "careers.capgemini.com");
+    expect(sitemapJobOf(url, facts)?.applyUrl).toBe(DECODED_LOC);
+    expect(sitemapJobOf(url, facts)?.applyUrl).not.toContain("&amp;");
+  });
+
+  it("reads the place the posting page states, from the two pages measured on 27 Dec", () => {
+    const page = (address: string) => `<html><head><title>Role Job Details | Capgemini</title>`
+      + `<meta itemprop="streetAddress" content="${address}"></head><body></body></html>`;
+    expect(parseSitemapJobPage(page("Navi Mumbai, IN"))?.location).toBe("Navi Mumbai, IN");
+    expect(parseSitemapJobPage(page("Diegem, BE"))?.location).toBe("Diegem, BE");
+    const facts = parseSitemapJobPage(page("Navi Mumbai, IN"))!;
+    expect(sitemapJobOf(DECODED_LOC, facts)?.locations).toEqual(["Navi Mumbai, IN"]);
+  });
+
+  it("decodes an escaped place, and still refuses to store a bare number as a location", () => {
+    const page = (address: string, spans = "") => `<html><head><title>Role Job Details | Capgemini</title>`
+      + `<meta itemprop="streetAddress" content="${address}"></head><body>${spans}</body></html>`;
+    expect(parseSitemapJobPage(page("Navi Mumbai &amp; Pune, IN"))?.location).toBe("Navi Mumbai & Pune, IN");
+    expect(parseSitemapJobPage(page("", '<span class="rtltextaligneligible">India</span><span class="rtltextaligneligible">| 600148</span>'))?.location).toBeNull();
+  });
+});
+
+describe("a dated sitemap is ordered newest-first", () => {
+  it("puts the newest lastmod first and keeps an undated entry behind the dated ones", () => {
+    const xml = "<urlset>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1333636355/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Account-Manager/1341265555/</loc><lastmod>2026-12-21</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1350000000/</loc></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(xml), HCL)).toEqual([
+      "https://careers.capgemini.com/job/Account-Manager/1341265555/",
+      "https://careers.capgemini.com/job/Developer/1333636355/",
+      "https://careers.capgemini.com/job/Hunter/1350000000/",
+    ]);
+  });
+
+  it("still reads a flat sitemap with no url blocks and no dates", () => {
+    expect(parseSitemapEntries(sitemap(["https://careers.capgemini.com/job/Developer/1333636355/"])))
+      .toEqual([{ loc: "https://careers.capgemini.com/job/Developer/1333636355/", lastmod: null }]);
+  });
+});
+
+describe("when the file cannot date itself, the requisition id is the only order left", () => {
+  it("orders by the trailing id descending when every entry shares one lastmod", () => {
+    const same = "<urlset>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Account-Manager/1382005455/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1341265555/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(same), HCL)).toEqual([
+      "https://careers.capgemini.com/job/Account-Manager/1382005455/",
+      "https://careers.capgemini.com/job/Hunter/1341265555/",
+      "https://careers.capgemini.com/job/Developer/1332813755/",
+    ]);
+  });
+
+  it("prefers real dates over the id when the file carries more than one", () => {
+    const dated = "<urlset>" +
+      "<url><loc>https://careers.capgemini.com/job/Developer/1382005455/</loc><lastmod>2026-12-01</lastmod></url>" +
+      "<url><loc>https://careers.capgemini.com/job/Hunter/1332813755/</loc><lastmod>2026-12-19</lastmod></url>" +
+      "</urlset>";
+    expect(jobUrlsForHost(parseSitemapEntries(dated), HCL)[0]).toBe("https://careers.capgemini.com/job/Hunter/1332813755/");
+  });
+});
+
+describe("a sitemap URL form that no longer answers is rewritten per host", () => {
+  it("rewrites Snap's /careers/job?id= to the form that answers, and keeps the id", () => {
+    expect(rewrittenJobUrl("https://careers.snap.com/careers/job?id=R0047561", "careers.snap.com"))
+      .toBe("https://careers.snap.com/job?id=R0047561");
+    expect(rewrittenJobUrl("https://careers.wipro.com/job/Chennai-X-IND-600119/1341155655/", "careers.wipro.com"))
+      .toBe("https://careers.wipro.com/job/Chennai-X-IND-600119/1341155655/");
+  });
+
+  it("keeps a Snap posting whose id lives in the query string", () => {
+    const entries = parseSitemapEntries(sitemap([
+      "https://careers.snap.com/careers/job?id=R0047561",
+      "https://careers.snap.com/job?id=R0047516",
+    ]));
+    expect(jobUrlsForHost(entries, "careers.snap.com")).toEqual([
+      "https://careers.snap.com/job?id=R0047561",
+      "https://careers.snap.com/job?id=R0047516",
+    ]);
+    expect(sitemapJobOf("https://careers.snap.com/job?id=R0047561", { title: "Manager, Policy Communications", country: null, location: null }))
+      .toMatchObject({ externalId: "R0047561", applyUrl: "https://careers.snap.com/job?id=R0047561", rawLocation: null });
+  });
+
+  it("falls back to og:title when the document title names the site", () => {
+    const html = '<html><head><title>Life at Snap</title><meta property="og:title" content="Manager, Policy Communications &amp; Public Affairs"/></head><body></body></html>';
+    expect(parseSitemapJobPage(html)).toEqual({ title: "Manager, Policy Communications & Public Affairs", country: null, location: null, postedAt: null });
   });
 });

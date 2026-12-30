@@ -1,0 +1,27 @@
+{
+  "id": "REFER-verify-page-links-return",
+  "title": "The remaining bare /verify links on /profile, /settings, /suggest-company and /landed drop the page after the work-email code: GoalProfile.tsx:42,170 and AccountSection.tsx:43,141 and GoalSuggestCompany.tsx:74 and GoalLanded.tsx:138 render href=\"/verify\" while GoalVerify.tsx:143 finishes on /referrer-home or /referrer-setup without a returnTo, even though the sibling gates carry /verify?returnTo=<page> (D-1436, D-1396, D-1600) — add the page returnTo to each link and update the pinned tests (D-3100, D-1436, D-1396, D-1600, D-1281, D-1375, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-page-links-return.md",
+  "tier": 2,
+  "lane": "refer-verify-page-links-return",
+  "branch": "agent/queue/refer-verify-page-links-return-20261228",
+  "status": "done",
+  "syncedTo": "D-3100",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/profile/GoalProfile.tsx",
+    "client/src/pages/profileWork.test.tsx",
+    "client/src/pages/goal/settings/AccountSection.tsx",
+    "client/src/pages/settings.workEmail.test.tsx",
+    "client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx",
+    "client/src/pages/goal/seeker-small/suggestCompanyGoal.test.tsx",
+    "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+    "client/src/pages/goal/seeker-small/landedGoal.test.tsx",
+    "client/src/pages/landed.test.tsx",
+    "docs/plans/REFER-verify-page-links-return.md",
+    "docs/plans/rows/3400-REFER-verify-page-links-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; the remaining returnTo-less /verify links), 28 Dec 2026, origin/main 2b3da7e21. Eight bare /verify links on four pages: GoalProfile.tsx:42 (referrer row 'Verify your work email') and :170 (More for your profile 'Verify work email'); AccountSection.tsx:43 (work-email next step 'Add work email') and :141 (continuity next step 'Add work email'); GoalSuggestCompany.tsx:74 (role === 'employee' 'Verify work email'); GoalLanded.tsx:138 (step 3 'Verify work email'). GoalVerify.tsx:141-143: requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : '/referrer-setup'; targetsRequest only matches /referrer or /queue?request=<n>; finishHref = targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? '/referrer-home' : '/referrer-setup'), so a bare /verify lands on /referrer-home or /referrer-setup. readReturnTo (:62) uses safeReturnTo (referrerSignIn.ts:40), which accepts any same-origin path with query. Sibling gates already carry /verify?returnTo=<page>: REFER-verify-gate-return (D-1436) for six standalone referrer pages, REFER-queue-verify-return (D-1396) for /queue?request=<n>, REFER-drive-verify-return (D-1600) for /drive/:slug. Pinned tests: profileWork.test.tsx:149, settings.workEmail.test.tsx:42, landedGoal.test.tsx:58, landed.test.tsx:153 expect '/verify'; suggestCompanyGoal.test.tsx covers only the seeker role's Invite someone link. Not covered (28 Dec 2026, origin/main 2b3da7e21, rows/decisions/open PRs checked): no row, packet, decision or open PR names these eight links; open PRs #4852 (GoalProfile.tsx, GoalSuggestCompany.tsx mobile cookie buttons) and #4200 (draft, GoalLanded.tsx) touch neither verify link. Fix per packet docs/plans/REFER-verify-page-links-return.md: GoalProfile.tsx:42,170 -> /verify?returnTo=%2Fprofile; AccountSection.tsx:43,141 -> /verify?returnTo=%2Fsettings%3Fsection%3Daccount; GoalSuggestCompany.tsx:74 employee branch -> /verify?returnTo=%2Fsuggest-company; GoalLanded.tsx:138 -> /verify?returnTo=%2Flanded; update the pinned tests and add an employee-role suggestCompanyGoal case. No copy change, no change to GoalVerify.tsx, referrerSignIn.ts, /referrer-home or /referrer-setup links, server, API, schema, migration, route, switch, env, dependency, price, money, login, identity, privacy, legal or ranking order. Packet docs/plans/REFER-verify-page-links-return.md."
+}

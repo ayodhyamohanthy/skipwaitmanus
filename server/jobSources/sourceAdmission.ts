@@ -109,16 +109,32 @@ export const ADMITTED_SUCCESS_FACTORS_HOSTS = ["southasiacareers.deloitte.com"] 
 //   - paging measured, not assumed: offsets 0 and 20 return 20 rows, offset 100 returns 12, offsets 112 and 120 return
 //     0 - so the reader's short-page stop lands exactly on the 112th posting.
 //
-// The five the directory already carries stay refused, each measured the same way (curl 200, our client 429 challenge):
-//   accenture.wd103.myworkdayjobs.com/AccentureCareers   curl total 2000, first "Senior Manager Govt Relation"
-//   citi.wd5.myworkdayjobs.com/2                         curl total 2000, first "Banks Solution Sales Lead, Services"
-//   target.wd5.myworkdayjobs.com/targetcareers           curl total 2000, first "Sr Recruiter - Tech", Bangalore
-//   ghr.wd1.myworkdayjobs.com/lateral-us                 curl total 1998, first "Relationship Banker"
-//   workday.wd5.myworkdayjobs.com/Workday                curl total 366,  first "Senior Solution Consultant, Financials"
-// The refusal is the client, not the request: a current desktop Chrome User-Agent with Accept-Language and matching
-// sec-ch-ua headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after
-// eight seconds were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
-// `cf-mitigated: challenge`. Nothing in the request is what is judged, so no header change admits them.
+// The five the directory already carries stay refused. None of them can be read to completion, and that - not one
+// sentence about "a challenge" - is why. Each reason below is what was measured, with the day it was measured:
+//
+//   citi.wd5.myworkdayjobs.com/2                  robots.txt disallows the very site the token names (`Disallow: /2/`),
+//                                                 so this one is refused before any request is made and no client change
+//                                                 could admit it. The strongest reason on the list.
+//   target.wd5.myworkdayjobs.com/targetcareers    served exactly one 200 at 13:26:35 on 27 Dec, between 429s at
+//                                                 13:24:14, 13:24:25, 13:26:14, 13:26:55 and 13:27:15. One page and
+//                                                 then a challenge cannot read a board whole, and Target needs about 100.
+//   workday.wd5.myworkdayjobs.com/Workday         200 at 13:24:14 on 27 Dec, then 429 on all four attempts through
+//                                                 13:27:26. The same shape, against about 17 pages.
+//   ghr.wd1.myworkdayjobs.com/lateral-us          genuinely challenged to the catalog client, measured 27 Dec.
+//   accenture.wd103.myworkdayjobs.com/AccentureCareers
+//                                                 not "always challenged" and not "readable" - it varies by the day.
+//                                                 It answered a cold 200 with total 2000 and no challenge marker on
+//                                                 27 Dec, and returned 429 on the very first request on 29 Dec. Either
+//                                                 way 2000 openings at 20 a page is 100 pages, which is more than the
+//                                                 reader can read whole: the same reason Target and Workday are out.
+//                                                 So it is not refused because the host always challenges; it is
+//                                                 refused because a 100-page board cannot be read in the windows this
+//                                                 host allows, and it comes out only on a paging read that completes.
+//
+// The refusal is never the request: a current desktop Chrome User-Agent with Accept-Language and matching sec-ch-ua
+// headers, no User-Agent at all, a `curl/8.11.1` User-Agent, a GET on the same path, and one retry after eight seconds
+// were each measured against accenture on 22 Dec 2026 18:02-18:03 IST, and every one answered 429
+// `cf-mitigated: challenge` from the client. Nothing in the request is what is judged, so no header change admits them.
 //
 // Three more tenants answered our client 200 on 22 Dec 2026 22:02-23:05 IST, measured the same way and paced 1.2s
 // apart so a burst cannot be mistaken for a refusal:
@@ -249,13 +265,82 @@ export const ADMITTED_WORKDAY_TARGETS = [
  * its own title ("Senior Data Engineer (AWS) Job Details | Capgemini"), which is exactly what this reader parses.
  * Cognizant and ServiceNow were checked the same way and are NOT admitted: their job pages answer a Cloudflare
  * managed challenge ("Just a moment..."), the same refusal the five Workday tenants get, so nothing is read there.
+ * careers.snap.com, measured 22 Dec 2026: robots.txt is "# a file without rules allows all traffic" plus a sitemap
+ * line, so every path is allowed. Its sitemap lists 266 posting URLs in the form /careers/job?id=<reqId>, and that
+ * form answers 302 to /404 while /job?id=<reqId> answers 200 with the posting's own title. The careers-page reader
+ * cannot read this site at all (47 job pages read, none carrying schema.org JobPosting, no readable board), so the
+ * sitemap and the posting page are the surface, with the URL form rewritten per host in sitemapJobs.ts.
  */
-export const ADMITTED_SITEMAP_HOSTS = ["careers.wipro.com", "careers.hcltech.com", "careers.capgemini.com"] as const;
-export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
+// JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com came off this list.
+// Both were on it, both were seeded, and both are on REFUSED_CAREER_HOSTS below for their own terms of use - so the
+// same file admitted and refused the same two hosts, and the sitemap reader only ever asked robots.txt, which is a
+// different question from whether the employer permits automated reading at all. 40 live postings each were being
+// published against those terms. A refusal now outranks every allowlist, and a host is admitted only if it is on the
+// list AND no refusal covers it.
+// JOBS-sitemap-citi (28 Dec 2026): jobs.citi.com is Citi's own job site (TalentBrew/Radancy), linked from the logo on
+// citi.eightfold.ai/careers, and it is readable with the client we already have - the reason Citi was dropped was the
+// Workday tenant citi.wd5.myworkdayjobs.com/2, whose robots disallows /2/, and that reason never applied to this host.
+// Measured 28 Dec 2026: robots.txt 200, 39 bytes, "User-agent: * / Disallow:/search-jobs/" and nothing else;
+// /sitemap.xml 200, application/xml, 1,606,264 bytes, 6,944 <loc> entries of which 2,811 are /job/ posting URLs in the
+// /job/<city>/<slug>/<n>/<id> shape; a posting page answers 200, 13,365 bytes, with the role in <title> and a
+// schema.org JobPosting block carrying datePosted and addressLocality. Nothing behind a login, no apply, no form.
+// Re-measured 29 Dec 2026 before landing: robots.txt still 200 and 39 bytes with the same single Disallow; sitemap 200
+// at 1,592,883 bytes, 6,882 <loc> entries, 2,773 posting URLs. The counts move with the board day to day, which is why
+// the admission rests on the shape and the permissions, not on a total.
+export const ADMITTED_SITEMAP_HOSTS = ["careers.capgemini.com", "careers.snap.com", "jobs.citi.com"] as const;
+/**
+ * JOBS-radancy (owner, 22 Dec 2026): admitted per host, the same rule as every other tenant-based provider.
+ *
+ * www.careers.ford.com, measured 22 Dec 2026: robots.txt allows the site and names its sitemap; the search page
+ * /en/search-jobs is server-rendered and reports 810 results over 54 pages, about 15 postings a page, with title, city
+ * and posting URL in the list itself; a posting page answers 200 with a schema.org JobPosting block and no challenge.
+ * India roles are among them (Chennai, India). The read is limited to the search pages and, when a date is wanted,
+ * the posting pages - no apply, no account, no form. If Ford's robots changes to disallow the search path, the
+ * admission is withdrawn rather than grandfathered.
+ */
+//
+// jobs.intuit.com, measured 22 Dec 2026 23:02-23:40 IST: Radancy's other template. /search-jobs answers 200 and
+// server-renders its list - data-total-results="599", data-total-pages="40", rows carrying the posting path
+// (/job/mountain-view/sr-staff-software-engineer/27595/102181804480), the title and a job-location element. No
+// challenge, no login, no form; the read is the search pages only. Intuit's live board is the same family as Ford's
+// with a different markup shape, which the reader now names per host instead of hardcoding one template.
+export const ADMITTED_RADANCY_HOSTS = ["www.careers.ford.com", "jobs.intuit.com"] as const;
+export type AdmittedRadancyHost = (typeof ADMITTED_RADANCY_HOSTS)[number];
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
+export function radancyHostAdmitted(host: string): boolean {
+  return (ADMITTED_RADANCY_HOSTS as readonly string[]).includes(host);
+}
+export type AdmittedSitemapHost = (typeof ADMITTED_SITEMAP_HOSTS)[number];
+
+let admittedSitemapHosts: readonly string[] = ADMITTED_SITEMAP_HOSTS;
+
+/**
+ * Test seam only: lets a test put a refused host back on the allowlist to prove the refusal still wins. Nothing in the
+ * server calls this. Pass null to go back to the production list.
+ */
+export function setAdmittedSitemapHostsForTests(hosts: readonly string[] | null): void {
+  admittedSitemapHosts = hosts ?? ADMITTED_SITEMAP_HOSTS;
+}
+
+/**
+ * A host is admitted only if it is on the list, exactly (no suffix match, no wildcard, no port, no scheme) and no
+ * refusal covers it. The refusal is checked first, so no allowlist, token or seed can re-admit a refused host.
+ */
 export function sitemapHostAdmitted(host: string): boolean {
-  return (ADMITTED_SITEMAP_HOSTS as readonly string[]).includes(host);
+  if (refusedCareerHost(host)) return false;
+  return admittedSitemapHosts.includes(host);
+}
+
+/**
+ * The refusal that covers a stored source's board token, or null. A token that names a host (sitemap, careers_page,
+ * workday's host/path) is checked; a bare provider token that is not a hostname (greenhouse, lever) matches nothing.
+ */
+export function refusedSourceHost(boardToken: string): RefusedCareerHost | null {
+  const token = String(boardToken ?? "").trim().toLowerCase();
+  if (!token) return null;
+  const host = token.split("/")[0];
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) ? refusedCareerHost(host) : null;
 }
 export type AdmittedWorkdayTarget = (typeof ADMITTED_WORKDAY_TARGETS)[number];
 
@@ -272,6 +357,7 @@ export function setAdmittedWorkdayTargetsForTests(targets: readonly string[] | n
 /** Admitted only on an exact host+site match: no suffix match, no wildcard, no bare host, no extra segment. */
 export function workdayTargetAdmitted(target: { host: string; site: string | null }): boolean {
   if (!target.site) return false;
+  if (refusedCareerHost(target.host)) return false;
   const wanted = `${target.host}/${target.site}`.toLowerCase();
   return admittedWorkdayTargets.some(entry => entry.toLowerCase() === wanted);
 }
@@ -290,6 +376,17 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  // JOBS-terms-withdrawal (owner, 29 Dec 2026): myworkdaysite.com is the same vendor under a second hostname, and the
+  // reasoning that withdrew the class - Workday's terms on extraction, copying and public display - reads identically
+  // here. Found on Snap's posting record, whose apply target is wd1.myworkdaysite.com: nothing reads it today, but a
+  // refusal list that stops at the hostname someone happened to notice is a habit rather than a policy.
+  {
+    host: "myworkdaysite.com",
+    kind: "terms",
+    reason: "Workday's site-builder hostname: the same terms on extraction, copying and public display that withdrew myworkdayjobs.com, under a second domain",
+    evidenceUrl: "https://www.workday.com/en-us/legal/terms.html",
+    measured: "2026-12-29",
+  },
   {
     host: "hcltech.com",
     kind: "terms",
@@ -322,6 +419,7 @@ export type AdmittedSuccessFactorsHost = (typeof ADMITTED_SUCCESS_FACTORS_HOSTS)
 
 /** A host is admitted only if it is on the list, exactly: no suffix match, no wildcard, no port, no scheme. */
 export function successFactorsHostAdmitted(host: string): boolean {
+  if (refusedCareerHost(host)) return false;
   return (ADMITTED_SUCCESS_FACTORS_HOSTS as readonly string[]).includes(host);
 }
 
@@ -372,6 +470,8 @@ export function isSourceAdmitted(provider: string, host?: string): boolean {
   if (key === "workday") return typeof host === "string" && admittedWorkdayTargets.some(entry => entry.toLowerCase() === host.toLowerCase());
   // JOBS-sitemap: the same per-host rule, asked about the host the sitemap lives on.
   if (key === "sitemap") return typeof host === "string" && sitemapHostAdmitted(host.toLowerCase());
+  // JOBS-radancy: the same per-host rule again.
+  if (key === "radancy") return typeof host === "string" && radancyHostAdmitted(host.toLowerCase());
   if (ADMITTED.has(key)) return true;
   const disposition = DISPOSITION_BY_ID.get(key);
   return disposition?.status === "admitted";

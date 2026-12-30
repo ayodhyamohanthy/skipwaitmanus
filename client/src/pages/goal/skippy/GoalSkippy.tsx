@@ -2,7 +2,7 @@
 // Skippy.tsx switches here when goalSurfaceOn("skippy") is true.
 //
 // Rules kept:
-// - Goal line: "Get your ask ready." (h1)
+// - Goal line: "Get your referral request ready." (h1)
 // - One "Your next step" block with one primary black commit button (GoalButton variant="primary").
 // - Referral-only wording (D-180, D-173): no seeker-facing "credits"; uses "referrals".
 // - Status dot + label via GoalStatus (DOCTRINE.md).
@@ -16,7 +16,7 @@ import { GoalButton, GoalNextStep, GoalStatus } from "@/components/goal";
 import { cn } from "@/lib/utils";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
-export const GOAL_PAGE = { goalLine: "Get your ask ready." } as const;
+export const GOAL_PAGE = { goalLine: "Get your referral request ready." } as const;
 
 export type Quote = { level: number; cost: number; totalAvailable: number; shortfall: number };
 /** SKIPPY-3: the one-use card the server built from the banded quote. */
@@ -238,7 +238,7 @@ export default function GoalSkippy() {
     return (
       <main data-skipwait-screen="skippy" className="g-scope mx-auto flex min-h-svh max-w-2xl flex-col px-4 py-8 text-g-ink">
         <header className="mb-6">
-          <h1 className="text-g-display font-medium text-g-ink">Get your ask ready.</h1>
+          <h1 className="text-g-display font-medium text-g-ink">Get your referral request ready.</h1>
           <p className="mt-2 text-g-body text-g-ink-2">Sign in to chat with Skippy about your referral.</p>
         </header>
         <GoalNextStep reason="Sign in to continue your referral request.">
@@ -270,7 +270,7 @@ export default function GoalSkippy() {
   return (
     <main data-skipwait-screen="skippy" className="g-scope mx-auto flex min-h-svh max-w-2xl flex-col px-4 py-8 text-g-ink">
       <header className="mb-6">
-        <h1 className="text-g-display font-medium text-g-ink">Get your ask ready.</h1>
+        <h1 className="text-g-display font-medium text-g-ink">Get your referral request ready.</h1>
         <p className="mt-2 text-g-body text-g-ink-2">
           Ask for a referral by chat. Skippy reads the job post, compares your resume only with your yes, and sends only when you say "Send it". skipwait.me never promises a referral.
         </p>
@@ -588,7 +588,7 @@ export default function GoalSkippy() {
           <form className="mt-3 flex gap-2" onSubmit={onSubmitText}>
             <input
               aria-label={step === "job_link" ? "Job link" : "Job description"}
-              className="h-(--g-control-h) flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3"
+              className="h-(--g-control-h) flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3 max-gdesk:h-12"
               maxLength={20000}
               placeholder={step === "job_link" ? "Paste the job link…" : "Paste the job description…"}
               value={text}

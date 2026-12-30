@@ -1,0 +1,22 @@
+{
+  "id": "AGENT-READ-explore-query",
+  "title": "A plain HTTP fetch of the landing search URL (/explore?q=stripe) returns the same 27,963-byte shell for every query with zero query facts, canonical /explore and a title naming no query, while /jobs?q=designer prerenders 127,914 bytes of query-tailored roles and /api/search answers the same query as JSON (D-443, D-153, D-437, D-434)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-READ-explore-query.md",
+  "tier": 2,
+  "lane": "agent-read-explore-query",
+  "branch": "agent/queue/agent-read-explore-query",
+  "status": "done",
+  "syncedTo": "D-1392",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "functions/explore/index.ts",
+    "shared/exploreQueryHtml.ts",
+    "shared/exploreQueryHtml.test.ts",
+    "scripts/exploreQueryFunction.test.ts",
+    "docs/plans/AGENT-READ-explore-query.md",
+    "docs/plans/rows/1647-AGENT-READ-explore-query.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness and seeker search read; D-443, D-153, D-437, D-434, D-200), 28 Dec 2026, main ee5ae3425. Live curl: GET https://skipwait.me/explore?q=stripe -> 200, 27,963 bytes, 0 occurrences of 'stripe', title 'Find a referral — skipwait.me', canonical https://skipwait.me/explore; identical 27,963 bytes for ?q=designer and ?q=nurse (generic data-skipwait-snapshot=\"explore\" <h1>Get referred.</h1> plus the demand list's six company links go-neutrinos, merkle, sigmoid, skipwait, tcs, wipro); nothing answers the query. The homepage form is <form class=\"sw-search-form\" role=\"search\" action=\"/explore\" method=\"get\"> and scripts/prerender-public-pages.tsx:168 keeps action=/explore name=q for a typed query. Sibling: GET https://skipwait.me/jobs?q=designer -> 127,914 bytes vs ?q=nurse -> 49,634 bytes (functions/jobs/index.ts prerenders its query answer); GET https://skipwait.me/api/search?q=stripe -> 200 {\"kind\":\"company-name\",\"query\":\"stripe\",\"companies\":[{\"slug\":\"stripe\",\"name\":\"Stripe\",\"initials\":\"S\",\"industry\":\"Financial infrastructure\",\"location\":\"Global\",...]} — the same public read the app calls. functions/explore/index.ts:69-90 onRequest reads only /api/company-demand (EXPLORE_DEMAND_WAIT_MS 1200, edge cache 30 s) and injects injectExploreDemandList (shared/exploreDemandHtml.ts:55); it never reads q; the explore snapshot is static (scripts/prerender-public-pages.tsx:348-351). The answer is computed only in the browser: client/src/pages/Explore.tsx:128 reads q and client/src/pages/explore/universalSearch.ts:147 calls GET /api/search (server/searchRoutes.ts:29) after hydration. Not covered on ee5ae3425 (board rows and open PRs checked): AGENT-READ-demand-list (done) added the demand list only; AGENT-READ-company-pages (done) is /explore/<slug>; AGENT-READ-robots-public-reads (open PR #6186) is robots.txt; SEARCH-universal (todo, P0) is the one-box interaction; no row or open PR names the /explore?q= HTML answer. Fix per packet docs/plans/AGENT-READ-explore-query.md: in functions/explore/index.ts onRequest, when q is a non-empty query the search contract accepts (trimmed, <=200 chars), read GET ${apiOrigin}/api/search?q= through readPublicPageJson under a bounded wait (waitAtMost 1200 ms) and edge-cache per query for 30 s; inject the answer into the explore snapshot beside the demand list from pure helpers in shared/exploreQueryHtml.ts (company answer: name, blurb, industry, location, functions and /explore/<slug> link; job-title answer: top results with links and a /jobs?q= link), escape all text, set the title and meta description to name the query and leave canonical /explore; keep demand-list injection and hydration; any failure, timeout, unknown shape, empty or over-long query serves today's page unchanged (no-`q` path byte-identical). Red-first tests shared/exploreQueryHtml.test.ts and scripts/exploreQueryFunction.test.ts; existing exploreDemandHtml/exploreDemandFunction tests stay green. No server route, API contract, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-READ-explore-query.md."
+}

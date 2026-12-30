@@ -91,6 +91,27 @@ type ReferrerHomePayload = { home?: { routing?: { state?: string } } };
 type ReferrerPrefsPayload = { preferences?: { notifyNewAsk?: boolean } };
 
 const DAY_MS = 86_400_000;
+/** REFER-queue-stale-request (D-1390): one honest sentence for a linked request no longer in this queue. */
+export const STALE_REQUEST_NOTICE = "That referral request is no longer in your queue. It may have been withdrawn, closed, or accepted by another verified colleague.";
+
+// REFER-queue-detail-back (D-35000, D-1163's pattern): the in-page request detail open adds one
+// history entry, marked in history.state. Back closes the detail and keeps the list; dismissing
+// clears `request` in that entry (reused on the next open), while a direct ?request= link is
+// cleared in place and never pushes over history this page does not know.
+const QUEUE_DETAIL_FLAG = "queueDetail";
+const historyStateRecord = (): Record<string, unknown> | null => {
+  const state: unknown = typeof window !== "undefined" ? window.history.state : null;
+  return state && typeof state === "object" ? state as Record<string, unknown> : null;
+};
+const onPushedQueueEntry = () => historyStateRecord()?.[QUEUE_DETAIL_FLAG] === true;
+const pushedQueueState = () => ({ ...(historyStateRecord() ?? {}), [QUEUE_DETAIL_FLAG]: true });
+const queueHrefWithRequest = (currentSearch: string, requestId: number | null) => {
+  const params = new URLSearchParams(currentSearch);
+  if (requestId === null) params.delete("request");
+  else params.set("request", String(requestId));
+  const search = params.toString();
+  return search ? `/queue?${search}` : "/queue";
+};
 
 /** Comp rule: "N days left" reads neutral until 2 days, then amber - never crimson in the queue. */
 function daysLeft(item: QueueItem, nowMs: number): { label: string; soon: boolean } | null {
@@ -143,8 +164,70 @@ export default function MyCompanyInbox() {
   const [loading, setLoading] = useState(Boolean(isSignedIn));
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  // REFER-queue-open-capacity-error (D-1900): a failed open-capacity POST is not a queue-load failure.
+  const [capacityError, setCapacityError] = useState("");
   const [notice, setNotice] = useState("");
+  // REFER-queue-stale-request (D-1390): a linked request id the person has already moved on from.
+  const [clearedStaleId, setClearedStaleId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // REFER-clarify-claim-event (D-4600): whether opening this request for review claimed it, so the released
+  // pre-accept question panel remounts and reads can_ask once a current claim event exists.
+  const [claimStates, setClaimStates] = useState<Record<number, "claimed" | "refused">>({});
+  const claimAttempted = useRef<Set<number>>(new Set());
+  const selectedIdRef = useRef<number | null>(null);
+  selectedIdRef.current = selectedId;
+  // REFER-queue-detail-back (D-35000): the control that opened the detail, and the request that
+  // was open when it closes, so Back and the phone back control return focus to the same row.
+  // History writes use pushState/replaceState directly (wouter v3 patches both and notifies its
+  // location store), so opening a request stays one in-page entry and never a route change.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const closedIdRef = useRef<number | null>(null);
+  const rememberDetailOpener = () => {
+    if (typeof document === "undefined") return;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  };
+  const openDetail = (id: number) => {
+    if (selectedIdRef.current === null) rememberDetailOpener();
+    selectedIdRef.current = id;
+    setSelectedId(id);
+    if (typeof window === "undefined") return;
+    const currentSearch = window.location.search;
+    const href = queueHrefWithRequest(currentSearch, id);
+    const pushed = onPushedQueueEntry();
+    // From the list: one new history entry, so Back closes the detail and keeps the list.
+    // Already on a detail entry (ours, or a direct ?request= link): keep one entry and our marker.
+    if (!pushed && new URLSearchParams(currentSearch).get("request") === null) window.history.pushState(pushedQueueState(), "", href);
+    else window.history.replaceState(pushed ? pushedQueueState() : window.history.state, "", href);
+  };
+  // Dismissing clears only `request` in the current entry, in place (never history.back on unknown
+  // history), so repeated open/close cycles reuse one entry and a direct link is cleared where it is.
+  const leaveDetailEntry = () => {
+    if (typeof window === "undefined") return;
+    const href = queueHrefWithRequest(window.location.search, null);
+    window.history.replaceState(onPushedQueueEntry() ? pushedQueueState() : window.history.state, "", href);
+  };
+  const restoreDetailFocus = (id: number | null) => {
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (typeof document === "undefined") return;
+    if (opener && opener.isConnected) { opener.focus({ preventScroll: true }); return; }
+    const row = id !== null ? document.getElementById(`queue-row-${id}`)?.querySelector<HTMLElement>("button, a") : null;
+    if (row) { row.focus({ preventScroll: true }); return; }
+    document.querySelector<HTMLElement>("#queue-next-step button, [data-testid='goal-list-row'] button, [data-testid='goal-list-row'] a")?.focus({ preventScroll: true });
+  };
+  const closeDetailInPlace = () => {
+    closedIdRef.current = selectedIdRef.current;
+    setSelectedId(null);
+    leaveDetailEntry();
+  };
+  // Focus moves only after the list is shown again, so a closing detail never drops focus to body.
+  useEffect(() => {
+    if (selectedId !== null || closedIdRef.current === null) return;
+    const closedId = closedIdRef.current;
+    closedIdRef.current = null;
+    restoreDetailFocus(closedId);
+  }, [selectedId]);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -224,6 +307,31 @@ export default function MyCompanyInbox() {
 
   const selected = useMemo(() => requests.find(row => row.id === selectedId) ?? null, [requests, selectedId]);
 
+  // REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while the
+  // viewer holds a current claim event, and no live surface wrote one. Opening a pending request claims it
+  // once (the server's idempotent claim:<userId> operation) and remounts the panel after the claim resolves
+  // so it reads can_ask instead of the earlier unavailable. A refusal (for example the 5-claim cap) shows in
+  // the queue's error area and never blocks reading the request or deciding.
+  useEffect(() => {
+    if (!verified || !isSignedIn || !selected || selected.status !== "pending" || selected.isClaimedByYou) return;
+    const requestId = selected.id;
+    if (claimAttempted.current.has(requestId)) return;
+    claimAttempted.current.add(requestId);
+    void companyFetch<{ claimed?: boolean }>(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
+      .then(() => { setClaimStates(states => ({ ...states, [requestId]: "claimed" })); })
+      .catch((reason: unknown) => {
+        setClaimStates(states => ({ ...states, [requestId]: "refused" }));
+        if (selectedIdRef.current === requestId) setError(reason instanceof Error ? reason.message : "We could not claim this request for review");
+      });
+  }, [verified, isSignedIn, selected?.id, selected?.status, selected?.isClaimedByYou]);
+
+  // REFER-queue-stale-request (D-1390): once the inbox has loaded, a valid linked id that is not in
+  // this account's queue is stated plainly instead of being silently ignored. It clears when the
+  // person selects or opens another request, or when that id appears in the queue.
+  const validRequestedId = Number.isInteger(requestedId) && requestedId > 0;
+  const staleRequest = verified && !loading && !loadFailed && validRequestedId && !requests.some(row => row.id === requestedId) && clearedStaleId !== requestedId;
+  const clearStaleNotice = () => { if (validRequestedId) setClearedStaleId(requestedId); };
+
   // /referrer-home rows link here as /queue?request=:id and open that ask directly.
   useEffect(() => {
     if (!verified || !Number.isInteger(requestedId) || requestedId <= 0 || !requests.length || selectedId) return;
@@ -232,6 +340,27 @@ export default function MyCompanyInbox() {
     if (requested.status !== "pending" || requested.isClaimedByYou) go(`/conversation/${requested.id}?from=inbox`);
     else setSelectedId(requested.id);
   }, [verified, requestedId, requests, selectedId]);
+
+  // REFER-queue-detail-back (D-35000): Back closes the open detail with no further navigation and
+  // returns focus to its row; a Forward onto an entry whose URL names a request reopens it (a detail
+  // dismissed in place cleared its request, so Forward does not reopen a dismissed one).
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onPopState = () => {
+      const requestParam = new URLSearchParams(window.location.search).get("request");
+      const requestId = Number(requestParam);
+      if (requestParam !== null && Number.isInteger(requestId) && requestId > 0) {
+        setSelectedId(requestId);
+        return;
+      }
+      const openedId = selectedIdRef.current;
+      if (openedId === null) return;
+      closedIdRef.current = openedId;
+      setSelectedId(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // The pitch and document count only exist on the unclaimed preview; claimed
   // asks read from the conversation instead.
@@ -264,6 +393,10 @@ export default function MyCompanyInbox() {
       // row can never be re-selected and asked for a preview it is no longer allowed to have (that read is a 404).
       setRequests(rows => rows.filter(row => row.id !== requestId));
       setNotice(acceptedNotice(outcome, vouch));
+      // REFER-queue-detail-back (D-35000): the queue entry this detail opened stops naming the accepted
+      // request before the conversation is pushed, so Back from the conversation lands on the list.
+      openerRef.current = null;
+      leaveDetailEntry();
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
       notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
     };
@@ -281,7 +414,16 @@ export default function MyCompanyInbox() {
       // the inbox refresh lands, and re-selecting it fetches a preview the server correctly refuses with 404 - which
       // showed the referrer "We could not load this request. Try again before deciding" right after a successful pass.
       setRequests(rows => rows.filter(row => row.id !== requestId));
-      setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null ? "Declined. The job seeker sees the rule you named - never your name." : "Passed privately. The job seeker gets a short private note - never your name.");
+      // REFER-queue-detail-back (D-35000): the entry stops naming the declined request, so the list shows no stale notice.
+      openerRef.current = null;
+      leaveDetailEntry();
+      // D-9998 (REFER-rules-decline-closed-copy): a rules request closed by the server says so; a plain pass keeps D-021 wording.
+      const closedByRules = (payload as { status?: string } | null)?.status === "declined";
+      setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null
+        ? "Declined. The job seeker sees the rule you named - never your name."
+        : closedByRules
+          ? "Declined. The request is closed, and the job seeker was told it was not a fit for this role - never your name."
+          : "Passed privately. The job seeker gets a short private note - never your name.");
       await loadInbox();
     } catch (reason) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
@@ -300,13 +442,13 @@ export default function MyCompanyInbox() {
   };
 
   const openReferralCapacity = async () => {
-    setOpeningCapacity(true); setError(""); setNotice("");
+    setOpeningCapacity(true); setError(""); setCapacityError(""); setNotice("");
     try {
       const payload = await companyFetch<{ availability?: { allocatedCount?: number } }>("/api/company-referrals/availability/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotCount: 1 }) });
       const allocatedCount = payload.availability?.allocatedCount ?? 0;
       setNotice(allocatedCount ? `${allocatedCount} waiting request${allocatedCount === 1 ? " is" : "s are"} now available for your review.` : "No waiting requests at your company right now.");
       await loadInbox();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "We could not open referral capacity"); }
+    } catch (reason) { setCapacityError(reason instanceof Error ? reason.message : "We could not open referral capacity"); }
     finally { setOpeningCapacity(false); }
   };
 
@@ -332,10 +474,11 @@ export default function MyCompanyInbox() {
       if (key === "j" || key === "k") {
         if (!requests.length) return;
         event.preventDefault();
+        clearStaleNotice();
         const next = key === "j" ? Math.min(requests.length - 1, openIndex + 1) : Math.max(0, openIndex < 0 ? 0 : openIndex - 1);
         const nextAsk = requests[next];
         if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
-        else setSelectedId(nextAsk?.id ?? null);
+        else if (nextAsk) openDetail(nextAsk.id);
       } else if (key === "p" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); setPassOpen(true); }
       else if (key === "a" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); openAccept(); }
     };
@@ -350,6 +493,7 @@ export default function MyCompanyInbox() {
         <p className="mt-2 text-g-meta text-g-ink-2">Read one private referral request. Accept only when you can help through your company’s official process.</p>
       </header>
       {notice ? <p role="status" className="mx-4 my-3 text-g-meta text-g-ink-2">{notice}</p> : null}
+      {staleRequest && requests.length > 0 ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}
       {error && requests.length && !loadFailed && !selected ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{error}</p> : null}
       {body}
     </GoalAppShell>
@@ -376,7 +520,14 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
+  if (!verified) {
+    // REFER-queue-verify-return (D-1396): a /queue?request=<n> link keeps its waiting request through /verify;
+    // REFER-queue-bare-verify-return (D-2002): bare /queue and invalid request values keep /queue through /verify.
+    // GoalVerify turns a safe returnTo=/queue or /queue?request=<n> into the "Continue" / "Review the request" link (D-1356 helper).
+    const verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
+    const verifyHref = `/verify?returnTo=${encodeURIComponent(verifyReturnTo)}`;
+    return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
+  }
 
   const nowMs = Date.now();
   // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request
@@ -406,37 +557,49 @@ export default function MyCompanyInbox() {
       <GoalSkeletonRows density="queue" count={5} />
     </section>
   );
-  else if (loadFailed || (error && !requests.length)) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
-  else if (!requests.length) body = routingState === "paused" ? (
-    <GoalEmptyState
-      title="New requests are paused"
-      body="You paused new private requests. Resume anytime from Setup & capacity."
-      action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
-    />
-  ) : routingState === "active" ? (
-    <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
-  ) : routingState === "at_capacity" ? (
-    <GoalEmptyState
-      title="Ready to help?"
-      body="Open one real referral slot. Only the next private request for your company is notified."
-      action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
-    />
-  ) : (
-    <GoalErrorState
-      title="We couldn't check your referral capacity"
-      body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
-      retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
-    />
-  );
+  else if (loadFailed) body = <GoalErrorState title="We could not load your queue" body={error} retry={{ label: "Try again", onClick: () => { setError(""); void loadInbox(); } }} />;
+  else if (!requests.length) {
+    const emptyState = routingState === "paused" ? (
+      <GoalEmptyState
+        title="New referral requests are paused"
+        body="You paused new private requests. Resume anytime from Setup & capacity."
+        action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
+      />
+    ) : routingState === "active" ? (
+      <GoalEmptyState title="No referrals to review right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private referral request for your company arrives." : "Enjoy the quiet. New referral requests show up here."} />
+    ) : routingState === "at_capacity" ? (
+      <>
+        <GoalEmptyState
+          title="Ready to help?"
+          body="Open one real referral slot. Only the next private request for your company is notified."
+          action={{ label: openingCapacity ? "Opening capacity…" : "Open referral capacity", onClick: () => { if (!openingCapacity) void openReferralCapacity(); } }}
+        />
+        {capacityError ? (
+          <div role="alert" className="px-5 pb-6 max-gdesk:px-4">
+            <p className="text-g-meta text-g-ink-2">{capacityError}</p>
+            <GoalButton className="mt-3" flush size="sm" variant="ghost" onClick={() => { if (!openingCapacity) void openReferralCapacity(); }}>{openingCapacity ? "Opening…" : "Try again"}</GoalButton>
+          </div>
+        ) : null}
+      </>
+    ) : (
+      <GoalErrorState
+        title="We couldn't check your referral capacity"
+        body="We couldn't read your current routing settings, so we won't offer to open capacity. Nothing changed. Try again in a moment."
+        retry={{ label: routingRetrying ? "Checking…" : "Try again", onClick: () => { if (!routingRetrying) void retryRouting(); } }}
+      />
+    );
+    body = <>{staleRequest ? <p role="alert" className="mx-4 my-3 text-g-meta text-g-ink-2">{STALE_REQUEST_NOTICE}</p> : null}{emptyState}</>;
+  }
   else body = (
     <div className="gdesk:grid gdesk:content-start gdesk:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
       {!selected ? <section aria-labelledby="queue-next-step" className="m-4 border border-g-hairline p-4 gdesk:col-span-2">
         <h2 id="queue-next-step" className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-meta text-g-ink-2">Read a request before deciding. Names and resumes stay private until you accept.</p>
         <GoalButton variant="primary" className="mt-4" onClick={() => {
+          clearStaleNotice();
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
           if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
-          else setSelectedId(next.id);
+          else openDetail(next.id);
         }}>Read next request</GoalButton>
       </section> : null}
       <section aria-labelledby="queue-h" className={cn("min-w-0 gdesk:border-r gdesk:border-g-hairline", selected ? "max-gdesk:hidden" : "")}>
@@ -450,9 +613,10 @@ export default function MyCompanyInbox() {
             return (
               <GoalListRow
                 key={item.id}
+                id={`queue-row-${item.id}`}
                 density="queue"
                 selected={item.id === selectedId}
-                onSelect={() => { setError(""); setNotice(""); if (claimed) go(`/conversation/${item.id}?from=inbox`); else setSelectedId(item.id); }}
+                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}?from=inbox`); else openDetail(item.id); }}
                 title={roleTitle(item)}
                 trailing={<GoalStatus status={claimed ? "queue_review" : "queue_new"} label={claimed ? "Under review" : "New"} />}
                 meta={<span>{displayJobFunction(item.jobFunction) ?? item.companyName ?? item.companyDomain}{left ? <>{" · "}<GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></> : null}{due ? <>{" · "}<GoalNum>{due}</GoalNum></> : null}</span>}
@@ -470,6 +634,7 @@ export default function MyCompanyInbox() {
             item={selected}
             index={openIndex}
             count={requests.length}
+            claimState={claimStates[selected.id]}
             preview={preview}
             previewLoading={previewLoading}
             previewError={previewError}
@@ -478,11 +643,12 @@ export default function MyCompanyInbox() {
             working={working}
             passOpen={passOpen}
             onMove={step => {
+              clearStaleNotice();
               const next = Math.max(0, Math.min(requests.length - 1, openIndex + step));
               const nextAsk = requests[next];
               if (nextAsk && nextAsk.id !== selected.id) {
                 if (nextAsk.status !== "pending" || nextAsk.isClaimedByYou) go(`/conversation/${nextAsk.id}?from=inbox`);
-                else setSelectedId(nextAsk.id);
+                else openDetail(nextAsk.id);
               }
             }}
             onPassOpen={open => { if (!working && !previewLoading && preview) { closeAccept(); setPassOpen(open); } }}
@@ -495,7 +661,7 @@ export default function MyCompanyInbox() {
             onAccept={() => { void review(selected.id, "approved"); }}
             onPass={reason => { void review(selected.id, "declined", reason); }}
             onDeclineRule={index => { void review(selected.id, "declined", undefined, index); }}
-            onBack={() => setSelectedId(null)}
+            onBack={closeDetailInPlace}
           />
         ) : (
           <GoalEmptyState title="Pick a request to read it." className="max-gdesk:hidden" />
@@ -517,8 +683,8 @@ function DirectMarker() {
   );
 }
 
-function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onDeclineRule, onBack }: {
-  item: QueueItem; index: number; count: number; preview: Preview | null; previewLoading: boolean; nowMs: number;
+function QueueDetail({ item, index, count, claimState, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onDeclineRule, onBack }: {
+  item: QueueItem; index: number; count: number; claimState?: "claimed" | "refused"; preview: Preview | null; previewLoading: boolean; nowMs: number;
   previewError: string; onRetryPreview(): void;
   working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; vouch: VouchBasis | null; onVouch(next: VouchBasis): void; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onDeclineRule(index: number | null): void; onBack(): void;
 }) {
@@ -559,7 +725,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
         // SKIPPY-6 (D-142): the seeker's own agent drafted this ask and the seeker approved it.
         preview?.sentViaAssistant ? <span key="via">Sent via the seeker&apos;s assistant</span> : null,
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}
-      phoneBack={{ href: "/queue", label: "Referral queue" }}
+      phoneBack={{ href: "/queue", label: "Referral queue", onBack }}
       phonePosition={<GoalNum>{index + 1} / {count}</GoalNum>}
       dockPlacement="start"
       dock={item.status === "pending" ? (
@@ -600,8 +766,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               Accept &amp; connect
             </GoalButton>
           </div>
-          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
-          <Suspense fallback={null}><PreAcceptQuestionPanel requestId={item.id} viewer="referrer" /></Suspense>
+          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch.
+              REFER-clarify-claim-event (D-4600): remounts after the review claim resolves so it reads can_ask. */}
+          <Suspense fallback={null}><PreAcceptQuestionPanel key={`${item.id}:${claimState ?? "idle"}`} requestId={item.id} viewer="referrer" /></Suspense>
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.

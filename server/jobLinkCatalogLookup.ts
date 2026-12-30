@@ -68,7 +68,7 @@ export type JobLinkCatalogMatch = {
 
 export type JobLinkCatalogLookup = (input: JobLinkCatalogLookupInput) => Promise<JobLinkCatalogMatch | null>;
 
-export const JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS = 1500;
+export const JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS = 5000;
 
 /** Bound the public preview's wait on the catalog read; a slow or failed read falls back to today's answer. */
 export async function withJobLinkCatalogLookupTimeout<T>(work: Promise<T | null>, ms = JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS): Promise<T | null> {

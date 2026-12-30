@@ -188,6 +188,83 @@ describe("company SEO source evidence for a Workday board (COMPANY-workday-seo-s
     ]))!;
     expect(evidence.jobs.map(item => item.applyUrl)).toEqual(["https://job-boards.greenhouse.io/cedarlabs/jobs/2"]);
   });
+
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs).
+  it("accepts an Ashby apply path in the org's display case and drops another org or host", () => {
+    const ashby = (applyUrl: string) => evidenceFromBoard({
+      domain: "elevenlabs.io", name: "ElevenLabs", provider: "ashby", boardUrls: boardUrlsFor("ashby", "elevenlabs"), checkedAtMs: T0,
+      jobs: [raw(1, { applyUrl })],
+    })!;
+    const display = ashby("https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b");
+    expect(display).toMatchObject({ state: "ready", total: 1 });
+    expect(display.jobs.map(item => item.applyUrl)).toEqual(["https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b"]);
+    expect(ashby("https://jobs.ashbyhq.com/OtherOrg/777342d9-9256-4227-8aaa-8bd8e4b6a08b")).toMatchObject({ state: "empty", total: 0 });
+    expect(ashby("https://jobs.ashbyhq.com.evil.test/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b")).toMatchObject({ state: "empty", total: 0 });
+    const greenhouse = evidenceFromBoard(input([raw(1, { applyUrl: "https://job-boards.greenhouse.io/CedarLabs/jobs/1" })]))!;
+    expect(greenhouse).toMatchObject({ state: "empty", total: 0 });
+  });
+});
+
+// COMPANY-greenhouse-apply-host: a Greenhouse board's jobs apply on a regional Greenhouse host
+// (job-boards.eu.greenhouse.io/<token>/jobs/...), the embed path (boards.greenhouse.io/embed/job_app?for=<token>), or
+// the employer's own careers host; all three sit outside the canonical job-boards.greenhouse.io/<token> path.
+describe("company SEO source evidence for a Greenhouse board (COMPANY-greenhouse-apply-host)", () => {
+  const greenhouseRaw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+    raw(index, { applyUrl: `https://job-boards.eu.greenhouse.io/cedarlabs/jobs/${index}`, ...over });
+
+  it("lists a greenhouse board's jobs that apply on a regional job-boards.<region>.greenhouse.io host under its own token", () => {
+    const evidence = evidenceFromBoard(input([
+      greenhouseRaw(1),
+      greenhouseRaw(2, { applyUrl: "https://job-boards.anz.greenhouse.io/cedarlabs/jobs/2" }),
+    ]))!;
+    expect(evidence).toMatchObject({ state: "ready", total: 2 });
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([
+      "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/1",
+      "https://job-boards.anz.greenhouse.io/cedarlabs/jobs/2",
+    ]);
+  });
+
+  it("still drops a regional greenhouse link for another token, a lookalike host or a suffix", () => {
+    const evidence = evidenceFromBoard(input([
+      greenhouseRaw(1),
+      greenhouseRaw(2, { applyUrl: "https://job-boards.eu.greenhouse.io/othercorp/jobs/2" }),
+      greenhouseRaw(3, { applyUrl: "https://job-boards.eu.greenhouse.io/cedarlabs-evil/jobs/3" }),
+      greenhouseRaw(4, { applyUrl: "https://job-boards.eu.greenhouse.io.evil.example/cedarlabs/jobs/4" }),
+      greenhouseRaw(5, { applyUrl: "https://evil.example/job-boards.eu.greenhouse.io/cedarlabs/jobs/5" }),
+      greenhouseRaw(6, { applyUrl: "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/6" }),
+    ]))!;
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([
+      "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/1",
+      "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/6",
+    ]);
+  });
+
+  it("accepts the greenhouse embed path only for the board's own token", () => {
+    const embed = "https://boards.greenhouse.io/embed/job_app?for=cedarlabs&token=8122744&gh_jid=1";
+    const evidence = evidenceFromBoard(input([
+      raw(1, { applyUrl: embed }),
+      raw(2, { applyUrl: "https://boards.greenhouse.io/embed/job_app?for=othercorp&token=8122744&gh_jid=2" }),
+    ]))!;
+    expect(evidence).toMatchObject({ state: "ready", total: 1 });
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([embed]);
+  });
+
+  it("lists a greenhouse board's jobs that apply on the employer's own careers host its payload carries, and drops other hosts", () => {
+    const pinterest = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) =>
+      raw(index, { applyUrl: `https://www.pinterestcareers.com/jobs/?gh_jid=${index}`, ...over });
+    const evidence = evidenceFromBoard({
+      domain: "pinterest.com", name: "Pinterest", provider: "greenhouse", boardUrls: boardUrlsFor("greenhouse", "pinterest"), checkedAtMs: T0,
+      jobs: [
+        pinterest(1), pinterest(2), pinterest(3),
+        pinterest(4, { applyUrl: "https://www.pinterestcareers.com.evil.example/jobs/?gh_jid=4" }),
+        pinterest(5, { applyUrl: "https://othercorp.myworkdayjobs.com/job/5" }),
+        pinterest(6, { applyUrl: "https://www.othercorp.com/jobs/?gh_jid=6" }),
+      ],
+    })!;
+    expect(evidence).toMatchObject({ state: "ready", total: 3 });
+    expect(evidence.jobs.map(job => job.applyUrl)).toEqual([pinterest(1).applyUrl, pinterest(2).applyUrl, pinterest(3).applyUrl]);
+  });
 });
 
 const NORMALIZED = (index: number, over: Partial<NormalizedCatalogJob> = {}): NormalizedCatalogJob => ({
@@ -218,6 +295,35 @@ function sourcesWith(over: {
   });
   return { sources, calls };
 }
+
+// JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the company page states its jobs in plain HTML, so a refusal
+// applied only to the catalog route would leave the same postings readable here - by a person and by a crawler.
+describe("company SEO never publishes a board whose host is refused", () => {
+  it("answers no-board and reads nothing when the stored board's host is refused", async () => {
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", lastFetchedAt: null }),
+      readFresh: async () => [NORMALIZED(1)],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    // noBoard: the page answers "nothing to list here" rather than a list, and no read is attempted.
+    expect(outcome.status === "healthy" && outcome.evidence.state).toBe("empty");
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toEqual([]);
+    expect(calls).toEqual({ readFresh: 0, listJobs: 0 });
+  });
+
+  it("still publishes an admitted board that no refusal covers", async () => {
+    const { sources } = sourcesWith({
+      source: storedSource({ provider: "sitemap", boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml", lastFetchedAt: new Date(T0 - 60 * 60_000) }),
+      storedJobs: [{
+        id: 1, companyId: 3, sourceId: 7, externalId: "1", title: "Role", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://careers.capgemini.com/job/1",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+  });
+});
 
 describe("company SEO directory read when the stored copy is too old to publish", () => {
   it("re-reads that one board on the page open and answers with the fresh list (D-452 (8))", async () => {

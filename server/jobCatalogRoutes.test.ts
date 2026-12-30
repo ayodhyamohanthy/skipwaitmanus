@@ -83,6 +83,48 @@ function appWith(over: Partial<JobCatalogRouteDeps> = {}, rows: StoredCatalogJob
   return { app, store, maybeRefresh };
 }
 
+describe("JOBS-route-timing: the route reports its own split, and only when it is slow", () => {
+  it("logs the catalog read time apart from the handler time, and exposes neither", async () => {
+    const lines: { slug: string; place: string | null; queryMs: number; totalMs: number; jobs: number; source: string }[] = [];
+    // The read is the part the browser cannot see: hold it long enough that its time cannot be confused with zero, and
+    // set the gate below it so this read is one of the slow ones the log exists for.
+    const { app, store } = appWith({ logJobsTiming: line => lines.push(line), jobsTimingSlowMs: 20 }, [jobRow({ id: 1 }), jobRow({ id: 2 })]);
+    store.listCatalogJobs.mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      return [jobRow({ id: 1 }), jobRow({ id: 2 })];
+    });
+    const res = await request(app).get("/api/companies/acme/jobs?preferLocation=India");
+    expect(res.status).toBe(200);
+    expect(lines).toHaveLength(1);
+    const line = lines[0];
+    expect(line.slug).toBe("acme");
+    expect(line.place).toBe("India");
+    expect(line.source).toBe("verified");
+    expect(line.jobs).toBe(2);
+    expect(line.queryMs).toBeGreaterThanOrEqual(25);
+    expect(line.totalMs).toBeGreaterThanOrEqual(line.queryMs);
+    // Logged, never returned: the public contract is unchanged.
+    expect(Object.keys(res.body)).not.toContain("queryMs");
+    expect(Object.keys(res.body)).not.toContain("totalMs");
+    expect(JSON.stringify(res.body)).not.toContain("queryMs");
+  });
+
+  it("logs nothing for a read that is not slow, so the log is self-selecting", async () => {
+    const lines: unknown[] = [];
+    const { app } = appWith({ logJobsTiming: line => lines.push(line) }, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs?preferLocation=India");
+    expect(res.status).toBe(200);
+    expect(lines).toHaveLength(0);
+  });
+
+  it("carries no place when the reader asked for none", async () => {
+    const lines: { place: string | null }[] = [];
+    const { app } = appWith({ logJobsTiming: line => lines.push(line), jobsTimingSlowMs: 0 }, [jobRow()]);
+    await request(app).get("/api/companies/acme/jobs");
+    expect(lines[0]?.place).toBeNull();
+  });
+});
+
 describe("POST /api/admin/job-sources reads the board before it is created (D-573 follow-up)", () => {
   const body = { companySlug: "acme", provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers" };
 
@@ -184,6 +226,35 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(store.listCatalogJobs).not.toHaveBeenCalled();
     // Opening a retired page is not a way to re-read the board.
     expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): careers.hcltech.com and careers.wipro.com were seeded sitemap
+  // sources and served 40 postings each while REFUSED_CAREER_HOSTS listed both hosts for their own terms of use. The
+  // refusal now wins at the point of serving too: the row answers with no postings and says why, rather than
+  // publishing a read the employer's terms forbid.
+  it("serves a refused source with no postings, and says the host is refused", async () => {
+    const source = { id: 5, companyId: 10, provider: "sitemap" as const, boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", status: "verified" as const, lastFetchedAt: new Date("2026-12-27T18:06:51Z") };
+    const maybeRefresh = vi.fn();
+    const { app, store } = appWith({ maybeRefresh }, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.source).toMatchObject({ boardToken: "careers.hcltech.com", refused: true });
+    expect(res.body.jobs).toEqual([]);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(store.listCatalogJobs).not.toHaveBeenCalled();
+    expect(maybeRefresh).not.toHaveBeenCalled();
+  });
+
+  it("still serves an admitted source that no refusal covers", async () => {
+    const source = { id: 5, companyId: 10, provider: "sitemap" as const, boardToken: "careers.capgemini.com", evidenceUrl: "https://careers.capgemini.com/sitemap.xml", status: "verified" as const, lastFetchedAt: new Date("2026-12-27T18:06:51Z") };
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(source);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.source).not.toHaveProperty("refused");
+    expect(res.body.jobs).toHaveLength(1);
   });
 
   it("answers unavailable with the switch off", async () => {

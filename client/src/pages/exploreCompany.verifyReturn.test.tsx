@@ -121,7 +121,8 @@ describe("listed-company employee link follows the referrer verdict (D-940)", ()
     hoisted.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
     renderDoor();
     const link = await screen.findByRole("link", { name: "Work at Wipro? Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(link.getAttribute("href")).toBe("/verify?company=wipro.com");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
   });
 

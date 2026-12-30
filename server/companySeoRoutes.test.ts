@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
 import { COMPANY_SEO_COLD_LOOKUP_GRACE_MS, COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
 import { notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
+import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -121,6 +122,41 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(calls).toBe(1);
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
+  }, 20_000);
+
+  // SEO-directory-503-capture (28 Dec 2026): the deadline branch and the throw branch answer the same 503, with the
+  // same Retry-After and the same sentence, and differed only in whether Sentry saw a capture. Four samples that
+  // day had to be reasoned out from their durations because the answer itself could not say which branch produced
+  // it. The capture is what makes the next occurrence identify itself.
+  it("captures the deadline when there is no snapshot to serve", async () => {
+    vi.mocked(captureServerError).mockClear();
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const { app } = appWith(slow as ReturnType<typeof fakeService>);
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(vi.mocked(captureServerError)).toHaveBeenCalledTimes(1);
+    const [error, context] = vi.mocked(captureServerError).mock.calls[0];
+    expect(String((error as Error).message)).toContain("deadline");
+    expect((context as { route?: string }).route).toContain("company-seo");
+  }, 20_000);
+
+  // The other direction: a served snapshot is a slow answer, not a failure. Capturing it would make every slow
+  // lookup look like an error and bury the ones that really had nothing to serve.
+  it("does not capture when it serves the snapshot it last served", async () => {
+    vi.mocked(captureServerError).mockClear();
+    let slow = false;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        if (slow) return new Promise<CompanySeoAnswer>(() => { /* never settles */ });
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    slow = true;
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    expect(vi.mocked(captureServerError)).not.toHaveBeenCalled();
   }, 20_000);
 
   it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {

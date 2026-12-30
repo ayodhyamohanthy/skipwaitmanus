@@ -6,6 +6,7 @@ import type { PublicCompany } from "../shared/companies";
 import type { SearchResponse } from "../shared/search";
 import { createPublicCompanyJobsReader, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { PUBLIC_MCP_PATH, PUBLIC_MCP_RATE_LIMIT, PUBLIC_MCP_TOOLS, registerPublicMcpRoutes, type PublicMcpDeps } from "./publicMcp";
+import { FREE_ALLOWANCE_LINE } from "../shared/moneyCopy";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -330,6 +331,18 @@ describe("public MCP tools", () => {
     expect(body.steps[1]).toContain("social");
   });
 
+  it("how_it_works states the verified-card free allowance from the shared money line (D-400000)", async () => {
+    const { app } = appWith();
+    const body = JSON.parse((await call(app, "how_it_works")).text);
+    expect(body.cost).toContain(FREE_ALLOWANCE_LINE);
+    expect(body.cost).toContain("with a verified card");
+    expect(body.cost).toContain("no carry-forward");
+    expect(body.cost).not.toContain("free monthly allowance");
+    expect(body.cost).toContain("https://skipwait.me/pricing");
+    expect(body.cost).toContain("Employees are never paid.");
+    expect(body.cost).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+  });
+
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {
     const { app } = appWith({ search: vi.fn(async () => { throw new Error("db password=secret"); }) });
     const { result, text } = await call(app, "search_referrals", { query: "openai" });
@@ -350,6 +363,18 @@ describe("createPublicCompanyJobsReader", () => {
     const read = createPublicCompanyJobsReader({ enabled: true, store: store("verified", [row({ id: 1, title: "Old" }), row({ id: 2, title: "New", publishedAt: "2026-12-01T00:00:00.000Z" }), row({ id: 3, title: "Closed", closedAt: "2026-11-20T00:00:00.000Z" })]) as never });
     const result = await read("acme", 1);
     expect(result).toEqual({ state: "listed", jobs: [{ title: "New", locations: ["Remote"], applyUrl: "https://jobs.example.com/1", publishedAt: "2026-12-01T00:00:00.000Z" }] });
+  });
+
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the agent read must not see postings a person cannot. The
+  // catalog route and this reader share a store, so a refusal applied in only one of them leaks through the other.
+  it("answers unavailable for a source whose host is refused on its own terms", async () => {
+    const refused = {
+      findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug } : null)),
+      getSourceForCompany: vi.fn(async () => ({ id: 5, companyId: 10, provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", status: "verified" as const, lastFetchedAt: null })),
+      listCatalogJobs: vi.fn(async () => [row({ id: 1 })]),
+    };
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: refused as never })("acme", 5)).toEqual({ state: "unavailable" });
+    expect(refused.listCatalogJobs).not.toHaveBeenCalled();
   });
 
   it("answers unknown_company, and unavailable when switched off, unverified or without a source", async () => {

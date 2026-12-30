@@ -1,0 +1,20 @@
+{
+  "id": "MONEY-check-included-balance",
+  "title": "The daily money check reconciles only banded purchasedRemaining, never the paid plan's included monthly referrals: bandedReferralBalances.includedRemaining has matching ledger rows (plan_grant, credit_spend, reversals, plan_credit_expiry) that no check compares, so included-balance drift is invisible (D-065, D-367, D-1326, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-included-balance.md",
+  "tier": 2,
+  "lane": "money-check-included-balance",
+  "branch": "agent/queue/money-check-included-balance",
+  "status": "done",
+  "syncedTo": "D-1385",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.banded.test.ts",
+    "docs/plans/MONEY-check-included-balance.md",
+    "docs/plans/rows/1630-MONEY-check-included-balance.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 54719d35d. Defect: server/dailyMoneyCheck.ts:826-1024 listBandedMoneyCheckFindings (called at :1342-1345) pages every bandedReferralBalances row (:949-961), reads only purchased rows (:963-971, kind purchase, source banded:purchased:${level}), nets reversals (:974-1015) and compares only purchasedRemaining (:1017-1020); includedRemaining appears nowhere in dailyMoneyCheck.ts. Included is a live paid entitlement with its own ledger rows: server/bandedGrants.ts:191-227 sets includedRemaining: count and writes plan_grant with source banded:included:<level>, sourceCycleKey cycleIdentity(cycleKey) (cycleIdentity :31); server/bandedSpend.ts:31-38, :83-87, :114 spends and decrements and writes credit_spend with source banded:included:<band>, sourceCycleKey cycleIdentity(balance.includedCycleKey); :181 restores on refund and the reversal row copies source/sourceCycleKey (server/db.ts:4140, :4194); server/bandedGrants.ts:430-453 cancel clears it and writes plan_credit_expiry; group grants/withdrawals/term ends write the same hash (server/groupPlanGrants.ts:26 groupCycleIdentity, server/groupPlanGrantStore.ts:212-241, :260-273, server/groupPlanRecovery.ts:631). Probe (28 Dec 2026, main 54719d35d, temporary vitest on createInMemoryDrizzle, 2/2, deleted): listBandedMoneyCheckFindings(NOW,50) with balance {userId:10, level:mid, includedRemaining:3, includedCycleKey:cycle-x, includedExpiresAt:NOW+1d, purchasedRemaining:0} and one plan_grant tokenCount 1 source banded:included:mid returns []; balance 0 with plan_grant 2 also returns []. Existing tests server/dailyMoneyCheck.banded.test.ts:41,128,171,186 set includedRemaining 0 and carry no included rows. No covering row or PR: rows under docs/plans/rows/ and open PRs checked 28 Dec 2026; D-1255, D-1326, D-1358 are purchased-side or paging; open PRs #5951 and #6119 edit other scans. Fix per packet docs/plans/MONEY-check-included-balance.md: inside the per-balance loop after :1017-1020 compute expected included from cycleIdentity(balance.includedCycleKey) (0 when the cycle key is null) summing signed tokenCount of tokenTransactions rows userId, role job_seeker, source banded:included:${level}, sourceCycleKey = cycle hash, kind in plan_grant, credit_spend, withdrawal_refund, expiry_refund, plan_credit_expiry; flag banded_included_balance_mismatch: user #<id> level <level> has included balance <n> but ledger expects <e>; red-first server/dailyMoneyCheck.banded.test.ts for drift high/low, clean cycle with grant+spend+reversal+expiry, other cycle/level/source ignored, null cycle clean; keep purchased reconciliation, other checks, ordering, paging, limit and read-only behaviour. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/MONEY-check-included-balance.md."
+}

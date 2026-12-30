@@ -2,7 +2,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/EXPLORE-paged-location-copy.md",
   "syncedTo": "D-751",
-  "status": "todo",
+  "status": "done",
   "epic": "ROADMAP",
   "tier": 2,
   "dependsOn": [],

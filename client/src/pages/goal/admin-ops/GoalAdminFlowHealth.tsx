@@ -1,8 +1,9 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
-// aggregate reports. Domain review (D-490 A1) has its own read and action.
-import { useQuery } from "@tanstack/react-query";
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check reloads every aggregate
+// report on the page. Domain review (D-490 A1) has its own read and action.
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
+import { adminKeys } from "@/components/admin/adminApi";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalNum } from "@/components/goal/GoalNum";
@@ -10,7 +11,7 @@ import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
-import type { ActivationFunnel, ActivationFunnelStep } from "@shared/activationFunnel";
+import { DRAWER_COUNTER_STEPS, type ActivationFunnel, type ActivationFunnelStep } from "@shared/activationFunnel";
 import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
 import { PLAN_FAMILY } from "@shared/planFamily";
 import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
@@ -31,6 +32,8 @@ const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id ===
 // D-937: plain-word labels for the closed visit source/device labels. "direct" never means "typed the URL".
 const VISIT_SOURCE_LABELS: Readonly<Record<string, string>> = { direct: "Direct (no referrer)", internal: "Internal", search: "Search", social: "Social", referral: "Referral", unknown: "Unknown" };
 const VISIT_DEVICE_LABELS: Readonly<Record<string, string>> = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
+// D-1365: plain-word labels for the three self-reported drawer counter steps.
+const DRAWER_STEP_LABELS: Readonly<Record<string, string>> = { search_executed: "Searches run", ask_drawer_opened: "Ask drawer opened", ask_drafted_from_search: "Drafts saved from search" };
 
 function RequestConversion({ conversion }: { conversion: ActivationFunnel["requestConversion"] }) {
   if (!conversion) return <p className="mt-4 text-g-meta text-g-ink-2">Request conversion by account is unavailable.</p>;
@@ -42,7 +45,7 @@ function RequestConversion({ conversion }: { conversion: ActivationFunnel["reque
           <>{number(sendingAccounts)} of {number(signedInAccounts)} observed signed-in account{signedInAccounts === 1 ? "" : "s"} sent a request <GoalNum>({conversionPct}%)</GoalNum>.</>
         )}
       </p>
-      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial: we use the newest 5,000 successful auth events before filtering for seekers.</p>
+      <p className="mt-1 text-g-meta text-g-ink-2">We count each linked seeker account once. A request must come at or after its first observed sign-in. Coverage may be partial because only sign-ins inside the last 30 days are observed, and a sign-in event without an account id (email-only or anonymous) counts in Signed in but cannot be matched to a request.</p>
     </div>
   );
 }
@@ -54,13 +57,31 @@ function stepRate(step: ActivationFunnelStep) {
   return `${step.conversionPct}%`;
 }
 
+// ADMIN-funnel-drawer-counters (D-1365): the three self-reported drawer counter steps, counts
+// only. An absent or null read means not measured (older payload or failed read), never zero.
+function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts"] }) {
+  const rows: Array<Array<string | number>> = counts
+    ? counts.steps.map(step => [DRAWER_STEP_LABELS[step.key] ?? step.key, String(step.count)])
+    : DRAWER_COUNTER_STEPS.map(key => [DRAWER_STEP_LABELS[key] ?? key, "Not measured"]);
+  return (
+    <div className="mt-4">
+      <h3 className="text-g-label text-g-ink">Searches, drawer opens and drafts from search</h3>
+      <OpsTable label="Searches, drawer opens and drafts from search" head={["Step", "Count"]} rows={rows} />
+      <p className="mt-2 text-g-meta text-g-ink-2">Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted). Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.</p>
+    </div>
+  );
+}
+
 export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  const queryClient = useQueryClient();
+  const signupFetching = useIsFetching({ queryKey: ["admin-signup-attribution"] });
+  const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   const reach = useReachReport();
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
-  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
   const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
@@ -83,6 +104,8 @@ export default function GoalAdminFlowHealth() {
     void report.refetch();
     if (reach.enabled && reach.online) void reach.query.refetch();
     if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
+    void queryClient.invalidateQueries({ queryKey: ["admin-signup-attribution"] });
+    void queryClient.invalidateQueries({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   };
 
   return (
@@ -90,7 +113,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching) || signupFetching > 0 || domainsFetching > 0} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {!reach.online ? (
@@ -104,8 +127,8 @@ export default function GoalAdminFlowHealth() {
           <section aria-label="Referral funnel" className="mt-6 grid gap-4 gdesk:grid-cols-4">
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
-            <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Approved or declined, factually recorded." />
-            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
+            <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Accepted, passed or declined, factually recorded." />
+            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests not yet visible to a referrer: waiting for a company with an available verified employee, or held because the seeker had no credit when one was found." />
           </section>
           <p className="mt-3">
             {health.funnel.waitingForCoverage > 0
@@ -121,38 +144,43 @@ export default function GoalAdminFlowHealth() {
             >
               {report.isFetching ? (
                 <GoalSkeletonRows density="company" count={5} />
-              ) : health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
-                <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
               ) : (
                 <>
-                  <RequestConversion conversion={health.activationFunnel.requestConversion} />
-                  <OpsTable
-                    label="Activation funnel"
-                    head={["Step", "Count", "Conversion"]}
-                    rows={health.activationFunnel.steps.map(step => [
-                      step.label,
-                      step.measured && step.count !== null ? String(step.count) : "Not measured",
-                      stepRate(step),
-                    ])}
-                  />
-                  <p className="mt-2 text-g-meta text-g-ink-2">From “Seen” onward, each percentage is a share of the previous request step.</p>
-                  {health.activationFunnel.visitCounts ? (
-                    <div className="mt-4">
-                      <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
-                      <p className="mt-1 text-g-meta text-g-ink-2">Total {health.activationFunnel.visitCounts.total} valid preview call{health.activationFunnel.visitCounts.total === 1 ? "" : "s"} in the last {health.activationFunnel.windowDays} days.</p>
+                  {health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
+                    <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
+                  ) : (
+                    <>
+                      <RequestConversion conversion={health.activationFunnel.requestConversion} />
                       <OpsTable
-                        label="Valid job-link previews by source"
-                        head={["Source", "Previews"]}
-                        rows={health.activationFunnel.visitCounts.bySource.map(row => [VISIT_SOURCE_LABELS[row.source] ?? row.source, row.count])}
+                        label="Activation funnel"
+                        head={["Step", "Count", "Conversion"]}
+                        rows={health.activationFunnel.steps.map(step => [
+                          step.label,
+                          step.measured && step.count !== null ? String(step.count) : "Not measured",
+                          stepRate(step),
+                        ])}
                       />
-                      <OpsTable
-                        label="Valid job-link previews by device"
-                        head={["Device", "Previews"]}
-                        rows={health.activationFunnel.visitCounts.byDevice.map(row => [VISIT_DEVICE_LABELS[row.device] ?? row.device, row.count])}
-                      />
-                      <p className="mt-2 text-g-meta text-g-ink-2">Counts valid job-link preview calls that reach the server, not people or page views: one person pasting three links counts three times, a cached preview answer may not reach the server, and a landing page view that never previews a link is not counted. Source is a browser-computed closed label; in-app and privacy-stripped browsers send no referrer and land in direct or unknown (direct never means typed the URL), and a missing or invalid label is not counted. Device comes from the request user agent; an absent or unrecognised agent is unknown and obvious crawlers are dropped. A useful product signal, not audited analytics.</p>
-                    </div>
-                  ) : null}
+                      <p className="mt-2 text-g-meta text-g-ink-2">The “Drafted a request” percentage is a share of the “Signed in” count. From “Seen” onward, each percentage is a share of the previous request step.</p>
+                      {health.activationFunnel.visitCounts ? (
+                        <div className="mt-4">
+                          <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
+                          <p className="mt-1 text-g-meta text-g-ink-2">Total {health.activationFunnel.visitCounts.total} valid preview call{health.activationFunnel.visitCounts.total === 1 ? "" : "s"} in the last {health.activationFunnel.windowDays} days.</p>
+                          <OpsTable
+                            label="Valid job-link previews by source"
+                            head={["Source", "Previews"]}
+                            rows={health.activationFunnel.visitCounts.bySource.map(row => [VISIT_SOURCE_LABELS[row.source] ?? row.source, row.count])}
+                          />
+                          <OpsTable
+                            label="Valid job-link previews by device"
+                            head={["Device", "Previews"]}
+                            rows={health.activationFunnel.visitCounts.byDevice.map(row => [VISIT_DEVICE_LABELS[row.device] ?? row.device, row.count])}
+                          />
+                          <p className="mt-2 text-g-meta text-g-ink-2">Counts valid job-link preview calls that reach the server, not people or page views: one person pasting three links counts three times, a cached preview answer may not reach the server, and a landing page view that never previews a link is not counted. Source is a browser-computed closed label; in-app and privacy-stripped browsers send no referrer and land in direct or unknown (direct never means typed the URL), and a missing or invalid label is not counted. Device comes from the request user agent; an absent or unrecognised agent is unknown and obvious crawlers are dropped. A useful product signal, not audited analytics.</p>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                  <DrawerCounterSteps counts={health.activationFunnel.drawerCounts} />
                 </>
               )}
             </OpsPanel>
@@ -177,9 +205,9 @@ export default function GoalAdminFlowHealth() {
             </OpsPanel>
           ) : null}
 
-          <GoalSignupAttributionPanel key={userId} className="mt-5" />
+          <GoalSignupAttributionPanel key={`signup-attribution-${userId}`} className="mt-5" />
 
-          <UnmatchedCompanyDomains key={userId} />
+          <UnmatchedCompanyDomains key={`unmatched-domains-${userId}`} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
 
@@ -260,7 +288,7 @@ export default function GoalAdminFlowHealth() {
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
             </OpsPanel>
-            <OpsPanel title="Instrumentation health" subtitle="Signal quality behind the numbers above.">
+            <OpsPanel title="Instrumentation health" subtitle={health.instrumentation.windowDays ? `Signal quality behind the numbers above. Last ${health.instrumentation.windowDays} days.` : "Signal quality behind the numbers above."}>
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />

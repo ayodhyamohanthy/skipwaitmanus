@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideNoShowReport, fileNoShow, lapseUnreviewedHolds, proposeCall, recordAttendance, respondToCall, type CallRow, type NoShowStore } from "./noShowService";
+import { decideNoShowReport, fileNoShow, formatNoShowFiledNotice, lapseUnreviewedHolds, proposeCall, recordAttendance, respondToCall, type CallRow, type NoShowFiledNotice, type NoShowStore } from "./noShowService";
 
 // An in-memory NoShowStore: the ladder is proved here, without MySQL, so "the account is
 // suspended" is an observed write rather than a claim about code.
@@ -126,6 +126,50 @@ describe("filing the no-show", () => {
     expect(ctx.users.get(11)!.suspended).toBe(false);
     expect(ctx.decisions).toHaveLength(0);
     expect(ctx.notifications.find(n => n.userId === 11 && n.title === "A report was filed about a call")!.body).toMatch(/Nothing is suspended/);
+  });
+
+  it("tells the operator a report was filed, with both statements in the notice", async () => {
+    // A report lands in a queue that is only read by someone who opens it. The seeded row is the
+    // dispute shape: the reported side had already marked themselves attending, so nobody is
+    // suspended and both statements are what decides it.
+    const ctx = memoryStore();
+    const callId = await confirmedCall(ctx);
+    await recordAttendance({ store: ctx.store, now: () => NOW }, 11, { callId, attended: true });
+    const sent: NoShowFiledNotice[] = [];
+    const filed = await fileNoShow({ store: ctx.store, now: () => NOW, notifyOperator: notice => { sent.push(notice); } }, 22, { referralRequestId: 500, callId, reporterWasThere: true, details: "I waited 20 minutes and messaged twice." });
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    expect(sent).toHaveLength(1);
+    const notice = sent[0];
+    expect(notice.reference).toBe(filed.value.reference);
+    expect(notice.suspended).toBe(false);
+    expect(notice.reporterUserId).toBe(22);
+    expect(notice.reportedUserId).toBe(11);
+    // Both attendance statements, as recorded, not one side's word for the other.
+    expect(notice.reporterAttendance).toBe("pending");
+    expect(notice.reportedAttendance).toBe("attended");
+    const mail = formatNoShowFiledNotice(notice);
+    expect(mail.subject).toContain(filed.value.reference);
+    expect(mail.subject).toMatch(/nobody suspended/);
+    expect(mail.text).toContain("The reporter (user 22) says they did turn up");
+    expect(mail.text).toContain("The reported person (user 11) had marked themselves as attending.");
+    expect(mail.text).toContain("I waited 20 minutes and messaged twice.");
+    expect(mail.text).toMatch(/Nobody was suspended/);
+    // Every fact a reviewer needs to open the right row, without going to look for it.
+    expect(mail.text).toContain(`Report ${filed.value.reportId} (reference ${filed.value.reference})`);
+    expect(mail.text).toContain("Reason: Did not turn up to an agreed call.");
+    expect(mail.text).toContain("Reporter: Priya Sharma (user 22). Reported account: Ravi Kumar (user 11).");
+    expect(mail.text).toMatch(/Review the queue: https:\/\/[^\s]+\/admin-review \(report \d+\)\./);
+  });
+
+  it("still files the report when the operator notice cannot be sent", async () => {
+    const ctx = memoryStore();
+    const callId = await confirmedCall(ctx);
+    const filed = await fileNoShow({ store: ctx.store, now: () => NOW, notifyOperator: () => { throw new Error("mail transport down"); } }, 22, { referralRequestId: 500, callId, reporterWasThere: true });
+    expect(filed.ok).toBe(true);
+    if (!filed.ok) return;
+    expect(filed.value.suspended).toBe(true);
+    expect(ctx.users.get(11)!.suspended).toBe(true);
   });
 
   it("refuses a second report from the same person for the same call", async () => {

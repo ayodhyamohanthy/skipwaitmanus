@@ -49,4 +49,13 @@ describe("ShareCard flywheel CTA", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(attempts).toBe(2);
   });
+
+  // PUBLIC-frame-brand-target (D-13000): the share-card frame's 26px brand home link is 44px tall on a phone.
+  it("gives the frame brand home link a 44px phone target", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ card: { companyDomain: "acme.com", status: "accepted", inviteCode: "r1-deadbeef" } }) })));
+    render(<ShareCard />);
+    const home = await screen.findByRole("link", { name: "SkipWait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
 });

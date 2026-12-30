@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
+import { act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,6 +16,7 @@ import { fetchCompanyDirectory } from "@/lib/companyDirectory";
 import ExploreCompany from "./ExploreCompany";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
+import { COMPANY_SIGNAL_COPY } from "@shared/companySignalCopy";
 
 const { go, routeState, searchState, authState, accessState, flags } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -23,7 +25,7 @@ const { go, routeState, searchState, authState, accessState, flags } = vi.hoiste
   authState: { isLoaded: true, isSignedIn: true },
   accessState: { status: "unverified" as "unverified" | "verified" | "signed-out" },
   /** SEARCH-dual-bar-chips (D-477): the place field shows only where the universal search runs. */
-  flags: { typeahead: false },
+  flags: { typeahead: false, responseSignal: false },
 }));
 
 // These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
@@ -46,6 +48,27 @@ vi.mock("wouter", () => ({
 vi.mock("./explore/useCompanySearch", async importOriginal => ({
   ...(await importOriginal<typeof import("./explore/useCompanySearch")>()),
   get COMPANY_TYPEAHEAD_ENABLED() { return flags.typeahead; },
+}));
+
+// CLS-explore-responsiveness (28 Dec 2026): D-104's section is on for the reservation test and off for every
+// other journey here, which is how it ships to a build that has not turned it on.
+// PERF-explore-warm-budget (#6645): count the directory filter passes, so the reuse is pinned by a test
+// rather than by the comment that claims it. Every other journey in this file still gets the real function.
+const filterCalls = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./explore/findModel", async importOriginal => {
+  const actual = await importOriginal<typeof import("./explore/findModel")>();
+  return {
+    ...actual,
+    filterCompanies: (companies: Parameters<typeof actual.filterCompanies>[0], filter: Parameters<typeof actual.filterCompanies>[1]) => {
+      filterCalls.count += 1;
+      return actual.filterCompanies(companies, filter);
+    },
+  };
+});
+
+vi.mock("@/lib/flags", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/lib/flags")>()),
+  get COMPANY_RESPONSE_SIGNAL() { return flags.responseSignal; },
 }));
 
 // The server directory (GET /api/companies) in its reference state: the five
@@ -122,6 +145,9 @@ beforeEach(() => {
   authState.isSignedIn = true;
   accessState.status = "unverified";
   sessionStorage.clear();
+  // EXPLORE-company-drawer-back (D-19000): the company door's drawer now writes `open`/`post` and
+  // its history marker to the real URL, so every test starts from a clean jsdom URL and state.
+  window.history.replaceState(null, "", "/");
   stubMatchMedia();
   go.mockReset();
 });
@@ -306,7 +332,10 @@ describe("Find a referral directory", () => {
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
     expect(screen.getByText("Try a wider search. If your company is missing, request it and we’ll open the door.")).toBeTruthy();
     expect(screen.queryAllByRole("link", { name: /open to requests|not open yet/ })).toHaveLength(0);
-    expect(screen.getByRole("link", { name: "Request a company" }).getAttribute("href")).toBe("/invite");
+    const requestCompany = screen.getByRole("link", { name: "Request a company" });
+    expect(requestCompany.getAttribute("href")).toBe("/invite");
+    // EXPLORE-no-match-links-target (D-2202): the empty-state link carries the phone 44px hit expansion.
+    expect(requestCompany.className.split(/\s+/)).toContain("g-hit");
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
   });
@@ -486,6 +515,27 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText("Backend Engineer")).toBeTruthy();
   });
 
+  // EXPLORE-role-filter-targets (D-2600, DEVICE_PRINCIPLES §1 rule 2): the role filter input (38px) and the
+  // no-match "Clear filter" button (20px) were the only two targets under 44x44 on the company page; both get a
+  // 44px phone box (max-gdesk:*) with the desktop boxes unchanged.
+  it("gives the role filter input and Clear filter a 44px phone target", async () => {
+    const posts = [
+      { id: 21, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Product Designer", targetRoleUrl: null, location: "Bengaluru", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+      { id: 22, companyDomain: "wipro.com", kind: "hiring_now" as const, roleTitle: "Backend Engineer", targetRoleUrl: null, location: "Hyderabad", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-10-20T00:00:00.000Z", expiresAt: "2026-11-20T00:00:00.000Z", poster: { kind: "anonymous" as const } },
+    ];
+    stubDirectory(ALL_OPEN, posts);
+    renderWithQuery(<ExploreCompany />);
+    await heroName();
+    await screen.findByText("Product Designer");
+    const filter = screen.getByRole("searchbox", { name: "Filter roles" });
+    expect(filter.className).toContain("max-gdesk:min-h-11");
+    fireEvent.change(filter, { target: { value: "zzz" } });
+    const clear = screen.getByRole("button", { name: "Clear filter" });
+    expect(clear.className).toContain("max-gdesk:inline-flex");
+    expect(clear.className).toContain("max-gdesk:min-h-11");
+    expect(clear.className).toContain("max-gdesk:items-center");
+  });
+
   it("renders the goal door from GET /api/companies/:slug: goal line, one black commit, cost sentence, no availability label (D-176, D-174 door-neutral)", async () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
@@ -497,7 +547,11 @@ describe("Explore company door (goal, W2)", () => {
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
-    expect(screen.getByText(/Find a role on the company’s own careers site/)).toBeTruthy();
+    // FIRSTVISIT-company-before-you-ask-cls: the guidance block waits for the jobs area to settle, and this stub never
+    // answers the careers-site jobs read - so the page is in the "read never answers" state and the block arrives on its
+    // bound. The assertion is unchanged; only the wait is longer, because a page that cannot settle is exactly the page
+    // the bound exists for.
+    expect(await screen.findByText(/Find a role on the company’s own careers site/, undefined, { timeout: 8000 })).toBeTruthy();
     await screen.findByRole("link", { name: "Work at Wipro? Share a role" });
     expect(screen.queryByRole("heading", { name: "Open roles from verified employees" })).toBeNull();
     expect(screen.queryByText(/No open roles from employees yet/)).toBeNull();
@@ -557,7 +611,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1 });
     expect(document.title).toBe("Referrals at Wipro · skipwait.me");
-    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month; extra referral requests use your balance.");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month with a verified card; extra referral requests use your balance.");
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/explore/wipro");
   });
 
@@ -662,8 +716,72 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
   });
 });
 
-describe("Goal redesign of the find surfaces", () => {
-  // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
+// CLS-explore-responsiveness (28 Dec 2026): this section sits above the jobs list, so it must hold its own
+// box from the first paint instead of appearing when its read answers. On a phone the late 213px section
+// pushed the jobs list down 253px (measured live on /explore/wipro: jobs top 570 -> 823). jsdom has no
+// layout - every rect is 0 - so a height assertion here would pass for any markup and prove nothing. What
+// this asserts is the property that makes the geometry true: the same section element is in the page
+// before the answer and after it, carrying the static copy and no figure while it waits.
+describe("D-104 responsiveness section holds its box before its read answers", () => {
+  it("renders the section, its static copy and no figure before the answer, and fills the same element after it", async () => {
+    flags.responseSignal = true;
+    let answer: (value: unknown) => void = () => {};
+    const pending = new Promise<unknown>(resolve => { answer = resolve; });
+    const base = stubDirectory();
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => String(input) === "/api/companies/wipro/response-signal" ? pending : base(input, init)));
+    renderWithQuery(<ExploreCompany />);
+    const before = await screen.findByTestId("company-response-signal");
+    // Real copy, not invented figures: the intro and the disclaimer are static, the one line the read
+    // supplies is a bar, and nothing claims a value the page does not have.
+    expect(within(before).getByText(COMPANY_SIGNAL_COPY.intro)).toBeTruthy();
+    expect(within(before).getByText(COMPANY_SIGNAL_COPY.disclaimer)).toBeTruthy();
+    expect(within(before).getByText("Loading company averages")).toBeTruthy();
+    expect(within(before).queryByText(COMPANY_SIGNAL_COPY.insufficient)).toBeNull();
+    expect(before.getAttribute("aria-busy")).toBe("true");
+    // The jobs list below it is already rendered, so nothing arrives afterwards to push it down.
+    expect(await screen.findByRole("region", { name: "Jobs from the company careers site" })).toBeTruthy();
+    // The answer fills the section in place; it is not replaced by a new one.
+    answer(json(200, { signal: { state: "insufficient" } }));
+    await waitFor(() => expect(within(before).getByText(COMPANY_SIGNAL_COPY.insufficient)).toBeTruthy());
+    expect(screen.getByTestId("company-response-signal")).toBe(before);
+    expect(before.hasAttribute("aria-busy")).toBe(false);
+    flags.responseSignal = false;
+  });
+
+  it("holds that box while its read waits for the reader to approach, and asks only then", async () => {
+    // PERF-below-fold-reads: deferring the read must not defer the reservation. With an observer that has not reported
+    // the section yet, the box, its static copy and the bar are all there and the request has not been made.
+    flags.responseSignal = true;
+    let fire: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    class FakeObserver {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { fire = callback; }
+      observe() { /* not reported yet */ }
+      disconnect() { /* nothing to release */ }
+      unobserve() { /* not used */ }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver as unknown as typeof IntersectionObserver);
+    const base = stubDirectory();
+    const reads: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/companies/wipro/response-signal") { reads.push(url); return json(200, { signal: { state: "insufficient" } }); }
+      return base(input, init);
+    }));
+    renderWithQuery(<ExploreCompany />);
+    const section = await screen.findByTestId("company-response-signal");
+    expect(within(section).getByText(COMPANY_SIGNAL_COPY.intro)).toBeTruthy();
+    expect(within(section).getByText(COMPANY_SIGNAL_COPY.disclaimer)).toBeTruthy();
+    expect(within(section).getByText("Loading company averages")).toBeTruthy();
+    expect(reads).toEqual([]);
+    // The reader approaches: the read is asked for, and it fills the same element.
+    await act(async () => { fire([{ isIntersecting: true }]); });
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await waitFor(() => expect(within(section).getByText(COMPANY_SIGNAL_COPY.insufficient)).toBeTruthy());
+    flags.responseSignal = false;
+  });
+});
+
+describe("Goal redesign of the find surfaces", () => {  // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
   // §1.7's assertGoalPage h1-count is NOT asserted: the goal shell renders a
   // second h1 of its own (GoalShell.tsx:150, foundation-owned), the recorded
   // blocker that keeps every GoalAppShell page from claiming §1.7.
@@ -686,7 +804,7 @@ describe("Goal redesign of the find surfaces", () => {
     // The three-step how-it-goes names the real steps, referral-only (D-180).
     const steps = screen.getByRole("region", { name: "How it goes" });
     expect(within(steps).getAllByRole("listitem").map(item => item.querySelector("p")?.textContent)).toEqual([
-      "Find your company",
+      "Search a job title, a company or paste a job link",
       "Paste the job link and say why you fit",
       "A verified employee accepts and refers",
     ]);
@@ -785,7 +903,10 @@ describe("Goal redesign of the find surfaces", () => {
     await screen.findByTestId("goal-directory-summary");
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
-    expect(how.textContent).toContain("Search companies where verified employees can review requests.");
+    expect(how.textContent).toContain("Search a job title, a company or paste a job link");
+    expect(how.textContent).toContain("One box takes any of the three, and the results say whether a verified employee is at the company yet.");
+    expect(how.textContent).not.toContain("Search companies");
+    expect(how.textContent).not.toContain("Find your company");
     expect(how.textContent).toContain("You see their answer in My referrals.");
     expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
@@ -852,7 +973,8 @@ describe("Goal redesign of the find surfaces", () => {
     const claim = await screen.findByRole("link", { name: "Company dashboard" });
     expect(claim.getAttribute("href")).toBe("/company/claim");
     const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
-    expect(referrer.getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(referrer.getAttribute("href")).toBe("/verify?company=wipro.com");
   });
 
   it("keeps the signed-out claim-section referrer path on the work-email sign-in", async () => {
@@ -989,10 +1111,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
-    fireEvent.click(within(tries).getByRole("button", { name: "Wipro" }));
-    expect(words().value).toBe("Wipro");
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(tries).getByRole("button", { name: "Razorpay" }));
+    expect(words().value).toBe("Razorpay");
+    // The launch fixture holds five companies; Razorpay is not one of them, so the directory states that honestly.
+    await waitFor(() => expect(screen.getByText("No matching companies yet")).toBeTruthy());
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     expect(words().value).toBe("Engineer");
     expect(place().value).toBe("Bengaluru");
@@ -1012,6 +1135,9 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     const empty = await screen.findByTestId("company-search-no-match");
     const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
     expect(link.getAttribute("href")).toBe("/ask");
+    // EXPLORE-no-match-links-target (D-2202): the no-match line's two links carry the phone 44px hit expansion.
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(within(empty).getByRole("link", { name: "Request a company" }).className.split(/\s+/)).toContain("g-hit");
     expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
@@ -1212,7 +1338,10 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
     renderWithQuery(<Explore />);
     const empty = await screen.findByTestId("company-search-no-match");
-    expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    const primary = within(empty).getByRole("link", { name: "Request a referral with this job link" });
+    expect(primary.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    // EXPLORE-no-match-links-target (D-2202): the job-link no-match primary link carries the phone 44px hit expansion.
+    expect(primary.className.split(/\s+/)).toContain("g-hit");
     expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
     if (action === "Enter") fireEvent.keyDown(words(), { key: "Enter" });
     else fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -1232,6 +1361,43 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect((screen.getByRole("searchbox", { name: "Job title, company or job link" }) as HTMLInputElement).value).toBe("Stripe");
+  });
+});
+
+// EXPLORE-results-change-search (D-14000): after an /explore search the field sits below every result, so the
+// results offer a 44 px "Change search" control that scrolls the existing search card into view and focuses its input.
+describe("change search from the top of the results (EXPLORE-results-change-search, D-14000)", () => {
+  beforeEach(() => { flags.typeahead = true; });
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const words = () => screen.getByRole("combobox", { name: "Job title, company or job link" }) as HTMLInputElement;
+
+  it("a ready job-title answer offers Change search at the top, and activating it focuses the search input without changing the query", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrollIntoView });
+    searchState.value = "?q=product+designer";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "product designer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Product Designer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "present" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    const change = within(results).getByRole("button", { name: "Change search" });
+    expect(change.getAttribute("type")).toBe("button");
+    expect(change.className.split(/\s+/).some(name => name === "g-hit" || name === "min-h-11")).toBe(true);
+    const heading = within(results).getByRole("heading", { name: "Product Designer" });
+    expect(change.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).not.toBe(words());
+    fireEvent.click(change);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect((scrollIntoView.mock.contexts.at(-1) as Element).contains(words())).toBe(true);
+    expect(document.activeElement).toBe(words());
+    expect(words().value).toBe("product designer");
+    expect(go).not.toHaveBeenCalled();
   });
 });
 
@@ -1459,5 +1625,56 @@ describe("PERF-explore-one-search: one query, one search, one directory read", (
     expect(first.companies.map(item => item.slug)).toEqual(ALL_OPEN.companies.map(item => item.slug));
     expect(second.companies).toEqual(first.companies);
     expect(paths(fetchMock).filter(path => path === "/api/companies")).toEqual([]);
+  });
+});
+
+// PERF-explore-warm-budget (#6645): with no function chip active, `queryMatches` asks the question `shown`
+// already answered, so the directory is filtered and sorted once for a query, not twice. This measures the
+// passes instead of trusting the comment: a chip keeps its own pass, so only the no-chip case is pinned.
+describe("PERF-explore-warm-budget: one directory pass for a query with no chip", () => {
+  it("filters once per query with no chip, and once more when a chip narrows the directory", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const search = screen.getByRole("searchbox", { name: "Job title, company or job link" });
+
+    const beforeNoChip = filterCalls.count;
+    fireEvent.change(search, { target: { value: "tcs" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    const noChip = filterCalls.count - beforeNoChip;
+
+    fireEvent.change(search, { target: { value: "" } });
+    const beforeChip = filterCalls.count;
+    fireEvent.click(screen.getByRole("button", { name: "Product", pressed: false }));
+    fireEvent.change(search, { target: { value: "tcs" } });
+    const withChip = filterCalls.count - beforeChip;
+
+    // Measured both ways on 28 Dec: without the reuse this is 2 (shown's pass plus queryMatches' own),
+    // and with it 1. The chip count is left as an inequality because a chip click re-renders more than
+    // once; the number that pins the change is the no-chip pass count.
+    expect(noChip).toBe(1);
+    expect(withChip).toBeGreaterThan(noChip);
+  });
+});
+
+// CONSENT-first-step-band (D-10002): on a first-visit phone the pinned card covers the Search commit at
+// 320x640 and 360x640; the first step collapses its top spacing by the published band so the commit clears
+// the card on first load, and pays the band as its scroll margin and bottom padding when brought into view.
+describe("the /explore first step reserves the consent band", () => {
+  it("collapses the top spacing by the band and gives the first step the band's scroll margin and padding", async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const screenRoot = document.querySelector('[data-skipwait-screen="find-a-referral"]');
+    expect(screenRoot?.className).toContain("max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]");
+    const bar = screen.getByTestId("search-dual-bar");
+    const step = bar.closest('section[aria-labelledby="goal-next-step-heading"]');
+    expect(step).toBeTruthy();
+    const reservation = step?.parentElement;
+    expect(reservation?.className).toContain("max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]");
+    expect(reservation?.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
+    expect(reservation?.className).toContain("max-gdesk:pb-[var(--sw-consent-height,0px)]");
+    const commit = within(bar).getByRole("button", { name: "Search" });
+    expect(commit.className).toContain("max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]");
   });
 });

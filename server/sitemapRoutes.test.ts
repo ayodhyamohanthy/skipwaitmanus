@@ -1,11 +1,13 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { companySeoJobSchema, companySeoSourceSchema, createCompanySeoResolver, type CompanySeoPublication } from "@shared/companySeo";
 import { SITEMAP_STATIC_ROUTES } from "@shared/sitemap";
+import { SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS, sitemapChildLocations } from "@shared/sitemapChildren";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import type { CompanySeoStoredSnapshot } from "./companySeoStore";
+import { JOB_SITEMAP_MAX_URLS, JOB_SITEMAP_PAGE_SIZE } from "./jobExplorerStore";
 import { companySeoPublicationFromSnapshot, registerSitemapRoutes } from "./sitemapRoutes";
 
 const sitemapStubs = vi.hoisted(() => ({
@@ -33,6 +35,51 @@ vi.mock("../shared/companySeo", async importOriginal => {
 });
 vi.mock("./companySeoStore", () => ({ createMysqlCompanySeoStore: () => sitemapStubs.store }));
 vi.mock("./companyDirectorySource", () => ({ resolveCompanySource: async () => sitemapStubs.source }));
+
+// JOBS-sitemap-split (D-60000): the jobs store and title lookup for the >50,000-job split tests.
+const jobsStub = vi.hoisted(() => ({
+  ids: [] as number[],
+  dbDown: false,
+  pagesRead: [] as number[],
+}));
+vi.mock("./jobExplorerStore", async importOriginal => {
+  const actual = await importOriginal<typeof import("./jobExplorerStore")>();
+  return {
+    ...actual,
+    createJobExplorerStore: () => ({
+      sitemapPage: async (page: number) => {
+        jobsStub.pagesRead.push(page);
+        const start = page * actual.JOB_SITEMAP_PAGE_SIZE;
+        return {
+          total: jobsStub.ids.length,
+          jobs: jobsStub.ids.slice(start, start + actual.JOB_SITEMAP_PAGE_SIZE).map(id => ({ id, lastmod: "2026-12-11" })),
+        };
+      },
+    }),
+  };
+});
+vi.mock("./db", () => ({
+  getDb: async () => {
+    if (jobsStub.dbDown) return null;
+    return {
+      select: () => ({
+        from: () => ({
+          where: async (condition: unknown) => {
+            const ids: number[] = [];
+            for (const chunk of ((condition as { queryChunks?: unknown[] }).queryChunks ?? [])) {
+              if (!Array.isArray(chunk)) continue;
+              for (const entry of chunk) {
+                const value = (entry as { value?: unknown }).value;
+                if (typeof value === "number") ids.push(value);
+              }
+            }
+            return ids.map(id => ({ id, title: `Role ${id}` }));
+          },
+        }),
+      }),
+    };
+  },
+}));
 
 const appFor = (deps: Parameters<typeof registerSitemapRoutes>[1]) => { const app = express(); registerSitemapRoutes(app, deps); return app; };
 
@@ -117,24 +164,48 @@ describe("company SEO publication conversion from stored snapshots", () => {
 });
 
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
+  // SEARCH-sitemap-children (owner, 28 Dec 2026): the index named two children and the edge answered both
+  // with a 404 and the app shell, so the site published no URLs at all. This is the container half of the
+  // guarantee: the index names the shared list, and every child in that list answers XML here.
+  it("names the shared children in its index and serves each one as XML", async () => {
+    const app = appFor({
+      listCompanySlugs: async () => [{ slug: "wipro" }],
+      listJobsSitemap: async () => ({ jobs: [], note: "ok" }),
+      enabled: false,
+    });
+    const index = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(index.status).toBe(200);
+    const named = Array.from(index.text.matchAll(/<loc>([^<]+)<\/loc>/g)).map(match => match[1]);
+    expect(named).toEqual(sitemapChildLocations("https://skipwait.me").map(entry => entry.loc));
+    for (const child of SITEMAP_CHILD_PATHS) {
+      const res = await request(app).get(child).set("Host", "skipwait.me");
+      expect(res.status, child).toBe(200);
+      expect(res.headers["content-type"], child).toContain("application/xml");
+      expect(res.text, child).toContain("<urlset");
+      expect(res.text, child).toContain("source=api-container");
+    }
+    const pages = await request(app).get(SITEMAP_CHILD_PATHS[0]).set("Host", "skipwait.me");
+    expect(pages.text).toContain("<loc>https://skipwait.me/</loc>");
+  });
+
   it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
     const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}], enabled: false });
     const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/xml");
     // SEARCH-job-pages: /jobs?job=<id> is the app shell with a canonical at /jobs, so it is not a page to index.
-    expect(res.text).toContain("<!-- live: companies=1 (db), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
+    expect(res.text).toContain(`<!-- live: companies=1 (db), jobs=separate files (${SITEMAP_JOB_CHILD_PATHS.join(", ")}), source=api-container -->`);
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
     expect(res.text).not.toContain("/jobs?job=");
     // 47 static routes now (REFER-door adds /refer; QUALITY-public-agent-read adds the 9 public info pages:
     // /help, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /app-states, /emails),
     // plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
-    // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br.
+    // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br; +1 for /account-deletion (D-2023).
     // This literal and seoRouteCoverage.test.ts guard different failures on purpose: the count catches a route that
     // disappears from the sitemap, and the coverage check catches a route that is still advertised while nothing
     // renders it. Neither implies the other, so both stay.
-    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 52 : 50) + 1);
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 53 : 51) + 1);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 
@@ -143,7 +214,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     const app = appFor({ listCompanySlugs: async () => { throw new Error("db down"); }, enabled: false });
     const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
-    expect(res.text).toContain("<!-- live: companies=0 (error), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
+    expect(res.text).toContain(`<!-- live: companies=0 (error), jobs=separate files (${SITEMAP_JOB_CHILD_PATHS.join(", ")}), source=api-container -->`);
     expect(res.text).not.toContain("/jobs?job=");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
@@ -172,7 +243,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(listCompanySlugs).not.toHaveBeenCalled();
-    expect(res.text).toContain("<!-- live: companies=2 (seo), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
+    expect(res.text).toContain(`<!-- live: companies=2 (seo), jobs=separate files (${SITEMAP_JOB_CHILD_PATHS.join(", ")}), source=api-container -->`);
     expect(res.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/companies/zeta.com</loc>");
     expect(res.text).toContain(`<lastmod>${LASTMOD}</lastmod>`);
@@ -308,8 +379,9 @@ describe("sitemap index and job child sitemap (D-545)", () => {
     expect(res.text).toContain("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
     expect(res.text).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/sitemap-jobs.xml</loc>");
-    expect(res.text).toContain("<!-- live: pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, source=api-container -->");
-    expect(res.text.match(/<sitemap>/g)).toHaveLength(2);
+    expect(res.text).toContain("<loc>https://skipwait.me/sitemap-jobs-2.xml</loc>");
+    expect(res.text).toContain(`<!-- live: pages=/sitemap-pages.xml, jobs=${SITEMAP_JOB_CHILD_PATHS.join(",")}, source=api-container -->`);
+    expect(res.text.match(/<sitemap>/g)).toHaveLength(1 + SITEMAP_JOB_CHILD_PATHS.length);
     expect(res.text).not.toContain("<url>");
     expect(res.text).not.toContain("/jobs?job=");
   });
@@ -352,6 +424,74 @@ describe("sitemap index and job child sitemap (D-545)", () => {
     expect(failed.status).toBe(200);
     expect(failed.text).toContain("<!-- live: jobs=0 (error), source=api-container -->");
     expect(failed.text).not.toContain("/jobs/");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+});
+
+// JOBS-sitemap-split (D-60000): the live catalog (51,778 eligible roles) is past the 50,000-URL
+// single-file cap. These are the assertions that fail before the split: more than 50,000 eligible
+// jobs are spread over the job child files, each job appears in exactly one child file, each child
+// holds at most 50,000 URLs, and the live note never says ok when the eligible catalog is capped.
+describe("jobs sitemap splits across child files above the per-file cap (JOBS-sitemap-split, D-60000)", () => {
+  const idsIn = (text: string) => Array.from(text.matchAll(/<loc>https:\/\/skipwait\.me\/jobs\/(\d+)-[^<]+<\/loc>/g)).map(match => Number(match[1]));
+  const eligibleIds = (count: number) => Array.from({ length: count }, (_, index) => 900_000 - index);
+  afterEach(() => { jobsStub.ids = []; jobsStub.dbDown = false; jobsStub.pagesRead = []; });
+
+  it("splits more than 50,000 eligible jobs across the job child files with every job exactly once", async () => {
+    jobsStub.ids = eligibleIds(51_778);
+    const app = appFor({ listCompanySlugs: async () => [], enabled: false });
+    const first = await request(app).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    const second = await request(app).get("/sitemap-jobs-2.xml").set("Host", "skipwait.me");
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.headers["content-type"]).toContain("application/xml");
+    expect(second.headers["content-type"]).toContain("application/xml");
+    const firstIds = idsIn(first.text);
+    const secondIds = idsIn(second.text);
+    expect(firstIds.length).toBeLessThanOrEqual(JOB_SITEMAP_MAX_URLS);
+    expect(secondIds.length).toBeLessThanOrEqual(JOB_SITEMAP_MAX_URLS);
+    expect(firstIds).toHaveLength(JOB_SITEMAP_MAX_URLS);
+    expect(secondIds).toHaveLength(51_778 - JOB_SITEMAP_MAX_URLS);
+    const union = [...firstIds, ...secondIds];
+    expect(new Set(union).size).toBe(51_778);
+    expect(union).toEqual(jobsStub.ids);
+    expect(first.text).toContain(`<!-- live: jobs=${JOB_SITEMAP_MAX_URLS} (ok), source=api-container -->`);
+    expect(second.text).toContain(`<!-- live: jobs=${51_778 - JOB_SITEMAP_MAX_URLS} (ok), source=api-container -->`);
+    const index = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    for (const child of SITEMAP_JOB_CHILD_PATHS) expect(index.text, child).toContain(`<loc>https://skipwait.me${child}</loc>`);
+  });
+
+  it("reports capped in the live note, never ok, when the eligible catalog exceeds every job child file", async () => {
+    const capacity = SITEMAP_JOB_CHILD_PATHS.length * JOB_SITEMAP_MAX_URLS;
+    jobsStub.ids = eligibleIds(capacity + 250);
+    const app = appFor({ listCompanySlugs: async () => [], enabled: false });
+    const first = await request(app).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    const second = await request(app).get("/sitemap-jobs-2.xml").set("Host", "skipwait.me");
+    for (const res of [first, second]) {
+      expect(res.status).toBe(200);
+      expect(idsIn(res.text)).toHaveLength(JOB_SITEMAP_MAX_URLS);
+      expect(res.text).not.toContain("(ok)");
+      expect(res.text).toContain("(capped=250)");
+    }
+    expect(new Set([...idsIn(first.text), ...idsIn(second.text)]).size).toBe(capacity);
+  });
+
+  it("reads only the store pages of the child file it serves", async () => {
+    jobsStub.ids = eligibleIds(51_778);
+    const app = appFor({ listCompanySlugs: async () => [], enabled: false });
+    const second = await request(app).get("/sitemap-jobs-2.xml").set("Host", "skipwait.me");
+    expect(second.status).toBe(200);
+    expect(jobsStub.pagesRead).toEqual([Math.floor(JOB_SITEMAP_MAX_URLS / JOB_SITEMAP_PAGE_SIZE)]);
+  });
+
+  it("keeps the degraded read loud when the database or title lookup is unavailable", async () => {
+    jobsStub.ids = eligibleIds(3);
+    jobsStub.dbDown = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = await request(appFor({ listCompanySlugs: async () => [], enabled: false })).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    expect(failing.status).toBe(200);
+    expect(failing.text).toContain("<!-- live: jobs=0 (error), source=api-container -->");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

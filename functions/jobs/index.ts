@@ -3,7 +3,7 @@
 import { edgeCountryOf } from "../../shared/billingRegion";
 import { countryName } from "../../shared/jobPostingPlace";
 import { jobsResultsPageCount, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsResponse } from "../../shared/jobsResults";
-import { JOBS_SEED_WAIT_MS, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, withDeferredEntryScript, withJobsFirstScreen, withJobsLocationDefault, type JobsPageSeed } from "../../shared/jobsListPageHtml";
+import { JOBS_LIST_DESCRIPTION, JOBS_LIST_STATIC_SNAPSHOT, JOBS_LIST_TITLE, JOBS_SEED_WAIT_MS, jobsListCanonicalUrl, jobsPageSeedKey, renderJobsListPage, renderJobsListStream, splitJobsListShell, withDeferredEntryScript, withJobsFirstScreen, withJobsLocationDefault, type JobsPageSeed } from "../../shared/jobsListPageHtml";
 import { readPublicPageJson } from "../../shared/publicPageRead";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
@@ -55,14 +55,44 @@ async function readResults(env: Env, target: string): Promise<JobsResultsRespons
   return read.data;
 }
 
-/** Serves today's page, says it is a fallback and keeps a hiccup from being cached for 30 s. */
-async function fallback(context: Context, message: string): Promise<Response> {
+/**
+ * JOBS-fallback-stays-on-route (29 Dec 2026): which condition sent a /jobs request to its fallback. The value
+ * travels in the response header, so a device run can name the trigger without reading the container log.
+ */
+export type JobsFallbackTrigger = "shell-unreadable" | "template-mismatch" | "results-unreadable";
+
+/** A self-contained /jobs page: the static snapshot with no stylesheet, script or font to wait for. */
+function standaloneJobsPage(): string {
+  const canonical = jobsListCanonicalUrl(1);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${JOBS_LIST_TITLE}</title><meta name="description" content="${JOBS_LIST_DESCRIPTION}" /><link rel="canonical" href="${canonical}" /><style>body{margin:0;background:#fff;color:#0a0a0a;font:16px/1.5 system-ui,sans-serif}main{max-width:42rem;margin:0 auto;padding:2rem 1rem}a{color:inherit}</style></head><body><div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div></body></html>`;
+}
+
+/**
+ * The page a /jobs visitor gets when the function cannot render the catalogue, and it stays on the route: the
+ * shell with the static jobs snapshot inside #root when a usable shell was read, or a minimal self-contained page
+ * when one was not. It must never hand a /jobs navigation the Pages not-found document - that document belongs to
+ * another route, carries no x-skipwait-snapshot, and the visitor who asked for the catalogue was left on a page
+ * that looked like home with a sign-in prompt over it (29 Dec 2026, iOS Safari, 1.8 s into boot). The marker names
+ * the trigger, and no-store keeps a hiccup from being cached for 30 s.
+ */
+function fallbackPage(shell: string | null, trigger: JobsFallbackTrigger, headOnly: boolean): Response {
+  const injected = shell === null ? null : shell.replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  const html = injected !== null && injected.includes(JOBS_LIST_STATIC_SNAPSHOT) ? injected : standaloneJobsPage();
+  return new Response(headOnly ? null : html, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "x-skipwait-snapshot": "jobs",
+      "x-skipwait-snapshot-fallback": trigger,
+      "cache-control": "no-store",
+    },
+  });
+}
+
+/** Says why, then answers with a jobs page instead of the not-found document. */
+function fallback(context: Context, message: string, trigger: JobsFallbackTrigger, shell: string | null = null): Response {
   console.error(message);
-  const response = await context.next();
-  const headers = new Headers(response.headers);
-  headers.set("cache-control", "no-store");
-  headers.set("x-skipwait-snapshot-fallback", "1");
-  return new Response(context.request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });
+  return fallbackPage(shell, trigger, context.request.method === "HEAD");
 }
 
 /**
@@ -127,15 +157,15 @@ export const onRequest: PagesFunction<Env> = async context => {
     });
     const shellResponse = await shellPromise;
     const shellText = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-    if (shellText === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable");
+    if (shellText === null) return fallback(context, "[jobs-page] fell back for page 1: app shell unreadable", "shell-unreadable");
     // PERF-jobs-lighthouse: the app starts in this country instead of asking /api/locations/default again.
     const shell = country ? withJobsLocationDefault(shellText, country) : shellText;
     // PERF-jobs-lighthouse: the first screen paints from the inlined rules before the stylesheet and scripts.
     const pageShell = withDeferredEntryScript(withJobsFirstScreen(shell));
     if (answers.plain !== undefined && (!rankedRead || answers.ranked !== undefined)) {
-      if (!answers.plain && !answers.ranked) return fallback(context, "[jobs-page] fell back: results unreadable for page 1");
+      if (!answers.plain && !answers.ranked) return fallback(context, "[jobs-page] fell back: results unreadable for page 1", "results-unreadable", pageShell);
       const html = renderJobsListPage(pageShell, answers.plain, filters, selectedId, 1, undefined, answers.ranked);
-      if (html === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
+      if (html === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template", "template-mismatch", pageShell);
       return new Response(withDeferredEntryScript(html), { status: 200, headers });
     }
     // On a country stream, a visitor who cleared their place needs the plain answer instead.
@@ -143,7 +173,7 @@ export const onRequest: PagesFunction<Env> = async context => {
       answers.ranked === null ? null : rankedKey,
       rankedKey && answers.plain !== null ? plainKey : null,
     );
-    if (parts === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template");
+    if (parts === null) return fallback(context, "[jobs-page] fell back for page 1: app shell is not the expected template", "template-mismatch", pageShell);
     // One deadline for both reads. At the cutoff emit only answers already available under their own keys.
     const ready = new Promise<void>(resolve => {
       const timer = setTimeout(resolve, STREAMED_LIST_WAIT_MS);
@@ -158,20 +188,29 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   let page = state.page;
   let results = await read(jobsPageSeedKey(state.filters, page));
-  if (results === null) return fallback(context, `[jobs-page] fell back: results unreadable for page ${page}`);
+  // JOBS-page-fallback-shell (D-47000): a failed read on page 2 or beyond answers the app shell with the static
+  // snapshot inside #root, as page 1 already does, so the entry script boots the app and it loads the page in the
+  // browser instead of a standalone dead end. The shell is awaited on this failure path only, so the success path
+  // keeps its read order; a shell that could not be read keeps the standalone snapshot page.
+  const failedShell = async (): Promise<string | null> => {
+    const response = await shellPromise;
+    const text = response?.ok ? await response.text().catch(() => null) : null;
+    return text === null ? null : withDeferredEntryScript(withJobsFirstScreen(text));
+  };
+  if (results === null) return fallback(context, `[jobs-page] fell back: results unreadable for page ${page}`, "results-unreadable", await failedShell());
   // A page past the end shows the last page (D-612).
   const lastPage = jobsResultsPageCount(results.total);
   if (page > lastPage) {
     page = lastPage;
     const clamped = await read(jobsPageSeedKey(state.filters, page));
-    if (clamped === null) return fallback(context, `[jobs-page] fell back: last page ${lastPage} unreadable`);
+    if (clamped === null) return fallback(context, `[jobs-page] fell back: last page ${lastPage} unreadable`, "results-unreadable", await failedShell());
     results = clamped;
   }
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-  if (shell === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell unreadable`);
+  if (shell === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell unreadable`, "shell-unreadable");
   const pageShell = withDeferredEntryScript(withJobsFirstScreen(shell));
   const html = renderJobsListPage(pageShell, results, state.filters, state.selectedId, page);
-  if (html === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell is not the expected template`);
+  if (html === null) return fallback(context, `[jobs-page] fell back for page ${page}: app shell is not the expected template`, "template-mismatch", pageShell);
   return new Response(context.request.method === "HEAD" ? null : withDeferredEntryScript(html), { status: 200, headers: pageHeaders() });
 };

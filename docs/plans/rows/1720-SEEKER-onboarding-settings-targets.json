@@ -1,0 +1,23 @@
+{
+  "id": "SEEKER-onboarding-settings-targets",
+  "title": "Three seeker controls are still under the 44x44 phone target rule: /onboarding's \"Skip for now\" button beside Done is 74.6x24 at 390x844 and 360x780 (inline-flex min-h-6 from QA-onboarding-a11y's 24 px axe fix), and /settings' \"App\" section tab is 40.1x44 and its Region section \"Plans\" link (InlineLink) is 32.8x16 (the same component renders Privacy's \"Manage assistants\") (D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-onboarding-settings-targets.md",
+  "tier": 2,
+  "lane": "seeker-onboarding-settings-targets",
+  "branch": "agent/queue/seeker-onboarding-settings-targets",
+  "status": "done",
+  "syncedTo": "D-1540",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+    "client/src/pages/onboardingGoal.test.tsx",
+    "client/src/pages/goal/settings/GoalSettings.tsx",
+    "client/src/pages/goal/settings/settingsParts.tsx",
+    "client/src/pages/settingsGoal.test.tsx",
+    "docs/plans/SEEKER-onboarding-settings-targets.md",
+    "docs/plans/rows/1720-SEEKER-onboarding-settings-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1350, D-1193, D-1422, D-1470, D-437, D-153, D-434, D-200), 28 Dec 2026, main 928e9aa7f. Live Playwright probe (https://skipwait.me, fresh Chrome contexts, signed out, after document.fonts.ready): /onboarding signed out opens with the first incomplete checklist item in edit mode ('Your next step' section) and the 'Skip for now' button beside Done measures 74.6x24 at 390x844 (x135 y837) and 360x780 (y905), 74.6x24 at 1280x900, getComputedStyle(el,'::after').content 'none', class 'inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink' (no g-hit, no min-h-11, no max-gdesk sizing). /settings signed out (Region default): the five 'Settings sections' tab buttons measure Region 59x44, Notifications 98.2x44, App 40.1x44, Privacy 61.1x44, Account 69x44 at 390x844 (App is 52.1x44 at 1280x900 via gdesk:px-3); the Region footnote's 'Plans' link measures 32.8x16 at 390x844 and 1280x900 with after content none. Code on main 928e9aa7f: GoalOnboarding.tsx:251 button inline-flex min-h-6 items-center (active editor section :246-252, READY_CHECKLIST_SKIP :268); onboardingGoal.test.tsx:118-131 pins min-h-6 and inline-flex as 'a 24 px target' from QA-onboarding-a11y (row 0888, done 18 Dec 2026) before the owner's 44 px phone rule (DEVICE_PRINCIPLES 21 Dec 2026, D-1350); GoalSettings.tsx:93-101 nav aria-label 'Settings sections', tab class '-mb-px min-h-11 shrink-0 border-b-2 px-1.5 text-g-label transition-colors gdesk:px-3' with no min width; settingsParts.tsx:34-36 InlineLink className 'underline underline-offset-2 hover:no-underline', used at RegionSection.tsx:109 (Plans) and PrivacySection.tsx:61 (Manage assistants, signed in). Not covered (rows through 1700 and 102 open PRs checked 28 Dec 2026; grep 'Skip for now|Settings sections|Switch it on|Manage assistants' finds only QA-onboarding-a11y done and docs): D-1193 SEEKER-touch-targets named /explore demand links, /jobs Roles, cookie Privacy, /pricing, /sign-in; D-1422 SEEKER-request-inline-touch-targets named /requests and /conversation/:id only; D-1350 REFER-journey-touch-targets is referrer; ASK-touch-targets /ask; EXPLORE-results-touch-targets /explore; PUBLIC-chrome-touch-targets header/footer/cookie choices. Fix per packet docs/plans/SEEKER-onboarding-settings-targets.md: GoalOnboarding.tsx:251 add max-gdesk:min-h-11 (keep min-h-6 desktop); GoalSettings.tsx:100 add max-gdesk:min-w-11 on the tabs; settingsParts.tsx:34-36 InlineLink add max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center; red-first onboardingGoal.test.tsx (Skip class has max-gdesk:min-h-11) and settingsGoal.test.tsx (tabs carry max-gdesk:min-w-11, Region Plans link carries max-gdesk:min-h-11); keep copy, hrefs, handlers, routes and desktop boxes unchanged; no API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEEKER-onboarding-settings-targets.md."
+}

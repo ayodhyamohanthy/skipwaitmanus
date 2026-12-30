@@ -9,6 +9,7 @@ import type { CompanyTypoSuggestion } from "@shared/companyTypos";
 import { isRemoteJobsQuery } from "@shared/jobsResults";
 import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchLocationResult, type SearchResponse } from "@shared/search";
 import { searchRequest } from "@/lib/searchRequest";
+import { saveAskPrefill } from "@/lib/askPrefill";
 
 export const UNIVERSAL_SEARCH_DEBOUNCE_MS = 250;
 
@@ -71,6 +72,15 @@ export function searchNoMatchLine(query: string, kind: SearchResponse["kind"] | 
     label: "Request a referral with this job link",
     note: "We couldn’t match this link to an open job in our catalog.",
   };
+}
+
+/** ASK-fresh-link-wins: a followed /ask?jobUrl= handover link saves the same ask prefill /jobs and /start save, so an older saved ask cannot win on /ask. */
+export function saveAskPrefillForHandover(href: string): boolean {
+  const queryAt = href.indexOf("?");
+  if (queryAt < 0) return false;
+  const targetRoleUrl = new URLSearchParams(href.slice(queryAt + 1)).get("jobUrl")?.trim();
+  if (!targetRoleUrl) return false;
+  return saveAskPrefill({ companySlug: null, targetRoleUrl, note: "" });
 }
 
 export type UniversalSearchStatus = "idle" | "loading" | "error" | "invalid" | "ready";

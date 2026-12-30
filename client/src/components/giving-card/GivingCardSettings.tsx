@@ -24,7 +24,7 @@ function Kicker({ children }: { children: string }) {
 
 function Checkbox({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => void }) {
   return (
-    <label className="flex items-start gap-2 text-g-label text-g-ink">
+    <label className="flex items-start gap-2 text-g-label text-g-ink max-gdesk:min-h-11 max-gdesk:items-center">
       <input type="checkbox" className="mt-0.5 size-4 accent-g-ink" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} />
       <span>{label}</span>
     </label>

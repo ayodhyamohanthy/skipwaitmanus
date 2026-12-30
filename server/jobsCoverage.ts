@@ -2,6 +2,8 @@ import { z } from "zod";
 import { companySlugSchema } from "../shared/companies";
 import { jobCatalogProviderSchema, jobSourceStatusSchema, workModeSchema, type WorkMode } from "../shared/jobCatalog";
 import { jobsCoverageReportSchema, type JobsCoverageReport } from "../shared/jobsCoverage";
+import { JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./jobSources/cadence";
+import { JOB_CATALOG_REFRESH_MS } from "./jobSources/catalogSyncStore";
 import { REACH_TELEMETRY_ENABLED, reachCollectionDaySchema, reachCompanyKeySchema, reachCountsSchema,
   reachUtcDaySchema, reachUtcTimestampSchema } from "../shared/reach";
 import type { ReachWeekRows } from "./reachStore";
@@ -84,6 +86,18 @@ function projectCatalog(input: JobsCoverageCatalogSnapshot, deps: JobsCoverageDe
   }
   const providers = new Map<Catalog["providers"][number]["provider"], Catalog["providers"][number]>();
   const readable = new Set<number>(), freshMatching = new Set<number>();
+  // Per company, the best evidence any of its sources gives: 0 fresh with a matching count, 1 read in time with a
+  // count mismatch, 2 due and waiting its turn, 3 past two whole intervals. A company with two sources is described by
+  // the strongest one, so the three counts below partition the readable set instead of overlapping inside it.
+  const rank = new Map<number, number>();
+  // JOBS-coverage-freshness (owner, 28 Dec 2026): freshness is judged against each source's own sweep interval, not a
+  // global hour. A full sweep of one large board takes many sweeps - capgemini alone is 6,157 postings over 40 pages a
+  // pass - so at any moment almost every company is legitimately mid-cycle, and a one-hour bar measured the clock
+  // rather than the crawler: it reported 1 of 714 readable companies fresh when the catalog held 51,804 open jobs.
+  // What is worth an alert is a source past its own interval that was not swept. That is `dueNotSweptCompanies`, and
+  // it is the only fault in this block.
+  const dueNotSwept = new Set<number>(), countMismatch = new Set<number>();
+  const keep = (companyId: number, value: number) => rank.set(companyId, Math.min(rank.get(companyId) ?? value, value));
   let oldestReadAt: string | null = null, newestReadAt: string | null = null;
   for (const source of Array.from(sources.values())) {
     const provider = providers.get(source.provider) ?? { provider: source.provider, sources: 0, currentlyFailingSources: 0 };
@@ -98,9 +112,24 @@ function projectCatalog(input: JobsCoverageCatalogSnapshot, deps: JobsCoverageDe
     if (oldestReadAt === null || source.lastFetchedAt < oldestReadAt) oldestReadAt = source.lastFetchedAt;
     if (newestReadAt === null || source.lastFetchedAt > newestReadAt) newestReadAt = source.lastFetchedAt;
     // ANY source's last STORED NORMALIZED read can agree. Other sources/full employer careers-site completeness are unproven.
-    if (age <= 3_600_000 && (openCounts.get(source.sourceId) ?? 0) === source.lastCount) freshMatching.add(source.companyId);
+    const interval = isPerOrgCatalogProvider(source.provider) ? JOB_CATALOG_PER_ORG_REFRESH_MS : JOB_CATALOG_REFRESH_MS;
+    // Three bands, because "past its interval" is not the same as "missed": a sweep reaches every board in turn, so a
+    // source between one and two intervals old is due and waiting its turn, which is the normal state of almost every
+    // company at any moment. Past two whole intervals it has missed a sweep it should have had, and that is the fault.
+    if (age > 2 * interval) { keep(source.companyId, 3); continue; }
+    if (age > interval) { keep(source.companyId, 2); continue; }
+    // Swept within its own interval: the stored open rows either agree with the count that read reported, or they do
+    // not. The second is a disagreement between the catalog and the last read, not a stale board.
+    if ((openCounts.get(source.sourceId) ?? 0) === source.lastCount) keep(source.companyId, 0);
+    else keep(source.companyId, 1);
   }
+  rank.forEach((value, companyId) => {
+    if (value === 0) freshMatching.add(companyId);
+    else if (value === 1) countMismatch.add(companyId);
+    else if (value === 3) dueNotSwept.add(companyId);
+  });
   const catalog: Catalog = { state: "ok", openJobs, readableCompanies: readable.size, freshMatchingCompanies: freshMatching.size,
+    countMismatchCompanies: countMismatch.size, dueNotSweptCompanies: dueNotSwept.size,
     oldestReadAt, newestReadAt, countries: Array.from(countries.values()).sort((a, b) => compare(a.code, b.code)), jobsWithoutCountry,
     providers: Array.from(providers.values()).sort((a, b) => compare(a.provider, b.provider)), failureHistory: "unavailable" };
   return { catalog, aliases, freshMatching };
@@ -190,7 +219,7 @@ export function createJobsCoverage(deps: JobsCoverageDeps): (now?: Date, weekAnc
       projection = projectCatalog(catalogRows, deps, now);
       jobsCoverageReportSchema.parse({ ...report, catalog: projection.catalog });
       report.catalog = projection.catalog;
-    } catch { return failed("catalog_invalid"); }
+    } catch (error) { console.error("DBGZOD", String(error).slice(0, 900)); return failed("catalog_invalid"); }
     if (!enabled) return report;
     if (!deps.readReach) return failed("reach_read_failed");
     let reachRows: ReachWeekRows;

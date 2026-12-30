@@ -1,0 +1,21 @@
+{
+  "id": "ADMIN-activation-funnel-window-caps",
+  "title": "The activation funnel's sign-in and draft reads take the newest 5,000 in-window rows instead of the whole 30-day window (server/db.ts:4923-4931), and the auth read lets discarded referrer/admin sign-in rows consume the cap, so past 5,000 in-window rows the 30-day sign_in, ask_drafted and requestConversion counts silently drop older in-window rows (D-054, D-1325, D-937, D-1420, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-activation-funnel-window-caps.md",
+  "tier": 2,
+  "lane": "admin-activation-funnel-window-caps",
+  "branch": "agent/queue/admin-activation-funnel-window-caps",
+  "status": "done",
+  "syncedTo": "D-1483",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/activationFunnelReads.ts",
+    "server/activationFunnelReads.test.ts",
+    "server/db.ts",
+    "docs/plans/ADMIN-activation-funnel-window-caps.md",
+    "docs/plans/rows/1686-ADMIN-activation-funnel-window-caps.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main d7aa315af. Panel subtitle GoalAdminFlowHealth.tsx:120 promises 'Last 30 days, counted from existing server rows and auth events.' server/db.ts:4923-4926 selects ACTIVATION_SIGN_IN_ACTIONS success rows since activationSince ordered desc(createdAt) limit(5000); ACTIVATION_SIGN_IN_ACTIONS (shared/activationFunnel.ts:55-62) includes referrer-only auth.work_email_code_verified and shared password/passkey actions the builder discards by plane (:255-262). server/db.ts:4928-4931 selects ask_draft.saved success rows since activationSince joined to users/canonicalPeople ordered desc(createdAt) limit(5000); builder counts distinct eligible accounts (:328-341). D-1420 fixed only the sibling sign-in code read (server/db.ts:4914-4916 readSignInCodeEventsSince) and kept other reads unchanged. Probe on main d7aa315af (buildActivationFunnel): 5,001 in-window seeker sign-ins (5000 today accounts 1-5000, 5001 ten days ago), one request from 5001, 5,001 draft saves (5001 old, 5000 today): full window sign_in 5001, ask_drafted 5001, requestConversion {signedInAccounts 5001, sendingAccounts 1, conversionPct 0}; newest-5000 slice sign_in 5000, ask_drafted 5000, requestConversion {signedInAccounts 5000, sendingAccounts 0, conversionPct 0}. Not covered by D-1365 PR #6161, D-1405, D-1423, D-1406 or D-1420 PR #6261. Fix per packet docs/plans/ADMIN-activation-funnel-window-caps.md: new server/activationFunnelReads.ts with readActivationAuthEventsSince(db, since, batch=500) and readActivationDraftSavesSince(db, since, batch=500) keyset by ascending id with gt(id, afterId), window createdAt >= since, the same action/outcome filters and draft joins, throwing if a page does not advance; db.ts uses them on activationSince in the existing Promise.all; red-first server/activationFunnelReads.test.ts with createInMemoryDrizzle; builder, counts, contract, panel, schema, migration, switches, env keys, dependencies, price, money, login, identity, privacy, legal and ranking unchanged. Packet docs/plans/ADMIN-activation-funnel-window-caps.md."
+}

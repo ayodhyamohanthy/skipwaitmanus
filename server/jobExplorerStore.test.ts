@@ -483,8 +483,8 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
   });
 
-  it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
-    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
+  it("parses full totals/facets, deduplicates locations, strips internal IDs and answers page presence from the snapshot's own set", async () => {
+    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], allPresent: [42] });
     const result = await test.store.results(query());
     expect(result.total).toBe(1234);
     expect(result.facets).toEqual({
@@ -503,8 +503,10 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
     expect(test.execute).toHaveBeenCalledTimes(6);
-    expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+    // JOBS-results-round-trips: one presence read answers the page too. The second one was the same set
+    // filtered to the page's companies, and it cost two statements on a 96ms hop.
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(test.presentCompanyIds).not.toHaveBeenCalled();
   });
 
   it("D-761: clamps a stored row over the 20-location contract instead of failing the page", async () => {
@@ -676,6 +678,34 @@ describe("job explorer store", () => {
     const second = await store.results(query({ q: "engineer", sort: "relevant" }));
     expect(first.updatedAt).toBe("2026-12-19T14:40:00Z");
     expect(second.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(execute).toHaveBeenCalledTimes(7);
+  });
+
+  it("JOBS-results-round-trips: a cached aggregate carries the presence set, so a warm read makes no presence read", async () => {
+    const pageReply = [[row()], []];
+    const aggregates = aggregateReplies(1);
+    aggregates[0] = [[{ ...summaryRowFor(1, DEFAULT_FACETS(), new Set([42])), updated_at: "2026-12-19 14:40:00" }], []];
+    // Five aggregate statements, then one page read per search: the cold one and the warm one.
+    const replies = [...aggregates, pageReply, pageReply];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const presentCompanyIds = vi.fn(async () => new Set<number>());
+    const presentCompanyIdsAll = vi.fn(async () => new Set<number>([42]));
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({ execute, presentCompanyIds, presentCompanyIdsAll }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const cold = await store.results(query({ q: "engineer" }));
+    const warm = await store.results(query({ q: "engineer", sort: "relevant" }));
+    // The same verdict from one read, cold and warm: the page asks the set the count was taken with.
+    expect(cold.jobs[0]?.referrerPresence).toBe("present");
+    expect(warm.jobs[0]?.referrerPresence).toBe("present");
+    expect(presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(presentCompanyIds).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -3077,6 +3107,56 @@ describe("SEARCH-leading-place-query (D-815): a leading place plus role words ap
     expect(result.total).toBe(4);
     expect(result.splitQuery).toBe("engineer");
     expect(result.splitLocation).toBe("bengaluru");
+  });
+
+  it.each([
+    ["london engineer", "engineer", "london"],
+    ["bengaluru software engineer", "software engineer", "bengaluru"],
+  ] as const)("a connection-default ranked place does not block the leading place in %j", async (q, splitQuery, splitLocation) => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const test = fixture({ total: 485, vocabulary: [{ locations: JSON.stringify([splitLocation]), workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q, ...place }));
+    expect(result.splitQuery).toBe(splitQuery);
+    expect(result.splitLocation).toBe(splitLocation);
+    expect(result.locationTotal).toBeUndefined();
+  });
+
+  it("a connection-default ranked place searches the same plan as the explicit Location filter", async () => {
+    const splitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(jobsResultsQuerySchema.parse({ q: "london engineer", loc: "India", locDefault: "1" }));
+    const explicitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    const explicit = await explicitTest.store.results(jobsResultsQuerySchema.parse({ q: "engineer", location: "london" }));
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement));
+    expect(split.splitQuery).toBe("engineer");
+    expect(split.splitLocation).toBe("london");
+    expect(split.locationTotal).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+
+  it("lets a connection-default ranked place not block the trailing and place-only splits", async () => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const trailing = fixture({ total: 485, vocabulary: [{ locations: '["London"]', workMode: "hybrid" }] });
+    trailing.execute.mockResolvedValueOnce([[], []]);
+    const trailingResult = await trailing.store.results(jobsResultsQuerySchema.parse({ q: "engineer in london", ...place }));
+    expect(trailingResult.splitQuery).toBe("engineer");
+    expect(trailingResult.splitLocation).toBe("london");
+    const placeOnly = fixture({ total: 908, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    placeOnly.execute.mockResolvedValueOnce([[], []]);
+    const placeOnlyResult = await placeOnly.store.results(jobsResultsQuerySchema.parse({ q: "jobs in bengaluru", ...place }));
+    expect(placeOnlyResult.splitPlaceOnly).toBe(true);
+    expect(placeOnlyResult.splitQuery).toBeUndefined();
+    expect(placeOnlyResult.splitLocation).toBe("bengaluru");
+  });
+
+  it("keeps an explicit chosen ranked place (loc without locDefault) over a leading place", async () => {
+    const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q: "bengaluru engineer", loc: "India" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
   });
 
   it("keeps an explicit location the seeker chose over a leading place", async () => {

@@ -285,12 +285,12 @@ describe("the landed thank-you reaches one referrer once", () => {
     expect(rows.messages).toHaveLength(0);
   });
 
-  it("refuses until the referrer marks the ask as hired", async () => {
+  it("refuses until the referrer marks the referral request as hired", async () => {
     rows.referralRequests[0]!.status = "approved";
-    await expect(recordLandedJourney(7, note({ message: "Too early." }))).rejects.toThrow(/marks the ask as hired/);
+    await expect(recordLandedJourney(7, note({ message: "Too early." }))).rejects.toThrow(/marks the referral request as hired/);
     rows.referralRequests[0]!.status = "closed";
     rows.referralRequests[0]!.referrerId = null;
-    await expect(recordLandedJourney(7, note({ message: "No one to thank." }))).rejects.toThrow(/marks the ask as hired/);
+    await expect(recordLandedJourney(7, note({ message: "No one to thank." }))).rejects.toThrow(/marks the referral request as hired/);
     expect(rows.landedJourney).toHaveLength(0);
   });
 

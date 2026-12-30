@@ -26,7 +26,7 @@ export function GoalLanguageLinks({ path, links, className = "" }: Props) {
               href={link.path}
               hrefLang={link.hreflang}
               lang={link.hreflang}
-              className="inline-flex min-h-11 items-center text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink"
+              className="g-hit inline-flex min-h-11 items-center text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink"
             >
               {link.endonym}
             </a>

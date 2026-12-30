@@ -1,0 +1,22 @@
+{
+  "id": "EXPLORE-results-touch-targets",
+  "title": "The /explore search results' 'See all N jobs for …' link (278.8x20 at 390 and 320) and the request drawer's 'How charging works' link (122.7x16 at both) are below the 44x44 phone target rule: plain inline anchors with no g-hit or min-height expansion (D-1368, D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-results-touch-targets.md",
+  "tier": 2,
+  "lane": "explore-results-touch-targets",
+  "branch": "agent/queue/explore-results-touch-targets",
+  "status": "done",
+  "syncedTo": "D-1368",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/explore/universalSearch.test.tsx",
+    "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+    "docs/plans/EXPLORE-results-touch-targets.md",
+    "docs/plans/rows/1631-EXPLORE-results-touch-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay), 27 Dec 2026, main b165b6cc8. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 every interactive target at least 44x44 CSS px. Measured Playwright on live https://skipwait.me signed out at 390x844 and 320x568 after hydration and document.fonts.ready: /explore?q=product+designer&location=India 'See all 370 jobs for “product designer”' -> /jobs?q=product+designer&loc=India is 278.8x20 at both (top 10067 / 10967), display inline, class text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px], no g-hit, ::after content none, visible, overflow 0; before the paged count answers the label is 'See all jobs for “product designer”' at 246.8x20; /explore?q=stripe at 320 'See all jobs for “stripe”' 160.7x20; only under-44 target on the route in that state (Try and filter chips measure >=44 after hydration). Request drawer opened from the first result (Ask for a referral on Cambly -> company=cambly dialog 'Request a referral'): 'How charging works' -> /help#charging is 122.7x16 at 390 (top 694) and 320 (top 378), display inline, class whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px], no g-hit, ::after none, visible, overflow 0; same AskDrawer renders via CompanyAskDrawer. Code: UniversalSearchResults.tsx:29 TEXT_LINK, :200 the See all link, :46 the same TEXT_LINK on 'Request this company'; AskDrawer.tsx:200 the charging link inside p[data-testid=goal-ask-charge] when isRefundDetail; 44px mechanisms .g-hit (index.css:493-494, --g-touch 44px) and min-h-11, as ASK-touch-targets used at PinnedWorkPicker.tsx:56. Not covered: ASK-touch-targets (/ask page links), SEEKER-touch-targets (/explore demand links, /jobs Roles, cookie, /pricing, /sign-in), EXPLORE-company-touch-targets (company page), EXPLORE-paged-location-copy and SEARCH-see-all-same-list (destination/label only); board on b165b6cc8 and 100 open PRs checked 27 Dec 2026 name neither link's size. Fix: add g-hit (or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center) to the see-all link at UniversalSearchResults.tsx:200 and the TEXT_LINK at :46, and to the How charging works link at AskDrawer.tsx:200; red-first pins in universalSearch.test.tsx and askDrawer.refundCollapse.test.tsx; hrefs, labels, copy, desktop boxes unchanged; no server/API/schema/migration/switch/env/dependency/money/login/identity/privacy/legal/ranking change. Packet docs/plans/EXPLORE-results-touch-targets.md."
+}

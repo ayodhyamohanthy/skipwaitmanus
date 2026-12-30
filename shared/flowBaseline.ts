@@ -27,8 +27,9 @@ export const flowBaselineWeekSchema = z.object({
   asks: z.number().int().nonnegative(),
   accepted: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
+  /** Terminal closures: expiry/closed rows and a rules request closed by its release path (D-180000). */
   expired: z.number().int().nonnegative(),
-  /** Terminal referrer declines: only historic rows (D-021 stopped writing them). */
+  /** Terminal referrer declines: historic rows (D-021 stopped writing them); a rules release close counts as expired, not declined (D-180000). */
   declined: z.number().int().nonnegative(),
   withdrawn: z.number().int().nonnegative(),
   waiting: z.number().int().nonnegative(),
@@ -55,6 +56,14 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** D-1480: the complete sorted verified-company list before the coverage table's top-12 slice. Optional so older API answers still parse. */
+  coverageAll: z.array(z.object({
+    companyDomain: z.string(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+    waitingAsks: z.number().int().nonnegative(),
+  })).optional(),
   /** Counts over every verified company before the coverage table's top-12 slice (D-729, D-805). Optional so older API answers still parse. */
   coverageSummary: z.object({
     totalCompanies: z.number().int().nonnegative(),
@@ -333,6 +342,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
+    coverageAll: [],
     coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
     demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],

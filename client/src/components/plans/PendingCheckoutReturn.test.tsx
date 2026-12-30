@@ -5,6 +5,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PendingCheckoutReturn } from "./PendingCheckoutReturn";
+import { readPendingCheckout } from "./PlansKitSections";
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 
@@ -33,7 +34,9 @@ describe("pending checkout return (GO-LIVE-1b)", () => {
     act(() => { window.dispatchEvent(new Event("focus")); });
     await vi.advanceTimersByTimeAsync(15_000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout") ?? "null")).toEqual({ hostedPageId: "hp_1", role: "job_seeker", kind: "plan" });
+    // The receipt is what must survive, whichever store holds it: RECOVERY-pending-local moved it to localStorage and
+    // drains the legacy sessionStorage copy on read, so asserting the store name would pin the old implementation.
+    expect(readPendingCheckout()).toEqual({ hostedPageId: "hp_1", role: "job_seeker", kind: "plan" });
     expect(screen.queryByText("Your pass is active.")).toBeNull();
   });
 
@@ -45,7 +48,7 @@ describe("pending checkout return (GO-LIVE-1b)", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(screen.getByRole("heading", { name: "We’re confirming your payment." })).toBeTruthy();
-    expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).not.toBeNull();
+    expect(readPendingCheckout()).not.toBeNull();
   });
 
   it("a pass checkout activates on return and says when it ends", async () => {

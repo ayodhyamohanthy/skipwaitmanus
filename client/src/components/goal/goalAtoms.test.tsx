@@ -78,6 +78,19 @@ describe("GoalButton", () => {
     expect(button.className).toContain("bg-transparent");
     expect(button.className).toContain("hover:bg-transparent");
   });
+
+  // BUG-6605: on /explore the disabledReason span followed a full-width Search button. With no
+  // left/top anchor, its static position sat at the viewport's right edge (x 390..391 at a 390px
+  // phone) and documentElement.scrollWidth became 391, scrolling /explore sideways. Anchored to
+  // the containing block's start (x -1..0) it can no longer widen the page.
+  it("anchors the disabled reason at the containing block's start so it cannot widen a phone page (BUG-6605)", () => {
+    render(<GoalButton variant="primary" disabledReason="Enter a job title, company or job link.">Search</GoalButton>);
+    const button = screen.getByTestId("goal-button");
+    const reason = document.getElementById(button.getAttribute("aria-describedby")!);
+    expect(reason?.textContent).toBe("Enter a job title, company or job link.");
+    const classes = (reason?.className ?? "").split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(["sr-only", "left-0", "top-0"]));
+  });
 });
 
 describe("GoalSearchInput", () => {

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "start-catalog-preview",
   "branch": "agent/queue/start-catalog-preview",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-754",
   "dependsOn": [],
   "owns": [

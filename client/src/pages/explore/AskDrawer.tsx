@@ -50,6 +50,9 @@ export type AskSentView = {
   requestId: number;
   roleTitle: string;
   waitingForCoverage: boolean;
+  /** D-1450: the response's own company domain and waiting-request coverage invitation code, when it returned one. */
+  companyDomain?: string | null;
+  coverageInviteCode?: string;
 };
 /** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
 export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
@@ -111,6 +114,8 @@ export type AskDrawerProps = {
   onChangeJob?: () => void;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): set when the by-level quote is short; the primary action becomes the top-up. */
   topUp: { shortfall: number; href?: string } | null;
+  /** P0 zero-balance: the quote prices the ask above an empty wallet; the cost block offers the way to get a referral. */
+  creditGap?: { shortfall: number; href: string } | null;
   onTopUp?: (event?: React.MouseEvent) => void;
   sendLabel: string;
   sendBusyLabel: string;
@@ -181,8 +186,8 @@ export function AskDrawer(props: AskDrawerProps) {
   };
   const footer = sent ? (
     <div className="flex flex-wrap items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-[1fr_2fr]">
-      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New request</GoalButton>
-      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this request</Link></GoalButton>
+      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New referral</GoalButton>
+      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this referral</Link></GoalButton>
     </div>
   ) : (
     <>
@@ -197,7 +202,7 @@ export function AskDrawer(props: AskDrawerProps) {
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
-          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="g-hit whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
         </p>
       ) : (
         <>
@@ -207,6 +212,13 @@ export function AskDrawer(props: AskDrawerProps) {
         </>
       )}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
+      {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+      {props.creditGap ? (
+        <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+          You have no referral to use for this request yet.{" "}
+          <Link href={props.creditGap.href} onClick={props.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+        </p>
+      ) : null}
       {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
           so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
           keeps the block above Send shorter than it was. */}

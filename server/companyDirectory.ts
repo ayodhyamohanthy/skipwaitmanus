@@ -199,6 +199,16 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       const wanted = new Set(domains.map(normalize).filter(Boolean));
       const result = new Map<string, CompanyIdentityRecord>();
       if (wanted.size === 0) return result;
+      // The targeted read answers this directly when the source has it: one indexed lookup per domain, instead of
+      // reading and sorting both directory tables to name one work email. The full-read path below stays for a source
+      // that predates it, and a test holds that it still answers.
+      if (source.loadIdentities) {
+        for (const row of await source.loadIdentities(Array.from(wanted))) {
+          const key = normalize(row.domain);
+          if (key && wanted.has(key)) result.set(key, { slug: row.slug, name: row.name, initials: row.initials });
+        }
+        return result;
+      }
       const [records, rows] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
       const byId = new Map(records.map(record => [record.id, record]));
       for (const row of rows) {

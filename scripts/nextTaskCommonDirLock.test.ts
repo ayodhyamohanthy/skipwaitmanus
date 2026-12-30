@@ -44,11 +44,16 @@ describe("one clone, several working directories", () => {
 });
 
 describe("the claim itself is what prevents a duplicate", () => {
+  // Both sessions ask for the next eligible row, not for A by name. A named row that another session has already
+  // claimed answers NOT ELIGIBLE and exits 6 by design (D-353 (2)), so naming A made this test depend on the loser
+  // reading the board before the winner's claim landed - it passed while the two reads overlapped and failed on a
+  // loaded runner when one read finished after the claim. Asking for the next row exercises the property the test is
+  // named for in either order: the loser is handed B instead of an error, and only the claim can prevent a duplicate.
   it("two sessions claiming the same row at the same instant: one wins it, the other takes the next row rather than erroring", async () => {
     const f = fixture({ delayMs: 1_200, tasks: 2 });
     const [first, second] = await Promise.all([
-      running(f.pickerAsync(["--claim", "Fixture · racer-one", "--task", "A"])),
-      running(f.pickerAsync(["--claim", "Fixture · racer-two", "--task", "A"])),
+      running(f.pickerAsync(["--claim", "Fixture · racer-one"])),
+      running(f.pickerAsync(["--claim", "Fixture · racer-two"])),
     ]);
     for (const result of [first, second]) {
       expect(result.code, result.out).toBe(0);

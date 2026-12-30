@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { gitHubClient } from "../scripts/require-green-release.mjs";
+import { journeyTestedMainTarget } from "../scripts/releaseTarget.mjs";
 
 /**
  * DEPLOY-tip-only (docs/plans/DEPLOY-tip-only.md): production trailed main because every queued
@@ -20,10 +21,16 @@ describe("DEPLOY-tip-only", () => {
     // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this used to accept a dispatch as an alternative to the
     // resolve-target decision. Every automatic deploy is a dispatch, so that exemption discarded the decision and
     // five runs rebuilt the commit production already served while reporting success. A dispatch now obeys it too.
-    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true' && needs\.resolve-target\.outputs\.target != needs\.resolve-target\.outputs\.live\n/);
     expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
     // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
     expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): the gate now also stops when the resolved target is the
+    // commit production already serves, so a run that owes nothing never builds or gates. The deploy job keeps the
+    // is_tip condition alone and inherits that stop through migrate-db, so the chain has to be pinned - a gate that
+    // skipped without the jobs below it skipping would let a no-op build through, which is the shape this rule exists
+    // to end.
+    expect(workflow).toMatch(/\n  migrate-db:\n {4}needs: \[release-gate, /);
   });
 
   it("records the commit it deployed rather than assuming it got the tip", () => {
@@ -38,27 +45,46 @@ describe("DEPLOY-tip-only", () => {
 
 /**
  * DEPLOY-newest-tested-at-execution (21 Dec 2026, PR #4208): resolve-target asks CI which main commit it
- * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`) instead of
+ * last passed (`GET /actions/workflows/ci.yml/runs?branch=main&status=success&per_page=<cap>`) instead of
  * walking back a fixed 60 commits, and leaves the target empty when CI reports none so the deploy
  * decision blocks loudly instead of falling back to this run's commit (D-1241). The commit deployed is
- * still one whose own CI concluded green. This runs the real reader script out of the workflow against
- * the answers it must give.
+ * still one whose own CI concluded green. RELEASE-target-journey-tested (owner decision, 27 Dec 2026) moved
+ * the read into scripts/releaseTarget.mjs, which calls gh.greenMainRuns(); these pins run the real client
+ * against a stubbed transport and the real resolver against the answers it must give.
  */
 describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", () => {
-  const script = /status=success&per_page=1" \\\n\s+\| node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
-  const read = (body: string) =>
-    execFileSync(process.execPath, ["-e", script as string], { input: body, encoding: "utf8" }).trim();
+  const sha = "a".repeat(40);
+  const response = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+  const client = (fetchImpl: (url: string) => Promise<unknown>) =>
+    gitHubClient({ apiUrl: "https://api.github.com", repo: "owner/repo", token: "t", fetchImpl: fetchImpl as never });
 
-  it("asks CI for the newest successful main run and reads its head_sha", () => {
-    expect(script, "the workflow must keep the newest-green-run reader in a node -e").toBeTruthy();
-    expect(workflow).toContain("/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1");
-    expect(read(JSON.stringify({ workflow_runs: [{ head_sha: "a".repeat(40) }] }))).toBe("a".repeat(40));
+  it("asks CI for the newest successful main runs and reads their head_sha", async () => {
+    const urls: string[] = [];
+    const gh = client(async url => {
+      urls.push(String(url));
+      return response({ workflow_runs: [{ id: 1, head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", event: "push", status: "completed", conclusion: "success", run_attempt: 1 }] });
+    });
+    const runs = await gh.greenMainRuns(1);
+    expect(urls).toEqual(["https://api.github.com/repos/owner/repo/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1&exclude_pull_requests=true"]);
+    expect(runs.map(run => run.head_sha)).toEqual([sha]);
+    // RELEASE-walk-has-a-budget: the walk carries a deadline, so an exhausted walk reports what it did not reach
+    // instead of being killed with no output. The cap and the rule are unchanged.
+    expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
   });
 
-  it("answers empty when CI reports no successful run or an unreadable body, so no target is chosen", () => {
-    expect(read(JSON.stringify({ workflow_runs: [] }))).toBe("");
-    expect(read(JSON.stringify({}))).toBe("");
-    expect(read("not json")).toBe("");
+  it("answers nothing to deploy when CI reports no successful run or an unreadable body", async () => {
+    const none = await journeyTestedMainTarget({
+      // The GitHub double implements the whole read surface the resolver now uses (QUEUE-pr-same-tree-target):
+      // no green main runs, no main runs at all, and no tree to match means nothing to deploy.
+      gh: { greenMainRuns: async () => [], recentMainRuns: async () => [], prRuns: async () => [], commitTree: async () => null, ciRunsOf: async () => [], ciJobs: async () => [] },
+      deployed: sha,
+      isAncestor: () => true,
+      cap: 25,
+    });
+    expect(none.target).toBeNull();
+    expect(none.gap).toEqual([]);
+    const unreadable = client(async () => response({}));
+    await expect(unreadable.greenMainRuns(1)).rejects.toThrow();
   });
 
   it("leaves the target empty when CI reports no successful main run instead of falling back to this run's commit (D-1241)", () => {

@@ -139,6 +139,13 @@ export function useClaimOfferPaidPlanBlocked({
 }
 
 /**
+ * I18N-claim-offer-own-language: the words here stay English on purpose, and the element says so.
+ * The signed-in app is English, so a Spanish label would promise a Spanish experience and then hand
+ * the visitor English screens - worse than announcing English honestly. Same rule as the crawler-only
+ * site nav in scripts/prerender-public-pages.tsx: an element whose text is in a language other than
+ * its document's carries its own lang, so a screen reader reads "Claim offer" in an English voice on
+ * /es and /pt-br instead of with Spanish phonetics. Translating the signed-in shell is its own row.
+ *
  * Rounded outline "Claim offer" pill linking seekers/visitors to `/plans?offer=early-bird`.
  * Never marks `data-g-primary`, preserving each screen's single black primary commit.
  */
@@ -174,7 +181,7 @@ export function GoalClaimOfferButton({
         data-testid="goal-claim-offer-floating"
         className={cn("inline-flex items-center gap-1.5", className)}
       >
-        <a href={CLAIM_OFFER_HREF} data-testid="goal-claim-offer-button" className={VARIANT_CLASSES.floating}>
+        <a href={CLAIM_OFFER_HREF} data-testid="goal-claim-offer-button" className={VARIANT_CLASSES.floating} lang="en">
           <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
           <span>Claim offer</span>
           {badge}
@@ -182,6 +189,7 @@ export function GoalClaimOfferButton({
         <button
           type="button"
           aria-label="Dismiss early bird offer"
+          lang="en"
           onClick={() => setDismissed(true)}
           className="g-hit inline-flex size-10 items-center justify-center rounded-full border border-g-hairline bg-g-surface text-g-ink-3 shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
         >
@@ -199,6 +207,7 @@ export function GoalClaimOfferButton({
         href={CLAIM_OFFER_HREF}
         data-testid="goal-claim-offer-button"
         aria-label="Claim offer"
+        lang="en"
         className={cn(VARIANT_CLASSES.compact, "min-w-11 justify-center px-2.5", className)}
       >
         <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -211,6 +220,7 @@ export function GoalClaimOfferButton({
       <a
         href={CLAIM_OFFER_HREF}
         data-testid="goal-claim-offer-button"
+        lang="en"
         className={cn(VARIANT_CLASSES.landing, className)}
       >
         <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -224,6 +234,7 @@ export function GoalClaimOfferButton({
     <a
       href={CLAIM_OFFER_HREF}
       data-testid="goal-claim-offer-button"
+      lang="en"
       className={cn(VARIANT_CLASSES[variant], className)}
     >
       <span className="inline-flex min-w-0 items-center gap-2">

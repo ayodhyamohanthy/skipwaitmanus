@@ -236,3 +236,129 @@ Changes:
 Local production-build score with the Slow-4G mock harness after these cuts: home 2255–2297, explore
 2170–2173, requests 1936–1950, referrer-home 2276–2280, queue 1962–2020, inbox 2045–2072 ms (all under 2500 on
 the loaded host). `pnpm check`, `pnpm build`, and focused suites pass; the next CI sample is pending.
+
+## 28 Dec 2026, round 10: entry cut and fewer request waves
+
+Reproduced the remaining cold-load boundary on current main with the local production build (390×844, Slow 4G,
+4× CPU, cache disabled, 144 ms RTT measured): the entry (81.5 KB br) and `goal-common` (76.3 KB br) download
+until ~1.7–1.8 s, then parse/hydrate runs until ~2.4–2.6 s; the route shell's fonts finish ~2.0 s and gate the
+reveal. The route graphs also carried a long tail of tiny chunks (14–27 JS requests per route).
+
+Changes:
+
+- **The public route registry leaves the entry.** `client/src/lib/documentLanguage.ts` imported `publicRoute()`
+  from `shared/publicRoutes.ts` for one field (`lang`), pulling the whole ~24.7 KB route table (and its
+  `moneyCopy` import) into the entry chunk on every route. It now reads `publicRouteLang()` from the new small
+  `shared/publicRouteLang.ts`, and `shared/publicRouteLang.test.ts` pins that table to `PUBLIC_ROUTES`.
+- **Tiny shared route chunks folded into `goal-common`.** `journeyEvents`, `moneyCopy`, `GoalLanguageConsent`,
+  `GoalVerifiedMark`, `useOnlineStatus`, `goalFlags` and the goal `pageTitle` each cost a separate HTTP/1.1
+  request on the perf routes. `vite.config.ts` groups them beside the other shared goal modules (and fixes the
+  stale `useOnlineStatus.tsx` suffix in the list; the file is `.ts`).
+
+Route preload graphs from the local production build (JS files, raw / brotli bytes):
+
+| Route | Before | After | JS br change |
+|---|---:|---:|---:|
+| `/` | 23 files, 762,535 / 213,160 | 22 files, 739,418 / 206,943 | −6,217 |
+| `/explore` | 27 files, 718,529 / 199,920 | 26 files, 695,497 / 193,934 | −5,986 |
+| `/requests` | 19 files, 709,795 / 193,440 | 16 files, 686,391 / 187,148 | −6,292 |
+| `/referrer-home` | 14 files, 712,429 / 194,083 | 10 files, 686,635 / 186,774 | −7,309 |
+| `/queue` | 22 files, 716,180 / 197,781 | 20 files, 693,421 / 191,665 | −6,116 |
+| `/inbox` | 14 files, 690,737 / 188,207 | 10 files, 665,455 / 181,128 | −7,079 |
+
+The local mock Slow-4G run (instant API fixtures) on this build measured 2107–2583 ms across the six routes on
+a heavily loaded host; `pnpm check`, `pnpm build`, and focused suites (245 tests) pass.
+
+CI perf-budget sample on the merged PR head (run 52184539744, artifact `perf-budget-52184539744-1-shard1`,
+6/6 valid routes, 0 integrity failures): home 2175.4, explore 2209.6, requests 2395.6, queue 2259.9, inbox
+2207.1 ms — 5/6 within the 2500 ms budget; referrer-home 2547.9 ms, 47.9 ms over. Issue #2239 stays open; the
+next cut is the referrer-home below-fold lazy panels that mount at first commit and fetch their chunks ~200 ms
+after it (defer them past first paint).
+
+## 28 Dec 2026, round 11: defer referrer-home below-fold lazy panels
+
+The referrer-home local Slow-4G timeline showed the below-fold lazy panels mounting at the first commit and
+fetching their chunks ~200 ms after it (GoalSearchInput, GoalIconButton, companyOpportunities, GoalAppShell,
+opportunityAskRules, ColleagueInviteCard, …), holding the measured ready point near 2.47 s. They now mount through
+`DeferredMount ms={400}` in `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx`:
+`WallCareersPicksPanel`, `ColleagueInviteCard`, `GoalReferralLinkPanel`, `ReferrerDmKit`, `ReferrerBonusTracker`,
+`TrustScoreCard`, `GoalImpactCard`, `OpenCandidates`, `FindCandidatesEntry`. The top content and the readiness
+anchors (Referral requests heading and capacity progress bar) still render on the first commit; only the
+below-the-fold panels wait. Local mock Slow-4G referrer-home: 2468–2575 → 2391–2429 ms (3 runs);
+`vitest run client/src/pages/referrerHomeGoal.test.tsx client/src/pages/referrerHome.test.tsx` 77/77 and
+`pnpm build` pass. CI perf-budget sample pending; issue #2239 stays open.
+
+CI perf-budget sample on the merged PR #6299 head (run 52190252704, artifact `perf-budget-52190252704-1-shard1`,
+6/6 valid routes, 0 integrity failures) was a uniformly slower runner than run 52184539744: home 2451.7,
+explore 2575.8, requests 2513.5, referrer-home 2659.6, queue 2556.8, inbox 2443 ms — all six +112 to +370 ms
+versus the previous sample, with referrer-home showing the smallest increase (+112 ms). Issue #2239 stays open;
+next cut: defer the Cloudflare Web Analytics beacon (`beacon.min.js`, 31,853 B raw / 10,260 B compressed,
+cross-origin, in `<head>` on every page) past the load event so its connection and download do not compete with
+the route graph on a slow phone.
+
+Verification re-sync (28 Dec 2026, D-986): PR #6358 merged as `db71f9cc6` (beacon loaded after window load +
+`scheduleIdle` in `main.tsx`, removed from `index.html` head) is in main. Its CI perf-budget sample (run
+52203269743, artifact `perf-budget-52203269743-1-shard1`, 6/6 valid routes, 0 integrity failures) has 2 overruns:
+home 2303.4 within, explore 2659.5 over, requests 2399.4 within, referrer-home 2549.9 over, queue 2391.4 within,
+inbox 2343.4 within ms. Issue #2239 stays open; the row stays todo on the fresh carrier
+`agent/queue/perf-phone-budget-2500-next-20261224-20261225-20261226-20261227-20261228-20261228-20261228-20261228`;
+next cuts: explore and referrer-home.
+
+## 28 Dec 2026, round 13: route-specific shared chunks and the referrer DM-kit flag
+
+The last valid CI sample (run 52203269743) left 2 overruns: `/explore` 2659.5 ms and `/referrer-home` 2549.9 ms.
+The local production-build Slow-4G trace (390×844, 4× CPU, cache disabled, mocked instant APIs) showed two costs
+on those routes' critical path: on `/explore` 26 preloaded chunks queued on the HTTP/1.1 6-connection limit, and
+the brand fonts still downloading when React committed, so `html.sw-boot` (visibility:hidden) held the reveal until
+~2.0–2.1 s; on `/referrer-home` the route chunk statically pulled the DM-kit contracts and the QR encoder even
+though only the lazy `ReferrerDmKit` panel uses them.
+
+Changes:
+
+- **Route-specific shared chunks (`vite.config.ts` `manualChunks`).** `explore-common` gathers the modules only
+  `/explore`'s first paint needs with no other perf route (`locationSearch`, `preferredLocation`,
+  `useLocationDefault`, `locationDefault`, `explorePrefetch`, `abortSignals`, `companyDirectory`, `findModel`,
+  `useCompanySearch`, `universalSearch`, `discoveredJobs`, `discoveryHandoff`, `jobLinkHosts`, `searchRequest`,
+  `useIsDesktop`, plus `jobsResults` merged by Rollup). `search-common` gathers the hand-off modules the landing
+  already shares with `/explore` (`search`, `referralUrl`, `askPrefill`, `askPrefillTtl`, `extensionHandoff`).
+  `requests-common` holds `referralCircles`, `requestSharing`, `ownEmployer`, `askInvites`, `openAskSlots`,
+  `requestsApi`, `askView`, `threadModel` and `flags` — Rollup had merged the first three into goal-common, so every
+  route downloaded them. `referrer-common` pairs `referrerData` with `landedJourney`. `shared/alerts`,
+  `shared/clientRouteFlags` and `shared/planEntitlements` are pinned in goal-common so the entry does not pull
+  `requests-common` back into every route.
+- **Referrer DM-kit switch split.** `REFERRER_DM_KIT_ENABLED` now lives in `shared/referrerDmKitFlag.ts` (re-exported
+  unchanged from `shared/referrerDmKit.ts`); `GoalReferrerHome.tsx` imports the flag module, so the route chunk no
+  longer carries `shared/referrerDmKit.ts` and `shared/qrCode.ts` (12.4 KB source) that only the lazily loaded
+  `ReferrerDmKit` panel needs.
+
+Modulepreload graph and total JS brotli (entry + modulepreloads, built `pnpm build`):
+
+| Route | Modulepreloads before → after | JS brotli before → after |
+|---|---:|---:|
+| `/` | 22 → 18 | 208.7 → 205.7 KB |
+| `/explore` | 26 → 9 | 198.8 → 194.4 KB |
+| `/requests` | 15 → 10 | 187.7 → 186.7 KB |
+| `/referrer-home` | 9 → 8 | 187.9 → 183.4 KB |
+| `/queue` | 19 → 19 | 193.9 → 192.4 KB |
+| `/inbox` | 9 → 9 | 182.0 → 180.5 KB |
+
+Local Slow-4G mock (production build, 390×844, 4× CPU, cache disabled, mocked instant APIs; host load 34–43):
+`/referrer-home` median 2045 ms over 5 runs (2005–2100; baseline median 2250 ms, 2226–2323) and `/explore` median
+2163 ms over 5 runs (2136–2286; baseline 2052–2260 ms measured under lower host load). On both routes the reveal
+(`sw-boot` removed) now lands at the first React commit instead of waiting for the brand fonts: bootRemoved ==
+rootChild in every run (previously 100–290 ms later on `/explore`). `pnpm check`, `pnpm build`, and the focused
+suites `scripts/routePreload.test.ts`, `scripts/perfBudget.test.ts`, `scripts/prerenderOutput.test.ts`,
+`client/src/pages/explore.test.tsx`, `client/src/pages/referrerHomeGoal.test.tsx`,
+`client/src/pages/referrerHome.test.tsx`, `shared/referrerDmKit.test.ts`,
+`client/src/components/referrer-home/referrerDmKit.test.tsx`,
+`client/src/components/referrer-home/goalReferralLinkPanel.test.tsx` pass (365/365). The matching CI perf-budget
+sample on the new head and issue #2239 remain open.
+
+
+Verification re-sync (28 Dec 2026, D-986): PR #6434 merged as `53bd4be11` (in main). Its CI perf-budget sample
+(run 52237240396, artifact `perf-budget-52237240396-1-shard1`, source `0a232cddd` = merge of head `6fcc5c8ff` into
+main `9a4af6bb5`, 6/6 valid routes, 0 integrity failures, 0 overruns) meets the 2500 ms budget on all six routes:
+home 2252.6, explore 2469.1, requests 2300.0, referrer-home 2253.7, queue 2295.5, inbox 2204.2 ms. Issue #2239 is
+CLOSED (completed) with the closing evidence comment. Live site answers 200 on all six routes; live commit
+`f6ed86889` is older than the merge `53bd4be11` (live release `f6ed8688` red lights 4 holds landings, not this
+acceptance). Row marked done.

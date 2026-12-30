@@ -21,10 +21,22 @@
 //   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
-import { CI_WORKFLOW, RELEASE_BRANCH, gitHubClient, journeyProblem } from "./require-green-release.mjs";
+import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 
 /** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
 export const TARGET_CAP = 25;
+/** How many green pull-request runs the same-tree search reads before giving up (QUEUE-pr-same-tree-target). */
+export const PR_TREE_CANDIDATES = 20;
+/**
+ * RELEASE-walk-has-a-budget (28 Dec 2026): the walk costs several API reads per candidate, so a cap of 25 does not
+ * fit in the step that runs it - measured 28 Dec, cap 8 took 37 s, cap 10 took 45 s, and cap 25 never finished: the
+ * step was killed at 2m02s with a bare exit 1 and no output at all, which reads like a decision and is not one. The
+ * walk now stops itself inside its budget and says which candidates it never reached, so a slow walk is a message
+ * rather than a silence.
+ */
+export const WALK_BUDGET_MS = 90_000;
+// A cancelled or skipped run reached no verdict: it neither qualifies a commit nor refuses one.
+const NO_VERDICT = new Set(["cancelled", "skipped"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
 const runLabel = r => `CI run ${r.id} (${r.head_sha.slice(0, 9)})`;
@@ -43,6 +55,22 @@ async function skipReason({ gh, sha, first }) {
  * pull-request run of its second parent: a push to main has no journey lane at all.
  */
 export async function journeyEvidence({ gh, sha }) {
+  // MERGE-QUEUE-evidence (29 Dec 2026): with a merge queue, GitHub tests the merged tree on a gh-readonly-queue
+  // branch and then advances main to exactly that commit. The commit's own merge_group run is therefore evidence
+  // about its own bytes - strictly better than a pull request's run of a tree that differs by whatever entered the
+  // queue ahead of it. The release gate already accepts such a run (releaseEvidence: RELEASE_EVENTS plus
+  // MERGE_QUEUE_BRANCH); this is the resolver reading the same rule, so enabling the queue does not leave the
+  // resolver refusing every queue merge. A skipped journey lane is still not evidence: journeyProblem applies.
+  const own = await gh.ciRunsOf(sha);
+  const queued = own
+    .filter(r => r.path === CI_WORKFLOW && r.event === "merge_group" && /^gh-readonly-queue\//.test(r.head_branch ?? "") && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)[0];
+  if (queued) {
+    const jobs = await gh.ciJobs(queued.id);
+    if (!journeyProblem(jobs, sha, `merge-queue CI run ${queued.id}`)) {
+      return { qualified: true, run: queued, head: sha, why: `its own merge-queue CI run ${queued.id} tested this exact tree with the journeys executed` };
+    }
+  }
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
   const [first, head] = parents;
@@ -50,23 +78,149 @@ export async function journeyEvidence({ gh, sha }) {
   const tested = prRuns.filter(r => r.conclusion === "success").sort((a, b) => b.id - a.id)[0];
   if (!tested) return { qualified: false, why: "its pull request has no completed green CI run, so no journey ran on it" };
   const jobs = await gh.ciJobs(tested.id);
-  if (!journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: true, run: tested, head };
-  return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  if (journeyProblem(jobs, head, `pull-request CI run ${tested.id}`)) return { qualified: false, why: await skipReason({ gh, sha, first }) };
+  // RELEASE-target-gate-agreement (28 Dec 2026): the pull request's journeys are only half of the gate's rule. It
+  // also requires every main commit between that run's merge base and this merge's first parent to have its own
+  // green CI run, and a red one there refuses the merge. On 28 Dec this resolver selected 6c7e4dba1 on the
+  // pull-request journeys alone, the gate then refused it for e42b3b3a0's red run, and the deploy could never pass:
+  // the catch-up kept dispatching and nothing shipped. Asking the gate's own evidence here means the thing that
+  // chooses a target and the thing that judges it read one rule, and the resolver steps over what the gate would
+  // refuse rather than handing it over to be refused.
+  const evidence = await prJourneyEvidence({ gh, sha, jobsByRun: new Map() });
+  if (evidence.state === "green") return { qualified: true, run: tested, head };
+  return { qualified: false, why: evidence.detail ?? evidence.reason ?? "the gate's own journey evidence refused this merge" };
+}
+
+/**
+ * QUEUE-pr-same-tree-target (28 Dec 2026): main moves faster than a push CI run finishes, so the newest merge commit
+ * usually has no completed run of its own and the resolver shipped a target ten first-parent merges old (28 Dec:
+ * "shipped 47ba2763e (10 first-parent merges behind main tip cacfe9dda)"). The merge commit's tree IS the tree the
+ * pull request's merge ref tested, so a green pull-request run of that identical tree is evidence about the bytes
+ * that landed - but only when it actually EXECUTED the journeys. Two PRs on 28 Dec were green with the "Journeys"
+ * step skipped by the ui_relevant filter, and a green that ran nothing is not evidence that a UI change works, so
+ * journeyProblem applies here unchanged and a skipped-journey run is stepped over, never borrowed.
+ */
+export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES, expired = () => false }) {
+  const tree = await gh.commitTree(sha);
+  if (!tree) return { qualified: false, why: "its tree sha could not be read, so no identical tree could be matched" };
+  const runs = (await gh.prRuns(cap))
+    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
+    .sort((a, b) => b.id - a.id)
+    .slice(0, cap);
+  for (const r of runs) {
+    if (expired()) return { qualified: false, why: "the same-tree search stopped at the walk's time budget before it finished" };
+    if ((await gh.commitTree(r.head_sha)) !== tree) continue;
+    const jobs = await gh.ciJobs(r.id);
+    const tested = REQUIRED_JOBS.every(name => {
+      const named = jobs.filter(j => j.name === name);
+      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
+    });
+    if (!tested) continue;
+    if (journeyProblem(jobs, r.head_sha, `pull-request CI run ${r.id}`)) continue;
+    return { qualified: true, run: r, why: `its tree ${tree} is byte-identical to the pull request merge ref ${r.head_sha.slice(0, 9)}, which pull-request CI run ${r.id} tested with the journeys executed` };
+  }
+  return { qualified: false, why: "no green pull-request run of an identical tree executed the journeys, so its bytes were never tested" };
+}
+
+/**
+ * RELEASE-head-first (28 Dec 2026): main's head is the target almost every time, and reading it first costs one list
+ * read plus the head's own runs instead of building a 25-candidate list and walking it. On 28 Dec the walk hit its
+ * 90-second budget after 17 of 25 candidates because the API pool was exhausted, and production stayed pinned at
+ * 66e0c00c5 with nothing wrong with the code. This is the fast path only: when head does not qualify, the walk below
+ * runs exactly as it did, with the same cap and the same budget, because head-only would turn "the newest commit has
+ * a red check" into "nothing deploys until someone fixes it".
+ */
+async function headTarget({ gh, deployed, isAncestor }) {
+  const newest = (await gh.recentMainRuns(1)).filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)[0];
+  if (!newest) return null;
+  const sha = newest.head_sha;
+  if (sha === deployed) return { target: sha, gap: [], nothingOwed: true };
+  if (!isAncestor(deployed, sha)) return null;
+  const own = (await gh.ciRunsOf(sha)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request");
+  if (!own.some(r => r.status === "completed" && r.conclusion === "success")) return null;
+  const evidence = await journeyEvidence({ gh, sha });
+  if (!evidence.qualified) return null;
+  return { target: sha, gap: [], run: runLabel(evidence.run) };
 }
 
 /**
  * The newest commit on main whose own tree executed the journeys, or null when none qualifies inside the cap.
  * `isAncestor(a, b)` is true when a is an ancestor of b; it is injected so the selection can be tested without git.
  */
-export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP }) {
+/**
+ * RELEASE-walk-reads-once (29 Dec 2026): a walk re-reads the same objects for candidate after candidate - the first
+ * parent of one candidate is the candidate after it, a merge's first-parent chain back to its pull request's merge
+ * base overlaps the next merge's, and one pull request's jobs are read once per merge that borrows them. On 28 Dec
+ * that cost 223 reads for 11 candidates, about 20 each, and the walk spent its whole 90s budget 16 candidates short
+ * of the fix production was waiting for (deploy run 52360066219). Memoizing the read calls changes no decision: the
+ * same read answers the same question for the length of one walk, and a cached read is not counted, so the budget
+ * buys candidates instead of repeats.
+ */
+const WALK_READS = new Set(["commitParents", "ciRunsOf", "ciJobs", "commitTree", "compareFiles", "mergeBase", "prRuns", "recentMainRuns", "greenMainRuns"]);
+
+function memoizedReads(gh) {
+  const cache = new Map();
+  return new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function" || !WALK_READS.has(property)) return value;
+      return (...args) => {
+        const key = `${String(property)}:${args.map(arg => String(arg)).join(":")}`;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        const pending = Promise.resolve()
+          .then(() => value.apply(target, args))
+          .catch(error => { cache.delete(key); throw error; });
+        cache.set(key, pending);
+        return pending;
+      };
+    },
+  });
+}
+
+export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = TARGET_CAP, budgetMs = WALK_BUDGET_MS, now = Date.now }) {
   if (!FULL_SHA.test(deployed ?? "")) throw new Error("the deployed commit must be a full 40-character SHA");
+  // Count what this costs. A walk that runs out of time should say how much it spent, not only what it never reached:
+  // on 28 Dec the message named the symptom and left the cause to be inferred from a separate rate-limit measurement.
+  let reads = 0;
+  const counted = new Proxy(gh, {
+    get(target, property) {
+      const value = target[property];
+      if (typeof value !== "function") return value;
+      return (...args) => { reads += 1; return value.apply(target, args); };
+    },
+  });
+  gh = memoizedReads(counted);
+  const head = await headTarget({ gh, deployed, isAncestor });
+  if (head) return head;
   const green = (await gh.greenMainRuns(cap))
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH && r.status === "completed" && r.conclusion === "success")
     .sort((a, b) => b.id - a.id)
     .slice(0, cap);
+  const greenHeads = new Set(green.map(r => r.head_sha));
+  // QUEUE-pr-same-tree-target (28 Dec 2026): the candidates are main's newest commits, not only the ones whose push
+  // run already finished green. A commit whose own run has not concluded may still be the target when an identical
+  // tree was tested by a pull-request run that executed the journeys; a commit whose own run concluded red never is.
+  const recent = (await gh.recentMainRuns(cap))
+    .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
+    .sort((a, b) => b.id - a.id);
+  const candidates = [];
+  const seen = new Set();
+  for (const r of [...recent, ...green].sort((a, b) => b.id - a.id)) {
+    if (seen.has(r.head_sha)) continue;
+    seen.add(r.head_sha);
+    candidates.push({ sha: r.head_sha, green: greenHeads.has(r.head_sha) });
+  }
+  candidates.splice(cap);
   const gap = [];
-  for (const run of green) {
-    const sha = run.head_sha;
+  const startedAt = now();
+  const expired = () => now() - startedAt >= budgetMs;
+  let reached = 0;
+  let stoppedAt = null;
+  for (const [index, candidate] of candidates.entries()) {
+    if (expired()) { stoppedAt = index; break; }
+    reached += 1;
+    const sha = candidate.sha;
     // Production already runs this commit: nothing is owed, and the caller decides what that means.
     if (sha === deployed) return { target: sha, gap, nothingOwed: true };
     // Guard 1: never a downgrade. A commit production does not descend from is never a target.
@@ -74,12 +228,56 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
       gap.push({ sha, why: `not a descendant of the deployed ${deployed.slice(0, 9)}, so deploying it would go backwards` });
       continue;
     }
-    const evidence = await journeyEvidence({ gh, sha });
-    if (evidence.qualified) return { target: sha, gap, run: runLabel(evidence.run) };
+    if (candidate.green) {
+      const evidence = await journeyEvidence({ gh, sha });
+      // RELEASE-walk-cost-is-visible (owner, 28 Dec 2026): the truncation message already counts its reads, so a
+      // walk that stops inside its budget says nothing about how close it was - and 65 s of a 90 s budget on a
+      // quiet pool is the warning, not the truncation that comes after it. The successful walk reports the same
+      // numbers the truncation would.
+      if (evidence.qualified) {
+        return {
+          target: sha, gap, run: runLabel(evidence.run),
+          walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+        };
+      }
+      gap.push({ sha, why: evidence.why });
+      continue;
+    }
+    // Not a completed green run of its own. A run that concluded red decides against the commit, exactly as before:
+    // only a commit whose CI has not concluded may borrow an identical tree's evidence.
+    const own = (await gh.ciRunsOf(sha)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request");
+    if (own.some(r => r.status === "completed" && !NO_VERDICT.has(r.conclusion ?? ""))) {
+      gap.push({ sha, why: "its own CI concluded without success, so it is not a target" });
+      continue;
+    }
+    const evidence = await sameTreePrEvidence({ gh, sha, expired });
+    if (evidence.qualified) {
+      return {
+        target: sha, gap, run: runLabel(evidence.run), sameTree: true,
+        walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
+      };
+    }
     gap.push({ sha, why: evidence.why });
   }
+  // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
+  if (stoppedAt !== null) {
+    const unreached = candidates.slice(stoppedAt);
+    return {
+      target: null,
+      gap: [...gap, ...unreached.map(c => ({ sha: c.sha, why: `not reached: the walk stopped at its ${Math.round(budgetMs / 1000)}s budget` }))],
+      refused: `the walk stopped at its ${Math.round(budgetMs / 1000)}s budget after ${reached} of ${candidates.length} candidate${candidates.length === 1 ? "" : "s"} and ${reads} GitHub reads; not reached: ${unreached.map(c => c.sha.slice(0, 9)).join(", ")}`,
+      budgetExhausted: true,
+    };
+  }
   // Guard 2: the cap refuses rather than reaching further back.
-  return { target: null, gap, refused: green.length >= cap ? `no commit among main's newest ${cap} green runs has journey evidence` : "no commit on main has journey evidence" };
+  return { target: null, gap, refused: candidates.length >= cap ? `no commit among main's newest ${cap} has journey evidence` : "no commit on main has journey evidence" };
+}
+
+/** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */
+export function targetLines(result) {
+  const line = gapLine(result);
+  const stderr = line ? [`deploy gap: ${line}`] : [];
+  return { stdout: result.target ?? "", stderr, summary: `- deploy target: \`${result.target}\`${stderr.length ? `\n- ${stderr.join("\n- ")}` : ""}\n` };
 }
 
 /** One line per skipped commit, for the deploy output. */
@@ -93,27 +291,42 @@ async function main() {
   const arg = name => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] ?? "" : ""; };
   const deployed = arg("--deployed");
   const cap = Number(arg("--cap")) > 0 ? Number(arg("--cap")) : TARGET_CAP;
+  const budgetMs = Number(arg("--budget-ms")) > 0 ? Number(arg("--budget-ms")) : WALK_BUDGET_MS;
   const env = process.env;
   const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN });
   const { execFileSync } = await import("node:child_process");
   const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
-  const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap });
+  const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap, budgetMs });
   if (!result.target) {
-    console.log(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
+    // RESOLVE-failure-is-loud (28 Dec 2026): the caller captures this script's stdout into a shell variable, so a
+    // message on stdout is swallowed into the target string and never reaches the log - and with `set -e` the
+    // non-zero exit then killed the step before the workflow could print its own BLOCKED line. A failed resolve was
+    // therefore a bare exit 1 with no output at all (Deploy API run 52208019749). The reason goes to stderr, which
+    // the log keeps, and stdout stays the sha and nothing else.
+    console.error(`::error::deploy target: none - ${result.refused}${result.gap.length ? ` (${gapLine({ target: deployed, gap: result.gap })})` : ""}`);
     process.exit(1);
   }
-  console.log(`deploy target: ${result.target}`);
-  const line = gapLine(result);
-  if (line) console.log(`deploy gap: ${line}`);
+  // The caller captures this script's stdout into a shell variable, so stdout is the sha and nothing else. A
+  // "deploy target: " prefix or a gap line here becomes part of the target string and the deploy decision then
+  // refuses a sha it cannot parse - which is exactly what happened on the first dispatch (18:26Z, run 52152130587:
+  // "no readable green main commit" with a target of "deploy target: deploy target: 2af99eadf...\ndeploy gap: ...").
+  // The human lines go to stderr, where they still land in the run log.
+  const lines = targetLines(result);
+  console.log(lines.stdout);
+  if (result.walk) {
+    const { examined, candidates, reads, elapsedMs, budgetMs: budget } = result.walk;
+    console.error(`deploy walk: examined ${examined} of ${candidates} candidate${candidates === 1 ? "" : "s"} in ${reads} GitHub reads and ${(elapsedMs / 1000).toFixed(1)}s of its ${Math.round(budget / 1000)}s budget`);
+  }
+  for (const line of lines.stderr) console.error(line);
   if (env.GITHUB_STEP_SUMMARY) {
     const { appendFileSync } = await import("node:fs");
-    appendFileSync(env.GITHUB_STEP_SUMMARY, `- deploy target: \`${result.target}\`${line ? `\n- ${line}` : ""}\n`);
+    appendFileSync(env.GITHUB_STEP_SUMMARY, lines.summary);
   }
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   main().catch(error => {
-    console.log(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`::error::deploy target: none - ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   });
 }

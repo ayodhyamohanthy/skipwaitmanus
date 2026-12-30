@@ -1,7 +1,7 @@
 // SEARCH-full-description (D-465 (6), D-443): the public read of one catalog job's full description.
 // The path carries a catalog number and nothing else: no link, provider token or discovered-job id
 // is ever accepted. Off answers 404 before any parsing, clock, limiter, store or provider work.
-// The source switch stays off until its separate release row.
+// Reads JOB_FULL_DESCRIPTION_ENABLED (true in shared/jobDescription.ts); false is the one-line rollback.
 import type { Express } from "express";
 import { JOB_FULL_DESCRIPTION_ENABLED, jobDescriptionParamsSchema, jobDescriptionResponseSchema } from "../shared/jobDescription";
 import { createJobDescriptionServiceWithDrizzle, type DescriptionReadEvent, type JobDescriptionService } from "./descriptionRead";

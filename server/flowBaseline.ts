@@ -40,14 +40,19 @@ const toMs = (value: Date | string | number): number => (value instanceof Date ?
 
 type OutcomeCounts = { accepted: number; passed: number; expired: number; declined: number; withdrawn: number; waiting: number };
 
-function outcomeOf(request: BaselineRequestRow, wasPassed: boolean, wasHired: boolean): keyof OutcomeCounts {
+// D-180000 (D-71000): actions whose rules-request branch closes the request to terminal declined.
+const RULES_RELEASE_ACTIONS: ReadonlySet<string> = new Set(["claim_lapse", "step_back", "referred_lapse"]);
+
+function outcomeOf(request: BaselineRequestRow, wasPassed: boolean, wasHired: boolean, releasedClosed: boolean = false): keyof OutcomeCounts {
   if (request.status === "approved" || request.status === "intro_made" || request.status === "interview" || request.status === "offer") return "accepted";
   if (request.status === "withdrawn") return "withdrawn";
   // D-736: "closed" is also how a Hired referral ends. Only a closing progress
   // transition (the Hired milestone) makes it accepted; expire and legacy
   // closed rows with no transition stay expired.
   if (request.status === "closed") return wasHired ? "accepted" : "expired";
-  if (request.status === "declined") return "declined";
+  // D-180000 (D-71000): a rules request closed by its release path (step back, claim lapse,
+  // referred lapse) ends terminal declined with no referrer decline; it counts as expired.
+  if (request.status === "declined") return releasedClosed ? "expired" : "declined";
   return wasPassed ? "passed" : "waiting";
 }
 
@@ -73,6 +78,12 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const hiredClosedIds = new Set<number>();
   for (const transition of transitions) {
     if (transition.action === "progress" && transition.resultingStatus === "closed") hiredClosedIds.add(transition.requestId);
+  }
+  // D-180000 (D-71000): a rules request closed by a release action (claim_lapse, step_back,
+  // referred_lapse) ends status declined with no referrer decline; it counts as expired.
+  const releasedClosedIds = new Set<number>();
+  for (const transition of transitions) {
+    if (RULES_RELEASE_ACTIONS.has(transition.action) && transition.resultingStatus === "declined") releasedClosedIds.add(transition.requestId);
   }
   const companyByDomain = new Map(domainRows.map(row => [row.domain.trim().toLowerCase(), row.companyId]));
   // D-828: a listed company's exact registered domains count as one company keyed by its
@@ -104,7 +115,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Waiting demand and weekly outcomes come from the request rows themselves.
   const waitingByDomain = new Map<string, { waiting: number; oldestMs: number }>();
-  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
+  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
   const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
@@ -127,7 +138,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
     if (!bucket) continue;
     bucket.asks += 1;
-    const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id));
+    const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id), releasedClosedIds.has(request.id));
     bucket[outcome] += 1;
     if ((coverageByDomain.get(company)?.verified ?? 0) === 0) bucket.uncovered += 1;
   }
@@ -258,15 +269,18 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
     })
     .map(request => request.companyDomain.trim().toLowerCase()));
-  // ADMIN-baseline-no-transition-scope: the row counts the same in-window real-ask cohort as the weekly table
-  // beside it (isRealAsk), not a second raw SQL predicate: operator domains (and their listed aliases), admin
-  // accounts, suspended users and suspended people are excluded. Every transition for an in-window ask happens
-  // after its creation, so loadTransitionsSince(windowStartMs) covers it.
+  // ADMIN-baseline-no-transition-scope, ADMIN-baseline-no-transition-buckets (D-9000): the row counts the
+  // same in-window real-ask cohort as the weekly table beside it (isRealAsk and the table's UTC-week bucket
+  // rule weekKeyFor(createdAt, weeks) !== null), not a second raw SQL predicate: operator domains (and their
+  // listed aliases), admin accounts, suspended users and suspended people are excluded, and an ask before the
+  // earliest UTC week bucket is never counted even when it falls inside the rolling 28 days. Every transition
+  // for an in-bucket ask happens after its creation, so loadTransitionsSince(windowStartMs) covers it because
+  // every bucket start is on or after windowStartMs.
   const transitionedIds = new Set(transitions.map(transition => transition.requestId));
   const asksWithoutTransition = requests
     .filter(request => {
       const domain = request.companyDomain.trim().toLowerCase();
-      return toMs(request.createdAt) >= windowStartMs && isRealAsk(request, domain) && !transitionedIds.has(request.id);
+      return weekKeyFor(toMs(request.createdAt), weeks) !== null && isRealAsk(request, domain) && !transitionedIds.has(request.id);
     })
     .length;
   const dataQuality = [
@@ -282,6 +296,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageAll: coverageRows,
     coverageSummary,
     demandSummary,
     demand,

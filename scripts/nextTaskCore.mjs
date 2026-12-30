@@ -340,6 +340,23 @@ export function bugIssueOwnBranchPull({ branch, loaded = [], lookup } = {}) {
   return { pull: lookup.find(p => p && p.head?.ref === branch) ?? null, unreadable: false };
 }
 
+/**
+ * D-1348 (PICKER-verify-merged-done): the own-branch pull fact for a todo row whose branch is already known
+ * merged. The merged pull request from the branch (the loaded closed page, else the exact by-head lookup) is
+ * recorded as `{ state: "merged", number, mergeSha }` so D-986 can hand a verification re-sync; a readable
+ * lookup with no pull request at all (batch-merged into main) is `{ state: "landed-branch" }`; a failed
+ * lookup is `{ unreadable: true }`. Never invents a merged pull request.
+ */
+export function mergedBranchPullFact({ branch, pagePull = null, lookup } = {}) {
+  const mergedPullOf = pull => pull?.merged_at && typeof pull?.head?.ref === "string" && /^[0-9a-f]{40}$/.test(String(pull.merge_commit_sha ?? "")) && Number.isSafeInteger(pull.number)
+    ? { state: "merged", number: pull.number, mergeSha: pull.merge_commit_sha }
+    : null;
+  const merged = mergedPullOf(pagePull)
+    ?? (Array.isArray(lookup) ? lookup.filter(p => p && p.head?.ref === branch).map(mergedPullOf).find(Boolean) ?? null : null);
+  if (merged) return merged;
+  return lookup === null ? { unreadable: true } : { state: "landed-branch" };
+}
+
 /** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
 export function qaStillFailingRelease(comments = []) {
   if (!Array.isArray(comments)) return null;
@@ -1505,6 +1522,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       ? { number: ownBranchPull.number, mergeSha: ownBranchPull.mergeSha }
       : null;
     const mergedPrGap = mergedBranchPr && task.status !== "done" && !reportedLanded ? "merged-pr-not-done" : null;
+    // D-1348 (PICKER-verify-merged-done): a branch known merged with no own-branch pull request at all
+    // (batch-merged into main) is carried as a landed branch awaiting verification, never silently done.
+    const landedBranchGap = ownBranchPull?.state === "landed-branch" && task.status !== "done" && !reportedLanded ? "landed-branch-not-done" : null;
     const owner = holderOf(info, id);
     const unblockers = unblockersOf(arch, id, landedUnblocks);
     let said = standingReport(byTask.get(id) ?? [], owner, unblockers);
@@ -1532,7 +1552,7 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       // D-314: red only at the pre-D-292 scope-check step on this exact head: a run from before the workflow change.
       legacyScopeRed: ci.state === "red" && ci.legacyScope === true && typeof ci.sha === "string" && Boolean(info?.tipSha) && ci.sha === info.tipSha,
       done: task.status === "done" || reportedLanded || ((task.status === "todo" || packet) && landed),
-      reportGap, mergedBranchPr, mergedPrGap,
+      reportGap, mergedBranchPr, mergedPrGap, landedBranchGap,
       open: task.status === "todo" && Boolean(info) && !landed && !reportedLanded,
       // D-412 (3): the open pull request's tip changes only documentation while the row owns code: it is unbuilt.
       statusOnly: task.status === "todo" && Boolean(info) && !landed && !reportedLanded && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
@@ -1676,6 +1696,10 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // marks it done.
   const mergedPrPending = v => v.mergedPrGap === "merged-pr-not-done";
   const mergedPrResync = v => ({ kind: "resync", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: v.arch ? holderOf(v.arch, v.task.id) : null, mergedBranchPr: v.mergedBranchPr });
+  // D-1348 (PICKER-verify-merged-done): a branch that landed with no own-branch pull request (batch-merged into
+  // main) is verified by the same docs-only re-sync, pointing at the row's packet acceptance line, never rebuilt.
+  const landedBranchPending = v => v.landedBranchGap === "landed-branch-not-done";
+  const landedBranchResync = v => ({ kind: "resync", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: v.arch ? holderOf(v.arch, v.task.id) : null, landedBranch: true });
   // D-942: a landed report whose assignment row is not done is handed a status re-sync instead of sitting
   // stale with no holder: a docs edit that marks the row done, never a build, takeover, review, fix or landing.
   const landedReportStale = v => v.reportGap === "landed-report-not-done";
@@ -1762,7 +1786,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   };
 
   const actionFor = v => {
-    if (v.done && !mergedPrPending(v) && !landedReportStale(v)) return skip(v, "done");
+    if (v.done && !mergedPrPending(v) && !landedBranchPending(v) && !landedReportStale(v)) return skip(v, "done");
     // D-134: while a dependency is not done, nobody is handed any work on the task: no build, takeover, make-green,
     // review, fix, packet or landing. It is reworked or continued once the dependency is live.
     if (unmetOf(v).length) return skip(v, `waits for ${unmetOf(v).join(", ")}`);
@@ -1773,6 +1797,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     if (v.blockWaitingForEvidence) return gate(`${v.task.id} was reported blocked; waiting for new evidence or 24h`, { blocked: true });
     // D-986: a merged own-branch pull request with the row not done is verified by a re-sync, never handed as a build.
     if (mergedPrPending(v)) return leasedResync(v, mergedPrResync);
+    // D-1348: a batch-landed branch with the row still todo is verified by the same docs-only re-sync.
+    if (landedBranchPending(v)) return leasedResync(v, landedBranchResync);
     // D-942: a latest landed report with the assignment row still not done is re-synced (docs only, D-202's lane).
     if (landedReportStale(v)) return leasedResync(v, landedResync);
     if (v.open) {
@@ -1920,13 +1946,14 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     const parkedDep = v => unmetOf(v).some(d => byId.get(d)?.task.status === "owner");
     // D-986: a merged own-branch pull request with the row not done is verified by a re-sync, never built ahead.
     // D-1028: a row whose closure needs access no agent holds is owner-held, never built ahead either.
-    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || mergedPrPending(v) || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
+    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || mergedPrPending(v) || landedBranchPending(v) || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
     for (const v of [...held.filter(v => !parkedDep(v)), ...held.filter(parkedDep)]) {
       const ahead = unmetOf(v);
       const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
       const writing = Boolean(writer) && !quiet(archAt(v));
       if (staleOf(v)) { if (!writing) return { ...resync(v), ahead }; continue; }
       if (mergedPrPending(v)) { if (!writing) return { ...mergedPrResync(v), ahead }; continue; }
+      if (landedBranchPending(v)) { if (!writing) return { ...landedBranchResync(v), ahead }; continue; }
       if (landedReportStale(v)) { if (!writing) return { ...landedResync(v), ahead }; continue; }
       if (v.task.status === "architect") { if (!writing) return { kind: "architect", task: v.task, lock: v.archName, lockExists: Boolean(v.arch), from: writer, ahead }; continue; }
       if (v.pr) continue;
@@ -2102,6 +2129,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
  */
 function resyncNeedOf(v, register) {
   if (v.mergedPrGap === "merged-pr-not-done") return { mergedBranchPr: v.mergedBranchPr };
+  if (v.landedBranchGap === "landed-branch-not-done") return { landedBranch: true };
   if (v.reportGap === "landed-report-not-done") return { landedReport: true };
   if (!v.done && v.task.status !== "owner" && register?.length && outOfSyncOf(v, register)) return { decisions: decisionsSince(register, v.task.syncedTo) };
   return null;
@@ -2389,11 +2417,16 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     // D-202: an out-of-sync task shows the decision that holds it, not its old state.
     const stale = outOfSyncOf(v, register);
     let state;
+    // D-1348 (PICKER-verify-merged-done): a merged branch's verification gap is judged before v.done, because
+    // the branch's merged state makes v.done true and would otherwise hide the D-986 verify state and its
+    // standing report. A row whose row status is done or whose latest report is landed has no gap and keeps
+    // today's state.
+    if (v.mergedPrGap === "merged-pr-not-done") state = "verify (merged PR)";
+    else if (v.landedBranchGap === "landed-branch-not-done") state = "verify (landed branch)";
     // D-942: landed evidence is kept, but a row whose status is behind its latest landed report is handed no
     // work and stays visibly stale until its row is re-synced. A done row whose latest report is not landed
     // keeps its done state and carries reportGap for the audit board.
-    if (v.done) state = v.reportGap === "landed-report-not-done" ? "stale (landed report)" : "done";
-    else if (v.mergedPrGap === "merged-pr-not-done") state = "verify (merged PR)";
+    else if (v.done) state = v.reportGap === "landed-report-not-done" ? "stale (landed report)" : "done";
     else if (stale) state = `re-sync (${stale})`;
     // D-1028: a row whose closure needs access no agent holds is owner-held: still open, still counted, and its
     // state names what it waits for rather than leaving it in the claimable count.
@@ -2422,7 +2455,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
     const behind = prBehind.get(v.work);
     const holder = archHeld || resyncHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
-    const level = state === "done" || v.done ? null : levels.get(task.id) ?? null;
+    const verifyPending = v.mergedPrGap === "merged-pr-not-done" || v.landedBranchGap === "landed-branch-not-done";
+    const level = state === "done" || (v.done && !verifyPending) ? null : levels.get(task.id) ?? null;
     return {
       id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health, reportGap: v.reportGap,
       ...(level ? { priority: level.level, priorityRule: level.rule } : {}),
@@ -2595,7 +2629,8 @@ function levelsOf(view, { register = null, later = null, now = null }) {
   // D-986: a row awaiting its verification re-sync keeps its row's place in the queue (the D-202 resync lane).
   // D-942: a landed report whose assignment row is not done yet still takes its row's place in the queue for
   // its re-sync pick (the same ordering lane as a D-202 out-of-sync row), so it is not counted as done here.
-  const doneIds = new Set(view.filter(v => v.done && v.mergedPrGap !== "merged-pr-not-done" && v.reportGap !== "landed-report-not-done").map(v => v.task.id));
+  // D-1348: a batch-landed branch awaiting its verification re-sync keeps its row's place in the queue too.
+  const doneIds = new Set(view.filter(v => v.done && v.mergedPrGap !== "merged-pr-not-done" && v.landedBranchGap !== "landed-branch-not-done" && v.reportGap !== "landed-report-not-done").map(v => v.task.id));
   return priorityRules.computePriorities({
     tasks: view.map(v => v.task), doneIds, register, later, now,
   });

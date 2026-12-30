@@ -207,6 +207,12 @@ describe("login rule: referrer", () => {
       }
     }
     const memory = (): DevicePromptStorageLike => { const entries = new Map<string, string>(); return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } }; };
+    // ONE-TAP-cookie-first (30 Dec 2026): the visitor's cookie answer is stored first. Without it the coordinator
+    // now answers "skipped" for the cookie layer alone, which would make this test pass for the wrong reason - it
+    // would no longer be measuring the referrer surface at all. With the answer stored, the expectation stays
+    // exactly what it was: the coordinator attempts and the provider refuses, so nothing renders on a referrer
+    // surface. The assertion did not move; only the precondition it needs did.
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
     for (const input of [
       { pathname: "/refer", search: "", activeIntent: undefined },
       { pathname: "/referrer-home", search: "", activeIntent: undefined },
@@ -222,6 +228,7 @@ describe("login rule: referrer", () => {
       expect(result).toBe("attempted");
       expect(runGoogle).not.toHaveBeenCalled();
     }
+    window.localStorage.removeItem("skipwait:cookie-consent");
   });
 
   // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer

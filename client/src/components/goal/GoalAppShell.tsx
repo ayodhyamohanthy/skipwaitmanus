@@ -47,7 +47,9 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
   // D-467: a two-role person still needs their allowance while acting as a seeker.
   // Conversation callers mark the referrer side explicitly, including inbox entry.
-  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // D-222 over D-467: the balance is read on every signed-in surface, so the seeker and referrer headers cannot
+  // disagree about the same number. The pill decides how it renders, not whether it has a number to render.
+  const credits = useCreditBalance(Boolean(isSignedIn));
   // EXT-flow-returnTo (23 Dec 2026): the signed-out control carries the page the person is on, so the
   // extension's "Sign in" on /ask comes back to /ask with the job link intact instead of dropping to /explore.
   const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
@@ -79,6 +81,10 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      // REFER-goalappshell-give-referral-return (D-1378): on a referrer surface the shell's Refer / Give a
+      // referral control opens the same door with the same safe return target as the header Sign in,
+      // the same pass AppShell makes (D-1340); non-referrer surfaces keep GoalShell's /refer default (D-948).
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
       // SHELL-one-list (owner, 21 Dec 2026): the sidebar is one component with one list. This adapter used
       // to pass fewer slots than AppShell, so /ask and /explore were missing "My radar" while /inbox had it.
       // Both wrappers now pass the same slots; which item a person sees stays a role or permission decision

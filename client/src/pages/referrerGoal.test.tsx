@@ -417,6 +417,86 @@ describe("Goal /referrer workspace", () => {
   });
 });
 
+describe("REFER-coverage-invite-signed-out: a valid coverage invite shows the invitation on the signed-out page", () => {
+  const INVITE = "company=acme.com&invite=abc123";
+  const DOOR = `/refer?returnTo=${encodeURIComponent(`/referrer?${INVITE}`)}`;
+
+  it("renders the invitation banner and a verify-work-email next step naming the company, keeping the door href", async () => {
+    search.value = INVITE;
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /Preview incoming referral requests/ })).toBeNull();
+    expect(screen.getByText("Help at acme.com, on your terms.")).toBeTruthy();
+    expect(screen.getByText(/Verify your work email at acme.com to choose whether to help with referral requests there/)).toBeTruthy();
+    const next = screen.getByRole("link", { name: /Verify your work email at acme.com/ });
+    expect(next.getAttribute("href")).toBe(DOOR);
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(DOOR);
+    expect(screen.queryByText("Help when the fit feels right.")).toBeNull();
+  });
+
+  it("renders the invitation banner and a company next step for the company-only colleague invite link (D-2901)", async () => {
+    search.value = "company=acme.com";
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /Preview incoming referral requests/ })).toBeNull();
+    expect(screen.getByText("Help at acme.com, on your terms.")).toBeTruthy();
+    expect(screen.getByText(/Verify your work email at acme.com to choose whether to help with referral requests there/)).toBeTruthy();
+    const next = screen.getByRole("link", { name: /Verify your work email at acme.com/ });
+    expect(next.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com");
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com");
+    expect(screen.queryByText("Help when the fit feels right.")).toBeNull();
+  });
+
+  it.each([
+    ["bare /referrer", ""],
+    ["a company with no dot", "company=acme&invite=abc123"],
+    ["an unsafe company value", "company=javascript:alert(1)&invite=abc123"],
+    ["an invite code with a slash", "company=acme.com&invite=bad%2Fcode"],
+  ])("keeps the generic signed-out page for %s", async (_label, query) => {
+    search.value = query;
+    authState.isSignedIn = false;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /Strengthen private coverage/ })).toBeNull();
+    expect(screen.queryByText(/Verify your work email at/)).toBeNull();
+    const expected = referDoorHref(`/referrer${query ? `?${query}` : ""}`);
+    expect(screen.getByRole("link", { name: /Preview incoming referral requests/ }).getAttribute("href")).toBe(expected);
+    expect(screen.getByRole("link", { name: /Set up as a referrer/ }).getAttribute("href")).toBe(expected);
+  });
+
+  it("keeps the banner once on the signed-in unverified gate and never duplicates it", async () => {
+    search.value = INVITE;
+    authState.isSignedIn = true;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).endsWith("/access") ? ok(UNVERIFIED) : ok({}))));
+    renderWithQuery(<Referrer />);
+    const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help.");
+    expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Verify your work email/ }).getAttribute("href")).toBe("/verify?company=acme.com");
+  });
+
+  it("leaves the signed-in verified overview generic even when the URL carries an invite", async () => {
+    search.value = INVITE;
+    authState.isSignedIn = true;
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /Strengthen private coverage/ })).toBeNull();
+    expect(screen.queryByText("Help at acme.com, on your terms.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Preview incoming referral requests/ }));
+    expect(go).toHaveBeenCalledWith("/queue");
+  });
+});
+
 describe("Goal /referrer/impact", () => {
   it("keeps impact behind the work-email door when signed out", async () => {
     authState.isSignedIn = false;
@@ -433,7 +513,7 @@ describe("Goal /referrer/impact", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerImpact />);
     const link = await screen.findByRole("link", { name: /Add work email/ });
-    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Fimpact");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/api/referrer/impact-summary"))).toBe(false);
   });

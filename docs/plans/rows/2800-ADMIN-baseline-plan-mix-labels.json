@@ -1,0 +1,21 @@
+{
+  "id": "ADMIN-baseline-plan-mix-labels",
+  "title": "On /admin/flow-health the D-018 baseline Paying subscribers plan mix list renders raw storage plan ids with underscores replaced by spaces (GoalFlowBaselinePanel.tsx:91 row.plan.replace(/_/g, \" \")), so a banded subscriber shows as \"early to mid\"/\"mid to senior\"/\"senior to executive\" and a catalog subscriber as \"keep warm\"/\"momentum\"/\"land focus\" — lowercase raw ids — while the same page's banded revenue table uses bandedPlanLabel and /plans and /billing use the plan names (billingPlanLabel) — render the plan names with billingPlanLabel and add a red-first pin (D-2301, D-1315, D-1511, D-1595, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-plan-mix-labels.md",
+  "tier": 2,
+  "lane": "admin-baseline-plan-mix-labels",
+  "branch": "agent/queue/admin-baseline-plan-mix-labels",
+  "status": "done",
+  "syncedTo": "D-2301",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/adminFlowHealth.test.tsx",
+    "docs/plans/ADMIN-baseline-plan-mix-labels.md",
+    "docs/plans/rows/2800-ADMIN-baseline-plan-mix-labels.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-1315, D-1511, D-1595, D-153, D-437, D-434, D-200), 28 Dec 2026, origin/main 06d365647; code read. client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:89-93 renders baseline.subscribers.byPlan as <li> chips with {row.plan.replace(/_/g, \" \")} and the count. baseline.subscribers.byPlan carries the stored tokenBalances.plan ids of wallets in force (server/flowBaseline.ts:233-242): banded ids early_to_mid, mid_to_senior, senior_to_executive (shared/planFamily.ts:76-78) and catalog ids keep_warm, start, momentum, land_focus, land_sprint, land_concierge (shared/planCatalog.ts:147-152), so the panel prints \"early to mid 1\", \"keep warm 1\", \"momentum 1\" — lowercase storage ids, not plan names. billingPlanLabel(plan) (shared/billingCatalog.ts:167-169, via planEntitlementsFor -> planDisplayName / fromBanded) returns \"Early to Mid\", \"Mid to Senior\", \"Senior to Executive\" for the banded ids and \"Keep warm\", \"Start\", \"Momentum\", \"Land Focus\", \"Land Sprint\", \"Land Concierge\" for the catalog ids; /billing uses it for the plan label (GoalBilling.tsx:146). The same admin page's banded revenue table already maps plan ids through bandedPlanLabel (GoalAdminFlowHealth.tsx:30,235 -> PLAN_FAMILY.find(...).label). The baseline panel's plan mix is the one place that shows raw ids. Existing tests do not pin the label: flowHealth.goal.test.tsx:81 carries subscribers.byPlan: [{ plan: \"momentum\", count: 2 }] as fixture data and no assertion names the rendered chip text. Not covered (28 Dec 2026, origin/main 06d365647, docs/plans/rows and open PR files checked): ADMIN-baseline-paid-subscribers (D-1315, row 1604, done) fixed which wallets count as paid; ADMIN-baseline-paid-plans-copy (D-1511/D-1595, row 1621, done) fixed the Paid plans definition sentence; no row, packet, decision or open PR names the plan mix chip labels or GoalFlowBaselinePanel.tsx:91. Fix per packet docs/plans/ADMIN-baseline-plan-mix-labels.md: in GoalFlowBaselinePanel.tsx:91 render the plan name with billingPlanLabel(row.plan) from @shared/billingCatalog instead of row.plan.replace(/_/g, \" \"), keeping the count, chip order, key and every other panel figure and sentence unchanged; red-first test in client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx with byPlan: [{ plan: \"momentum\", count: 2 }, { plan: \"early_to_mid\", count: 1 }] asserting the plan mix list shows Momentum and Early to Mid and not momentum or early to mid, keeping every existing flow-health case green; no change to the API, server, flowBaseline.ts, copy elsewhere, routes, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/ADMIN-baseline-plan-mix-labels.md."
+}

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { PLAN_FAMILY } from "@shared/planFamily";
 import { GoalClaimOfferButton, LandingClaimOfferPill, useClaimOfferPaidPlanBlocked } from "./GoalClaimOfferButton";
+import { saveCookieConsent } from "@/lib/cookieConsent";
 import { GoalShell } from "./GoalShell";
 
 vi.mock("wouter", () => ({
@@ -214,5 +215,25 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     await act(async () => { render(<OfferProbe />); });
     expect(fetchSpy).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("link", { name: /Claim offer/ }) !== null).toBe(visible);
+  });
+});
+
+// I18N-claim-offer-own-language: the words stay English (the signed-in app is English, so a Spanish
+// label would promise a Spanish experience), so the element declares the language of its own text.
+describe("Claim offer declares its own language", () => {
+  it("marks the compact pill, whose only text is its accessible name", () => {
+    render(<GoalClaimOfferButton enabled variant="compact" />);
+    expect(screen.getByTestId("goal-claim-offer-button").getAttribute("lang")).toBe("en");
+  });
+
+  it("marks the landing pill", () => {
+    // The pill stays hidden while the cookie banner is undecided, so two fixed overlays never collide
+    // (LandingClaimOfferPill). Without a recorded choice it renders nothing and this assertion would
+    // never execute - which is what it did first time round.
+    saveCookieConsent("essential");
+    render(<LandingClaimOfferPill enabled />);
+    const pill = screen.getByTestId("goal-claim-offer-button");
+    expect(pill.getAttribute("lang")).toBe("en");
+    expect(pill.textContent).toContain("Claim offer");
   });
 });

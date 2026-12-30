@@ -1,0 +1,20 @@
+{
+  "id": "SETTINGS-region-plans-target",
+  "title": "The /settings Region footnote's Plans link is 33.1x44 at 390x844 and 320x568 even after D-1540 gave it the 44 px height: settingsParts.tsx:35 InlineLink carries max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center with no minimum width (RegionSection.tsx:109), while its other caller Privacy's Manage assistants is wider than 44 — give InlineLink max-gdesk:min-w-11 max-gdesk:justify-center with a red-first pin (D-9980, D-1350, D-1368, D-1540, D-9700, D-1193, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SETTINGS-region-plans-target.md",
+  "tier": 2,
+  "lane": "settings-region-plans-target",
+  "branch": "agent/queue/settings-region-plans-target",
+  "status": "done",
+  "syncedTo": "D-9980",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/settings/settingsParts.tsx",
+    "client/src/pages/settings.region.test.tsx",
+    "docs/plans/SETTINGS-region-plans-target.md",
+    "docs/plans/rows/9981-SETTINGS-region-plans-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay — /settings), 29 Dec 2026, origin/main e87d23250. Evidence: rule docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33): every interactive target at least 44x44 CSS px, including chips, icon buttons, the currency toggle and anything inside a list row; the check measures each target's box on the route. Local Vite probe of origin/main e87d23250 at 390x844, 320x568 and 1280x900 (signed out and with mocked signed-in auth): client/src/pages/goal/settings/settingsParts.tsx:34-35 InlineLink renders <Link href={href} className='underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center'>{children}</Link>; D-1540 (SEEKER-onboarding-settings-targets, row 1720) added the height classes only. RegionSection.tsx:109 renders 'Billing from another country? Switch it on <InlineLink href='/plans'>Plans</InlineLink>.' Measured: 33.1x44 at 390x844 (x 146, y 930), 33.1x44 at 320x568 (x 89, y 970), 32.8x16 at 1280x900; computed ::after content none; no g-hit, no minimum width. PrivacySection.tsx:61 renders <InlineLink href='/assistants'>Manage assistants</InlineLink> (longer label, already wider than 44) so adding the minimum width leaves it unchanged. Not covered (29 Dec 2026, rows, decisions and open PR changed files checked): SETTINGS-inline-controls-targets (D-9700, row 9700, todo) covers the Privacy Company-to-hide input, its load-error Try again and Account's How account deletion works, not the Region Plans link; SEEKER-onboarding-settings-targets (D-1540, done) added the InlineLink height classes only and its acceptance asked for every target >= 44x44; SEEKER-touch-targets (D-1193) is /explore demand links, /jobs Roles, cookie Privacy, /pricing and /sign-in links; no row, packet, decision or open PR names a width on settingsParts.tsx:35 or the Region Plans link. Fix per packet docs/plans/SETTINGS-region-plans-target.md: at settingsParts.tsx:35 add max-gdesk:min-w-11 max-gdesk:justify-center to InlineLink keeping the existing height classes, so the Region Plans link is 44x44 on a phone while a longer InlineLink keeps its text width and the desktop 32.8x16 box is unchanged; red-first pin in client/src/pages/settings.region.test.tsx (the rendered Plans link carries max-gdesk:min-w-11); pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest on settings.region.test.tsx, pnpm build and required CI on the exact head; readback at 390x844, 320x568 and 1280x900 on /settings; no copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SETTINGS-region-plans-target.md."
+}

@@ -1,11 +1,14 @@
-// Goal /settings > Account panels: device sessions and the account-deletion
-// review request. The confirm step sits in front of every erasure request,
-// exactly as the kit AlertDialog did.
+// Goal /settings > Account panels: device sessions and the self-serve account
+// deletion (D-2023). The typed confirmation sits in front of the destructive
+// request, which runs the existing audited erasure workflow.
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GoalButton, GoalErrorState } from "@/components/goal";
-import { ERASURE_ERROR, PRIVACY_REQUESTS_ERROR, SESSIONS_ERROR, fetchPrivacyRequests, fetchSessions, requestErasure, revokeOtherSessions, revokeSessionById, settingsKeys, type TokenSource } from "@/components/settings/settingsApi";
-import { DoneNote, InlineError } from "./settingsParts";
+import { Link } from "wouter";
+import { SELF_SERVE_DELETE_CONFIRMATION } from "@shared/privacyErasure";
+import { GoalButton, GoalErrorState, GoalTextInput } from "@/components/goal";
+import { PRIVACY_REQUESTS_ERROR, SELF_SERVE_DELETION_ERROR, SESSIONS_ERROR, deleteOwnAccount, fetchPrivacyRequests, fetchSessions, revokeOtherSessions, revokeSessionById, settingsKeys, type TokenSource } from "@/components/settings/settingsApi";
+import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
+import { DoneNote, InlineError, InlineLink } from "./settingsParts";
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
 
@@ -43,38 +46,58 @@ export function SessionsPanel({ getToken, online }: { getToken: TokenSource; onl
 
 export function DeleteAccountPanel({ getToken, online }: { getToken: TokenSource; online: boolean }) {
   const queryClient = useQueryClient();
-  const requests = useQuery({ queryKey: settingsKeys.privacyRequests, retry: false, queryFn: () => fetchPrivacyRequests(getToken) });
-  const [notice, setNotice] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const [deleted, setDeleted] = useState(false);
+  const requests = useQuery({ queryKey: settingsKeys.privacyRequests, retry: false, enabled: !deleted, queryFn: () => fetchPrivacyRequests(getToken) });
   const titleId = useId();
   const descriptionId = useId();
-  const erasure = useMutation({
-    mutationFn: () => requestErasure(getToken),
-    onMutate: () => setNotice(""),
-    onSuccess: async reply => {
+  const confirmationId = useId();
+  const canDelete = confirmation === SELF_SERVE_DELETE_CONFIRMATION;
+  const deletion = useMutation({
+    mutationFn: () => deleteOwnAccount(getToken),
+    onSuccess: async () => {
       setConfirming(false);
-      setNotice(reply.alreadyRequested ? "Your deletion request is already awaiting review." : "Your account deletion request is now awaiting review.");
-      await queryClient.invalidateQueries({ queryKey: settingsKeys.privacyRequests });
+      setDeleted(true);
+      await clearPrivateReferralBrowserData().catch(() => undefined);
+      queryClient.clear();
     },
   });
+
+  if (deleted) {
+    return (
+      <section className="mt-8 border-t border-g-hairline pt-6">
+        <h3 className="text-g-heading text-g-ink">Delete account</h3>
+        <DoneNote>Your account and its data have been deleted. You are signed out on this device.</DoneNote>
+        <GoalButton className="mt-4" variant="outline" asChild><Link href="/">Go to home</Link></GoalButton>
+      </section>
+    );
+  }
 
   return (
     <section className="mt-8 border-t border-g-hairline pt-6">
       <h3 className="text-g-heading text-g-ink">Delete account</h3>
-      <p className="mt-2 text-g-meta text-g-ink-2">Ask for your account to be deleted. We review deletion requests rather than silently removing records that may need payment reconciliation or security handling.</p>
-      {erasure.isError ? <InlineError>{messageOf(erasure.error, ERASURE_ERROR)}</InlineError> : null}
-      {notice ? <DoneNote>{notice}</DoneNote> : null}
+      <p className="mt-2 text-g-meta text-g-ink-2">Delete your account and the data attached to it. This happens right away and cannot be undone.</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-g-meta text-g-ink-2">
+        <li>Deleted: your account and sign-ins, profile, resumes and documents, alerts, saved roles, connected assistants, and your messages (messages you wrote show as “Deleted message”).</li>
+        <li>Open referral requests are withdrawn through the usual rules. If a verified employee is reviewing one of your requests, or you accepted a referral and have not marked it Referred, finish or step back from that first.</li>
+        <li>Kept: payment, refund and credit records, without your name or email address, for financial records and fraud prevention, as our Privacy page says.</li>
+      </ul>
+      <p className="mt-2 text-g-label text-g-ink"><InlineLink href="/account-deletion">How account deletion works</InlineLink></p>
+      {deletion.isError ? <InlineError>{messageOf(deletion.error, SELF_SERVE_DELETION_ERROR)}</InlineError> : null}
       {confirming ? (
         <div role="alertdialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={descriptionId} className="mt-4 border border-g-control-edge p-4">
-          <h4 id={titleId} className="text-g-label text-g-ink">Request account deletion review?</h4>
-          <p id={descriptionId} className="mt-1 text-g-meta text-g-ink-2">This creates a review request. It does not immediately delete your account, resume, payments, or security records.</p>
+          <h4 id={titleId} className="text-g-label text-g-ink">Delete your account?</h4>
+          <p id={descriptionId} className="mt-1 text-g-meta text-g-ink-2">This deletes your account and its data right away and cannot be undone.</p>
+          <label htmlFor={confirmationId} className="mt-4 block text-g-label text-g-ink">Type {SELF_SERVE_DELETE_CONFIRMATION} to confirm</label>
+          <GoalTextInput id={confirmationId} className="mt-2" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" disabled={deletion.isPending} aria-describedby={descriptionId} />
           <div className="mt-4 flex flex-wrap gap-2">
-            <GoalButton variant="ghost" autoFocus onClick={() => setConfirming(false)}>Keep my account</GoalButton>
-            <GoalButton variant="outline" busy={erasure.isPending} busyLabel="Requesting…" disabledReason={!online ? "Reconnect to request account deletion." : undefined} onClick={() => erasure.mutate()}>Request review</GoalButton>
+            <GoalButton variant="ghost" autoFocus disabledReason={deletion.isPending ? "Deleting your account…" : undefined} onClick={() => { setConfirming(false); setConfirmation(""); }}>Keep my account</GoalButton>
+            <GoalButton variant="outline" busy={deletion.isPending} busyLabel="Deleting…" disabledReason={!online ? "Reconnect to delete your account." : !canDelete ? `Type ${SELF_SERVE_DELETE_CONFIRMATION} to confirm.` : undefined} onClick={() => deletion.mutate()}>Delete my account</GoalButton>
           </div>
         </div>
       ) : (
-        <GoalButton className="mt-4" variant="outline" onClick={() => setConfirming(true)}>Request account deletion</GoalButton>
+        <GoalButton className="mt-4" variant="outline" onClick={() => { setConfirmation(""); setConfirming(true); }}>Delete account</GoalButton>
       )}
       {requests.isPending ? <p role="status" className="mt-3 text-g-meta text-g-ink-3">Checking privacy requests…</p>
         : requests.isError ? <p className="mt-3 text-g-meta text-g-ink-2">{messageOf(requests.error, PRIVACY_REQUESTS_ERROR)}.</p>

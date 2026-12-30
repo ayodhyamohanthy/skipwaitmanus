@@ -1,8 +1,14 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
-import { authorizeApprovedReferralConversation } from "./db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { allocationLapseAtMs, claimLapseAtMs } from "../shared/referral";
+import { authorizeApprovedReferralConversation, getUnclaimedCompanyReferralPreview } from "./db";
+import { allocatedSlot, askRow, claimEvent, LINK_OWNER, REQUEST_ID, seedHeldAsks, store } from "./heldAsk.testkit";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
+
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 
 describe("approved referral conversation authorization", () => {
   it("allows only the Job Seeker and accepted Referrer, with the other participant as recipient", () => {
@@ -98,5 +104,49 @@ describe("approved referral conversation HTTP routes", () => {
     expect(seekerAfterReply.body.messages[1]).toMatchObject({ body: "I can take the next step.", isMine: false });
     expect(activity.map(item => item.action)).toEqual(expect.arrayContaining(["company_referral.conversation_viewed", "company_referral.conversation_message_sent", "company_referral.progress_updated"]));
     expect(JSON.stringify(activity)).not.toContain("I can take the next step.");
+  });
+});
+
+describe("D-038-A: the unclaimed preview carries the holder's decision deadline", () => {
+  const HOUR = 60 * 60 * 1000;
+  const claimedAt = new Date(Date.now() - 6 * HOUR);
+  const visibleAt = new Date(Date.now() - 4 * HOUR);
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it("returns decisionDueAt for a pending request the viewer claimed", async () => {
+    seedHeldAsks({ asks: [askRow()], events: [{ ...claimEvent(), createdAt: claimedAt }] });
+    const preview = await getUnclaimedCompanyReferralPreview(LINK_OWNER, REQUEST_ID);
+    expect(preview?.decisionDueAt).toBe(new Date(claimLapseAtMs(claimedAt.getTime())).toISOString());
+  });
+
+  it("returns decisionDueAt for a pending request allocated to the viewer with no pickup event", async () => {
+    seedHeldAsks({ asks: [askRow({ coverageVisibleAt: visibleAt })], slots: [allocatedSlot()] });
+    const preview = await getUnclaimedCompanyReferralPreview(LINK_OWNER, REQUEST_ID);
+    expect(preview?.decisionDueAt).toBe(new Date(allocationLapseAtMs(visibleAt.getTime())).toISOString());
+  });
+
+  it("omits decisionDueAt for an unclaimed request and for a released claim", async () => {
+    seedHeldAsks({ asks: [askRow({ referrerId: null })] });
+    const unclaimed = await getUnclaimedCompanyReferralPreview(LINK_OWNER, REQUEST_ID);
+    expect(unclaimed).toBeDefined();
+    expect(unclaimed).not.toHaveProperty("decisionDueAt");
+
+    seedHeldAsks({ asks: [askRow()], events: [{ ...claimEvent(), action: "step_back", createdAt: claimedAt }] });
+    const released = await getUnclaimedCompanyReferralPreview(LINK_OWNER, REQUEST_ID);
+    expect(released).toBeDefined();
+    expect(released).not.toHaveProperty("decisionDueAt");
+  });
+
+  it("omits decisionDueAt when the viewer holds the request with neither a claim nor an allocated slot", async () => {
+    seedHeldAsks({ asks: [askRow()] });
+    const preview = await getUnclaimedCompanyReferralPreview(LINK_OWNER, REQUEST_ID);
+    expect(preview).toBeDefined();
+    expect(preview).not.toHaveProperty("decisionDueAt");
   });
 });

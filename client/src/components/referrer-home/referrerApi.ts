@@ -15,7 +15,8 @@ export type TokenSource = () => Promise<string | null | undefined>;
 /** `codeRequired`: verified, but this session needs the in-session work-email step-up before referrer actions (D-057). */
 /** `openReferralsAvailable`: the server says this referrer's company is admitted to Open to referrals (BUG-3154). */
 /** `referrerSearchAvailable`: the server says this referrer can use candidate search (BUG-3347). */
-export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
+/** `reverifyRequired`: the server says this verified referrer's work email is stale and needs re-verifying (D-31000). */
+export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean; reverifyRequired?: boolean };
 
 function authHeaders(token: string | null | undefined): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -80,6 +81,7 @@ export function toCompanyAccess(access: ReferrerAccessResponse): CompanyAccess {
     ...(access.codeRequired ? { codeRequired: true } : {}),
     ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.openReferralsAvailable }),
     ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.referrerSearchAvailable }),
+    ...(access.reverifyRequired === undefined ? {} : { reverifyRequired: access.reverifyRequired }),
   };
 }
 

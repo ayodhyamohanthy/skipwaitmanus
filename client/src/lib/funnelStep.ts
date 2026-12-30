@@ -13,7 +13,7 @@ export function reportFunnelStep(step: ClientFunnelStep): void {
   try {
     const body = JSON.stringify({
       step,
-      source: classifySource(document.referrer, window.location.origin),
+      source: classifySource(document.referrer, window.location.host),
       device: classifyDevice(navigator.userAgent),
     });
     void fetch("/api/funnel/step", {

@@ -6,6 +6,7 @@ import { useAuth } from "@/_core/auth";
 import { Check } from "lucide-react";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import {
   FIT_PACKET_VOUCH_NOTE, fitPacketPath, fitPacketResponseSchema, type FitPacketResponse,
 } from "@shared/fitPacket";
@@ -27,6 +28,8 @@ export function FitPacket({ requestId }: { requestId: number }) {
       const token = await getToken();
       const response = await fetch(fitPacketPath(requestId), { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const payload = await readApiJson<Record<string, unknown>>(response, "We could not load the fit packet");
+      // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) {
         const message = payload && typeof payload === "object" ? (payload as { error?: unknown }).error : undefined;
         throw new Error(typeof message === "string" && message ? message : "We could not load the fit packet");

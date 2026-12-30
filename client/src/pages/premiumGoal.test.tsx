@@ -317,3 +317,20 @@ describe("goal premium payment return", () => {
     expect(request.mock.calls.some(([url]) => url === "/api/chargebee/checkout")).toBe(false);
   });
 });
+
+// D-6101 (PREMIUM-inline-links-target), D-1193: on a phone every /premium inline link needs a
+// 44x44 hit box; the shared LINK class carries g-hit (::after) so Back and Terms, both under
+// 44px wide, expand to 44x44 while the visual layout and hrefs stay unchanged.
+describe("phone targets on /premium (D-6101)", () => {
+  it("gives the Back, Contact Support, Refund policy and Terms links the g-hit expansion", async () => {
+    mount();
+    await screen.findByText("Extra referrals come with a plan.");
+    for (const name of ["Back", "Contact Support", "Refund policy", "Terms"]) {
+      const link = screen.getByRole("link", { name });
+      expect(link.className.split(/\s+/), name).toContain("g-hit");
+      expect(link.className, name).toContain("min-h-11");
+    }
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/request");
+    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms");
+  });
+});

@@ -104,7 +104,7 @@ jobs:
           # The target can predate these tools. Save this run's versions outside the checkout,
           # then run them from the target workspace so they use its Git history and build output.
           mkdir "$RUNNER_TEMP/pages-tools"
-          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,releaseTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs} "$RUNNER_TEMP/pages-tools/"
+          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,releaseTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs,purge-edge-cache.sh} "$RUNNER_TEMP/pages-tools/"
           node scripts/rollbackTarget.mjs web-target
 
       # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
@@ -195,6 +195,12 @@ jobs:
           # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
           # the line or clear the variable.
           VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
+          # ANALYTICS-umami-consent (D-4702/D-481): the optional Umami loader stays off until the owner
+          # provisions Umami and sets both repository variables; an unset variable expands empty and the
+          # loader returns early (it also loads only after the visitor chooses Accept all).
+          # Rollback: clear the repository variables or remove the lines.
+          VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT }}
+          VITE_ANALYTICS_WEBSITE_ID: ${{ vars.VITE_ANALYTICS_WEBSITE_ID }}
 
       # DEPLOY-web-own-target (D-1312, issue #5774): the web target is the web's own newest green merge, so it can
       # be ahead of the live API. Wait for the API to converge only when commits between the live API commit and
@@ -350,6 +356,19 @@ jobs:
       # Cloudflare's own documentation is explicit that a preview deployment is not a valid rollback target, so the
       # promotion is a Direct Upload of the same tested output to the production branch: identical bytes to the
       # preview that just passed, published only after it passed.
+      # DEPLOY-asset-previous-build (30 Dec 2026): the build about to be published records the deployment that
+      # is live right now, so a page open across this swap can still fetch the chunks it has not loaded yet.
+      # It runs before the upload and after the preview, so the preview carries no pointer and the production
+      # build does. `continue-on-error` is the rule, not a convenience: a deploy must never fail because this
+      # bookkeeping failed - a missing pointer is a fast 404, which is what we had before the fallback existed.
+      - name: Record the deployment this one replaces
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: skipwait
+        run: node scripts/recordPreviousDeployment.mjs dist/public || true
+
       - name: Publish the tested output to production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -357,6 +376,27 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
+          # DEPLOY-web-no-op-is-not-a-publish (29 Dec 2026): the resolver keeps selecting the newest commit it can
+          # justify, and when that commit is already what the live web serves this step re-uploaded the same
+          # output and printed "Published the preview-tested output ... to production", a success that reads as a
+          # ship while nothing moved. On 29 Dec that happened four runs in a row (52463852979, 52463927596, ...)
+          # while main was frozen behind a red commit. The guard lives inside this step rather than in an `if:` on
+          # it: scripts/rollbackTarget.test.ts holds that no condition may stand on the step that runs the Pages
+          # deploy, so a failed API wait can never leave a path to the production write. Nothing published means
+          # this step says so and stops here; the verification below still runs and still proves what is live.
+          live=$(curl -fsS "https://skipwait.me/build-info.json?cb=${GITHUB_RUN_ID}" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||""))}catch{process.stdout.write("")}})' || true)
+          echo "live web target: ${live:-unreadable}"
+          if [ -n "$live" ] && [ "$live" = "$TARGET_SHA" ]; then
+            echo "::notice::Deploy verdict: converged, nothing new - nothing owed: the live web already carries $TARGET_SHA, so this run published nothing"
+            {
+              echo "### Nothing owed"
+              echo "- live web: \`$live\`"
+              echo "- resolved target: \`$TARGET_SHA\`"
+              echo "- this run published nothing"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           npx wrangler pages deploy dist/public --project-name skipwait --branch main --commit-hash "$TARGET_SHA" 2>&1 | tee production-upload.log
           echo "::notice::Published the preview-tested output for $TARGET_SHA to production"
 
@@ -366,7 +406,11 @@ jobs:
         run: |
           for i in $(seq 1 10); do
             if curl -s https://skipwait.me/ | grep -q "name=\"git-commit\" content=\"$EXPECTED_SHA\""; then
-              echo "SYNC OK: live site carries $EXPECTED_SHA"; exit 0
+              # DEPLOY-verdict-names-what-happened (30 Dec 2026): the same four verdict words the API half prints, so a
+              # person reading either log can tell a ship from a convergence without knowing which half they are in.
+              echo "SYNC OK: live site carries $EXPECTED_SHA"
+              echo "::notice::Deploy verdict: shipped - the live web now carries $EXPECTED_SHA"
+              exit 0
             fi
             echo "attempt $i: SHA not live yet - waiting"; sleep 15
           done
@@ -386,6 +430,36 @@ jobs:
             -f state=success -f context=release/web-target \
             -f description="${TARGET_SHA}" \
             -f target_url="${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}"
+
+      # DEPLOY-purge-after-evidence (28 Dec 2026): the purge is the only step that depends on a permission this
+      # token may not hold (Zone Cache Purge is separate from the Pages write). It ran before the verification and
+      # the target record, so a 401 on a permission we cannot hold marked a correctly published deploy as failed,
+      # skipped "Verify live site carries the deployed commit" and "Record the deployed web target", and opened
+      # incident #6248 for a publish that had worked. Evidence now comes first and the purge cannot hide it.
+      #
+      # It stays non-fatal only while the token cannot purge, and it is never silent: the script prints a warning
+      # naming the HTTP status, the missing permission and #6248. Flip it back to fatal (drop continue-on-error and
+      # restore exit 4 in the script) the moment CLOUDFLARE_API_TOKEN carries Zone:Read + Zone Cache Purge.
+      #
+      # It files no incident, by design. continue-on-error keeps this step from failing the job, so the notify step
+      # never opens an incident for a permission we have not been granted: the owner closed #6248 himself while the
+      # 401 was still happening, and the next run on the same cause opened #6262 and closed it again, which is us
+      # asking him the same question twice. A warning in the run is the ceiling until the token can purge.
+      #
+      # DEPLOY-asset-negative-cache (28 Dec 2026): a 404 under /assets/ is cached at the edge under the immutable
+      # rule, so one request for a hash a colo does not have yet poisons that colo for a year (IAD: 404 HIT age
+      # 6930 for three hashes while the origin served 200). The publish is when a new hash set exists, so the
+      # purge belongs here. It purges everything, because the poisoned set is whatever each colo saw first.
+      - name: Purge the edge cache so a stale 404 cannot outlive the publish
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        # DEPLOY-tooling-from-own-commit (28 Dec 2026): run the saved copy, not the target workspace's copy.
+        # The deploy checks the target out on top of this run's commit, so `bash scripts/purge-edge-cache.sh`
+        # executed the TARGET's script - and on run 52179813450 the target (7645957b9) predated the fix that
+        # made this step warn instead of error, so the fix could not take effect on the run that carried it.
+        # Every other tool here is already copied out of this run's checkout for exactly that reason.
+        run: bash "$RUNNER_TEMP/pages-tools/purge-edge-cache.sh"
 
       - name: Record sync status in workflow summary
         if: always()

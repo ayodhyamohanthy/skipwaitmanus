@@ -112,6 +112,12 @@ function updatedMarkup(updatedAt: string | undefined, now: Date): string {
   return ` <time datetime="${escapeHtml(updatedAt)}">${escapeHtml(label)}</time>`;
 }
 
+/**
+ * PERF-snapshot-format-key: the stored /api/jobs/results copies are keyed by `SNAPSHOT_FORMAT` in
+ * `shared/pageSnapshots.ts`, not by the release, so they survive a deploy. If this markup or `jobsPageSeedScript`
+ * changes shape, bump that constant in the same change - otherwise a copy rendered by the old shape keeps answering
+ * for up to ninety minutes, which is a rendering bug rather than a stale listing.
+ */
 export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): string {
   const pagination = jobsResultsPagination(page, response.total);
   // D-1029: a loc link is a ranked place; a strict location filter wins whenever both are present.
@@ -206,6 +212,7 @@ function seedTag({ key, response }: JobsPageSeed): string {
   return `<script type="application/json" data-skipwait-jobs-seed="1">${safeJson({ key, response })}</script>`;
 }
 
+/** PERF-snapshot-format-key: changing the seed's shape means bumping `SNAPSHOT_FORMAT` too - see `jobsListMarkup`. */
 export function jobsPageSeedScript(response: JobsResultsResponse | null, filters: JobsResultsFilters, page: number, ranked?: JobsPageSeed | null): string {
   // PERF-jobs-lighthouse: on a country-ranked first visit the app paints the ranked seed; the plain answer is only
   // requested after the visitor clears their place, so shipping its 130 KB copy too made the document slower to

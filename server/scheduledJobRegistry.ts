@@ -259,7 +259,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
     // COMPANY_SEO_ENABLED is false.
     name: "company-seo-refresh",
-    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 25 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),

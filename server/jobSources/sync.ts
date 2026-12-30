@@ -67,6 +67,8 @@ export type CatalogSourceRow = {
    */
   fullReadDue?: boolean;
   lastCount?: number | null;
+  /** JOBS-not-found-streak: consecutive not-found reads this row has answered; absent reads as 0. */
+  consecutiveNotFound?: number;
 };
 
 export type CatalogJobUpsert = {
@@ -111,7 +113,7 @@ export type CatalogSyncStore = {
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
   /** A late failed read must not degrade a newer publication or changed source. */
-  markFetchFailed(source: CatalogSourceRow, now?: Date, failure?: string): Promise<void>;
+  markFetchFailed(source: CatalogSourceRow, now?: Date, failure?: string, boardGone?: boolean): Promise<void>;
   /**
    * OPS-source-failure-record: a read we could not use, where the row's status must not change. A throttle or a
    * refusal is the host's answer to us, not the board's state, so the row records what was said and keeps its status.
@@ -196,6 +198,15 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" || result.reason === "budget_exhausted" ? "passing" : "lasting";
 }
 
+/**
+ * JOBS-not-found-streak (29 Dec 2026): whether a failed read says the board itself is gone, rather than that the host
+ * had a bad hour. Only 404 and 410 from the provider's own API count. A throttle (429), a refusal (403), a 5xx, a
+ * timeout and a body that is not the board's shape are all conditions that may clear, and they never close anything.
+ */
+export function boardGone(result: FailedBoardRead): boolean {
+  return "status" in result && (result.status === 404 || result.status === 410);
+}
+
 /** OPS-source-failure-record: the sentence a failed read leaves on its row. Truncated to the column (500). */
 export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedBoardRead): string {
   const status = "status" in result && typeof result.status === "number" ? ` (status ${result.status})` : "";
@@ -230,16 +241,27 @@ export async function readOneSource(
   // store locks the row it read against this snapshot, and dropping the tag here made every forced read of a board
   // that stores one fail that comparison and publish nothing at all (measured 25 Dec 2026, 22:00 sweep: the boards
   // that answered 304 were exactly the ones whose forced read was thrown away).
+  // JOBS-full-read-pass-cursor (D-1801): on Workday the stored tag is our own pass state (`cursor:<offset>@pass:<iso>`),
+  // not an HTTP validator, so a forced read keeps a cursor in flight to resume the pass where it stopped instead of
+  // restarting at 0. Every real validator is still omitted on a forced read, so the host answers with its listing.
+  const forcedEtag = boardCursorOffset(expected.etag) !== null ? expected.etag : undefined;
   const result = await fetchJobBoard({
     provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
-    etag: source.fullReadDue ? undefined : expected.etag,
+    etag: source.fullReadDue ? forcedEtag : expected.etag,
   }, { fetchImpl });
   return { expected, result, durationMs: Date.now() - startedAt };
 }
 
 /** Publishes one read through the store: the full list or the 304 on success, the failure rule otherwise. */
 export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncStore, now: Date): Promise<CatalogSyncOutcome> {
-  const { expected, result } = read;
+  const { expected } = read;
+  // JOBS-empty-vs-total (owner, 30 Dec 2026): a read that parsed no rows while the board itself reports postings has not
+  // found an empty board, it has failed to read one. Published as a whole read it would close every posting the board
+  // had (planCatalogPublication closes everything a whole read does not return) and leave the row looking verified.
+  // Radancy's first page is where this bit: one page that parsed to zero emptied Intuit's catalogue.
+  const result = read.result.ok && !read.result.notModified && read.result.jobs.length === 0 && (read.result.total ?? 0) > 0
+    ? { ok: false as const, reason: "invalid_payload" as const, detail: `the board reports ${read.result.total} postings and this read parsed none, so the empty list is not published` }
+    : read.result;
   if (!result.ok) {
     const kind = catalogFailureKind(result);
     const failure = describeCatalogFailure(kind, result);
@@ -255,7 +277,7 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
     const lastGood = expected.lastFetchedAt?.getTime();
     const keepsLastGoodList = kind === "passing" && expected.status === "verified" && lastGood !== undefined
       && now.getTime() - lastGood < JOB_CATALOG_FAILING_GRACE_MS;
-    if (!keepsLastGoodList) await store.markFetchFailed(expected, now, failure);
+    if (!keepsLastGoodList) await store.markFetchFailed(expected, now, failure, boardGone(result));
     return { ok: false, closed: 0, count: 0 };
   }
   // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left

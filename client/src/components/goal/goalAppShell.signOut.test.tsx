@@ -29,9 +29,9 @@ vi.mock("wouter", () => ({
 
 const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ notifications: [], verifiedCompanyAccess: false }) }));
 
-function renderShell() {
+function renderShell(active: "find" | "queue" = "find") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><GoalAppShell active="find" pageTitle="Find"><p>page</p></GoalAppShell></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><GoalAppShell active={active} pageTitle={active === "queue" ? "Public link" : "Find"}><p>page</p></GoalAppShell></QueryClientProvider>);
 }
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
   signOut.mockReset(); signOut.mockResolvedValue(undefined);
   clearPrivate.mockReset(); clearPrivate.mockResolvedValue(undefined);
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; state.path = "/explore"; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; state.path = "/explore"; window.history.replaceState(null, "", "/"); });
 
 describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
   it("opens the account menu with Sign out from the avatar", async () => {
@@ -88,7 +88,19 @@ describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
     renderShell();
     const signIn = screen.getAllByRole("link", { name: "Sign in" });
     expect(signIn.length).toBeGreaterThan(0);
-    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
+  });
+
+  // REFER-wall-link-header-return (D-1389): the header Sign in on /referrer/wall-link keeps the page
+  // through the door, matching GoalWallLink's own signed-out CTA.
+  it("keeps /referrer/wall-link on the header Sign in through the employer-policy door", () => {
+    state.signedIn = false;
+    state.path = "/referrer/wall-link";
+    window.history.replaceState(null, "", "/referrer/wall-link");
+    renderShell("queue");
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    expect(signIn[0].getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%2Fwall-link");
   });
 
   it("keeps the bell for a signed-in person", () => {

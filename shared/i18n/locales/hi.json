@@ -30,8 +30,11 @@
       "fixtureMath": "अक्तूबर के 3 मुफ़्त मासिक क्रेडिट इस्तेमाल हो चुके हैं (5 अनुरोध भेजे गए, 2 क्रेडिट वापस आए)। दिखाए गए 2 क्रेडिट खरीदे गए थे और इनकी वैधता कभी समाप्त नहीं होती। मुफ़्त क्रेडिट 1 Nov को रीसेट होंगे।"
     },
     "alerts": { "ariaLabel": "सूचनाएँ", "icon": "bell" },
-    "account": { "ariaLabel": "खाते का मेन्यू", "seekerInitials": "AR", "referrerInitials": "MK" }
-  },
+    "account": { "ariaLabel": "खाते का मेन्यू", "seekerInitials": "AR", "referrerInitials": "MK" },
+     "a11y": {
+      "skipLink": "मुख्य सामग्री पर जाएँ"
+     }
+},
   "screenA": {
     "id": "find",
     "mode": "seeking",

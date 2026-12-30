@@ -15,7 +15,7 @@
 import { and, asc, eq, gt, isNotNull, isNull, lt, like, or } from "drizzle-orm";
 import { bandedCheckoutIntents, paymentFulfillments, users } from "../drizzle/schema";
 import { retrieveChargebeeHostedPage } from "./chargebee";
-import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
+import { resolveBillingEnvironment, resolveChargebeeRuntime, resolveChargebeeRuntimeForEnvironment } from "./chargebeeEnvironment";
 import { DEMO_TEST_BILLING_EMAIL, demoTestBillingEnabled, resolveBillingRuntimeForAccount } from "./demoTestBilling";
 import { alertDemoTestWebhook } from "./demoTestBillingWebhook";
 import { applyChargebeeSubscriptionEvent, fulfillChargebeePayment, getDb, listPendingSubscriptionCheckoutIntents, markChargebeePaymentForReview, markSubscriptionCheckoutIntentCancelled, markSubscriptionCheckoutIntentReview } from "./db";
@@ -166,19 +166,28 @@ export type PendingSubscriptionIntentRow = {
   plan: string;
   itemPriceId: string;
   currency: string;
+  /** The site that issued this page (RECOVERY-site-from-intent, 28 Dec 2026). The row is the only thing that knows. */
+  site: "test" | "live" | null;
 };
 
 export type SubscriptionReconcileDeps = {
   listPendingIntents: (olderThan: Date, newerThan: Date, limit: number) => Promise<PendingSubscriptionIntentRow[]>;
-  retrieveCheckout: (hostedPageId: string) => Promise<RetrievedCheckoutSubscription | null>;
+  /** `site` is the row's own stamp: the page is read from the site that issued it, never the process default. */
+  retrieveCheckout: (hostedPageId: string, site: "test" | "live" | null) => Promise<RetrievedCheckoutSubscription | null>;
   applySubscriptionEvent: (input: NonNullable<ReturnType<typeof subscriptionEventFromCheckoutPage>>) => Promise<{ status?: string; reason?: string }>;
   cancelIntent: (hostedPageId: string, failureReason: string) => Promise<void>;
   markIntentReview: (hostedPageId: string, reviewReason: string) => Promise<void>;
   alert: (input: { eventId?: string; eventType?: string; subscriptionId?: string; itemPriceId?: string }) => Promise<unknown>;
 };
 
-async function retrieveCheckoutFromConfiguredSite(hostedPageId: string) {
-  const runtime = resolveChargebeeRuntime(undefined);
+/**
+ * RECOVERY-site-from-intent (28 Dec 2026), job side: the hourly subscription reconciler used to read every page
+ * from the process runtime (BILLING_ENV=live), so a TEST page id was looked up on the LIVE site, answered null and
+ * sat "pending" for three days. The intent row records its site; that is the site the page is read from. Only a row
+ * with no site at all (written before migration 0063) falls back to the configured environment.
+ */
+export async function retrieveCheckoutFromIntentSite(hostedPageId: string, site: "test" | "live" | null) {
+  const runtime = resolveChargebeeRuntimeForEnvironment(site ?? resolveBillingEnvironment());
   return retrieveCheckoutSubscription(runtime, hostedPageId);
 }
 
@@ -193,7 +202,7 @@ async function retrieveCheckoutFromConfiguredSite(hostedPageId: string) {
  */
 export function createSubscriptionPendingReconcile(deps: SubscriptionReconcileDeps = {
   listPendingIntents: (olderThan, newerThan, limit) => listPendingSubscriptionCheckoutIntents(olderThan, newerThan, limit),
-  retrieveCheckout: retrieveCheckoutFromConfiguredSite,
+  retrieveCheckout: retrieveCheckoutFromIntentSite,
   applySubscriptionEvent: applyChargebeeSubscriptionEvent,
   cancelIntent: markSubscriptionCheckoutIntentCancelled,
   markIntentReview: markSubscriptionCheckoutIntentReview,
@@ -208,7 +217,7 @@ export function createSubscriptionPendingReconcile(deps: SubscriptionReconcileDe
     let activated = 0, cancelled = 0, stillPending = 0, review = 0, failed = 0;
     for (const intent of intents) {
       try {
-        const page = await deps.retrieveCheckout(intent.hostedPageId);
+        const page = await deps.retrieveCheckout(intent.hostedPageId, intent.site);
         if (!page) { stillPending += 1; continue; }
         if (page.state === "cancelled" || page.state === "expired") {
           await deps.cancelIntent(intent.hostedPageId, "checkout_expired");

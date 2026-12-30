@@ -137,6 +137,49 @@ describe("POST /api/internal/jobs/tick scopes (P0-jobs-sweeps-overdue)", () => {
   });
 });
 
+describe("POST /api/internal/jobs/tick pool facts (POOL-headroom-facts, 30 Dec 2026)", () => {
+  it("logs the server's connection facts once an hour, and never on the sweeps tick", async () => {
+    let now = NOW;
+    const logPoolFacts = vi.fn(async () => undefined);
+    const { app } = appWith({ now: () => now, logPoolFacts });
+    const tick = (extra = "") => request(app).post(`${JOBS_TICK_PATH}${extra}`).set(JOBS_TICK_HEADER, token(unixMinute(now)));
+    await tick();
+    expect(logPoolFacts).toHaveBeenCalledTimes(1);
+    expect(logPoolFacts.mock.calls[0]![0]).toBe(NOW);
+    now += 30 * MINUTE;
+    await tick("?scope=sweeps");
+    expect(logPoolFacts).toHaveBeenCalledTimes(1);
+    now += 30 * MINUTE;
+    await tick();
+    expect(logPoolFacts).toHaveBeenCalledTimes(2);
+    expect(logPoolFacts.mock.calls[1]![0]).toBe(now);
+  });
+
+  it("prints the referral-title warn counts on the same hourly cadence, and a throwing one never fails the tick", async () => {
+    let now = NOW;
+    const logReferralTitleWarns = vi.fn(async () => undefined);
+    const { app } = appWith({ now: () => now, logReferralTitleWarns });
+    const tick = (extra = "") => request(app).post(`${JOBS_TICK_PATH}${extra}`).set(JOBS_TICK_HEADER, token(unixMinute(now)));
+    await tick();
+    expect(logReferralTitleWarns).toHaveBeenCalledTimes(1);
+    now += 30 * MINUTE;
+    await tick("?scope=sweeps");
+    expect(logReferralTitleWarns).toHaveBeenCalledTimes(1);
+    const failing = appWith({ logReferralTitleWarns: async () => { throw new Error("counter unreadable"); } });
+    expect((await request(failing.app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token())).status).toBe(200);
+    expect(failing.capture).not.toHaveBeenCalled();
+  });
+
+  it("still answers the tick when the pool-facts read fails, and captures nothing for it", async () => {
+    const logPoolFacts = vi.fn(async () => { throw new Error("mysql://secret@host"); });
+    const { app, capture } = appWith({ logPoolFacts });
+    const response = await request(app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(200);
+    expect(response.body.results[0]).toMatchObject({ outcome: "ran" });
+    expect(capture).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET /api/admin/jobs", () => {
   const succeeded = (finishedAt: number): JobRunRecord => ({ id: 1, jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:45Z", status: "succeeded", attempt: 1, leaseOwner: "a", startedAt: new Date(finishedAt - 2_000), leaseExpiresAt: new Date(finishedAt + 5 * MINUTE), finishedAt: new Date(finishedAt), processedCount: 3, failedCount: 0, error: null });
 

@@ -7,6 +7,7 @@ import {
   tokenTransactions,
 } from "../drizzle/schema";
 import { listBandedMoneyCheckFindings } from "./dailyMoneyCheck";
+import { cycleIdentity } from "./bandedGrants";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -210,6 +211,85 @@ describe("listBandedMoneyCheckFindings (BANDED-grants D-367)", () => {
       store.reset([
         [bandedReferralBalances, balance(1)],
         [tokenTransactions, ledgerRows("expiry_refund")],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toEqual([]);
+    });
+  });
+
+  describe("MONEY-check-included-balance: included monthly referrals against their ledger rows (D-1385)", () => {
+    const cycleKey = "banded:test:sub_included:mid:cycle-1";
+    const cycleHash = cycleIdentity(cycleKey);
+    const includedBalance = (includedRemaining: number) => [
+      { id: 1, userId: 10, level: "mid", includedRemaining, includedCycleKey: cycleKey, includedExpiresAt: new Date(NOW + DAY_MS), purchasedRemaining: 0, updatedAt: new Date(NOW) },
+    ];
+    const includedRow = (id: number, kind: string, tokenCount: number, extra: Record<string, unknown> = {}) => ({
+      id, userId: 10, role: "job_seeker", tokenCount, kind, source: "banded:included:mid", sourceCycleKey: cycleHash,
+      referenceType: "referral_request", referenceId: String(id), creditGrantId: null, reversesTransactionId: null, createdAt: new Date(NOW), ...extra,
+    });
+
+    it("reports no mismatch for a healthy included cycle across grant, spend, reversal and expiry", async () => {
+      store.reset([
+        [bandedReferralBalances, includedBalance(1)],
+        [tokenTransactions, [
+          includedRow(100, "plan_grant", 3),
+          includedRow(101, "credit_spend", -1),
+          includedRow(102, "withdrawal_refund", 1, { reversesTransactionId: 101 }),
+          includedRow(103, "credit_spend", -1),
+          includedRow(104, "plan_credit_expiry", -1),
+        ]],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toEqual([]);
+    });
+
+    it("reports an included balance above its ledger (drift high)", async () => {
+      store.reset([
+        [bandedReferralBalances, includedBalance(3)],
+        [tokenTransactions, [includedRow(100, "plan_grant", 1)]],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toContainEqual("banded_included_balance_mismatch: user #10 level mid has included balance 3 but ledger expects 1");
+    });
+
+    it("reports an included balance below its ledger (drift low)", async () => {
+      store.reset([
+        [bandedReferralBalances, includedBalance(0)],
+        [tokenTransactions, [includedRow(100, "plan_grant", 2)]],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toContainEqual("banded_included_balance_mismatch: user #10 level mid has included balance 0 but ledger expects 2");
+    });
+
+    it("ignores included rows for another cycle, level, user, source or kind", async () => {
+      store.reset([
+        [bandedReferralBalances, includedBalance(1)],
+        [tokenTransactions, [
+          includedRow(100, "plan_grant", 1),
+          includedRow(101, "plan_grant", 5, { sourceCycleKey: cycleIdentity("other-cycle") }),
+          includedRow(102, "plan_grant", 5, { source: "banded:included:senior" }),
+          includedRow(103, "plan_grant", 5, { userId: 11 }),
+          includedRow(104, "plan_grant", 5, { source: "banded:purchased:mid" }),
+          includedRow(105, "purchase", 5),
+        ]],
+      ]);
+
+      const findings = await listBandedMoneyCheckFindings(NOW, 50);
+      expect(findings).toEqual([]);
+    });
+
+    it("keeps a balance with no included cycle clean when it holds zero, ignoring null-key expiry rows", async () => {
+      store.reset([
+        [bandedReferralBalances, [
+          { id: 1, userId: 10, level: "mid", includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: 0, updatedAt: new Date(NOW) },
+        ]],
+        [tokenTransactions, [
+          includedRow(100, "plan_credit_expiry", -4, { sourceCycleKey: null, referenceType: "subscription_cancellation" }),
+        ]],
       ]);
 
       const findings = await listBandedMoneyCheckFindings(NOW, 50);

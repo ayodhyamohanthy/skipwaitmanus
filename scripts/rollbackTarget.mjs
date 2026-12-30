@@ -44,6 +44,55 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_REASON = 500;
 const MAX_API_ERRORS = 5;
 
+/**
+ * DEPLOY-web-read-retry (29 Dec 2026): one retry, and only for a timeout.
+ *
+ * Deploy Web run 52389589420 refused at 21:32:33Z with "WEB TARGET REFUSED: The operation was aborted due to
+ * timeout", 20.8s into a step whose first act is to read the live page. One 20s ceiling, one slow answer, and
+ * the web half stayed a commit behind until a human dispatched it by hand. A read that takes 20 seconds is a
+ * hung read, but abandoning the whole deploy on one of them is the wrong trade: a single retry tells "slow"
+ * apart from "dead" for 20 more seconds, on the path that was already going to fail. A non-timeout error is
+ * never retried, and a second timeout still refuses the deploy, so fail closed stays the rule.
+ */
+export function isTimeoutError(error) {
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return name === "TimeoutError" || name === "AbortError" || /aborted due to timeout|timed out/i.test(message);
+}
+
+/** Read once; on a timeout, read once more. Anything else is thrown at once. */
+export async function readWithOneRetry(read, { onRetry = () => {} } = {}) {
+  try {
+    return await read();
+  } catch (error) {
+    if (!isTimeoutError(error)) throw error;
+    onRetry(error);
+    return read();
+  }
+}
+
+/**
+ * DEPLOY-web-target-503-retry (D-212, incident #4462): the live API answers HTTP 503 from /api/health/ready while
+ * its container starts or the schema reconcile validates, so one 503 read is not proof the API cannot be reached.
+ * DEPLOY-web-target-5xx-retry (D-140000, incident #7017): a single transient HTTP 5xx (500, 502, 504, ...) from the
+ * same health read is the same edge/container answer during a rollout and is retried the same way.
+ * Read the health answer up to `attempts` times, `intervalMs` apart (6 attempts over 15 s by default), retrying
+ * only a 5xx. A 401, a non-ready 200 or a missing SHA still refuses at once, and a persistent 5xx refuses after
+ * the bound with the same message. Fail closed stays the rule: no target is written without a ready release.
+ */
+export async function readLiveApiWithRetry({ read, attempts = 6, intervalMs = 3_000, sleep = sleepMs, onRetry = () => {} } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const { status, body } = await read();
+    try {
+      return liveApiCommit({ status, body });
+    } catch (error) {
+      if (!((status === 503 || status >= 500) && attempt < attempts)) throw error;
+      onRetry(error, attempt, attempts);
+      await sleep(intervalMs);
+    }
+  }
+}
+
 /** Why a web recovery request is not a deliberate, well-formed one, or null. */
 export function webRecoveryProblem({ system, commit, confirm, reason } = {}) {
   if (!WEB_SYSTEMS.includes(system)) return `the web recovery runs only for target web or all (got "${system ?? ""}")`;
@@ -240,7 +289,7 @@ async function main() {
     const result = await runWebGate({
       gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN }),
       intent, ref: env.GITHUB_REF ?? "", event: env.GITHUB_EVENT_NAME ?? "",
-      sleep: sleepMs, intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 30) * 1000,
+      sleep: sleepMs, intervalMs: minutes(env.RELEASE_GATE_INTERVAL_SECONDS, 120) * 1000,
     });
     const verdict = `WEB RECOVERY GATE ${result.ok ? "PASS" : "REFUSED"}: ${plain(env.RECOVERY_COMMIT) || "<no commit>"} — ${result.reason}`;
     const record = `Web recovery requested by ${plain(env.GITHUB_ACTOR)}, run ${plain(env.GITHUB_RUN_ID)} attempt ${plain(env.GITHUB_RUN_ATTEMPT)}: target ${plain(env.RECOVERY_COMMIT)}, workflow commit ${plain(env.GITHUB_SHA)}, reason: ${plain(env.RECOVERY_REASON)}`;
@@ -326,16 +375,41 @@ async function main() {
       // Guard 1 anchors on what the live site actually serves, so this can never pick a commit the page does not
       // descend from. rollback.yml does not come through here - it names its recovery commit explicitly - so the
       // deliberate-downgrade path is untouched.
-      const live = pageCommit(await (await fetch(`${LIVE_SITE}/`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } })).text());
+      const page = await readWithOneRetry(
+        () => fetch(`${LIVE_SITE}/`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } }),
+        { onRetry: () => console.log("web target: the live page read timed out; retrying it once") },
+      );
+      const live = pageCommit(await page.text());
       if (typeof live !== "string" || !FULL_SHA.test(live)) throw new Error(`the live site serves no full commit SHA (got ${live ?? "no git-commit meta tag"}), so no walk can prove it is not a downgrade`);
-      const resolved = await journeyTestedMainTarget({
-        gh: gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN ?? "" }),
-        deployed: live,
-        isAncestor: gitIsAncestor,
+      // REL-web-follows-api-exactly (owner, 28 Dec 2026): the web targets the commit the live API actually runs, not
+      // main's newest green. The page's contract is that it never serves ahead of its API, and the old shape honoured
+      // that with a twelve minute wait for the API to reach the web's own target - a race that main keeps losing,
+      // because the two halves resolved independently and main moved underneath both. On 28 Dec the web refused on
+      // that wait, the purge never ran and the page served 19:38Z assets while main was many commits ahead. The API
+      // catch-up is now the only resolver that decides forward motion; the web follows it, and the API wait becomes a
+      // check that passes by construction instead of a deadline to beat.
+      const apiSha = await readLiveApiWithRetry({
+        read: async () => {
+          const apiRes = await readWithOneRetry(
+            () => fetch(`${LIVE_SITE}/api/health/ready?cb=${Date.now()}`, { signal: AbortSignal.timeout(20_000), headers: { "cache-control": "no-cache" } }),
+            { onRetry: () => console.log("web target: the live API read timed out; retrying it once") },
+          );
+          return { status: apiRes.status, body: await apiRes.json().catch(() => null) };
+        },
+        attempts: Math.max(1, Math.floor(minutes(env.RELEASE_WEB_TARGET_RETRY_ATTEMPTS, 6))),
+        intervalMs: minutes(env.RELEASE_WEB_TARGET_RETRY_INTERVAL_SECONDS, 3) * 1000,
+        sleep: sleepMs,
+        onRetry: (error, attempt, attempts) => console.log(`web target: the live API ${error instanceof Error ? error.message : String(error)} (attempt ${attempt} of ${attempts}); retrying`),
       });
-      if (!resolved.target) throw new Error(`${resolved.refused}${resolved.gap.length ? ` (${gapLine({ target: live, gap: resolved.gap })})` : ""}`);
-      sha = resolved.target;
-      if (resolved.gap.length) console.log(`web deploy gap: ${gapLine({ target: sha, gap: resolved.gap })}`);
+      // The no-backwards rule stays: an API commit the served page does not descend from would regress the page.
+      if (live !== apiSha && !gitIsAncestor(live, apiSha)) throw new Error(`the live API runs ${apiSha}, which the served page ${live} does not descend from; serving it would go backwards`);
+      sha = apiSha;
+      // REL-skew-one-line (owner, 28 Dec 2026): the API's live sha, the web's target and what the page currently
+      // serves, on one line, every run whether it deploys or not. Tonight a skew between exactly these numbers cost
+      // an hour of forensics; two numbers on one line would have shown it immediately.
+      const skew = `api ${apiSha} target ${apiSha} served ${live}${live === apiSha ? " (converged)" : " (the page will follow the API)"}`;
+      console.log(`web/api skew: ${skew}`);
+      summary(`### WEB/API SKEW: ${skew}\n`);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       const verdict = `WEB TARGET REFUSED: ${plain(why)}; a web deploy without a journey-tested target does not run`;
@@ -343,9 +417,9 @@ async function main() {
       summary(`### ${verdict}`);
       process.exit(1);
     }
-    console.log(`web deploy target: ${sha} (the newest main commit whose own tree executed the journeys)`);
+    console.log(`web deploy target: ${sha} (the commit the live API runs)`);
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `sha=${sha}\n`);
-    summary(`### WEB TARGET: ${sha} (the newest main commit whose own tree executed the journeys)`);
+    summary(`### WEB TARGET: ${sha} (the commit the live API runs)`);
     process.exit(0);
   }
 

@@ -85,7 +85,7 @@ function PageFrame({ children }: { children: React.ReactNode }) {
     <main data-skipwait-screen="ask-invite-link" className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-5">
-          <a href="/" aria-label="skipwait.me home" className="inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
+          <a href="/" aria-label="skipwait.me home" className="g-hit inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
         </div>
       </header>
       <div className="mx-auto max-w-3xl px-5 py-8">{children}</div>
@@ -237,7 +237,7 @@ export default function AskInviteLink() {
   }
 
   if (claimOutcome) {
-    return <PageFrame><section className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7"><p className="text-g-meta text-g-ink-3">Referral request</p><h1 className="mt-2 text-g-heading text-g-ink">You have a next step.</h1><p role="status" className="mt-3 text-g-body text-g-ink-2">{claimOutcomeCopy(claimOutcome)}</p></section></PageFrame>;
+    return <PageFrame><section className="mx-auto max-w-xl rounded-g-tile border border-g-hairline bg-g-surface p-5 gdesk:p-7"><p className="text-g-meta text-g-ink-3">Referral request</p><h1 className="mt-2 text-g-heading text-g-ink">You have a next step.</h1><p role="status" className="mt-3 text-g-body text-g-ink-2">{claimOutcomeCopy(claimOutcome)}</p><GoalButton asChild variant="primary" className="mt-5"><a href="/queue">Review your referral queue</a></GoalButton></section></PageFrame>;
   }
 
   const terminal = invite.state !== "open" && invite.state !== "claimed_by_you";
@@ -266,6 +266,11 @@ export default function AskInviteLink() {
             {claimError === "code_required" ? <ClaimStepUp token={token} companyName={invite.companyName ?? ""} onVerified={retryClaim} /> : null}
             {claimError === "account_unavailable" ? <p role="status" className="text-g-meta text-g-ink-2">This account can’t take this referral request right now.</p> : null}
             {claimError === "retry" ? <p role="alert" className="text-g-meta text-g-ink-2">{online ? "We couldn’t take this referral request. It has not been changed; try again." : OFFLINE_CLAIM_COPY}</p> : null}
+          </div>
+        ) : null}
+        {invite.state === "claimed_by_you" ? (
+          <div className="mt-6 grid gap-3">
+            <GoalButton asChild variant="primary"><a href="/queue">Review your referral queue</a></GoalButton>
           </div>
         ) : null}
       </section>

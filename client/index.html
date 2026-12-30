@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0000ff" />
+    <meta name="theme-color" content="#0a0a0a" />
     <script>
       // D-048-dark-mode: keep this exact route policy in sync with ThemeContext.tsx.
       (function () {
         var dark = false;
         try {
-          var path = location.pathname.replace(/([^/])\/$/, "$1");
-          var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
-          dark = ready && localStorage.getItem("sw-theme") === "dark";
+        var path = location.pathname.replace(/([^/])\/$/, "$1");
+        var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+        var stored = localStorage.getItem("sw-theme");
+        if (stored === "dark") dark = true;
+        else if (stored === "light") dark = false;
+        else dark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        dark = ready && dark;
         } catch (e) {}
         document.documentElement.classList.toggle("dark", dark);
       })();
@@ -64,11 +68,18 @@
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Search jobs and ask a verified employee for a referral. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
-    <!-- Cloudflare Web Analytics, the field-data source docs/DESIGN-BENCHMARK-AUDIT.md section 12 records:
-         lab numbers cannot show real-user LCP or INP. script-src already allows
-         static.cloudflareinsights.com (functions/_middleware.ts) and the beacon posts to the same origin,
-         so connect-src 'self' covers it. -->
-    <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f0fd673696f4c04ba777f7bc5fe76ab"}'></script>
+    <!-- PERF-phone-budget-2500-next: Cloudflare Web Analytics (the field-data source docs/DESIGN-BENCHMARK-AUDIT.md
+         section 12 records) is attached by client/src/main.tsx after the page load and an idle slot, so its
+         cross-origin script never competes with the route chunks on a slow phone. -->
+    <!-- PERF-zod-eval-csp-report (D-1370): sets Zod's jitless flag before any module chunk evaluates, so
+         Zod's cached allowsEval probe never calls new Function("") and the enforced CSP reports nothing.
+         External same-origin, not inline: the container CSP is script-src 'self' with no 'unsafe-inline'.
+         PERF-zod-jitless-blocking (29 Dec 2026): deferred, because a plain classic script here blocks first
+         paint on every route - Lighthouse's render-blocking audit named this one resource at 732-1057 ms on a
+         served build. The ordering the flag needs survives `defer`: a deferred classic script and a module
+         script both run after parsing, in document order, so this one still executes before the entry module
+         below it. The test pins both halves: deferred, and before the entry. -->
+    <script src="/zod-jitless.js" defer></script>
   </head>
   <body>
     <link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />
@@ -278,22 +289,47 @@
     </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      // Analytics loads only when both values were provided at build time;
-      // an unset placeholder previously produced a broken request on every page.
-      // Never on /reset-password (its address bar briefly holds a single-use reset
-      // token), and never with query strings (S-10).
+      // Analytics loads only when both values were provided at build time AND the
+      // visitor chose "Accept all" (D-4702/D-087/D-490 A5): the stored
+      // localStorage "skipwait:cookie-consent" must be "all", never before a choice
+      // and never after "Essential only". An unset placeholder previously produced a
+      // broken request on every page. Never on /reset-password (its address bar
+      // briefly holds a single-use reset token), and never with query strings (S-10).
+      // A choice made after this ran is signalled with the
+      // "skipwait:cookie-consent-change" window event.
       (function () {
         try {
           var endpoint = "%VITE_ANALYTICS_ENDPOINT%";
           var websiteId = "%VITE_ANALYTICS_WEBSITE_ID%";
           if (!endpoint || endpoint.indexOf("%") === 0 || !websiteId || websiteId.indexOf("%") === 0) return;
           if (location.pathname.replace(/\/+$/, "") === "/reset-password") return;
-          var s = document.createElement("script");
-          s.defer = true;
-          s.src = endpoint + "/umami";
-          s.setAttribute("data-website-id", websiteId);
-          s.setAttribute("data-exclude-search", "true");
-          document.head.appendChild(s);
+          var STORAGE_KEY = "skipwait:cookie-consent";
+          var CHANGE_EVENT = "skipwait:cookie-consent-change";
+          var script = null;
+          function sync() {
+            try {
+              var allowed = false;
+              try { allowed = window.localStorage.getItem(STORAGE_KEY) === "all"; } catch (e) {}
+              if (!allowed) {
+                if (script && script.parentNode) script.parentNode.removeChild(script);
+                script = null;
+                return;
+              }
+              if (script) return;
+              var s = document.createElement("script");
+              s.defer = true;
+              s.src = endpoint + "/umami";
+              s.setAttribute("data-website-id", websiteId);
+              s.setAttribute("data-exclude-search", "true");
+              s.setAttribute("data-sw-analytics", "umami");
+              document.head.appendChild(s);
+              script = s;
+            } catch (e) {}
+          }
+          sync();
+          if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            window.addEventListener(CHANGE_EVENT, sync);
+          }
         } catch (e) {}
       })();
     </script>

@@ -1,0 +1,22 @@
+{
+  "id": "ANALYTICS-journey-source-match",
+  "title": "classifySource matches bare social host entries by substring, so hosts that merely contain t.me (skipwait.me itself), x.com (netflix.com) or t.co (next.co) are labelled social, and reportFunnelStep passes window.location.origin instead of the host so every same-site drawer open and saved draft is recorded as social rather than internal (D-054, D-715, D-937, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-journey-source-match.md",
+  "tier": 2,
+  "lane": "analytics-journey-source-match",
+  "branch": "agent/queue/analytics-journey-source-match",
+  "status": "done",
+  "syncedTo": "D-1435",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/journeyDimensions.ts",
+    "shared/journeyDimensions.test.ts",
+    "client/src/lib/funnelStep.ts",
+    "client/src/lib/funnelStep.test.ts",
+    "docs/plans/ANALYTICS-journey-source-match.md",
+    "docs/plans/rows/1670-ANALYTICS-journey-source-match.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main 47ba2763e. Defect: shared/journeyDimensions.ts:56-65 classifySource runs SEARCH_HOSTS.some(entry => host.includes(entry)) (:62) and SOCIAL_HOSTS.some(entry => host === entry || host.includes(entry)) (:63); the lists (:30-31) mix dotted prefixes (google., linkedin., telegram., …) with bare domains (x.com, t.co, t.me, threads.net, news.ycombinator.com, brave.com, ecosia.org, perplexity.ai) and a single label (mastodon), so includes matches hosts that merely contain the characters: skipwait.me ends in t.me, netflix.com contains x.com, next.co contains t.co. Probe (28 Dec 2026, main 47ba2763e, node --experimental-strip-types importing shared/journeyDimensions.ts): classifySource('https://skipwait.me/explore', 'https://skipwait.me') => social; ('https://www.netflix.com/', 'skipwait.me') => social; ('https://next.co/', 'skipwait.me') => social; ('https://someblog.example/post', 'skipwait.me') => referral. client/src/lib/funnelStep.ts:16 reportFunnelStep calls classifySource(document.referrer, window.location.origin) while journeyEvents.ts:52, jobLinkPrefill.ts:129 and server/jobExplorerRoutes.ts:71 pass the host; the internal check at journeyDimensions.ts:60 compares referrer host skipwait.me with self https://skipwait.me and never matches, so a same-site referrer falls through to social via t.me. reportFunnelStep is called at client/src/pages/explore/AskDrawer.tsx:153 (ask_drawer_opened) and client/src/pages/explore/useAskComposer.tsx:1119 (ask_drafted_from_search), POSTs /api/funnel/step (server/funnelStepRoutes.ts:33 closed steps; server/funnelCounter.ts:35 writes funnelDaily); one landing search visit counts search_executed as internal on the server and ask_drawer_opened/ask_drafted_from_search as social in funnelDaily. All classifySource callers share the bare-domain substring bug (journeyEvents.ts:52, jobLinkPrefill.ts:129, jobExplorerRoutes.ts:71). Existing shared/journeyDimensions.test.ts:22-31 never pins it; client/src/lib/funnelStep.ts has no test. Not covered: rows under docs/plans/rows/ (highest claimed 1661 on 28 Dec 2026) and open PR files name no source match or funnelStep host; ADMIN-funnel-drawer-counters (D-1365, PR #6161) exposes drawerCounts bySource/byDevice; ANALYTICS-search-executed-route (PR #6223) adds the /api/search count; D-937 added the counter; D-715 added the Mixpanel source label. Fix per packet docs/plans/ANALYTICS-journey-source-match.md: in classifySource use one host-entry matcher for both lists — entry ending in '.' => host.startsWith(entry) || host.includes('.' + entry); bare domain => host === entry || host.endsWith('.' + entry); single label => host.split('.').includes(entry); keep direct/unknown/internal/referral rules and order. In client/src/lib/funnelStep.ts pass window.location.host. Red-first tests: shared/journeyDimensions.test.ts (netflix.com and next.co => referral; x.com/t.me/web.telegram.org/mastodon.social/news.ycombinator.com => social; search.brave.com => search; brave.com.evil.example => referral; existing cases green) and new client/src/lib/funnelStep.test.ts (jsdom; same-site referrer => source internal, google => search, empty => direct, fetch rejection swallowed, body keys only step/source/device). No schema, migration, route, API shape, package, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-journey-source-match.md."
+}

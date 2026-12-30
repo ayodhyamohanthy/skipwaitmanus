@@ -26,15 +26,18 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess, type ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { referDoorHref, referrerPageReturnTo } from "@/lib/referrerSignIn";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { JOINED_FROM_INVITE_MESSAGE } from "@/components/verify/verifyApi";
+import { JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE } from "@/components/verify/verifyApi";
 import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 
-type CompanyResponse = { error?: string; reward?: { rewarded?: boolean }; request?: ClaimedCompanyRequest };
+type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest; passedByYou?: boolean; stillOpen?: boolean };
 type View = "overview" | "setup";
 const alertClass = "rounded-[10px] border border-g-hairline p-3 text-g-small text-g-ink";
 const WORK_EMAIL_SIGN_IN_KEY = "skipwait:employee-sign-in-email";
@@ -52,6 +55,18 @@ function pendingWorkEmailHandoff() {
 
 function markWorkEmailHandoff(marker: typeof WORK_EMAIL_PENDING_LANDING | typeof WORK_EMAIL_LANDED) {
   try { window.sessionStorage.setItem(WORK_EMAIL_SIGN_IN_KEY, marker); } catch { /* storage is best effort */ }
+}
+
+type CompanyFetchFailure = Error & { status?: number };
+
+/** REFER-claimed-review-load-error (D-1345): an honest sentence for a failed request read (never "not available"). */
+function claimedReadFailureMessage(reason: unknown): string {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (offline) return "You are currently offline. Check your connection and try again.";
+  const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror/i.test(reason.message));
+  if (network) return "Unable to reach the server. Please check your connection and try again.";
+  const message = reason instanceof Error ? reason.message.trim() : "";
+  return message || "We could not load this private request. Try again.";
 }
 
 function Kicker({ children }: { children: string }) {
@@ -75,16 +90,26 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
   );
 }
 
-function GoalOverview({ onPreviewAsks, nextHref }: { onPreviewAsks?: () => void; nextHref?: string }) {
+function GoalOverview({ onPreviewAsks, nextHref, inviteCompany }: { onPreviewAsks?: () => void; nextHref?: string; inviteCompany?: string }) {
+  const nextLabel = inviteCompany ? `Verify your work email at ${inviteCompany}` : "Preview incoming referral requests";
   return (
     <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
-          <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
-          <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+          {inviteCompany ? (
+            <>
+              <p className="mt-2 text-g-body font-semibold text-g-ink">Help at {inviteCompany}, on your terms.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+            </>
+          )}
           <div className="mt-4">{nextHref
-            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
-            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -132,6 +157,9 @@ function trapTab(event: KeyboardEvent, container: HTMLElement | null) {
 
 const SETUP_LAST_STEP = 2;
 function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: number; access: ReferrerAccessState; onClose: () => void }) {
+  // MOBILE-custom-dialog-back (D-217530): the setup dialog owns one marked history entry, so the phone's
+  // back gesture closes it in place and keeps /referrer.
+  useSheetBackClose(true, onClose);
   const { getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
@@ -194,6 +222,11 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
                 <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
                 {settings.isPending ? (
                   <p role="status" className="mt-4 text-g-small text-g-ink-2">Checking your work email…</p>
+                ) : settings.isError ? (
+                  <div className="mt-4">
+                    <p role="alert" className={alertClass}>{settings.error.message || "We could not load your referrer settings."}</p>
+                    <div className="mt-3"><GoalButton variant="outline" busy={settings.isFetching} busyLabel="Trying again…" onClick={() => { void settings.refetch(); }}>Try again</GoalButton></div>
+                  </div>
                 ) : domain ? (
                   <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3" role="status"><BadgeCheck className="h-5 w-5 shrink-0 text-g-ink" aria-hidden="true" /><span><strong className="block text-g-label">Verified · {settings.data?.companyName ?? domain}</strong><span className="block text-g-meta text-g-ink-3">Work email confirmed for {domain}</span></span></div>
                 ) : (
@@ -339,6 +372,10 @@ export default function GoalReferrer() {
   // D-064: the signed-in unverified gate only trusts a real company domain and a bounded invite code.
   const safeInviteCompany = normalizeAlertDomain(inviteCompany) ?? "";
   const safeInviteCode = /^[A-Za-z0-9_-]{1,64}$/.test(inviteCode) ? inviteCode : "";
+  // D-2200: a signed-out colleague opening a valid coverage invite link sees the invitation before signing in.
+  // D-2901: the colleague invite link carries only a company, so a valid company with no invite code shows it too;
+  // a supplied code that fails validation keeps the generic page (D-2200).
+  const signedOutInvite = !isSignedIn && Boolean(safeInviteCompany) && (!inviteCode || Boolean(safeInviteCode));
   const claimedRequestId = Number(params.get("request"));
   const hasClaimedRequestId = Number.isInteger(claimedRequestId) && claimedRequestId > 0;
   const view: View = params.get("view") === "setup" ? "setup" : "overview";
@@ -346,7 +383,9 @@ export default function GoalReferrer() {
   const workEmailHandoff = pendingWorkEmailHandoff();
   const employeeSignInEmail = workEmailHandoff === WORK_EMAIL_PENDING_LANDING ? "" : workEmailHandoff;
   const [setupStep, setSetupStep] = useState<number | null>(null);
-  const [decision, setDecision] = useState<"" | "approved" | "passed">("");
+  const [decision, setDecision] = useState<"" | "approved" | "passed" | "declined">("");
+  // REFER-claimed-review-passed-state (D-4250): this account's own pass on the linked request, read back on a reload or revisit.
+  const [passedState, setPassedState] = useState<{ stillOpen: boolean } | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [message, setMessage] = useState("");
   // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry after an error keeps the choice.
@@ -355,6 +394,14 @@ export default function GoalReferrer() {
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
   const [inboxError, setInboxError] = useState("");
+  // REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question only reads can_ask
+  // while the viewer holds a current claim event; opening a pending claimed review claims it once and remounts
+  // the panel once the claim resolves.
+  const [claimState, setClaimState] = useState<"claimed" | "refused" | null>(null);
+  const claimAttempted = useRef<Set<number>>(new Set());
+  // REFER-claimed-review-load-error (D-1345): a failed claimed-request read can be retried, except a 404.
+  const [claimedRetryable, setClaimedRetryable] = useState(false);
+  const [claimedAttempt, setClaimedAttempt] = useState(0);
   const [workEmailError, setWorkEmailError] = useState("");
   const [coverageRewardMessage, setCoverageRewardMessage] = useState("");
   const [employeeEnrollmentReady, setEmployeeEnrollmentReady] = useState(false);
@@ -373,6 +420,7 @@ export default function GoalReferrer() {
   useEffect(() => {
     applySeo({ title: "Verify a work email to review private referrals", description: "Verify a company email once, then review private referral requests for your own company and choose whether to help. Reviewing never costs you anything.", path: "/referrer" });
   }, []);
+  useEffect(() => { setClaimState(null); }, [claimedRequestId]);
   useEffect(() => { if (params.get("setup") === "work-email" && view === "overview" && isSignedIn) setSetupStep(1); }, [isSignedIn, view]);
   // D-064: a signed-in unverified colleague keeps the link's invite code in the existing session key for /verify.
   useEffect(() => {
@@ -383,8 +431,21 @@ export default function GoalReferrer() {
   const companyFetch = async (path: string, init?: RequestInit) => {
     const token = await getToken();
     const response = await fetch(path, { ...init, headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, credentials: "include" });
-    const payload = await readApiJson<CompanyResponse>(response, "We could not complete that private company request");
-    if (!response.ok) throw new Error(payload.error || "We could not complete that private company request");
+    let payload: CompanyResponse;
+    try {
+      payload = await readApiJson<CompanyResponse>(response, "We could not complete that private company request");
+    } catch (reason) {
+      // Keep the status so a 404 can be told apart from a failed read (REFER-claimed-review-load-error, D-1345).
+      const failure: CompanyFetchFailure = reason instanceof Error ? reason : new Error("We could not complete that private company request");
+      failure.status = response.status;
+      throw failure;
+    }
+    if (isWorkEmailCodeRequired(response.status, payload as Record<string, unknown>)) notifyWorkEmailCodeRequired();
+    if (!response.ok) {
+      const failure: CompanyFetchFailure = new Error(payload.error || "We could not complete that private company request");
+      failure.status = response.status;
+      throw failure;
+    }
     return payload;
   };
 
@@ -399,6 +460,7 @@ export default function GoalReferrer() {
       markWorkEmailHandoff(WORK_EMAIL_PENDING_LANDING);
       // D-055: a completed coverage invite rewards the inviting job seeker only; skipwait.me never pays referrers.
       if (payload.reward?.rewarded) setCoverageRewardMessage(JOINED_FROM_INVITE_MESSAGE);
+      else if (payload.reward?.reason === "pending_first_decision") setCoverageRewardMessage(JOINED_FROM_INVITE_PENDING_MESSAGE);
       if (savedInviteCode) window.sessionStorage.removeItem(coverageInviteSessionKey);
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
@@ -413,14 +475,55 @@ export default function GoalReferrer() {
     const path = hasClaimedRequestId ? `/api/company-referrals/${claimedRequestId}` : "/api/company-referrals/inbox";
     void companyFetch(path).then(payload => {
       if (!active) return;
-      if (hasClaimedRequestId) { setClaimedRequest(payload.request || null); setActiveDocument(0); }
+      if (hasClaimedRequestId) {
+        if (payload.request) { setClaimedRequest(payload.request); setPassedState(null); setActiveDocument(0); }
+        else if (payload.passedByYou === true) { setInboxError(""); setPassedState({ stillOpen: payload.stillOpen === true }); }
+        else { setPassedState(null); setClaimedRetryable(true); setInboxError("We could not load this private request. Try again."); }
+      }
     }).catch((error: unknown) => {
       if (!active) return;
-      if (hasClaimedRequestId) setInboxError("This private request is not available to your verified employee account.");
-      else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
+      if (hasClaimedRequestId) {
+        setPassedState(null);
+        // REFER-claimed-review-load-error (D-1345): only a 404 says the request is not available to this account;
+        // every other failure keeps the server's own message (or an honest offline/network sentence) and can be retried.
+        if ((error as CompanyFetchFailure | null)?.status === 404) {
+          setClaimedRetryable(false);
+          setInboxError("This private request is not available to your verified employee account.");
+        } else {
+          setClaimedRetryable(true);
+          setInboxError(claimedReadFailureMessage(error));
+        }
+      } else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
     }).finally(() => { if (active) setInboxReady(true); });
     return () => { active = false; };
-  }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view]);
+  }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view, claimedAttempt]);
+
+  // REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question only reads can_ask while
+  // the viewer holds a current claim event, and an allocated pending request has none until claimed. The email
+  // landing (/referrer?request=:id) claims the pending request once (the server's idempotent claim:<userId>
+  // operation) and the panel remounts after the claim resolves so it reads can_ask instead of unavailable. A
+  // refusal shows in the page alert and never blocks reading the request or deciding.
+  useEffect(() => {
+    if (!isSignedIn || !verified || !claimedRequest || claimedRequest.status !== "pending") return;
+    const requestId = claimedRequest.id;
+    if (claimAttempted.current.has(requestId)) return;
+    claimAttempted.current.add(requestId);
+    void companyFetch(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
+      .then(() => { setClaimState("claimed"); })
+      .catch((reason: unknown) => {
+        setClaimState("refused");
+        setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
+      });
+  }, [isSignedIn, verified, claimedRequest]);
+
+  const retryClaimedRequest = () => {
+    if (!hasClaimedRequestId) return;
+    setClaimedRetryable(false);
+    setPassedState(null);
+    setInboxError("");
+    setInboxReady(false);
+    setClaimedAttempt(value => value + 1);
+  };
 
   useEffect(() => {
     if (!isSignedIn || !verified || !employeeEnrollmentReady || workEmailError || !inboxReady || claimedRequest || hasClaimedRequestId || inboxError || view !== "overview") return;
@@ -430,17 +533,17 @@ export default function GoalReferrer() {
     go(safeReturnTo || "/inbox");
   }, [claimedRequest, employeeEnrollmentReady, workEmailHandoff, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view, workEmailError]);
 
-  const decide = async (approved: boolean) => {
+  const decide = async (approved: boolean, declineRuleIndex?: number | null) => {
     if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", ...(approved ? { ethicsConfirmed: true } : {}), ...(!approved && declineRuleIndex !== undefined ? { declineRuleIndex } : {}), message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
       if (approved) {
         const confirmed = readConfirmedAcceptance(result);
         if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
         countConfirmedVouch(confirmed);
       }
-      setDecision(approved ? "approved" : "passed");
+      setDecision(approved ? "approved" : (result as { status?: string } | null)?.status === "declined" ? "declined" : "passed");
     } catch (error) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
@@ -451,15 +554,34 @@ export default function GoalReferrer() {
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
+  // REFER-claimed-review-passed-state (D-4250): a reload or reopened request email link after this account passed
+  // reads its own passed state back (never anyone else's) instead of the false not-available sentence.
+  if (isSignedIn && verified && hasClaimedRequestId && passedState) {
+    if (passedState.stillOpen) return <DecisionRecorded decision="passed" request={null} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
+    return (
+      <ReviewFrame screen="referrer-passed" eyebrow="PRIVATE REVIEW" title="You passed privately." backHref="/inbox">
+        <div className="mt-7 max-w-xl">
+          <p className="text-g-body text-g-ink-2">You passed on this referral request. Your name was never shown. This referral request is no longer open.</p>
+          <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/inbox">Return to My Company Inbox</Link></GoalButton></div>
+        </div>
+      </ReviewFrame>
+    );
+  }
+  // REFER-claimed-review-revisit-state (D-1388): a reopened email link or reload reads the already-accepted
+  // request back with its post-approval status; show the recorded acceptance instead of the pending form.
+  if (claimedRequest?.status !== undefined && isPostApprovalReferralStatus(claimedRequest.status)) return <DecisionRecorded decision="approved" request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={(approved, declineRuleIndex) => { void decide(approved, declineRuleIndex); }} clarifyKey={claimState ?? undefined} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">
-          {inboxReady
-            ? <p role="alert" className={alertClass}>{inboxError || "This private request is not available to your verified employee account."}</p>
-            : <GoalSkeletonRows density="company" count={3} />}
+          {inboxReady ? (
+            <>
+              <p role="alert" className={alertClass}>{inboxError || "This private request is not available to your verified employee account."}</p>
+              {claimedRetryable ? <div className="mt-4"><GoalButton variant="primary" size="sm" onClick={retryClaimedRequest}>Try again</GoalButton></div> : null}
+            </>
+          ) : <GoalSkeletonRows density="company" count={3} />}
         </div>
       </ReviewFrame>
     );
@@ -468,7 +590,13 @@ export default function GoalReferrer() {
   const overviewAlert = isSignedIn && view === "overview" ? workEmailError || inboxError : "";
 
   const workspace = (() => {
-    if (!isSignedIn) return view === "setup" ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} /> : <GoalOverview nextHref={doorHref} />;
+    if (!isSignedIn) {
+      const signedOut = view === "setup"
+        ? <GoalCapacityPanel isSignedIn={false} getToken={getToken} onSignIn={() => go(doorHref)} />
+        : <GoalOverview nextHref={doorHref} inviteCompany={signedOutInvite ? safeInviteCompany : undefined} />;
+      if (!signedOutInvite) return signedOut;
+      return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode || undefined} /></div>{signedOut}</>;
+    }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
     if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
     if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} returnTo={verifyReturnTo === "/referrer-setup" ? undefined : verifyReturnTo} />;

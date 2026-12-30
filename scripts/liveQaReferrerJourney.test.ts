@@ -41,6 +41,15 @@ describe("what the referrer page may write", () => {
     expect(isAllowedReferrerWrite("POST", "/api/referrer-fast-track/me/resume")).toBe(true);
   });
 
+  it("lets the referrer journey claim the pending request it opens, and nothing shaped like it", () => {
+    expect(isAllowedReferrerWrite("POST", "/api/company-referrals/42/claim")).toBe(true);
+    for (const [method, target] of [
+      ["GET", "/api/company-referrals/42/claim"],
+      ["POST", "/api/company-referrals/0/claim"],
+      ["POST", "/api/company-referrals/42/claim/extra"],
+    ]) expect(isAllowedReferrerWrite(method, target), `${method} ${target}`).toBe(false);
+  });
+
   it("never lets Mark as referred, messages, screen names, payments or the administrator through", () => {
     for (const [method, target] of [
       ["POST", "/api/company-referrals/42/progress"],
@@ -237,6 +246,12 @@ describe("sandbox request preflight with the demo seeker's free-only wallet (BUG
 
   it("creates the sandbox request when the free-only wallet's bucket reads zero, because the server tops it up at creation", async () => {
     const fake = api(0);
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
+    expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
+  });
+
+  it("creates the sandbox request for the demo seeker's D-393 TEST-site banded plan wallet (BUG-6791)", async () => {
+    const fake = api(2, { plan: "early_to_mid" });
     await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
     expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
   });

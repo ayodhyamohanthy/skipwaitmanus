@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# PROCESS-lane-attribution (29 Dec 2026): put `Lane: <agent-id>` in the message when the lane id is known.
+# It never refuses: with no LANE_ID the message is left exactly as it was.
+exec node "$(git rev-parse --show-toplevel)/scripts/laneGuard.mjs" commit-msg "$1"

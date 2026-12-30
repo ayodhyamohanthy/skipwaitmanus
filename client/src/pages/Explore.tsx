@@ -43,7 +43,7 @@ import { askJobFromSearchHit, type AskJobSelection } from "./explore/askJobSelec
 import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { orderCompanyOptions } from "./explore/companyOptionOrder";
-import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
+import { saveAskPrefillForHandover, searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { AliasCaption } from "./explore/AliasCaption";
 import { searchCommit } from "./explore/searchCommit";
 import { useReachTelemetry } from "./explore/reachTelemetryHook";
@@ -234,11 +234,17 @@ export default function Explore() {
   // Whether the company exists is a question about the query alone: the active
   // function chip only narrows what the directory shows, so it never makes a company unlisted.
   const queryMatches = useMemo(() => {
+    // PERF-explore-warm-budget: with no function chip active, this is the same question `shown`
+    // already answered - same query, same null function filter, and both fall back to the same
+    // single website row - so reuse it instead of filtering and sorting the directory a second
+    // time on mount. A chip narrows what the directory shows without changing whether the company
+    // exists, which is why only that case needs its own pass.
+    if (fn === null) return shown;
     const filtered = filterCompanies(companies ?? [], { query, fn: null });
     if (filtered.length > 0 || !websiteCompany) return filtered;
     const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
     return row ? [row] : [];
-  }, [companies, query, websiteCompany]);
+  }, [companies, query, websiteCompany, fn, shown]);
   const queryMatched = queryMatches.length > 0;
   const noMatch = typeahead && Boolean(companies) && companySearch.status === "ready" && companySearch.noMatch && !queryMatched;
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
@@ -376,6 +382,15 @@ export default function Explore() {
       setAskPendingJob(selection);
     }
   };
+  // EXPLORE-results-change-search (D-14000): the result's "Change search" control scrolls the search
+  // card into view and focuses its input; no state, query, results or URL changes.
+  const searchCardRef = useRef<HTMLDivElement | null>(null);
+  const changeSearch = () => {
+    const card = searchCardRef.current;
+    if (!card) return;
+    card.scrollIntoView({ block: "center" });
+    card.querySelector<HTMLInputElement>('[data-testid="goal-search-input"] input')?.focus({ preventScroll: true });
+  };
   const findCompany = () => {
     if (!query.trim() || invalidMessage) return;
     if (universalCommit) {
@@ -391,7 +406,10 @@ export default function Explore() {
       return;
     }
     if (unlistedAnswered) {
-      navigate(searchNoMatchLine(query, companySearch.kind).href);
+      const line = searchNoMatchLine(query, companySearch.kind);
+      // ASK-fresh-link-wins: the pasted link the seeker is handing to /ask beats any older saved prefill.
+      saveAskPrefillForHandover(line.href);
+      navigate(line.href);
       return;
     }
     if (jobTitleAnswer) {
@@ -437,7 +455,7 @@ export default function Explore() {
     directoryBody = (
       <div>
         <GoalEmptyState className="px-0" title="No matching companies yet" body="Try a wider search. If your company is missing, request it and we’ll open the door." action={{ label: "Clear filters", onClick: clearFilters }} />
-        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
+        {noMatch ? null : <p className="text-g-meta"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>}
       </div>
     );
   } else {
@@ -494,14 +512,18 @@ export default function Explore() {
         </Suspense>
       ) : undefined}
     >
-      <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-6">
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
         <Suspense fallback={null}><BestBets /></Suspense>
         {/* SPEC-first-ask A: what the search found comes before the card that asks for a title and a
             city, or the search arrives with its own answer buried under another question. */}
-        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /></Suspense> : null}
-        <div className="mt-6 max-gdesk:mt-5">
+        {discoveredJobs && pickedDiscovered ? <Suspense fallback={null}><DiscoveredCompanyJobs company={pickedDiscovered} /></Suspense> : typeahead && companySearch.status === "ready" ? <Suspense fallback={null}><UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} onChangeSearch={changeSearch} /></Suspense> : null}
+        {/* CONSENT-first-step-band (D-10002): on a first-visit phone the pinned consent card sits over the Search
+            commit at 320x640 and 360x640, so the top spacing collapses by the published band (--sw-consent-height)
+            to lift the first step clear on first load, and the block pays the band as its scroll margin and bottom
+            padding when it is brought into view; a stored choice (0px band) leaves today's spacing exactly. */}
+        <div ref={searchCardRef} className="mt-6 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
         <GoalNextStep reason="Search a job title, a company or paste a job link.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
@@ -538,7 +560,7 @@ export default function Explore() {
                 <GoalButton
                   variant="primary"
                   touch="large"
-                  className="w-full @3xl:w-auto @3xl:min-w-[200px]"
+                  className="w-full @3xl:w-auto @3xl:min-w-[200px] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
                   disabledReason={
                     invalidMessage ?? (!query.trim()
                       ? "Enter a job title, company or job link."
@@ -592,14 +614,15 @@ export default function Explore() {
             <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => { setFn(pressed ? item : null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           ))}
         </div>
+        {/* D-086.mount / D-120000: the browse state only (empty search); renders nothing while the switch is off.
+            A function chip filters the directory, not the search, so the list stays mounted under it. */}
+        {!query.trim() ? <div className="mt-10"><Suspense fallback={null}><CompanyDemandList /></Suspense></div> : null}
         {directoryBody}
-        {/* D-086.mount: the browse state only (empty search); renders nothing while the switch is off. */}
-        {!query.trim() && !fn ? <div className="mt-10"><Suspense fallback={null}><CompanyDemandList /></Suspense></div> : null}
         <section className="mt-10" aria-label="How it goes">
           <h2 className="text-g-heading text-g-ink">How it goes</h2>
           <ol className="mt-3 divide-y divide-g-hairline border-t border-g-hairline">
             {[
-              ["Find your company", "Search companies where verified employees can review requests."],
+              ["Search a job title, a company or paste a job link", "One box takes any of the three, and the results say whether a verified employee is at the company yet."],
               ["Paste the job link and say why you fit", "One link and three short reasons. Your name and resume stay private until an employee accepts."],
               ["A verified employee accepts and refers", "You see their answer in My referrals. No referral is guaranteed."],
             ].map(([title, body], index) => (
@@ -807,9 +830,9 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">
-          <Link href={noMatchLine.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
+          <Link href={noMatchLine.href} onClick={() => saveAskPrefillForHandover(noMatchLine.href)} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
           {noMatchLine.note ? <p className="text-g-meta text-g-ink-3">{noMatchLine.note}</p> : null}
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
+          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="g-hit underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
         </div>
       ) : null}
     </>

@@ -6,7 +6,7 @@
 // Both are fixed at the writer. This module keeps the one answer both of them now read: the route's declaration,
 // the language the server declared for this document, and a language the person actually chose on this device.
 import { useEffect } from "react";
-import { publicRoute } from "@shared/publicRoutes";
+import { publicRouteLang } from "@shared/publicRouteLang";
 import { getLanguage, hasChosenLanguage, useLanguage } from "./i18nStore";
 
 /** The path the server rendered this document for, and the language it declared for it. */
@@ -28,7 +28,7 @@ export function serverLangFor(path: string): string | null {
 export function desiredDocumentLang(path: string = typeof location === "undefined" ? "" : location.pathname): string {
   if (hasChosenLanguage()) return getLanguage();
   const here = typeof location === "undefined" ? path : location.pathname;
-  return publicRoute(path)?.lang ?? publicRoute(here)?.lang ?? serverLangFor(path) ?? getLanguage();
+  return publicRouteLang(path) ?? publicRouteLang(here) ?? serverLangFor(path) ?? getLanguage();
 }
 
 /**

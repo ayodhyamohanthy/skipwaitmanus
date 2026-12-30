@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "picker-verify-merged-done",
   "branch": "agent/queue/picker-verify-merged-done",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1348",
   "dependsOn": [],
   "epic": "ROADMAP",

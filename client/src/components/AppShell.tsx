@@ -15,7 +15,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfacePath, referDoorHref, referrerDoorReturnTo } from "@/lib/referrerSignIn";
+import { isReferrerSurfaceLocation, referDoorHref, referrerDoorReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { useMemo, type ReactNode } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
@@ -52,7 +52,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const verifiedReferrer = access.status === "verified" || access.status === "code_required";
   // Referrer surfaces show only the person's count, without plan/purchase linkage
   // (D-222). The D-055 no-pay/no-charge rule and D-057 session gate stay intact.
-  const onReferrerSurface = isReferrerSurfacePath(path);
+  // REFER-invite-mode-shell-entry (D-1391): /invite is a referrer surface only in its invite mode.
+  const onReferrerSurface = isReferrerSurfaceLocation(path, typeof window === "undefined" ? "" : window.location.search);
   // REFER-request-verify-return (D-1281): /referrer renders in this shell, so a signed-out header Sign in on
   // /referrer?request=<id> carries the waiting request through the door and sign-in; any other referrer surface
   // keeps the /referrer-setup default (GoalAppShell.tsx does the same for the goal shell).
@@ -72,7 +73,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
   // PERF-phone-budget-2500-next: a referrer surface hides the credits pill (D-055), so it does not read it.
-  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // D-222 over D-467: the balance is read on every signed-in surface, so the seeker and referrer headers cannot
+  // disagree about the same number. The pill decides how it renders, not whether it has a number to render.
+  const credits = useCreditBalance(Boolean(isSignedIn));
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {

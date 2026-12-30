@@ -28,6 +28,13 @@ export const FUNNEL_COUNTER_STEPS = [
  * total and its source/device breakdown keep reading only these two labels.
  */
 export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+/**
+ * ADMIN-funnel-drawer-counters (D-1365): the three self-reported counter steps the app writes on
+ * its own path. They are rows in the same `funnelDaily` read as the visit counters but are not
+ * visits, so their counts live in `drawerCounts` and never change the visit total.
+ */
+export const DRAWER_COUNTER_STEPS = ["search_executed", "ask_drawer_opened", "ask_drafted_from_search"] as const;
+export type DrawerCounterStep = (typeof DRAWER_COUNTER_STEPS)[number];
 export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
 export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
 export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
@@ -49,6 +56,15 @@ export const DEFAULT_ACTIVATION_FUNNEL_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /**
+ * D-1495: the UTC day key (YYYY-MM-DD) of the first UTC midnight at or after `sinceMs`.
+ * Exact midnight keeps that same day; a mid-day window start drops the partial boundary day so
+ * the visit step's `funnelDaily` day rows count the same exact-instant window as every event step.
+ */
+export function funnelVisitWindowStartDay(sinceMs: number): string {
+  return new Date(Math.ceil(sinceMs / DAY_MS) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
  * Successful auth events that mean a person signed in (server/authEvents.ts AUTH_ACTIONS).
  * Admin/reviewer sign-ins, sign-out, step-up, password reset and code sends are not sign-ins.
  */
@@ -60,6 +76,13 @@ export const ACTIVATION_SIGN_IN_ACTIONS = [
   "auth.work_email_code_verified",
   "auth.passkey_sign_in",
 ] as const;
+
+/**
+ * ADMIN-funnel-seen-referrer (D-1405): referrer transitions that mean a verified referrer acted on
+ * the request, so they imply the ask was seen even when no view activity row exists.
+ */
+export const SEEN_REFERRER_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
+const SEEN_REFERRER_ACTION_SET: ReadonlySet<string> = new Set(SEEN_REFERRER_ACTIONS);
 
 export const activationFunnelStepSchema = z.object({
   key: z.enum(ACTIVATION_FUNNEL_STEPS),
@@ -81,6 +104,21 @@ export const activationFunnelVisitCountsSchema = z.object({
 });
 export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
 
+/** D-1365: one drawer counter step with its closed source/device breakdown. Counts only. */
+export const activationFunnelDrawerStepSchema = z.object({
+  key: z.enum(DRAWER_COUNTER_STEPS),
+  count: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: journeySourceSchema, count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: journeyDeviceSchema, count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelDrawerStep = z.infer<typeof activationFunnelDrawerStepSchema>;
+/** D-1365: the three drawer counter steps; `measured: true` means the `funnelDaily` read succeeded. */
+export const activationFunnelDrawerCountsSchema = z.object({
+  measured: z.literal(true),
+  steps: z.array(activationFunnelDrawerStepSchema),
+});
+export type ActivationFunnelDrawerCounts = z.infer<typeof activationFunnelDrawerCountsSchema>;
+
 function requestConversionPct(signedInAccounts: number, sendingAccounts: number): number | null {
   return signedInAccounts === 0 ? null : Math.round(100 * sendingAccounts / signedInAccounts);
 }
@@ -91,6 +129,8 @@ export const activationFunnelSchema = z.object({
   steps: z.array(activationFunnelStepSchema),
   /** D-937: additive visit counts; absent or null on an older API answer keeps visit not measured. */
   visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
+  /** D-1365: additive drawer counter counts; absent or null on an older answer means not measured. */
+  drawerCounts: activationFunnelDrawerCountsSchema.nullable().optional(),
   /** D-1154: observed accounts only. Older replies have no matched cohort. */
   requestConversion: z.strictObject({
     signedInAccounts: z.number().int().nonnegative(),
@@ -165,6 +205,8 @@ export type ActivationFunnelInput = {
   visitCounts?: readonly ActivationFunnelVisitRow[] | null;
   /** D-1325: `ask_draft.saved` activity rows in the window; absent or null keeps drafted not measured. */
   draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
+  /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
+  viewedRequestIds?: readonly number[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -285,8 +327,16 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
+  // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
+  // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
+  const seenIds = new Set<number>();
+  for (const id of input.viewedRequestIds ?? []) {
+    if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
@@ -295,24 +345,38 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   // step not measured (never zero); invalid labels and days outside the window are ignored.
   const visitRows = input.visitCounts ?? null;
   const visitMeasured = visitRows !== null;
-  const sinceDay = new Date(since).toISOString().slice(0, 10);
+  const sinceDay = funnelVisitWindowStartDay(since);
   const todayDay = new Date(nowMs).toISOString().slice(0, 10);
   const sourceTotals = new Map<JourneySource, number>();
   const deviceTotals = new Map<JourneyDevice, number>();
+  const drawerTotals = new Map<DrawerCounterStep, { total: number; sourceTotals: Map<JourneySource, number>; deviceTotals: Map<JourneyDevice, number> }>();
   let visitTotal = 0;
   if (visitRows) {
-    const stepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+    const visitStepSet: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+    const drawerStepSet: ReadonlySet<string> = new Set(DRAWER_COUNTER_STEPS);
     const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
     const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
     for (const row of visitRows) {
-      if (!stepSet.has(row.step) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
+      const isVisit = visitStepSet.has(row.step);
+      const isDrawer = drawerStepSet.has(row.step);
+      if ((!isVisit && !isDrawer) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
       const day = dayKeyOf(row.day);
       if (day === null || day < sinceDay || day > todayDay) continue;
       const count = Number.isFinite(row.count) && row.count > 0 ? Math.floor(row.count) : 0;
       if (count === 0) continue;
-      visitTotal += count;
       const source = row.source as JourneySource;
       const device = row.device as JourneyDevice;
+      if (isDrawer) {
+        // D-1365: same closed validation and UTC-day window, kept separate from the visit total.
+        const step = row.step as DrawerCounterStep;
+        const entry = drawerTotals.get(step) ?? { total: 0, sourceTotals: new Map<JourneySource, number>(), deviceTotals: new Map<JourneyDevice, number>() };
+        entry.total += count;
+        entry.sourceTotals.set(source, (entry.sourceTotals.get(source) ?? 0) + count);
+        entry.deviceTotals.set(device, (entry.deviceTotals.get(device) ?? 0) + count);
+        drawerTotals.set(step, entry);
+        continue;
+      }
+      visitTotal += count;
       sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + count);
       deviceTotals.set(device, (deviceTotals.get(device) ?? 0) + count);
     }
@@ -322,6 +386,23 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
         total: visitTotal,
         bySource: JOURNEY_SOURCES.filter(source => sourceTotals.has(source)).map(source => ({ source, count: sourceTotals.get(source) ?? 0 })),
         byDevice: JOURNEY_DEVICES.filter(device => deviceTotals.has(device)).map(device => ({ device, count: deviceTotals.get(device) ?? 0 })),
+      }
+    : null;
+  // D-1365: the same funnelDaily read, same failure rule: absent rows mean not measured, never zero.
+  const drawerCounts: ActivationFunnelDrawerCounts | null = visitMeasured
+    ? {
+        measured: true,
+        steps: DRAWER_COUNTER_STEPS.map(key => {
+          const entry = drawerTotals.get(key);
+          const drawerSources = entry?.sourceTotals ?? new Map<JourneySource, number>();
+          const drawerDevices = entry?.deviceTotals ?? new Map<JourneyDevice, number>();
+          return {
+            key,
+            count: entry?.total ?? 0,
+            bySource: JOURNEY_SOURCES.filter(source => drawerSources.has(source)).map(source => ({ source, count: drawerSources.get(source) ?? 0 })),
+            byDevice: JOURNEY_DEVICES.filter(device => drawerDevices.has(device)).map(device => ({ device, count: drawerDevices.get(device) ?? 0 })),
+          };
+        }),
       }
     : null;
 
@@ -336,6 +417,10 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
       const id = row.actorUserId;
       if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
       if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      // D-1530: drafters are the Signed in cohort — a save counts only when the account's first
+      // observed in-window sign-in is at or before the save (the senders rule), so the share is 0-100%.
+      const first = firstSignInByAccount.get(id);
+      if (first === undefined || timeOf(row.createdAt) < first) continue;
       drafters.add(id);
     }
   }
@@ -345,7 +430,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     sign_in: people.size,
     ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
-    seen_by_referrer: requests.filter(row => row.coverageVisibleAt != null).length,
+    seen_by_referrer: seenIds.size,
     accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };
@@ -363,7 +448,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const signedInAccounts = firstSignInByAccount.size;
   const sendingAccounts = senders.size;
   return {
-    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts,
+    windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts, drawerCounts,
     requestConversion: { signedInAccounts, sendingAccounts, conversionPct: requestConversionPct(signedInAccounts, sendingAccounts) },
   };
 }

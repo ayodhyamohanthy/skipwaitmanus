@@ -68,6 +68,28 @@ describe("server Sentry wiring", () => {
     }
   });
 
+  // CAPTURE-context-tags (30 Dec 2026): three issues from three call sites arrived with no context at all, so a
+  // capture whose reason cannot be read is only half an instrument. The categorical keys now also ride out as tags;
+  // a count or a free-form value deliberately does not, because tag cardinality is what makes tags unsearchable.
+  it("sends the categorical capture context as tags, and leaves counts and free-form values in extra", async () => {
+    const captureException = vi.fn();
+    vi.doMock("@sentry/node", () => ({ init: vi.fn(), captureException, flush: vi.fn() }));
+    process.env.SENTRY_DSN = "https://public@example.invalid/1";
+    try {
+      const sentry = await import("./sentry");
+      expect(sentry.initServerSentry()).toBe(true);
+      sentry.captureServerError(new Error("preview failed"), { area: "referral_quote", shape: "banded_preview_failed", count: 3, note: "free form text" });
+      const options = captureException.mock.calls[0]?.[1] as { tags?: Record<string, string>; extra?: Record<string, unknown> };
+      expect(options.tags).toEqual({ "capture.area": "referral_quote", "capture.shape": "banded_preview_failed" });
+      // extra is unchanged, so nothing that was captured before is lost.
+      expect(options.extra).toEqual({ area: "referral_quote", shape: "banded_preview_failed", count: 3, note: "free form text" });
+    } finally {
+      delete process.env.SENTRY_DSN;
+      vi.doUnmock("@sentry/node");
+      vi.resetModules();
+    }
+  });
+
   // D-090-BYOR review finding H1 (P1, privacy §4.3.16): the server SDK attaches the
   // incoming request to every event captured inside it, so the invite token reached
   // Sentry in `transaction`, `request.url` and the `referer` header even though the

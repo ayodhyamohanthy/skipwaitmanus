@@ -207,11 +207,11 @@ describe("release-verify-catch-up.yml", () => {
   });
 
   it("lets the newest completion decide", () => {
-    // Keyed to the surface, not the head: a group carrying the head sha is a new group on every push, so an
-    // older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
-    // four queued Deploy Web catch-up runs for four different heads). The decision reads main's tip, so the
-    // newest run decides for the newest tip; D-865 still stops one head being decided twice.
-    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up\n {2}cancel-in-progress: true$/m);
+    // DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, for the same measured reason as the
+    // deploy catch-ups - surface-keyed, an arrival for one head cancelled the run deciding another, so the replay
+    // that followed re-decided it (28 Dec 2026: eight Release verify catch-up runs for one head, none for that
+    // head's own CI). D-865 still stops one head being decided twice, and now the completed decision survives.
+    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}\n {2}cancel-in-progress: true$/m);
   });
 
   it("decides with the module, then dispatches Release verify on main with the unverified SHA", () => {

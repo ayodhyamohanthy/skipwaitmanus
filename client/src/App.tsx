@@ -3,10 +3,10 @@ import React, { Suspense } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
-import { Redirect, Route, Switch, useLocation } from "wouter";
+import { Redirect, Route, Switch, useLocation, useSearch } from "wouter";
 import { standDownHeroIslandOffRoute } from "@/lib/heroIsland";
 import { isMixpanelActive } from "@/lib/mixpanel";
-import { trackLandingView } from "@/lib/journeyEvents";
+import { trackLandingView, rememberJourneyCampaign } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -102,10 +102,11 @@ const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGrou
 const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
 // GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
 const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
-// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+// DRIVE-ui (D-177, D-476): shareable team referral drives; REFERRAL_DRIVES_ENABLED is true (shared/clientRouteFlags.ts).
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
+const AccountDeletion = lazy(() => import("./pages/AccountDeletion"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
@@ -186,6 +187,10 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
+  const search = useSearch();
+  // ANALYTICS-signup-attribution-campaign-memory (D-1535): remember the landing URL's closed campaign
+  // labels before sign-in even without analytics consent; nothing is sent to Mixpanel before consent.
+  useEffect(() => { rememberJourneyCampaign(search); }, [path, search]);
   // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
   // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
   useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
@@ -358,6 +363,7 @@ function Router() {
             <AppShell><Billing /></AppShell>
           </Route>
           <Route path="/privacy" component={TrustPrivacy} />
+          <Route path="/account-deletion" component={AccountDeletion} />
           <Route path="/terms" component={Terms} />
           <Route path="/refunds" component={RefundPolicy} />
           <Route path="/shipping" component={ShippingPolicy} />

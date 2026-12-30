@@ -11,6 +11,14 @@
 // reads verified again). Each condition alerts at most once per UTC day, and nothing runs while the catalog is
 // switched off (JOB_CATALOG_ENABLED false). Streaks and alerts are durable operationalActivityLogs rows.
 //
+// JOBS-watchdog-retired (owner, 28 Dec 2026): a source whose board host is refused on the employer's own terms is
+// RETIRED, not failing. Wipro and HCLTech were withdrawn on 28 Dec, their syncs are refused by design, and the
+// watchdog paged about both on three consecutive "failed" syncs - a watchdog that cries about the things we chose to
+// do is one nobody reads. A retired source never counts toward the failure threshold and never appears in a failure
+// alert; it is named on one separate line at most. The inverse is the alert that matters: a refused source that is
+// publishing rows again, or one whose refusal no longer covers it while its rows stay in the catalog, means a
+// decision was reversed without withdrawing the rows or the guard has a hole, and that pages.
+//
 // JOBS-empty-admission (owner, 22 Dec 2026): a source can also be admitted, read, and publish nothing, which no
 // alert covered - a zero-posting read is a success, so it is never "failing", and the page then serves an empty
 // company with nothing to distinguish it from one whose wiring never worked. A third condition alerts on a
@@ -25,6 +33,7 @@ import { sendAdminAlertEmail } from "./errorAlerting";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { isPerOrgCatalogProvider } from "./jobSources/cadence";
+import { refusedSourceHost } from "./jobSources/sourceAdmission";
 
 export const JOB_FRESHNESS_WATCHDOG_JOB = "jobs-freshness-watchdog";
 /** The newest open catalog job may be at most this old before the catalog counts as stale. */
@@ -50,7 +59,7 @@ export const JOB_FRESHNESS_ALERT_SOURCE_LINES = 50;
 export const JOB_FRESHNESS_STATE_ACTION = "jobs_freshness.state";
 export const JOB_FRESHNESS_ALERT_ACTION = "jobs_freshness.alert";
 
-export const JOB_FRESHNESS_CONDITIONS = ["stale_catalog", "failing_sources", "empty_sources"] as const;
+export const JOB_FRESHNESS_CONDITIONS = ["stale_catalog", "failing_sources", "empty_sources", "retired_rows"] as const;
 export type JobFreshnessCondition = (typeof JOB_FRESHNESS_CONDITIONS)[number];
 const conditionSchema = z.enum(JOB_FRESHNESS_CONDITIONS);
 
@@ -78,15 +87,28 @@ export type EmptyJobSource = {
 };
 export type EmptyJobSourceWithStreak = EmptyJobSource & { emptySyncs: number };
 
+/**
+ * A source that still holds open catalog rows while the refusal is supposed to stop it publishing. `refused` is the
+ * guard not holding; `withdrawn` is a refusal that stopped covering the host - a decision reversed in the code while
+ * the rows stayed in the catalog.
+ */
+export type RetiredSourceWithRows = {
+  id: number; companyId: number; companyName: string | null; provider: string; boardToken: string; openRows: number;
+  reason: "refused" | "withdrawn";
+};
+
 /** Source id (string) → consecutive failed syncs seen so far, and → consecutive empty checks seen so far. */
 export type WatchdogStreakState = { failing: Record<string, number>; empty?: Record<string, number>;
   /** Per-org sources only: the last read each empty streak was counted on, so a sweep that did not read cannot count. */
-  emptyReadAt?: Record<string, string> };
+  emptyReadAt?: Record<string, string>;
+  /** Source id (string) → board token, for every source refused on its host's terms at the last check. */
+  retired?: Record<string, string> };
 export type WatchdogStateRecord = { at: Date; state: WatchdogStreakState };
 export type JobFreshnessAlertNote =
   | { newestPostedAt: string | null }
   | { sources: ReadonlyArray<{ id: number; provider: string; boardToken: string; failedSyncs: number; lastFetchedAt: string | null }> }
-  | { emptySources: ReadonlyArray<{ id: number; provider: string; boardToken: string; emptySyncs: number; lastCount: number | null; lastFetchedAt: string | null; verifiedAt: string | null }> };
+  | { emptySources: ReadonlyArray<{ id: number; provider: string; boardToken: string; emptySyncs: number; lastCount: number | null; lastFetchedAt: string | null; verifiedAt: string | null }> }
+  | { retiredRows: ReadonlyArray<{ id: number; provider: string; boardToken: string; openRows: number; reason: "refused" | "withdrawn" }> };
 
 export type JobFreshnessWatchdogStore = {
   /** The newest open catalog job's board posting time (publishedAt), or null when there is none. */
@@ -97,6 +119,11 @@ export type JobFreshnessWatchdogStore = {
    * written before this condition still satisfies the type; a store that cannot answer reports none.
    */
   listEmptySources?(): Promise<EmptyJobSource[]>;
+  /**
+   * Sources that still hold open catalog rows, with how many. Optional so a harness written before the retired-source
+   * condition still satisfies the type; a store that cannot answer reports none.
+   */
+  listSourcesWithOpenRows?(): Promise<Array<Omit<RetiredSourceWithRows, "reason">>>;
   readLastState(): Promise<WatchdogStateRecord | null>;
   recordState(state: WatchdogStreakState, now: Date): Promise<void>;
   /**
@@ -122,6 +149,8 @@ const stateSchema = z.strictObject({
   empty: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(1_000_000)).optional(),
   // Optional: state rows written before the per-org cadence carry no `emptyReadAt` key and must still parse.
   emptyReadAt: z.record(z.string().regex(/^\d+$/), z.string()).optional(),
+  // Optional: state rows written before the retired-source condition carry no `retired` key and must still parse.
+  retired: z.record(z.string().regex(/^\d+$/), z.string()).optional(),
 });
 
 /** The UTC day [start, end) a moment falls in; computed in JS, never from the database clock. */
@@ -224,6 +253,10 @@ export function formatJobFreshnessAlert(input: {
   empty?: readonly EmptyJobSourceWithStreak[];
   /** The newest successful source read, when the store can answer; null or absent prints "unknown". */
   lastSuccessfulSyncAt?: Date | null;
+  /** Sources refused on their host's terms at this check: named on one line, never counted as failing. */
+  retired?: readonly { id: number; companyName: string | null; provider: string; boardToken: string }[];
+  /** Retired sources that are publishing rows anyway. Empty when the guard is doing its job. */
+  retiredRows?: readonly RetiredSourceWithRows[];
 }): { subject: string; text: string } {
   const { conditions, newestPostedAt, nowMs, failing } = input;
   const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
@@ -232,6 +265,7 @@ export function formatJobFreshnessAlert(input: {
   if (conditions.includes("stale_catalog")) parts.push("catalog stale");
   if (conditions.includes("failing_sources")) parts.push(`${broken.length} source${broken.length === 1 ? "" : "s"} failing`);
   if (conditions.includes("empty_sources")) parts.push(`${empty.length} source${empty.length === 1 ? "" : "s"} verified and empty`);
+  if (conditions.includes("retired_rows")) parts.push(`${(input.retiredRows ?? []).length} retired source${(input.retiredRows ?? []).length === 1 ? "" : "s"} publishing rows`);
   const subject = `skipwait.me jobs freshness watchdog · ${parts.join(", ")}`;
   const lines: string[] = ["The hourly jobs freshness watchdog found a problem.", ""];
   // Which condition fired, in words, so a posting-age alert is never read as a broken pipeline (19 Dec 2026: a
@@ -240,6 +274,7 @@ export function formatJobFreshnessAlert(input: {
     ...(conditions.includes("stale_catalog") ? ["catalog freshness: no board has posted in over 3 hours"] : []),
     ...(conditions.includes("failing_sources") ? [`${broken.length} source${broken.length === 1 ? "" : "s"} failing 3 syncs in a row`] : []),
     ...(conditions.includes("empty_sources") ? [`${empty.length} verified source${empty.length === 1 ? "" : "s"} that has never published a job`] : []),
+    ...(conditions.includes("retired_rows") ? [`${(input.retiredRows ?? []).length} source(s) we chose not to read are publishing rows`] : []),
   ];
   lines.push(`Condition that fired: ${fired.join("; ")}.`);
   lines.push("A posting-age alert means boards have not published; it does not by itself mean ingestion stopped.");
@@ -267,6 +302,13 @@ export function formatJobFreshnessAlert(input: {
     }
     const more = broken.length - Math.min(broken.length, JOB_FRESHNESS_ALERT_SOURCE_LINES);
     if (more > 0) lines.push(`...and ${more} more failing source(s) not shown.`);
+    const retired = input.retired ?? [];
+    if (retired.length > 0) {
+      // JOBS-watchdog-retired: the count above is honest without paging about our own decision. These are refused on
+      // the employer's terms, so their failed syncs are the refusal working, not a broken board.
+      const names = retired.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(source => `${source.companyName?.trim() || `company #${source.id}`} (${source.provider} ${source.boardToken})`);
+      lines.push(`Not counted above: ${retired.length} source${retired.length === 1 ? "" : "s"} refused on the employer's terms - ${names.join(", ")}.`);
+    }
     lines.push("Check those boards and the hourly job-catalog-sync run.", "");
   }
   if (conditions.includes("empty_sources")) {
@@ -280,6 +322,20 @@ export function formatJobFreshnessAlert(input: {
     const more = empty.length - Math.min(empty.length, JOB_FRESHNESS_ALERT_SOURCE_LINES);
     if (more > 0) lines.push(`...and ${more} more verified-empty source(s) not shown.`);
     lines.push("Read one of those boards by hand: if it lists roles, our reader is not parsing them and the company page is empty for a wiring reason; if it lists none, the employer is quiet and the source should be left unverified or removed rather than served as wired.", "");
+  }
+  if (conditions.includes("retired_rows")) {
+    const publishing = input.retiredRows ?? [];
+    lines.push("Sources we chose not to read that are publishing rows anyway:");
+    for (const source of publishing.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES)) {
+      const name = source.companyName?.trim() || `company #${source.companyId}`;
+      const why = source.reason === "refused"
+        ? "its host is refused and these rows are still open"
+        : "the refusal no longer covers its host and the rows were never withdrawn";
+      lines.push(`- ${name} (${source.provider} ${source.boardToken}, source #${source.id}): ${source.openRows} open row(s); ${why}`);
+    }
+    const more = publishing.length - Math.min(publishing.length, JOB_FRESHNESS_ALERT_SOURCE_LINES);
+    if (more > 0) lines.push(`...and ${more} more retired source(s) with rows not shown.`);
+    lines.push("Either a decision was reversed without withdrawing the rows, or the refusal guard has a hole. Check server/jobSources/sourceAdmission.ts against the open rows in the catalog.", "");
   }
   lines.push(`Checked at ${new Date(nowMs).toISOString()}. One alert per condition per UTC day.`);
   return { subject, text: `${lines.join("\n").trimEnd()}\n` };
@@ -297,13 +353,31 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
     try {
       const store = await storeOf();
       const now = new Date(nowMs);
-      const [newestPostedAt, sources, previous, lastSuccessfulSyncAt, emptySources] = await Promise.all([
+      const [newestPostedAt, allSources, previous, lastSuccessfulSyncAt, allEmptySources, sourcesWithRows] = await Promise.all([
         store.newestOpenJobPostedAt(),
         store.listFailingSources(),
         store.readLastState(),
         store.latestSourceSyncAt ? store.latestSourceSyncAt() : Promise.resolve(null),
         store.listEmptySources ? store.listEmptySources() : Promise.resolve([] as EmptyJobSource[]),
+        store.listSourcesWithOpenRows ? store.listSourcesWithOpenRows() : Promise.resolve([]),
       ]);
+      // JOBS-watchdog-retired: a source refused on its host's terms is retired. Its syncs are refused by design, so it
+      // is kept out of every streak and every count, and named on one line of an alert only if something else fires.
+      const isRetired = (boardToken: string) => refusedSourceHost(boardToken) !== null;
+      const sources = allSources.filter(source => !isRetired(source.boardToken));
+      const retiredFailing = allSources.filter(source => isRetired(source.boardToken));
+      const emptySources = allEmptySources.filter(source => !isRetired(source.boardToken));
+      const retiredEmpty = allEmptySources.filter(source => isRetired(source.boardToken));
+      // The inverse, which is the alert that matters: rows that should not be published are still in the catalog.
+      const retiredRows: RetiredSourceWithRows[] = [
+        ...sourcesWithRows.filter(row => isRetired(row.boardToken)).map(row => ({ ...row, reason: "refused" as const })),
+        ...sourcesWithRows.filter(row => !isRetired(row.boardToken) && previous?.state.retired?.[String(row.id)] !== undefined)
+          .map(row => ({ ...row, reason: "withdrawn" as const })),
+      ];
+      const retiredSeen: Record<string, string> = {};
+      for (const source of [...allSources, ...allEmptySources, ...sourcesWithRows]) {
+        if (isRetired(source.boardToken)) retiredSeen[String(source.id)] = source.boardToken;
+      }
       const streaks = nextFailingStreaks(previous, sources, nowMs);
       const failing = sources.map(source => ({ ...source, failedSyncs: streaks[String(source.id)] ?? 1 }));
       const broken = failing.filter(source => source.failedSyncs >= JOB_FRESHNESS_FAILED_SYNCS);
@@ -320,6 +394,7 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
       if (stale) triggered.push("stale_catalog");
       if (broken.length > 0) triggered.push("failing_sources");
       if (neverPublished.length > 0) triggered.push("empty_sources");
+      if (retiredRows.length > 0) triggered.push("retired_rows");
 
       let failed = 0;
       let firstError: unknown;
@@ -328,7 +403,8 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
         const due = triggered.filter(condition => !alreadyAlerted.has(condition));
         if (due.length > 0) {
           const message = formatJobFreshnessAlert({
-          lastSuccessfulSyncAt, conditions: due, newestPostedAt, nowMs, failing, empty });
+          lastSuccessfulSyncAt, conditions: due, newestPostedAt, nowMs, failing, empty,
+          retired: [...retiredFailing, ...retiredEmpty], retiredRows });
           let sent = false;
           try {
             sent = (await sendAlert(message)).sent === true;
@@ -340,7 +416,13 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
           for (const condition of due) {
             const note: JobFreshnessAlertNote = condition === "stale_catalog"
               ? { newestPostedAt: newestPostedAt === null ? null : newestPostedAt.toISOString() }
-              : condition === "empty_sources"
+              : condition === "retired_rows"
+                ? {
+                  retiredRows: retiredRows.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(row => ({
+                    id: row.id, provider: row.provider, boardToken: row.boardToken, openRows: row.openRows, reason: row.reason,
+                  })),
+                }
+                : condition === "empty_sources"
                 ? {
                   emptySources: neverPublished.slice(0, JOB_FRESHNESS_ALERT_SOURCE_LINES).map(source => ({
                     id: source.id, provider: source.provider, boardToken: source.boardToken, emptySyncs: source.emptySyncs,
@@ -361,7 +443,10 @@ export function createJobFreshnessWatchdog(deps: JobFreshnessWatchdogDeps = {}) 
       // The empty map is written only when it holds a streak, so a state row keeps the shape it had before this
       // condition existed whenever nothing is verified-and-empty.
       await store.recordState({ failing: streaks, ...(Object.keys(emptyStreaks).length > 0 ? { empty: emptyStreaks } : {}),
-        ...(Object.keys(emptyReadMarks).length > 0 ? { emptyReadAt: emptyReadMarks } : {}) }, now);
+        ...(Object.keys(emptyReadMarks).length > 0 ? { emptyReadAt: emptyReadMarks } : {}),
+        // Written whenever anything is retired: a refusal that stops covering a host is recognised on the next check
+        // by finding the source here, so the map has to outlive the run that first saw it.
+        ...(Object.keys(retiredSeen).length > 0 ? { retired: retiredSeen } : {}) }, now);
       return { processed: 1, failed, ...(firstError === undefined ? {} : { firstError }) };
     } catch (error) {
       // A store failure is a visible failed run, never a silent pass.
@@ -441,6 +526,22 @@ export async function createDrizzleJobFreshnessWatchdogStore(resolveDb: () => Pr
         verifiedAt: toDate(row.verifiedAt),
         createdAt: toDate(row.createdAt),
       }));
+    },
+    async listSourcesWithOpenRows() {
+      const db = await requireDb();
+      // JOBS-watchdog-retired: one read of the sources that still hold open rows. The refusal list is code, not data,
+      // so the classification happens in the run; this answers only what is in the catalog.
+      const rows = await db.select({
+        id: companyJobSources.id, companyId: companyJobSources.companyId, companyName: companies.name,
+        provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+        openRows: sql<number>`COUNT(${catalogJobs.id})`,
+      }).from(companyJobSources)
+        .innerJoin(catalogJobs, and(eq(catalogJobs.sourceId, companyJobSources.id), isNull(catalogJobs.closedAt)))
+        .leftJoin(companies, eq(companies.id, companyJobSources.companyId))
+        .groupBy(companyJobSources.id, companyJobSources.companyId, companies.name, companyJobSources.provider, companyJobSources.boardToken)
+        .orderBy(asc(companyJobSources.id))
+        .limit(JOB_FRESHNESS_SOURCE_READ_LIMIT);
+      return rows.map(row => ({ ...row, openRows: Number(row.openRows) }));
     },
     async readLastState() {
       const db = await requireDb();

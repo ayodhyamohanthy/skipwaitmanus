@@ -6,7 +6,7 @@
   "tier": 1,
   "lane": "release-readiness",
   "branch": "agent/bug/web-catch-up-no-retry-20261224",
-  "status": "todo",
+  "status": "done",
   "dependsOn": [],
   "owns": [
     "docs/plans/DEPLOY-web-catch-up-no-retry.md",

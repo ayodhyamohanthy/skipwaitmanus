@@ -2,7 +2,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/ADMIN-baseline-hired-outcome.md",
   "syncedTo": "D-736",
-  "status": "todo",
+  "status": "done",
   "epic": "ROADMAP",
   "tier": 2,
   "dependsOn": [],

@@ -1,0 +1,21 @@
+{
+  "id": "ADMIN-flow-health-malformed-zero",
+  "title": "On /admin/flow-health a 200 /api/admin/flow-health or /api/admin/revenue answer whose payload fails schema validation renders as an all-zero funnel or 'No revenue recorded yet' instead of the error state with Try again: loadFlowHealth returns EMPTY_FLOW_HEALTH / EMPTY_REVENUE on a failed safeParse (only an activationFunnel path issue throws), while the page's error copy promises 'No figures are shown as zero while the flow health failed to load.' (D-018, D-054, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-flow-health-malformed-zero.md",
+  "tier": 2,
+  "lane": "admin-flow-health-malformed-zero",
+  "branch": "agent/queue/admin-flow-health-malformed-zero",
+  "status": "done",
+  "syncedTo": "D-2210",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx",
+    "docs/plans/ADMIN-flow-health-malformed-zero.md",
+    "docs/plans/rows/2810-ADMIN-flow-health-malformed-zero.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-018, D-153, D-437, D-434, D-200), 28 Dec 2026, origin/main 7d820d3d9; code read and temporary vitest probes on the real loadFlowHealth and GoalAdminFlowHealth. client/src/pages/goal/admin-ops/adminOpsApi.ts:175-181: loadFlowHealth safeParses health with flowHealthSchema, throws FLOW_HEALTH_FALLBACK only when an issue path starts activationFunnel, and returns health.success ? health.data : EMPTY_FLOW_HEALTH; revenue.safeParse failure returns EMPTY_REVENUE. EMPTY_FLOW_HEALTH (:159) funnel is all zeros; EMPTY_REVENUE (:160) has empty arrays, empty banded and recordedAt ''. Only callers of both are in this file. GoalAdminFlowHealth.tsx:121-131 then renders Requests created 0, Requests claimed 0, Decisions recorded 0, Waiting for coverage 0, 'No request waiting for coverage' with no error state; :212-259 renders OpsNote 'No revenue recorded yet' for empty revenue with no error state, although :115-118 error state body says 'No figures are shown as zero while the flow health failed to load.' and flowHealth.goal.test.tsx:500-509,548-556 pin no zeros/no 'No revenue recorded yet' on a failed read. The baseline already has the honest path: baseline parse failure returns null and GoalFlowBaselinePanel.tsx:13-18 renders 'The baseline is unavailable in this session' (pinned flowHealth.goal.test.tsx:474-478). Probes (28 Dec 2026, main 7d820d3d9): loadFlowHealth with health.instrumentation {} returns funnel {0,0,0,0}; revenue.totalsByCurrency 'bad' returns the empty summary; jsdom render of GoalAdminFlowHealth with those stubbed 200 answers shows six 0 cells / 'No revenue recorded yet' with no role=alert. Not covered: no row, decision or open PR names this fallback (ADMIN-coverage-gaps-summary D-820 and ADMIN-instrumentation-health-window D-1406 only extended EMPTY_FLOW_HEALTH; ADMIN-activation-conversion-cohort D-1154 added the activationFunnel-only throw); no open PR touches adminOpsApi.ts (checked 28 Dec 2026). Fix per packet docs/plans/ADMIN-flow-health-malformed-zero.md: in loadFlowHealth throw new Error(FLOW_HEALTH_FALLBACK) when flowHealthSchema.safeParse(healthPayload.health) fails for any path and throw new Error(REVENUE_FALLBACK) when revenueSummarySchema.safeParse(revenuePayload.revenue) fails; keep baseline null path and every optional schema field (coverageGapsSummary, signInCodes, activationFunnel, drawerCounts, windowDays, banded) so older valid answers still parse; remove EMPTY_FLOW_HEALTH/EMPTY_REVENUE if unused; red-first tests in client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx for both malformed 200 answers (error state with Try again and never zero funnel cells or 'No revenue recorded yet') plus a valid earlier-generation answer still rendering its funnel; keep existing tests green. No server, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-flow-health-malformed-zero.md."
+}

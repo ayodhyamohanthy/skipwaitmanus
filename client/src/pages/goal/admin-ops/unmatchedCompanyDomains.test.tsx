@@ -31,7 +31,11 @@ const attach = async () => {
 
 function mount(healthStatus = 200) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === "/api/admin/flow-health") return Response.json({ error: "Access denied" }, { status: healthStatus });
+    // ADMIN-flow-health-malformed-zero (D-2210): a 200 flow-health answer must pass validation now, so the page
+    // loads instead of failing the whole report; the non-200 case still answers the error body the page reads.
+    if (url === "/api/admin/flow-health") return healthStatus === 200
+      ? Response.json({ health: { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 } } })
+      : Response.json({ error: "Access denied" }, { status: healthStatus });
     if (url === "/api/admin/revenue") return Response.json({ revenue: {} });
     if (url === path) return read();
     if (init?.method === "PATCH") return patch();

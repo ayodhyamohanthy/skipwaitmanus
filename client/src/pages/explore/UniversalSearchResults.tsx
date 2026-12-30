@@ -26,11 +26,14 @@ import { namedCompany } from "./namedCompany";
 import { AliasCaption } from "./AliasCaption";
 export { AliasCaption, namedCompany };
 
-const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// EXPLORE-results-touch-targets: g-hit adds the phone 44px ::after hit area without moving the text box.
+const TEXT_LINK = "g-hit text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 export interface UniversalSearchResultsProps {
   state: UniversalSearchState;
   onOpenJobLink(slug: string, url: string, job?: SearchJobHit): void;
+  /** EXPLORE-results-change-search (D-14000): returns to the search field; /explore passes it, /jobs does not. */
+  onChangeSearch?(): void;
 }
 
 function JobLinkCard({ link, onOpen, marked }: { link: SearchJobLink; onOpen(slug: string, url: string): void; marked: boolean }) {
@@ -76,7 +79,7 @@ function cityEmptyMessage(state: UniversalSearchState, location: string, query: 
   return `No ${role || "matching"} jobs in ${place} yet.`;
 }
 
-export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearchResultsProps) {
+export function UniversalSearchResults({ state, onOpenJobLink, onChangeSearch }: UniversalSearchResultsProps) {
   const [, navigate] = useLocation();
   const listedJobs = state.status === "ready" ? state.jobs : [];
   const listedLink = state.status === "ready" && state.jobLink ? state.jobLink.url : "";
@@ -184,6 +187,15 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
+      {onChangeSearch ? (
+        <button
+          type="button"
+          onClick={onChangeSearch}
+          className="mb-3 inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-label text-g-ink hover:bg-g-surface-hover focus-visible:shadow-g-focus"
+        >
+          Change search
+        </button>
+      ) : null}
       {caption}
       {jobLink ? <JobLinkCard link={jobLink} onOpen={askFor} marked={markers.has(jobLink.url)} /> : null}
       {alert}

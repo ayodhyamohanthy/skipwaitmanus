@@ -129,4 +129,19 @@ describe("Ask CTA next step and blocked recovery", () => {
     expect(screen.getByLabelText("Job link")).toHaveProperty("value","https://careers.wipro.com/jobs/1234567-product-designer");
     expect(screen.queryByText("Referral request sent to Wipro.")).toBeNull();
   });
+  it("links the insufficient-credits refusal to Plans while keeping the draft (D-1408)", async () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    const fetchMock = stub({ send: () => ({ status: 402, body: { code: "insufficient_credits", error } }) });
+    renderPage(); fillLink(); fillReasons();
+    await screen.findByText("ada-resume.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(error);
+    expect(within(alert).getByRole("link", { name: /plans/i }).getAttribute("href")).toBe("/plans");
+    expect(posts(fetchMock)).toHaveLength(1);
+    expect(screen.getByLabelText("Job link")).toHaveProperty("value", "https://careers.wipro.com/jobs/1234567-product-designer");
+    expect((screen.getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toContain("checkout redesign");
+    expect(screen.getByText("ada-resume.pdf")).toBeTruthy();
+    expect(screen.queryByText("Referral request sent to Wipro.")).toBeNull();
+  });
 });

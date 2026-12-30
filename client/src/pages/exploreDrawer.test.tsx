@@ -234,9 +234,9 @@ describe("ask drawer", () => {
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It reached verified wipro.com employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).getByText("Open referral requests 1 of 3")).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
     await waitFor(() => expect(fetchMock.mock.calls.some(([path, init2]) => String(path) === "/api/ask-drafts" && (init2 as RequestInit | undefined)?.method === "DELETE")).toBe(true));
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
     expect(go).toHaveBeenCalledWith("/explore", { replace: true });
   });
@@ -262,7 +262,7 @@ describe("ask drawer", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It's waiting in Wipro's pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, 1 is deducted from your balance and it goes live; if your balance is empty then, we hold it until you add a referral. We'll notify you the moment one can see it. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
   });
 
   it("holds the send until the link, resume and reasons are there", async () => {
@@ -326,6 +326,21 @@ describe("ask drawer", () => {
     const alert = await within(drawer).findByRole("alert");
     expect(alert.textContent).toContain(ownEmployerMessage("Wipro"));
     expect(within(alert).getByRole("link", { name: OWN_EMPLOYER_ACTION }).getAttribute("href")).toBe("/explore");
+    expect(screen.queryByText(/Referral request sent to/)).toBeNull();
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+  });
+
+  it("links the insufficient-credits refusal to Plans while keeping the draft (D-1408)", async () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    stub({ send: () => ({ status: 402, body: { code: "insufficient_credits", error } }) });
+    const drawer = await openWipro();
+    fillLink(drawer);
+    fillReasons(drawer);
+    await within(drawer).findByText("ada-resume.pdf");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert.textContent).toContain(error);
+    expect(within(alert).getByRole("link", { name: /plans/i }).getAttribute("href")).toBe("/plans");
     expect(screen.queryByText(/Referral request sent to/)).toBeNull();
     expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
   });

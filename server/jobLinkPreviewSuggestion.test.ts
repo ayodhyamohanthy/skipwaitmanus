@@ -402,7 +402,7 @@ describe("Workday catalog-listed preview (START-workday-catalog-preview)", () =>
     expect(preview).not.toHaveBeenCalled();
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ status: "unreachable", employerConfidence: "unreachable", fetched: false, reason: "We couldn't read this link" });
-  }, 5000);
+  }, 8000);
 });
 
 // START-successfactors-catalog-preview (D-1328): a SuccessFactors-hosted link that matches an open catalog row

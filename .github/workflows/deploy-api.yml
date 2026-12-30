@@ -73,6 +73,8 @@ jobs:
       live: ${{ steps.tip.outputs.live }}
       is_tip: ${{ steps.tip.outputs.is_tip }}
       target: ${{ steps.tip.outputs.target }}
+      fallback_red: ${{ steps.tip.outputs.fallback_red }}
+      fallback_reason: ${{ steps.tip.outputs.fallback_reason }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,7 +123,15 @@ jobs:
           # three guards - never a downgrade from the deployed commit, a bounded walk, every skipped commit reported
           # with its reason - and prints the gap, so a production deliberately behind main says so in this output
           # instead of looking current. Nothing qualifying inside the cap fails this step: production sits still.
-          target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25)
+          # RELEASE-walk-has-a-budget (28 Dec 2026): the walk costs several API reads per candidate and cap 25 does
+          # not fit in this step - measured 28 Dec, cap 8 took 37 s, cap 10 took 45 s, cap 25 never finished and the
+          # step was killed at 2m02s with a bare exit 1. The budget makes the walk stop itself and name the
+          # candidates it never reached, so a slow walk is a message instead of a silence.
+          # RESOLVE-failure-is-loud (28 Dec 2026): the resolver exits 1 when it has no target, and under `set -e`
+          # that killed this step before deployTargetDecision could print its BLOCKED line - a bare exit 1 with no
+          # output at all (run 52208019749). `|| target=""` lets the decision below answer an empty target, which it
+          # already knows how to do loudly, and the resolver's own reason is on stderr where the log keeps it.
+          target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000) || target=""
           # D-1241 (25 Dec 2026): no fallback to this run's commit when CI reports no green run on main. A
           # missing target reaches deployTargetDecision.mjs as an empty --target and is answered `blocked`
           # (loudly red) instead of silently deploying the queued sha.
@@ -186,6 +196,25 @@ jobs:
           elif [ "$tip" != "$HEAD_SHA" ]; then
             echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
           fi
+          # DEPLOY-red-fallback-loud (#5879): when the resolved target trails main's tip, name the shipped
+          # target, the tip, the first-parent gap and the red CI cause in the log and run summary, and publish
+          # fallback_red/fallback_reason for the separate non-blocking red-fallback-check job below.
+          node scripts/deployFallbackReport.mjs --target "$target" --tip "$tip"
+
+  # DEPLOY-red-fallback-loud (#5879): a separate non-blocking check. It does not gate release-gate, migrate-db
+  # or deploy, so the last-green deployment still finishes; the workflow run conclusion is red with both SHAs
+  # in the message when a red main has left more than one first-parent merge unshipped.
+  red-fallback-check:
+    needs: resolve-target
+    if: needs.resolve-target.outputs.fallback_red == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail loudly on an unshipped red main
+        run: |
+          echo "::error::${{ needs.resolve-target.outputs.fallback_reason }}"
+          exit 1
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
   # passed on the commit being released. Every job needs this one, directly or through
@@ -199,7 +228,11 @@ jobs:
     # as well, and every automatic deploy came from a dispatch, so the resolve-target decision was always
     # discarded and a run that owed nothing deployed the commit production already served. A dispatched run asks
     # the same question as any other and obeys the same answer.
-    if: needs.resolve-target.outputs.is_tip == 'true'
+    # DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): run 52268458836 built and shipped 66e0c00c5, the commit
+    # production was already serving, because the walk had fallen back to it past ten red commits. The resolver already
+    # says nothing is owed in that case; this makes the workflow act on it, before a build, a gate, or the reads either
+    # of them costs.
+    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -513,11 +546,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true
 
+      # DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): the reconcile listened for a completed Deploy API run and
+      # that event never arrives for a deploy this repo starts itself. Every automatic deploy comes from a catch-up or
+      # the reconcile through `gh workflow run`, so the run's triggering actor is the Actions bot, and a workflow_run
+      # caused by the bot's own token raises no run. Measured: the deploy that shipped bcb56a3a9 completed at
+      # 04:48:21Z and no reconcile run existed six minutes later, while the web stayed on 6576e1f92 and #6766's client
+      # retry went unserved. So the deploy raises the reconcile itself - an explicit dispatch is always honoured - and
+      # the reconcile still decides whether the web needs to move, by the same rule it applies on a CI completion.
+      - name: Raise the reconcile so the web follows this deploy
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-reconcile.yml --ref main
+
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
         run: |
-          printf '### %s\n- commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" \
+          printf '### %s\n- shipped commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
+            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" "${{ job.status }}" \
             "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
@@ -546,7 +592,7 @@ jobs:
               const matching = open.filter(ours);
               if (status === 'success') {
                 for (const issue of matching) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ needs.resolve-target.outputs.target }}: ${run}` });
                   await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
                   console.log('Closed #' + issue.number);
                 }
@@ -556,7 +602,7 @@ jobs:
                 } catch (err) {
                   if (err.status !== 422) throw err;
                 }
-                const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
+                const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ needs.resolve-target.outputs.target }}, run: ${run}`;
                 if (matching.length > 0) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
                   console.log('Updated #' + matching[0].number);
