@@ -113,4 +113,13 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
     expect(text).not.toContain("Three referrals a month at any level are free");
   });
+
+  // COMPANY-presence-label-consistent (D-10000000, D-818, D-439): the kit quotes the company page's own presence
+  // line ("Verified referrers have joined") and keeps "Referrers here" only for search and job rows beside a company.
+  it("quotes the company page presence line as Verified referrers have joined", () => {
+    const text = kit();
+    expect(text).toContain("A company page says \"Verified referrers have joined\"");
+    expect(text).not.toContain("A company page says \"Referrers here\"");
+    expect(text).toContain("Search and job rows beside a company say \"Referrers here\"");
+  });
 });
