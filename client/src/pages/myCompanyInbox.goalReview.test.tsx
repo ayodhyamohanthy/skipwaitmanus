@@ -286,7 +286,7 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(vibrate).not.toHaveBeenCalled();
   });
 
@@ -401,7 +401,7 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
   });
 
   it("hands a successful acceptance to its private conversation even while the inbox refresh is still pending", async () => {
@@ -410,7 +410,7 @@ describe("Quillmint company inbox goal review", () => {
     acceptThroughStep();
 
     await waitFor(() =>
-      expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox")
+      expect(go).toHaveBeenCalledWith("/conversation/41")
     );
     expect(
       fetchMock.mock.calls.filter(([url]) =>
