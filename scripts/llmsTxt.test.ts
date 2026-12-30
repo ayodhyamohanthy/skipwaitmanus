@@ -1047,6 +1047,23 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer home route and the truthful acting sentence in both files (D-443, D-420000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own monthly referral capacity and routing state through the grant surface (any live grant; the same read model the `/referrer-home` capacity card reads; read-only, no change to routing)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/home"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/home`");
+      expect(line).toContain("The referrer home routes cover the person's own monthly capacity read model");
+      expect(line).toContain("`GET /api/agent/v1/referrer/home` returns the grant owner's own read model (any live grant; the same `{ home: { capacity: { total, allocated, usedThisMonth, left }, routing: { state }, waiting, expiringSoon } }` shape the person's `/api/referrer/home` and the `/referrer-home` capacity card read: `unverified`, `paused`, `at_capacity` or `active`, with D-062 allocated slots and the UTC-month used count)");
+      expect(line).toContain("read-only with no routing, state or credit change");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerHomeUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never capacity counts, routing state, waiting or expiring counts");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1740,6 +1757,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
+      "The referrer home routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
