@@ -265,8 +265,10 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     : accepted ? "You referred this person."
     : "This referral request";
 
+  // RULES-post-release-truth (D-517 (4)): an accepted rules request stays with its poster alone.
+  const rulesPost = request.rulesPost === true;
   let reason: string;
-  if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
+  if (steppedBack) reason = rulesPost ? "They’ve been told kindly. This request stays with its poster alone, so it is closed and does not open to your colleagues. No fault." : "They’ve been told kindly, and the request is open to your colleagues. No fault.";
   else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
   // REFER-conversation-decision-deadline (D-038-A): the pending preview now serves decisionDueAt for the
@@ -385,7 +387,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {confirm === "stepback" ? (
               <div id="conversation-stepback-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
-                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{rulesPost ? "They’ll be told kindly. This request stays with its poster alone, so it closes and does not open to your colleagues. No fault." : "They’ll be told kindly, and the request opens to your colleagues. No fault."}</p>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
                   <GoalButton variant="outline" size="sm" busy={busy} disabledReason={offline} onClick={() => { void run(props.onStepBack, "We could not record your step-back"); }}>Step back</GoalButton>

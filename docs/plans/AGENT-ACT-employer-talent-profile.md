@@ -60,4 +60,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-talent-profile: todo — registered by the CEO review D-85000; no implementation yet.
+- AGENT-ACT-employer-talent-profile: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8293 — 2026-12-30 — branch agent/queue/agent-act-employer-talent-profile
