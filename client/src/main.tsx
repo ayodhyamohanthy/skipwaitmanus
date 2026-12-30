@@ -22,7 +22,7 @@ import "./index.css";
 import { bootstrapSmoke, smokeFetch, smokeState } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
-import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk } from "./lib/lazyWithReload";
+import { lazyWithReload, recoverFromStaleChunk, reloadOnceForStaleChunk, setChunkImportReporter } from "./lib/lazyWithReload";
 import { QuietBoundary } from "./components/app-states/QuietBoundary";
 import { DeferredMount } from "./components/DeferredMount";
 import { initClarity } from "./lib/clarity";
@@ -107,6 +107,9 @@ if (typeof window !== "undefined") {
     if (recoverFromStaleChunk(event.reason)) return;
     captureClientError(event.reason, { source: "unhandledrejection" });
   });
+  // A dynamic import that fails is reported by the wrapper that made it, named, instead of arriving downstream as an
+  // undefined property read on the caller's line.
+  setChunkImportReporter(captureClientError);
 }
 
 const queryClient = new QueryClient();

@@ -2,7 +2,7 @@
 import React, { Component, Suspense, type ReactNode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { lazyWithReloadUsing, reloadOnceForStaleChunk, resetStaleChunkGuardForTest, type StaleChunkReloadDeps } from "./lazyWithReload";
+import { lazyWithReloadUsing, reloadOnceForStaleChunk, resetChunkImportReporterForTest, resetStaleChunkGuardForTest, setChunkImportReporter, type StaleChunkReloadDeps } from "./lazyWithReload";
 
 afterEach(cleanup);
 beforeEach(() => resetStaleChunkGuardForTest());
@@ -127,5 +127,69 @@ describe("lazyWithReload", () => {
     await renderLazy(lazyWithReloadUsing(deps)(() => Promise.resolve({ default: () => <p>page</p> })));
     expect(screen.getByText("page")).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+// WEBAPP-4D/4S (30 Dec 2026): a rejected import was reported only by whatever the browser said, and when it said
+// nothing recognisable the fault surfaced downstream as an undefined property read on the caller's line. These pin
+// the fix: the failure is named where the import happened, once, with the chunk URL when the browser gives one.
+describe("a failed import is named where it happened", () => {
+  afterEach(() => { resetChunkImportReporterForTest(); });
+
+  async function rejectionFor(error: unknown) {
+    const { deps } = fakeDeps();
+    const factory = vi.fn(async () => { throw error; });
+    const Lazy = lazyWithReloadUsing(deps)(factory as unknown as () => Promise<{ default: React.ComponentType }>);
+    render(<Boundary><Suspense fallback={<p>loading</p>}><Lazy /></Suspense></Boundary>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    return screen.getByText(/^error: /).textContent ?? "";
+  }
+
+  it("names the chunk when the browser puts it in the message", async () => {
+    const report = vi.fn();
+    setChunkImportReporter(report);
+    const message = await rejectionFor(new Error("Could not load https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js"));
+    // The error screen keeps the browser's own words; the chunk is named on the error and in the report.
+    expect(message).toContain("Could not load https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js");
+    expect(report).toHaveBeenCalledTimes(1);
+    const [failure, context] = report.mock.calls[0]!;
+    expect((failure as { importFailed: boolean }).importFailed).toBe(true);
+    expect((failure as { chunkUrl: string | null }).chunkUrl).toBe("https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js");
+    expect(context).toMatchObject({ source: "lazy-import", chunkUrl: "https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js" });
+  });
+
+  it("still reports a rejection with no recognisable wording, rather than letting it read as a caller's bug", async () => {
+    const report = vi.fn();
+    setChunkImportReporter(report);
+    // A browser that names nothing: no chunk-load wording, no URL. This is the shape that used to surface as
+    // "cannot read properties of undefined" further down.
+    const message = await rejectionFor(new Error("boom"));
+    expect(message).toContain("boom");
+    expect(report).toHaveBeenCalledTimes(1);
+    const [failure, context] = report.mock.calls[0]!;
+    expect((failure as { importFailed: boolean }).importFailed).toBe(true);
+    expect((failure as { chunkUrl: string | null }).chunkUrl).toBeNull();
+    expect(context).toMatchObject({ source: "lazy-import", chunkUrl: null });
+    expect(typeof (context as { route?: string }).route).toBe("string");
+  });
+
+  it("reports once per page however many imports fail", async () => {
+    const report = vi.fn();
+    setChunkImportReporter(report);
+    await rejectionFor(new Error("first"));
+    cleanup();
+    await rejectionFor(new Error("second"));
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a stale chunk that the reload takes over unreported, so a recovered page is not an error", async () => {
+    const report = vi.fn();
+    setChunkImportReporter(report);
+    const { deps, reload } = fakeDeps();
+    const Lazy = lazyWithReloadUsing(deps)((async () => { throw staleChunk(); }) as unknown as () => Promise<{ default: React.ComponentType }>);
+    render(<Boundary><Suspense fallback={<p>loading</p>}><Lazy /></Suspense></Boundary>);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(report).not.toHaveBeenCalled();
   });
 });
