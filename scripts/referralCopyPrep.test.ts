@@ -86,7 +86,7 @@ describe("D-180 public money copy", () => {
     expect(forbiddenNoun("An ask waits at no cost")?.[0]).toBe("ask");
     expect(forbiddenNoun("Referrers are never paid and never ask you for money.")).toBeNull();
     expect(forbiddenNoun("Ask for a referral")).toBeNull();
-    expect(forbiddenNoun("3 free referrals every month")).toBeNull();
+    expect(forbiddenNoun("3 free referrals every month with a verified card")).toBeNull();
   });
 
   it("names referral requests, never credits or the noun ask", () => {
