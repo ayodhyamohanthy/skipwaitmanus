@@ -89,6 +89,16 @@ export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employe
 export const ASK_REFUND_CLAUSE = "You get it back if you withdraw before someone picks it up.";
 
 /**
+ * P0 zero-balance: the charge line when the quote is above an empty wallet. The sheet prints
+ * "You have no referral to use for this request yet. Add referrals" directly under this line, so
+ * "Uses 1 from your balance" contradicted the sentence beneath it at the moment of deciding to
+ * spend. This says what happens once one is added instead, and the refund clause that follows still
+ * carries the return promise.
+ */
+export const askCostLineWhenShort = (cost: number): string =>
+  `Uses ${cost} ${cost === 1 ? "referral" : "referrals"} once you add ${cost === 1 ? "one" : "them"}, spent only when a verified employee can see it`;
+
+/**
  * SPEC-first-ask C follow-up (owner, 23 Dec 2026): the only clause of the money sentence worth keeping above
  * Send, now that the charge sentence above it says what asking costs and when. The allowance and the balance
  * are billing mechanics the cost line already states; this is the trust fact a nervous person needs, because

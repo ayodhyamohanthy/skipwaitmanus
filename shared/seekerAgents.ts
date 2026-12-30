@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN } from "./companies";
@@ -1678,12 +1679,30 @@ export const AGENT_ERROR = {
   referrerThankYousUnverified: "Verify your work email to see your thank-yous",
   /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the person has no verified work email, so there are no Slack review alerts to manage. */
+  referrerSlackWebhookUnverified: "Verify your work email to manage your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): connecting or disconnecting the person's Slack review alerts needs the `send` scope. */
+  referrerSlackWebhookScope: "This agent cannot change your Slack review alerts",
+  /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the Slack review-alert store is unavailable right now. */
+  referrerSlackWebhookUnavailable: "Slack review alerts are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-access (D-620000): the work-email access verdict is unavailable right now. */
+  referrerAccessUnavailable: "Your company-email access is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the person has no verified work email, so there is no private impact summary to read. */
+  referrerImpactMeUnverified: "Verify your company email to view your private impact",
+  /** D-443 (2), AGENT-ACT-referrer-impact-me (D-610000): the private impact summary is unavailable right now. */
+  referrerImpactMeUnavailable: "Your private referral impact is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the person has no verified work email, so there is no private impact summary to read. */
   referrerImpactUnverified: "Verify your company email to view your private impact",
   /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
   referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
+  fitPacketUnverified: "Verify your work email to review this request.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
+  fitPacketNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet is unavailable right now. */
+  fitPacketUnavailable: "This request's fit packet is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -1742,6 +1761,8 @@ export const AGENT_ERROR = {
   assistantScope: "This agent cannot manage your connected assistants",
   /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
   assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-assistants-access (D-630000): the assistant access readout is unavailable right now. */
+  assistantAccessUnavailable: "Your assistant access is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
   pushSubscriptionOffInvalid: "Check the notification settings and try again",
   /** D-443 (2), AGENT-ACT-employer-tools: reading the talent list, opportunities or spend history needs an approved employer account. */
@@ -1760,6 +1781,10 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
+  requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
+  requestEvidenceUnavailable: "This request's evidence is unavailable right now. Try again in a moment.",
 } as const;
 
 /**
@@ -1782,6 +1807,14 @@ export const agentPushSettingsResponseSchema = z.strictObject({
   subscriptions: z.array(agentPushSubscriptionSummarySchema),
 });
 export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-assistants-access (D-630000): the grant owner's own assistant access readout
+ * as the agent route answers it — the same { plan, planLabel, tier, hasAccess } fields the person's
+ * GET /api/assistants/access route and /assistants page read, parsed by the same field schemas.
+ */
+export const agentAssistantAccessResponseSchema = z.strictObject(assistantAccessSchema.shape);
+export type AgentAssistantAccessResponse = z.infer<typeof agentAssistantAccessResponseSchema>;
 
 /**
  * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as
@@ -2009,6 +2042,40 @@ export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonth
 export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
 
 /**
+ * D-443 (2), AGENT-ACT-referrer-access (D-620000): the grant owner's own work-email access verdict,
+ * the same base fields the person's GET /api/company-referrals/access route returns (no query extras:
+ * `codeRequired`, `openReferralsAvailable`, `referrerSearchAvailable` and inbox lists stay out).
+ */
+export const agentReferrerAccessResponseSchema = z.strictObject({
+  verifiedCompanyAccess: z.boolean(),
+  workEmailDomain: z.string().nullable(),
+  companyName: z.string().nullable(),
+  companyInitials: z.string().nullable(),
+  reverifyRequired: z.boolean().optional(),
+});
+export type AgentReferrerAccessResponse = z.infer<typeof agentReferrerAccessResponseSchema>;
+
+/**
+ * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
+ * impact summary, the same `{ summary }` shape the person's GET /api/referrer-impact/me route
+ * answers and the `/referrer-home` "Your private record" card reads (reviewed, approved,
+ * introductions, interviews, offers and the replied-within-3-days percentage; null when
+ * nothing has been decided yet). No extra fields and no seeker identity.
+ */
+export const agentReferrerImpactMeResponseSchema = z.strictObject({
+  summary: z.strictObject({
+    reviewed: z.number().int().nonnegative(),
+    approved: z.number().int().nonnegative(),
+    introductions: z.number().int().nonnegative(),
+    interviews: z.number().int().nonnegative(),
+    offers: z.number().int().nonnegative(),
+    repliedWithin3DaysPct: z.number().min(0).max(100).nullable(),
+  }),
+});
+export type AgentReferrerImpactMeResponse = z.infer<typeof agentReferrerImpactMeResponseSchema>;
+export type AgentReferrerImpactMeSummary = AgentReferrerImpactMeResponse["summary"];
+
+/**
  * D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the grant owner's own private impact
  * summary, the same shape the person's GET /api/referrer/impact-summary route and `/referrer/impact`
  * page read (`summarizeReferrerImpact`): the eight non-negative counts and at most five recent
@@ -2030,3 +2097,25 @@ export const agentReferrerImpactSummaryResponseSchema = z.strictObject({
   })).max(5),
 });
 export type AgentReferrerImpactSummary = z.infer<typeof agentReferrerImpactSummaryResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack
+ * review-alert delivery as the agent routes answer it — the same `{ connected, active }` booleans
+ * the person's own GET /api/referrer/slack-webhook route returns; never the webhook URL, hint or
+ * updatedAt. The connect body is the strict `{ webhookUrl }` shape the person's PUT route reads,
+ * trimmed and at most 512 characters; `isValidSlackIncomingWebhookUrl` stays single-sourced in
+ * server/referrerSlackDelivery.ts and is applied by the route.
+ */
+export const agentReferrerSlackWebhookStatusSchema = z.strictObject({
+  connected: z.boolean(),
+  active: z.boolean(),
+});
+export type AgentReferrerSlackWebhookStatus = z.infer<typeof agentReferrerSlackWebhookStatusSchema>;
+export const agentReferrerSlackWebhookConnectBodySchema = z.strictObject({
+  webhookUrl: z.string().trim().min(1).max(512),
+});
+export type AgentReferrerSlackWebhookConnectBody = z.infer<typeof agentReferrerSlackWebhookConnectBodySchema>;
+export const agentReferrerSlackWebhookConnectResponseSchema = z.strictObject({ connected: z.literal(true) });
+export type AgentReferrerSlackWebhookConnectResponse = z.infer<typeof agentReferrerSlackWebhookConnectResponseSchema>;
+export const agentReferrerSlackWebhookDisconnectResponseSchema = z.strictObject({ connected: z.literal(false) });
+export type AgentReferrerSlackWebhookDisconnectResponse = z.infer<typeof agentReferrerSlackWebhookDisconnectResponseSchema>;

@@ -941,19 +941,43 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           );
 
           // The scroll lock: try to move the background and see whether it moves.
+          // ASK-scroll-probe-instant (30 Dec 2026): `html { scroll-behavior: smooth }` (client/src/index.css:30 and
+          // shared/criticalBaseCss.ts:15) makes window.scrollTo start an animation and return, so a synchronous read
+          // measures the first frame and a page with no lock at all reads exactly like a locked one. The probe asks
+          // for an instant scroll, and where the position still has not moved it tries scrollBy as a second,
+          // independent attempt before anything is called locked. What it measures is unchanged: the position must
+          // actually change.
           const lockedState = await page.evaluate(() => {
             const before = window.scrollY;
-            window.scrollTo(0, 600);
+            window.scrollTo({ top: 600, behavior: "instant" as ScrollBehavior });
+            const after = window.scrollY;
+            let afterScrollBy = after;
+            if (after === before) {
+              window.scrollBy({ top: 120, behavior: "instant" as ScrollBehavior });
+              afterScrollBy = window.scrollY;
+            }
             return {
               before,
-              after: window.scrollY,
+              after,
+              afterScrollBy,
+              scrollBehaviour: getComputedStyle(document.documentElement).scrollBehavior,
               bodyOverflow: getComputedStyle(document.body).overflow,
               htmlOverflow: getComputedStyle(document.documentElement).overflow,
               locked: document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked"),
             };
           });
+          // ASK-scroll-lock-contract (30 Dec 2026): the lock is asserted where it actually is, not inferred from a
+          // scroll that did not move. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and
+          // touch events do not scroll the document either - so no assertion in this suite may use one as the lock
+          // test. While the sheet is open the contract is overflow hidden on the body and the lock flag set; the
+          // attempt above is recorded as a reading, and the assertion is this.
+          if (lockedState.bodyOverflow !== "hidden" || !lockedState.locked) {
+            throw new Error(`the filter sheet is open but the scroll lock is not on: body overflow=${lockedState.bodyOverflow}, html overflow=${lockedState.htmlOverflow}, lock=${lockedState.locked ?? "none"}. The lock's contract is overflow hidden on the body plus the lock attribute; a programmatic scroll proves nothing either way.`);
+          }
           measured.taken.push(
             { name: "jobs-filters.scroll_open_after_attempt", value: lockedState.after },
+            { name: "jobs-filters.scroll_open_after_scroll_by", value: lockedState.afterScrollBy },
+            { name: "jobs-filters.scroll_behavior", value: lockedState.scrollBehaviour },
             { name: "jobs-filters.scroll_lock_body_overflow", value: lockedState.bodyOverflow },
             { name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" },
           );
@@ -1004,14 +1028,28 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             const before = window.scrollY;
             const scrollerBefore = scroller?.scrollTop ?? null;
             const scrollingElementBefore = scrollingElement?.scrollTop ?? 0;
-            window.scrollTo(0, 600);
-            scroller?.scrollTo?.({ top: 600 });
-            const moved = window.scrollY > before
+            // ASK-scroll-probe-instant (30 Dec 2026): instant, not animated. `html { scroll-behavior: smooth }`
+            // makes a plain scrollTo animate, so the synchronous read below sees the first frame and cannot tell a
+            // page that is free from one that is held. The assertion is unchanged: the position has to move.
+            const scrollBehaviour = getComputedStyle(document.documentElement).scrollBehavior;
+            window.scrollTo({ top: 600, behavior: "instant" as ScrollBehavior });
+            scroller?.scrollTo?.({ top: 600, behavior: "instant" as ScrollBehavior });
+            let moved = window.scrollY > before
               || (scroller ? scroller.scrollTop > (scrollerBefore ?? 0) : false)
               || (scrollingElement ? scrollingElement.scrollTop > scrollingElementBefore : false);
+            // Second, independent attempt when the first moved nothing: scrollBy goes through a different path in
+            // every engine, so one device run says whether a real lock exists instead of needing a third.
+            let afterScrollBy = { window: window.scrollY, scroller: scroller?.scrollTop ?? null, scrollingElement: scrollingElement?.scrollTop ?? 0 };
+            if (!moved) {
+              window.scrollBy({ top: 120, behavior: "instant" as ScrollBehavior });
+              afterScrollBy = { window: window.scrollY, scroller: scroller?.scrollTop ?? null, scrollingElement: scrollingElement?.scrollTop ?? 0 };
+              moved = afterScrollBy.window > before
+                || (scroller ? (afterScrollBy.scroller ?? 0) > (scrollerBefore ?? 0) : false)
+                || (scrollingElement ? afterScrollBy.scrollingElement > scrollingElementBefore : false);
+            }
             const scrollerAfter = scroller?.scrollTop ?? null;
             const scrollingElementAfter = scrollingElement?.scrollTop ?? 0;
-            window.scrollTo(0, before);
+            window.scrollTo({ top: before, behavior: "instant" as ScrollBehavior });
             // Which mechanism is still holding the page, when it is: overflow or position on body or html, a class or an
             // inline style left behind, or a full-viewport fixed layer. Three common mechanisms, three different fixes,
             // so the reading names one instead of saying only that the page would not move.
@@ -1026,6 +1064,8 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
               focusLabel: active ? `${active.tagName.toLowerCase()}:${(active.textContent || "").trim().slice(0, 20)}` : "none",
               focusIsFilters: Boolean(active && /filters/i.test(active.textContent || "")),
               scrollMoved: moved > 0,
+              scrollBehaviour,
+              afterScrollBy: `window=${afterScrollBy.window} scroller=${afterScrollBy.scroller ?? "null"} scrollingElement=${afterScrollBy.scrollingElement}`,
               bodyOverflow: body.overflow,
               bodyPosition: body.position,
               bodyTouchAction: body.touchAction,
@@ -1063,7 +1103,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
           const problems: string[] = [];
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
-          if (lockedState.after > 0) problems.push(`the background scrolled to ${lockedState.after}px while the sheet was open`);
+          // ASK-scroll-lock-contract: the open-state scroll attempt is recorded above and deliberately not
+          // asserted. A programmatic scroll bypasses a gesture lock by design - untrusted wheel and touchmove do
+          // not scroll a document either - so "the background did not move" proves nothing about the lock, and
+          // "it did move" is not a defect. The lock is asserted where it actually is: overflow hidden on the body
+          // and the lock attribute, checked while the sheet is open.
           if (!closedAfter.scrollMoved) {
             problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
           }
@@ -1713,6 +1757,21 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   return { failure, leftovers, requestId };
 }
 
+/** The pathname the device is on, or the raw URL when it cannot be parsed. */
+function pathOf(page: Page): string {
+  try { return new URL(page.url()).pathname; } catch { return page.url(); }
+}
+
+/**
+ * NO-SHOW-precondition (30 Dec 2026): the suspension notice renders on the sign-in form. If the device has left that
+ * form, the identity signed in as an ordinary account, so the notice cannot appear and no locator wait will find it.
+ * A named precondition beats a 45 s timeout that reads as flake. Returns the failure message, or null to carry on.
+ */
+export function suspendedPreconditionFailure(path: string, refusalShown: boolean): string | null {
+  if (refusalShown || path === "/reviewer-sign-in") return null;
+  return `suspended test account not provisioned: ${SUSPENDED_ACCOUNT} signed in as an ordinary account (the device landed on ${path}), so the suspension notice cannot render. Seed the fixture with scripts/seed-suspended-reviewer.ts --apply, or take this journey out of the suite.`;
+}
+
 export type SuspendedJourneyResult = { failure: Error | null };
 
 /**
@@ -1742,9 +1801,19 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
       // stays as the fallback after the keyboard is put away.
       await page.getByLabel("Password", { exact: true }).press("Enter");
-      if (!(await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false))) {
+      const refusalShown = await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
+      // NO-SHOW-precondition (30 Dec 2026): when this identity is not actually suspended it signs in as an ordinary
+      // demo account, the device leaves the sign-in form, and the notice can never render. Both devices then spent 45 s
+      // on a locator that was never going to appear (run 52748083104: the iPhone failed at toBeVisible, the S23 Ultra at
+      // a click timeout), which reads as a flaky suite rather than as a missing fixture. Name the precondition at once
+      // instead: the journey still fails, it just says what is missing.
+      const beforeClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
+      if (beforeClick) throw new Error(beforeClick);
+      if (!refusalShown) {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
         await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+        const afterClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
+        if (afterClick) throw new Error(afterClick);
       }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
