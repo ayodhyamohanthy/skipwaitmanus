@@ -38,7 +38,7 @@ function Detail({ job }: Pick<Props, "job">) {
         <p className="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{job.snippet || "The careers site has the full job description."}</p>
         <p className="mt-2 text-g-meta text-g-ink-3">This is a stored summary, not the full job description.</p>
       </section>
-      {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and the title's posting link stay whatever it answers (owner, Dec 17 2026: the title opens the original posting). */}
+      {/* SEARCH-full-description (D-465 (6), on: shared/jobDescription.ts:6, JOB_FULL_DESCRIPTION_ENABLED = true): the posting's own text under the summary; the summary and the title's posting link stay whatever it answers (owner, Dec 17 2026: the title opens the original posting). */}
       <JobDescription jobId={job.id} companyName={job.companyName} />
       {/* JOBS-page-cls (#5275): what follows the description waits for its answer, so the text arriving
           extends the panel instead of pushing this content out of view (live phone CLS 0.147). */}
