@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-skippie-readonly-write",
   "branch": "agent/queue/money-check-skippie-readonly-write",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-11400000",
   "dependsOn": [],
   "epic": "ROADMAP",
