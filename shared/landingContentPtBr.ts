@@ -18,7 +18,11 @@ import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 import { COOKIE_COPY_PT_BR } from "./cookieCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
+
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition the "Quanto custa?" answer carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " com um cartão verificado" : "";
 
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
 // PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
@@ -32,7 +36,7 @@ const CREDIT_RULE_PT_BR = `Uma solicitação de indicação em uma empresa onde 
 const FAQ_PT_BR: LandingContent["faq"] = [
     { question: "O skipwait.me é um site de emprego público?", answer: "Não. Uma solicitação de indicação só é visível para os funcionários verificados da empresa do link da vaga que você cola, e seu currículo fica privado." },
     { question: "Quem pode avaliar minha solicitação?", answer: "Somente funcionários que verificaram um e-mail de empresa desse empregador. Eles veem a vaga e sua nota curta. Seu nome e seu currículo ficam ocultos até um funcionário aceitar indicar você." },
-    { question: "Quanto custa?", get answer() { return `3 indicações grátis por mês; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${firstPack().inr} na Índia, ${firstPack().usd} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}`; } },
+    { question: "Quanto custa?", get answer() { return `3 indicações grátis por mês${VERIFIED_CARD}; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${firstPack().inr} na Índia, ${firstPack().usd} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}`; } },
     { question: "Uma indicação garante entrevista?", answer: "Não. Os funcionários escolhem se ajudam, e uma indicação nunca garante entrevista, oferta ou emprego. Você pode retirar uma solicitação não reclamada a qualquer momento." },
 ];
 
