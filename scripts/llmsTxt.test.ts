@@ -765,6 +765,53 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent request-detail route and the truthful acting sentence in both files (D-443, D-690000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the claimed referral request detail the grant owner can review through the grant surface (verified work email required; any live grant; the same strict fields the claimed-review page and conversation read: role, company identity, job function, seeker note, attachments locked before acceptance and open after, status, decision deadline, poster rules and, after acceptance, seeker name, contact details, vouch answer and resume-removed flag; read-only, never internal fields, storage keys or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>`"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests`, `/requests/<id>`");
+      expect(line).toContain("The request detail route covers the claimed referral request detail the grant owner can review");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>` returns the grant owner's own claimed request detail");
+      expect(line).toContain("getClaimedCompanyReferralDetail");
+      expect(line).toContain("buildClaimedAskDetailView");
+      expect(line).toContain("403 `requestDetailUnverified`");
+      expect(line).toContain("404 `requestDetailNotAvailable`");
+      expect(line).toContain("passed-state response `{ request: null, passedByYou: true, stillOpen }`");
+      expect(line).toContain("503 `requestDetailUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never candidate name, note, contact, attachments, status or company");
+    }
+  });
+
+  it("documents the agent prep-note routes and the truthful acting sentence in both files (D-443, D-700000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and sending that person's own optional interview prep note on an accepted request through the grant surface (verified work email required; any live grant reads it; the `send` scope sends it; the same three-prompt structured note, confidentiality confirmation, rendered message, one-note-per-acceptance rule, replay and 30-per-hour message cap as the person's card; read-only otherwise)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/prep-note"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/prep-note`");
+      expect(line).toContain("The request prep-note route covers the person's own optional interview prep note on an accepted referral request");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/prep-note` returns the grant owner's own stored prep note (any live grant");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/prep-note` needs the `send` scope");
+      expect(line).toContain("the same strict three-prompt body the person's prep-note card sends");
+      expect(line).toContain("201 `{ note, replayed: false }` for a new note and 200 `{ note, replayed: true }` for an identical replay");
+      expect(line).toContain("one note per acceptance epoch");
+      expect(line).toContain("409 `prepNoteAlreadySent`");
+      expect(line).toContain("429 `prepNoteRateLimited` with `Retry-After`");
+      expect(line).toContain("403 `prepNoteUnverified`");
+      expect(line).toContain("404 when the agent switch or `INSIDER_PREP_NOTE_ENABLED` is off");
+      expect(line).toContain("404 `prepNoteNotAvailable`");
+      expect(line).toContain("400 `prepNoteInvalid`");
+      expect(line).toContain("503 `prepNoteUnavailable`");
+      expect(line).toContain("the audit log records only the outcome (and the send replay flag), never the note text, prompt answers, a resource URL, a message id or seeker identity");
+    }
+  });
+
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1993,8 +2040,10 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer bonus-tracker routes cover",
       "The referrer thank-you wall routes cover",
       "The request evidence route covers",
+      "The request detail route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The request prep-note route covers",
       "The request preview route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",

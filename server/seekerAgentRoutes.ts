@@ -68,6 +68,8 @@ import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
 import { isValidSlackIncomingWebhookUrl } from "./referrerSlackDelivery";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
+import { InsiderPrepNoteError, type InsiderPrepNoteStore } from "./insiderPrepNote";
+import { insiderPrepNoteReadSchema, insiderPrepNoteRequestSchema, insiderPrepNoteSendSchema } from "../shared/insiderPrepNote";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { noShowBanEnabled } from "./noShowGate";
@@ -271,6 +273,7 @@ import {
   agentReferrerAccessResponseSchema,
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
+  agentRequestDetailResponseSchema,
   agentReferrerPreviewResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
@@ -278,6 +281,7 @@ import {
   type AgentReferrerAccessResponse,
   type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
+  type AgentRequestDetailResponse,
   type AgentReferrerPreviewRequest,
   agentReferrerSlackWebhookStatusSchema,
   agentReferrerSlackWebhookConnectBodySchema,
@@ -1012,6 +1016,19 @@ export type SeekerAgentRouteDeps = {
     load: (userId: number) => Promise<ReferrerThankYouWall | null>;
   };
   /**
+   * D-443 (2), AGENT-ACT-prep-note (D-700000): the grant owner's own optional interview prep
+   * note on an accepted referral request, through the same `loadInsiderPrepNoteStore` store,
+   * strict `insiderPrepNote*Schema` contracts and `INSIDER_PREP_NOTE_ENABLED` switch the
+   * person's GET/POST /api/company-referrals/:requestId/prep-note routes use, always on the
+   * grant owner's own user id; the same verified-work-email check as `referrerThankYous`.
+   * Any live grant reads; the `send` scope sends. Optional so an older caller answers 503.
+   */
+  prepNote?: {
+    access: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired: boolean } | undefined>;
+    enabled: () => boolean;
+    store: () => Promise<InsiderPrepNoteStore | null>;
+  };
+  /**
    * D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the grant owner's own private referral
    * tracker and their employer's published referral bonus, through the same `loadReferrerBonusTracker`
    * reader, `BONUS_PAGES_ENABLED` switch and strict `referrerBonusTrackerResponseSchema` the person's
@@ -1483,6 +1500,17 @@ export type SeekerAgentRouteDeps = {
   referrerImpactSummary?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number) => Promise<AgentReferrerImpactSummary>;
+  };
+  /**
+   * D-443 (2), D-690000 (AGENT-ACT-request-detail): the grant owner's own claimed referral request
+   * detail through the same loaders and `buildClaimedAskDetailView` allow-list the person's
+   * GET /api/company-referrals/:requestId route uses, always on the grant owner's own id; null when
+   * the request is not assigned to the owner, and the passed-state response for the owner's own pass.
+   * Optional so an older caller answers 503 until wired.
+   */
+  requestDetail?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number, requestId: number) => Promise<AgentRequestDetailResponse | null>;
   };
   /**
    * D-443 (2), D-670000 (AGENT-ACT-referrer-preview): the anonymous preview of a pending referral
@@ -2088,6 +2116,144 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
         return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  // ---- AGENT-ACT-prep-note (D-443 (2), D-700000): the grant owner's own optional interview prep note ----
+  // The same `loadInsiderPrepNoteStore` store, strict `insiderPrepNote*Schema` contracts and
+  // `INSIDER_PREP_NOTE_ENABLED` switch the person's GET/POST /api/company-referrals/:requestId/prep-note
+  // routes use, always on the grant owner's own id; a verified work email and the block check run
+  // before any store read or send. Any live grant reads; sending needs the `send` scope. The audit
+  // event carries only the outcome (and the POST replay flag) — never the note text, prompt
+  // answers, resource URL, message id or seeker identity.
+  const prepNoteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const prepNoteOn = () => deps.enabled() && deps.prepNote?.enabled?.() !== false;
+  const prepNoteRequestId = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const prepNoteNotAvailable = (res: Response) => noStore(res).status(404).json({ error: AGENT_ERROR.prepNoteNotAvailable });
+
+  app.get("/api/agent/v1/requests/:requestId/prep-note", prepNoteLimit, async (req, res) => {
+    const action = "agent.prep_note_read";
+    if (!prepNoteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = prepNoteRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return prepNoteNotAvailable(res);
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.prepNoteUnavailable });
+    };
+    const prepNote = deps.prepNote;
+    if (!prepNote || typeof prepNote.access !== "function" || typeof prepNote.store !== "function" || !deps.getBlockedReferralRequestIds) return unavailable();
+    let access: Awaited<ReturnType<NonNullable<SeekerAgentRouteDeps["prepNote"]>["access"]>>;
+    try {
+      access = await prepNote.access(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (!access) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
+    }
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return prepNoteNotAvailable(res);
+    }
+    try {
+      const store = await prepNote.store();
+      if (!store || typeof store.read !== "function") return unavailable();
+      const note = insiderPrepNoteReadSchema.parse(await store.read(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(note);
+    } catch (error) {
+      if (error instanceof InsiderPrepNoteError && error.code === "not_available") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return prepNoteNotAvailable(res);
+      }
+      return unavailable();
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/prep-note", prepNoteLimit, async (req, res) => {
+    const action = "agent.prep_note_sent";
+    if (!prepNoteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteScope });
+    }
+    const requestId = prepNoteRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return prepNoteNotAvailable(res);
+    }
+    const parsed = insiderPrepNoteRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.prepNoteInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.prepNoteUnavailable });
+    };
+    const prepNote = deps.prepNote;
+    if (!prepNote || typeof prepNote.access !== "function" || typeof prepNote.store !== "function" || !deps.getBlockedReferralRequestIds) return unavailable();
+    let access: Awaited<ReturnType<NonNullable<SeekerAgentRouteDeps["prepNote"]>["access"]>>;
+    try {
+      access = await prepNote.access(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (!access) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
+    }
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return prepNoteNotAvailable(res);
+    }
+    try {
+      const store = await prepNote.store();
+      if (!store || typeof store.send !== "function") return unavailable();
+      const sent = insiderPrepNoteSendSchema.parse(await store.send(grant.userId, requestId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `replayed ${sent.replayed}` });
+      return noStore(res).status(sent.replayed ? 200 : 201).json(sent);
+    } catch (error) {
+      if (error instanceof InsiderPrepNoteError) {
+        if (error.code === "not_available") {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+          return prepNoteNotAvailable(res);
+        }
+        if (error.code === "already_sent") {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+          return noStore(res).status(409).json({ error: AGENT_ERROR.prepNoteAlreadySent });
+        }
+        if (error.code === "rate_limited") {
+          setRetryAfter(res, 3600);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.prepNoteRateLimited });
+        }
       }
       return unavailable();
     }
@@ -6451,6 +6617,60 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.requestEvidenceUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-request-detail (D-443 (2), D-690000): the grant owner's own claimed referral request detail ----
+  // The same `getClaimedCompanyReferralDetail` / `getReferrerPassedRequestState` loaders and
+  // `buildClaimedAskDetailView` allow-list the person's GET /api/company-referrals/:requestId route
+  // reads, always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and
+  // there is no write or send path (claim, review, accept, decline and handoff stay person-only). The
+  // audit event carries only the outcome — never candidate name, note, contact, attachments, status,
+  // company, vouch answer or another account's request.
+  const requestDetailLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const requestDetailId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId", requestDetailLimit, async (req, res) => {
+    const action = "agent.request_detail_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = requestDetailId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+    }
+    if (!deps.requestDetail || typeof deps.requestDetail.access !== "function" || typeof deps.requestDetail.load !== "function" || !deps.getBlockedReferralRequestIds) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.requestDetailUnavailable });
+    }
+    try {
+      const access = await deps.requestDetail.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.requestDetailUnverified });
+      }
+      const blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+      if (blocked) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+      }
+      const result = await deps.requestDetail.load(grant.userId, requestId);
+      if (result === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.requestDetailNotAvailable });
+      }
+      const parsed = agentRequestDetailResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(parsed);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.requestDetailUnavailable });
     }
   });
 
