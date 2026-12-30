@@ -20,7 +20,7 @@ import { referralOutcomeValueSchema } from "../shared/referralOutcomes";
 import {
   GIVING_CARD_DEFAULT_SETTINGS, GIVING_CARD_LOAD_ERROR, GIVING_CARD_SIGN_IN_ERROR, GIVING_CARD_UNVERIFIED_ERROR,
   buildGivingCard, givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardSettingsSchema,
-  givingCardVisibleAt, givingCardWriteSchema, type GivingCard, type GivingCardOwnerResponse, type GivingCardReferralFact, type GivingCardSettings,
+  givingCardVisibleAt, givingCardWriteSchema, type GivingCard, type GivingCardOwnerResponse, type GivingCardPublicResponse, type GivingCardReferralFact, type GivingCardSettings,
 } from "../shared/givingCard";
 import { isPostApprovalReferralStatus } from "../shared/referral";
 import { isSafeFastTrackAlias } from "../shared/requestInboxLink";
@@ -111,6 +111,8 @@ export type GivingCardStore = {
   owner: (userId: number, origin: string) => Promise<GivingCardOwnerResponse | null>;
   /** Replace all four settings through the existing upsert and answer the saved owner response, or null when not verified. */
   save: (userId: number, settings: GivingCardSettings, origin: string) => Promise<GivingCardOwnerResponse | null>;
+  /** The referrer's beside-name card for the signed-in seeker's own post-approval request, or null when unavailable or not opted in. */
+  requestCard: (requestId: number, viewerUserId: number) => Promise<GivingCardPublicResponse | null>;
 };
 
 export type GivingCardStoreDeps = {
@@ -120,6 +122,7 @@ export type GivingCardStoreDeps = {
   saveSettings?: (userId: number, settings: GivingCardSettings) => Promise<GivingCardSettings>;
   loadCard?: (userId: number, now: Date) => Promise<GivingCard>;
   resolveShareUrl?: (userId: number, origin: string) => Promise<string | null>;
+  resolveRequestReferrer?: (requestId: number, viewerUserId: number) => Promise<number | null>;
 };
 
 async function loadSettingsFromDb(userId: number): Promise<GivingCardSettings> {
@@ -276,11 +279,13 @@ function defaultOrigin(req: Request): string {
 }
 
 /**
- * AGENT-ACT-giving-card (D-95000): one owner store for the giving card, shared by the person's
- * `/api/giving-card/me` routes and the agent grant surface. It is built on the same
- * `loadSettingsFromDb`, `saveSettingsToDb`, `loadCardFromDb`, `resolveShareUrlFromDb` and
- * verified-work-email check, and every answer is `givingCardOwnerResponseSchema`; `owner` and
- * `save` answer null when the person's work email is not verified.
+ * AGENT-ACT-giving-card (D-95000), AGENT-ACT-giving-card-request (D-675000): one giving-card store
+ * shared by the person's `/api/giving-card/*` routes and the agent grant surface. It is built on the
+ * same `loadSettingsFromDb`, `saveSettingsToDb`, `loadCardFromDb`, `resolveShareUrlFromDb`,
+ * `resolveRequestReferrerFromDb` and verified-work-email check; every owner answer is
+ * `givingCardOwnerResponseSchema` (`owner` and `save` answer null when the person's work email is
+ * not verified), and `requestCard` answers the referrer's beside-name `givingCardPublicResponseSchema`
+ * only for the viewer's own post-approval request when the referrer opted in (`enabled && showBesideName`).
  */
 export function createGivingCardStore(deps: GivingCardStoreDeps = {}): GivingCardStore {
   const now = deps.now ?? (() => new Date());
@@ -288,6 +293,7 @@ export function createGivingCardStore(deps: GivingCardStoreDeps = {}): GivingCar
   const saveSettings = deps.saveSettings ?? saveSettingsToDb;
   const loadCard = deps.loadCard ?? loadCardFromDb;
   const resolveShareUrl = deps.resolveShareUrl ?? resolveShareUrlFromDb;
+  const resolveRequest = deps.resolveRequestReferrer ?? resolveRequestReferrerFromDb;
   const hasVerified = deps.hasVerifiedWorkEmail ?? (async (userId: number) => Boolean(await getVerifiedWorkEmailAccess(userId)));
   const response = async (userId: number, origin: string, settings?: GivingCardSettings): Promise<GivingCardOwnerResponse> => {
     const at = now();
@@ -306,6 +312,14 @@ export function createGivingCardStore(deps: GivingCardStoreDeps = {}): GivingCar
       const saved = await saveSettings(userId, givingCardWriteSchema.parse(settings));
       return response(userId, origin, saved);
     },
+    requestCard: async (requestId, viewerUserId) => {
+      const referrerId = await resolveRequest(requestId, viewerUserId);
+      if (referrerId === null) return null;
+      const settings = await loadSettings(referrerId);
+      if (!givingCardVisibleAt(settings, "besideName")) return null;
+      const card = await loadCard(referrerId, now());
+      return givingCardPublicResponseSchema.parse({ card });
+    },
   };
 }
 
@@ -320,11 +334,11 @@ export function registerGivingCardRoutes(app: Express, deps: GivingCardRouteDeps
     saveSettings: deps.saveSettings,
     loadCard,
     resolveShareUrl: deps.resolveShareUrl,
+    resolveRequestReferrer: deps.resolveRequestReferrer,
   });
   const resolveLink = deps.resolveLinkReferrer ?? resolveLinkReferrerFromDb;
   const resolveVanity = deps.resolveVanityReferrer ?? resolveVanityReferrerFromDb;
   const resolveHandle = deps.resolveHandleReferrer ?? resolveHandleReferrerFromDb;
-  const resolveRequest = deps.resolveRequestReferrer ?? resolveRequestReferrerFromDb;
   const originOf = deps.origin ?? defaultOrigin;
   const record = (input: ActivityInput) => {
     try { void Promise.resolve(deps.recordActivity?.(input)).catch(() => undefined); } catch { /* logging never breaks the route */ }
@@ -414,8 +428,9 @@ export function registerGivingCardRoutes(app: Express, deps: GivingCardRouteDeps
       if (!identity) return fail(res, 401, GIVING_CARD_SIGN_IN_ERROR);
       const requestId = positiveId(String(req.params.requestId ?? ""));
       if (requestId === null) return fail(res, 400, "Invalid referral request.");
-      const referrerId = await resolveRequest(requestId, identity.account.id);
-      await publicCard(res, referrerId, "besideName");
+      const view = await store.requestCard(requestId, identity.account.id);
+      if (view === null) return fail(res, 404, "This giving card is not available.");
+      res.json(view);
     } catch {
       res.set("Cache-Control", "private, no-store");
       fail(res, 503, "The giving card is unavailable right now.");

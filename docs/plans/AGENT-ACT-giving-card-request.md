@@ -68,4 +68,4 @@
 
 ## Status
 
-- AGENT-ACT-giving-card-request: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `0f933115b874eece860e238d4a8b31a20ced2e32`.
+- AGENT-ACT-giving-card-request: done — 2e7a2db06 — DeepSeek V4.1 Flash · cd95 — 2026-12-30 — branch agent/queue/agent-act-giving-card-request; added `GET /api/agent/v1/requests/:requestId/giving-card` on the same giving-card store, ownership, post-approval and `enabled && showBesideName` opt-in rules and `givingCardPublicResponseSchema` (shared with the person route); 12 new agent tests and 2 store tests pass; `llms.txt`, `llms-full.txt` and `scripts/llmsTxt.test.ts` pins updated; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass; required CI and live readback pending.
