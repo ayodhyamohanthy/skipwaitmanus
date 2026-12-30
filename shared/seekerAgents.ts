@@ -1490,6 +1490,18 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): publishing, co-hosting or closing a referral drive needs the `send` scope. */
+  referralDriveScope: "This agent cannot manage referral drives",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the body does not match the strict referral-drive contract. */
+  referralDriveInvalid: "Check the referral drive details and try again",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the person is not a verified employee at the drive's company. */
+  referralDriveVerifiedOnly: "Verify your work email at this company before publishing or co-hosting a referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the idempotency key was already used with different drive facts. */
+  referralDriveConflict: "This idempotency key was already used for a different referral drive",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral drive was not found or is no longer open. */
+  referralDriveNotFound: "That referral drive is not available",
+  /** D-443 (2), AGENT-ACT-referral-drives (D-87000): the referral-drive store is unavailable right now. */
+  referralDriveUnavailable: "Referral drives are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referral-link: naming, pausing or resuming the person's personal referral link needs the `send` scope. */
   referralLinkScope: "This agent cannot change your referral link",
   /** D-443 (2), AGENT-ACT-referral-link: the pause or resume body is not the strict empty shape. */
@@ -1662,8 +1674,16 @@ export const AGENT_ERROR = {
   referrerRecordUnverified: "Verify your work email to see your referral record",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
   referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the person has no verified work email, so there is no thank-you wall to read. */
+  referrerThankYousUnverified: "Verify your work email to see your thank-yous",
+  /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
+  referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the person has no verified work email, so there is no private impact summary to read. */
+  referrerImpactUnverified: "Verify your company email to view your private impact",
+  /** D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the private impact summary is unavailable right now. */
+  referrerImpactUnavailable: "Your referral impact is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -1987,3 +2007,26 @@ export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
 });
 export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
 export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-impact-summary (D-560000): the grant owner's own private impact
+ * summary, the same shape the person's GET /api/referrer/impact-summary route and `/referrer/impact`
+ * page read (`summarizeReferrerImpact`): the eight non-negative counts and at most five recent
+ * accepted asks (id, company domain, accepted date). No seeker identity, resume or document.
+ */
+export const agentReferrerImpactSummaryResponseSchema = z.strictObject({
+  acceptedReferrals: z.number().int().nonnegative(),
+  introductions: z.number().int().nonnegative(),
+  activeConversations: z.number().int().nonnegative(),
+  outcomesShared: z.number().int().nonnegative(),
+  pendingRequests: z.number().int().nonnegative(),
+  declinedRequests: z.number().int().nonnegative(),
+  unreadMessages: z.number().int().nonnegative(),
+  creditsRemaining: z.number().int().nonnegative(),
+  recentAccepted: z.array(z.strictObject({
+    id: z.number().int().positive(),
+    companyDomain: z.string(),
+    acceptedAt: z.string(),
+  })).max(5),
+});
+export type AgentReferrerImpactSummary = z.infer<typeof agentReferrerImpactSummaryResponseSchema>;

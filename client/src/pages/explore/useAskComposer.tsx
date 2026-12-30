@@ -919,7 +919,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setAttempted(true);
     setSendError(null);
     if (sent) return;
-    if (missing || blocked || sendStage !== "idle") {
+    if (sendStage !== "idle") return;
+    if (!isSignedIn) {
+      // ASK-signin-label (30 Dec 2026): the primary says "Sign in and send", so a signed-out press signs
+      // in. It used to fall into the validation branch below whenever anything was still missing, so a
+      // deep-linked sheet - which carries a company and not a job - answered a promise of sign-in with two
+      // validation alerts, no network request and no navigation. Signing in is a legitimate step on an
+      // incomplete ask; what is still missing is said at the field, by the same branch, once the person is
+      // back. Offline still stops here: a sign-in round trip that cannot complete is not a next step.
+      if (!online) { announceSendProblem(blocked ?? "You’re offline. Sending needs a connection."); return; }
+      // Save the seeker's work even when the directory cannot resolve the company.
+      const savedBeforeSignIn = saveAskPrefill({
+        companySlug: company?.slug ?? null,
+        discoveredCompany: discoveredCompany ?? undefined,
+        targetRoleUrl: jobUrl,
+        note: composeWhyMe(reasons),
+        opportunityId: postSelection?.opportunityId,
+        ...draftPrefillFields(resumeDoc),
+      }, device());
+      if (discoveredCompany && !savedBeforeSignIn) {
+        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+      return;
+    }
+    if (missing || blocked) {
       if (missing) {
         setSendError(missing);
         announceSendProblem(missing);
@@ -934,25 +961,6 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(reveal); else setTimeout(reveal, 0);
       }
       else if (blocked) announceSendProblem(blocked);
-      return;
-    }
-    if (!isSignedIn) {
-      // Save the seeker's work even when the directory cannot resolve the company.
-      const saved = saveAskPrefill({
-        companySlug: company?.slug ?? null,
-        discoveredCompany: discoveredCompany ?? undefined,
-        targetRoleUrl: jobUrl,
-        note: composeWhyMe(reasons),
-        opportunityId: postSelection?.opportunityId,
-        ...draftPrefillFields(resumeDoc),
-      }, device());
-      if (discoveredCompany && !saved) {
-        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
-        setSendError(message);
-        announceSendProblem(message);
-        return;
-      }
-      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
       return;
     }
     try {
