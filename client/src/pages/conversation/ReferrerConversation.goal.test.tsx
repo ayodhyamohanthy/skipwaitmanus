@@ -60,6 +60,16 @@ describe("referrer conversation proof link (ENTRY-live-pages)", () => {
   });
 });
 
+describe("assistant label on a claimed request (D-142, QA-live-agent-seeker-approves)", () => {
+  it("shows 'Sent via the seeker's assistant' when the claimed detail carries sentViaAssistant", () => {
+    renderConversation({ ...base, request: { ...base.request!, sentViaAssistant: true } });
+    expect(screen.getByText("Sent via the seeker's assistant")).toBeTruthy();
+    cleanup();
+    renderConversation(base);
+    expect(screen.queryByText("Sent via the seeker's assistant")).toBeNull();
+  });
+});
+
 describe("accepted on a phone (#5484, D-1260)", () => {
   it("keeps Mark as referred in the next step at phone width", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 640px)", media: query, addEventListener() {}, removeEventListener() {} }));
