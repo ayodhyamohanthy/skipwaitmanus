@@ -65,3 +65,7 @@
 - D-443 (`docs/AGENT_READY.md`), D-178, D-141, D-179, D-553, D-019(e), D-153, D-437, D-434, D-200.
 - Sibling rows: `AGENT-ACT-ats-consent` (D-863), `AGENT-ACT-ats-proof` (1400), `AGENT-ACT-referrer-preview` (D-670000), `AGENT-ACT-request-fit-packet` (D-660000), `AGENT-ACT-request-evidence` (D-640000), `AGENT-ACT-giving-card-request` (D-675000), `AGENT-ACT-referrer-inbox` (D-680000), `AGENT-ACT-request-detail` (D-690000).
 - Feature rows: `ATS-EMPLOYER-submit` (D-179, D-553 (3b)), `ATS-EMPLOYER-ui` (1035), `ATS-EMPLOYER-release`.
+
+## Status
+
+- AGENT-ACT-referrer-ats-submit: in progress — DeepSeek · db53 — 2026-12-30 — branch agent/queue/agent-act-referrer-ats-submit
