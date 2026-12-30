@@ -1668,6 +1668,8 @@ export const AGENT_ERROR = {
   referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
   referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-access (D-620000): the work-email access verdict is unavailable right now. */
+  referrerAccessUnavailable: "Your company-email access is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -1991,3 +1993,17 @@ export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
 });
 export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
 export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-access (D-620000): the grant owner's own work-email access verdict,
+ * the same base fields the person's GET /api/company-referrals/access route returns (no query extras:
+ * `codeRequired`, `openReferralsAvailable`, `referrerSearchAvailable` and inbox lists stay out).
+ */
+export const agentReferrerAccessResponseSchema = z.strictObject({
+  verifiedCompanyAccess: z.boolean(),
+  workEmailDomain: z.string().nullable(),
+  companyName: z.string().nullable(),
+  companyInitials: z.string().nullable(),
+  reverifyRequired: z.boolean().optional(),
+});
+export type AgentReferrerAccessResponse = z.infer<typeof agentReferrerAccessResponseSchema>;
