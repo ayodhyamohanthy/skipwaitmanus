@@ -1,6 +1,6 @@
 # FLAGS-stale-line-refs: 7 code comments cite the wrong wrangler.jsonc line for a switch
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1700000.md) · `agent/queue/flags-stale-line-refs` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2500000.md) · `agent/queue/flags-stale-line-refs` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A session or the owner follows `wrangler.jsonc:109` for `BANDED_SALES_ENABLED` or `wrangler.jsonc:121` for `REFERRER_CONTINUITY_ENABLED` and lands on a demo-billing comment or the `RELEASE-nine-switches` comment, not the switch value — the config grew today and the citations did not move.
 
