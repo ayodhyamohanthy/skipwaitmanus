@@ -118,6 +118,7 @@ import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { startCompanySeoWarmup } from "../companySeoWarm";
 import { COMPANY_SEO_ENABLED } from "../../shared/companySeo";
+import { ALERTS_DIGEST_ENABLED } from "../../shared/seekerJobAlerts";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
@@ -644,19 +645,20 @@ registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await r
   // tokens, assistant approvals and the developer app console.
   registerAssistantRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // Skippy step 5 (D-141): seeker agents, draft-only. Off unless SKIPPIE_AGENT_ENABLED.
+  const seekerAgentSourceDeps = createSeekerAgentSourceDeps({
+    accountSessions: createAccountSessionService({
+      listWorkosSubjects: db.listWorkosSubjectsForUser,
+      api: sessionsApiFactory,
+      record: recordSessionActivity,
+    }),
+  });
   registerSeekerAgentRoutes(app, {
     enabled: () => process.env.SKIPPIE_AGENT_ENABLED === "true",
     autoSendEnabled: () => process.env.SKIPPIE_AGENT_AUTOSEND_ENABLED === "true",
     allowedUser: userId => agentPortalAllowed(userId),
     resolveIdentity,
     store: createSeekerAgentStore(),
-    ...createSeekerAgentSourceDeps({
-      accountSessions: createAccountSessionService({
-        listWorkosSubjects: db.listWorkosSubjectsForUser,
-        api: sessionsApiFactory,
-        record: recordSessionActivity,
-      }),
-    }),
+    ...seekerAgentSourceDeps,
   });
   // MCP endpoint for connected assistants (read tools plus propose_ask, which only creates a pending approval) (bearer-token auth, skipwait.me/api/mcp).
   // D-178.gate (D-290 R2): the Skippy agent switch and the account allow-list gate both transports, never a plan.
@@ -677,6 +679,36 @@ registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await r
     },
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
+    // AGENT-MCP-read-tools (D-800000): the five read tools reuse the REST grant routes' own
+    // source deps, so the same stores and owner-scoped reads answer both doors. A missing
+    // database is an honest failure, never an empty list reading like "none".
+    getAllowance: userId => {
+      if (!seekerAgentSourceDeps.credits) throw new Error("Referral allowance is unavailable");
+      return seekerAgentSourceDeps.credits.summary(userId);
+    },
+    getProfile: async userId => {
+      if (!seekerAgentSourceDeps.profile) throw new Error("Profile is unavailable");
+      const [mine, setup] = await Promise.all([
+        seekerAgentSourceDeps.profile.get(userId),
+        seekerAgentSourceDeps.profile.getSetup(userId),
+      ]);
+      return { displayName: mine.displayName, profile: mine.profile, workItems: mine.workItems, setup };
+    },
+    listNotifications: async userId => {
+      if (!seekerAgentSourceDeps.listNotifications) throw new Error("Notifications are unavailable");
+      if (!(await getDb())) throw new Error("Database unavailable");
+      return seekerAgentSourceDeps.listNotifications(userId);
+    },
+    listJobAlerts: userId => {
+      if (!seekerAgentSourceDeps.jobAlerts) throw new Error("Saved job searches are unavailable");
+      return seekerAgentSourceDeps.jobAlerts.list(userId);
+    },
+    jobAlertsEnabled: () => seekerAgentSourceDeps.jobAlerts?.enabled?.() ?? ALERTS_DIGEST_ENABLED,
+    listSavedRoles: async userId => {
+      if (!seekerAgentSourceDeps.savedRoles) throw new Error("Saved roles are unavailable");
+      if (!(await getDb())) throw new Error("Database unavailable");
+      return seekerAgentSourceDeps.savedRoles.list(userId);
+    },
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
   });
   // RSEARCH-api (D-460): referrer candidate search and seeker interests; every route answers 404 while REFERRER_SEARCH_ENABLED is false.
