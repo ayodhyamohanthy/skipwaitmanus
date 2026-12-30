@@ -329,7 +329,8 @@ describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
 });
 
 // PRIVACY-erasure-decline (D-534): an administrator can deliberately decline an account-deletion
-// request with a resolution note. The account stays; the request is closed; ERASURE_COMPLETION_ENABLED stays false.
+// request with a resolution note. The account stays; the request is closed with no erasure
+// completion (ERASURE_COMPLETION_ENABLED is "true" in wrangler.jsonc:123).
 describe("goal /admin/privacy-requests decline action (D-534)", () => {
   const DECLINE_COPY = "Declining closes the request and leaves the account in place. The person can ask again later.";
   const DECLINE_RECOVERED = "The request was declined. Its confirmation was lost, so this page re-read the request.";
