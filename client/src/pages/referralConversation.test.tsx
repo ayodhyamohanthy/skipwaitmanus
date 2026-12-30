@@ -984,12 +984,15 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("shows a verified referrer no credits pill and no seeker money copy, only the never-paid line (D-055)", async () => {
+  it("shows a verified referrer their own count as plain text and no seeker money copy, with the never-paid line (D-222 over D-055)", async () => {
     referrerAccessOverride.value = { status: "verified", access: { verified: true, domain: "acme.com", companyName: "Acme", companyInitials: "A" } };
     stubFetch(pendingFetch());
     renderPage();
     const page = await screen.findByTestId("goal-referrer-conversation");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) expect(pill.tagName).not.toBe("A");
+    expect(screen.queryByRole("link", { name: /Open plan details/ })).toBeNull();
     expect(within(page).queryByText(/credit/i)).toBeNull();
     expect(within(page).getByText(/Referrers are never paid and never ask you for money\./)).toBeTruthy();
   });

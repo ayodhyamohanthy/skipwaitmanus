@@ -30,10 +30,20 @@ export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 
 export interface HelpAnswer { category: HelpCategory; question: string; answer: string }
 
+// D-174/D-193/D-411: while ASK_NO_EXPIRY_ENABLED is on nothing expires, so the open-requests answer
+// drops "expired" and matches the next answer. With the flag off it stays today's sentence verbatim.
+export function openRequestsAnswer(noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+  return `Free: ${FREE_PLAN.openRequests} at a time. ` + (
+    noExpiry
+      ? "An answered or withdrawn referral request frees its slot."
+      : "An answered, withdrawn or expired referral request frees its slot."
+  );
+}
+
 export const HELP_ANSWERS: ReadonlyArray<HelpAnswer> = [
   // D-063: the money sentence, then the credit rule exactly as the ledger keeps it.
   { category: "Asking", question: "Does asking for a referral cost anything?", answer: `${ASK_COST_SENTENCE} ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}` },
-  { category: "Asking", question: "How many referral requests can I have open?", answer: `Free: ${FREE_PLAN.openRequests} at a time. An answered, withdrawn or expired referral request frees its slot.` },
+  { category: "Asking", question: "How many referral requests can I have open?", answer: openRequestsAnswer() },
   // D-174: with the ask clocks off nothing expires, so the question and its answer change together.
   ASK_NO_EXPIRY_ENABLED
     ? { category: "Asking", question: "Does my referral request expire?", answer: "No. It stays open until a verified employee answers it or you withdraw it. Withdrawing before someone picks it up returns the charge." }

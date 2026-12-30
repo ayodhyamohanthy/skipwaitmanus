@@ -205,8 +205,10 @@ export const FOUNDING_TERMS = {
   basePriceLock: "continuously_active",
 } as const;
 
-/** Compatibility helper with no runtime callers and an env default of false; sales use BANDED_SALES_ON (this file:115) and wrangler.jsonc:109. */
-export function planFamilyV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
+/** Compatibility helper with no runtime callers and an env default of false; sales use BANDED_SALES_ON (this file:115) and wrangler.jsonc:109.
+ *  The environment is the caller's, and the default is empty on purpose: this module is imported by the Worker,
+ *  which has no `process`, so a `process.env` default would be a runtime error on the edge path. */
+export function planFamilyV2Enabled(env: Record<string, string | undefined> = {}): boolean {
   return (env.PLAN_FAMILY_V2 ?? "").trim().toLowerCase() === "true";
 }
 

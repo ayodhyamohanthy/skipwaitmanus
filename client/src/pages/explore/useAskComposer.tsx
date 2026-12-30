@@ -282,6 +282,8 @@ export type AskComposer = {
   /** D-132 item 3: set only when the target is a COVERED company and the wallet is short - the primary action becomes the top-up. Uncovered asks wait for free and never swap. */
   topUp: { shortfall: number; href: string } | null;
   onTopUp(event?: React.MouseEvent): void;
+  /** P0 zero-balance: the server's own quote says this wallet cannot cover the price (shortfall 1). The cost block names it and offers the way to get a referral; Send is unchanged (D-176: the server decides at commit). */
+  creditGap: { shortfall: number; href: string } | null;
   context: string | null;
   sendLabel: string;
   sendBusyLabel: string;
@@ -917,7 +919,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setAttempted(true);
     setSendError(null);
     if (sent) return;
-    if (missing || blocked || sendStage !== "idle") {
+    if (sendStage !== "idle") return;
+    if (!isSignedIn) {
+      // ASK-signin-label (30 Dec 2026): the primary says "Sign in and send", so a signed-out press signs
+      // in. It used to fall into the validation branch below whenever anything was still missing, so a
+      // deep-linked sheet - which carries a company and not a job - answered a promise of sign-in with two
+      // validation alerts, no network request and no navigation. Signing in is a legitimate step on an
+      // incomplete ask; what is still missing is said at the field, by the same branch, once the person is
+      // back. Offline still stops here: a sign-in round trip that cannot complete is not a next step.
+      if (!online) { announceSendProblem(blocked ?? "You’re offline. Sending needs a connection."); return; }
+      // Save the seeker's work even when the directory cannot resolve the company.
+      const savedBeforeSignIn = saveAskPrefill({
+        companySlug: company?.slug ?? null,
+        discoveredCompany: discoveredCompany ?? undefined,
+        targetRoleUrl: jobUrl,
+        note: composeWhyMe(reasons),
+        opportunityId: postSelection?.opportunityId,
+        ...draftPrefillFields(resumeDoc),
+      }, device());
+      if (discoveredCompany && !savedBeforeSignIn) {
+        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+      return;
+    }
+    if (missing || blocked) {
       if (missing) {
         setSendError(missing);
         announceSendProblem(missing);
@@ -932,25 +961,6 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(reveal); else setTimeout(reveal, 0);
       }
       else if (blocked) announceSendProblem(blocked);
-      return;
-    }
-    if (!isSignedIn) {
-      // Save the seeker's work even when the directory cannot resolve the company.
-      const saved = saveAskPrefill({
-        companySlug: company?.slug ?? null,
-        discoveredCompany: discoveredCompany ?? undefined,
-        targetRoleUrl: jobUrl,
-        note: composeWhyMe(reasons),
-        opportunityId: postSelection?.opportunityId,
-        ...draftPrefillFields(resumeDoc),
-      }, device());
-      if (discoveredCompany && !saved) {
-        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
-        setSendError(message);
-        announceSendProblem(message);
-        return;
-      }
-      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
       return;
     }
     try {
@@ -1285,6 +1295,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
     costQuote: quote,
     topUp,
+    // P0 zero-balance: the quote answered, and its own shortfall says this wallet has nothing to spend. A
+    // price with no way to get the referral is a dead end, so the cost block offers the same destination the
+    // retired top-up used. Send stays (D-176): the server still decides the charge at commit.
+    creditGap: quote && quote.shortfall > 0 ? { shortfall: quote.shortfall, href: resolvedTopUpHref } : null,
     onTopUp: (event?: React.MouseEvent) => { void onTopUp(event); },
     context,
     sendLabel: isSignedIn ? "Send referral request" : "Sign in and send",
@@ -1298,7 +1312,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
     chooseCompany: unreadableLink ? chooseCompany : null,
-    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
+    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : isSignedIn ? null : missing),
     creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
     onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,

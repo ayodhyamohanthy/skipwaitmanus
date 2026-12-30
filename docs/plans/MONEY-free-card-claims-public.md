@@ -104,4 +104,4 @@ server behaviour, schema, migrations, switches, environment keys, dependencies a
 
 ## Status
 
-- MONEY-free-card-claims-public: todo — registered by CEO review D-400000 (30 Dec 2026).
+- MONEY-free-card-claims-public: done — ad574bd5c — DeepSeek V4.1 Flash 1214 · aab4 — 2026-12-30 — branch agent/queue/money-free-card-claims-public; `PRICING_CATEGORY_SUMMARY` gates the verified-card condition on `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (reverts byte-for-byte off) and `HOW_IT_WORKS.cost` uses `FREE_ALLOWANCE_LINE` from `shared/moneyCopy.ts`; red-first pins in `shared/landingContent.test.ts`, `client/src/pages/goal/pricing/pricingCategorySummary.test.tsx` and `server/publicMcp.test.ts` failed before (3) and pass after (43/43); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass on the branch merged with main `287cc47a60`; exact-head CI and post-release live readback pending.

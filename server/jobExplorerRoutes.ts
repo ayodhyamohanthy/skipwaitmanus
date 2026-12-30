@@ -1,6 +1,6 @@
 // Public catalog projection only. Reads JOBS_RESULTS_V2 (true in shared/jobsResults.ts); false is the one-line rollback.
 import type { Express } from "express";
-import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsQuery } from "../shared/jobsResults";
+import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, withoutTrackingParams, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
 import { incrementFunnelStep } from "./funnelCounter";
 import { createJobExplorerStore, JobExplorerUnavailableError, JOB_SITEMAP_PAGE_SIZE, type JobExplorerStore } from "./jobExplorerStore";
@@ -52,7 +52,8 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
     res.set("Cache-Control", "no-store");
     // Must run before query parsing, clocks, sessions or database work.
     if (!enabled()) return res.status(404).json({ error: "Not found" });
-    const query = jobsResultsQuerySchema.safeParse(req.query);
+    // JOBS-tracking-params: campaign tags are dropped before the strict parse; every other unknown key still fails.
+    const query = jobsResultsQuerySchema.safeParse(withoutTrackingParams(req.query as Record<string, unknown>));
     if (!query.success) return res.status(400).json({ error: "Invalid job search" });
 
     const at = now();

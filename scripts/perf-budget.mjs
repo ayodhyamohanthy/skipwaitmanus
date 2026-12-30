@@ -13,6 +13,13 @@ export const REAL_PAGE_BUDGET_MS = 2500;
 // times and judged on the median: a page genuinely at 2600 fails it, and a real regression shifts all three.
 // Best-of-three would be too lenient - it would hide a regression that appears in one run out of three.
 export const PERF_RUNS = 3;
+// PERF-budget-usable (30 Dec 2026): realPageMs is taken after the harness's own `page.goto(..., waitUntil: "domcontentloaded")`
+// returns, so it can never be lower than DOMContentLoaded - on home that made a page whose hero and search box are usable
+// at 503 ms read as 2.9 s, because 2.9 s is when the entry graph finished. The budget below stays exactly as it is: this is
+// not a replacement and nothing goes green by deletion. usableMs is the same run's predicate satisfied, clocked from
+// navigation start, and it is judged against its own, much lower line - a hero that only becomes usable once the module
+// graph has executed reads about 2.9 s there, while a static hero reads about 0.5 s.
+export const USABLE_BUDGET_MS = 1500;
 
 /** The middle of the samples, or null when there is no usable number. */
 export function medianOfTimes(times) {
@@ -84,6 +91,9 @@ const measurementSchema = z.strictObject({
   ...routeSchema.shape,
   status: z.enum(["measured", "error", "setup_failed"]),
   realPageMs: timeSchema.optional(),
+  // The predicate satisfied, clocked from navigation start: what the person could actually use, as opposed to when the
+  // document finished loading its graph.
+  usableMs: timeSchema.optional(),
   lcpMs: timeSchema.optional(),
   responseStatus: z.number().int().min(100).max(599).optional(),
   finalPath: pathSchema.optional(),
@@ -116,29 +126,35 @@ function routeResult(route, measurement, status = "invalid") {
   return {
     ...route, status,
     realPageMs: measurement?.realPageMs ?? null,
+    usableMs: measurement?.usableMs ?? null,
     lcpMs: measurement?.lcpMs ?? null,
     responseStatus: measurement?.responseStatus ?? null,
     screenshot: measurement?.screenshot === `screenshots/${route.id}.png` ? measurement.screenshot : null,
   };
 }
 
-function finishReport({ mode, sourceSha = null, routes, integrityFailures, overruns }) {
+function finishReport({ mode, sourceSha = null, routes, integrityFailures, overruns, usableOverruns = [] }) {
   const ok = integrityFailures.length === 0 && (mode === "report" || overruns.length === 0);
   const valid = routes.filter(route => route.status !== "invalid").length;
   const summary = `${ok ? "PASS" : "FAIL"} | ${mode} | ${REAL_PAGE_BUDGET_MS} ms real-page budget | `
     + `${valid}/${routes.length} valid routes | ${integrityFailures.length} integrity failures | ${overruns.length} overruns`;
+  // Reported beside the budget, never instead of it: usable-ms says whether the page was usable, real-page says when the
+  // document finished. A run can be inside one and outside the other, and that is the point of printing both.
+  const usableSummary = `usable: ${USABLE_BUDGET_MS} ms budget | ${usableOverruns.length} overruns`
+    + (usableOverruns.length ? ` (${usableOverruns.map(overrun => `${overrun.id} ${overrun.usableMs}ms`).join(", ")})` : "");
   const markdown = [
     summary,
+    usableSummary,
     "",
-    "| Route | Audience | Path | Real page (ms) | LCP (ms) | HTTP | Result | Screenshot |",
-    "| --- | --- | --- | ---: | ---: | ---: | --- | --- |",
+    "| Route | Audience | Path | Real page (ms) | Usable (ms) | LCP (ms) | HTTP | Result | Screenshot |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
     ...routes.map(route => `| ${route.id} | ${route.audience} | ${route.path} | ${route.realPageMs ?? "-"} | `
-      + `${route.lcpMs ?? "-"} | ${route.responseStatus ?? "-"} | ${route.status} | ${route.screenshot ?? "-"} |`),
+      + `${route.usableMs ?? "-"} | ${route.lcpMs ?? "-"} | ${route.responseStatus ?? "-"} | ${route.status} | ${route.screenshot ?? "-"} |`),
     ...(integrityFailures.length ? ["", "Integrity failures", ...integrityFailures.map(
       problem => `- ${problem.id ?? "run"}: ${problem.code}`,
     )] : []),
   ].join("\n");
-  return { schemaVersion: 1, ok, mode, budgetMs: REAL_PAGE_BUDGET_MS, sourceSha, routes, integrityFailures, overruns, summary, markdown };
+  return { schemaVersion: 1, ok, mode, budgetMs: REAL_PAGE_BUDGET_MS, usableBudgetMs: USABLE_BUDGET_MS, sourceSha, routes, integrityFailures, overruns, usableOverruns, summary, usableSummary, markdown };
 }
 
 /**
@@ -167,6 +183,7 @@ export function buildPerfReport(input) {
   const expectedIds = new Set(requiredRoutes.map(route => route.id));
   const integrityFailures = [];
   const overruns = [];
+  const usableOverruns = [];
   const routes = [];
   if (measurements.some(measurement => !expectedIds.has(measurement.id))) {
     integrityFailures.push({ code: "unexpected_route" });
@@ -199,6 +216,9 @@ export function buildPerfReport(input) {
     const overrun = measurement.realPageMs > REAL_PAGE_BUDGET_MS;
     routes.push(routeResult(route, measurement, overrun ? "overrun" : "within_budget"));
     if (overrun) overruns.push({ id: route.id, realPageMs: measurement.realPageMs, budgetMs: REAL_PAGE_BUDGET_MS });
+    if (typeof measurement.usableMs === "number" && measurement.usableMs > USABLE_BUDGET_MS) {
+      usableOverruns.push({ id: route.id, usableMs: measurement.usableMs, budgetMs: USABLE_BUDGET_MS });
+    }
   }
-  return finishReport({ mode, sourceSha, routes, integrityFailures, overruns });
+  return finishReport({ mode, sourceSha, routes, integrityFailures, overruns, usableOverruns });
 }
