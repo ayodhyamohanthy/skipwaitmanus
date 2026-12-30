@@ -3,7 +3,7 @@
   "title": "An agent acting for a seeker cannot read the strictly shaped pitch-card prefill the /ask panel builds from — server/pitchCardRoutes.ts:7-8 says GET /api/pitch-card is the agent read path under the person's own grant (D-443), but the route resolves the session only (server/_core/index.ts:408, server/pitchCardRoutes.ts:94-101) and ignores the grant bearer (live 401 \"Sign in to see your pitch card details\" with a well-formed unknown swa_ key while /api/agent/v1/me answers 401 \"This agent key is not valid\"), no /api/agent/v1/pitch-card route exists (live 404; 163 agent routes, none pitch-card), and llms.txt/llms-full.txt never mention it — add GET /api/agent/v1/pitch-card (any live grant, same load and shapePitchCardPrefill, strict pitchCardPrefillResponseSchema, outcome-only audit), fix the comment, document both llms files and pin both (D-49000, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-49000",
   "dependsOn": [],
   "epic": "ROADMAP",
