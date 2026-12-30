@@ -265,10 +265,12 @@ import {
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
   agentReferrerMonthlyHomeResponseSchema,
+  agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
+  type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
 } from "../shared/seekerAgents";
 import {
@@ -1413,6 +1415,19 @@ export type SeekerAgentRouteDeps = {
    */
   referrerHome?: {
     load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
+  };
+  /**
+   * D-443 (2), D-610000 (AGENT-ACT-referrer-impact-me): the grant owner's own private referral
+   * impact summary (`getPrivateReferrerImpactSummary` in server/db.ts), through the same
+   * verified-work-email access check the person's GET /api/referrer-impact/me route requires,
+   * always on the grant owner's user id. `access` answers null when the person has no verified
+   * work email; `load` answers the same `{ reviewed, approved, introductions, interviews,
+   * offers, repliedWithin3DaysPct }` summary the `/referrer-home` "Your private record" card
+   * reads. Optional so an older caller answers 503 until wired.
+   */
+  referrerImpactMe?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number) => Promise<AgentReferrerImpactMeSummary>;
   };
   /**
    * D-443 (2), D-560000 (AGENT-ACT-referrer-impact-summary): the person's own private impact
@@ -3052,6 +3067,40 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-impact-me (D-443 (2), D-610000): the grant owner's own private referral impact summary ----
+  // The same verified-work-email check and `getPrivateReferrerImpactSummary` read model the
+  // person's GET /api/referrer-impact/me route and the `/referrer-home` "Your private record" card
+  // use, always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and
+  // there is no write or share action. The audit event carries only the outcome — never reviewed,
+  // approved, introductions, interviews, offers, repliedWithin3DaysPct, company or another
+  // account's row.
+  const referrerImpactMeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer-impact/me", referrerImpactMeLimit, async (req, res) => {
+    const action = "agent.referrer_impact_me_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerImpactMe) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactMeUnavailable });
+    }
+    try {
+      const access = await deps.referrerImpactMe.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactMeUnverified });
+      }
+      const summary = await deps.referrerImpactMe.load(grant.userId);
+      const view = agentReferrerImpactMeResponseSchema.parse({ summary });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactMeUnavailable });
     }
   });
 
