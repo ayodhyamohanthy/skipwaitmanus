@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-messages-referrer-gate",
   "branch": "agent/queue/refer-messages-referrer-gate",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-16420000",
   "dependsOn": [],
   "epic": "ROADMAP",

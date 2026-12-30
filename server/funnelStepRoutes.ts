@@ -30,7 +30,7 @@ import { incrementFunnelStep } from "./funnelCounter";
  * The steps the client may report through this route. The two link-preview steps keep their own
  * path and are deliberately not accepted here: they carry a different meaning and their own guard.
  */
-export const CLIENT_COUNTER_STEPS = ["ask_drawer_opened", "ask_drafted_from_search"] as const;
+export const CLIENT_COUNTER_STEPS = ["ask_drawer_opened", "ask_drafted_from_search", "demand_saved"] as const;
 export type ClientCounterStep = (typeof CLIENT_COUNTER_STEPS)[number];
 
 /** Closed body: an unknown key, label or type is a rejection, never a default. */
