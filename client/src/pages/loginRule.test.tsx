@@ -101,11 +101,15 @@ describe("login rule: referrer", () => {
     expect(screen.queryByRole("button", { name: /Create a free account/ })).toBeNull();
   });
 
-  it("switching to Give a referral on the shared screen removes every personal and social option", () => {
+  it("choosing Give a referral on the shared screen meets the /refer employer-policy door first", () => {
+    const assign = vi.fn();
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
-    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Company email")).toBeNull();
+    expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("the OTP send call goes to the work-domain OTP route, never to WorkOS", () => {
