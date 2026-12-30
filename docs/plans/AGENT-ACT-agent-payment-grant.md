@@ -1,6 +1,6 @@
 # AGENT-ACT-agent-payment-grant: an agent cannot read the payment grant the person set for it (D-443, D-475)
 
-**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-760000.md) · `agent/queue/agent-act-agent-payment-grant` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 30 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-770000.md) · `agent/queue/agent-act-agent-payment-grant` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a signed-in person opens `/agents` and sees, under each granted agent, the **Payment and checkout limits for \<agent\>** panel (`AgentSpendGrantControls.tsx:174-260` → `GET /api/seeker/agents/:id/payment-grant`): whether paid referrals and checkout-link preparation are on, the most referrals the agent may spend in total, the allowed referral levels and plans, and "Used X of Y referrals from this cap." An assistant acting under its own live grant cannot read the payment grant the person saved for it: the person route is session-only (401) and the grant surface answers 404. It can only learn its limits from a refused `checkout-intent` or spend call.
 
@@ -62,7 +62,7 @@
 
 ## Sources
 
-- Decision: [D-760000](../decisions/D-760000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
+- Decision: [D-770000](../decisions/D-770000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
 - D-443 (`docs/AGENT_READY.md`), D-475, D-178, D-141, D-179, D-553, D-019(e), D-153, D-437, D-434, D-200.
 - Feature rows: `AGENT-PAY-contracts`, `AGENT-PAY-migration`, `AGENT-PAY-backend`, `AGENT-PAY-ui`, `AGENT-PAY-release`; sibling `AGENT-ACT-credits` (D-904).
 - Sibling agent-readiness rows: `AGENT-ACT-referrer-decision` (D-750000), `AGENT-ACT-skippie-access` (D-740000), `AGENT-ACT-referrer-ats-submit` (D-710000), `AGENT-ACT-request-detail` (D-690000), `AGENT-ACT-referrer-inbox` (D-680000), `AGENT-ACT-giving-card-request` (D-675000).
