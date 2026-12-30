@@ -104,6 +104,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const mcpLine = body.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+      expect(mcpLine).toBeDefined();
+      for (const tool of ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles", "propose_ask"]) {
+        expect(mcpLine).toContain(`\`${tool}\``);
+      }
+      expect(mcpLine).toContain("same data the member's own pages show");
+      expect(mcpLine).toContain("never another person's data");
+    }
     expect(text).toContain("only under that person's own live grant");
     expect(text).not.toContain("only inside that person's own signed-in account");
   });
@@ -683,7 +692,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("POST /api/agent/v1/requests/<id>/ats-consent");
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same accepted-request, field-list, digest and consent rules as the person's own conversation block");
-    expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
+    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
   });
 
   it("documents the agent ATS receipt-proof routes on the grant REST surface and the truthful acting sentence (D-443, AGENT-ACT-ats-proof)", () => {
@@ -702,7 +711,30 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("raw original `.eml` bytes (up to 1 MB, `Content-Type: message/rfc822`)");
     expect(line).toContain("same owner scope, accepted-request rule, block check, DKIM and template verifier, globally unique digest and four-field record as the person's own conversation badge");
     expect(line).toContain("the audit log records only the request id and outcome or refusal reason, never the raw email bytes");
-    expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
+    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+  });
+
+  it("documents the referrer ATS-submit route on the grant REST surface and the truthful acting sentence (D-443, D-710000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface (verified work email required; read-only, never sending)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/ats-consent/withdraw"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/ats-submit`");
+      expect(line).toContain("The referrer ATS-submit route covers");
+      expect(line).toContain("GET /api/agent/v1/requests/<id>/ats-submit");
+      expect(line).toContain("returns the grant owner's own submit view");
+      expect(line).toContain("only when the label is `ready_to_send`");
+      expect(line).toContain("404 when the agent switch or `ATS_EMPLOYER_SUBMIT_ENABLED` is off");
+      expect(line).toContain("403 when the grant owner has no verified work email");
+      expect(line).toContain("neutral 404 for a malformed, foreign or blocked request");
+      expect(line).toContain("typed 503 when the service is unavailable");
+      expect(line).toContain("read-only with no scope, never sending");
+      expect(line).toContain("the audit log records only the outcome and the request id, never the label, company, provider, preview fields or receipt");
+      expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    }
   });
 
   it("documents the agent request fit-packet route and the truthful acting sentence in both files (D-443, D-660000)", () => {
@@ -1978,6 +2010,27 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent Skippy access route and the truthful acting sentence in both files (D-443, D-740000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading whether that person can use Skippy through the grant surface (any live grant; the same switch and allow-list verdict the account menu, `/explore` Skippy entry and `/requests` read; read-only, never session, resumes, cards or another account's verdict)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/skippie/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/skippie`, `/skippie/access`, `/skippie/turn`");
+      expect(line).toContain("The Skippy access route covers whether the grant owner can use seeker Skippy");
+      expect(line).toContain("`GET /api/agent/v1/skippie/access` returns the `{ available: boolean }` verdict");
+      expect(line).toContain("the same `SKIPPIE_SEEKER_ENABLED` and `skippieSeekerAllowed` answer the person's `GET /api/skippie/access` route");
+      expect(line).toContain("the strict `skippyAccessSchema`");
+      expect(line).toContain("`private, no-store`");
+      expect(line).toContain("read-only, no `send` scope");
+      expect(line).toContain("returns 404 when the agent switch is off");
+      expect(line).toContain("503 `skippieAccessUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never allow-list ids, user id, session or resumes");
+    }
+  });
+
   it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -2085,6 +2138,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer bonus-tracker routes cover",
       "The referrer thank-you wall routes cover",
       "The request evidence route covers",
+      "The referrer ATS-submit route covers",
       "The request detail route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
@@ -2093,6 +2147,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer claim route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
+      "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
