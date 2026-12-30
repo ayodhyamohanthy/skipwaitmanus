@@ -2065,6 +2065,16 @@ export const AGENT_ERROR = {
   referrerAvailabilitySlots: "Open between one and three real referral slots",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the availability store is unavailable right now. */
   referrerAvailabilityUnavailable: "Opening referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): saving or unsaving a pending referral request needs the `draft` scope. */
+  referrerSaveScope: "This agent cannot change saved requests",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner has no verified work email, so they cannot save referral requests. */
+  referrerSaveUnverified: "Verify your work email to save referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the request is malformed, blocked or no longer available to save. */
+  referrerSaveNotAvailable: "This private referral request is no longer available to save",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the request id or body is not the strict save shape. */
+  referrerSaveInvalid: "Send { saved: true } or { saved: false }.",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the save store is unavailable right now. */
+  referrerSaveUnavailable: "Saving this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -2615,6 +2625,20 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
   waitingCount: z.number().int().nonnegative().optional(),
 });
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the strict body for saving or unsaving the
+ * grant owner's own pending referral request — the person route's own `{ saved?: boolean }` shape
+ * with the default `saved: true`, and nothing else. The strict result mirrors the person route's
+ * own `{ requestId, saved }` answer — never a note, company domain, seeker or referrer identity.
+ */
+export const agentReferrerSaveRequestSchema = z.strictObject({ saved: z.boolean().default(true) });
+export type AgentReferrerSaveRequest = z.infer<typeof agentReferrerSaveRequestSchema>;
+export const agentReferrerSaveResultSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  saved: z.boolean(),
+});
+export type AgentReferrerSaveResult = z.infer<typeof agentReferrerSaveResultSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's

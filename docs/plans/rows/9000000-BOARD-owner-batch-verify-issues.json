@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "board-owner-batch-verify-issues",
   "branch": "agent/queue/board-owner-batch-verify-issues",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9000000",
   "dependsOn": [],
   "epic": "ROADMAP",
