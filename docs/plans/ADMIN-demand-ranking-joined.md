@@ -48,4 +48,4 @@
 
 ## Status
 
-- ADMIN-demand-ranking-joined: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most, D-064) — 31 Dec 2026, origin/main `981d35b6a4`.
+- ADMIN-demand-ranking-joined: in progress — DeepSeek · a0e7 — 2026-12-31 — branch agent/queue/admin-demand-ranking-joined
