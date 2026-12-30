@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
 import { COMPANY_SLUG_PATTERN } from "./companies";
@@ -1750,6 +1751,8 @@ export const AGENT_ERROR = {
   assistantScope: "This agent cannot manage your connected assistants",
   /** D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the assistant store is unavailable right now. */
   assistantsUnavailable: "Your connected assistants are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-assistants-access (D-630000): the assistant access readout is unavailable right now. */
+  assistantAccessUnavailable: "Your assistant access is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1960 (AGENT-ACT-push-subscription-off): the body is not the strict subscription-delete shape. */
   pushSubscriptionOffInvalid: "Check the notification settings and try again",
   /** D-443 (2), AGENT-ACT-employer-tools: reading the talent list, opportunities or spend history needs an approved employer account. */
@@ -1768,6 +1771,10 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
+  requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
+  /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
+  requestEvidenceUnavailable: "This request's evidence is unavailable right now. Try again in a moment.",
 } as const;
 
 /**
@@ -1790,6 +1797,14 @@ export const agentPushSettingsResponseSchema = z.strictObject({
   subscriptions: z.array(agentPushSubscriptionSummarySchema),
 });
 export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-assistants-access (D-630000): the grant owner's own assistant access readout
+ * as the agent route answers it — the same { plan, planLabel, tier, hasAccess } fields the person's
+ * GET /api/assistants/access route and /assistants page read, parsed by the same field schemas.
+ */
+export const agentAssistantAccessResponseSchema = z.strictObject(assistantAccessSchema.shape);
+export type AgentAssistantAccessResponse = z.infer<typeof agentAssistantAccessResponseSchema>;
 
 /**
  * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as

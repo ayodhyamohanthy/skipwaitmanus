@@ -60,7 +60,7 @@
 
 ## Sources
 
-- Code on origin/main `0f933115b874eece860e238d4a8b31a20ced2e32`: `server/givingCardRoutes.ts:107-123,125-190,257-272,285-310,312-425`; `shared/givingCard.ts:22,54-69,78,179-184`; `server/seekerAgentRoutes.ts:1055-1065,1858,3737-3843,3762,5615,6929-6990`; `server/seekerAgentDeps.ts:64,401,477,1231-1240`; `shared/seekerAgents.ts:18,1275-1279,1652-1658`; `server/_core/index.ts:193,437`; `wrangler.jsonc:140-141`.
+- Code on origin/main `0f933115b874eece860e238d4a8b31a20ced2e32`: `server/givingCardRoutes.ts:107-123,125-190,257-272,285-310,312-425`; `shared/givingCard.ts:22,54-69,78,179-184`; `server/seekerAgentRoutes.ts:1055-1065,1858,3737-3843,3762,5615,6929-6990`; `server/seekerAgentDeps.ts:64,401,477,1231-1240`; `shared/seekerAgents.ts:18,1275-1279,1664-1670`; `server/_core/index.ts:193,437`; `wrangler.jsonc:140-141`.
 - Client: `client/src/components/giving-card/GivingCardPublic.tsx:1-3,10-24,39-43,65-67`; `client/src/pages/conversation/SeekerConversation.tsx:13,207-208`; `client/src/components/giving-card/GivingCardSettings.tsx`; `client/src/pages/goal/referrer/GoalReferrerImpact.tsx:18,138,174`.
 - Docs: `docs/AGENT_READY.md:17`; `docs/DECISIONS.md` D-557 (giving card feature); `docs/decisions/D-95000.md` (owner agent giving-card routes; excludes request reads); `docs/decisions/D-9400.md`; `docs/decisions/D-300000.md`; `docs/decisions/D-310000.md`; `docs/decisions/D-410000.md`; `docs/decisions/D-420000.md`; `docs/decisions/D-560000.md`; `docs/decisions/D-610000.md`; `docs/decisions/D-620000.md`.
 - Tests: `server/givingCardRoutes.test.ts:233-263`; `server/seekerAgentGivingCard.test.ts`; `scripts/llmsTxt.test.ts:1410-1432,1821`.
