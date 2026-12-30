@@ -239,6 +239,7 @@ import {
 import { dismissBothRolesPromptForUser, readBothRolesPrompt, type BothRolesPromptStore } from "./bothRolesPrompt";
 import { creditLedgerResponseSchema } from "../shared/creditLedger";
 import { wallReferrerLinkManageSchema, wallReferrerLinkUpdateSchema, type WallReferrerLinkManage, type WallReferrerLinkUpdate } from "../shared/wallReferrerLink";
+import { warmOwnDomainsResponseSchema } from "../shared/warmPathDomains";
 import { myOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import { checkOpportunityAskRules, type UpdatePosterAskRulesResult } from "./opportunityAskRulesStore";
@@ -899,6 +900,17 @@ export type SeekerAgentRouteDeps = {
     read: (userId: number) => Promise<WallReferrerLinkManage | null>;
     save: (userId: number, input: WallReferrerLinkUpdate) => Promise<WallReferrerLinkManage | null>;
     revoke: (userId: number) => Promise<WallReferrerLinkManage | null>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-own-employer-domains (D-121000): the grant owner's own verified employer
+   * domains through the same `loadOwnEmployerDomains` loader and `drizzleOwnEmployerStore` reads
+   * the person's `/api/account/own-employer-domains` route uses, always on the grant owner's user
+   * id. `read` answers null when the store is unavailable and `enabled` is the warm-path switch.
+   * Optional so an older caller answers 503.
+   */
+  ownEmployerDomains?: {
+    enabled: () => boolean;
+    read: (userId: number) => Promise<string[] | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-giving-card (D-95000): the grant owner's own giving-card settings, card
@@ -5792,6 +5804,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.wallLinkUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-own-employer-domains (D-443 (2), D-121000): the grant owner's own verified employer domains ----
+  // Same `loadOwnEmployerDomains` helper and `drizzleOwnEmployerStore` reads the person's
+  // GET /api/account/own-employer-domains route uses, always on the grant owner's own id; domains
+  // only, never an address. Any live grant reads; no scope is needed and there is no write path.
+  // 404 when the agent switch or the warm-path switch is off; 503 `ownEmployerDomainsUnavailable`
+  // when the dep or store is unavailable. The audit event carries only the outcome — never a domain.
+  const ownEmployerDomainsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/account/own-employer-domains", ownEmployerDomainsLimit, async (req, res) => {
+    const action = "agent.own_employer_domains_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (deps.ownEmployerDomains && !deps.ownEmployerDomains.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!deps.ownEmployerDomains) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+    }
+    try {
+      const domains = await deps.ownEmployerDomains.read(grant.userId);
+      if (domains === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(warmOwnDomainsResponseSchema.parse({ domains }));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.ownEmployerDomainsUnavailable });
     }
   });
 
