@@ -265,7 +265,7 @@ describe("page path privacy contract (route template, API bucket or unknown)", (
   });
 });
 
-describe("live /api/csp-report emits no client-supplied canary (log line and Sentry message/tags)", () => {
+describe("live /api/csp-report emits no client-supplied canary and never reaches Sentry", () => {
   afterEach(() => vi.restoreAllMocks());
 
   let host = 0;
@@ -278,11 +278,13 @@ describe("live /api/csp-report emits no client-supplied canary (log line and Sen
     const app = express();
     app.post("/api/csp-report", (req, res) => handleCspReport(req, res));
     const response = await request(app).post("/api/csp-report").set("Content-Type", contentType).send(body);
-    return { status: response.status, text: JSON.stringify([warn.mock.calls, capture.mock.calls]).toLowerCase() };
+    // Nothing is sent to the error tracker any more: the capture count must stay zero while the log line keeps
+    // carrying the scrubbed template.
+    return { status: response.status, captures: capture.mock.calls.length, text: JSON.stringify([warn.mock.calls, capture.mock.calls]).toLowerCase() };
   }
 
   it("legacy shape: canaries in path, query, fragment, referrer, source file, sample and policy never reach the log or Sentry", async () => {
-    const { status, text } = await emitted("application/csp-report", JSON.stringify({ "csp-report": {
+    const { status, captures, text } = await emitted("application/csp-report", JSON.stringify({ "csp-report": {
       "document-uri": `https://skipwait.me/unknown-route/${CANARY}?secret=${CANARY}#${CANARY}`,
       "blocked-uri": `https://${nextHost()}/${CANARY}?q=${CANARY}`,
       "effective-directive": "script-src",
@@ -294,12 +296,13 @@ describe("live /api/csp-report emits no client-supplied canary (log line and Sen
       "line-number": 1,
     } }));
     expect(status).toBe(204);
+    expect(captures).toBe(0);
     expect(text).toContain("/:unknown");
     expect(text).not.toContain(CANARY);
   });
 
   it("Reporting API shape: canaries in url, documentURL, referrer, sourceFile and sample never reach the log or Sentry", async () => {
-    const { status, text } = await emitted("application/reports+json", JSON.stringify([{
+    const { status, captures, text } = await emitted("application/reports+json", JSON.stringify([{
       type: "csp-violation",
       url: `https://skipwait.me/${CANARY}`,
       user_agent: CANARY,
@@ -314,16 +317,18 @@ describe("live /api/csp-report emits no client-supplied canary (log line and Sen
       },
     }]));
     expect(status).toBe(204);
+    expect(captures).toBe(0);
     expect(text).toContain("/:unknown");
     expect(text).not.toContain(CANARY);
   });
 
-  it("a personal parameter on a known route reaches the log and Sentry only as its template", async () => {
-    const { text } = await emitted("application/csp-report", legacy({
+  it("a personal parameter on a known route reaches the log only as its template", async () => {
+    const { captures, text } = await emitted("application/csp-report", legacy({
       "document-uri": `https://skipwait.me/p/${CANARY}`,
       "blocked-uri": `https://${nextHost()}/x.js`,
       "effective-directive": "script-src-elem",
     }));
+    expect(captures).toBe(0);
     expect(text).toContain("/p/:handle");
     expect(text).not.toContain(CANARY);
   });
