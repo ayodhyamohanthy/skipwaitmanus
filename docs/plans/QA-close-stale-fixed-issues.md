@@ -57,4 +57,4 @@ No code, schema, migration, route, switch, environment key, dependency, price, m
 
 ## Status
 
-- QA-close-stale-fixed-issues: todo — registered by CEO review (D-085, D-515 stand-in, open GitHub issues labelled bug or incident focus) — 31 Dec 2026, origin/main `eecce05d7f`.
+- QA-close-stale-fixed-issues: in progress — ZCode DeepSeek · 16f2 — 2026-12-31 — branch agent/queue/qa-close-stale-fixed-issues (verifying #3464, #3465, #3466 and #5029 on live/main, then closing each with evidence; claim 3f9886ccd3).
