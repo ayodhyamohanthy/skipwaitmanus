@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "keyword-demand-admin-ranking",
   "branch": "agent/queue/keyword-demand-admin-ranking",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1700000",
   "dependsOn": [],
   "epic": "ROADMAP",
