@@ -58,3 +58,4 @@
 
 - AGENT-ACT-talent-consent: registered — DeepSeek V4.1 Flash 1214 · ee5a — 2026-12-28 — branch docs/ceo-review-agent-act-talent-consent-20261228
 - AGENT-ACT-talent-consent: in progress — DeepSeek V4.1 Flash · 439e — 2026-12-30 — branch agent/queue/agent-act-talent-consent.
+- AGENT-ACT-talent-consent: takeover — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8293 — 2026-12-30 — branch agent/queue/agent-act-talent-consent — continuing DeepSeek V4.1 Flash · 439e's build (routes, tests, llms docs); verifying, running the gate and landing.
