@@ -57,4 +57,4 @@ A test asserting the concurrency block is `group: live-qa-${{ github.event_name 
 
 ## Status
 
-- QA-live-schedule-concurrency: todo — registered by CEO review (D-085, D-515 stand-in — open bug/incident issues focus: the labelled set is fully covered; highest-leverage gap is the shared live-qa concurrency group cancelling scheduled runs), 31 Dec 2026, origin/main `bdf08c2548`; registration only, fix not implemented.
+- QA-live-schedule-concurrency: in progress — DeepSeek V4.1 Flash 1214 · 5123 — 2026-12-31 — branch agent/queue/qa-live-schedule-concurrency
