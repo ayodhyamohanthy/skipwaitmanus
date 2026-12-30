@@ -726,6 +726,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never a job title, dates or current employment");
   });
 
+  it("documents the agent request-evidence route and the truthful acting sentence in both files (D-443, D-640000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the vouch evidence on a referral request the grant owner can already see through the grant surface (any live grant; the same strict `vouchEvidenceResponseSchema` the queue detail and claimed review cards read: pinned work items, snapshotted past-employer names/domains/dates and the opt-in AI brief state; read-only, never the raw resume, work email or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/evidence"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/evidence`");
+      expect(line).toContain("The request evidence route covers the vouch evidence on a referral request the grant owner can already see");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/evidence` returns the grant owner's own request evidence");
+      expect(line).toContain("any live grant, read-only, no scope needed");
+      expect(line).toContain("claimed-detail or unclaimed-preview authorization");
+      expect(line).toContain("404 when the agent switch or `VOUCH_EVIDENCE_ENABLED` is off");
+      expect(line).toContain("404 `requestEvidenceNotAvailable`");
+      expect(line).toContain("503 `requestEvidenceUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never pinned work, a past employer, domain, date or AI brief");
+    }
+  });
+
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1596,6 +1616,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the operation and the connection or token id, never a token prefix or plaintext");
   });
 
+  it("documents the agent assistant access route and the truthful acting sentence in both files (D-443, D-630000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own assistant access and plan readout through the grant surface (any live grant; the same read model the `/assistants` page reads: `plan`, `planLabel`, `tier` and `hasAccess`; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/assistants/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/assistants/activity`, `/assistants/access`");
+      expect(line).toContain("The assistant access route covers the person's own assistant access and plan readout");
+      expect(line).toContain("`GET /api/agent/v1/assistants/access` returns the grant owner's own assistant access readout");
+      expect(line).toContain("`agentAssistantAccessResponseSchema`");
+      expect(line).toContain("read-only, no `send` scope");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `assistantAccessUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the plan, planLabel, tier or hasAccess");
+    }
+  });
+
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1870,8 +1909,10 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer-record routes cover",
       "The referrer bonus-tracker routes cover",
       "The referrer thank-you wall routes cover",
+      "The request evidence route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The assistant access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
