@@ -16,6 +16,8 @@
     "client/src/pages/loginRule.test.tsx",
     "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
     "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+    "client/src/pages/signInGoal.test.tsx",
+    "client/src/pages/trustCluster.test.tsx",
     "docs/plans/REFER-signin-role-door.md",
     "docs/plans/rows/1300000-REFER-signin-role-door.json"
   ],
