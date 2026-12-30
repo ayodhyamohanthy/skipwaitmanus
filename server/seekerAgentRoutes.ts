@@ -116,8 +116,10 @@ import {
   type AgentConversationView,
   type AgentConversationSendResultView,
   agentConfirmReferredResultSchema,
+  agentReferrerStepBackResultSchema,
   agentRequestsResponseSchema,
   type AgentConfirmReferredResultView,
+  type AgentReferrerStepBackResultView,
   agentBlockCreateResultSchema,
   agentBlockListSchema,
   agentBlockRemoveResultSchema,
@@ -620,6 +622,15 @@ export type SeekerAgentRouteDeps = {
    * Referred clock rules. Optional so older callers answer 503 until wired.
    */
   confirmReferredRequest?: (userId: number, requestId: number) => Promise<{ confirmed: boolean; replayed?: boolean }>;
+  /**
+   * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the person's own step-back
+   * transaction (`stepBackFromReferralForUser(userId, requestId, nowMs)` in
+   * server/db.ts), so an agent steps back from the grant owner's own accepted
+   * referral on the exact same ownership, accepted-state, `stepped_back` reopen,
+   * document-grant revocation, rules refund and seeker notice rules. Optional so
+   * older callers answer 503 until wired.
+   */
+  stepBackRequest?: (userId: number, requestId: number) => Promise<{ lapsed: boolean; reason?: string }>;
   /** D-630: defaults to the live REFERRED_DEADLINE_ENABLED rollback switch. */
   referredDeadlineEnabled?: () => boolean;
   /**
@@ -3205,6 +3216,67 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(409).json(body);
       }
+      return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): an agent holding the `send`
+   * scope steps back from the grant owner's own accepted referral through the same
+   * person-owned transaction as the referrer's own Step back (`stepBackFromReferralForUser`):
+   * the same ownership, accepted-state, `stepped_back` reopen, document-grant revocation,
+   * rules refund, slot release and seeker notice rules. Answers 200 `{ steppedBack, reason }`
+   * on success (a repeat on an already-reopened request answers `{ steppedBack: false,
+   * reason: null }` with no second transition); a missing or foreign request is 404 with the
+   * service's message and a state conflict is 409 with the service's own message and
+   * currentState when present. Audit detail names only the request id and the
+   * steppedBack/reason values.
+   */
+  app.post("/api/agent/v1/requests/:requestId/step-back", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.referrer_step_back");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: AGENT_ERROR.referrerStepBackScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerStepBackScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: AGENT_ERROR.referrerStepBackUnavailable });
+    if (!deps.stepBackRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.stepBackRequest(grant.userId, requestId);
+      const view: AgentReferrerStepBackResultView = agentReferrerStepBackResultSchema.parse({ steppedBack: result.lapsed === true, reason: result.reason ?? null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "success", detail: `request ${requestId} steppedBack=${view.steppedBack} reason=${view.reason ?? "null"}` });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not step back from this referral";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      const hasCurrentState = typeof error === "object" && error !== null && "currentState" in error;
+      if (hasCurrentState) {
+        const currentState = (error as { currentState: unknown }).currentState;
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.referrer_step_back", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
     }
   });
