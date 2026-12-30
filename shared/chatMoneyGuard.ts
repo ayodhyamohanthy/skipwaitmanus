@@ -6,8 +6,8 @@ export const CHAT_MONEY_GUARD_ENABLED = true;
 // Ordinary email addresses, bank names and provider homepages don't count.
 // No lookbehind anywhere in this file: iOS Safari before 16.4 throws "Invalid regular expression: invalid group
 // specifier name" at module evaluation, which blanked the page for a Safari 15.4 visitor on /conversation/651
-// (Sentry SKIPWAIT-WEBAPP-72). The preceding-character test the lookbehind made is now asked in the replacement, from
-// the match offset, because a leading optional capture group silently ate the first character of every handle.
+// (SKIPWAIT-WEBAPP-72). The preceding-character test the lookbehind made is now asked in the replacement, from the
+// match offset, because a leading optional capture group silently ate the first character of every handle.
 const checkout = /(?:https?:\/\/)?(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme|rzp\.io|razorpay\.me|buy\.stripe\.com|paytm\.me|cash\.app|venmo\.com)\/[\w$-]/g;
 const upiHandle = /[a-z0-9][\w.-]{1,63}@(?:upi|ybl|ibl|axl|paytm|okaxis|okicici|oksbi|okhdfcbank|sbi|icici|hdfcbank|axisbank)(?![\w-]|\.\w)/g;
 
