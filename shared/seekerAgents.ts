@@ -7,6 +7,7 @@ import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } f
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionFieldSchema, jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
@@ -17,12 +18,14 @@ import { referralProgressUpdateStatuses, referralStatuses } from "./referral";
 import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
+import { vouchBasisSchema, type VouchBasis } from "./referralVouch";
+import { referrerSearchAggregateSchema, referrerSearchResultsSchema, referrerSearchSenderInterestSchema } from "./referrerSearch";
+import { isPassReasonCode, type PassReasonCode } from "./passReasons";
 import { givingCardOwnerResponseSchema, givingCardPublicResponseSchema, givingCardWriteSchema } from "./givingCard";
 import { CITY_MAX, COUNTRIES_MAX, GOAL_NAMES, LEVELS, LINK_KINDS, MAX_ROLES, ROLES, VISA_OPTIONS } from "./seekerSetup";
 import { savedJobAlertSchema } from "./seekerJobAlerts";
 import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { lockedAskAttachmentSchema, referralContactSchema, referrerAskAttachmentSchema } from "./referrerAskView";
-import { vouchBasisSchema } from "./referralVouch";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
   verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
@@ -1866,6 +1869,18 @@ export const AGENT_ERROR = {
   referrerSearchVisibilityConflict: "This visibility key was already used for different settings",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the visibility store is unavailable right now. */
   referrerSearchVisibilityUnavailable: "Your find-me visibility is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the grant owner has no verified work email, so candidate search is not available. */
+  referrerSearchUnverified: "Verify your work email to see candidates.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the viewer is not a verified employee of a listed company, so candidate search is not available. */
+  referrerSearchNotEligible: "Verify your work email to see candidates.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): sending or withdrawing a candidate interest needs the `send` scope. */
+  referrerSearchScope: "This agent cannot send referral interests",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the candidate search query or interest body is invalid. */
+  referrerSearchInvalid: "Use the job filters and page link from this page.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the viewer reached today's candidate-interest quota. */
+  referrerSearchRateLimited: "You reached today's limit of 5 interests. Try again tomorrow.",
+  /** D-443 (2), D-850000 (AGENT-ACT-referrer-search): the candidate search service is unavailable right now. */
+  referrerSearchUnavailable: "Referrer candidate search is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): changing the person's referral settings (capacity, areas, levels, visibility, notifications, paused) needs the `send` scope. */
   referrerPreferencesScope: "This agent cannot change your referral settings",
   /** D-443 (2), D-200000 (AGENT-ACT-referrer-preferences): the referral-settings store is unavailable right now. */
@@ -1878,6 +1893,10 @@ export const AGENT_ERROR = {
   trustScoreNotAvailable: "Your private referral score is not available.",
   /** D-443 (2), AGENT-ACT-trust-score: the scoring store is unavailable right now. */
   trustScoreUnavailable: "Your private referral score is unavailable right now. Try again in a minute.",
+  /** D-443 (2), D-760000 (AGENT-ACT-request-readiness-tag): the grant owner cannot preview this pending request, or it is not a pending request. */
+  readinessTagNotAvailable: "This private request is not available to your verified company account",
+  /** D-443 (2), D-760000 (AGENT-ACT-request-readiness-tag): the readiness service is unavailable right now. */
+  readinessTagUnavailable: "This readiness signal is unavailable right now. Try again in a minute.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): best bets takes no filters. */
   bestBetsQuery: "Best bets takes no filters.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
@@ -1942,12 +1961,32 @@ export const AGENT_ERROR = {
   referrerPreviewNotAvailable: "This private request is not available to your verified company account",
   /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
   referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): claiming a pending referral request needs the `send` scope. */
+  referrerClaimScope: "This agent cannot claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person has no verified work email, so there is no request to claim. */
+  referrerClaimUnverified: "Verify your work email to claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person route's neutral 404 sentence for a malformed, blocked or unavailable request. */
+  referrerClaimNotAvailable: "This private request is not available",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
+  referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
   fitPacketNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet is unavailable right now. */
   fitPacketUnavailable: "This request's fit packet is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): accepting or declining a referral request needs the `send` scope. */
+  referrerDecisionScope: "This agent cannot accept or decline referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner has no verified work email, so they cannot review referrals. */
+  referrerDecisionUnverified: "Verify your work email to review referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): the review decision body is not the strict accept or decline shape. */
+  referrerDecisionInvalid: "Choose accept or a concise decline reason",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): the request is malformed, foreign or no longer available. */
+  referrerDecisionNotAvailable: "This private request is no longer available",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): the pair is blocked; the neutral blocked sentence the conversation routes use. */
+  referrerDecisionBlocked: "This private conversation isn't available",
+  /** D-443 (2), AGENT-ACT-referrer-decision (D-750000): the review decision service is unavailable right now. */
+  referrerDecisionUnavailable: "Your referral decision is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
   referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
   /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
@@ -1958,6 +1997,14 @@ export const AGENT_ERROR = {
   referrerInboxScope: "Choose new, saved or completed.",
   /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
   referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening referral capacity needs the `send` scope. */
+  referrerAvailabilityScope: "This agent cannot open referral capacity",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the grant owner has no verified work email. */
+  referrerAvailabilityUnverified: "Verify your work email to open referral capacity",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the requested slot count is not 1, 2 or 3. */
+  referrerAvailabilitySlots: "Open between one and three real referral slots",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the availability store is unavailable right now. */
+  referrerAvailabilityUnavailable: "Opening referral capacity is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1990,6 +2037,8 @@ export const AGENT_ERROR = {
   billingReceiptsUnavailable: "Your payment receipts are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the Skippy assistant state or turn is unavailable right now. */
   skippieUnavailable: "Skippy is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-skippie-access (D-740000): the Skippy availability verdict is unavailable right now. */
+  skippieAccessUnavailable: "Skippy access is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the same sentence the person's own turn route answers for a malformed turn. */
   skippieTurnInvalid: "That did not come through. Try again.",
   /** D-443 (2), D-1346 (AGENT-ACT-skippy): the person's own daily-limit sentence (SKIPPIE_SEEKER_DAILY_CAP = 20). */
@@ -2042,6 +2091,8 @@ export const AGENT_ERROR = {
   requestDetailNotAvailable: "This private request is not assigned to your verified employee account",
   /** D-443 (2), AGENT-ACT-request-detail (D-690000): the claimed request detail is unavailable right now. */
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
+  paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2072,6 +2123,19 @@ export type AgentPushSettingsResponse = z.infer<typeof agentPushSettingsResponse
  */
 export const agentAssistantAccessResponseSchema = z.strictObject(assistantAccessSchema.shape);
 export type AgentAssistantAccessResponse = z.infer<typeof agentAssistantAccessResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the calling grant's own payment-grant state
+ * as the agent route answers it — the same strict { settings, spentReferrals } the person's
+ * GET /api/seeker/agents/:id/payment-grant route answers and the /agents payment controls read.
+ * The settings reuse `agentPaymentGrantSettingsSchema` from @shared/agentPaymentGrants (no duplicate
+ * shape); `spentReferrals` is the lifetime count against the person's cap.
+ */
+export const agentPaymentGrantStateSchema = z.strictObject({
+  settings: agentPaymentGrantSettingsSchema,
+  spentReferrals: z.number().int().min(0),
+});
+export type AgentPaymentGrantStateView = z.infer<typeof agentPaymentGrantStateSchema>;
 
 /**
  * D-443 (2), D-2311 (AGENT-ACT-connected-assistants): the grant owner's own connected assistants as
@@ -2483,3 +2547,156 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
   waitingCount: z.number().int().nonnegative().optional(),
 });
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's
+ * POST /api/company-referrals/:requestId/claim route answers through `claimResponseView`
+ * (`{ requestId, claimed, companyDomain, revision, replayed }`), strict so nothing beyond
+ * the allow-list — never the seeker's account id — reaches the agent.
+ */
+export const agentReferrerClaimResponseSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  claimed: z.literal(true),
+  companyDomain: z.string(),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+});
+export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
+ * capacity at their verified company — the same strict body and `{ availability }` answer the
+ * person's POST /api/company-referrals/availability/open route uses. `slotCount` is 1-3 and
+ * optional (the service defaults it to 1); the answer never carries seeker ids, names or emails.
+ */
+export const agentReferrerAvailabilityRequestSchema = z.strictObject({
+  slotCount: z.number().int().min(1).max(3).optional(),
+});
+export type AgentReferrerAvailabilityRequest = z.infer<typeof agentReferrerAvailabilityRequestSchema>;
+export const agentReferrerAvailabilityResponseSchema = z.strictObject({
+  availability: z.strictObject({
+    companyDomain: z.string().min(1).max(255),
+    requestedSlotCount: z.number().int().min(1).max(3),
+    allocatedRequestIds: z.array(z.number().int().positive().max(2_147_483_647)).max(3),
+    allocatedCount: z.number().int().min(0).max(3),
+  }),
+});
+export type AgentReferrerAvailabilityResponse = z.infer<typeof agentReferrerAvailabilityResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner's own accept or decline decision
+ * on a referral request — the same two bodies the person's POST /api/company-referrals/:requestId/review
+ * and /one-click-review routes read. An accept needs the explicit official-process confirmation (D-970)
+ * and a parsed vouch answer (REFER-honest-vouch); a one-click decline needs one of the three existing
+ * decline reasons and a valid or null pass reason (shared/passReasons.ts). The strict response schemas
+ * are the person routes' own answers: approve `{ status, vouchBasis, replayed }`, decline
+ * `{ status, declineReason?, declineMessage? }` without the service's internal fields.
+ */
+const agentReferrerOneClickDeclineReasonSchema = z.enum(["role_not_a_fit", "cannot_support", "timing"]);
+export type AgentReferrerOneClickDeclineReason = z.infer<typeof agentReferrerOneClickDeclineReasonSchema>;
+const agentReferrerPassReasonSchema = z.custom<PassReasonCode>(value => isPassReasonCode(value));
+
+export const agentReferrerReviewBodySchema = z.strictObject({
+  decision: z.enum(["approved", "declined"]),
+  ethicsConfirmed: z.literal(true).optional(),
+  vouchBasis: vouchBasisSchema.optional(),
+  declineRuleIndex: z.number().int().min(0).nullable().optional(),
+  message: z.string().max(3000).optional(),
+}).superRefine((value, context) => {
+  if (value.decision !== "approved") return;
+  if (value.ethicsConfirmed !== true) context.addIssue({ code: z.ZodIssueCode.custom, message: "Confirm you will refer only through the company's official process before accepting", path: ["ethicsConfirmed"] });
+  if (!value.vouchBasis) context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose how you know this person before accepting", path: ["vouchBasis"] });
+});
+export type AgentReferrerReviewBody = z.infer<typeof agentReferrerReviewBodySchema>;
+
+export const agentReferrerOneClickReviewBodySchema = z.strictObject({
+  decision: z.enum(["approved", "declined"]),
+  ethicsConfirmed: z.literal(true).optional(),
+  vouchBasis: vouchBasisSchema.optional(),
+  declineReason: agentReferrerOneClickDeclineReasonSchema.optional(),
+  passReason: agentReferrerPassReasonSchema.nullable().optional(),
+  declineRuleIndex: z.number().int().min(0).nullable().optional(),
+}).superRefine((value, context) => {
+  if (value.decision === "approved") {
+    if (value.ethicsConfirmed !== true) context.addIssue({ code: z.ZodIssueCode.custom, message: "Confirm you will refer only through the company's official process before accepting", path: ["ethicsConfirmed"] });
+    if (!value.vouchBasis) context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose how you know this person before accepting", path: ["vouchBasis"] });
+    return;
+  }
+  if (!value.declineReason) context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose a concise decline reason", path: ["declineReason"] });
+});
+export type AgentReferrerOneClickReviewBody = z.infer<typeof agentReferrerOneClickReviewBodySchema>;
+
+/** The review and one-click services' shared input shapes, always on the grant owner's own user id. */
+export type AgentReferrerReviewInput = {
+  requestId: number;
+  decision: "approved" | "declined";
+  message?: string;
+  vouchBasis?: VouchBasis;
+  declineRuleIndex?: number | null;
+};
+export type AgentReferrerOneClickReviewInput = {
+  requestId: number;
+  decision: "approved" | "declined";
+  declineReason?: AgentReferrerOneClickDeclineReason;
+  passReason?: string | null;
+  vouchBasis?: VouchBasis;
+  declineRuleIndex?: number | null;
+};
+/** What the route reads from the service result; the strict response schema keeps only the public fields. */
+export type AgentReferrerDecisionServiceResult = {
+  status?: unknown;
+  vouchBasis?: unknown;
+  replayed?: unknown;
+  line?: unknown;
+  declineReason?: unknown;
+  declineMessage?: unknown;
+  currentState?: unknown;
+};
+
+const agentReferrerDecisionApprovedResponseSchema = z.strictObject({
+  status: z.literal("approved"),
+  vouchBasis: vouchBasisSchema.nullable(),
+  replayed: z.boolean(),
+});
+export const agentReferrerReviewResponseSchema = z.union([
+  agentReferrerDecisionApprovedResponseSchema,
+  z.strictObject({
+    status: z.enum(["passed", "declined"]),
+    declineMessage: z.string().trim().min(1).max(3000).optional(),
+  }),
+]);
+export type AgentReferrerReviewResponse = z.infer<typeof agentReferrerReviewResponseSchema>;
+export const agentReferrerOneClickReviewResponseSchema = z.union([
+  agentReferrerDecisionApprovedResponseSchema,
+  z.strictObject({
+    status: z.enum(["passed", "declined"]),
+    declineReason: agentReferrerOneClickDeclineReasonSchema,
+    declineMessage: z.string().trim().min(1).max(3000).optional(),
+  }),
+]);
+export type AgentReferrerOneClickReviewResponse = z.infer<typeof agentReferrerOneClickReviewResponseSchema>;
+export const agentReferrerDecisionConflictSchema = z.strictObject({
+  error: z.string().trim().min(1).max(500),
+  code: z.literal("vouch_conflict").optional(),
+  currentState: z.strictObject({ status: z.string(), revision: z.number().int() }).optional(),
+});
+export type AgentReferrerDecisionConflict = z.infer<typeof agentReferrerDecisionConflictSchema>;
+
+/**
+ * D-443 (2), D-850000 (AGENT-ACT-referrer-search): the grant owner's own candidate search
+ * answers, the same strict shapes the person's /api/referrer-search/* routes answer — the
+ * consent-visible cards with their `cardRef`, the signed `nextCursor` and the aggregate; the
+ * aggregate envelope alone; and the grant owner's own sent sender-view interests. No extra
+ * fields, no candidate identity and no other company's candidates.
+ */
+export const agentReferrerSearchCandidatesResponseSchema = referrerSearchResultsSchema.extend({
+  aggregate: referrerSearchAggregateSchema,
+}).strict();
+export type AgentReferrerSearchCandidatesResponse = z.infer<typeof agentReferrerSearchCandidatesResponseSchema>;
+export const agentReferrerSearchAggregateResponseSchema = z.strictObject({
+  aggregate: referrerSearchAggregateSchema,
+});
+export type AgentReferrerSearchAggregateResponse = z.infer<typeof agentReferrerSearchAggregateResponseSchema>;
+export const agentReferrerSearchInterestsResponseSchema = z.strictObject({
+  interests: z.array(referrerSearchSenderInterestSchema),
+});
+export type AgentReferrerSearchInterestsResponse = z.infer<typeof agentReferrerSearchInterestsResponseSchema>;
+export type AgentReferrerSearchSenderInterest = z.infer<typeof referrerSearchSenderInterestSchema>;

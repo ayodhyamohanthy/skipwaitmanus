@@ -15,7 +15,7 @@ const { state, go, read, retry, metadata, access } = vi.hoisted(() => {
   return { state, go: vi.fn(), read: vi.fn(), retry: vi.fn(), metadata: vi.fn(), access };
 });
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access }));
-// These module-boundary mocks preserve the real strict schemas while exercising both dark flags.
+// These module-boundary mocks preserve the real strict schemas while exercising both flags (COMPANY_SEO_ENABLED = true, shared/companySeo.ts:10; DISCOVERED_REQUEST_ENABLED = true, shared/companies.ts:263).
 vi.mock("@shared/companySeo", async importOriginal => ({ ...await importOriginal<typeof CompanySeoModule>(), get COMPANY_SEO_ENABLED() { return state.enabled; } }));
 vi.mock("@shared/companies", async importOriginal => ({ ...await importOriginal<typeof CompaniesModule>(), get DISCOVERED_REQUEST_ENABLED() { return state.requests; } }));
 vi.mock("@/lib/companySeo", async importOriginal => ({

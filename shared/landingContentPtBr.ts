@@ -202,9 +202,12 @@ export const LANDING_PT_BR: LandingContent = {
   },
   goalH1: "Consiga uma indicação de quem já está dentro. Empresas onde já trabalha gente que pode te indicar. Os logotipos de empresas abaixo são ilustrativos.",
   costCopy: {
-    stepBody: "Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal e depois uma que você comprou.",
+    // D-960000 (MONEY-free-card-claims-landing-locales, D-720000, D-079, D-1259): the locale twin of the English
+    // landing cost pair carries the verified-card condition while the production mirror requires it; mirror off is
+    // byte-identical to the earlier sentences.
+    stepBody: `Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal${VERIFIED_CARD} e depois uma que você comprou.`,
     waitBody: "Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação. A cobrança é reembolsada se você retirar antes de alguém aceitar, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso.",
-    fairRule: "Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis.",
+    fairRule: `Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", com um cartão verificado" : ""}.`,
   },
   steps: costCopy => [
     { title: "Escolha onde você quer entrar", body: "Veja as empresas com funcionários verificados dentro e as vagas para as quais você pode pedir uma indicação." },

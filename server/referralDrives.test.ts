@@ -1,5 +1,5 @@
 // DRIVE-backend (D-177 / D-476): shareable team referral drives. Pinned against the
-// immutable 0139 migration, the shared contracts and the dark route boundary: publish
+// immutable 0139 migration, the shared contracts and the route boundary (REFERRAL_DRIVES_ENABLED = true, shared/clientRouteFlags.ts:9): publish
 // and unpublish for the verified employee, colleague co-host enrollment and the
 // employer-admin/SkipWait-admin takedown. No money, no private email evidence.
 import { readFileSync } from "node:fs";
