@@ -202,9 +202,12 @@ export const LANDING_ES: LandingContent = {
   },
   goalH1: "Consigue un referido de quien ya está dentro. Empresas donde ya trabaja gente que puede referirte. Los logotipos de empresas de abajo son ilustrativos.",
   costCopy: {
-    stepBody: "Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual y luego uno que hayas comprado.",
+    // D-960000 (MONEY-free-card-claims-landing-locales, D-720000, D-079, D-1259): the locale twin of the English
+    // landing cost pair carries the verified-card condition while the production mirror requires it; mirror off is
+    // byte-identical to the earlier sentences.
+    stepBody: `Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual${VERIFIED_CARD} y luego uno que hayas comprado.`,
     waitBody: "Un referido solo se usa cuando un empleado verificado puede ver tu solicitud. El cargo se reembolsa si la retiras antes de que alguien la tome, solo si tu saldo o cuota original no ha caducado, terminado o sido revocado y tiene espacio para el reembolso.",
-    fairRule: "Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis.",
+    fairRule: `Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", con una tarjeta verificada" : ""}.`,
   },
   steps: costCopy => [
     { title: "Elige dónde quieres entrar", body: "Mira las empresas con empleados verificados dentro y los puestos para los que puedes pedir un referido." },

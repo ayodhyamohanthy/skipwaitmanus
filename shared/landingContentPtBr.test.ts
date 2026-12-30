@@ -121,3 +121,35 @@ describe("LANDING_PT_BR states the verified-card free allowance (D-150000)", () 
     }
   });
 });
+
+// MONEY-free-card-claims-landing-locales (D-960000, D-720000, D-079, D-1259): the Portuguese landing cost sentences
+// are the locale twins of the English LANDING_REFERRAL_COST and carry the same verified-card condition while the
+// production mirror requires the card; with the mirror off both are byte-identical to the earlier sentences.
+describe("LANDING_PT_BR landing cost copy states the verified-card condition (D-960000)", () => {
+  it("carries the condition while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(LANDING_PT_BR.costCopy.stepBody).toBe("Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal com um cartão verificado e depois uma que você comprou.");
+    expect(LANDING_PT_BR.costCopy.fairRule).toBe("Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis, com um cartão verificado.");
+    expect(LANDING_PT_BR.costCopy.stepBody).not.toMatch(/sem cartão/i);
+    expect(LANDING_PT_BR.costCopy.fairRule).not.toMatch(/sem cartão/i);
+  });
+
+  it("reverts to the earlier sentences when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentPtBr");
+      expect(mod.LANDING_PT_BR.costCopy.stepBody).toBe("Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal e depois uma que você comprou.");
+      expect(mod.LANDING_PT_BR.costCopy.fairRule).toBe("Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis.");
+      expect(mod.LANDING_PT_BR.costCopy.waitBody).toBe(LANDING_PT_BR.costCopy.waitBody);
+      expect(mod.LANDING_PT_BR.costCopy.stepBody).not.toContain("cartão verificado");
+      expect(mod.LANDING_PT_BR.costCopy.fairRule).not.toContain("cartão verificado");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
+    }
+  });
+});
