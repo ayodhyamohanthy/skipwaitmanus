@@ -210,7 +210,7 @@ describe("EXPLORE-drawer-back (D-1163): Back closes the Explore drawer once", ()
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
     await within(active).findByText("Referral request sent to Wipro.");
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
     expect(companyParam()).toBeNull();
     expect(new URLSearchParams(window.location.search).get("q")).toBe("design");
