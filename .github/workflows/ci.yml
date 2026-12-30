@@ -179,6 +179,26 @@ jobs:
       - name: lint-deploy-migrations.sh - deploy migrations keep the guarded form
         run: bash scripts/lint-deploy-migrations.sh
 
+  queue-e2e-shard-plan:
+    # GATE-e2e-shard (D-212): the plan is only a gate if a journey cannot be added without one. scripts/e2eShardPlan.mjs
+    # already refuses to plan a file it has no duration for, but nothing ran it on a pull request, so seven journeys sat
+    # in no shard and never ran in CI - and one of them (front-door) carried a stale origin that had never been
+    # contradicted precisely because it had never executed. This runs --check on every pull request: a new e2e/*.e2e.ts
+    # without a measured duration, or a plan that no longer matches the suite, fails here instead of shipping a journey
+    # nobody runs. No pnpm and no install: the script reads two JSON files and lists e2e/.
+    name: queue checks (every journey is in a shard)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: e2eShardPlan.mjs - every journey is in a shard and the plan is current
+        run: node scripts/e2eShardPlan.mjs --check
+
   check:
     name: typecheck
     runs-on: ubuntu-latest

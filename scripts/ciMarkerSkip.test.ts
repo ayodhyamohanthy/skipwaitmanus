@@ -73,6 +73,7 @@ const QUEUE_JOBS = [
   "queue checks (shared files keep main's lines, D-868)",
   "queue checks (no two pull requests claim the same decision id)",
   "queue checks (deploy migrations keep the guarded form)",
+  "queue checks (every journey is in a shard)",
 ] as const;
 const CI_JOBS = [...REQUIRED_JOBS, ...QUEUE_JOBS, SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
