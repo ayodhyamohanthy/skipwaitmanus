@@ -3,7 +3,7 @@
   "title": "A rules request released by its poster (step back, 48h claim lapse, 5-day/8-day referred lapse) reopens to pending with referrerId null and writes the poster's own referralRequestPasses row (server/db.ts:5436-5457, 5223-5246, 5275-5301), so the poster is excluded by their pass row (inbox :3913, preview :4033-4044, claimed detail :5617) while D-517 (4) excludes every colleague (rulesRequestExcludesViewer:2779-2781), leaving a pending request nobody can open or decide (no-expiry keeps it pending) — while the referrer and seeker notices (shared/alertCopy.ts:151-205), the conversation (ReferrerConversation.tsx:269,388) and the rules-post composer and sent screen (Ask.tsx:287, useAskComposer.tsx:233-234,1077) say it opened to other verified employees — close a released rules request truthfully with the credit released, and make the rules-post copy say what really happens, with red-first tests (D-71000, D-517 (4), D-038, D-147, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "tier": 2,
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-71000",
   "dependsOn": [],
   "epic": "ROADMAP",

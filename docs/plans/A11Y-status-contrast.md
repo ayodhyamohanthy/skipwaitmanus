@@ -40,4 +40,4 @@ No change to the probes, the status words or states, the incident list, the page
 
 ## Status
 
-- A11Y-status-contrast: todo — registered by CEO review D-100000 (30 Dec 2026); no implementation yet.
+- A11Y-status-contrast: done — 1b8590547b — GPT-6 Astra · 5399 — 2026-12-30 — branch agent/queue/a11y-status-contrast — --ink-3 moved from #7a7a7a (4.29:1 on white) to #6b6b73 (5.28:1 on white, 5.06:1 on #fafafa); red-first statusPage.test.ts 3/3 pass; pnpm check, design-token audit, migration lint and deploy triggers pass; exact-head CI and the live /status axe readback remain.

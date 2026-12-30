@@ -9,7 +9,7 @@
   "epic": "ROADMAP",
   "packet": "docs/plans/EXPLORE-claim-row-separator.md",
   "lane": "explore-claim-row-separator",
-  "branch": "agent/queue/explore-claim-row-separator",
+  "branch": "agent/queue/explore-claim-row-separator-20261230",
   "owns": [
     "client/src/pages/ExploreCompany.tsx",
     "client/src/pages/explore/companyTouchTargets.test.tsx",

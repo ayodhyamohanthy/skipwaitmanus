@@ -5,7 +5,7 @@
   "tier": 2,
   "lane": "a11y-status-contrast",
   "branch": "agent/queue/a11y-status-contrast",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-100000",
   "dependsOn": [],
   "epic": "ROADMAP",

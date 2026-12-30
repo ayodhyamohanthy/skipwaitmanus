@@ -16,6 +16,7 @@ import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { givingCardOwnerResponseSchema, givingCardWriteSchema } from "./givingCard";
+import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 import { seekerSignalResultSchema } from "./twoSidedScoring";
 import {
   verifiedHistoryMeSchema, verifiedHistoryRevokeSchema, verifiedHistoryShareCreateSchema,
@@ -990,6 +991,26 @@ export const agentEmployerTalentResponseSchema = z.strictObject({ talent: z.arra
 export type AgentEmployerTalentResponse = z.infer<typeof agentEmployerTalentResponseSchema>;
 
 /**
+ * D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the grant owner's own unlocked talent
+ * profile as the agent route returns it — the same consented snapshot the person's
+ * `GET /api/employer/talent/:displayRef` route answers: the five disclosed fields, each present only
+ * when the seeker chose to disclose it, plus the unlock's `unlockedAt` and `expiresAt`. Never a
+ * name, email, contact, displayRef or seeker user id.
+ */
+export const agentEmployerTalentProfileSchema = z.strictObject({
+  headline: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  skills: z.array(z.string()).optional(),
+  experience: z.string().nullable().optional(),
+  expertise: z.array(z.string()).optional(),
+  unlockedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type AgentEmployerTalentProfile = z.infer<typeof agentEmployerTalentProfileSchema>;
+export const agentEmployerTalentProfileResponseSchema = z.strictObject({ profile: agentEmployerTalentProfileSchema });
+export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTalentProfileResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
  * returns them — the same rows the person's `GET /api/employer/opportunities` answers (dates ISO
  * strings), never another owner's rows.
@@ -1376,6 +1397,16 @@ export const AGENT_ERROR = {
   wallLinkVerifiedOnly: "Verify your work email before sharing your public link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): the public-link store is unavailable right now. */
   wallLinkUnavailable: "Your public link is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): sharing or managing the person's own Opportunity Wall openings needs the `send` scope. */
+  opportunityWallScope: "This agent cannot change your openings",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the person has no verified work email, so they cannot post or manage an opening. */
+  opportunityWallVerifiedOnly: "Verify your work email before sharing or managing openings",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the body or opening id is not the strict opening shape. */
+  opportunityWallInvalid: "Check the opening details and try again",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): a foreign or missing opening id answers this 404; ids stay unenumerable. */
+  opportunityWallNotFound: "This opening is not available",
+  /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the openings store is unavailable right now. */
+  opportunityWallUnavailable: "Your openings are unavailable right now",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
@@ -1572,6 +1603,10 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 404 sentence for an unknown or foreign talent ref. */
+  talentProfileNotFound: "Talent profile not found",
+  /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 402 sentence when no active consented unlock exists. */
+  talentProfileLocked: "Unlock this profile with credits before viewing it",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): posting the grant owner's own urgent role needs the `send` scope. */
   employerPostScope: "Posting a role needs the send scope.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the role body is not the strict four-field shape. */
@@ -1663,3 +1698,67 @@ export const agentAssistantRevokedResponseSchema = z.strictObject({
   id: z.number().int().positive(),
 });
 export type AgentAssistantRevokedResponse = z.infer<typeof agentAssistantRevokedResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for sharing the
+ * person's own role on the Opportunity Wall — only the fields their `/post-opportunity` form
+ * sends. `rules` is raw here so the shared `checkOpportunityAskRules` keeps its own message
+ * and rule index; `showPosterFirstName` accepts only literal true (anything else stays anonymous).
+ */
+export const agentOpportunityPostSchema = z.strictObject({
+  kind: z.enum(["hiring_now", "walk_in"]),
+  roleTitle: z.string().trim().min(1).max(180),
+  targetRoleUrl: z.string().trim().min(1).max(2048).optional(),
+  location: z.string().trim().max(180).optional(),
+  compensation: z.string().trim().max(80).optional(),
+  walkInAt: z.string().trim().min(1).max(64).optional(),
+  walkInEndsAt: z.string().trim().min(1).max(64).optional(),
+  showPosterFirstName: z.literal(true).optional(),
+  rules: z.unknown().optional(),
+});
+export type AgentOpportunityPostInput = z.infer<typeof agentOpportunityPostSchema>;
+
+/** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the strict body for PUT /api/agent/v1/opportunities/:id/rules. */
+export const agentOpportunityRulesUpdateSchema = z.strictObject({ rules: z.unknown() });
+
+/** GET /api/agent/v1/opportunities/last-rules: the person's own previous rules, or the empty shape. */
+export const agentOpportunityLastRulesResponseSchema = z.strictObject({
+  rules: opportunityAskRulesSchema,
+  rulesVersion: opportunityRulesVersionSchema.nullable(),
+});
+export type AgentOpportunityLastRulesResponse = z.infer<typeof agentOpportunityLastRulesResponseSchema>;
+
+/** POST /api/agent/v1/opportunities: the same opportunity object the person's route returns. */
+export const agentOpportunityPublishedSchema = z.strictObject({
+  id: z.number().int().positive(),
+  companyDomain: z.string().trim().min(1).max(255),
+  kind: z.enum(["hiring_now", "walk_in"]),
+  roleTitle: z.string(),
+  compensation: z.string().nullable(),
+  rules: opportunityAskRulesSchema.optional(),
+  rulesVersion: opportunityRulesVersionSchema.optional(),
+});
+export const agentOpportunityPostResponseSchema = z.strictObject({ opportunity: agentOpportunityPublishedSchema });
+export type AgentOpportunityPostResponse = z.infer<typeof agentOpportunityPostResponseSchema>;
+
+/** PUT /api/agent/v1/opportunities/:id/rules success: the saved list and version (null for zero rules). */
+export const agentOpportunityRulesResponseSchema = z.strictObject({
+  rules: opportunityAskRulesSchema,
+  rulesVersion: opportunityRulesVersionSchema.nullable(),
+});
+export type AgentOpportunityRulesResponse = z.infer<typeof agentOpportunityRulesResponseSchema>;
+
+/** POST /api/agent/v1/opportunities/:id/renew success. */
+export const agentOpportunityRenewedResponseSchema = z.strictObject({
+  renewed: z.literal(true),
+  id: z.number().int().positive(),
+  expiresAt: z.string(),
+});
+export type AgentOpportunityRenewedResponse = z.infer<typeof agentOpportunityRenewedResponseSchema>;
+
+/** POST /api/agent/v1/opportunities/:id/close success. */
+export const agentOpportunityClosedResponseSchema = z.strictObject({
+  closed: z.literal(true),
+  id: z.number().int().positive(),
+});
+export type AgentOpportunityClosedResponse = z.infer<typeof agentOpportunityClosedResponseSchema>;
