@@ -1,6 +1,6 @@
 # AGENT-ACT-agent-events: an agent cannot read its own activity events on the grant surface (D-443)
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-18000000.md) · `agent/queue/agent-act-agent-events` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-21000000.md) · `agent/queue/agent-act-agent-events` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** on `/agents` a signed-in person opens an agent's **Activity** toggle and reads the agent's event log (`GET /api/seeker/agents/:id/events`): for every prior agent call the `action`, `outcome`, `detail` and `createdAt` (`eventView`). An assistant acting under its own live grant cannot read its own event log: the person route is session-only (401) and the grant surface answers 404, while it can read its own drafts and its grant view.
 
@@ -59,6 +59,6 @@
 
 ## Sources
 
-- Decision: [D-18000000](../decisions/D-18000000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
+- Decision: [D-21000000](../decisions/D-21000000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
 - D-443 (`docs/AGENT_READY.md`), D-178, D-141, D-153, D-437, D-434, D-200.
 - Sibling agent-readiness rows: `AGENT-ACT-agent-payment-grant` (D-770000), `AGENT-ACT-extend-referred-deadline` (D-2600000), `AGENT-ACT-referrer-decision` (D-750000), `AGENT-ACT-connected-assistants` (D-2311).
