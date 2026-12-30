@@ -211,7 +211,7 @@ describe("Open to referrals referrer agent routes (D-443 (2), D-122000)", () => 
     expect(openReferralReferrerRolesSchema.parse(res.body)).toEqual(ROLES);
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(h.events).toContainEqual(expect.objectContaining({
-      action: "agent.open_referrals_referrer_roles", outcome: "success", userId: 7, grantId: 1, detail: "roles 0",
+      action: "agent.open_referrals_referrer_roles", outcome: "success", userId: 7, grantId: 1, detail: "roles 0 page 0",
     }));
 
     const invalid = makeApp();
