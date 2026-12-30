@@ -232,7 +232,10 @@ export function GoalShell({
   const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute && !isWallRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
-  const visibleCredits = !onReferrerSurface ? credits : null;
+  // D-222 (founder, 27 Oct: "show the no. of referrals right", "Anytime", "To user") over D-467: the count stays
+  // visible on a referrer surface, as plain non-linked text - no plan name, no purchase affordance. Nulling it here
+  // is what made the referrer path the one place a person could not see their own number.
+  const visibleCredits = credits;
   const balanceError = visibleCredits?.state === "error";
   // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
   const app = useMobileAppShell();
@@ -368,8 +371,8 @@ export function GoalShell({
         <span className="ml-auto flex items-center gap-2">
           {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
-          <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
-          <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
+          <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={!onReferrerSurface} /></span>
+          <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={!onReferrerSurface} /></span>
         </span>
       </header>
 
