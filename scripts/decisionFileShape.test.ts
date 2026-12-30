@@ -66,6 +66,30 @@ describe("decision file affects resolve", () => {
     }
     expect(problems).toEqual([]);
   });
+
+  // PROCESS-decision-trailer-affects (D-1300000): the body `Affects tasks:` trailer is what a human reads while
+  // the picker reads the `affects:` front matter only (D-202, D-509, D-346). Every row id the trailer names must
+  // be in the front matter; prose words and D-nnn ids are ignored, no trailer or "none" is skipped, and the
+  // reverse direction is not required (a file may name in its front matter a row it creates).
+  it("every body Affects tasks: trailer row id is in the file's affects front matter", () => {
+    const rowIds = new Set(readRowRegister().tasks.map(task => task.id));
+    const problems: string[] = [];
+    for (const name of files) {
+      const text = readFileSync(join(dir, name), "utf8");
+      const entry = parseDecisionFile(text);
+      const trailerLine = text.split(/\r?\n/).filter(line => /^affects tasks:/i.test(line.trim())).at(-1);
+      if (!trailerLine) continue;
+      const trailer = trailerLine.trim().replace(/^affects tasks:/i, "").trim();
+      if (/^none\b/i.test(trailer)) continue;
+      const front = new Set(entry.affects ?? []);
+      for (const segment of trailer.split(",")) {
+        const token = (segment.trim().split(/\s+/)[0] ?? "").replace(/^[([*\]]+/, "").replace(/[.,;:`)\]]+$/, "");
+        if (!rowIds.has(token) || front.has(token)) continue;
+        problems.push(`docs/decisions/${name}: body trailer names row "${token}" but affects front matter omits it`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 });
 
 describe("the generated index", () => {
