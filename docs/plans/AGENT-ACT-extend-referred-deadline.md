@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-extend-referred-deadline: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `e95d8539975de5dfbb289d74b02690ab40b5e65a`.
+- AGENT-ACT-extend-referred-deadline: in progress — DeepSeek V4.1 Flash · 075b — 2026-12-30 — branch agent/queue/agent-act-extend-referred-deadline

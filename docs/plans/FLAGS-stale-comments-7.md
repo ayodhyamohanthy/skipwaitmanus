@@ -48,3 +48,5 @@
 ## Status
 
 - FLAGS-stale-comments-7: todo — registered by CEO review (D-085, D-515 stand-in, D-481 focus: a switched-off feature with no finishing row), 30 Dec 2026, origin/main `0a3c9053de`.
+- FLAGS-stale-comments-7: in progress — DeepSeek V4.1 Flash 1214 · 3165 — 2026-12-30 — branch agent/queue/flags-stale-comments-7
+- FLAGS-stale-comments-7: done — 83ddd9436b — DeepSeek V4.1 Flash 1214 · 3165 — 2026-12-31 — branch agent/queue/flags-stale-comments-7 (PR #7271 merged as 83ddd9436b); all 10 listed comment sites corrected to the live switch values across 7 files (`shared/askInvites.ts:9-10`, `.env.example:392-393`, `adminPrivacyRequests.goal.test.tsx:332`, `goalPagesBoundary.test.ts:66-69`, `referralOutcomeRoutes.test.ts:1`, `openToReferralsInterest.test.ts:3`, `interestedInYou.test.tsx:2`), plus 4 extra same-file lines in `goalPagesBoundary.test.ts` (PreAcceptQuestionPanel, OutcomePanel, CompanyOutcomesLine, OpenToReferralsPrompt said `while ... is off` while on); affected 5 files 191/191 pass; `pnpm check`, token audit, migration lint, deploy triggers pass; no runtime, config, switch, schema, migration, env-key or copy change; comment-only.

@@ -1,4 +1,5 @@
-// OUTCOME-api (packet §3.3, §7): the default-off routes that mount private participant
+// OUTCOME-api (packet §3.3, §7): the routes released by OUTCOME-tracking (REFERRAL_OUTCOMES_ENABLED = true,
+// shared/referralOutcomes.ts:4; off answers 404 as the one-line rollback) that mount private participant
 // outcome reads/writes and the anonymous company outcome projection. Off answers 404 before
 // identity, schema or store work; private responses are private, no-store; the referrer
 // session proof runs only after the store establishes the actor is the referrer, so seekers

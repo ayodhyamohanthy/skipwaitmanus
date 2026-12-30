@@ -24,8 +24,8 @@ import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest,
   createdDraft, createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload,
-  paymentGrantEnabled, pendingSendRequest, proposalFromTool, resumeAutofillAuditProblem, resumeAutofillErrorProblem,
-  resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
+  newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool, resumeAutofillAuditProblem,
+  resumeAutofillErrorProblem, resumeAutofillSuggestions, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const TIMEOUT = 30_000;
@@ -336,7 +336,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     state.createdApprovalIds.add(approvalId1);
     const mineAfterPropose = await mine();
     const ledgerAfterPropose = await ledger();
-    requireStep("proposal-spends-nothing", mineAfterPropose.length === mineBefore.length && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
+    const proposedIds = newRequestIds(mineAfterPropose, state.baselineIds);
+    requireStep("proposal-spends-nothing", proposedIds.length === 0 && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, new ${proposedIds.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
     const pending1 = await refreshApproval(approvalId1);
     requireStep("approval-queue", pending1?.status === "pending" && pending1?.grantId === oauthGrantId && pending1?.provider === "mcp", `status ${pending1?.status ?? "missing"}, provider ${pending1?.provider ?? "?"}`);
     await ensureSandboxSpendGrant(oauthGrantId, "payment-grant-approval");
@@ -367,7 +368,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await approvePage.close();
 
     const mineAfterApprove = await mine();
-    requireStep("request-created", mineAfterApprove.some(row => row.id === request1) && mineAfterApprove.length === mineBefore.length + 1, `request ${request1} present`);
+    const createdIds = newRequestIds(mineAfterApprove, state.baselineIds);
+    requireStep("request-created", createdIds.length === 1 && createdIds[0] === request1, `new requests [${createdIds.join(",")}], expected [${request1}]`);
     const preview1 = await api(referrerCtx, "GET", `/api/company-referrals/${request1}/preview`);
     const labelProblem1 = assistantLabelProblem(preview1.body);
     requireStep("assistant-origin", preview1.status === 200 && labelProblem1 === null, `preview HTTP ${preview1.status}${labelProblem1 ? `; ${labelProblem1}` : "; sentViaAssistant true"}`);
@@ -414,7 +416,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await declinePage.close();
     const mineAfterDecline = await mine();
     const ledgerAfterDecline = await ledger();
-    requireStep("decline-no-side-effect", mineAfterDecline.length === mineBefore.length + 1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
+    const createdIdsAfterDecline = newRequestIds(mineAfterDecline, state.baselineIds);
+    requireStep("decline-no-side-effect", createdIdsAfterDecline.length === 1 && createdIdsAfterDecline[0] === request1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, new [${createdIdsAfterDecline.join(",")}], expected [${request1}], ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
     summary.approvals.declined = approvalId2;
 
     // 6) Revoke mid-flight: a pending REST send request is refused at /approve after the grant is revoked.
