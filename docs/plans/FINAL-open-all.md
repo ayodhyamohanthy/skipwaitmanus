@@ -1423,8 +1423,9 @@ registered as `FLAGS-stale-comments-4` (D-350000).
   `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
   `shared/runtimeFlag.ts`, `shared/flagReport.ts`, `server/flagsRoute.ts` and `client/index.html` over
   `fff32849f7..9a00eaf88a` is empty. No new `= false` constant, env switch, `runtimeFlag` declaration or `VITE_*` flag
-  was added in the range. The 17 commits after `7698585a73` are the `perf/pool-headroom-facts` and
-  `referrer-verdict-reason-test` merges and the D-300000 agent-readiness registration, none touching a switch.
+  was added in the range. The 17 commits after `7698585a73` carry the D-300000 agent-record and QA-live-referrer
+  registrations, the AGENT-ACT-referrer-preferences build merge and the pool-headroom health facts; none touches a
+  switch or a flag.
 - **Off in production and deliberately off — the same sets as §5.30–§5.33.** `ENABLE_ADMIN_BOOTSTRAP` off by design
   (`wrangler.jsonc:90`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:114`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`)
   under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release`
