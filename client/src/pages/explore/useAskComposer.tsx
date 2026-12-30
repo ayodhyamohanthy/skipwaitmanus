@@ -1298,7 +1298,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
     chooseCompany: unreadableLink ? chooseCompany : null,
-    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
+    sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : isSignedIn ? null : missing),
     creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
     onSaveDraft: isSignedIn && !discoveredCompany ? () => { void saveDraft(); } : null,

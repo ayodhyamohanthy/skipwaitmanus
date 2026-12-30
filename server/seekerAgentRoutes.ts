@@ -264,8 +264,10 @@ import {
   agentOpportunityClosedResponseSchema,
   agentReferrerPreferencesPatchSchema,
   agentReferrerPreferencesResponseSchema,
+  agentReferrerMonthlyHomeResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
+  type AgentReferrerMonthlyHome,
   agentReferrerSlackWebhookStatusSchema,
   agentReferrerSlackWebhookConnectBodySchema,
   agentReferrerSlackWebhookConnectResponseSchema,
@@ -362,8 +364,8 @@ import { companySlugFromDomain, COMPANY_SLUG_PATTERN } from "../shared/companies
 import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor } from "../shared/requestInboxLink";
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { askDraftInputSchema, type AskDraft, type AskDraftInput } from "../shared/askDraft";
-import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, type BonusReportInput } from "../shared/referralBonus";
-import { bonusPagesEnabled } from "./referralBonusRoutes";
+import { BONUS_REPORT_LIMIT_MESSAGE, bonusReportInputSchema, referrerBonusTrackerResponseSchema, type BonusReportInput } from "../shared/referralBonus";
+import { bonusPagesEnabled, type ReferrerBonusTrackerLoadResult } from "./referralBonusRoutes";
 import {
   GIVE_FEEDBACK_ENABLED, feedbackScreenshotUploadRequestSchema, feedbackScreenshotUploadResultSchema,
   feedbackSubmissionResultSchema, feedbackSubmissionSchema, validateFeedbackScreenshot,
@@ -978,6 +980,17 @@ export type SeekerAgentRouteDeps = {
     disconnect: (userId: number) => Promise<{ deactivated: boolean }>;
   };
   /**
+   * D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the grant owner's own private referral
+   * tracker and their employer's published referral bonus, through the same `loadReferrerBonusTracker`
+   * reader, `BONUS_PAGES_ENABLED` switch and strict `referrerBonusTrackerResponseSchema` the person's
+   * own `/api/referrer/bonus-tracker` route uses, always on the grant owner's own user id. Optional so
+   * an older caller answers 503.
+   */
+  referrerBonusTracker?: {
+    load: (userId: number) => Promise<ReferrerBonusTrackerLoadResult>;
+    enabled: () => boolean;
+  };
+  /**
    * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
    * "Where do you work now?" offer and its durable dismissal, through the same
    * `readBothRolesPrompt` / `dismissBothRolesPromptForUser` helpers, `BOTH_ROLES_PROMPT`
@@ -1377,6 +1390,15 @@ export type SeekerAgentRouteDeps = {
   referrerPreferences?: {
     read: (userId: number) => Promise<AgentReferrerPreferencesStoreView | null>;
     update: (userId: number, input: AgentReferrerPreferencesPatch) => Promise<AgentReferrerPreferencesStoreView | null>;
+  };
+  /**
+   * D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the person's own monthly
+   * capacity read model (`getReferrerHome` in server/db.ts), always on the grant owner's
+   * user id; the read model, D-062 allocated slots and routing state stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  referrerHome?: {
+    load: (userId: number) => Promise<AgentReferrerMonthlyHome>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -2969,6 +2991,33 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
       return referrerPreferencesUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-monthly-home (D-443 (2), D-420000): the grant owner's own monthly capacity read model ----
+  // Same `getReferrerHome` / `buildReferrerHome` read model the person's GET /api/referrer/home route
+  // uses, always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and
+  // nothing changes routing, state or credits. The audit event carries only the outcome — never the
+  // capacity counts, routing state, waiting/expiring counts, company domain or another account's row.
+  const referrerHomeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/home", referrerHomeLimit, async (req, res) => {
+    const action = "agent.referrer_home_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerHome) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
+    }
+    try {
+      const home = await deps.referrerHome.load(grant.userId);
+      const view = agentReferrerMonthlyHomeResponseSchema.parse({ home });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerHomeUnavailable });
     }
   });
 
@@ -6347,6 +6396,44 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-bonus-tracker (D-443 (2), D-310000): the grant owner's own private referral tracker ----
+  // The same `loadReferrerBonusTracker` reader, `BONUS_PAGES_ENABLED` switch and strict
+  // `referrerBonusTrackerResponseSchema` the person's own GET /api/referrer/bonus-tracker route uses,
+  // always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and there
+  // is no write or share action. The audit event carries only the outcome — never the tracker counts,
+  // company domain, bonus amount, currency, scope, source or checked date.
+  const referrerBonusTrackerLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/bonus-tracker", referrerBonusTrackerLimit, async (req, res) => {
+    const action = "agent.referrer_bonus_tracker_read";
+    if (!deps.enabled() || (deps.referrerBonusTracker && !deps.referrerBonusTracker.enabled())) {
+      return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
+    }
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerBonusTracker) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+    }
+    try {
+      const result = await deps.referrerBonusTracker.load(grant.userId);
+      if (!result.ok) {
+        if (result.reason === "unverified") {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+          return noStore(res).status(403).json({ error: AGENT_ERROR.referrerBonusTrackerUnverified });
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
+      }
+      const tracker = referrerBonusTrackerResponseSchema.parse(result.response);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(tracker);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerBonusTrackerUnavailable });
     }
   });
 

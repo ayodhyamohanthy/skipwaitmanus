@@ -237,7 +237,10 @@ export async function fetchRadancyJobBoard(
   let bytes = 0;
   while (read < budget && page <= RADANCY_MAX_PAGES) {
     const parsed = await readPage(host, page, opts.fetchImpl);
-    if (!parsed) return read === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: "page:1" };
+    // JOBS-empty-vs-total (owner, 30 Dec 2026): every return here states the board's own total and whether this read
+    // reached the board's end. A stop partway is `whole: false`, because a publication must never close a posting this
+    // read could not have seen; before this, all four returns read as whole and an empty first page closed the board.
+    if (!parsed) return read === 0 ? { ok: false, reason: "invalid_payload" } : { ok: true, notModified: false, jobs, bytes, etag: "page:1", whole: false, total };
     if (total === null) total = parsed.total;
     read += 1;
     let added = 0;
@@ -248,10 +251,11 @@ export async function fetchRadancyJobBoard(
       if (job) { jobs.push(job); added += 1; }
     }
     // The only stop that means anything: a page that brought nothing this read has not already seen.
-    if (added === 0) return { ok: true, notModified: false, jobs, bytes, etag: "page:1" };
+    if (added === 0) return { ok: true, notModified: false, jobs, bytes, etag: "page:1", whole: false, total };
     const lastPage = parsed.totalPages ?? (total !== null ? Math.ceil(total / Math.max(1, parsed.jobs.length)) : null);
-    if (lastPage !== null && page >= lastPage) return { ok: true, notModified: false, jobs, bytes, etag: "page:1" };
+    if (lastPage !== null && page >= lastPage) return { ok: true, notModified: false, jobs, bytes, etag: "page:1", total };
     page += 1;
   }
-  return { ok: true, notModified: false, jobs, bytes, etag: `page:${page}` };
+  // The page budget ran out before the board's end: part of the board, never a whole read.
+  return { ok: true, notModified: false, jobs, bytes, etag: `page:${page}`, whole: false, total };
 }

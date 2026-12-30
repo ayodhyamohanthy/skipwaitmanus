@@ -1668,6 +1668,12 @@ export const AGENT_ERROR = {
   referrerSlackWebhookScope: "This agent cannot change your Slack review alerts",
   /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the Slack review-alert store is unavailable right now. */
   referrerSlackWebhookUnavailable: "Slack review alerts are unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the monthly capacity read model is unavailable right now. */
+  referrerHomeUnavailable: "Your referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the person has no verified work email, so there is no referral progress to read. */
+  referrerBonusTrackerUnverified: "Verify your work email to view your referral progress",
+  /** D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the private referral tracker is unavailable right now. */
+  referrerBonusTrackerUnavailable: "Your referral progress is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -1966,6 +1972,27 @@ export const agentReferrerPreferencesPatchSchema = z.strictObject({
   paused: z.boolean({ error: "Choose whether to pause new referral requests" }).optional(),
 });
 export type AgentReferrerPreferencesPatch = z.infer<typeof agentReferrerPreferencesPatchSchema>;
+
+/**
+ * D-443 (2), D-420000 (AGENT-ACT-referrer-monthly-home): the grant owner's own monthly referral
+ * capacity read model, the same shape the person's GET /api/referrer/home returns inside `{ home }`
+ * (capacity total/allocated/usedThisMonth/left, routing state, waiting and expiringSoon counts).
+ */
+export const agentReferrerMonthlyHomeResponseSchema = z.strictObject({
+  home: z.strictObject({
+    capacity: z.strictObject({
+      total: z.number().int().positive(),
+      allocated: z.number().int().nonnegative(),
+      usedThisMonth: z.number().int().nonnegative(),
+      left: z.number().int().nonnegative(),
+    }),
+    routing: z.strictObject({ state: z.enum(["unverified", "paused", "at_capacity", "active"]) }),
+    waiting: z.number().int().nonnegative(),
+    expiringSoon: z.number().int().nonnegative(),
+  }),
+});
+export type AgentReferrerMonthlyHomeResponse = z.infer<typeof agentReferrerMonthlyHomeResponseSchema>;
+export type AgentReferrerMonthlyHome = AgentReferrerMonthlyHomeResponse["home"];
 
 /**
  * D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the grant owner's own referrer Slack

@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-bonus-tracker: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `c6e06f5dd3ca292691f3744b6f538c2a407a7194`.
+- AGENT-ACT-referrer-bonus-tracker: in progress — DeepSeek · 4fa1 — 2026-12-30 — branch agent/queue/agent-act-referrer-bonus-tracker
