@@ -61,4 +61,4 @@
 
 ## Status
 
-- AGENT-ACT-own-employer-domains: todo — registered by the CEO review D-121000; no implementation yet.
+- AGENT-ACT-own-employer-domains: in progress — DeepSeek V4.1 Flash · 8ad9 — 2026-12-30 — branch agent/queue/agent-act-own-employer-domains.
