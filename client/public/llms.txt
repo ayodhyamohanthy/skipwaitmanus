@@ -7,7 +7,7 @@ How it works, in plain facts:
 - Sending a referral request needs a seeker account (email or a social sign-in). The seeker's name and resume stay hidden until an employee accepts.
 - A request to a company where no verified employee has joined yet still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.
 - Employees ("referrers") sign in only with their work email: a one-time code (the same email carries a one-click sign-in link), a work-email passkey, or a work-email password set after the first sign-in — never a personal email or a social login. Referring is free.
-- Seekers get a free monthly allowance of referral requests; paid plans add more. Current prices and plan contents are only on the pricing page below.
+- Seekers get 3 free referrals a month at any level with a verified card; no carry-forward. Paid plans add more. Current prices and plan contents are only on the pricing page below.
 
 ## Public pages
 - [Give a referral](https://skipwait.me/refer): before any work email, what reaches a referrer, whether your company lets you refer someone you haven't worked with, and the five rules the product runs by

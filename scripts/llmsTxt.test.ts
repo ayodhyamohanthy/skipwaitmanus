@@ -44,7 +44,12 @@ describe("llms.txt (D-443)", () => {
   });
 
   it("states no price or currency amount and points to the pricing page instead", () => {
-    expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR|\d+\s*(free )?referrals? (a|per|every) month)/i);
+    expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR)/i);
+    // D-160000: a monthly free-referral count is a plan fact, stated only with production's card condition.
+    for (const line of text.split("\n").filter(entry => /\d+\s*(free )?referrals? (a|per|every) month/i.test(entry))) {
+      expect(line).toContain("with a verified card");
+      expect(line).toContain("no carry-forward");
+    }
     expect(links).toContain("/pricing");
   });
 
