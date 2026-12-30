@@ -41,13 +41,13 @@ The test fails on the pre-fix tree naming these files and tokens (checked 30 Dec
 | `docs/decisions/D-640001.md` | `affects: d222-referral-count-on-referrer-surfaces` | `affects: D-222-referral-count-shell` | The owner ruling that D-222 governs over D-467 for the person-owned referral count; `D-222-referral-count-shell` is the row for that shell count. |
 | `docs/decisions/D-9993.md` | `affects: NO-SHOW-ban, SAFETY-report-reasons` | `affects: none` | The operator alert and `/report` missed-call reason landed under D-9993 with their tests; no queued row covers them (grep of `docs/plans/rows/` for D-9993 returns none). |
 
-D-710001 (`affects: DEVICE-preview-origin`) resolves with no edit once PR #7195's row file `docs/plans/rows/800000-DEVICE-preview-origin.json` lands (`status: "owner"`, `syncedTo: "D-710001"`): its token then matches a row id.
+D-710001 (`affects: DEVICE-preview-origin`) is resolved on main by PR #7195's row file `docs/plans/rows/800000-DEVICE-preview-origin.json` (`status: "owner"`, `syncedTo: "D-710001"`, merged `c466f40ce9c00197ae6cf3c6aae5d2ddb03d65cd`): its token matches a row id, so the test must not name D-710001 in its red list.
 
 Do not touch any decision body, `docs/DECISIONS.md`, `docs/plans/DEVICE-preview-origin.md`, the row register's existing rows or the picker's logic.
 
 ## Proof
 
-- Red first: add the test before the metadata corrections and show it failing, naming the four files; then make the corrections and show it green. (D-710001 is already resolved by the row D-920000 adds, so it must not appear in the red list.)
+- Red first: add the test before the metadata corrections and show it failing, naming the four files; then make the corrections and show it green. (D-710001 is already resolved by PR #7195's row on main, so it must not appear in the red list.)
 - `npx vitest run scripts/decisionFileShape.test.ts scripts/decisionSyncTargets.test.ts scripts/nextTaskDecisionFiles.test.ts --maxWorkers=1` green.
 - `pnpm check` green (no source change expected, but the repo gate needs it).
 - `node scripts/queueJsonCanonical.mjs --check` green (no row added by this build).
