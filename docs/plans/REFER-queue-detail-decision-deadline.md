@@ -56,3 +56,4 @@
 ## Status
 
 - REFER-queue-detail-decision-deadline: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `eecce05d7fa24d67dd53deac6218cb15297679fb`; live API/web `f4a874f03c084bcb41870a9633ad003238723d45`.
+- REFER-queue-detail-decision-deadline: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · dbc5 — 2026-12-31 — branch agent/queue/refer-queue-detail-decision-deadline
