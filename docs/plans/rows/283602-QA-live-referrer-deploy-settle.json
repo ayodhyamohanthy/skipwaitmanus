@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-live-referrer-deploy-settle",
   "branch": "agent/queue/qa-live-referrer-deploy-settle",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-283600",
   "dependsOn": [],
   "epic": "ROADMAP",
