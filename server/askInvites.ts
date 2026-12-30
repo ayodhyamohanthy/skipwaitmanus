@@ -3,7 +3,7 @@
  * already know. Only the token's SHA-256 is ever stored, and the raw token leaves
  * the server exactly once, in the 201 that creates it.
  *
- * Behind `BYOR_LINK_ENABLED` (off, D-097): with the flag off every route answers
+ * Behind `BYOR_LINK_ENABLED` ("true" in wrangler.jsonc and VITE_BYOR_LINK "true" in deploy-pages.yml; D-097): with the flag off every route answers
  * 404 before any database read.
  */
 import { createHash, randomBytes } from "node:crypto";

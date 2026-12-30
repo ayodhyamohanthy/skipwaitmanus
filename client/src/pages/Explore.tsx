@@ -614,9 +614,10 @@ export default function Explore() {
             <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => { setFn(pressed ? item : null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           ))}
         </div>
+        {/* D-086.mount / D-120000: the browse state only (empty search); renders nothing while the switch is off.
+            A function chip filters the directory, not the search, so the list stays mounted under it. */}
+        {!query.trim() ? <div className="mt-10"><Suspense fallback={null}><CompanyDemandList /></Suspense></div> : null}
         {directoryBody}
-        {/* D-086.mount: the browse state only (empty search); renders nothing while the switch is off. */}
-        {!query.trim() && !fn ? <div className="mt-10"><Suspense fallback={null}><CompanyDemandList /></Suspense></div> : null}
         <section className="mt-10" aria-label="How it goes">
           <h2 className="text-g-heading text-g-ink">How it goes</h2>
           <ol className="mt-3 divide-y divide-g-hairline border-t border-g-hairline">
