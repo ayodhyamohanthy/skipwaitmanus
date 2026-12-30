@@ -1487,6 +1487,67 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     expect(text).toContain("skipped 1 provider payment(s) covering 1 invoice(s)");
     expect(text).not.toContain("provider_payment_unrecorded");
   });
+
+  // MONEY-check-test-stamped: a TEST-stamped pack row sitting in the live window is the normal
+  // residue of a demo checkout, and it reappeared every morning until it aged out. It is quiet only when this check
+  // can prove it never moved money; every other shape stays a finding, and no banded row is ever quiet.
+  const liveSiteEnv = () => {
+    vi.stubEnv("BILLING_ENV", "live");
+    vi.stubEnv("CHARGEBEE_LIVE_SITE", "skipwait-live");
+    vi.stubEnv("CHARGEBEE_LIVE_API_KEY", "live-key");
+    vi.stubEnv("CHARGEBEE_LIVE_WEBHOOK_SECRET", "live-secret");
+  };
+  const liveText = async (payments: ProviderPayment[], windowKey: string) => {
+    vi.stubGlobal("fetch", providerFetch(payments, "https://skipwait-live.chargebee.com/api/v2/transactions?"));
+    const output = await createDailyMoneyCheck(undefined, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey });
+    expect(output.failed).toBe(0);
+    return [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].filter(Boolean).join("\n");
+  };
+  const recent = () => new Date(NOW.getTime() - 2 * HOUR);
+
+  it("H1k: a TEST-stamped pack row that never moved money is a coverage line, not a finding", async () => {
+    liveSiteEnv();
+    store.reset([
+      [paymentFulfillments, [payment({ billingSite: "test", status: "pending", reconciliationReason: null, creditedAt: null, createdAt: recent() })]],
+    ]);
+    const text = await liveText([], "h1k");
+    expect(text).toContain("provider_recon_test_stamped_skipped: 1 test-stamped pack row skipped, not compared against the live site skipwait-live; no credit, no paid evidence and no provider invoice this check sees paid, so nothing moved");
+    expect(text).not.toContain("provider_recon_site_mismatch");
+    expect(text).toContain("0 site mismatch(es)");
+  });
+
+  it("H1l: a TEST-stamped pack row that records a credit is a finding, and the coverage line counts it", async () => {
+    liveSiteEnv();
+    store.reset([
+      [paymentFulfillments, [payment({ billingSite: "test", status: "credited", reconciliationReason: null, creditedAt: paidAt })]],
+      [operationalActivityLogs, [paidEvidence()]],
+    ]);
+    const text = await liveText([providerPayment()], "h1l");
+    expect(text).toContain("provider_recon_site_mismatch: pack payment #71 (intent_paid) is stamped test, but this check reads the live site skipwait-live; it was not compared and it records a payment or a credit, so a test checkout may have moved money on the live account");
+    expect(text).toContain("1 site mismatch(es)");
+  });
+
+  it("H1m: a TEST-stamped pack row held for review is a finding, because money may have been captured", async () => {
+    liveSiteEnv();
+    store.reset([
+      [paymentFulfillments, [payment({ billingSite: "test", status: "requires_review", reconciliationReason: "checkout_amount_mismatch", creditedAt: null, createdAt: recent() })]],
+    ]);
+    const text = await liveText([], "h1m");
+    expect(text).toContain("provider_recon_site_mismatch: pack payment #71 (intent_paid) is stamped test, but this check reads the live site skipwait-live; it was not compared and it records a payment or a credit, so a test checkout may have moved money on the live account");
+    expect(text).toContain("1 site mismatch(es)");
+    expect(text).not.toContain("provider_recon_test_stamped_skipped");
+  });
+
+  it("H1n: a TEST-stamped banded row is a finding, with no quiet path", async () => {
+    liveSiteEnv();
+    store.reset([[bandedCheckoutIntents, [
+      bandedIntent({ id: 9, site: "test", checkoutIntentId: "br_test_stamp", kind: "referral", planId: null, invoiceId: "inv_test_stamp", subscriptionId: null, fulfilledAt: paidAt }),
+    ]]]);
+    const text = await liveText([], "h1n");
+    expect(text).toContain("provider_recon_site_mismatch: banded referral checkout intent #9 (br_test_stamp) is stamped test, but this check reads the live site skipwait-live; it was not compared");
+    expect(text).not.toContain("records a payment or a credit, so a test checkout");
+    expect(text).toContain("1 site mismatch(es)");
+  });
 });
 
 describe("MONEY-check-unmatched-refund-scan: unmatched refunds over the in-memory database (D-803)", () => {

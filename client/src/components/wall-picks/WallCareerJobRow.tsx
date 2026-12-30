@@ -46,13 +46,13 @@ export function WallCareerJobRow({
           onChange={event => onToggle(job, event.target.checked)}
         />
         <div className="min-w-0 flex-1">
-          <label htmlFor={inputId} className="block cursor-pointer text-g-label font-semibold text-g-ink">
+          <label htmlFor={inputId} className="block cursor-pointer text-g-label font-semibold text-g-ink max-gdesk:flex max-gdesk:min-h-11 max-gdesk:items-center">
             {job.title}
           </label>
           {locationLine ? <p className="mt-1 text-g-meta text-g-ink-3">{locationLine}</p> : null}
           {job.snippet ? <p className="mt-1 line-clamp-2 text-g-meta text-g-ink-2">{job.snippet}</p> : null}
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta">
-            <a href={job.applyUrl} target="_blank" rel="noreferrer" className="font-medium text-g-ink underline underline-offset-2">
+            <a href={job.applyUrl} target="_blank" rel="noreferrer" className="g-hit font-medium text-g-ink underline underline-offset-2">
               View job posting
             </a>
             {job.picked && job.postExpiresAt ? <span className="text-g-ink-3">On the wall until {formatPostExpiry(job.postExpiresAt)}</span> : null}

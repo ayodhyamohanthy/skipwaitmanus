@@ -117,6 +117,7 @@ function makeApp(options: {
         list: list as unknown as NonNullable<SeekerAgentRouteDeps["pushNotifications"]>["list"],
         updatePreferences: updatePreferences as unknown as NonNullable<SeekerAgentRouteDeps["pushNotifications"]>["updatePreferences"],
         preview: preview as unknown as NonNullable<SeekerAgentRouteDeps["pushNotifications"]>["preview"],
+        remove: async () => ({ version: 1, state: "off" }),
       },
     }),
   });

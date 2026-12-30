@@ -24,9 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      # DEPLOY-behind-check-shallow (29 Dec 2026): without fetch-depth this step fetched the whole repository -
+      # 783 MB and 1,594 branches at the time of writing - and was still inside it when the job's 8-minute timeout
+      # fired. Every later step was skipped, the job was cancelled, and because this job is part of the run's
+      # verdict every deploy run that shipped was filed "cancelled": two consecutive runs on 29 Dec, both successful
+      # deploys, both cancelled. The check itself is a handful of API calls and never got to run at all.
+      # Nothing here reads history: the probe runs scripts/liveBehindMain.mjs and asks the API for the rest, so one
+      # commit of one directory is all it needs.
       - uses: actions/checkout@v4
         with:
           sparse-checkout: scripts
+          fetch-depth: 1
       - name: Compare live with the newest green main commit
         id: probe
         env:

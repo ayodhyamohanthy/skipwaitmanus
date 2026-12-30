@@ -155,13 +155,9 @@ export const revenueSummarySchema = z.object({
 });
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
-/** What the kit page renders when a payload arrives without the field. */
-export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, windowDays: 30 }, signInCodes: null, activationFunnel: null };
-export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED_REVENUE, recordedAt: "" };
-
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };
 
-/** The kit page's two parallel GETs; an unparseable baseline reads as unavailable. */
+/** The kit page's two parallel GETs; an unparseable baseline reads as unavailable, an unparseable health or revenue answer fails the load. */
 export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthReport> {
   const headers = await bearer(getToken);
   const [healthResponse, revenueResponse] = await Promise.all([
@@ -172,13 +168,13 @@ export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthR
   const revenuePayload = await readPayload(revenueResponse, REVENUE_FALLBACK);
   if (!healthResponse.ok) throw new Error(errorFrom(healthPayload, FLOW_HEALTH_FALLBACK));
   if (!revenueResponse.ok) throw new Error(errorFrom(revenuePayload, REVENUE_FALLBACK));
+  // ADMIN-flow-health-malformed-zero (D-2210): a 200 answer that fails validation is a failed read, never zeros.
   const health = flowHealthSchema.safeParse(healthPayload.health);
-  if (!health.success && health.error.issues.some(issue => issue.path[0] === "activationFunnel")) {
-    throw new Error(FLOW_HEALTH_FALLBACK);
-  }
+  if (!health.success) throw new Error(FLOW_HEALTH_FALLBACK);
   const baseline = flowBaselineSchema.safeParse(healthPayload.baseline);
   const revenue = revenueSummarySchema.safeParse(revenuePayload.revenue);
-  return { health: health.success ? health.data : EMPTY_FLOW_HEALTH, baseline: baseline.success ? baseline.data : null, revenue: revenue.success ? revenue.data : EMPTY_REVENUE };
+  if (!revenue.success) throw new Error(REVENUE_FALLBACK);
+  return { health: health.data, baseline: baseline.success ? baseline.data : null, revenue: revenue.data };
 }
 
 // ---------- /admin/signup-attribution (D-1245) ----------

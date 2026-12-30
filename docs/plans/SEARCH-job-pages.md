@@ -72,7 +72,8 @@ Checked on `https://skipwait.me` on Dec 24, API and web on `f9ef2e5e3`:
   resolvable country, has none, as D-871 intends: Google requires a job location.
 - **Not goals, unchanged.** `robots.txt` still lists only `/sitemap.xml`, and no IndexNow ping was sent.
 
-**Watch.** The jobs file holds 44,982 of the 50,000 URLs one sitemap file may list. `JOB_SITEMAP_MAX_URLS` caps it there,
-and the store lists ids newest first, so past 50,000 open roles the oldest are left out of the sitemap without
-notice. Before the catalog reaches that, the
-jobs sitemap needs to split into several files under the index.
+**Watch (resolved by JOBS-sitemap-split, D-60000, 30 Dec 2026).** The jobs file held 44,982 of the 50,000 URLs one
+sitemap file may list. `JOB_SITEMAP_MAX_URLS` caps one file there, and the store lists ids newest first, so past
+50,000 open roles the oldest were left out of the single file without notice. `JOBS-sitemap-split` splits the jobs
+sitemap across child files under the index (`/sitemap-jobs.xml` and `/sitemap-jobs-2.xml`, each at most 50,000 URLs;
+the live note reports `capped=…` if the catalog ever exceeds their combined capacity).

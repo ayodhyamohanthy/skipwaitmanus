@@ -7,6 +7,8 @@ import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_N
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
+import { FREE_PLAN } from "../shared/planCatalog";
 import { escapeHtml } from "./prerenderSeo";
 
 const template =
@@ -340,6 +342,37 @@ describe("public footer and /plans title say referral, never credit (D-588)", ()
   });
 });
 
+// PLANS-snapshot-verified-card (D-90000, D-219 (3), D-079, D-443, D-153): the /plans snapshot is
+// the HTML a no-JS reader, a crawler or an LLM reads, so it states the verified-card free-allowance
+// condition and no carry-forward like every other money surface.
+describe("the /plans snapshot states the verified-card free-allowance condition (D-90000)", () => {
+  const plans = () => publicSnapshots().find(snapshot => snapshot.route === "/plans")!;
+
+  it("names the verified card, no carry-forward and the open-request cap while the card check is on", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const markup = plans().markup;
+    expect(markup).toContain("with a verified card");
+    expect(markup).not.toMatch(/no card needed/i);
+    expect(markup).toContain("no carry-forward");
+    expect(markup).toContain(`up to ${FREE_PLAN.openRequests} can be open at once`);
+  });
+
+  it("keeps the /plans snapshot in referral words, never credits (D-588)", () => {
+    expect(plans().markup).not.toMatch(/\bcredits?\b/i);
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079): the production /employer snapshot states the free
+// allowance too, so it carries the same verified-card condition while the card check is on.
+describe("the /employer snapshot states the verified-card free-allowance condition (D-150000)", () => {
+  it("carries the condition while the card check is on", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(employer.markup).toContain("with a verified card");
+    expect(employer.markup).not.toMatch(/no card needed/i);
+  });
+});
+
 // D-048-F-static-frame: the prerender path never fetches, with every goal
 // surface id forced on (VITE_GOAL_SURFACES=all), and each page still renders
 // its own text. A page that starts fetching during prerender fails here
@@ -396,6 +429,15 @@ describe("COPY-ask-words-request-path: the request path says referral request, n
     const requestRoute = route("/request");
     expect(requestRoute.description).toBe("Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.");
     expect(requestRoute.description.length).toBeLessThanOrEqual(160);
+  });
+});
+
+// COPY-onboarding-ask-words (D-180, D-5400): the no-JS /onboarding snapshot uses the public noun "referral request".
+describe("COPY-onboarding-ask-words: the /onboarding snapshot calls the referral request a referral request", () => {
+  it("carries the referral-request wording and none of the old ask phrases", () => {
+    const onboarding = entrySnapshots().find(page => page.route === "/onboarding");
+    expect(onboarding?.markup).toContain("after they accept your referral request");
+    expect(onboarding?.markup).not.toContain("accept your ask");
   });
 });
 

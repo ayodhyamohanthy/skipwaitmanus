@@ -57,10 +57,56 @@ function store(extra: Extra = {}): ReturnType<typeof createInMemoryDrizzle> {
   return db;
 }
 
-async function asksWithoutTransition(db: ReturnType<typeof createInMemoryDrizzle>) {
-  const baseline = await buildFlowBaseline(drizzleFlowBaselineSource(db.db as never), { nowMs: NOW, operatorDomains: OPERATOR });
+async function asksWithoutTransition(db: ReturnType<typeof createInMemoryDrizzle>, nowMs: number = NOW) {
+  const baseline = await buildFlowBaseline(drizzleFlowBaselineSource(db.db as never), { nowMs, operatorDomains: OPERATOR });
   return baseline.dataQuality.find(row => row.id === "asks_without_transition");
 }
+
+describe("ADMIN-baseline-no-transition-buckets: the row counts only the weekly table's UTC-week buckets, not the rolling 28 days", () => {
+  const SUNDAY_NOON = Date.UTC(2026, 11, 27, 12, 0, 0);
+  const MONDAY_HEAD = Date.UTC(2026, 11, 28, 0, 30, 0);
+
+  function bucketStore(extra: Extra = {}): ReturnType<typeof createInMemoryDrizzle> {
+    const db = createInMemoryDrizzle();
+    db.reset([
+      [users, [user(1), user(2)]],
+      [companies, [company(1, "acme", "Acme")]],
+      [companyDomains, [companyDomain(1, 1, "acme.com", true)]],
+      [jobs, [job(10, "acme.com")]],
+      [referralRequests, [...(extra.asks ?? [])]],
+      [referralTransitionEvents, [...(extra.transitions ?? [])]],
+    ]);
+    return db;
+  }
+
+  it("excludes a real ask in the pre-bucket gap on a Sunday and counts the in-bucket ask beside it", async () => {
+    const db = bucketStore({ asks: [
+      ask(101, 10, 1, Date.UTC(2026, 11, 25, 12, 0, 0)), // week 2026-12-21, in the buckets
+      ask(102, 10, 1, Date.UTC(2026, 10, 29, 15, 0, 0)), // week 2026-11-23, before the earliest bucket 2026-11-30
+    ] });
+    expect((await asksWithoutTransition(db, SUNDAY_NOON))?.count).toBe(1);
+  });
+
+  it("excludes 1-6 Dec asks at the Monday head and counts an ask at the earliest bucket start", async () => {
+    const db = bucketStore({ asks: [
+      ask(101, 10, 1, Date.UTC(2026, 11, 1, 12, 0, 0)), // week 2026-11-30, before the earliest bucket 2026-12-07
+      ask(102, 10, 1, Date.UTC(2026, 11, 6, 23, 0, 0)), // week 2026-11-30, same pre-bucket gap
+      ask(103, 10, 1, Date.UTC(2026, 11, 7, 0, 0, 0)), // earliest bucket 2026-12-07 00:00 UTC
+    ] });
+    expect((await asksWithoutTransition(db, MONDAY_HEAD))?.count).toBe(1);
+  });
+
+  it("still excludes an earliest-bucket ask that has a transition", async () => {
+    const db = bucketStore({
+      asks: [
+        ask(101, 10, 1, Date.UTC(2026, 11, 7, 0, 0, 0)), // earliest bucket, transitioned
+        ask(102, 10, 1, Date.UTC(2026, 11, 8, 12, 0, 0)), // in bucket, no transition: the only one counted
+      ],
+      transitions: [transition(1, 101, "claim", Date.UTC(2026, 11, 7, 1, 0, 0))],
+    });
+    expect((await asksWithoutTransition(db, MONDAY_HEAD))?.count).toBe(1);
+  });
+});
 
 describe("ADMIN-baseline-no-transition-scope: the row counts only the windowed real-ask cohort", () => {
   it("counts one real in-window ask in the seven-ask fixture and keeps the honest scope in the hint", async () => {

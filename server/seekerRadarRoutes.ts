@@ -140,7 +140,7 @@ export function buildSeekerRadar(input: BuildSeekerRadarInput): SeekerRadar {
 export type SeekerRadarLoader = (input: { userId: number; since: string; nowMs: number }) => Promise<SeekerRadar>;
 
 /** Production read: one pass per source, bounded to the seeker's own rows and their target companies. */
-async function loadSeekerRadarFromDb({ userId, since, nowMs }: { userId: number; since: string; nowMs: number }): Promise<SeekerRadar> {
+export async function loadSeekerRadarFromDb({ userId, since, nowMs }: { userId: number; since: string; nowMs: number }): Promise<SeekerRadar> {
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
   const [person] = await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);

@@ -77,6 +77,11 @@ describe("employment transactional proof boundary", () => {
     expect(fixture.rows(webPushSubscriptions)[0]).toMatchObject({ state: "revoked", generation: 2, encryptedEndpointEnvelope: null, encryptionKeyFingerprint: null });
     expect(fixture.rows(webPushEvents)[0]).toMatchObject({ state: "suppressed", outcome: "suppressed", admittedAt: null });
   });
+  it("clears a previous bounce and day-25 confirm marker when a verified work-email move commits", async () => {
+    fixture.seed(profiles, [{ id: 31, userId: 21, accountType: "job_seeker", workEmailDomain: null, workEmailVerifiedAt: null, workEmailBouncedAt: now, workEmailConfirmSentAt: now }]);
+    await transaction(tx => commitEmploymentChangeTx(tx, context, { intentId, email, receipt }, handBack));
+    expect(fixture.rows(profiles)[0]).toMatchObject({ workEmailDomain: "new-company.com", workEmailBouncedAt: null, workEmailConfirmSentAt: null });
+  });
   it("limits starts from durable person-owned operations, not process counters", async () => {
     fixture.seed(referrerContinuityIntents, Array.from({ length: 5 }, (_, index) => ({ ...encodeContinuityIntent(proven()), intentId: `operation-${index}` })));
     await expect(transaction(tx => assertEmploymentStartLimitTx(tx, context))).rejects.toMatchObject({ code: "rate_limited" });

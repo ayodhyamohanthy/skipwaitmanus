@@ -114,6 +114,8 @@ export type AskDrawerProps = {
   onChangeJob?: () => void;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): set when the by-level quote is short; the primary action becomes the top-up. */
   topUp: { shortfall: number; href?: string } | null;
+  /** P0 zero-balance: the quote prices the ask above an empty wallet; the cost block offers the way to get a referral. */
+  creditGap?: { shortfall: number; href: string } | null;
   onTopUp?: (event?: React.MouseEvent) => void;
   sendLabel: string;
   sendBusyLabel: string;
@@ -184,8 +186,8 @@ export function AskDrawer(props: AskDrawerProps) {
   };
   const footer = sent ? (
     <div className="flex flex-wrap items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-[1fr_2fr]">
-      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New request</GoalButton>
-      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this request</Link></GoalButton>
+      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New referral</GoalButton>
+      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this referral</Link></GoalButton>
     </div>
   ) : (
     <>
@@ -210,6 +212,13 @@ export function AskDrawer(props: AskDrawerProps) {
         </>
       )}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
+      {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+      {props.creditGap ? (
+        <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+          You have no referral to use for this request yet.{" "}
+          <Link href={props.creditGap.href} onClick={props.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+        </p>
+      ) : null}
       {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
           so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
           keeps the block above Send shorter than it was. */}

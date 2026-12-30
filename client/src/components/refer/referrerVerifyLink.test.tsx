@@ -63,12 +63,22 @@ describe("ReferrerVerifyLink", () => {
     expect(state.stepUpImportedFor).not.toHaveBeenCalledWith("signed-out");
   });
 
-  it("sends a signed-in unverified account to the in-portal /verify enrollment", () => {
+  it("sends a signed-in unverified account to the in-portal /verify enrollment with the company it came from", () => {
     state.access = { status: "unverified", access: access({ verified: false, domain: "", workEmailDomain: null }) } as unknown as ReferrerAccessState;
     renderLink({ companyDomain: "acme.com" });
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the company page's employee link keeps its company.
+    expect(link.getAttribute("href")).toBe("/verify?company=acme.com");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
+  });
+
+  it("keeps the plain /verify enrollment when the company page gave no domain", () => {
+    state.access = { status: "unverified", access: access({ verified: false, domain: "", workEmailDomain: null }) } as unknown as ReferrerAccessState;
+    renderLink({ companyDomain: "  " });
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
+    cleanup();
+    renderLink();
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
   });
 
   it("shows the in-session step-up for a code_required session and no link even while loading", async () => {

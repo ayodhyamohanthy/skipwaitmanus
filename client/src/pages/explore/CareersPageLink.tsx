@@ -3,7 +3,7 @@
 // from GET /api/careers-site (server/careersSiteRoutes.ts), parsed with the shared contract, so only an https
 // page without credentials is ever linked. Nothing renders while unknown, loading, offline or on error: the
 // link is an extra way in, never a placeholder, and the rest of the company page never waits on it.
-// Off (CAREERS_SITE_ENABLED false): no request and no link.
+// CAREERS_SITE_ENABLED is true (shared/careersSite.ts:12); while it is false there is no request and no link.
 import { useQuery } from "@tanstack/react-query";
 import { CAREERS_SITE_ENABLED, careersSiteResponseSchema, type CareersSiteResponse } from "@shared/careersSite";
 import { readApiJson } from "@/lib/apiResponse";

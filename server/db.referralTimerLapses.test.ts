@@ -77,7 +77,9 @@ describe("D-038-A: a claim lapses after 48 hours", () => {
     const seekerNotice = noticesFor(SEEKER).find(row => String(row.body ?? "").startsWith("The verified employee who picked up your referral request"));
     expect(seekerNotice?.body).toContain("didn't decide within 48 hours");
     expect(seekerNotice?.body).toContain("It's open again to other verified employees at acme.com");
+    expect(seekerNotice?.category).toBe("status");
     expect(noticesFor(LINK_OWNER).some(row => row.title === "A referral request went back to your colleagues")).toBe(true);
+    expect(noticesFor(LINK_OWNER).find(row => row.title === "A referral request went back to your colleagues")?.category).toBe("referral");
 
     // A replay of the same lapse writes nothing at all.
     expect(await lapseClaimTx(store.db as never, REQUEST_ID, LAPSE + HOUR)).toEqual({ lapsed: false });
@@ -137,6 +139,8 @@ describe("D-038-A: an allocation lapses after 48 hours of visibility", () => {
     expect(passRows().map(row => row.reasonCode)).toEqual(["lapsed_allocation"]);
     expect(slotStatuses()).toEqual(["released"]);
     expect(noticesFor(SEEKER).some(row => String(row.body ?? "").startsWith("The verified employee it reached didn't respond within 48 hours"))).toBe(true);
+    expect(noticesFor(SEEKER).find(row => String(row.body ?? "").startsWith("The verified employee it reached didn't respond within 48 hours"))?.category).toBe("status");
+    expect(noticesFor(LINK_OWNER).find(row => row.title === "A referral request went back to your colleagues")?.category).toBe("referral");
 
     // The lapsed referrer can never see or claim it again; a colleague can.
     expect(await claimCompanyReferralRequest(COLLEAGUE, REQUEST_ID)).toMatchObject({ claimed: true });
@@ -155,6 +159,7 @@ describe("D-038-A: the reminder and the cap", () => {
     await job({ nowMs: T + 24 * HOUR } as never);
     expect(decisionNotices(LINK_OWNER)).toHaveLength(1);
     expect(decisionNotices(LINK_OWNER)[0]?.body).toContain("After 48 hours it goes back to your colleagues");
+    expect(decisionNotices(LINK_OWNER)[0]?.category).toBe("referral");
 
     await job({ nowMs: T + 30 * HOUR } as never);
     expect(decisionNotices(LINK_OWNER)).toHaveLength(1);

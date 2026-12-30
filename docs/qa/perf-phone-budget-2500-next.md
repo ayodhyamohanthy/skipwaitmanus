@@ -354,3 +354,11 @@ suites `scripts/routePreload.test.ts`, `scripts/perfBudget.test.ts`, `scripts/pr
 `client/src/components/referrer-home/goalReferralLinkPanel.test.tsx` pass (365/365). The matching CI perf-budget
 sample on the new head and issue #2239 remain open.
 
+
+Verification re-sync (28 Dec 2026, D-986): PR #6434 merged as `53bd4be11` (in main). Its CI perf-budget sample
+(run 52237240396, artifact `perf-budget-52237240396-1-shard1`, source `0a232cddd` = merge of head `6fcc5c8ff` into
+main `9a4af6bb5`, 6/6 valid routes, 0 integrity failures, 0 overruns) meets the 2500 ms budget on all six routes:
+home 2252.6, explore 2469.1, requests 2300.0, referrer-home 2253.7, queue 2295.5, inbox 2204.2 ms. Issue #2239 is
+CLOSED (completed) with the closing evidence comment. Live site answers 200 on all six routes; live commit
+`f6ed86889` is older than the merge `53bd4be11` (live release `f6ed8688` red lights 4 holds landings, not this
+acceptance). Row marked done.

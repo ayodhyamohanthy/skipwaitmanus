@@ -608,6 +608,12 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
   // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
   lastFailure: varchar("lastFailure", { length: 500 }),
+  // JOBS-not-found-streak (29 Dec 2026): consecutive reads that answered "this board does not exist" (404/410 from the
+  // provider's own API). Only that kind advances it - a throttle, a 5xx or an unparseable body resets it to 0, because
+  // three not-founds separated by other failures are not the same evidence. Three in a row closes this source's open
+  // postings and marks it dead, which is the case the quiet-source rule cannot reach: that one only closes rows whose
+  // source is still "verified", and a board that 404s is failing.
+  consecutiveNotFound: int("consecutiveNotFound").notNull().default(0),
   status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),

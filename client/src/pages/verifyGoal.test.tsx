@@ -38,14 +38,19 @@ const DIRECTORY = directoryWith();
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[]; inbox?: Reply[]; access?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    // REFER-home-reverify-context (D-33000): the company step reads the signed-in account's own work domain from
+    // the existing access read when no listed company is selected (not an action, like the directory read).
+    if (path === "/api/company-referrals/access") return asResponse(next(routes.access ?? [ok({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null })]));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.
+    if (path === "/api/company-referrals/access?referrerSearch=1") return asResponse(ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", referrerSearchAvailable: true }));
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
@@ -54,6 +59,8 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
       return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
     }
     if (path === "/api/profile/me") return asResponse(next(routes.profile ?? [ok({ profile: { handle: null } })]));
+    // REFER-verify-waiting-requests (D-9999): the done panel reads the referrer's assigned waiting requests.
+    if (path === "/api/company-referrals/inbox?scope=new") return asResponse(next(routes.inbox ?? [ok({ requests: [] })]));
     throw new Error(`unexpected ${path}`);
   }));
   return calls;
@@ -588,5 +595,43 @@ describe("Goal /verify company search", () => {
     expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.getByText("Your Neutrinos email")).toBeTruthy();
+  });
+});
+
+describe("Goal /verify company context (REFER-verify-company-context)", () => {
+  it("preselects the listed company whose domain the verify link carried and enables Continue", async () => {
+    window.history.replaceState({}, "", "/verify?company=wipro.com");
+    stubApi();
+    renderVerify();
+    const radio = await screen.findByRole("radio", { name: /Wipro/ });
+    expect(radio.getAttribute("aria-checked")).toBe("true");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(continueButton);
+    expect(screen.getByText("Your Wipro email")).toBeTruthy();
+  });
+
+  it("preselects a listed company by its slug", async () => {
+    window.history.replaceState({}, "", "/verify?company=tcs");
+    stubApi();
+    renderVerify();
+    expect((await screen.findByRole("radio", { name: /TCS/ })).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("keeps no company selected and Continue disabled for an unmatched or absent company param", async () => {
+    window.history.replaceState({}, "", "/verify?company=google.com");
+    stubApi();
+    renderVerify();
+    const unmatched = await screen.findAllByRole("radio");
+    for (const radio of unmatched) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    cleanup();
+    window.history.replaceState({}, "", "/verify");
+    stubApi();
+    renderVerify();
+    const absent = await screen.findAllByRole("radio");
+    for (const radio of absent) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
   });
 });

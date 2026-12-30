@@ -47,7 +47,7 @@ export function ReferrerBonusFact({ companyName, bonus, className }: { companyNa
       <p className="text-pretty">
         {company}&apos;s own referral programme: <GoalNum>{formatBonus(bonus)}</GoalNum>
         {bonus.scopeNote ? ` (${bonus.scopeNote})` : null}
-        {" · source "}<a href={bonus.sourceUrl} className="break-all underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{bonus.sourceHost}</a>
+        {" · source "}<a href={bonus.sourceUrl} className="g-hit break-all underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" rel="noopener noreferrer">{bonus.sourceHost}</a>
         {" · checked "}<GoalNum>{formatDay(bonus.checkedAt, { year: true }, { dateFormat: "dmy", timeZone: "UTC" })}</GoalNum>
       </p>
       <p className="text-pretty">{REFERRAL_BONUS_HONESTY}</p>

@@ -1,0 +1,22 @@
+{
+  "id": "REFER-public-proof-what-link-target",
+  "title": "The 'What is SkipWait?' link on the two public proof pages a referrer shares is a 20px inline link on phones — on /history/:token (GoalVerifiedHistoryPublic.tsx:66,104) and /proof/:token (GoalReferralProofPublic.tsx:104) it is an inline <a> with text-g-meta (13px/20px) and no g-hit/min-h-11, the only link on each page, under the owner's 44x44 rule — while sibling inline links on referrer pages carry g-hit; give all three links a 44px phone hit area and red-first pins (D-6500, D-1350, D-1368, D-1193, D-1422, D-553, D-556, D-558, D-569, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-public-proof-what-link-target.md",
+  "tier": 2,
+  "lane": "refer-public-proof-what-link-target",
+  "branch": "agent/queue/refer-public-proof-what-link-target",
+  "status": "done",
+  "syncedTo": "D-6500",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/verified-history/GoalVerifiedHistoryPublic.tsx",
+    "client/src/pages/goal/verified-history/verifiedHistory.test.tsx",
+    "client/src/pages/goal/referral-proof/GoalReferralProofPublic.tsx",
+    "client/src/pages/goal/referral-proof/referralProof.test.tsx",
+    "docs/plans/REFER-public-proof-what-link-target.md",
+    "docs/plans/rows/6510-REFER-public-proof-what-link-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most — D-064), 28 Dec 2026, origin/main 5a6a29681. Evidence: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px; client/src/index.css:426 --g-touch: 44px; :493-494 .g-hit gives a 44px ::after hit area. client/src/pages/goal/verified-history/GoalVerifiedHistoryPublic.tsx:66 (unavailable state) renders <p className=\"mt-4 text-g-meta text-g-ink-2\"><a href=\"/\" className=\"underline underline-offset-[3px] hover:text-g-ink\">What is SkipWait?</a></p>; :104 (loaded state) renders the same <a>; client/src/pages/goal/referral-proof/GoalReferralProofPublic.tsx:104 (loaded state) renders the same <a>. text-g-meta is 13px/20px (client/src/index.css:378); none carries g-hit, min-h-11 or max-gdesk: sizing. /history/:token (client/src/App.tsx:374) and /proof/:token (client/src/App.tsx:373) are the public pages a referrer shares from /verified-history (D-553) and /referral-proof (D-556/D-558/D-569); the 'What is SkipWait?' link is the only link on each page. Sibling inline links on referrer pages carry g-hit (for example GoalReferrerHome.tsx:214 'Open your inbox' and :378 'Edit referral settings'; GoalVerifiedHistory.tsx:185 after D-4701). Not covered (28 Dec 2026, origin/main 5a6a29681, rows and open PR files checked): VERIFIED-history (D-553) built /history/:token; REFERRAL-proof-link (D-556/D-558/D-569) built /proof/:token; REFER-journey-touch-targets (D-1350) measured /verified-history (the owner page) and /drives/new on the refer-queue-phone harness, not the public /history/:token or /proof/:token pages, and its fixture has no public proof routes; REFER-verified-history-share-link-target (D-4701) covers the owner page's 'Open the shared page' link only; no row, packet, decision or open PR names the 'What is SkipWait?' links for target sizes; no open PR touches GoalVerifiedHistoryPublic.tsx or GoalReferralProofPublic.tsx (PR 6614 touches the owner page GoalVerifiedHistory.tsx and its test only). Fix per packet docs/plans/REFER-public-proof-what-link-target.md: in GoalVerifiedHistoryPublic.tsx:66 and :104 and GoalReferralProofPublic.tsx:104, add g-hit to the three 'What is SkipWait?' links (or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center) so their phone hit area is 44px, keeping the href, text and desktop box unchanged; red-first tests in verifiedHistory.test.tsx (the public page's unavailable and loaded states carry g-hit, failing before) and referralProof.test.tsx (the public proof page's loaded state carries g-hit, failing before), keeping the existing tests green; pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest on both files, pnpm build and required CI on the exact head; local fixture probe at 390x844 and a 1280x900 capture; no change to the server, API shape, copy, routes, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order; no desktop layout change. Packet docs/plans/REFER-public-proof-what-link-target.md."
+}

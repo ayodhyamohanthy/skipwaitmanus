@@ -126,6 +126,16 @@ describe("goal /wall", () => {
     expect(screen.queryByRole("link", { name: "Public referrals link" })).toBeNull();
   });
 
+  it("gives every quiet link on /wall a 44px phone hit area via g-hit (D-9950)", async () => {
+    stubWall();
+    referrerAccess.status = "verified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    for (const name of ["Share an opening you can refer for", "sponsor roles", "Share a referral drive", "Public referrals link"]) {
+      expect(screen.getByRole("link", { name }).className.split(/\s+/)).toContain("g-hit");
+    }
+  });
+
   it("hands the chosen opening to /start as the referral draft", async () => {
     localStorage.setItem("bridge-target-compensation", "stale");
     stubWall({ opportunities: [opening({ compensation: "₹12–18 LPA" })] });

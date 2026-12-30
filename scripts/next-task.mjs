@@ -1387,19 +1387,54 @@ export function localState(read = tryGit) {
     if (path && branch) worktrees.set(branch, path);
   }
   const local = [];
-  const localBranches = (read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads") ?? "")
-    .split("\n").filter(Boolean).map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
+  const heads = () => read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads");
+  const localBranches = (heads() ?? "").split("\n").filter(Boolean)
+    .map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
   const unpublished = localUnpushedCounts(localBranches, read);
-  for (const { branch, sha } of localBranches) {
+
+  // A failed batch is different from an empty set. Reject the whole snapshot
+  // on malformed or duplicate records so no partial answer can hide local work.
+  function refBatch(raw, { tips = false, prefix = "" } = {}) {
+    if (raw === null) return null;
+    const refs = new Map();
+    for (const line of raw ? raw.split("\n") : []) {
+      const [name, sha, ...extra] = line.split("\t");
+      if (!name.startsWith(prefix) || name.length === prefix.length || /[\s\x00-\x1f]/.test(name)
+        || refs.has(name) || extra.length || (tips ? !/^[a-f0-9]{40}$/.test(sha) : sha !== undefined)) return null;
+      refs.set(name, sha);
+    }
+    return refs;
+  }
+  const names = "--format=%(refname:strip=2)";
+  const mergedHeads = refBatch(read("for-each-ref", "--merged", "refs/remotes/origin/main", names, "refs/heads"));
+  const isMerged = branch => read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+  for (const row of localBranches) {
+    const path = worktrees.get(row.branch);
+    row.merged = mergedHeads?.has(row.branch) ?? isMerged(row.branch);
+    // Dirty merged trees still generate a note. Avoid walking untracked
+    // directories when a tracked edit or staged change already proves it.
+    // NUL separators survive the reader's trim even for whitespace-only paths.
+    row.dirty = Boolean(path && (row.merged
+      ? read("-C", path, "diff", "--no-ext-diff", "--name-only", "-z")
+        || read("-C", path, "diff-index", "-z", "--cached", "--name-only", "HEAD", "--")
+        || read("-C", path, "ls-files", "-z", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
+      : read("-C", path, "status", "--porcelain")));
+  }
+
+  // Recheck tips after the slow worktree reads. A moved or missing tip
+  // invalidates both the unpublished count and the earlier ancestry answer.
+  const current = refBatch(heads(), { tips: true });
+  const origin = refBatch(read("for-each-ref", names, "refs/remotes/origin"), { prefix: "origin/" });
+  for (const row of localBranches) {
+    const { branch, sha, dirty } = row;
     const path = worktrees.get(branch) ?? top;
-    const dirty = worktrees.has(branch) && Boolean(read("-C", path, "status", "--porcelain"));
-    // Another worktree can commit while this scan runs. A moved/missing branch gets the original live read.
-    const current = read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
-    const unpushed = current === sha ? unpublished.get(branch)
+    const tip = current ? current.get(branch) : read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    const unpushed = tip === sha ? unpublished.get(branch)
       : Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
     if (!unpushed && !dirty) continue;
-    const onOrigin = read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
-    const merged = read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+    const onOrigin = origin ? origin.has(`origin/${branch}`)
+      : read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
+    const merged = tip === sha ? row.merged : isMerged(branch);
     // ahead: commits only this clone has; null means the branch itself is missing from origin with commits on it.
     local.push({ branch, ahead: onOrigin ? unpushed : (unpushed ? null : 0), dirty, path, merged });
   }

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-push-subscription-off",
   "branch": "agent/queue/agent-act-push-subscription-off",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1960",
   "dependsOn": [],
   "epic": "ROADMAP",

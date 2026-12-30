@@ -33,6 +33,7 @@ function stubSetup(preferences: Record<string, unknown> = PREFS) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (String(url).endsWith("/referrer-preferences")) return ok({ preferences });
+    if (String(url).includes("/api/company-referrals/inbox")) return ok({ requests: [] });
     return ok({});
   }));
 }

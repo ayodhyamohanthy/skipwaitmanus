@@ -1,0 +1,20 @@
+{
+  "id": "JOBS-company-link-target",
+  "title": "On every job page the company link beside the role facts is 39.4x44 at 390x844 and 320x568 for short company names like Paytm (39.4x44 at 1280x900 too), under the owner's 44x44 phone target rule: JobsResultsDetail.tsx:29 uses inline-flex min-h-11 with no max-gdesk:min-w-11 or g-hit while the fact spans beside it are min-h-11 and the company links on /warm-paths and /radar already use max-gdesk:min-h-11 max-gdesk:min-w-11 — add max-gdesk:min-w-11 and red-first pins (D-21000, D-1350, D-1368, D-1193, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-company-link-target.md",
+  "tier": 2,
+  "lane": "jobs-company-link-target",
+  "branch": "agent/queue/jobs-company-link-target",
+  "status": "done",
+  "syncedTo": "D-21000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/JobsResultsDetail.verifyLink.test.tsx",
+    "docs/plans/JOBS-company-link-target.md",
+    "docs/plans/rows/21000-JOBS-company-link-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey — search, request, pay; D-1350, D-1368, D-1193, D-437, D-153, D-434, D-200), 29 Dec 2026, origin/main 43ae172d12; live https://skipwait.me web d234c8b52f and API 6a6eb81ae5; git diff d234c8b52f origin/main empty for JobsResultsDetail.tsx; Playwright signed out at 390x844, 320x568 and 1280x900. Rule: docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33) every interactive target at least 44x44 CSS px. Code: client/src/pages/jobs/JobsResultsDetail.tsx:29 renders <a href={`/explore/${job.companySlug}`} className=\"inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]\">{job.companyName}</a> in the GoalDetailPane meta row; line :30 comment 'Same 44 px centred box as the company link, so the facts line up beside it.'; the sibling fact spans at :33 are 'inline-flex min-h-11 items-center'. Measured live on https://skipwait.me/jobs/845864-kam-manager-paytm-ads (the 'KAM -Manager - Paytm Ads' row from /jobs): the 'Paytm' link to /explore/paytm is 39.4x44 at 390x844 (x=16, y=121), 39.4x44 at 320x568 (x=16, y=121), 39.4x44 at 1280x900 (x=582, y=820); getComputedStyle(link, '::after').content is 'none'; horizontal overflow 0 at all three. Sibling pattern: GoalWarmPaths.tsx:47,95 and GoalRadar.tsx:72 give short company-name links max-gdesk:min-h-11 max-gdesk:min-w-11; SEEKER-explore-company-controls-targets (D-9997, done) added max-gdesk:min-w-11 to short GoalButton labels. Not covered (rows, decisions and open PR files checked 29 Dec 2026): SEEKER-explore-company-controls-targets D-9997 is /explore's location Clear, the company page mobile Filters toggle and the Connections.csv consent label; EMPLOYER-for-companies-form-targets D-6200 is the three demo-form controls; PUBLIC-reading-targets D-9996 is the public reading, support and status pages; PUBLIC-chrome-touch-targets D-1121 is the shared public chrome; REFER-job-page-verify-context D-9994 is the employee invitation's companyDomain; JOBS-phone-job-title is the title fallback; no open PR touches JobsResultsDetail.tsx or names the job company link. D-1121 (2)'s inline-prose exception does not apply: this is a standalone meta link in its own 44 px line box, not an anchor inside a prose sentence. Fix per packet docs/plans/JOBS-company-link-target.md: add max-gdesk:min-w-11 to the JobsResultsDetail.tsx:29 company link class list, keeping min-h-11, the href, the visible text and the desktop layout; red-first test in JobsResultsDetail.verifyLink.test.tsx asserting the rendered company link carries max-gdesk:min-w-11 and still points at /explore/<slug>; pnpm check, focused vitest, pnpm build and required CI on the exact head; readback at 390x844, 320x568 and 1280x900 with overflow 0; no copy, layout, route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-company-link-target.md."
+}

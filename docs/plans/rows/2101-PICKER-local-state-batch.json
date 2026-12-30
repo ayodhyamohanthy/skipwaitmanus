@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "picker-local-state-batch",
   "branch": "agent/queue/picker-local-state-batch",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1268",
   "dependsOn": [],
   "owns": [

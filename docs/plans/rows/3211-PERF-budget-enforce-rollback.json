@@ -1,0 +1,20 @@
+{
+  "id": "PERF-budget-enforce-rollback",
+  "title": "After PR #5956 promoted the phone real-page budget to enforce (PERF_BUDGET_MODE = \"enforce\", 77e9bcc2f 07:58:48Z 28 Dec) the CI workflow's e2e journeys (shard 1/4) failed on four unrelated pull requests and on PR #6484's own clean-control run (control 152-209 ms against 1500 ms; 5/6 routes over: home 2501.8, explore 2736, requests 2512.1, referrer-home 2526.3, queue 2545.9 ms against 2500 ms) while the same pages measured 2204.2-2469.1 ms in the sample the flip relied on — set PERF_BUDGET_MODE back to \"report\" (REAL_PAGE_BUDGET_MS = 2500 and every measurement unchanged) and re-enforce only when the same instrument is stable under the line (D-2711, D-451, D-1395, D-1285, D-1320, D-373 (6), D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-budget-enforce-rollback.md",
+  "tier": 2,
+  "lane": "perf-budget-enforce-rollback",
+  "branch": "agent/queue/perf-budget-enforce-rollback",
+  "status": "done",
+  "syncedTo": "D-2711",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/perf-budget.mjs",
+    "scripts/perfBudget.test.ts",
+    "docs/plans/PERF-budget-enforce-rollback.md",
+    "docs/plans/rows/3211-PERF-budget-enforce-rollback.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows; D-451, D-1395, D-1285, D-1320, D-373 (6), D-153, D-437, D-434, D-200), 28 Dec 2026, origin/main 06d365647; CI logs and job metadata read. PR #5956 merged as 77e9bcc2f at 07:58:48Z set scripts/perf-budget.mjs:5 PERF_BUDGET_MODE = \"enforce\" (was \"report\") and scripts/perfBudget.test.ts:35 pins \"enforce\", on one zero-overrun sample (run 52237240396, source 0a232cddd: home 2252.6, explore 2469.1, requests 2300.0, referrer-home 2253.7, queue 2295.5, inbox 2204.2 ms; issue #2239 closed 02:42:35Z). Since then e2e journeys (shard 1/4) (e2e/perfBudget.e2e.ts:154-155, REAL_PAGE_BUDGET_MS 2500, expect(report.ok)) failed on PR #6469 (server routes, shared/seekerAgents.ts, client/public/llms.txt, tests and docs — no client/src file; run 52252704676 job 161598000160, 08:31:16Z: 1 overrun explore 2596.7 ms; home 2450.7, requests 2429.8, referrer-home 2338.4, queue 2419.1, inbox 2375.7), PR #6480 (run 52256964436 job 161601325007, 08:41:16Z: explore 2585.6 ms, 1 overrun), PR #6476 (run 52255527798 job 161596601559, 08:27:47Z: explore 2606.4 ms, 1 overrun), PR #6473 (run 52254822217 job 161594336874, 08:29:28Z: 6 overruns, home 2536.5, explore 2767.1 ms) and PR #6484 itself (fix/perf-budget-control head 9d0410017, run 52261647688 job 161616783016, 09:15:50Z: control clean /api/health 162/162ms, /manifest.webmanifest 209/199ms against 1500ms, cpu 55/53ms against 150ms; 5 overruns: home 2501.8, explore 2736, requests 2512.1, referrer-home 2526.3, queue 2545.9 ms). Same pages, same job, no client-bundle change: the band 2204-2767 ms straddles 2500 ms, so enforcement is a coin flip; ciStateFromRuns (scripts/nextTaskCore.mjs:793) reads the branch CI workflow, scripts/autoLand.mjs:160,170 lands only pr-green with ci.state green, and the release gate ships only a tip whose own CI ran the journeys. Fix per packet docs/plans/PERF-budget-enforce-rollback.md: set scripts/perf-budget.mjs:5 PERF_BUDGET_MODE = \"report\" (the value before 77e9bcc2f) keeping REAL_PAGE_BUDGET_MS = 2500 and every field, route, screenshot, summary and report unchanged; restore the report-mode pins in scripts/perfBudget.test.ts (:35 and the persists-mode case) keeping the enforce-mode cases testable; leave the e2e test, six routes, throttle and report schema untouched (report mode writes its report and does not fail the workflow); leave PR #6484's control work alone. Re-enforce only when the same instrument measures the same pages stably under 2500 ms or the pages carry real margin; that follow-up is not registered here. No change to any route, component, page, server, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/PERF-budget-enforce-rollback.md."
+}

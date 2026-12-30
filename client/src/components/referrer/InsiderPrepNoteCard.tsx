@@ -2,12 +2,13 @@
 // accepted conversation. The referrer writes what the first screen focuses on, one thing to
 // highlight and, optionally, a public prep link; only an explicit tap sends it, as one ordinary
 // message in the private thread (server route /api/company-referrals/:requestId/prep-note).
-// Nothing here is a primary black commit, changes request state or invents promises. Hidden
-// behind INSIDER_PREP_NOTE_ENABLED until its release proof passes.
+// Nothing here is a primary black commit, changes request state or invents promises. Behind
+// INSIDER_PREP_NOTE_ENABLED (true, shared/insiderPrepNote.ts:4; while it is false it renders nothing).
 import { useState, type FormEvent } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import {
   INSIDER_PREP_NOTE_ENABLED,
   INSIDER_PREP_NOTE_PROMPTS,
@@ -45,8 +46,10 @@ async function fetchPrepNote(requestId: number): Promise<CardState> {
   const response = await fetch(insiderPrepNotePath(requestId), { credentials: "same-origin", headers: { accept: "application/json" } });
   // Off or not available (unaccepted, another referrer, not this employee): nothing to show.
   if (response.status === 404 || response.status === 401) return null;
+  const payload = await readApiJson<Record<string, unknown>>(response, NOTE_FAILED);
+  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
   if (!response.ok) throw new CardHttpError(response.status, null, NOTE_FAILED);
-  const parsed = insiderPrepNoteReadSchema.safeParse(await readApiJson(response, NOTE_FAILED));
+  const parsed = insiderPrepNoteReadSchema.safeParse(payload);
   if (!parsed.success) throw new CardHttpError(200, null, NOTE_FAILED);
   return { note: parsed.data.note };
 }
@@ -120,8 +123,9 @@ function InsiderPrepNoteCardBody({ requestId }: { requestId: number }) {
         return setError("We couldn't reach SkipWait. Check your connection and try again.");
       }
       const details = response.ok ? { code: null, message: null } : await readError(response);
+      if (isWorkEmailCodeRequired(response.status, details)) notifyWorkEmailCodeRequired();
       if (!response.ok) {
-        if (response.status === 403 && details.code === "code_required") return setError("Verify your work email again to send this note.");
+        if (isWorkEmailCodeRequired(response.status, details)) return setError("Verify your work email again to send this note.");
         if (response.status === 404) return setError("This prep note is not available for this request.");
         if (response.status === 429) return setError("You're sending messages too quickly. Try again later.");
         return setError(details.message ?? SEND_FAILED);

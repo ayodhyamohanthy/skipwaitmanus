@@ -63,6 +63,39 @@ describe("GivingCardShareLine (D-557)", () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(line);
   });
 
+  it("says the copy is unavailable when the clipboard write is refused (D-3502)", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn(async () => { throw new Error("denied"); }) } });
+    render(<GivingCardShareLine card={CARD} shareUrl="https://skipwait.me/refer/acme/asia" />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy LinkedIn line" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Copy is unavailable in this browser. Select the line above and copy it.");
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.queryByText("Copied to your clipboard.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy LinkedIn line" })).toBeTruthy();
+  });
+
+  it("shows the same failure sentence when navigator.clipboard is missing (D-3502)", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render(<GivingCardShareLine card={CARD} shareUrl="https://skipwait.me/refer/acme/asia" />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy LinkedIn line" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Copy is unavailable in this browser. Select the line above and copy it.");
+    expect(screen.queryByText("Copied")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy LinkedIn line" })).toBeTruthy();
+  });
+
+  it("clears the failure sentence when a later copy succeeds (D-3502)", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<GivingCardShareLine card={CARD} shareUrl="https://skipwait.me/refer/acme/asia" />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy LinkedIn line" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy LinkedIn line" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Copied"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
   it("says what is missing when there is no link yet", () => {
     render(<GivingCardShareLine card={CARD} shareUrl={null} />);
     expect(screen.getByText(/Create your referral link or public page/)).toBeTruthy();
@@ -177,5 +210,15 @@ describe("GivingCardSettings (D-557)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ settings: { enabled: true }, card: {} })));
     render(<GivingCardSettings />);
     expect((await screen.findByRole("alert")).textContent).toContain("We could not load your giving card.");
+  });
+
+  it("gives all four checkbox labels a 44px phone target (D-4602)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(OWNER)));
+    render(<GivingCardSettings />);
+    const boxes = await screen.findAllByRole("checkbox");
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.closest("label")?.className ?? "").toContain("max-gdesk:min-h-11");
+    }
   });
 });

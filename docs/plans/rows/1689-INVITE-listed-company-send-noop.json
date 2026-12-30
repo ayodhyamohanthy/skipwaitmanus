@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "invite-listed-company-send-noop",
   "branch": "agent/queue/invite-listed-company-send-noop-20261228",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1506",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AskInviteLink from "./AskInviteLink";
 import { ASK_INVITE_STATE_COPY, type AskInviteLanding } from "@shared/askInvites";
@@ -80,6 +80,16 @@ describe("/r/:token BYOR landing", () => {
     expect(signIn.getAttribute("href")).toBe(doorHref(`/r/${TOKEN}`));
   });
 
+  // PUBLIC-frame-brand-target (D-13000): the frame's 26px brand home link is 44px tall on a phone.
+  it("gives the brand home link a 44px phone target with its href and label unchanged", async () => {
+    api.fetch.mockResolvedValue(openLanding);
+    renderPage();
+    await screen.findByRole("heading", { name: "Product Designer" });
+    const home = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toContain("g-hit");
+  });
+
   it("keeps the signed-in claim path off the employer-policy door", async () => {
     api.fetch.mockResolvedValue({ ...openLanding, lockedFileCount: 0 });
     auth.isSignedIn = true;
@@ -118,7 +128,8 @@ describe("/r/:token BYOR landing", () => {
   it.each(["used", "expired", "revoked", "closed", "unavailable"] as const)("shows only the neutral %s state sentence", async state => {
     api.fetch.mockResolvedValue({ ...openLanding, state, note: "Do not show me", lockedFileCount: 3 });
     renderPage();
-    expect((await screen.findByRole("status")).textContent).toContain(ASK_INVITE_STATE_COPY[state]);
+    // Wait past the loading skeleton, which is also role="status" and would otherwise match at once.
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain(ASK_INVITE_STATE_COPY[state]));
     expect(screen.queryByText("Acme")).toBeNull();
     expect(screen.queryByText("Do not show me")).toBeNull();
     expect(document.body.textContent).toMatch(/referral/i);

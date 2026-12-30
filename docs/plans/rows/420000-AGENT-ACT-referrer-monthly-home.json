@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-referrer-monthly-home",
+  "title": "An agent acting for a signed-in referrer under the person's own grant cannot read the person's monthly capacity read model: GET /api/referrer/home (the capacity remaining, allocated slots, used this month, routing state, waiting and expiring-soon counts the /referrer-home page shows) is session-only (401) and no /api/agent/v1 route exists (live 404) - add GET /api/agent/v1/referrer/home over the same getReferrerHome/buildReferrerHome read model and a strict response schema (D-420000, D-443, D-178, D-141, D-062, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-referrer-monthly-home.md",
+  "tier": 2,
+  "lane": "agent-act-referrer-monthly-home",
+  "branch": "agent/queue/agent-act-referrer-monthly-home",
+  "status": "done",
+  "syncedTo": "D-420000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentReferrerMonthlyHome.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-referrer-monthly-home.md",
+    "docs/plans/rows/420000-AGENT-ACT-referrer-monthly-home.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness - a person's action with no agent path, D-443), 30 Dec 2026, origin/main 7c01649bb876; live API f3933543c8e20f7b7f1e97d4d7467d6d23ab7396; code read and live probes. Evidence: GET /api/referrer/home (server/profileRoutes.ts:123-133, registered at server/_core/index.ts:684) is session-only (resolveIdentity, 401 'Sign in to view your referrer home'), answers Cache-Control private, no-store with { home: getReferrerHome(userId) } (server/db.ts:8913-8935; read model buildReferrerHome in server/referrerHome.ts:1-38: { capacity: { total, allocated, usedThisMonth, left }, routing: { state: 'unverified'|'paused'|'at_capacity'|'active' }, waiting, expiringSoon }; remaining capacity follows current allocated slots D-062 and usedThisMonth is distinct requests claimed or accepted since the start of the UTC month). The client parses it at client/src/components/referrer-home/referrerData.ts:131-145 (monthlyHomeSchema) and /referrer-home renders the capacity remaining bar and at-capacity state (client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:418-430,124-125,348-349). Grant surface: server/seekerAgentRoutes.ts has 190 /api/agent/v1/* handlers and 0 occurrences of referrer/home, referrerHome or monthlyHome; server/seekerAgentDeps.ts and shared/seekerAgents.ts have 0. AGENT-ACT-referrer-preferences (D-200000, row 200000, done) explicitly lists /api/referrer/home and /api/referrer/home-bundle as out of scope (docs/plans/AGENT-ACT-referrer-preferences.md:37). Live probes 30 Dec 2026 with a well-formed unknown swa_ grant bearer (64 hex zeros): GET /api/referrer/home -> 401 'Sign in to view your referrer home'; GET /api/agent/v1/referrer/home -> 404 'Not found'; controls GET /api/agent/v1/me and GET /api/agent/v1/impact-card -> 401 'This agent key is not valid'. Open PRs checked (including #7084 thank-yous, #7038 open-referrals-referrer, #7037 referral-drives, #7080 money-free-card-claims-public, #7066 public MCP) name no agent referrer-home route."
+}

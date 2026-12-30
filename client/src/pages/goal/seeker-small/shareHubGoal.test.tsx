@@ -94,6 +94,19 @@ describe("goal share hub", () => {
     expect(text).not.toMatch(/referral credit/i);
   });
 
+  it("gives the share controls a 44px phone target (D-9980)", async () => {
+    vi.stubGlobal("fetch", stubInvite());
+    render(<ShareHub />);
+    expect(await screen.findByText(/Your link is ready/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "X" }).className).toContain("max-gdesk:min-w-11");
+    const warm = screen.getByRole("link", { name: "See who you already know at companies on SkipWait" });
+    expect(warm.getAttribute("href")).toBe("/warm-paths");
+    expect(warm.className).toMatch(/\bg-hit\b/);
+    const back = screen.getByRole("link", { name: "Back to my requests" });
+    expect(back.getAttribute("href")).toBe("/requests");
+    expect(back.className).toMatch(/\bg-hit\b/);
+  });
+
   it("never says the link is ready before it exists (first paint, before any effect runs)", () => {
     // The lazy goal body can paint once before its load effect starts; that
     // paint said "Your link is ready." with no link (main red at dc7f71a8, eb0fd8cd).

@@ -210,3 +210,19 @@ describe("fetchReferrerHome with a prefetched bundle", () => {
     expect(localStorage.getItem("sw-home-prefetch-ok")).toBeNull();
   });
 });
+
+// COPY-ask-words-live-pages (D-180, D-5830): a failed new-request read names referral requests, not asks.
+describe("fetchReferrerHome failures use referral-request wording", () => {
+  it("names a failed new-request read with referral-request wording", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("home-bundle")) return json({ error: "Not found" }, 404);
+      if (url.includes("company-referrals/access")) return json({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" });
+      if (url.includes("referrer-preferences")) return json({ preferences: { referralCapacity: 3 } });
+      if (url.includes("scope=new")) return json({}, 200);
+      if (url.includes("inbox")) return json({ requests: [] });
+      return json({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchReferrerHome(async () => null)).rejects.toThrow("We could not load new referral requests.");
+  });
+});

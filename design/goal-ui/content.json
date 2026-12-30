@@ -1080,7 +1080,7 @@
   },
   "shareWin": {
     "heading": "Share the win?",
-    "intro": "Your ask was accepted at {company}. Tell people if you want to – it is always your choice.",
+    "intro": "Your referral request was accepted at {company}. Tell people if you want to – it is always your choice.",
     "badgeAccepted": "Accepted",
     "badgeReferred": "Referred",
     "quote": "Someone who works there is vouching for me. Asked through skipwait.me – my name stayed private until they said yes.",
@@ -1109,12 +1109,12 @@
   "claimCompany": {
     "label": "For companies",
     "title": "Claim your company",
-    "intro": "See how referral asks for your company actually move - and give your employees a warmer way to help people in.",
+    "intro": "See how referral requests for your company actually move - and give your employees a warmer way to help people in.",
     "benefitsTitle": "What you get",
     "benefits": [
       {
         "title": "Aggregate activity",
-        "body": "Asks answered, usual first-reply time, referrers inside - company totals only, this month."
+        "body": "Referral requests answered, usual first-reply time, referrers inside - company totals only, this month."
       },
       {
         "title": "Your people, verified",
@@ -1122,7 +1122,7 @@
       },
       {
         "title": "A public signal you earn",
-        "body": "Your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking."
+        "body": "Your responsiveness shows on your company page once 3+ employees and 3+ answered referral requests qualify. Never for sale, never a ranking."
       }
     ],
     "privacyTitle": "What we never show you",
@@ -1136,14 +1136,14 @@
     "confirmNote": "This confirms access to a work mailbox, not ownership of the company. It only opens company-level aggregates.",
     "dashboard": "Company dashboard",
     "period": "This month · aggregates only",
-    "answered": "Asks answered",
+    "answered": "Referral requests answered",
     "reply": "Usual first reply",
     "employees": "Employees verified",
     "publicTitle": "Your public signal - what seekers see",
     "insufficient": "Not enough data yet",
-    "thin": "Below 3 verified referrers or 3 answered asks this month, every number stays hidden. The signal is earned through real replies - it cannot be bought, and it is never a ranking.",
+    "thin": "Below 3 verified referrers or 3 answered referral requests this month, every number stays hidden. The signal is earned through real replies - it cannot be bought, and it is never a ranking.",
     "peopleTitle": "Your people",
-    "people": "Their names, asks and chats stay private to them - companies see the count, not the people.",
+    "people": "Their names, referral requests and chats stay private to them - companies see the count, not the people.",
     "footer": "Seekers are never shown to companies: no names, no resumes, no contact details. Claiming is free.",
     "signin": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
     "view": "View company dashboard",

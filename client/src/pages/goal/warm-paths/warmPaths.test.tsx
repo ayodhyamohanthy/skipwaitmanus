@@ -113,7 +113,30 @@ describe("/warm-paths", () => {
     expect(within(list).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent)).toEqual(["Northwind Traders", "Cedar Labs"]);
     expect(screen.getByText("Your referral request here is waiting for its first referrer.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Or create a one-time link on My referrals" }).getAttribute("href")).toBe("/requests");
+    expect(screen.getByRole("link", { name: "Or create a one-time link on My referrals" }).className).toContain("g-hit");
     expect(screen.queryByText("Kestrel Pay")).toBeNull();
+  });
+
+  // D-9966 (WARM-paths-inline-targets): the four result-card controls carry a 44px phone hit area.
+  it("gives the result-card heading, person, ask and message-toggle controls a 44px phone hit area", async () => {
+    mount();
+    await consentAndChoose(CSV);
+    await screen.findByRole("heading", { name: "3 people you know at 3 companies" });
+    const list = screen.getByRole("list", { name: "Companies where you know someone" });
+    const headings = within(list).getAllByRole("heading", { level: 3 });
+    expect(headings).toHaveLength(3);
+    for (const heading of headings) {
+      const link = within(heading).getByRole("link");
+      expect(link.className).toContain("max-gdesk:min-h-11");
+      expect(link.className).toContain("max-gdesk:min-w-11");
+    }
+    expect(screen.getByRole("link", { name: "Ada Lovelace" }).className).toContain("g-hit");
+    const asks = within(list).getAllByRole("link", { name: /^Ask for a referral at / });
+    expect(asks).toHaveLength(3);
+    for (const ask of asks) expect(ask.className).toContain("g-hit");
+    const toggles = within(list).getAllByText("Show the message");
+    expect(toggles).toHaveLength(3);
+    for (const toggle of toggles) expect(toggle.className).toContain("g-hit");
   });
 
   it("signed in: a failed employer check is an error with a retry, never an empty list, and nothing is read", async () => {

@@ -19,10 +19,17 @@ on:
   # `*/10` cron here fires a handful of times a day, which is fine for catching a missed deploy and useless as
   # the thing that makes a deploy happen. CI completions are events and do fire promptly, which is why the
   # deploy and the catch-ups have been firing all night, so the reconciliation listens to those too.
+  # DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so the catch-up that waits for a CI
+  # completion never hears about the thing that actually moves the API. On 29 Dec 2026 the API shipped 506311f1c at
+  # 00:04Z and the web stayed on 3f6b3cc5c: no CI completion followed, and the */20 cron produced no scheduled run in
+  # 45 minutes (the repo's crons are throttled to a few hours apart, measured in the header above). The web half was
+  # stranded until a person dispatched it. Reconcile now also fires when a Deploy API run completes, which is the
+  # event that changes the commit the web deploys.
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["CI", "Deploy API (Cloudflare Containers)"]
     types: [completed]
     branches: [main]
+
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -31,14 +38,15 @@ permissions:
   contents: read
   actions: write
 
-# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, for the same reason the
-# catch-ups now do - surface-keyed, an arrival for one head cancelled the run deciding another, so the
-# replay that followed re-decided it. A repeat for the same head now supersedes its predecessor instead
-# of queueing beside it, and runs for different heads no longer cancel each other. The cron backstop
-# falls back to github.sha, so a scheduled run shares a group with a push run for the same tip, which is
-# the same work.
+# DEPLOY-reconcile-once (29 Dec 2026): the group is the surface, not the head. Two runs started one second apart at
+# 04:33:04Z and 04:33:05Z on the same commit and **each dispatched Deploy Web** (52449611460 and 52449613807), so one
+# merge cost two web builds. Both had compared the same state before either dispatch existed, which the queue guard
+# inside the script cannot see, so the guard has to be here: one reconcile runs at a time and the newest arrival
+# supersedes the one before it, exactly as the head-keyed group was meant to do within a head. A run for a different
+# head no longer matters, because the decision is made from the live shas and main's tip when it starts, never from
+# the head that happened to wake it.
 concurrency:
-  group: deploy-reconcile-${{ github.event.workflow_run.head_sha || github.sha }}
+  group: deploy-reconcile
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +64,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           SKIPWAIT_HEALTH_URL: https://skipwait.me/api/health
           DEPLOY_WORKFLOW: deploy-api.yml
+          # RELEASE-gate-api-budget: the web step below reads this answer instead of walking main again.
+          DEPLOY_RECONCILE_SHARE: ${{ runner.temp }}/deploy-reconcile-newest-green-${{ github.run_id }}
         run: node scripts/deployReconcile.mjs
       - name: Reconcile production web with main
         env:
@@ -64,6 +74,7 @@ jobs:
           DEPLOY_TARGET: web
           SKIPWAIT_WEB_URL: https://skipwait.me/
           DEPLOY_WORKFLOW: deploy-pages.yml
+          DEPLOY_RECONCILE_SHARE: ${{ runner.temp }}/deploy-reconcile-newest-green-${{ github.run_id }}
         run: node scripts/deployReconcile.mjs
 
   # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a

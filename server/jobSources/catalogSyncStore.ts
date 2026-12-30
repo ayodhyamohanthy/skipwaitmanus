@@ -8,7 +8,7 @@ import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
 import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
-import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
+import type { CatalogFetchOutcome, CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
@@ -64,6 +64,15 @@ export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
  * quiet, it is new, and it is left alone.
  */
 export const QUIET_SOURCE_RETIRE_MS = ABSENCE_RETIRE_AFTER_MS;
+
+/**
+ * JOBS-not-found-streak (29 Dec 2026): consecutive reads that answered "this board does not exist" before the source is
+ * called dead and its postings come off the site. Three, the same streak the freshness watchdog uses, so the product
+ * carries one threshold rather than two. Only 404 and 410 count (see `boardGone` in sync.ts): a throttle, a 5xx or an
+ * unparseable body resets the count, because those are conditions that may clear and three not-founds separated by
+ * them are not the same evidence.
+ */
+export const JOB_SOURCE_NOT_FOUND_DEAD_AFTER = 3;
 
 // The absence rule lives in absenceRetirement.ts and the cursor readers in boardCursor.ts, so both can be tested
 // without a database (JOBS-accumulate, 23 Dec 2026).
@@ -533,11 +542,13 @@ async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[]
   }
 }
 
-/** Open duplicate rows of another source this board's publication wins and closes. */
-async function closeOtherJobs(tx: CatalogTx, ids: readonly number[], now: Date): Promise<void> {
-  for (let start = 0; start < ids.length; start += JOB_CATALOG_CLOSE_CHUNK) {
-    await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
-      .where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
+/** Open duplicate rows of another source this board's publication wins and closes. The close runs outside the
+ * per-source transaction and in ascending id, so two sweeps take catalogJobs rows in one order (OPS-catalog-deadlock). */
+async function closeOtherJobsOutside(db: CatalogDb, ids: readonly number[], now: Date): Promise<void> {
+  const ordered = [...ids].sort((left, right) => left - right);
+  for (let start = 0; start < ordered.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+    await db.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+      .where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ordered.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
   }
 }
 
@@ -718,7 +729,15 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
       return { sources: retired.length, postings, retired };
     },
     async applyFetch(expected, publication, now) {
-      return db.transaction(async tx => {
+      // OPS-catalog-deadlock: the per-source transaction used to close postings owned by OTHER sources (dedupe plan
+      // ids), so transaction A held source S1's row and then wrote S2's job rows while B held S2 and wrote S1's -
+      // a lock-order deadlock under a concurrent sweep (Sentry SKIPWAIT-BACKEND-33, 32 events). The cross-source
+      // close now runs after this transaction commits, in one ascending-id pass, so the transaction only ever holds
+      // one source row and holds it for less time on a pooled connection.
+      let closeOtherIds: readonly number[] = [];
+      // Annotated because the transaction infers `applied` as boolean from its two returns, and the contract is a
+      // discriminated union that a widened boolean does not satisfy.
+      const outcome = await db.transaction(async (tx): Promise<CatalogFetchOutcome> => {
         const locked = await lockSource(tx, expected);
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
@@ -751,7 +770,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           // JOBS-full-read: the same postings, listed by a read that actually returned them.
           await markFullRead(tx, unchangedIds, now);
           await closeJobs(tx, locked.id, plan.closeIds, now);
-          await closeOtherJobs(tx, dedupe.closeOtherIds, now);
+          closeOtherIds = dedupe.closeOtherIds;
           closed = plan.closeIds.length;
         }
         // 304 is metadata only: retain the exact sent tag and stored count.
@@ -760,11 +779,18 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
+          // JOBS-not-found-streak: a board that answered is not on a streak, whatever it answered before.
+          consecutiveNotFound: 0,
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
+      // Outside the transaction and in id order: these rows belong to other sources, and the close is idempotent
+      // (isNull(closedAt)), so a crash between commit and this pass leaves a duplicate visible until the next tick
+      // instead of deadlocking two sweeps against each other.
+      if (closeOtherIds.length > 0) await closeOtherJobsOutside(db, closeOtherIds, now);
+      return outcome;
     },
-    async markFetchFailed(expected, now = new Date(), failure) {
+    async markFetchFailed(expected, now = new Date(), failure, boardGone = false) {
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         // OPS-dead-source-holds: a dead row is a person's judgement and a sweep may not undo it. The lock makes this
@@ -772,10 +798,30 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         // nothing, so the failure can never win the race. Before this guard, three rows marked dead at 09:0x read back
         // as `failing` at 11:22 with a failure string written after the mark.
         if (!locked || locked.status === "unverified" || locked.status === "dead") return;
+        // JOBS-not-found-streak: only a board that answered "no such board" advances the streak; any other failure
+        // resets it, so a throttle between two 404s cannot carry the streak forward.
+        const streak = boardGone ? (locked.consecutiveNotFound ?? 0) + 1 : 0;
+        if (streak >= JOB_SOURCE_NOT_FOUND_DEAD_AFTER) {
+          // The board is gone. Closing and the dead mark are one transaction on purpose: postings off the site with
+          // the source still sweepable would be half the rule, and a dead mark without the close would leave a person
+          // reading a page that lists roles nobody can apply to.
+          const open = await tx.select({ id: catalogJobs.id }).from(catalogJobs)
+            .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt)));
+          for (let start = 0; start < open.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+            await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+              .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt),
+                inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
+          }
+          await tx.update(companyJobSources).set({
+            status: "dead", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+          }).where(eq(companyJobSources.id, locked.id));
+          return;
+        }
         // Failure never changes successful freshness, jobs, count or validator.
         // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
-        await tx.update(companyJobSources).set({ status: "failing", lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now })
-          .where(eq(companyJobSources.id, locked.id));
+        await tx.update(companyJobSources).set({
+          status: "failing", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
       });
     },
     async noteFetchFailure(expected, failure, now = new Date()) {

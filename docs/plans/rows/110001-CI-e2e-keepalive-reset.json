@@ -1,0 +1,21 @@
+{
+  "id": "CI-e2e-keepalive-reset",
+  "title": "e2e cleanup POST fails with ECONNRESET on a keep-alive socket reaped at the server's 5 s default (#5391): raise the HTTP server's keepAliveTimeout above any test idle when NODE_ENV=test with red-first pins, leaving production behaviour unchanged (D-110001, D-212, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-110001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/CI-e2e-keepalive-reset.md",
+  "lane": "ci-e2e-keepalive-reset",
+  "branch": "agent/queue/ci-e2e-keepalive-reset",
+  "owns": [
+    "server/_core/httpServerTimeouts.ts",
+    "server/_core/httpServerTimeouts.test.ts",
+    "server/_core/index.ts",
+    "docs/plans/CI-e2e-keepalive-reset.md",
+    "docs/plans/rows/110001-CI-e2e-keepalive-reset.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; open bug/incident audit + open issue #5391), 30 Dec 2026, origin/main 7c295a9ead. Evidence: open bug issues #6790/#6791 fixed by merged PRs #6872 (2d2317cc28) and #6868 (0198206853) awaiting D-409 auto-close; #5774 carried by QA-verify-open-bug-issues (row 1688 done) and the deploy rows; #2935/#2914 owner-held QA-verify-fixed-bug-issues; no incident open. Open unlabelled issue #5391 (created 24 Dec 2026) has no row/packet/decision/open PR: main CI run 51597429680 on 6ee062e9d, job e2e journeys (shard 3/4) 159477538112, journey e2e/mobile-app-shell-release.e2e.ts:376 passed but clean-up at :448 referrerPage.request.post(/api/company-referrals/<id>/step-back) failed read ECONNRESET after 8.8s; other 270 tests in the shard passed, server stayed up; issue labels keep-alive reuse race likely, not proven. Code on main: server/_core/index.ts:234 createServer(app), :841 server.listen; no keepAliveTimeout/headersTimeout set in server/_core/index.ts or scripts/e2e-server.mjs; Node default keepAliveTimeout 5000 ms advertises keep-alive: timeout=5; scripts/e2e-server.mjs:296 sets NODE_ENV=test for spawned dist/index.js (:353), other e2e specs also spawn NODE_ENV=test servers; Playwright APIRequestContext pools connections so a cleanup POST after several idle seconds can reuse a socket the server just closed. Fix per packet docs/plans/CI-e2e-keepalive-reset.md: new server/_core/httpServerTimeouts.ts exports applyE2eServerTimeouts(server, env=process.env) setting keepAliveTimeout 65000 and headersTimeout 66000 only when env.NODE_ENV === test, called right after createServer(app) in server/_core/index.ts; red-first pins in server/_core/httpServerTimeouts.test.ts (test mode sets 65000/66000 with headers above keep-alive; production/development/unset untouched; raw HTTP socket idle-past-boundary proof) fail on main before and pass after; no change to production timeouts, routes, responses, headers, client, e2e assertions, schema, migration, switch, environment keys, dependencies, price, money, login, identity, privacy, legal text or ranking order. Packet docs/plans/CI-e2e-keepalive-reset.md."
+}

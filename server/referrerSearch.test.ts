@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_POLICY_VERSION, referrerSearchSendInputSchema, type ReferrerSearchProfile } from "../shared/referrerSearch";
 import {
-  REFERRER_SEARCH_CARD_LIFETIME_MS, createReferrerSearchCursorCodec, createWeeklyNoteOffToken,
+  REFERRER_SEARCH_CARD_LIFETIME_MS, REFERRER_SEARCH_WEEKLY_NOTE_KIND, createDrizzleReferrerSearchStore, createReferrerSearchCursorCodec, createWeeklyNoteOffToken,
   decideSeekerReferrerSearchInterest, disableReferrerSearchWeeklyNote, expireDueReferrerSearchInterests,
   getReferrerSearchVisibility, listReferrerSearchSentInterests, listSeekerReferrerSearchInterests,
   matchesReferrerSearchFilters, quoteSeekerReferrerSearchInterest, referrerSearchAggregate,
@@ -14,6 +14,8 @@ import {
   type ReferrerSearchServiceOptions, type ReferrerSearchStore, type ReferrerSearchTransaction,
   type ReferrerSearchViewerAccount, type ReferrerSearchWeeklyRecipient,
 } from "./referrerSearch";
+import { notifications } from "../drizzle/schema";
+import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 import type { AcceptedAskCost } from "../shared/acceptedAskCost";
 
 const NOW = new Date("2026-12-16T10:00:00.000Z");
@@ -772,6 +774,15 @@ describe("referrer search weekly note and one-click off", () => {
     const nextWeek = optionsFor(state, { now: () => new Date(NOW.getTime() + 7 * 86_400_000), sendEmail: async input => { sent.push(input); return { sent: true }; } });
     expect(await runReferrerSearchWeeklyNote(nextWeek, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  it("writes the weekly note as a referral alert so a referrer's alert opens Find candidates", async () => {
+    const store = createInMemoryDrizzle();
+    store.reset([[notifications, []]]);
+    const real = createDrizzleReferrerSearchStore(async () => store.db as never);
+    const eventKey = `referrer-search-weekly:1:${weekStartUtc(NOW)}`;
+    expect(await real.transaction(tx => tx.claimWeeklyNote(eventKey, { userId: 101, title: "3 new people match roles at Acme", body: "Open Find candidates in your referrer home to review them anonymously.", createdAt: NOW }))).toBe(true);
+    expect(store.rows(notifications)).toEqual([expect.objectContaining({ userId: 101, category: "referral", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND, eventKey })]);
   });
 
   it("signs an expiring one-click-off token and refuses tampered or expired tokens", async () => {

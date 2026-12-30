@@ -267,8 +267,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       attachmentId = z.object({ id: z.number().int().positive() }).parse(await (await upload).json()).id;
       await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
       await dismissBothRolesPromptIfShown(page);
-      await expect(drawer.getByRole("link", { name: "Track this request", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
-      await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this request", exact: true })]);
+      await expect(drawer.getByRole("link", { name: "Track this referral", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
+      await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this referral", exact: true })]);
       const access = await referrerPage.context().request.get("/api/company-referrals/access");
       expect(access.status()).toBe(200);
       const verdict = referrerAccessResponseSchema.parse(await access.json());

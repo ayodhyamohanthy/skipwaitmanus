@@ -146,7 +146,8 @@ describe("Profile page", () => {
     expect(screen.queryByRole("link", { name: "View your public page and who can see it" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Referrer profile" }));
     expect(screen.getByText("No verified company yet.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
   });
 
   it("offers a retry when the profile cannot load", async () => {

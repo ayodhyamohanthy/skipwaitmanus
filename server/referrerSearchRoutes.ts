@@ -11,12 +11,12 @@ import {
   REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_POLICY_VERSION,
   type ReferrerSearchFilters,
 } from "../shared/referrerSearch";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { AGENT_BEARER_RE } from "./agentGrantAuth";
 import { ENV } from "./_core/env";
 import { getDb, getVerifiedWorkEmailAccess } from "./db";
 import {
-  defaultReferrerSessionGateDeps, referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps,
+  defaultReferrerSessionGateDeps, referrerSessionVerdict, type GateIdentity, type ReferrerSessionGateDeps,
 } from "./referrerSessionGate";
 import {
   createDrizzleReferrerSearchStore, decideSeekerReferrerSearchInterest, disableReferrerSearchWeeklyNote,
@@ -60,6 +60,13 @@ export type ReferrerSearchRouteDeps = {
 
 const SIGN_IN_REQUIRED = "Sign in with your work email to continue.";
 const VERIFY_REQUIRED = "Verify your work email to see candidates.";
+// Two different refusals used to answer with this one body: a viewer whose work email is not verified
+// (authorizeReferrer's access check) and a viewer the candidate-search gate refused (suspended account or
+// alias, unlinked canonical person, profile that is not a verified referrer, unlisted company, sandbox or
+// operator). A trace could not tell them apart, so each carries its own code now. Same status, same copy,
+// nothing loosened.
+const WORK_EMAIL_UNVERIFIED = "work_email_unverified";
+const VIEWER_NOT_ELIGIBLE = "viewer_not_eligible";
 const UNAVAILABLE = "Referrer candidate search is unavailable right now. Try again.";
 const INVALID_CURSOR = "This list changed. Refresh it to see candidates.";
 const NOT_FOUND = { error: "Not found" };
@@ -163,8 +170,13 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
     const identity = await deps.resolveIdentity(req);
     if (!identity) { res.status(401).json({ error: SIGN_IN_REQUIRED }); return null; }
     const access = await getAccess(identity.account.id);
-    if (!access) { res.status(403).json({ error: VERIFY_REQUIRED }); return null; }
-    if (!await referrerSessionPasses(req, identity, await loadGate())) {
+    // The refusal this line answers is "your work email is not verified"; the gate verdict below is a
+    // different refusal and keeps workEmailCodeRequiredBody(). Same status, same copy, own code.
+    if (!access) { res.status(403).json({ error: VERIFY_REQUIRED, code: WORK_EMAIL_UNVERIFIED }); return null; }
+    const verdict = await referrerSessionVerdict(req, identity, await loadGate());
+    // An unreadable session guard is retryable, not a work-email refusal: the person's code is confirmed.
+    if (verdict === "unavailable") { reportUnavailable(res); res.status(503).json(gateUnavailableBody()); return null; }
+    if (verdict !== "pass") {
       res.status(403).json(workEmailCodeRequiredBody());
       return null;
     }
@@ -191,7 +203,7 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
       if (!parsed) return res.status(400).json({ error: "Use the job filters and page link from this page." });
       const result = await searchReferrerCandidates(serviceOptions(), { userId: identity.account.id }, parsed);
       if (result.state === "unavailable") { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
-      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED });
+      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED, code: VIEWER_NOT_ELIGIBLE });
       if (result.state === "invalid_cursor") return res.status(400).json({ error: INVALID_CURSOR });
       record({ actorUserId: identity.account.id, action: "referrer_search.candidates_listed", outcome: "success", resourceType: "referrer_search", metadata: { cards: result.response.cards.length, aggregate: result.aggregate.state } });
       return res.json({ ...result.response, aggregate: result.aggregate });
@@ -204,7 +216,7 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
       if (!identity) return;
       const result = await referrerSearchAggregate(serviceOptions(), { userId: identity.account.id });
       if (result.state === "unavailable") { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
-      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED });
+      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED, code: VIEWER_NOT_ELIGIBLE });
       return res.json({ aggregate: result.aggregate });
     } catch { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
   });
@@ -238,7 +250,7 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
       if (!identity) return;
       const result = await listReferrerSearchSentInterests(serviceOptions(), { userId: identity.account.id });
       if (result.state === "unavailable") { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
-      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED });
+      if (result.state === "denied") return res.status(403).json({ error: VERIFY_REQUIRED, code: VIEWER_NOT_ELIGIBLE });
       return res.json({ interests: result.interests });
     } catch { reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE }); }
   });
@@ -256,7 +268,7 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
         case "withdrawn": return res.status(200).json(result.response);
         case "replayed": return res.status(200).json(result.response);
         case "conflict": return res.status(409).json({ error: "This interest cannot be withdrawn now." });
-        case "denied": return res.status(403).json({ error: VERIFY_REQUIRED });
+        case "denied": return res.status(403).json({ error: VERIFY_REQUIRED, code: VIEWER_NOT_ELIGIBLE });
         case "not_found": return res.status(404).json({ error: "This interest was not found." });
         case "unavailable": reportUnavailable(res); return res.status(503).json({ error: UNAVAILABLE });
       }

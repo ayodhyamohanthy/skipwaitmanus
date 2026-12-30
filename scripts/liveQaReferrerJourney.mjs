@@ -34,6 +34,9 @@ export function requestLinkSelector(requestId) {
 }
 
 const WRITES = [
+  // D-4600 (REFER-clarify-claim-event): opening a pending request for decision claims it once; the server's
+  // claim:${userId} operation is idempotent, so the referrer journey may claim the pending ask it opens (#7034).
+  ["POST", /^\/api\/company-referrals\/[1-9]\d*\/claim$/],
   ["POST", /^\/api\/company-referrals\/[1-9]\d*\/one-click-review$/],
   ["POST", /^\/api\/company-referrals\/[1-9]\d*\/step-back$/],
   ["PUT", /^\/api\/referrer-preferences$/],
@@ -41,9 +44,10 @@ const WRITES = [
 ];
 
 /**
- * The only writes the referrer's pages may send: accept or pass, step back, pause or resume referral requests, and
- * pause or resume the own link. Mark as referred (/progress) is never confirmed: a referred request cannot be withdrawn,
- * so each run would leave a permanent referral behind (packet JOURNEY-referrer-fixes.md).
+ * The only writes the referrer's pages may send: claim the pending request it opens (D-4600), accept or pass, step
+ * back, pause or resume referral requests, and pause or resume the own link. Mark as referred (/progress) is never
+ * confirmed: a referred request cannot be withdrawn, so each run would leave a permanent referral behind (packet
+ * JOURNEY-referrer-fixes.md).
  */
 export function isAllowedReferrerWrite(method, pathname) {
   return WRITES.some(([allowed, pattern]) => allowed === method && pattern.test(pathname));
