@@ -99,5 +99,4 @@ merged fix (`a01d0dc15`, `5b2d43ac4`) left these three claims; this row touches 
 
 ## Status
 
-- MONEY-free-card-claims-guides-remaining: todo — registered by D-450000 (CEO review, 30 Dec 2026). No build
-  started yet.
+- MONEY-free-card-claims-guides-remaining: in progress — DeepSeek · 6d27 — 2026-12-30 — branch agent/queue/money-free-card-claims-guides-remaining
