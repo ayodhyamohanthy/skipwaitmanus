@@ -47,4 +47,4 @@
 
 ## Status
 
-- COMPANY-presence-label-consistent: todo — registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 30 Dec 2026, origin/main `68907e0d72`.
+- COMPANY-presence-label-consistent: in progress — ZCode DeepSeek · 16f2 — 2026-12-30 — branch agent/queue/company-presence-label-consistent (red-first pins, then the companyPresenceLabel helper and kit line; claim 2a0418bd91).
