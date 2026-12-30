@@ -139,11 +139,45 @@ reading (AGENTS "silent failure is a defect"; the packet forbids closing without
 - **Left open because:** the reported silence followed a real Google pick, which needs the owner's
   device.
 
+## Re-checked on the current release (2026-12-20)
+
+The four One Tap issues were re-checked on the current canonical release before the owner's device
+check: `main` `460fedc09`, live API `e94810f769f67d9459f4dd09407bc81e209ab92b` (`GET /api/health`),
+live web `1210a3618fac3205cb3cdf3cb1247807515f3dec` (`<meta name="skipwait-release">` on `/`).
+
+- **#2935:** `POST https://skipwait.me/api/auth/one-tap/ceremony` with `Origin: https://skipwait.me`
+  and `{}` answers `200 {"nonce":"…","expiresAt":"…"}`; `POST /api/auth/one-tap/verify` with an
+  unusable credential answers `400 {"error":"Sign-in expired. Try again."}`. `e2e/one-tap-session.e2e.ts`
+  on `main` still runs the real verify → session cookie → `auth.me` resolver path.
+- **#2914:** `server/_core/googleOneTapIdentity.ts` on `main` (`:43,209-215`) lists the users with
+  the proven email and binds only on an exact `GoogleOAuth` `idp_id` through
+  `GET /user_management/users/{id}/identities`; the nonexistent lookup endpoint is not called.
+- **#2890:** `client/src/components/auth/DeviceAutoPrompt.tsx:325` reads `credential_returned` only
+  to tell the dismissed reason; the 14-day quiet period starts only on an explicit close.
+- **#2850:** `DeviceAutoPrompt.tsx:260` raises `toast.error(message, { action: { label: "Other ways
+  to sign in", … } })` for non-success answers, and the verify route answers a visible `400` with
+  honest copy instead of failing silently.
+
+### Exact owner check on Android (the remaining condition)
+
+On the owner's own Android Chrome, signed out, open `https://skipwait.me/` (or `/explore`) and wait
+for the Google One Tap prompt:
+
+1. Pick the Google account: the page reloads signed in (#2935), and the network/console shows no
+   `503` from `/api/auth/one-tap/verify` (#2914).
+2. Close the prompt explicitly: the 14-day quiet period starts; picking an account does not start
+   it (#2890).
+3. If a pick fails, the error toast appears with **Other ways to sign in** (#2850).
+
+Close #2935, #2914, #2890 and #2850 with this evidence when the device check passes; if any still
+reproduces, leave it open with the exact failing step so a fix row can be registered.
+
 ## Outcome
 
 - Closed with this evidence: **#3328, #3054, #3329, #3177, #3031, #2387, #2382, #1760, #1731, #1996**
   (10).
 - Left open with the exact remaining check: **#2935, #2914, #2890, #2850** (4) — each needs the
-  owner's own Google account picker on Android; a `review` report carries this so the owner can
-  confirm them on his device or a row can be registered for a device check.
+  owner's own Google account picker on Android; re-checked on the current release (2026-12-20,
+  API `e94810f76`, web `1210a3618`) with the exact owner steps above; a `review` report carries
+  this so the owner can confirm them on his device or a row can be registered for a device check.
 - No issue was closed on code reading alone; no test, code or config changed.
