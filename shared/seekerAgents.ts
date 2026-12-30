@@ -1961,6 +1961,14 @@ export const AGENT_ERROR = {
   referrerPreviewNotAvailable: "This private request is not available to your verified company account",
   /** D-443 (2), AGENT-ACT-referrer-preview (D-670000): the preview loader, block check or access check is unavailable right now. */
   referrerPreviewUnavailable: "This private candidate preview is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): claiming a pending referral request needs the `send` scope. */
+  referrerClaimScope: "This agent cannot claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person has no verified work email, so there is no request to claim. */
+  referrerClaimUnverified: "Verify your work email to claim referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the person route's neutral 404 sentence for a malformed, blocked or unavailable request. */
+  referrerClaimNotAvailable: "This private request is not available",
+  /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
+  referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -1989,6 +1997,14 @@ export const AGENT_ERROR = {
   referrerInboxScope: "Choose new, saved or completed.",
   /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
   referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening referral capacity needs the `send` scope. */
+  referrerAvailabilityScope: "This agent cannot open referral capacity",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the grant owner has no verified work email. */
+  referrerAvailabilityUnverified: "Verify your work email to open referral capacity",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the requested slot count is not 1, 2 or 3. */
+  referrerAvailabilitySlots: "Open between one and three real referral slots",
+  /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the availability store is unavailable right now. */
+  referrerAvailabilityUnavailable: "Opening referral capacity is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -2531,6 +2547,40 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
   waitingCount: z.number().int().nonnegative().optional(),
 });
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's
+ * POST /api/company-referrals/:requestId/claim route answers through `claimResponseView`
+ * (`{ requestId, claimed, companyDomain, revision, replayed }`), strict so nothing beyond
+ * the allow-list — never the seeker's account id — reaches the agent.
+ */
+export const agentReferrerClaimResponseSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  claimed: z.literal(true),
+  companyDomain: z.string(),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+});
+export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
+ * capacity at their verified company — the same strict body and `{ availability }` answer the
+ * person's POST /api/company-referrals/availability/open route uses. `slotCount` is 1-3 and
+ * optional (the service defaults it to 1); the answer never carries seeker ids, names or emails.
+ */
+export const agentReferrerAvailabilityRequestSchema = z.strictObject({
+  slotCount: z.number().int().min(1).max(3).optional(),
+});
+export type AgentReferrerAvailabilityRequest = z.infer<typeof agentReferrerAvailabilityRequestSchema>;
+export const agentReferrerAvailabilityResponseSchema = z.strictObject({
+  availability: z.strictObject({
+    companyDomain: z.string().min(1).max(255),
+    requestedSlotCount: z.number().int().min(1).max(3),
+    allocatedRequestIds: z.array(z.number().int().positive().max(2_147_483_647)).max(3),
+    allocatedCount: z.number().int().min(0).max(3),
+  }),
+});
+export type AgentReferrerAvailabilityResponse = z.infer<typeof agentReferrerAvailabilityResponseSchema>;
 /**
  * D-443 (2), AGENT-ACT-referrer-decision (D-750000): the grant owner's own accept or decline decision
  * on a referral request — the same two bodies the person's POST /api/company-referrals/:requestId/review
