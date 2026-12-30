@@ -67,7 +67,7 @@ describe("queue acceptance with the honest answer", () => {
   it.each([["known_work", "I know their work"], ["profile_match", "Profile match: I haven’t worked with them"]])("sends %s, counts it once and opens the conversation", async (basis, label) => {
     review = body => answer({ status: "approved", vouchBasis: body.vouchBasis, replayed: false });
     await acceptWith(label);
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(posts).toEqual([{ decision: "approved", ethicsConfirmed: true, vouchBasis: basis }]);
     expect(vouchCounts()).toEqual([[`referral_vouch_${basis}`]]);
   });
@@ -75,7 +75,7 @@ describe("queue acceptance with the honest answer", () => {
   it("a replay of the same answer opens the conversation without a second count", async () => {
     review = () => answer({ status: "approved", vouchBasis: "known_work", replayed: true });
     await acceptWith("I know their work");
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(vouchCounts()).toEqual([]);
   });
 
@@ -83,7 +83,7 @@ describe("queue acceptance with the honest answer", () => {
     review = () => answer({ error: "You already accepted this request with a different answer", code: "vouch_conflict" }, 409);
     reread = () => answer({ request: { id: 41, status: "approved", vouchBasis: "known_work" } });
     await acceptWith("Profile match: I haven’t worked with them");
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(vouchCounts()).toEqual([]);
   });
 

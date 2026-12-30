@@ -171,6 +171,7 @@ import {
   type AgentRequestResumesResponse,
   type AgentResumeRemoveResponse,
   agentAtsConsentViewSchema,
+  agentReferrerAtsSubmitResponseSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
   agentVerifiedEmployerCodeResponseSchema,
@@ -335,7 +336,7 @@ import {
   type ReferrerThankYouWall,
 } from "../shared/landedJourney";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
-import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from "./atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsReferrerSubmitView, type AtsSeekerConsentView } from "./atsEmployerSubmit";
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
@@ -937,6 +938,20 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     status: (userId: number, requestId: number) => Promise<AtsReferralProofStatus>;
     upload: (userId: number, requestId: number, bytes: Uint8Array) => Promise<AtsProofUploadResult>;
+  };
+  /**
+   * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS
+   * referral submit status through the same `getReferrerSubmitState` service the
+   * person's GET /api/company-referrals/:requestId/ats-submit route calls, always on
+   * the grant owner's own user id; owning-referrer scope, suspended account, block
+   * pair, verified work-email match and the closed truth label stay single-sourced.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * ATS_EMPLOYER_SUBMIT_ENABLED.
+   */
+  referrerAtsSubmit?: {
+    enabled?: () => boolean;
+    access: (userId: number) => Promise<unknown>;
+    get: (userId: number, requestId: number) => Promise<AtsReferrerSubmitView>;
   };
   /**
    * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
@@ -6547,6 +6562,56 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
       return noStore(res).status(503).json({ error: atsProofUnavailable });
+    }
+  });
+
+  // ---- D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS referral submit status ----
+  // The same `getReferrerSubmitState` service, truth-label contract and owning-referrer / suspended /
+  // block-pair / verified-work-email authorization the person's GET /api/company-referrals/:requestId/ats-submit
+  // route calls, always on the grant owner's own user id. Read-only: any live grant reads and no scope
+  // is needed; nothing sends to the employer's ATS (`POST .../ats-submit` stays person-only). Off (either
+  // switch) answers 404 before identity or store work; a malformed or zero request answers the person
+  // route's own neutral 404. The audit event carries the outcome and the request id only — never the
+  // label, company, provider, copy, preview fields, receipt, sentAt or providerReference.
+  const referrerAtsSubmitLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerAtsSubmitOn = () => (deps.referrerAtsSubmit?.enabled ? deps.referrerAtsSubmit.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
+  const referrerAtsSubmitId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/ats-submit", referrerAtsSubmitLimit, async (req, res) => {
+    const action = "agent.referrer_ats_submit_read";
+    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = referrerAtsSubmitId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerAtsSubmitNotAvailable, code: "not_found" });
+    }
+    if (!deps.referrerAtsSubmit) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+    }
+    try {
+      const access = await deps.referrerAtsSubmit.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+      }
+      const view = agentReferrerAtsSubmitResponseSchema.parse({ submit: await deps.referrerAtsSubmit.get(grant.userId, requestId) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      if (error instanceof AtsSubmitError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
     }
   });
 
