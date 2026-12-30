@@ -240,8 +240,16 @@ describe("live QA referrer-prefs mode", () => {
     expect(job).not.toMatch(/github\.ref }}|schedule|workflow_run|cancel-in-progress|concurrency:/);
   });
 
-  it("keeps the workflow-wide live-qa concurrency without cancelling a run in progress", () => {
-    expect(LIVE_QA).toMatch(/^concurrency:\n {2}group: live-qa\n {2}cancel-in-progress: false\n/m);
+  it("keys the concurrency group by trigger and dispatch mode so a deploy run cannot cancel a pending scheduled run", () => {
+    const block = LIVE_QA.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? "";
+    expect(block).toContain("  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}\n");
+    expect(block).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(block).toContain("  cancel-in-progress: false\n");
+  });
+
+  it("keeps a11y and network on schedule or their own dispatch mode only", () => {
+    expect(LIVE_QA).toContain("\n  a11y:\n    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')\n");
+    expect(LIVE_QA).toContain("\n  network:\n    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')\n");
   });
 
   it("masks both demo passwords first and hands them to the runner only through env", () => {
