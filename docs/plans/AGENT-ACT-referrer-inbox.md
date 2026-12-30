@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-inbox: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `de7db83db9fb78db470e0d0c5481b6116771b42a`.
+- AGENT-ACT-referrer-inbox: in progress — DeepSeek · 87a1 — 2026-12-30 — branch agent/queue/agent-act-referrer-inbox; registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `de7db83db9fb78db470e0d0c5481b6116771b42a`.
