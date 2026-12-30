@@ -1293,7 +1293,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `referrerAvailabilityUnavailable`");
       expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
       expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
-      expect(line).toContain("handoff and saving stay person-only");
+      expect(line).toContain("one-click review and saving stay person-only");
+      expect(line).not.toContain("handoff and saving stay person-only");
       expect(line).not.toContain("saving and availability/open stay person-only");
     }
   });
@@ -1402,6 +1403,31 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("replays `replayed: true`");
       expect(line).toContain("a claim opens no document access (D-019(e))");
       expect(line).toContain("the audit log records only the outcome, never the company domain, seeker, role or note");
+    }
+  });
+
+  it("documents the agent referrer handoff route and the truthful acting sentence in both files (D-443, D-3100000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("handing the grant owner's own claimed pending referral request to a verified colleague at the same company through the grant surface (the `send` scope and a verified work email are required; the same one-line note, exact work-email alias, employment, block, 5-claim-cap, claim-clock and notice rules the person's hand-off route enforce)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/handoff"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/handoff`");
+      expect(line).toContain("The referrer handoff route covers handing the grant owner's own claimed pending referral request to a verified colleague at the same company");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/handoff`");
+      expect(line).toContain("`send` scope and a verified work email are required");
+      expect(line).toContain("404 when the agent switch or `REFER_HANDOFF_ENABLED` is off");
+      expect(line).toContain("403 `referrerHandoffScope` without the `send` scope");
+      expect(line).toContain("400 `referrerHandoffInvalid` for a malformed body");
+      expect(line).toContain("403 `referrerHandoffUnverified` without a verified work email");
+      expect(line).toContain("404 for `not_available` and `colleague_not_found` and 409 for `colleague_unavailable`, `colleague_at_capacity` and `already_handed`");
+      expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
+      expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
+      expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
+      expect(line).toContain("one-click review and saving stay person-only");
+      expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
 
@@ -2282,6 +2308,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request review decision routes cover",
       "The request preview route covers",
       "The referrer claim route covers",
+      "The referrer handoff route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
