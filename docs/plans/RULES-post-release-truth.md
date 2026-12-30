@@ -173,3 +173,7 @@ plain rules-free release path (D-021, D-038), sign-in, identity, privacy or lega
   `referralRequestPasses` row for the poster, one refund row, and the rules notice text; a plain
   request still returns to `pending` with the poster's pass row and the existing notices.
 - `pnpm check` and the focused Vitest files are green; no pre-existing assertion is weakened.
+
+## Status
+
+- RULES-post-release-truth: done — DeepSeek V4.1 Flash · f4f0 — 2026-12-30 — branch agent/queue/rules-post-release-truth. Evidence — released rules requests (step back, 48 h claim lapse, 5-day referred lapse) now close to declined with no poster pass row, refund the seeker's charge once through `refundRulesReleaseCreditTx` and send rules notices; rules-post composer, sent screen and accepted step-back copy now say the poster decides alone; focused suites 6 files/127 tests (`shared/alertCopy.test.ts`, `server/postRulesDecision.test.ts`, `server/referrerAskView.test.ts`, `client/src/pages/explore/useAskComposer.sentCopy.test.ts`, `client/src/pages/ask.test.tsx`, `client/src/pages/conversation/ReferrerConversation.rules.test.tsx`) plus `server/db.referredDeadline.test.ts` and `server/db.referralTimers.test.ts` (19 tests) and `pnpm check` green; exact-head CI is the gate. No schema, migration, route, switch, env key, dependency, price, money-rule, login, identity, privacy, legal-text or ranking change.
