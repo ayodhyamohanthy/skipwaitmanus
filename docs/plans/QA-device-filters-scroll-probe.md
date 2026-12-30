@@ -52,3 +52,4 @@
 ## Status
 
 - QA-device-filters-scroll-probe: todo — CEO review registration (D-260000), 30 Dec 2026, origin/main `7c178396c3`. Nothing built yet.
+- QA-device-filters-scroll-probe: in progress — DeepSeek · d4fd — 2026-12-30 — branch agent/queue/qa-device-filters-scroll-probe
