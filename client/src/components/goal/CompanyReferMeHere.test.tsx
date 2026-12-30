@@ -19,6 +19,8 @@ vi.mock("@/_core/auth", () => ({
 }));
 const startLogin = vi.hoisted(() => vi.fn());
 vi.mock("@/const", () => ({ startLogin }));
+const reportFunnelStep = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/funnelStep", () => ({ reportFunnelStep }));
 
 import { CompanyReferMeHere } from "./CompanyReferMeHere";
 
@@ -37,10 +39,42 @@ const renderControl = (props: Partial<Props> = {}) => render(
 );
 const postCalls = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/company-referral-demand" && (init as RequestInit | undefined)?.method === "POST");
 
-beforeEach(() => { authState.isLoaded = true; authState.isSignedIn = true; authState.token = "test-token"; startLogin.mockReset(); });
+beforeEach(() => { authState.isLoaded = true; authState.isSignedIn = true; authState.token = "test-token"; startLogin.mockReset(); reportFunnelStep.mockReset(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("CompanyReferMeHere (D-1700000)", () => {
+  it("reports demand_saved once on a first save and never on a replay", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, SAVED)));
+    renderControl();
+    fireEvent.click(screen.getByRole("button", { name: "Refer me here" }));
+    await waitFor(() => expect(screen.getByTestId("company-refer-me-here-message").textContent).toBe(SAVED.message));
+    expect(reportFunnelStep).toHaveBeenCalledTimes(1);
+    expect(reportFunnelStep).toHaveBeenCalledWith("demand_saved");
+    cleanup();
+
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, REPLAY)));
+    renderControl();
+    fireEvent.click(screen.getByRole("button", { name: "Refer me here" }));
+    await waitFor(() => expect(screen.getByTestId("company-refer-me-here-message").textContent).toBe(SAVED.message));
+    expect(reportFunnelStep).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports nothing when the save fails or the person is signed out", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(503, FAILED)));
+    renderControl();
+    fireEvent.click(screen.getByRole("button", { name: "Refer me here" }));
+    await screen.findByTestId("company-refer-me-here-error");
+    expect(reportFunnelStep).not.toHaveBeenCalled();
+    cleanup();
+
+    authState.isSignedIn = false;
+    vi.stubGlobal("fetch", vi.fn());
+    renderControl();
+    fireEvent.click(screen.getByRole("button", { name: "Refer me here" }));
+    expect(reportFunnelStep).not.toHaveBeenCalled();
+  });
+
+
   it("renders nothing unless the company is known to have no verified referrer", () => {
     for (const presence of ["present", "unknown", undefined] as const) {
       renderControl({ presence });

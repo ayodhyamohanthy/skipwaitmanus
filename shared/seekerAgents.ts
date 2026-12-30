@@ -369,6 +369,18 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
 /**
+ * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): what
+ * `POST /api/agent/v1/requests/<id>/step-back` answers — the person route's own
+ * `{ steppedBack, reason }` shape: a first step-back is `{ steppedBack: true,
+ * reason: "stepped_back" }`, and a request that is already reopened or not in an
+ * accepted state answers `{ steppedBack: false, reason: null }`.
+ */
+export const agentReferrerStepBackResultSchema = z.strictObject({
+  steppedBack: z.boolean(),
+  reason: z.string().nullable(),
+});
+export type AgentReferrerStepBackResultView = z.infer<typeof agentReferrerStepBackResultSchema>;
+/**
  * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): what
  * `POST /api/agent/v1/requests/<id>/extend-referred-deadline` answers. The store's own
  * `{ extended, replayed }` only: a first extension is `{ extended: true, replayed: false }`
@@ -1764,6 +1776,10 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): stepping back from an accepted referral needs the same `send` scope a send needs. */
+  referrerStepBackScope: "This agent cannot step back from referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the step-back could not be read or written right now. */
+  referrerStepBackUnavailable: "Stepping back from this referral is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
