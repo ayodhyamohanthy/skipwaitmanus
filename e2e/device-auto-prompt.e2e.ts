@@ -137,7 +137,12 @@ test("D-510: the prompt waits for the cookie answer, then appears in the same ta
   expect(await page.evaluate(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config))).toBe(false);
 
   // The visitor answers the notice in this tab. The prompt is not lost by waiting: it starts on the answer.
-  await page.getByRole("button", { name: /essential only/i }).first().click();
+  // Scope to the notice that is actually on screen: the landing can mount more than one notice variant, and a
+  // hidden one is not clickable - the first attempt at this test waited out the whole test timeout on a hidden
+  // button rather than failing on the behaviour, which is a test bug and not a product finding.
+  const notice = page.locator("[data-cookie-consent]").filter({ visible: true }).first();
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button").first().click();
   await waitForOneTapConfig(page);
   expect(scriptRequests()).toBe(1);
   expect(ceremonyRequests).toBe(1);
