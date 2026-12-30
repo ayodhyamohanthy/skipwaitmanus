@@ -47,4 +47,4 @@ Before the edit, `grep -n "2890" docs/plans/OWNER-batch-20261230.md docs/plans/Q
 
 ## Status
 
-- BOARD-owner-batch-verify-issues: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 31 Dec 2026 IST, origin/main `c2cbaabd6c`.
+- BOARD-owner-batch-verify-issues: done — a8178a0d1e — verify re-sync by DeepSeek · fa78 — 2026-12-31: PR #7298 checks green on the exact head (18 pass, 3 skipping); main shows the two-issue ask at `docs/plans/OWNER-batch-20261230.md:30` and the #2890/#2850 closures in `docs/qa/fixed-bug-issues-verification.md:146-147`, the `QA-verify-fixed-bug-issues` Status line and row 1113's note; `queueJsonCanonical --check` and `taskRows --check` pass, `validateAssignments` 0 errors; no issue was closed or edited and row 1113 stays `owner`.

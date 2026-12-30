@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { ASK_INVITE_CLAIM_OUTCOMES, ASK_INVITE_TOKEN_PATTERN } from "./askInvites";
 import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
@@ -15,6 +16,9 @@ import { openAskSlotsSchema } from "./openAskSlots";
 import { supplyRewardSummarySchema } from "./supplyReward";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses, referralStatuses } from "./referral";
+import {
+  referHandoffColleagueEmailSchema, referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema,
+} from "./referHandoff";
 import { inboxDirectFlagSchema } from "./requestInboxLink";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
@@ -1201,6 +1205,23 @@ export const agentPersonalInviteClaimResponseSchema = z.strictObject({
 export type AgentPersonalInviteClaimReward = z.infer<typeof agentPersonalInviteClaimResponseSchema>["reward"];
 
 /**
+ * D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): an agent acting for a verified referrer claims
+ * a one-time direct referral invite link (`/r/:token`) through the same `claimAskInvite` store,
+ * BYOR_LINK_ENABLED gate, link state, block, verified-employer and pause/suspension rules and single
+ * D-034 delivery the person's `POST /api/ask-invites/:token/claim` route uses. The token travels only
+ * in the strict `{ token }` body and the response is the person route's own `{ outcome }`; the token
+ * never enters a URL, log, audit event or error text.
+ */
+export const agentAskInviteClaimBodySchema = z.strictObject({
+  token: z.string().regex(ASK_INVITE_TOKEN_PATTERN),
+});
+export type AgentAskInviteClaimBody = z.infer<typeof agentAskInviteClaimBodySchema>;
+export const agentAskInviteClaimResponseSchema = z.strictObject({
+  outcome: z.enum(ASK_INVITE_CLAIM_OUTCOMES),
+});
+export type AgentAskInviteClaimResponse = z.infer<typeof agentAskInviteClaimResponseSchema>;
+
+/**
  * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
  * company-claim verification email, confirms its one-time token and reads the claimed
  * aggregate-only company dashboard through the same store the person's /company/claim routes use.
@@ -1870,6 +1891,12 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): claiming a one-time direct referral invite link needs the `send` scope. */
+  askInviteClaimScope: "This agent cannot claim referral invites",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the claim body must carry a well-formed token. */
+  askInviteClaimInvalid: "A referral invite token is required",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the ask-invite claim store is unavailable right now. */
+  askInviteClaimUnavailable: "We could not claim that referral request right now. Try again in a moment.",
   /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
   personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs a non-empty code (the person route's own 400 sentence). */
@@ -1992,6 +2019,16 @@ export const AGENT_ERROR = {
   referrerClaimNotAvailable: "This private request is not available",
   /** D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim service, access check or block check is unavailable right now. */
   referrerClaimUnavailable: "Claiming this referral request is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): handing a claimed referral request to a verified colleague needs the `send` scope. */
+  referrerHandoffScope: "This agent cannot hand off referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner has no verified work email, so there is no request to hand off. */
+  referrerHandoffUnverified: "Verify your work email to hand off referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the hand-off body failed the strict colleague-email, note and operation-id schema. */
+  referrerHandoffInvalid: referHandoffErrorCopy("invalid_input"),
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the request is malformed, foreign or no longer held by the grant owner. */
+  referrerHandoffNotAvailable: referHandoffErrorCopy("not_available"),
+  /** D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the hand-off store or access check is unavailable right now. */
+  referrerHandoffUnavailable: referHandoffErrorCopy("unavailable"),
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the grant owner has no verified work email, so there is no claimed-request fit packet to read. */
   fitPacketUnverified: "Verify your work email to review this request.",
   /** D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the request is malformed, not the grant owner's claimed request, or unavailable. */
@@ -2028,6 +2065,16 @@ export const AGENT_ERROR = {
   referrerAvailabilitySlots: "Open between one and three real referral slots",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the availability store is unavailable right now. */
   referrerAvailabilityUnavailable: "Opening referral capacity is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): saving or unsaving a pending referral request needs the `draft` scope. */
+  referrerSaveScope: "This agent cannot change saved requests",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner has no verified work email, so they cannot save referral requests. */
+  referrerSaveUnverified: "Verify your work email to save referral requests",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the request is malformed, blocked or no longer available to save. */
+  referrerSaveNotAvailable: "This private referral request is no longer available to save",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the request id or body is not the strict save shape. */
+  referrerSaveInvalid: "Send { saved: true } or { saved: false }.",
+  /** D-443 (2), AGENT-ACT-referrer-save (D-5100000): the save store is unavailable right now. */
+  referrerSaveUnavailable: "Saving this referral request is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): dismissing the first-request "Where do you work now?" offer needs the `send` scope. */
   bothRolesPromptScope: "Saving this choice needs your agent's send permission.",
   /** D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the both-roles prompt store is unavailable right now. */
@@ -2580,6 +2627,20 @@ export const agentReferrerInboxResponseSchema = z.strictObject({
 export type AgentReferrerInboxResponse = z.infer<typeof agentReferrerInboxResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the strict body for saving or unsaving the
+ * grant owner's own pending referral request — the person route's own `{ saved?: boolean }` shape
+ * with the default `saved: true`, and nothing else. The strict result mirrors the person route's
+ * own `{ requestId, saved }` answer — never a note, company domain, seeker or referrer identity.
+ */
+export const agentReferrerSaveRequestSchema = z.strictObject({ saved: z.boolean().default(true) });
+export type AgentReferrerSaveRequest = z.infer<typeof agentReferrerSaveRequestSchema>;
+export const agentReferrerSaveResultSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  saved: z.boolean(),
+});
+export type AgentReferrerSaveResult = z.infer<typeof agentReferrerSaveResultSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's
  * POST /api/company-referrals/:requestId/claim route answers through `claimResponseView`
  * (`{ requestId, claimed, companyDomain, revision, replayed }`), strict so nothing beyond
@@ -2593,6 +2654,20 @@ export const agentReferrerClaimResponseSchema = z.strictObject({
   replayed: z.boolean(),
 });
 export type AgentReferrerClaimResponse = z.infer<typeof agentReferrerClaimResponseSchema>;
+/**
+ * D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner's own hand-off of a claimed
+ * pending referral request to a verified colleague at the same company — the person body without
+ * the path `requestId` and the person route's own strict result, with the field schemas and error
+ * copy single-sourced from shared/referHandoff.ts.
+ */
+export const agentReferrerHandoffBodySchema = z.strictObject({
+  colleagueWorkEmail: referHandoffColleagueEmailSchema,
+  note: referrerHandoffNoteSchema,
+  operationId: z.uuid(),
+});
+export type AgentReferrerHandoffBody = z.infer<typeof agentReferrerHandoffBodySchema>;
+export const agentReferrerHandoffResponseSchema = referHandoffResultSchema;
+export type AgentReferrerHandoffResponse = z.infer<typeof agentReferrerHandoffResponseSchema>;
 /**
  * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
  * capacity at their verified company — the same strict body and `{ availability }` answer the
