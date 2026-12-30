@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
 
 /**
  * D-814 (SUPPLY-kit-truth): docs/SUPPLY_SPRINT.md is the D-064 supply sprint kit the founder copies
@@ -98,5 +99,27 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toContain("go to the poster alone for 24 hours");
     expect(text).not.toContain("first for 48 hours");
     expect(text).not.toContain("alone for 48 hours");
+  });
+
+  // SUPPLY-kit-money-card-truth (D-3600000, D-219 (3), D-079, D-1259, D-150000): every kit money place
+  // states the verified-card condition production requires, tied to the shared money copy.
+  it("states the verified-card condition on the free allowance in every kit money place", () => {
+    const text = kit();
+    expect(FREE_ALLOWANCE_LINE).toContain("with a verified card");
+    expect(text).toContain(FREE_ALLOWANCE_LINE);
+    expect(text).toContain(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
+    expect(text).toContain("Three referrals a month at any level with a verified card are free");
+    expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
+    expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
+    expect(text).not.toContain("Three referrals a month at any level are free");
+  });
+
+  // COMPANY-presence-label-consistent (D-10000000, D-818, D-439): the kit quotes the company page's own presence
+  // line ("Verified referrers have joined") and keeps "Referrers here" only for search and job rows beside a company.
+  it("quotes the company page presence line as Verified referrers have joined", () => {
+    const text = kit();
+    expect(text).toContain("A company page says \"Verified referrers have joined\"");
+    expect(text).not.toContain("A company page says \"Referrers here\"");
+    expect(text).toContain("Search and job rows beside a company say \"Referrers here\"");
   });
 });

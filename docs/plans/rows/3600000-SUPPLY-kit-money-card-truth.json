@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "supply-kit-money-card-truth",
   "branch": "agent/queue/supply-kit-money-card-truth",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3600000",
   "dependsOn": [],
   "epic": "ROADMAP",

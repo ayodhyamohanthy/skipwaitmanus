@@ -72,6 +72,8 @@ import { parseReferrerSearchQuery } from "./referrerSearchRoutes";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
 import { isValidSlackIncomingWebhookUrl } from "./referrerSlackDelivery";
+import { REFER_HANDOFF_ENABLED, referHandoffErrorCopy, type ReferHandoffRequest, type ReferHandoffResult } from "../shared/referHandoff";
+import { ReferHandoffError } from "./referHandoffRoutes";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { InsiderPrepNoteError, type InsiderPrepNoteStore } from "./insiderPrepNote";
 import { insiderPrepNoteReadSchema, insiderPrepNoteRequestSchema, insiderPrepNoteSendSchema } from "../shared/insiderPrepNote";
@@ -283,11 +285,15 @@ import {
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
+  agentReferrerSaveRequestSchema,
+  agentReferrerSaveResultSchema,
   agentReferrerAvailabilityRequestSchema,
   agentReferrerAvailabilityResponseSchema,
   agentRequestDetailResponseSchema,
   agentReferrerPreviewResponseSchema,
   agentReferrerClaimResponseSchema,
+  agentReferrerHandoffBodySchema,
+  agentReferrerHandoffResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
@@ -1610,6 +1616,13 @@ export type SeekerAgentRouteDeps = {
     load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
   };
   /**
+   * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner's own save or unsave on a
+   * pending referral request through the same `saveCompanyReferralRequest` store the person's
+   * POST /api/company-referrals/:requestId/save route calls, always on the grant owner's own id;
+   * answers the store's own `{ requestId, saved }` shape. Optional so an older caller answers 503.
+   */
+  saveReferralRequest?: (userId: number, requestId: number, saved: boolean) => Promise<{ requestId: number; saved: boolean }>;
+  /**
    * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
    * capacity through the same verified-work-email check, `openCompanyReferralAvailability` store,
    * slot-opened alert recipients and alert sender the person's POST
@@ -1658,6 +1671,19 @@ export type SeekerAgentRouteDeps = {
     access: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired: boolean } | undefined>;
     isBlocked: (userId: number, requestId: number) => Promise<boolean>;
     claim: (userId: number, requestId: number) => Promise<{ requestId: number; claimed: true; replayed: boolean; revision: number; jobSeekerId?: number; companyDomain: string }>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-handoff (D-3100000): the grant owner's own hand-off of a
+   * claimed pending referral request to a verified colleague at the same company through the
+   * same `ReferHandoffStore.handoff` transaction and `REFER_HANDOFF_ENABLED` gate the person's
+   * POST /api/referrer/handoff route calls, the same verified-work-email check the sibling
+   * agent routes use, always on the grant owner's own user id. `access` answers null when the
+   * person has no verified work email; `handoff` answers the store's strict result. Optional
+   * so an older caller answers 503 typed and never calls the store.
+   */
+  referrerHandoff?: {
+    access: (userId: number) => Promise<unknown>;
+    handoff: (userId: number, input: ReferHandoffRequest) => Promise<ReferHandoffResult>;
   };
   /**
    * D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet on one of the grant
@@ -2360,6 +2386,71 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (status === null) return unavailable();
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(status).json({ error: message, currentState });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-handoff (D-443 (2), D-3100000): the grant owner's own hand-off of a claimed pending request ----
+  // The same `ReferHandoffStore.handoff` transaction, `REFER_HANDOFF_ENABLED` gate, error mapping
+  // and strict result schema the person's POST /api/referrer/handoff route uses, always on the
+  // grant owner's own id. The `send` scope and a verified work email are required; the audit event
+  // records the outcome only — never the colleague email, note text, request id, company domain,
+  // seeker id or status. An identical repeat replays 200 with `replayed: true` through the store's
+  // own operation key and writes no second notice.
+  const referrerHandoffLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerHandoffRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/handoff", referrerHandoffLimit, async (req, res) => {
+    const action = "agent.referrer_handoff";
+    if (!deps.enabled() || !REFER_HANDOFF_ENABLED) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffScope });
+    }
+    const requestId = referrerHandoffRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerHandoffNotAvailable });
+    }
+    const parsed = agentReferrerHandoffBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerHandoffInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ code: "unavailable", error: AGENT_ERROR.referrerHandoffUnavailable });
+    };
+    const referrerHandoff = deps.referrerHandoff;
+    if (!referrerHandoff || typeof referrerHandoff.access !== "function" || typeof referrerHandoff.handoff !== "function") return unavailable();
+    let access: Awaited<ReturnType<NonNullable<SeekerAgentRouteDeps["referrerHandoff"]>["access"]>>;
+    try {
+      access = await referrerHandoff.access(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (!access) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffUnverified });
+    }
+    try {
+      const result = await referrerHandoff.handoff(grant.userId, { requestId, ...parsed.data });
+      const view = agentReferrerHandoffResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(view.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      if (error instanceof ReferHandoffError) {
+        const status = error.code === "not_available" || error.code === "colleague_not_found" ? 404 : 409;
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(status).json({ code: error.code, error: referHandoffErrorCopy(error.code) });
+      }
+      return unavailable();
     }
   });
 
@@ -4123,8 +4214,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // block/company/first-look/rules/sandbox rules the person's GET /api/company-referrals/inbox
   // route uses, always on the grant owner's own id and through the strict allow-list
   // `agentReferrerInboxResponseSchema`. Read-only: any live grant reads; no scope is needed and
-  // there is no write route (claim, review, accept, decline, one-click review, handoff, save and
-  // availability/open stay person-only). The audit event carries only the outcome — never count,
+  // there is no write route on this path (write actions have their own routes beside it). The
+  // audit event carries only the outcome — never count,
   // scope, title, company, seeker identity, status or another account's row.
   const referrerInboxLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referrerInboxScopeSchema = z.enum(["new", "saved", "completed"]);
@@ -4156,6 +4247,75 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-save (D-443 (2), D-5100000): the grant owner's own save or unsave on a pending ask ----
+  // The same `saveCompanyReferralRequest` store, verified-work-email check, company listed-domain
+  // family, D-393 sandbox pair, block, first-look and pending-state rules the person's
+  // POST /api/company-referrals/:requestId/save route uses, always on the grant owner's own id.
+  // Needs the existing `draft` scope (a personal bookmark like saved roles and job alerts). The
+  // answer is the store's own strict `{ requestId, saved }`; the audit event carries only the
+  // outcome and `request <id> saved=<bool>` — never the company domain, seeker, referrer identity,
+  // note or another account's row.
+  const referrerSaveRequestId = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/save", agentActLimit, async (req, res) => {
+    const action = "agent.request_saved";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.referrerSaveScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveScope });
+    }
+    const requestId = referrerSaveRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+    }
+    const parsed = agentReferrerSaveRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} invalid body` });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerSaveInvalid });
+    }
+    const saved = parsed.data.saved;
+    const detail = `request ${requestId} saved=${saved}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
+    };
+    if (!deps.saveReferralRequest || !deps.getBlockedReferralRequestIds) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+    }
+    try {
+      const result = agentReferrerSaveResultSchema.parse(await deps.saveReferralRequest(grant.userId, requestId, saved));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/verify your work email before saving referrals/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerSaveUnverified });
+      }
+      if (/no longer available to save/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.referrerSaveNotAvailable });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerSaveUnavailable });
     }
   });
 
@@ -7510,7 +7670,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // The same `getClaimedCompanyReferralDetail` / `getReferrerPassedRequestState` loaders and
   // `buildClaimedAskDetailView` allow-list the person's GET /api/company-referrals/:requestId route
   // reads, always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and
-  // there is no write or send path (claim, review, accept, decline and handoff stay person-only). The
+  // there is no write or send path on this route (write actions have their own routes beside it). The
   // audit event carries only the outcome — never candidate name, note, contact, attachments, status,
   // company, vouch answer or another account's request.
   const requestDetailLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
@@ -11273,8 +11433,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     noStore(res).json({ events: events.map(eventView) });
   });
 
-  // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings. Off
-  // until release; the lifetime spend counter is read-only here and never reset.
+  // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings.
+  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:124 and
+  // VITE_AGENT_PAYMENT_GRANTS_ENABLED is "true" in deploy-pages.yml:184; the runtime
+  // flag default false (shared/agentPaymentGrants.ts:14) is the rollback; AGENT-PAY-release
+  // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend
+  // counter is read-only here and never reset.
   app.get("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
     if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
     const userId = await seekerGuard(req, res);
