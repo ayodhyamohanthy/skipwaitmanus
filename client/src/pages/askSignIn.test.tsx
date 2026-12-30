@@ -122,6 +122,44 @@ describe("P0 personal-link sign-in round trip", () => {
     expect(body.candidateMessage).toContain("cut drop-off 18%");
   });
 
+  // ASK-signin-label (30 Dec 2026): a deep-linked sheet carries a company and not a job, so the job link
+  // is empty on arrival. The primary reads "Sign in and send", and pressing it has to sign the person in -
+  // it used to validate instead, which is a control promising one thing and doing another.
+  it("signs a signed-out person in from a sheet whose job link is still empty, and posts nothing", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    window.history.replaceState(null, "", "/ask?fast=abc");
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in and send" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask?fast=abc"));
+    expect(posts(fetchMock)).toHaveLength(0);
+  });
+
+  it("keeps the reasons through that sign-in, so the return lands on the same sheet", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    window.history.replaceState(null, "", "/ask?fast=abc");
+    const first = renderPage();
+    fillReasons();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in and send" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalled());
+    expect(JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null")).toMatchObject({
+      note: expect.stringContaining("cut drop-off 18%"),
+    });
+    expect(posts(fetchMock)).toHaveLength(0);
+    first.unmount();
+  });
+
+  it("signed in, the same empty job link is an inline error against the field and still posts nothing", async () => {
+    const fetchMock = stub();
+    window.history.replaceState(null, "", "/ask?fast=abc");
+    renderPage();
+    await screen.findByTestId("goal-verified-mark");
+    fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
+    await waitFor(() => expect(screen.getAllByText(/Add the official job link first/).length).toBeGreaterThan(0));
+    expect(posts(fetchMock)).toHaveLength(0);
+  });
+
   it("drops every unrecognized query key, including an external return target and job", async () => {
     authState.isSignedIn = false;
     stub();
