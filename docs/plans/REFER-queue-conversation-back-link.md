@@ -44,4 +44,4 @@
 
 ## Status
 
-- REFER-queue-conversation-back-link: registered — CEO review (D-11000) — 29 Dec 2026.
+- REFER-queue-conversation-back-link: in progress — DeepSeek V4.1 · 156d — 2026-12-30 — branch agent/queue/refer-queue-conversation-back-link
