@@ -68,4 +68,4 @@
 
 ## Status
 
-- AGENT-ACT-giving-card-request: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `0f933115b874eece860e238d4a8b31a20ced2e32`.
+- AGENT-ACT-giving-card-request: in progress — DeepSeek V4.1 Flash · cd95 — 2026-12-30 — branch agent/queue/agent-act-giving-card-request.
