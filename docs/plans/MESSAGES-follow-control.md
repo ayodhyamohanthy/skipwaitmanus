@@ -46,3 +46,4 @@
 ## Status
 
 - MESSAGES-follow-control: registered — DeepSeek V4.1 Flash 1214 · a28d — 2026-12-28 — branch docs/ceo-review-messages-follow-control-20261228
+- MESSAGES-follow-control: in progress — DeepSeek · d06e — 2026-12-30 — branch agent/queue/messages-follow-control
