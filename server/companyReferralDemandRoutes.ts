@@ -6,9 +6,12 @@
 // request-level fact. Idempotent per person and company: saying it twice answers the same and counts once.
 // Nothing here is public. There is no counter on any seeker-facing page; only an admin can read the ranking.
 import type { Express, Request, Response } from "express";
-import { and, count, desc, eq, max, min, sql } from "drizzle-orm";
-import { operationalActivityLogs } from "../drizzle/schema";
+import { and, count, desc, eq, inArray, isNotNull, max, min, sql } from "drizzle-orm";
+import { canonicalPeople, companies, companyDomains, operationalActivityLogs, profiles, users } from "../drizzle/schema";
+import { isSandboxAccount } from "../shared/sandboxRequests";
 import { getDb } from "./db";
+import { isJoinedReferrer } from "./companyDirectory";
+import { outcomeOperatorDomains } from "./companyOutcomeCounts";
 import {
   ADMIN_COMPANY_REFERRAL_DEMAND_PATH, COMPANY_REFERRAL_DEMAND_PATH,
   adminCompanyReferralDemandResponseSchema, companyReferralDemandInputSchema, companyReferralDemandMessage,
@@ -57,6 +60,71 @@ function displayName(slug: string, given?: string): string {
   return slug.split("-").filter(Boolean).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 }
 
+/** D-36000000: one referrer profile the joined-referrer selection reads; the same fields the directory's candidate loader reads. */
+export type CompanyReferralDemandEmployee = {
+  accountType?: string | null;
+  workEmailDomain?: string | null;
+  workEmailVerifiedAt?: Date | null;
+  workEmailBouncedAt?: Date | string | null;
+  paused?: boolean | null;
+  referralCapacity?: number | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  accountEmail?: string | null;
+};
+
+export type CompanyReferralDemandCompany = { slug: string; domains: readonly string[] };
+
+function normalizedDomain(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+/**
+ * D-36000000: slugs of wished companies that currently have a joined verified referrer, by the directory's
+ * own `isJoinedReferrer` rule — a verified employee on one of the company's exact registered domains
+ * (D-828), reverify-current (D-494), neither the account nor the canonical person suspended; pause and
+ * capacity do not matter (D-360 (5), D-363). Operator and sandbox domains and sandbox accounts never count.
+ * Pure so the rule is pinned without a database.
+ */
+export function joinedDemandCompanySlugs(input: {
+  companies: readonly CompanyReferralDemandCompany[];
+  employees: readonly CompanyReferralDemandEmployee[];
+  nowMs?: number;
+  operatorDomains?: readonly string[];
+}): Set<string> {
+  const nowMs = input.nowMs ?? Date.now();
+  const operator = (input.operatorDomains ?? outcomeOperatorDomains()).map(domain => domain.trim().toLowerCase()).filter(Boolean);
+  const excludedDomain = (domain: string) => operator.some(entry => domain === entry || domain.endsWith(`.${entry}`));
+  const slugsByDomain = new Map<string, Set<string>>();
+  for (const company of input.companies) {
+    const slug = company.slug.trim().toLowerCase();
+    if (!slug) continue;
+    for (const raw of company.domains) {
+      const domain = normalizedDomain(raw);
+      if (!domain || excludedDomain(domain)) continue;
+      const slugs = slugsByDomain.get(domain) ?? new Set<string>();
+      slugs.add(slug);
+      slugsByDomain.set(domain, slugs);
+    }
+  }
+  const joined = new Set<string>();
+  for (const employee of input.employees) {
+    if (isSandboxAccount(employee.accountEmail)) continue;
+    const domain = normalizedDomain(employee.workEmailDomain);
+    if (!domain || excludedDomain(domain)) continue;
+    const slugs = slugsByDomain.get(domain);
+    if (!slugs || !isJoinedReferrer(employee, domain, nowMs)) continue;
+    slugs.forEach(slug => joined.add(slug));
+  }
+  return joined;
+}
+
+/** D-36000000: drops every row whose company has a joined verified referrer, keeping the ranking order. */
+export function excludeJoinedDemandRows<T extends { companySlug: string }>(rows: readonly T[], joinedSlugs: ReadonlySet<string>): T[] {
+  const joined = new Set(Array.from(joinedSlugs, slug => slug.trim().toLowerCase()));
+  return rows.filter(row => !joined.has(row.companySlug.trim().toLowerCase()));
+}
+
 export async function createDrizzleCompanyReferralDemandStore(): Promise<CompanyReferralDemandStore> {
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
@@ -82,7 +150,7 @@ export async function createDrizzleCompanyReferralDemandStore(): Promise<Company
     },
     async ranked(limit) {
       const seekers = count(sql`distinct ${operationalActivityLogs.actorUserId}`);
-      const rows = await db.select({
+      const grouped = await db.select({
         companySlug: operationalActivityLogs.resourceId,
         seekers,
         firstAskedAt: min(operationalActivityLogs.createdAt),
@@ -91,14 +159,50 @@ export async function createDrizzleCompanyReferralDemandStore(): Promise<Company
         .from(operationalActivityLogs)
         .where(eq(operationalActivityLogs.action, COMPANY_REFERRAL_DEMAND_ACTION))
         .groupBy(operationalActivityLogs.resourceId)
-        .orderBy(desc(seekers))
-        .limit(limit);
-      return rows.flatMap(row => (row.companySlug ? [{
+        .orderBy(desc(seekers));
+      const rows = grouped.flatMap(row => (row.companySlug ? [{
         companySlug: row.companySlug,
         seekers: Number(row.seekers ?? 0),
         firstAskedAt: iso(row.firstAskedAt),
         lastAskedAt: iso(row.lastAskedAt),
       }] : []));
+      if (rows.length === 0) return [];
+      // D-36000000: the ranking is "no verified employee yet", so a wished company whose verified employee
+      // has joined leaves the list (the same rule the directory's referrerPresence uses).
+      const slugs = Array.from(new Set(rows.map(row => row.companySlug.trim().toLowerCase()).filter(Boolean)));
+      const companyRows = slugs.length === 0 ? [] : await db.select({ id: companies.id, slug: companies.slug })
+        .from(companies)
+        .where(and(inArray(companies.slug, slugs), eq(companies.status, "listed")));
+      const companyIds = companyRows.map(row => row.id);
+      const domainRows = companyIds.length === 0 ? [] : await db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain })
+        .from(companyDomains)
+        .where(inArray(companyDomains.companyId, companyIds));
+      const companyFacts: CompanyReferralDemandCompany[] = companyRows.map(row => ({
+        slug: row.slug,
+        domains: domainRows.filter(domain => domain.companyId === row.id).map(domain => domain.domain),
+      }));
+      const allDomains = Array.from(new Set(companyFacts.flatMap(company => company.domains.map(normalizedDomain)).filter(Boolean)));
+      const employees = allDomains.length === 0 ? [] : await db.select({
+        accountType: profiles.accountType,
+        workEmailDomain: profiles.workEmailDomain,
+        workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+        workEmailBouncedAt: profiles.workEmailBouncedAt,
+        paused: profiles.paused,
+        referralCapacity: profiles.referralCapacity,
+        userSuspended: users.suspended,
+        personSuspended: canonicalPeople.suspended,
+        accountEmail: users.email,
+      })
+        .from(profiles)
+        .innerJoin(users, eq(users.id, profiles.userId))
+        .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+        .where(and(
+          eq(profiles.accountType, "referrer"),
+          isNotNull(profiles.workEmailVerifiedAt),
+          inArray(profiles.workEmailDomain, allDomains),
+        ));
+      const joinedSlugs = companyFacts.length === 0 ? new Set<string>() : joinedDemandCompanySlugs({ companies: companyFacts, employees });
+      return excludeJoinedDemandRows(rows, joinedSlugs).slice(0, limit);
     },
   };
 }
