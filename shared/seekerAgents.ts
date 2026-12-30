@@ -1662,6 +1662,10 @@ export const AGENT_ERROR = {
   referrerRecordUnverified: "Verify your work email to see your referral record",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
   referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the person has no verified work email, so there is no thank-you wall to read. */
+  referrerThankYousUnverified: "Verify your work email to see your thank-yous",
+  /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
+  referrerThankYousUnavailable: "Your thank-you notes are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): the person has no verified work email, so there are no Slack review alerts to manage. */
   referrerSlackWebhookUnverified: "Verify your work email to manage your Slack review alerts",
   /** D-443 (2), AGENT-ACT-referrer-slack-webhook (D-430000): connecting or disconnecting the person's Slack review alerts needs the `send` scope. */

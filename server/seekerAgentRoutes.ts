@@ -309,8 +309,10 @@ import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS
 import {
   landedJourneyRequestSchema,
   landedJourneyStateSchema,
+  referrerThankYouWallSchema,
   type LandedJourneyRequest,
   type LandedJourneyState,
+  type ReferrerThankYouWall,
 } from "../shared/landedJourney";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from "./atsEmployerSubmit";
@@ -978,6 +980,16 @@ export type SeekerAgentRouteDeps = {
     status: (userId: number) => Promise<{ connected: boolean; active: boolean; updatedAt?: Date }>;
     connect: (userId: number, webhookUrl: string) => Promise<{ connected: true }>;
     disconnect: (userId: number) => Promise<{ deactivated: boolean }>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the grant owner's own private thank-you
+   * wall, through the same verified-work-email check, `listReferrerThankYous` store and
+   * `referrerThankYouWallSchema` the person's GET /api/referrer/thank-yous route and
+   * `/referrer-home` "Thank-you notes" card use, always on the grant owner's own user id; null
+   * when the person has no verified work email. Optional so an older caller answers 503.
+   */
+  referrerThankYous?: {
+    load: (userId: number) => Promise<ReferrerThankYouWall | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-referrer-bonus-tracker (D-310000): the grant owner's own private referral
@@ -6396,6 +6408,38 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-thank-yous (D-443 (2), D-410000): the grant owner's own private thank-you wall ----
+  // The same verified-work-email check, `listReferrerThankYous` store and `referrerThankYouWallSchema`
+  // the person's GET /api/referrer/thank-yous route and `/referrer-home` "Thank-you notes" card use,
+  // always on the grant owner's own id. Read-only: any live grant reads; no scope is needed and there
+  // is no write or share action. The audit event carries only the outcome — never the note text,
+  // seeker name, role title, note id, count or total.
+  const referrerThankYousLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer/thank-yous", referrerThankYousLimit, async (req, res) => {
+    const action = "agent.referrer_thank_yous_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerThankYous) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerThankYousUnavailable });
+    }
+    try {
+      const wall = await deps.referrerThankYous.load(grant.userId);
+      if (wall === null) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerThankYousUnverified });
+      }
+      const parsed = referrerThankYouWallSchema.parse(wall);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(parsed);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerThankYousUnavailable });
     }
   });
 
