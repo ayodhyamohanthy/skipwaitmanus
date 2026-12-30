@@ -63,4 +63,5 @@
 
 ## Status
 
+- AGENT-MCP-read-tools: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-30 — branch agent/queue/agent-mcp-read-tools
 - Registered by CEO review (D-800000), 30 Dec 2026, origin/main `393cdc564`; build pending.
