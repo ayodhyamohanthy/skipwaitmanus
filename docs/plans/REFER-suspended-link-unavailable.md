@@ -1,6 +1,6 @@
 # REFER-suspended-link-unavailable: a suspended verified referrer's personal referral link stays live and takes a seeker's charged request
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-31000000.md) · `agent/queue/refer-suspended-link-unavailable` · no dependencies.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-32000000.md) · `agent/queue/refer-suspended-link-unavailable` · no dependencies.
 
 **Human:** a seeker opens a referral link an employee shared (`/refer/<company>/<screen-name>` or `/fast/<code>`). The employee's account has since been suspended (for example under D-043 section 6's stop rule for a referrer caught selling referrals). The link still resolves, still says a verified employee at the company shared it, and takes the seeker's request: one referral credit is spent, the ask is pinned to the suspended account so no colleague at the company ever sees it, nobody can act on it, and the seeker's credit and open-ask slot sit tied up until the 7-day unclaimed-assignment expiry returns the credit. Every other availability rule already treats a suspended referrer as unavailable.
 
@@ -41,7 +41,7 @@
 ## Sources
 
 - Code on origin/main `3c9f932c00`: `server/db.ts:1594-1615,2146-2187,2224-2228,3257,3397-3398,3436,3444,3449,3452,3508,3530-3547,3578-3583,3960`; `server/referrerAvailability.ts:80-86`; `server/companyDirectory.ts:37-43`; `server/askInvites.ts:351-354`; `server/privateReferralRoutes.ts:1653-1671,1383`; `server/heldAsk.ts:1-20`; `server/privacyErasureSteps.ts:362`; `client/src/pages/goal/links/GoalPrivateLinkLanding.tsx:85-104,110,120`; `server/referrerFastTrackLinks.test.ts`; `server/privateReferralRoutes.requestInboxLink.test.ts`; `server/db.blockDelivery.test.ts`.
-- Docs: `docs/decisions/D-31000000.md`; `D-062`, `D-017`, `D-128`, `D-034`, `D-050`, `D-057`, `D-840`, `D-043`, `D-153`, `D-437`, `D-434`, `D-200`, `D-085`, `D-515` lines in `docs/DECISIONS.md`; `docs/SUPPLY_SPRINT.md` section 6.
+- Docs: `docs/decisions/D-32000000.md`; `D-062`, `D-017`, `D-128`, `D-034`, `D-050`, `D-057`, `D-840`, `D-043`, `D-153`, `D-437`, `D-434`, `D-200`, `D-085`, `D-515` lines in `docs/DECISIONS.md`; `docs/SUPPLY_SPRINT.md` section 6.
 - Live readback, 31 Dec 2026: `/api/health/ready` commitSha `f4a874f03c084bcb41870a9633ad003238723d45`; `/` `meta[name=git-commit]` `eda94951fa8b11dde9d1d72426732c5a40d66cf4`; `GET /api/referrer-fast-track/vanity/acme/ref-example` and `GET /api/referrer-fast-track/personal-link-code-0001` 404 `{"error":"This private referral link is no longer active"}`.
 
 ## Status
