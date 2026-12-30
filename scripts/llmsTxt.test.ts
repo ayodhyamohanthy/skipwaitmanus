@@ -996,6 +996,22 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own referral settings through the grant surface (any live grant reads them; the `send` scope changes them; the same rules as the person: capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications, paused)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-preferences"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-preferences`");
+      expect(line).toContain("The referrer preferences routes cover the person's own referral settings");
+      expect(line).toContain("`GET /api/agent/v1/referrer-preferences` returns the grant owner's own settings (any live grant; the same `{ preferences }` shape the person's `/api/referrer-preferences` returns, with the person's own defaults, capacity 1 to 15, job areas and levels, visibility, new-request and digest notifications and paused)");
+      expect(line).toContain("`PUT /api/agent/v1/referrer-preferences` needs the `send` scope");
+      expect(line).toContain("takes a strict partial patch of those seven settings and uses the same store, defaults and validation as the person's route");
+      expect(line).toContain("the audit log records only the outcome and the changed setting keys, never a value");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1590,6 +1606,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The connected-assistants routes cover",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
+      "The referrer preferences routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
