@@ -60,4 +60,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-preferences: todo — registered by the CEO review D-200000; no implementation yet.
+- AGENT-ACT-referrer-preferences: in progress — DeepSeek V4.1 Flash · e71f — 2026-12-30 — branch agent/queue/agent-act-referrer-preferences.
