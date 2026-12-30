@@ -6,7 +6,7 @@ import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
-import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
+import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionFieldSchema, jobFunctionSchema, jobLevelSchema, referrerAreaSchema, referrerAreasInputSchema, referrerLevelsInputSchema } from "./jobFunctions";
@@ -870,6 +870,38 @@ export const agentAtsConsentViewSchema = z.strictObject({
 export type AgentAtsConsentView = z.infer<typeof agentAtsConsentViewSchema>;
 
 /**
+ * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS referral submit status
+ * on an accepted referral, the same shape the person's GET /api/company-referrals/:requestId/ats-submit
+ * route returns (`AtsReferrerSubmitView`). The preview is present only when the truthful label is
+ * `ready_to_send` — the exact fields the seeker approved for that employer's ATS; every other state
+ * carries null, and the strict schema rejects a preview beside any other label. Read-only: the send
+ * stays person-only.
+ */
+export const agentReferrerAtsSubmitViewSchema = z.strictObject({
+  label: atsEmployerTruthLabelSchema,
+  copy: z.strictObject({ referrer: z.string().nullable(), seeker: z.string().nullable() }),
+  provider: atsEmployerProviderSchema.nullable(),
+  preview: z.strictObject({
+    fullName: z.string().min(1),
+    email: z.string().min(1),
+    phone: z.string().nullable(),
+    resumeFileName: z.string().nullable(),
+    note: z.string().nullable(),
+  }).nullable(),
+  receipt: z.strictObject({
+    state: z.string(),
+    sentAt: z.string().nullable(),
+    providerReference: z.string().nullable(),
+  }).nullable(),
+}).superRefine((view, ctx) => {
+  if (view.preview !== null && view.label.state !== "ready_to_send") {
+    ctx.addIssue({ code: "custom", message: "preview is only present when ready_to_send", path: ["preview"] });
+  }
+});
+export const agentReferrerAtsSubmitResponseSchema = z.strictObject({ submit: agentReferrerAtsSubmitViewSchema });
+export type AgentReferrerAtsSubmitResponse = z.infer<typeof agentReferrerAtsSubmitResponseSchema>;
+
+/**
  * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
  * the same fields the person's own Settings -> Verified employers list returns (id, company name,
  * work-email domain and verification date), never the raw work email or another account's rows.
@@ -1600,6 +1632,12 @@ export const AGENT_ERROR = {
   atsConsentScope: "This agent cannot change ATS sharing",
   /** D-443 (2), AGENT-ACT-ats-proof: uploading the ATS email receipt needs the `send` scope. */
   atsProofScope: "This agent cannot upload ATS receipts",
+  /** D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner has no verified work email for the ATS referral status read. */
+  referrerAtsSubmitUnverified: "Verify your work email to see this ATS referral.",
+  /** D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): a malformed, foreign or blocked referral request. */
+  referrerAtsSubmitNotAvailable: "This referral request is not available.",
+  /** D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the ATS referral status is unavailable right now. */
+  referrerAtsSubmitUnavailable: "This is unavailable right now. Try again shortly.",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
   /** D-443 (2), D-867 (AGENT-ACT-dms): sending a direct message needs the `send` scope. */
