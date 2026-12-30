@@ -27,6 +27,10 @@ vi.mock("@/_core/auth", () => ({
   // wrapped in SignInButton's own <button>, so a GoalButton child nests.
   SignInButton: ({ children }: { children?: React.ReactNode }) => <button type="button" data-testid="sign-in-button" onClick={() => authState.openSignIn()}>{children}</button>,
 }));
+vi.mock("@/pages/goal/sign-in/referrerPasskeyAvailability", () => ({
+  useReferrerPasskeyAvailability: () => ({ enabled: false, pending: false }),
+  useReferrerPasskeyLead: () => false,
+}));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & Record<string, unknown>) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/report", go],
