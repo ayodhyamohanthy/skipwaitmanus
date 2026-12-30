@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();

@@ -2,8 +2,8 @@
 // D-094 item 2 (D-264 (2), packet §4 and §7): behind JOB_LINK_PREFILL_ENABLED
 // the ask drawer shows the company and role a pasted job link is for, stays
 // silent for a link that was never fetched, and refuses another company's
-// posting on a company door before Send. The switch ships false, so nothing
-// here runs in production until the release row flips it.
+// posting on a company door before Send. The switch is on (JOB_LINK_PREFILL_ENABLED = true,
+// client/src/pages/explore/jobLinkPrefill.ts:14), so this file pins the production path.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

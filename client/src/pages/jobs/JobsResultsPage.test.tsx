@@ -12,7 +12,7 @@ import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.
 import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
-// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+// ALERTS-ui: the digest switch is read live so one file covers off and on; the shipped value is on (ALERTS_DIGEST_ENABLED = true, shared/seekerJobAlerts.ts:7).
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },

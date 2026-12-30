@@ -65,4 +65,5 @@
 
 ## Status
 
+- AGENT-ACT-request-readiness-tag: in progress — DeepSeek · 978d — 2026-12-30 — branch agent/queue/agent-act-request-readiness-tag. Read the packet and D-760000; starting red-first tests for GET /api/agent/v1/requests/:requestId/readiness-tag.
 - AGENT-ACT-request-readiness-tag: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `0b284f405c354494e710ed1bf70e64fb2b413688`.
