@@ -1560,7 +1560,7 @@ Recounted on main `c265b6f5d165`, after §5.34's `9a00eaf88a` and after `FLAGS-s
   `FLAGS-stale-comments-4` (D-350000, merged `f562ecd48`); the 10 new sites are covered by `FLAGS-stale-comments-5`
   (D-730000); no other finishing row, decision or status line was found stale on `c265b6f5d165`.
 
-### 5.36 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 614 commits after §5.34 / 99 after §5.35; 50 stale switch-state comment sites the five earlier sweeps missed (D-481, D-940000)
+### 5.36 December 30 recount (CEO review stand-in, D-481 focus): no dark switch, 614 commits after §5.34 / 99 after §5.35; 50 stale switch-state comment sites the five earlier sweeps missed (D-481, D-950000)
 
 Recounted on main `989b2bfaa5`, 614 commits after §5.34's `9a00eaf88a` and 99 after §5.35's `c265b6f5d165`, over
 the same switch set as §5.11–§5.35 — the `= false` constants in `shared/`, `server/` and `client/src/`, the
@@ -1569,7 +1569,7 @@ the same switch set as §5.11–§5.35 — the `= false` constants in `shared/`,
 client `VITE_*` flag read and the `%VITE_*%` placeholders in `client/index.html`. There is still **no switched-off
 feature without a finishing row or a recorded deliberate-off decision**. No new switch was added and no new row was
 needed for a switch; the defect found is 50 more stale switch-state comment sites across 19 files, registered as
-`FLAGS-stale-comments-6` (D-940000).
+`FLAGS-stale-comments-6` (D-950000).
 
 - **No switch value changed in the range.** A diff of `wrangler.jsonc`, `.env.example`,
   `.github/workflows/deploy-pages.yml`, `server/billingSettings.ts`, `shared/clientRouteFlags.ts`,
@@ -1627,7 +1627,7 @@ needed for a switch; the defect found is 50 more stale switch-state comment site
   65-66, 124-127, 152-153, 333-335, 341-344, 351, 415, 419, 422, 426, 429, 432, 439-440, 453-454, 457-458, 469-470,
   473-474, 481-482, 484-485, 487-488, 490-491, 505-507 and 527-529 — each states a released switch is off/dark or
   "until <release>" while `wrangler.jsonc`, `deploy-pages.yml`, `shared/` or `client/` resolves it on (full quotes and
-  the config line for each are in D-940000 and the packet `docs/plans/FLAGS-stale-comments-6.md`).
+  the config line for each are in D-950000 and the packet `docs/plans/FLAGS-stale-comments-6.md`).
 - **Excluded because open pull requests touch the same file (30 Dec 2026):** `client/src/planFamilyFlagsOff.test.ts:5-8`
   ("the server-side gate stays env-driven OFF until billing is enabled" vs `shared/planFamily.ts:115` `BANDED_SALES_ON = true`
   and `wrangler.jsonc:115`; open PR #625 adds that path), `client/src/components/home/BestBets.tsx:89-90` (already corrected
@@ -1638,5 +1638,5 @@ needed for a switch; the defect found is 50 more stale switch-state comment site
   (`.env.example`, hunk 226-232) touch other lines of files in the new row's `owns`; `SEARCH-universal` (owns
   `client/src/pages/explore.test.tsx`) and the rows listing `.env.example` share those files on other lines; the
   shared-file overlap is declared (D-314).
-- **No row note needed correction this pass.** §5.35's note stands; `FLAGS-stale-comments-5` (D-730000, row 730000 `done`, merged `65de5e646e`) corrected 9 of its 10 listed sites; the 50 new sites are covered by `FLAGS-stale-comments-6` (D-940000); no other finishing row, decision or status line was found stale on `989b2bfaa5`.
+- **No row note needed correction this pass.** §5.35's note stands; `FLAGS-stale-comments-5` (D-730000, row 730000 `done`, merged `65de5e646e`) corrected 9 of its 10 listed sites; the 50 new sites are covered by `FLAGS-stale-comments-6` (D-950000); no other finishing row, decision or status line was found stale on `989b2bfaa5`.
 
