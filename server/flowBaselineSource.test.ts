@@ -69,6 +69,11 @@ describe("flow baseline subscriber wallets exclude the fixed sandbox accounts (D
 });
 
 describe("flow baseline prior decisions (D-50000001)", () => {
+  const fixtureSource = async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Missing baseline fixture database");
+    return drizzleFlowBaselineSource(db);
+  };
   const cutoff = Date.UTC(2026, 11, 3);
   const event = (referralRequestId: number, action: string, offsetSeconds = -1): Row => ({
     referralRequestId, action, createdAt: new Date(cutoff + offsetSeconds * 1000),
@@ -81,12 +86,12 @@ describe("flow baseline prior decisions (D-50000001)", () => {
       event(1, "pass", -2), event(1, "pass"), event(2, "review"), event(3, "decline"), event(4, "approve"),
       event(5, "claim"), event(6, "expire"), event(7, "pass", 0), event(8, "pass", 1), event(99, "pass"),
     ]]]);
-    const source = drizzleFlowBaselineSource((await getDb())!);
+    const source = await fixtureSource();
     expect(await source.loadPriorDecisionRequestIds([1, 2, 3, 4, 5, 6, 7, 8], cutoff)).toEqual(new Set([1, 2, 3, 4]));
   });
 
   it("skips the history read for an empty candidate list", async () => {
-    const source = drizzleFlowBaselineSource((await getDb())!);
+    const source = await fixtureSource();
     const reads = vi.spyOn(store.db, "select");
     expect(await source.loadPriorDecisionRequestIds([], cutoff)).toEqual(new Set());
     expect(reads).not.toHaveBeenCalled();
@@ -94,7 +99,7 @@ describe("flow baseline prior decisions (D-50000001)", () => {
 
   it("reads 500 distinct candidates per batch and combines matches across the boundary", async () => {
     store.reset([[referralTransitionEvents, [event(1, "pass"), event(500, "review"), event(501, "decline")]]]);
-    const source = drizzleFlowBaselineSource((await getDb())!);
+    const source = await fixtureSource();
     const reads = vi.spyOn(store.db, "select");
     expect(await source.loadPriorDecisionRequestIds([...ids.slice(0, 500), 1], cutoff)).toEqual(new Set([1, 500]));
     expect(reads).toHaveBeenCalledTimes(1);
@@ -105,7 +110,7 @@ describe("flow baseline prior decisions (D-50000001)", () => {
 
   it("propagates a failed second read instead of returning partial history", async () => {
     store.reset([[referralTransitionEvents, [event(1, "pass"), event(501, "approve")]]]);
-    const source = drizzleFlowBaselineSource((await getDb())!);
+    const source = await fixtureSource();
     const failure = new Error("Second history read failed");
     const select = store.db.select;
     vi.spyOn(store.db, "select").mockImplementationOnce(select).mockImplementationOnce(() => { throw failure; });

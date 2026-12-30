@@ -197,10 +197,15 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     };
     stub({ health: reply({ health: HEALTH, baseline: repeatOnly }) });
     renderPage(<GoalAdminFlowHealth />);
-    const median = within((await screen.findByText("Median time to first decision")).parentElement!);
+    const metric = async (label: string) => {
+      const card = (await screen.findByText(label)).parentElement;
+      if (!card) throw new Error("Missing metric card: " + label);
+      return within(card);
+    };
+    const median = await metric("Median time to first decision");
     expect(median.getByText("—")).toBeTruthy();
     expect(median.getByText("No first decisions in the window yet.")).toBeTruthy();
-    const activity = within(screen.getByText("External referrers active, 7 days").parentElement!);
+    const activity = await metric("External referrers active, 7 days");
     expect(activity.getByText("1")).toBeTruthy();
     expect(activity.getByText("1 in the whole window. Operator domains excluded.")).toBeTruthy();
   });

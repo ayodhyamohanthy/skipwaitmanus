@@ -163,7 +163,10 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   }
   // D-50000001: an older ask may already have had a pass before this window.
   // A colleague's later decision is still activity, but cannot restart the response clock.
-  const olderIds = Array.from(firstInWindow.keys()).filter(id => createdById.get(id)! < windowStartMs);
+  const olderIds = Array.from(firstInWindow.keys()).filter(id => {
+    const createdAt = createdById.get(id);
+    return createdAt !== undefined && createdAt < windowStartMs;
+  });
   const prior = await source.loadPriorDecisionRequestIds(olderIds, windowStartMs);
   const latencySamples: number[] = [];
   for (const [requestId, decidedAt] of Array.from(firstInWindow.entries())) {
