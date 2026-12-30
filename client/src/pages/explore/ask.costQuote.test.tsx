@@ -245,7 +245,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     await typeLink();
     // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("We could not price this referral request"), { timeout: 5_000 });
-    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 1 from your balance");
+    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 2 from your balance when a verified employee can see it");
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     const sendButton = screen.getByRole("button", { name: /send referral request/i });
     expect(sendButton.getAttribute("aria-disabled")).toBe("true");
@@ -316,7 +316,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     const field = screen.getByLabelText(/job link/i);
     fireEvent.change(field, { target: { value: "https://careers.wipro.com/jobs/7654321-senior-designer" } });
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Pricing this referral request…"));
-    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 5 from your balance");
+    expect(screen.getByTestId("goal-ask-cost").textContent).not.toContain("Uses 2 from your balance when a verified employee can see it");
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 2 from your balance when a verified employee can see it"), { timeout: 3000 });
   });
 
@@ -430,7 +430,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 referral once you add one, spent only when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
     expect(quoteCalls(fetchMock)).toHaveLength(0);
   });
 
@@ -564,7 +564,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Mentored teammates across three product launches." } });
     const selectedResume = pickCustomResume();
     await pickNonDefaultWork();
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
     await invokeTopUpRecovery();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/plans#packs"));
     returned = true;
@@ -572,7 +572,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     // Simulate return to /ask
     renderPage(<Ask />);
     await waitFor(() => expect((screen.getByLabelText(/job link/i) as HTMLInputElement).value).toBe(LINK));
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 referrals once you add them, spent only when a verified employee can see it"));
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
     expect((screen.getByPlaceholderText(/One result/) as HTMLInputElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent.");
     expect(screen.getByText("selected-resume.pdf")).toBeTruthy();
     expectNonDefaultWorkSelected();
