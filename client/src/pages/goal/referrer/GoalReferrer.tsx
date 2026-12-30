@@ -35,6 +35,7 @@ import type { VouchBasis } from "@shared/referralVouch";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { isPostApprovalReferralStatus } from "@shared/referral";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 
 type CompanyResponse = { error?: string; reward?: { rewarded?: boolean; reason?: string }; request?: ClaimedCompanyRequest; passedByYou?: boolean; stillOpen?: boolean };
 type View = "overview" | "setup";
@@ -156,6 +157,9 @@ function trapTab(event: KeyboardEvent, container: HTMLElement | null) {
 
 const SETUP_LAST_STEP = 2;
 function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: number; access: ReferrerAccessState; onClose: () => void }) {
+  // MOBILE-custom-dialog-back (D-217530): the setup dialog owns one marked history entry, so the phone's
+  // back gesture closes it in place and keeps /referrer.
+  useSheetBackClose(true, onClose);
   const { getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
