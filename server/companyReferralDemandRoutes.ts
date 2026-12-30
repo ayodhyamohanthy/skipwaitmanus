@@ -168,11 +168,13 @@ export async function createDrizzleCompanyReferralDemandStore(): Promise<Company
       }] : []));
       if (rows.length === 0) return [];
       // D-36000000: the ranking is "no verified employee yet", so a wished company whose verified employee
-      // has joined leaves the list (the same rule the directory's referrerPresence uses).
-      const slugs = Array.from(new Set(rows.map(row => row.companySlug.trim().toLowerCase()).filter(Boolean)));
-      const companyRows = slugs.length === 0 ? [] : await db.select({ id: companies.id, slug: companies.slug })
+      // has joined leaves the list (the same rule the directory's referrerPresence uses). The listed
+      // directory are small bounded reads, so the selection never puts every wished slug in one IN list.
+      const slugs = new Set(rows.map(row => row.companySlug.trim().toLowerCase()).filter(Boolean));
+      const companyRows = slugs.size === 0 ? [] : (await db.select({ id: companies.id, slug: companies.slug })
         .from(companies)
-        .where(and(inArray(companies.slug, slugs), eq(companies.status, "listed")));
+        .where(eq(companies.status, "listed")))
+        .filter(row => slugs.has(row.slug.trim().toLowerCase()));
       const companyIds = companyRows.map(row => row.id);
       const domainRows = companyIds.length === 0 ? [] : await db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain })
         .from(companyDomains)
