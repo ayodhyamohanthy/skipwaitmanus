@@ -5,7 +5,7 @@ import {
 } from "./companySeo";
 import { demandHelpLine } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer } from "./referrerPresenceCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 
 export interface CompanySeoHtml {
@@ -50,7 +50,7 @@ function employeeInvitation(name?: string): string {
 
 function presenceMarkup(document: IdentifiedDocument): string {
   if (document.presence === "unknown") return "";
-  return `<div data-company-seo-presence class="mt-3 text-g-meta"><p>${html(referrerPresenceLabel(document.presence, document.name))}</p>`
+  return `<div data-company-seo-presence class="mt-3 text-g-meta"><p>${html(companyPresenceLabel(document.presence, document.name))}</p>`
     + (document.presence === "none" ? `<p class="mt-1">${html(noReferrerYetExplainer(document.name))}</p>` : "") + `</div>`;
 }
 
