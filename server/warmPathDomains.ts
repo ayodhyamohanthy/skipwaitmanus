@@ -21,6 +21,14 @@ export function ownEmployerDomainsOf(workEmails: readonly PersonWorkEmail[]): st
   return Array.from(domains).sort();
 }
 
+/** The verified employer domains of a user's whole canonical person, from the store's own
+ * person and work-email reads. Shared by the person's `/api/account/own-employer-domains`
+ * route and the agent dep so verification, normalization, dedupe and ordering stay one path
+ * (D-475, D-121000). */
+export async function loadOwnEmployerDomains(userId: number, store: WarmOwnDomainsStore): Promise<string[]> {
+  return ownEmployerDomainsOf(await store.verifiedWorkEmails(await store.personUserIds(userId)));
+}
+
 export type WarmPathDomainsRouteDeps = {
   resolveIdentity(req: Request): Promise<{ account: { id: number } } | undefined>;
   enabled?: () => boolean;
@@ -44,7 +52,7 @@ export function registerWarmPathDomainsRoute(app: Express, deps: WarmPathDomains
       if (!identity) return res.status(401).json({ error: "Sign in to continue" });
       const store = await loadStore();
       if (!store) return res.status(503).json({ error: "We could not check your employer right now. Try again." });
-      const body: WarmOwnDomainsResponse = { domains: ownEmployerDomainsOf(await store.verifiedWorkEmails(await store.personUserIds(identity.account.id))) };
+      const body: WarmOwnDomainsResponse = { domains: await loadOwnEmployerDomains(identity.account.id, store) };
       return res.json(body);
     } catch (error) {
       captureServerError(error, { area: "warm_path_domains" });
