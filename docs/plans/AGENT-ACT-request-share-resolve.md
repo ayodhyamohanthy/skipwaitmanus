@@ -77,4 +77,4 @@
 
 ## Status
 
-- AGENT-ACT-request-share-resolve: todo — registered by the D-17000000 CEO review (docs only); no build, and no code written.
+- AGENT-ACT-request-share-resolve: in progress — DeepSeek V4.1 Flash · 17bd — 2026-12-31 — branch agent/queue/agent-act-request-share-resolve
