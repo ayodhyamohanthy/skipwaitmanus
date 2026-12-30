@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-referrer-impact-summary: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `424a62094fd306d9ca7053883e07f0b0549b0a12`.
+- AGENT-ACT-referrer-impact-summary: in progress — DeepSeek · 0152 — 2026-12-30 — branch agent/queue/agent-act-referrer-impact-summary.
