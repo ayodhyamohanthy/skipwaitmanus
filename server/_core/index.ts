@@ -256,6 +256,11 @@ async function startServer() {
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
+  // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
+  // PERF-api-transport (30 Dec 2026): mounted before the route registrations below, not after them. It used to sit
+  // further down, so every route registered earlier - including /api/jobs/:id, the one route in the performance row
+  // with no timing - answered without the header, while the health routes registered after it carried one.
+  app.use("/api", apiTiming);
   registerInviteUnfurlRoutes(app);
   // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
   registerCompanyCoverageRoutes(app);
@@ -330,8 +335,6 @@ async function startServer() {
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
-  // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
-  app.use("/api", apiTiming);
   app.use((req, res, next) => {
     if (req.path === "/api/documents" || req.path === "/api/documents/opaque") return next();
     smallJson(req, res, error => error ? res.status(jsonBodyError(error).status).json(jsonBodyError(error).body) : next());
