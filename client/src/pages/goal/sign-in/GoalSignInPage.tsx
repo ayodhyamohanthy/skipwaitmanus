@@ -13,7 +13,7 @@ import { useAuth } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
-import { safeReturnTo } from "@/lib/referrerSignIn";
+import { referDoorHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY, USE_PASSWORD_SIGN_IN_REASON, USE_WORK_EMAIL_CODE_REASON } from "@shared/passwordAuth";
@@ -123,6 +123,10 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   }, [link.status]);
   const requestedReturnTo = searchParam("returnTo");
   const referrerReturnTo = safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.referrer);
+  // REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): choosing the referrer side on the
+  // shared /sign-in page meets the /refer employer-policy door first, keeping the safe returnTo.
+  // Arriving with ?intent=referrer (the door's own commit destination) keeps the work-email form.
+  const openReferDoor = () => window.location.assign(referDoorHref(referrerReturnTo));
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
   // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
   const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
@@ -176,7 +180,10 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
         {choosing ? (
           <div role="group" aria-label="I am here to" className="mt-6 grid gap-3">
             {SIDES.map(({ id, Icon }) => (
-              <button key={id} type="button" onClick={() => { setIntent(id); setRoleChosen(true); }}
+              <button key={id} type="button" onClick={() => {
+                if (id === "referrer") openReferDoor();
+                else { setIntent(id); setRoleChosen(true); }
+              }}
                 className="flex min-h-20 items-center gap-3 rounded-g-tile border border-g-control-edge p-4 text-left hover:bg-g-surface-hover">
                 <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
                 <span><span className="block text-g-label">{id === "seeker" ? "I want a referral" : "I can refer someone"}</span>
@@ -225,7 +232,10 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
               key={id}
               type="button"
               aria-pressed={selected}
-              onClick={() => setIntent(id)}
+              onClick={() => {
+                if (id !== "referrer") { setIntent(id); return; }
+                if (intent !== "referrer") openReferDoor();
+              }}
               className={cn(
                 "relative min-h-11 rounded-g-tile border p-4 text-left transition-colors duration-(--g-dur-hover) ease-g-out",
                 selected ? "border-g-ink bg-g-surface-selected" : "border-g-control-edge bg-g-surface hover:bg-g-surface-hover",
