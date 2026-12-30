@@ -218,6 +218,27 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledTimes(1);
   });
 
+  // JOBS-tracking-params (30 Dec 2026): a campaign tag is not a misspelled filter. Every one of these rejected the
+  // whole search with "Invalid job search" before the boundary dropped them, so a paid or shared link pointed at the
+  // API broke on its own tag.
+  it.each([
+    "loc=India&offset=0&utm_source=linkedin",
+    "loc=India&offset=0&utm_campaign=x&utm_medium=social",
+    "loc=India&offset=0&fbclid=abc",
+    "loc=India&offset=0&gclid=abc",
+    "loc=India&offset=0&msclkid=abc",
+    "loc=India&offset=0&ref=abc",
+    "loc=India&offset=0&utm_source=a&fbclid=b&ref=c",
+  ])("ignores a campaign tag instead of rejecting the search: %s", async params => {
+    const test = resultsApp();
+    const response = await request(test.app).get(`/api/jobs/results?${params}`);
+    expect(response.status).toBe(200);
+    // The search ran, the place survived, and no tag reached the store: that is the whole property.
+    const parsed = test.results.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(parsed.loc).toBe("India");
+    expect(Object.keys(parsed).filter(key => key.startsWith("utm_") || ["fbclid", "gclid", "msclkid", "ref"].includes(key))).toEqual([]);
+  });
+
   it.each([
     "offset=-1", "offset=1000001", "offset=1.5", "offset=01", "level=0", "level=11", "level=01",
     "posted=year", "workMode=home", "function=not-a-function", "extra=1", "q=a&q=b", "q[x]=a",

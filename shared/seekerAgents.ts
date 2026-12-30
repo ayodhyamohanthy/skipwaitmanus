@@ -1606,6 +1606,10 @@ export const AGENT_ERROR = {
   preferencesScope: "This agent cannot change your settings",
   /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
   openReferralsScope: "This agent cannot change your Open to referrals consent",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): sending one Open to referrals referrer interest needs the `send` scope. */
+  openReferralsReferrerScope: "This agent cannot send Open to referrals interests",
+  /** D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): the referrer open-referrals service is unavailable right now. */
+  openReferralsReferrerUnavailable: "We could not load open referrals. Try again.",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): changing the person's "Let verified employees find me" visibility needs the `send` scope. */
   referrerSearchVisibilityScope: "This agent cannot change who can find you",
   /** D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the same idempotency key was already used for different visibility settings. */

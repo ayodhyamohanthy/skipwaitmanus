@@ -20,16 +20,33 @@ import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/share
 import { referrerRecordResponseSchema, type ReferrerRecordResponse } from "../shared/referrerRecord";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
+  OPEN_REFERRAL_LIMITS,
   OPEN_TO_REFERRALS_ENABLED,
   openReferralConsentInputSchema,
   openReferralDecisionInputSchema,
   openReferralDecisionResultSchema,
+  openReferralInterestInputSchema,
   openReferralSeekerInboxSchema,
   type OpenReferralConsentInput,
   type OpenReferralDecisionInput,
   type OpenReferralDecisionResult,
+  type OpenReferralInterestInput,
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
+import {
+  openReferralCardsQuerySchema,
+  openReferralInterestReceiptSchema,
+  openReferralReferrerCardsSchema,
+  openReferralReferrerRolesSchema,
+  openReferralRolesQuerySchema,
+  type OpenReferralCardsQuery,
+  type OpenReferralRolesQuery,
+} from "../shared/openReferralReferrer";
+import type {
+  OpenReferralReferrerCardsResult,
+  OpenReferralReferrerInterestResult,
+  OpenReferralReferrerRolesResult,
+} from "./openToReferralsReferrerService";
 import {
   openReferralOptionsQuerySchema,
   openReferralOptionsSchema,
@@ -1311,6 +1328,24 @@ export type SeekerAgentRouteDeps = {
     options: (input: { userId: number; query: OpenReferralOptionsQuery }) => Promise<OpenReferralOptions>;
     preview: (userId: number, input: OpenReferralPreviewInput) => Promise<OpenReferralPreview>;
     consent: (userId: number, input: OpenReferralConsentInput) => Promise<OpenReferralSeekerState>;
+  };
+  /**
+   * D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): the person's own
+   * Open to referrals referrer cards, company roles and role-tied interest
+   * (`createOpenToReferralsReferrerService`), always on the grant owner's user id
+   * with `sessionPassed: true` set inside the dependency wrapper only (never from
+   * request input). The verified work-email access, listed-company admission,
+   * cohorts, k-anonymity, card grants, weekly quota and expiry stay
+   * single-sourced in the same service the person's /api/open-referrals/referrer/*
+   * routes call. Optional so an older caller answers 503 until wired; `enabled`
+   * defaults to OPEN_TO_REFERRALS_ENABLED.
+   */
+  openReferralsReferrer?: {
+    enabled?: () => boolean;
+    access: (userId: number) => Promise<{ workEmailDomain: string; reverifyRequired?: boolean } | undefined>;
+    cards: (userId: number, query: OpenReferralCardsQuery) => Promise<OpenReferralReferrerCardsResult>;
+    roles: (userId: number, query: OpenReferralRolesQuery) => Promise<OpenReferralReferrerRolesResult>;
+    createInterest: (userId: number, input: OpenReferralInterestInput) => Promise<OpenReferralReferrerInterestResult>;
   };
   /**
    * D-443 (2), D-16000 (AGENT-ACT-referrer-search-visibility): the person's own
@@ -2643,6 +2678,144 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
       return openReferralsError(res, error);
+    }
+  });
+
+  // ---- D-443 (2), D-122000 (AGENT-ACT-open-referrals-referrer): the grant owner's own Open to referrals referrer cards, roles and role-tied interest ----
+  // Same service the person's /api/open-referrals/referrer/* routes call: verified work-email access, listed-company
+  // admission, cohorts, k-anonymity, card grants, the weekly quota and the 14-day expiry stay single-sourced. Any live
+  // grant reads the owner's own cards and roles; sending an interest needs the `send` scope. `sessionPassed: true` is
+  // set inside the dependency wrapper only (never from request input), so the browser-only step-up flag is bypassed
+  // while every authority rule stays enforced. Off (either switch) returns 404 before identity or store work. The audit
+  // detail names only the outcome and at most a page or result code, never a card reference, idempotency key, role
+  // title, company label or candidate.
+  const openReferralsReferrerOn = () => deps.openReferralsReferrer?.enabled?.() ?? OPEN_TO_REFERRALS_ENABLED;
+  const openReferralsReferrerLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const OPEN_REFERRALS_REFERRER_VERIFY = "Verify your work email to see open referrals.";
+  const openReferralsReferrerUnavailable = (res: Response) => noStore(res).status(503).json({ error: AGENT_ERROR.openReferralsReferrerUnavailable });
+  /** The grant owner's own verified work email, checked before any card, role or interest read. False means the response is sent. */
+  const openReferralsReferrerAllowed = async (grant: GrantRow, res: Response, action: string): Promise<boolean> => {
+    if (!deps.openReferralsReferrer) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      openReferralsReferrerUnavailable(res);
+      return false;
+    }
+    try {
+      const access = await deps.openReferralsReferrer.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "verify_work_email" });
+        noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+        return false;
+      }
+      return true;
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      openReferralsReferrerUnavailable(res);
+      return false;
+    }
+  };
+
+  app.get("/api/agent/v1/open-referrals/referrer/cards", openReferralsReferrerLimit, async (req, res) => {
+    const action = "agent.open_referrals_referrer_cards";
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!await openReferralsReferrerAllowed(grant, res, action)) return;
+    const parsed = openReferralCardsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Use the card list link from this page." });
+    }
+    try {
+      const result = await deps.openReferralsReferrer!.cards(grant.userId, parsed.data);
+      if (result.state === "denied") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "denied" });
+        return noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+      }
+      if (result.state === "invalid_cursor") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid_cursor" });
+        return noStore(res).status(400).json({ error: "This list changed. Refresh it to see candidates." });
+      }
+      const body = openReferralReferrerCardsSchema.parse(result.response);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `cards ${body.cards.length}` });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return openReferralsReferrerUnavailable(res);
+    }
+  });
+
+  app.get("/api/agent/v1/open-referrals/referrer/roles", openReferralsReferrerLimit, async (req, res) => {
+    const action = "agent.open_referrals_referrer_roles";
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!await openReferralsReferrerAllowed(grant, res, action)) return;
+    const parsed = openReferralRolesQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Search open roles with a shorter term." });
+    }
+    try {
+      const result = await deps.openReferralsReferrer!.roles(grant.userId, parsed.data);
+      if (result.state === "denied") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "denied" });
+        return noStore(res).status(403).json({ error: OPEN_REFERRALS_REFERRER_VERIFY });
+      }
+      const body = openReferralReferrerRolesSchema.parse(result.response);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `roles ${body.roles.length} page ${body.page}` });
+      return noStore(res).json(body);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return openReferralsReferrerUnavailable(res);
+    }
+  });
+
+  app.post("/api/agent/v1/open-referrals/referrer/interests", openReferralsReferrerLimit, async (req, res) => {
+    const action = "agent.open_referrals_referrer_interest";
+    if (!deps.enabled() || !openReferralsReferrerOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.openReferralsReferrerScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.openReferralsReferrerScope });
+    }
+    if (!await openReferralsReferrerAllowed(grant, res, action)) return;
+    const parsed = openReferralInterestInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Choose one open role and try again." });
+    }
+    try {
+      const result = await deps.openReferralsReferrer!.createInterest(grant.userId, parsed.data);
+      switch (result.state) {
+        case "created":
+        case "replayed": {
+          const receipt = openReferralInterestReceiptSchema.parse(result.receipt);
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: result.state });
+          return noStore(res).status(result.state === "created" ? 201 : 200).json(receipt);
+        }
+        case "denied":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This card is no longer available. Refresh the list." });
+        case "idempotency_conflict":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This action conflicts with an earlier one. Refresh and try again." });
+        case "quota_exhausted":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(429).json({
+            error: `You reached this week's limit of ${OPEN_REFERRAL_LIMITS.interestsPerWeek} interests. Try again next week.`,
+          });
+        case "pair_exists":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "You already have an open interest with this candidate." });
+        case "role_unavailable":
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: result.state });
+          return noStore(res).status(409).json({ error: "This role is no longer open at your company. Pick another role." });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "storage_unavailable" });
+      return openReferralsReferrerUnavailable(res);
     }
   });
 

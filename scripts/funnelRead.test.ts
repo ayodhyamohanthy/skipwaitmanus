@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { assertReadOnly, STATEMENTS } from "./funnelRead.mjs";
+
+/**
+ * FUNNEL-read is read-only by construction, and these are the two constructions that can be broken
+ * by an edit: a statement that is not a SELECT, and a projection that puts an identity in the log.
+ * The transaction is READ ONLY as well, but a test that only trusted the server would not notice a
+ * statement pasted in here by mistake.
+ */
+describe("funnelRead (read-only, counts only)", () => {
+  const writes = /\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|TRUNCATE|GRANT|REVOKE|CALL|LOAD)\b/i;
+
+  it("sends nothing but SELECT statements", () => {
+    for (const [label, sql] of STATEMENTS) {
+      expect(sql.trim().slice(0, 6).toUpperCase(), label).toBe("SELECT");
+      expect(writes.test(sql.replace(/'[^']*'/g, "''")), label).toBe(false);
+    }
+  });
+
+  it("refuses a statement that is not a read", () => {
+    expect(() => assertReadOnly("DELETE FROM referralRequests")).toThrow(/not a SELECT/);
+    expect(() => assertReadOnly("  UPDATE users SET email = NULL")).toThrow(/not a SELECT/);
+    expect(() => assertReadOnly("SELECT 1")).not.toThrow();
+  });
+
+  it("never projects an email address or a name into the output", () => {
+    for (const [label, sql] of STATEMENTS) {
+      // The one permitted use of the address is the domain it belongs to; everything else may only
+      // compare it. Strip that projection, then nothing may select the address itself.
+      const stripped = sql.replace(/SUBSTRING_INDEX\(u\.email,\s*'@',\s*-1\)/g, "DOMAIN");
+      expect(/\bu\.email\s*(,|AS\b)/i.test(stripped), label).toBe(false);
+      expect(/\bname\s+AS\b/i.test(sql), label).toBe(false);
+    }
+  });
+
+  it("is dispatch-only, takes no input, and is the only thing that can set the statement", () => {
+    const workflow = readFileSync(new URL("../.github/workflows/db-read.yml", import.meta.url), "utf8");
+    expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("secrets.DATABASE_URL");
+    // No input, and no trigger that would run it without a person asking for it.
+    expect(/\binputs:/.test(workflow)).toBe(false);
+    expect(/^\s*(push|pull_request|schedule|workflow_run):/m.test(workflow)).toBe(false);
+  });
+
+  it("prints a domain only above the floor, so one account is not readable from a count", () => {
+    const domains = STATEMENTS.find(([label]) => label === "requests.external_domains");
+    expect(domains).toBeTruthy();
+    expect(domains![1]).toContain("SUBSTRING_INDEX(u.email, '@', -1)");
+  });
+});

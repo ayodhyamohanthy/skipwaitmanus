@@ -44,5 +44,10 @@ poll_cloudflare_readiness(){
     fi
     [[ "$retry_after" =~ ^[0-9]+$ ]]&&delay=$retry_after;((delay>60))&&delay=60;((delay<1))&&delay=1;sleep "$delay"
   done
+  # DEPLOY-rollback-outcome-truth (D-170000): a timeout whose last answer was HTTP 200 state=ready on another sha
+  # is an identity mismatch, not a readiness failure; name the sha it was waiting for.
+  if [[ "$last_status" == 200 && "$last_state" == ready && "$last_sha" != "$expected" ]];then
+    echo "::error::Readiness identity mismatch after ${timeout}s attempts=$attempt: production answers HTTP 200 state=ready sha=${last_sha:0:12}, not the expected ${expected:0:12}";return 1
+  fi
   echo "::error::Readiness timeout after ${timeout}s attempts=$attempt finalHTTP=$last_status sha=${last_sha:0:12} state=$last_state";return 1
 }

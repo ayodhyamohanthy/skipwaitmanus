@@ -995,6 +995,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the consent boolean and company and role counts, never a company name, role title, job function, level band, country, preference or idempotency key");
   });
 
+  it("documents the agent open-referrals referrer routes and the truthful acting sentence in both files (D-443, D-122000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the person's own Open to referrals referrer cards and company roles through the grant surface (any live grant reads them) and, with the `send` scope, sending one role-tied interest through the grant surface (verified work email required; the same rules as the person's routes)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/open-referrals/referrer/cards"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/open-referrals/referrer/cards`");
+      expect(line).toContain("`/open-referrals/referrer/roles`");
+      expect(line).toContain("`/open-referrals/referrer/interests`");
+      expect(line).toContain("The open-referrals referrer routes cover the grant owner's own Open to referrals referrer cards and company roles and one role-tied interest");
+      expect(line).toContain("`GET /api/agent/v1/open-referrals/referrer/cards` returns the grant owner's own anonymous cards (any live grant; the same `{ companySlug, companyName, cards, nextCursor }` shape the person's `/api/open-referrals/referrer/cards` returns)");
+      expect(line).toContain("`GET /api/agent/v1/open-referrals/referrer/roles` searches the grant owner's own company's open roles with `q` and `page` (any live grant; the same `{ companySlug, roles, page, hasMore }` shape)");
+      expect(line).toContain("`POST /api/agent/v1/open-referrals/referrer/interests` needs the `send` scope and sends one role-tied interest with the strict `{ cardRef, catalogJobId, idempotencyKey }` body (the same rules, limits, replay and conflict results as the person's route)");
+      expect(line).toContain("All three require the grant owner's verified work email, return 404 while off, are `private, no-store`, return fixed typed errors, record outcome-only audit (never a card reference, idempotency key, role title, company label or candidate) and never return candidate identity, never search candidates for a referrer and never act as a referrer");
+      expect(body).toContain("An agent never acts as a referrer");
+    }
+  });
+
   it("documents the agent referrer-search visibility routes and the truthful Find-me sentence in both files (D-443, D-16000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1718,6 +1738,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The connected-assistants routes cover",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
+      "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
       "Device push notifications:",
     ]) {
