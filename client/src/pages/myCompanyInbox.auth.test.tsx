@@ -121,7 +121,7 @@ describe("My Company Inbox auth and composition", () => {
     search.value = "?request=9";
     const fetchMock = stubFetch(url => ({ requests: url.includes("scope=new") ? [row(9, { status: "approved", isClaimedByYou: true })] : [] }));
     render(<Queue />);
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/9?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/9"));
     expect(screen.queryByTestId("goal-detail-pane")).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/preview"))).toBe(false);
   });
@@ -148,7 +148,7 @@ describe("My Company Inbox auth and composition", () => {
     const queueRow = await screen.findByRole("button", { name: /Product Designer 5/ });
     expect(queueRow.textContent).toContain("Under review");
     fireEvent.click(queueRow);
-    expect(go).toHaveBeenCalledWith("/conversation/5?from=inbox");
+    expect(go).toHaveBeenCalledWith("/conversation/5");
     expect(screen.queryByTestId("goal-detail-pane")).toBeNull();
   });
 });

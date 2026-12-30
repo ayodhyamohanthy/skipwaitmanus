@@ -5,7 +5,7 @@
   "tier": 2,
   "lane": "money-public-mcp-free-card",
   "branch": "agent/queue/money-public-mcp-free-card",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-300001",
   "dependsOn": [],
   "epic": "ROADMAP",

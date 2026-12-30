@@ -65,4 +65,6 @@
 
 ## Status
 
+- AGENT-ACT-request-readiness-tag: in progress — DeepSeek · 978d — 2026-12-30 — branch agent/queue/agent-act-request-readiness-tag. Read the packet and D-760000; starting red-first tests for GET /api/agent/v1/requests/:requestId/readiness-tag.
+- AGENT-ACT-request-readiness-tag: done — 9c98947ebd — DeepSeek · 978d — 2026-12-30 — branch agent/queue/agent-act-request-readiness-tag — GET /api/agent/v1/requests/:requestId/readiness-tag on the same createTwoSidedScoringService().getPreAcceptReadiness service, getUnclaimedCompanyReferralPreview authorization and strict preAcceptReadinessProjectionSchema, read-only any live grant (no send scope) with outcome-only audit; PR #7218 merged with exact-head CI green (17/17 red-first tests, 159 focused tests, pnpm check/build clean); live readback pending release.
 - AGENT-ACT-request-readiness-tag: todo — registered by CEO review (D-085, D-515 stand-in, agent-readiness focus: a person's action with no agent path — D-443), 30 Dec 2026, origin/main `0b284f405c354494e710ed1bf70e64fb2b413688`.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // CLARIFY-ui (D-475): pre-accept anonymous 1-question / 1-reply panel tests.
-// The switch stays off until CLARIFY-release: with it off nothing renders and
+// PRE_ACCEPT_QUESTION_ENABLED = true (shared/preAcceptQuestion.ts:7; CLARIFY-release, row 0903, is done): with it off nothing renders and
 // nothing is fetched. With it on, the panel reads the identity-free state,
 // sends strict contract bodies with one stable UUID idempotency key per body,
 // shows fixed server errors only, and never renders exchange text as HTML.

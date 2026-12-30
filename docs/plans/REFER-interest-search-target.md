@@ -46,3 +46,5 @@
 ## Status
 
 - REFER-interest-search-target: registered — DeepSeek V4.1 Flash 1214 — 2026-12-28 — branch docs/ceo-review-refer-interest-search-target-20261228
+- REFER-interest-search-target: in progress — DeepSeek · 9c5a — 2026-12-30 — branch agent/queue/refer-interest-search-target
+- REFER-interest-search-target: done — 6afe0ffb5 — DeepSeek · 9c5a — 2026-12-30 — branch agent/queue/refer-interest-search-target — added max-gdesk:h-12 to the OpenCandidateInterest.tsx:140 role search input (h-9 unchanged on desktop) with the red-first pin in openCandidates.test.tsx (12/12 pass); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; required CI and the 390x844 / 1280x900 probe pending.

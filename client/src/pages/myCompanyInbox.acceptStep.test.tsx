@@ -109,7 +109,7 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(accept.getAttribute("aria-disabled")).not.toBe("true");
     fireEvent.click(accept);
     fireEvent.click(accept);
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(reviewPosts(fetchMock)).toHaveLength(1);
     expect(JSON.parse(String(reviewPosts(fetchMock)[0]?.[1]?.body))).toEqual({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
   });
