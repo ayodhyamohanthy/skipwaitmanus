@@ -30,6 +30,13 @@ the way MySQL allows.
   server status variables, read with `SHOW [GLOBAL] STATUS` (MySQL 8.0 Reference Manual, Server Status
   Variables). `SELECT @@threads_connected` / `SELECT @@max_used_connections` fails with
   `ERROR 1193 (HY000): Unknown system variable`.
+- **The same broken SELECT is in the hourly pool-facts tick.** `server/_core/index.ts:575` (`logPoolFacts` in
+  `registerScheduledJobsRoutes`) runs `SELECT @@max_connections AS maxConnections, @@threads_connected AS
+  threadsConnected, @@max_used_connections AS maxUsedConnections` inside `try { ... } catch { console.warn("[pool-facts]
+  unavailable reason=read_failed"); }`. It fails the same way, so the hourly `[pool-facts]` log line prints
+  `unavailable reason=read_failed` instead of the ceiling, live count and peak. A repository grep for
+  `@@threads_connected` / `@@max_used_connections` on `676326c3d1` returns only `server/_core/index.ts:347` and
+  `:575`.
 - **What the route does with the throw.** `server/healthRoutes.ts:112` wraps the three pings in
   `try { ... } catch {}`; an error leaves `samples` empty, `dbRoundTripMs` becomes `null` (`:116`) and the 30 s
   cache stores that empty snapshot (`:114`) — so repeated calls in the window also answer null.
@@ -54,7 +61,9 @@ the way MySQL allows.
     return the environment row with `threadsConnected: null` and `maxUsedConnections: null` so the latency
     sample and the public `dbRoundTripMs` still work when the optional enrichment fails.
 - `server/_core/index.ts`: replace the inline `dbPing` body with `pingDb(statement => d.execute(sql.raw(statement)))`
-  (importing from `../healthDbPing`), keeping the `!d` throw and the route wiring unchanged.
+  (importing from `../healthDbPing`), keeping the `!d` throw and the route wiring unchanged; do the same in the
+  scheduled-job `logPoolFacts` tick at `:575` (same `pingDb`, same 3 s race and log line), so `[pool-facts]` prints
+  the three numbers again.
 - Do not change `server/healthRoutes.ts`, `server/poolFacts.ts`, `server/healthRoutes.test.ts`, the route body
   shape, the 30 s cache or its admin-only `dbConnections` gate; no new route, query parameter, switch,
   environment key or dependency.
@@ -63,8 +72,8 @@ the way MySQL allows.
 
 `server/healthDbPing.test.ts`:
 - Reads `server/_core/index.ts` and asserts it contains no `@@threads_connected` and no `@@max_used_connections`
-  (case-insensitive) and that its `dbPing` delegates to `pingDb` — fails on `676326c3d1`, where the inline
-  statement reads both status variables with `@@`.
+  (case-insensitive) anywhere and that both call sites (`dbPing` and `logPoolFacts`) use `pingDb` — fails on
+  `676326c3d1`, where the inline statements at `:347` and `:575` read both status variables with `@@`.
 - A fake `execute` that throws `Unknown system variable` for any `@@` read of a status variable, answers the
   environment SELECT and the `SHOW GLOBAL STATUS` statement: `pingDb(fake)` returns
   `{ v: 0, maxConnections: "151", threadsConnected: "9", maxUsedConnections: "44" }`.
