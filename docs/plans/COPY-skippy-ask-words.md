@@ -1,6 +1,6 @@
 # COPY-skippy-ask-words: the live /skippy chat still calls the referral request an "ask"
 
-**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-2202.md) · `agent/queue/copy-skippy-ask-words` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 28 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-910000.md) · `agent/queue/copy-skippy-ask-words` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A signed-in seeker opens `/skippy` (live: `SKIPPIE_SEEKER_ENABLED: "true"` in `wrangler.jsonc:134`) and the first chat bubble says "I'll help you make the strongest **ask**". Through the chat, the restart, tailored-resume and done replies repeat the retired internal noun **"ask"**, while the same page's H1 and buttons, and the rest of the request path, already say **referral request**.
 
