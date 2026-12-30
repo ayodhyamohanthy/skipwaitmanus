@@ -1064,6 +1064,26 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer impact-summary route and the truthful acting sentence in both files (D-443, D-560000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral impact summary through the grant surface (any live grant; the same read model the `/referrer/impact` page reads: accepted referrals, introductions, active conversations, outcomes shared, pending and declined requests, unread messages, credits remaining and up to five recent accepted company domains; verified work email required; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/impact-summary"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/home`, `/referrer/impact-summary`");
+      expect(line).toContain("The referrer impact summary routes cover the person's own private referral impact summary");
+      expect(line).toContain("`GET /api/agent/v1/referrer/impact-summary` returns the grant owner's own private summary");
+      expect(line).toContain("summarizeReferrerImpact");
+      expect(line).toContain("verified work email required; read-only, no scope needed, no write or money action");
+      expect(line).toContain("403 `referrerImpactUnverified`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerImpactUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the counts, unread messages, credits remaining or recent accepted ids, company domains or dates");
+    }
+  });
+
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1779,6 +1799,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
       "The referrer home routes cover",
+      "The referrer impact summary routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
