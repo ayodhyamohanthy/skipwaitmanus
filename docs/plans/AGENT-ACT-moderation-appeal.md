@@ -59,3 +59,7 @@
 - `pnpm check`, focused vitest on `server/seekerAgentAppeal.test.ts`, `server/appeals.test.ts` and `scripts/llmsTxt.test.ts`, `pnpm build` and required CI on the exact head pass (D-082).
 - Readback once released: `POST https://skipwait.me/api/agent/v1/appeals` with a well-formed unknown key answers `401 {"error":"This agent key is not valid"}` (`Cache-Control: private, no-store`, route exists) instead of 404; the person routes still answer their existing `404` sentence for a bad token; `/llms.txt` and `/llms-full.txt` name the routes and their rules.
 - No change to the person routes, the store, the page, the notice email, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order.
+
+## Status
+
+- AGENT-ACT-moderation-appeal: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · e087 — 2026-12-31 — branch agent/queue/agent-act-moderation-appeal
