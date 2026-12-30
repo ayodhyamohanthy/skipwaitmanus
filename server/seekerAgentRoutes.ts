@@ -17,6 +17,7 @@ import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
 import type { GivingCardOwnerResponse, GivingCardSettings } from "../shared/givingCard";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "../shared/shareImpactCard";
+import { referrerRecordResponseSchema, type ReferrerRecordResponse } from "../shared/referrerRecord";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_TO_REFERRALS_ENABLED,
@@ -46,6 +47,7 @@ import {
 } from "../shared/referrerSearch";
 import type { ReferrerSearchVisibilityView, SeekerVisibilityResult } from "./referrerSearch";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { ReferrerRecordUnverifiedError } from "./referrerRecordRoutes";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
@@ -930,6 +932,15 @@ export type SeekerAgentRouteDeps = {
   impactCard?: {
     load: (userId: number) => Promise<ImpactCardPayload>;
     enabled: () => boolean;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-record (D-300000): the grant owner's own private referral record,
+   * through the same `getReferrerRecord` loader and strict `referrerRecordResponseSchema` the
+   * person's own `/api/referrer/record` route and `/referrer/impact` page use, always on the grant
+   * owner's own user id. Optional so an older caller answers 503.
+   */
+  referrerRecord?: {
+    load: (userId: number) => Promise<ReferrerRecordResponse>;
   };
   /**
    * D-443 (2), D-9965 (AGENT-ACT-both-roles-prompt): the grant owner's own first-request
@@ -6114,6 +6125,37 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.impactCardUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-record (D-443 (2), D-300000): the grant owner's own private referral record ----
+  // The same `getReferrerRecord` loader and strict `referrerRecordResponseSchema` the person's own
+  // GET /api/referrer/record route and `/referrer/impact` page use, always on the grant owner's own
+  // id. Read-only: any live grant reads; no scope is needed and there is no write or share action.
+  // The audit event carries only the outcome — never a request id, role title, company, state,
+  // outcome, bonus, company name or waiting demand.
+  const referrerRecordLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.get("/api/agent/v1/referrer-record", referrerRecordLimit, async (req, res) => {
+    const action = "agent.referrer_record_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerRecord) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
+    }
+    try {
+      const record = referrerRecordResponseSchema.parse(await deps.referrerRecord.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(record);
+    } catch (error) {
+      if (error instanceof ReferrerRecordUnverifiedError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerRecordUnverified });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerRecordUnavailable });
     }
   });
 

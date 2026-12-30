@@ -1171,6 +1171,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the screen name, company, link path, counts or stats");
   });
 
+  it("documents the agent referrer-record route and the truthful acting sentence in both files (D-443, D-300000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral record through the grant surface (any live grant; the same strict `referrerRecordResponseSchema` the `/referrer/impact` page reads; verified work email required; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-record"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/impact-card`, `/referrer-record`");
+      expect(line).toContain("The referrer-record routes cover the person's own private referral record");
+      expect(line).toContain("`GET /api/agent/v1/referrer-record` returns the grant owner's own referral record");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("referrerRecordResponseSchema");
+      expect(line).toContain("403 `referrerRecordUnverified`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerRecordUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never a request id, role title, company, state, outcome, bonus or waiting demand");
+    }
+  });
+
   it("documents the agent wall-link routes and the truthful acting sentence (D-443, D-5000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1666,6 +1686,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
+      "The referrer-record routes cover",
       "The follow routes cover",
       "The connected-assistants routes cover",
       "The both-roles-prompt routes cover",
