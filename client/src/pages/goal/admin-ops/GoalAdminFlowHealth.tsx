@@ -17,6 +17,7 @@ import { PLAN_FAMILY } from "@shared/planFamily";
 import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal, number } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
+import { COMPANY_REFERRAL_DEMAND_KEY, CompanyReferralDemandPanel } from "./CompanyReferralDemandPanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { GoalSignupAttributionPanel } from "./GoalSignupAttributionPanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
@@ -79,6 +80,7 @@ export default function GoalAdminFlowHealth() {
   const queryClient = useQueryClient();
   const signupFetching = useIsFetching({ queryKey: ["admin-signup-attribution"] });
   const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
+  const demandFetching = useIsFetching({ queryKey: COMPANY_REFERRAL_DEMAND_KEY });
   const reach = useReachReport();
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
@@ -106,6 +108,8 @@ export default function GoalAdminFlowHealth() {
     if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
     void queryClient.invalidateQueries({ queryKey: ["admin-signup-attribution"] });
     void queryClient.invalidateQueries({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
+    // Re-check refreshes the wish-demand ranking only when it loaded; an errored panel retries with its own button.
+    void queryClient.invalidateQueries({ queryKey: COMPANY_REFERRAL_DEMAND_KEY, predicate: query => query.state.status === "success" });
   };
 
   return (
@@ -113,7 +117,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching) || signupFetching > 0 || domainsFetching > 0} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" disabledReason={reach.online ? undefined : "Reconnect to re-check the flow."} busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching) || signupFetching > 0 || domainsFetching > 0 || demandFetching > 0} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {!reach.online ? (
@@ -210,6 +214,8 @@ export default function GoalAdminFlowHealth() {
           <UnmatchedCompanyDomains key={`unmatched-domains-${userId}`} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
+
+          <CompanyReferralDemandPanel key={`company-referral-demand-${userId}`} className="mt-5" />
 
           {COMPANY_RESPONSE_TIME_ENABLED ? (
             <GoalResponseTimePanel className="mt-5" status={responseTime.isError ? "error" : responseTime.data ? "ready" : "loading"} report={responseTime.isError ? null : responseTime.data ?? null} />
