@@ -272,6 +272,7 @@ import {
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
   agentReferrerInboxResponseSchema,
+  agentReferrerPreviewResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
@@ -279,6 +280,7 @@ import {
   type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
   type AgentReferrerInboxResponse,
+  type AgentReferrerPreviewRequest,
   agentReferrerSlackWebhookStatusSchema,
   agentReferrerSlackWebhookConnectBodySchema,
   agentReferrerSlackWebhookConnectResponseSchema,
@@ -1494,6 +1496,18 @@ export type SeekerAgentRouteDeps = {
   referrerInbox?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
+  };
+  /**
+   * D-443 (2), D-670000 (AGENT-ACT-referrer-preview): the anonymous preview of a pending referral
+   * request the grant owner (a verified referrer) can review, through the same verified-work-email
+   * access check, block check and `getUnclaimedCompanyReferralPreview` loader the person's
+   * GET /api/company-referrals/:requestId/preview route uses, always on the grant owner's own id.
+   * `access` answers null when the person has no verified work email; `load` answers the strict
+   * allow-listed preview view or null. Optional so an older caller answers 503 until wired.
+   */
+  referrerPreview?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number, requestId: number) => Promise<AgentReferrerPreviewRequest | null>;
   };
   /**
    * D-443 (2), AGENT-ACT-request-fit-packet (D-660000): the fit packet on one of the grant
@@ -6358,6 +6372,61 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
   };
 
+
+  // ---- AGENT-ACT-referrer-preview (D-443 (2), D-670000): the anonymous preview of a pending referral request ----
+  // The same `getUnclaimedCompanyReferralPreview` loader, block check, D-022 first look, D-517 rules
+  // and locked-attachment projection the person's GET /api/company-referrals/:requestId/preview
+  // route uses, always on the grant owner's own id. Read-only: any live grant reads; no scope is
+  // needed and there is no write, claim, accept, decline or review action. The grant owner's verified
+  // work email is required (403 typed); malformed, blocked, foreign or unavailable requests answer the
+  // person route's neutral 404. The audit event carries only the outcome — never the title, company,
+  // seeker note, work items, attachments, rules or another account's request.
+  const referrerPreviewLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerPreviewRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/preview", referrerPreviewLimit, async (req, res) => {
+    const action = "agent.request_preview_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = referrerPreviewRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+    }
+    if (!deps.referrerPreview || typeof deps.referrerPreview.access !== "function" || typeof deps.referrerPreview.load !== "function" || !deps.getBlockedReferralRequestIds) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreviewUnavailable });
+    }
+    try {
+      const access = await deps.referrerPreview.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} unverified` });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreviewUnverified });
+      }
+      const blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+      if (blocked) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+      }
+      const request = await deps.referrerPreview.load(grant.userId, requestId);
+      if (!request) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.referrerPreviewNotAvailable });
+      }
+      const view = agentReferrerPreviewResponseSchema.parse({ request });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerPreviewUnavailable });
+    }
+  });
 
   // ---- D-443 (2), AGENT-ACT-request-evidence (D-640000): the grant owner's own request vouch evidence ----
   // The same `getVouchEvidence` service, strict `vouchEvidenceResponseSchema` and existing claimed-detail /
