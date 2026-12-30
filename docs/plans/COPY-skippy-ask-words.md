@@ -58,3 +58,4 @@
 ## Status
 
 - COPY-skippy-ask-words: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2f2b — 2026-12-28 — branch docs/ceo-review-copy-skippy-ask-words-20261228
+- COPY-skippy-ask-words: in progress — DeepSeek · 191c — 2026-12-30 — branch agent/queue/copy-skippy-ask-words.
