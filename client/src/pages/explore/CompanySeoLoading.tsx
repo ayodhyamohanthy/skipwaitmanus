@@ -4,7 +4,7 @@ import { useRoute } from "wouter";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoLookupSchema, companySeoMetadata } from "@shared/companySeo";
 import { DISCOVERED_REQUEST_ENABLED } from "@shared/companies";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
-import { noReferrerYetExplainer, oneRequestSentence, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer, oneRequestSentence } from "@shared/referrerPresenceCopy";
 import { readCompanySeoBootstrap } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
 import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
@@ -61,7 +61,7 @@ export function CompanySeoRouteLoading({ fallback }: { fallback: ReactNode }) {
     {demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null}
     <section aria-labelledby="company-loading-jobs" className="mt-6 border-t border-g-hairline pt-4">
       <h2 id="company-loading-jobs" className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
-      {company.presence === "present" || (requestAvailable && company.presence === "none") ? <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel(company.presence, company.name)}</p> : null}
+      {company.presence === "present" || (requestAvailable && company.presence === "none") ? <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{companyPresenceLabel(company.presence, company.name)}</p> : null}
       {requestAvailable && company.presence === "none" ? <p className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p> : null}
       {company.state === "ready" ? <>
         <p className="mt-3 text-g-meta text-g-ink-3"><GoalNum>{company.jobs.length}</GoalNum> of <GoalNum>{company.total}</GoalNum> jobs loaded.{company.truncated ? " Use the careers sources below for the full lists." : ""}</p>

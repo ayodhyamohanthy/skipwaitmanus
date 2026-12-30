@@ -13,6 +13,15 @@ export function referrerPresenceLabel(presence: ReferrerPresence, companyName?: 
   return `Request now · goes to ${who} as they join`;
 }
 
+/**
+ * D-10000000 (COMPANY-presence-label-consistent, D-818, D-439): the company page's one presence line, shared by the
+ * server HTML, the route loading shell and the hydrated page so the page does not change wording after hydration.
+ * Search and job list rows keep the short referrerPresenceLabel line above.
+ */
+export function companyPresenceLabel(presence: ReferrerPresence, companyName?: string | null): string {
+  return presence === "present" ? "Verified referrers have joined" : referrerPresenceLabel("none", companyName);
+}
+
 /** The company page's explanation under its jobs heading when nobody has joined yet. */
 export function noReferrerYetExplainer(companyName: string): string {
   return `Send your request now. It goes to verified ${companyName} employees as they join SkipWait, and nothing is spent until one can see it.`;
