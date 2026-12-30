@@ -71,7 +71,7 @@ import { loadSeekerRadarFromDb } from "./seekerRadarRoutes";
 import { WARM_PATH_FINDER_ENABLED } from "../shared/warmPathFinder";
 import { drizzleOwnEmployerStore } from "./ownEmployerGuard";
 import { loadOwnEmployerDomains } from "./warmPathDomains";
-import { closeCompanyOpportunity, getPrivateReferrerImpactSummary, getReferrerHome, getReferrerImpactSummary, getVerifiedWorkEmailAccess, listMyCompanyOpportunities, listReferrerThankYous, publishCompanyOpportunity, renewCompanyOpportunity } from "./db";
+import { closeCompanyOpportunity, getPrivateReferrerImpactSummary, getReferrerHome, getReferrerImpactSummary, getUnclaimedCompanyReferralPreview, getVerifiedWorkEmailAccess, listMyCompanyOpportunities, listReferrerThankYous, publishCompanyOpportunity, renewCompanyOpportunity } from "./db";
 import { lastPosterOpportunityAskRules, listOpportunityAskRules, savePublishedOpportunityAskRules, updatePosterOpportunityAskRules, withOpportunityAskRules } from "./opportunityAskRulesStore";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import { verifiedHistoryShareExpiry, verifiedHistoryShareView } from "../shared/verifiedHistory";
@@ -85,7 +85,10 @@ import { loadBothRolesPromptStore } from "./bothRolesPrompt";
 import {
   VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from "../shared/vouchEvidence";
-import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
+import { attachCompanyIdentities, listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
+import { publicAskRef } from "./askRef";
+import { toLockedAskAttachment } from "../shared/referrerAskView";
+import { withParsedJobFunction } from "../shared/jobFunctions";
 import { getBestBets } from "./bestBets";
 import { BEST_BETS_ENABLED } from "../shared/bestBets";
 import { COMPANY_RESPONSE_TIME_ENABLED } from "../shared/companyResponseTime";
@@ -109,7 +112,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import type { PublicCompany } from "../shared/companies";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { Request } from "express";
-import type { AgentAskQuoteResponse, AgentEmployerOpportunityPostInput, AgentLimits } from "../shared/seekerAgents";
+import type { AgentAskQuoteResponse, AgentEmployerOpportunityPostInput, AgentLimits, AgentReferrerPreviewRequest } from "../shared/seekerAgents";
 import { AGENT_EXPIRY_DEFAULT_DAYS, AGENT_EXPIRY_MAX_DAYS, AGENT_LIMIT_DEFAULTS } from "../shared/seekerAgents";
 import { hashAgentKey, mintAgentKey } from "./agentGrantAuth";
 import { AgentAskQuotePreviewError, AgentVouchEvidenceError } from "./seekerAgentRoutes";
@@ -398,7 +401,7 @@ export function createReferralCallsDep(options: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerImpactMe" | "referrerImpactSummary" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerImpactMe" | "referrerImpactSummary" | "referrerPreview" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar"> {
   let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
@@ -761,6 +764,46 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     referrerImpactSummary: {
       access: (userId: number) => getVerifiedWorkEmailAccess(userId),
       load: (userId: number) => getReferrerImpactSummary(userId),
+    },
+    /**
+     * D-443 (2), D-670000 (AGENT-ACT-referrer-preview): the anonymous preview of a pending referral
+     * request through the same verified-work-email check, `getUnclaimedCompanyReferralPreview`
+     * loader and `toLockedAskAttachment` projection the person's
+     * GET /api/company-referrals/:requestId/preview route uses, always on the grant owner's own user
+     * id. Only the strict allow-list leaves: locked attachment type/size only (never the file name,
+     * key, id or storage URL), company identity, `publicRef`, parsed job function, pinned work and
+     * optional deadline/rules facts; the seeker's name and ask channel are dropped.
+     */
+    referrerPreview: {
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      load: async (userId: number, requestId: number): Promise<AgentReferrerPreviewRequest | null> => {
+        const request = await getUnclaimedCompanyReferralPreview(userId, requestId);
+        if (!request) return null;
+        const attachments = Array.isArray(request.attachments) ? request.attachments.map(toLockedAskAttachment) : [];
+        // Privacy: the seeker's name is never part of the unclaimed preview (revealed only after accept).
+        const { candidateName: _withheld, ...anonymousRequest } = request as typeof request & { candidateName?: unknown }; void _withheld;
+        const [named] = await attachCompanyIdentities([anonymousRequest], row => row.companyDomain);
+        const parsed = withParsedJobFunction(anonymousRequest);
+        return {
+          id: parsed.id,
+          publicRef: publicAskRef(requestId),
+          title: parsed.title ?? null,
+          targetRoleUrl: parsed.targetRoleUrl ?? null,
+          companyDomain: parsed.companyDomain,
+          companyName: named?.companyName ?? null,
+          companyInitials: named?.companyInitials ?? null,
+          jobFunction: parsed.jobFunction,
+          candidateMessage: parsed.candidateMessage ?? null,
+          sentViaAssistant: parsed.sentViaAssistant === true,
+          attachments,
+          workItems: Array.isArray(parsed.workItems) ? parsed.workItems : [],
+          ...(parsed.decisionDueAt ? { decisionDueAt: parsed.decisionDueAt } : {}),
+          ...(parsed.rules !== undefined ? { rules: parsed.rules } : {}),
+          ...(parsed.ruleAnswers !== undefined ? { ruleAnswers: parsed.ruleAnswers } : {}),
+          ...(parsed.rulesVersion !== undefined ? { rulesVersion: parsed.rulesVersion } : {}),
+          ...(parsed.rulesStillMatch !== undefined ? { rulesStillMatch: parsed.rulesStillMatch } : {}),
+        };
+      },
     },
     /**
      * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
