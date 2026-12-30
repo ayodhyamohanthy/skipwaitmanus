@@ -267,11 +267,13 @@ import {
   agentReferrerMonthlyHomeResponseSchema,
   agentReferrerImpactMeResponseSchema,
   agentReferrerImpactSummaryResponseSchema,
+  agentReferrerInboxResponseSchema,
   type AgentReferrerPreferencesPatch,
   type AgentReferrerPreferencesStoreView,
   type AgentReferrerMonthlyHome,
   type AgentReferrerImpactMeSummary,
   type AgentReferrerImpactSummary,
+  type AgentReferrerInboxResponse,
 } from "../shared/seekerAgents";
 import {
   BOTH_ROLES_PROMPT,
@@ -1438,6 +1440,17 @@ export type SeekerAgentRouteDeps = {
   referrerImpactSummary?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number) => Promise<AgentReferrerImpactSummary>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the grant owner's own private referral inbox,
+   * through the same verified-work-email access check, `listCompanyReferralInboxByState` store and
+   * block/company/first-look/rules/sandbox rules the person's GET /api/company-referrals/inbox
+   * route uses, always on the grant owner's own user id; `load` answers the strict allow-listed
+   * `agentReferrerInboxResponseSchema` shape. Optional so an older caller answers 503.
+   */
+  referrerInbox?: {
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
   };
   /**
    * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
@@ -3133,6 +3146,47 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerImpactUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-inbox (D-443 (2), D-680000): the grant owner's own private referral inbox ----
+  // The same verified-work-email check, `listCompanyReferralInboxByState` store and
+  // block/company/first-look/rules/sandbox rules the person's GET /api/company-referrals/inbox
+  // route uses, always on the grant owner's own id and through the strict allow-list
+  // `agentReferrerInboxResponseSchema`. Read-only: any live grant reads; no scope is needed and
+  // there is no write route (claim, review, accept, decline, one-click review, handoff, save and
+  // availability/open stay person-only). The audit event carries only the outcome — never count,
+  // scope, title, company, seeker identity, status or another account's row.
+  const referrerInboxLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerInboxScopeSchema = z.enum(["new", "saved", "completed"]);
+
+  app.get("/api/agent/v1/referrer/inbox", referrerInboxLimit, async (req, res) => {
+    const action = "agent.referrer_inbox_read";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const rawScope = req.query.scope;
+    const parsedScope = referrerInboxScopeSchema.safeParse(rawScope === undefined ? "new" : rawScope);
+    if (!parsedScope.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.referrerInboxScope });
+    }
+    if (!deps.referrerInbox) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+    }
+    try {
+      const access = await deps.referrerInbox.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerInboxUnverified });
+      }
+      const inbox = agentReferrerInboxResponseSchema.parse(await deps.referrerInbox.load(grant.userId, parsedScope.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(inbox);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
     }
   });
 
