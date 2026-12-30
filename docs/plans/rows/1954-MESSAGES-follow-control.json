@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "messages-follow-control",
   "branch": "agent/queue/messages-follow-control",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1954",
   "dependsOn": [],
   "epic": "ROADMAP",

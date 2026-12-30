@@ -37,6 +37,7 @@ const referrerBlock = { reason: "referrer_acceptance_required", error: "You can 
 const followRule = { reason: "mutual_follow_required", error: "You can message this member once you follow each other." };
 const summary = (id: number, label: string, mine: boolean, unread = 0) => ({ counterpartUserId: id, counterpartLabel: label, lastMessageBody: mine ? "Thanks again" : "Happy to help", lastMessageIsMine: mine, lastMessageAt: now, unreadCount: unread });
 const thread = (id: number, label: string) => ({ counterpartUserId: id, counterpartLabel: label, messages: [{ id: 1, body: "Happy to help", createdAt: now, isMine: false }] });
+const followPayload = (overrides: Partial<{ followers: number; followingCount: number; isFollowingViewer: boolean; isFollowingTarget: boolean; isMutual: boolean; joinedMonthYear: string }> = {}) => ({ followers: 2, followingCount: 1, isFollowingViewer: false, isFollowingTarget: false, isMutual: false, joinedMonthYear: "September 2026", viewerSignedIn: true, ...overrides });
 
 type Reply = { status: number; body: unknown } | "network" | (() => Promise<{ status: number; body: unknown }>);
 const server = {
@@ -47,6 +48,9 @@ const server = {
   postReply: null as Reply | null,
   posts: [] as { url: string; key: string | undefined; body: unknown }[],
   gets: [] as string[],
+  followState: {} as Record<number, Reply>,
+  followReply: {} as Record<number, Reply>,
+  followRequests: [] as { url: string; method: string }[],
 };
 function respond(reply: { status: number; body: unknown }) {
   return { ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: async () => reply.body } as Response;
@@ -59,8 +63,17 @@ beforeEach(() => {
   authState.isSignedIn = true; openSignIn.mockClear();
   server.threads = [summary(22, "Referrer · acme.com", true), summary(33, "Member · Asha", false, 2)];
   server.listReply = null; server.threadReply = {}; server.sendBlock = {}; server.postReply = null; server.posts = []; server.gets = [];
+  server.followState = {}; server.followReply = {}; server.followRequests = [];
   Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const followMatch = url.match(/\/api\/users\/(\d+)\/follow$/);
+    if (followMatch && (method === "POST" || method === "DELETE")) {
+      const id = Number(followMatch[1]);
+      server.followRequests.push({ url, method });
+      if (server.followReply[id]) return resolveReply(server.followReply[id]);
+      return respond({ status: method === "POST" ? 201 : 200, body: { following: method === "POST", ...followPayload({ isFollowingViewer: method === "POST" }) } });
+    }
     if (init?.method === "POST") {
       const headers = (init.headers ?? {}) as Record<string, string>;
       server.posts.push({ url, key: headers["Idempotency-Key"], body: JSON.parse(String(init.body)) });
@@ -68,6 +81,8 @@ beforeEach(() => {
       return respond({ status: 201, body: { message: { id: 99 } } });
     }
     server.gets.push(url);
+    const followStateMatch = url.match(/\/api\/users\/(\d+)\/follow-state$/);
+    if (followStateMatch) return resolveReply(server.followState[Number(followStateMatch[1])] ?? { status: 200, body: followPayload() });
     if (url === "/api/dms/threads") return resolveReply(server.listReply ?? { status: 200, body: { threads: server.threads } });
     const id = Number(/\/api\/dms\/threads\/(\d+)$/.exec(url)?.[1]);
     if (server.threadReply[id]) return resolveReply(server.threadReply[id]);
@@ -379,5 +394,92 @@ describe("goal /messages: a chat", () => {
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hello" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(server.posts).toHaveLength(0);
+  });
+});
+
+describe("goal /messages: follow control", () => {
+  it("opening a chat reads follow state and shows the follow control beside the counterpart's name", async () => {
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    await waitFor(() => expect(server.gets).toContain("/api/users/33/follow-state"));
+    const button = await screen.findByRole("button", { name: "Follow" });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.getAttribute("data-skipwait-follow-state")).toBe("not-following");
+    // A 44px phone target (D-437): the control is at least 44px tall on a phone.
+    expect(button.className).toMatch(/max-gdesk:h-12|min-h-11/);
+  });
+
+  it("pressing Follow POSTs, flips to Following, and pressing again DELETEs", async () => {
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    fireEvent.click(await screen.findByRole("button", { name: "Follow" }));
+    await waitFor(() => expect(server.followRequests).toEqual([{ url: "/api/users/33/follow", method: "POST" }]));
+    const following = await screen.findByRole("button", { name: "Following" });
+    expect(following.getAttribute("aria-pressed")).toBe("true");
+    expect(following.getAttribute("data-skipwait-follow-state")).toBe("following");
+    fireEvent.click(following);
+    await waitFor(() => expect(server.followRequests).toEqual([
+      { url: "/api/users/33/follow", method: "POST" },
+      { url: "/api/users/33/follow", method: "DELETE" },
+    ]));
+    const back = await screen.findByRole("button", { name: "Follow" });
+    expect(back.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a failed follow toggle shows a plain alert and keeps the previous state", async () => {
+    server.followReply[33] = { status: 500, body: { error: "We could not save this follow" } };
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    fireEvent.click(await screen.findByRole("button", { name: "Follow" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/We could not save this follow/);
+    const button = screen.getByRole("button", { name: "Follow" });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Following" })).toBeNull();
+  });
+
+  it("shows the mutual state when the pair already follows each other", async () => {
+    server.followState[33] = { status: 200, body: followPayload({ isFollowingViewer: true, isFollowingTarget: true, isMutual: true }) };
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    expect(await screen.findByText("You follow each other")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Following" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("Follows you")).toBeNull();
+  });
+
+  it("shows Follows you, then the mutual line, and clears the follow rule when the follow makes the pair mutual", async () => {
+    server.followState[33] = { status: 200, body: followPayload({ isFollowingTarget: true }) };
+    server.postReply = { status: 403, body: followRule };
+    server.followReply[33] = { status: 201, body: { following: true, ...followPayload({ isFollowingViewer: true, isFollowingTarget: true, isMutual: true }) } };
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    expect(await screen.findByText("Follows you")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hi there" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await screen.findByTestId("goal-dm-follow-rule");
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    expect(await screen.findByText("You follow each other")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("goal-dm-follow-rule")).toBeNull());
+    expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("Hi there");
+    expect(screen.getByRole("button", { name: "Following" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a failed follow-state read leaves the thread usable", async () => {
+    server.followState[33] = { status: 500, body: { error: "We could not load follow info" } };
+    render(<Messages />);
+    await openChat(/Member · Asha/);
+    expect(within(screen.getByRole("list", { name: "Messages" })).getByText("Happy to help")).toBeTruthy();
+    expect(screen.getByLabelText("Message")).toBeTruthy();
+    expect(await screen.findByText(/could not load your follow status/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
+  });
+
+  it("signed out: no follow control and no follow-state read", async () => {
+    authState.isSignedIn = false;
+    render(<Messages />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Your chats." })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
+    expect(server.gets.filter(url => /follow-state$/.test(url))).toEqual([]);
   });
 });
