@@ -6,7 +6,7 @@ vi.mock("./askNoExpiry", async importOriginal => ({
   ASK_NO_EXPIRY_ENABLED: false,
 }));
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "./referral";
-import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, topUpHref } from "./moneyCopy";
+import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, landingReferralCostCopy, topUpHref } from "./moneyCopy";
 import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 /*
@@ -174,5 +174,28 @@ describe("MONEY-free-card-claims: the short free-allowance sentence names the ve
       vi.doUnmock("./planFamily");
       vi.resetModules();
     }
+  });
+});
+
+// MONEY-free-card-claims-how-it-works (D-720000, D-079, D-1259): the two landing cost sentences that render on
+// /how-it-works and every company page carry the same verified-card condition as the short claims; with the mirror
+// off they stay byte-identical to the earlier words.
+describe("MONEY-free-card-claims-how-it-works: the landing cost sentences name the verified card (D-720000)", () => {
+  it("carries the verified-card condition in stepBody and fairRule while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(LANDING_REFERRAL_COST.stepBody).toContain("monthly free allowance with a verified card, then one you purchased.");
+    expect(LANDING_REFERRAL_COST.fairRule).toContain("only your free allowance applies, with a verified card.");
+    for (const line of [LANDING_REFERRAL_COST.stepBody, LANDING_REFERRAL_COST.fairRule]) {
+      expect(line).toContain("with a verified card");
+      expect(line).not.toMatch(/no card needed/i);
+    }
+    expect(landingReferralCostCopy()).toEqual({ stepBody: LANDING_REFERRAL_COST.stepBody, fairRule: LANDING_REFERRAL_COST.fairRule });
+  });
+
+  it("keeps today's exact sentences when the mirror is off", () => {
+    const off = landingReferralCostCopy(false);
+    expect(off.stepBody).toBe("See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.");
+    expect(off.fairRule).toBe("A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.");
+    expect(LANDING_REFERRAL_COST.waitBody).toBe("A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.");
   });
 });
