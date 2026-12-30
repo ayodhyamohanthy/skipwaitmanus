@@ -415,6 +415,60 @@ describe("SHELL-appshell-signin-return: the signed-out Sign in keeps the current
   });
 });
 
+// REFER-shared-pages-give-referral-return (D-2800000): signed out on the shared /inbox and /conversation/<n>
+// pages, the shell's Refer / Give a referral link opens the door with the page's own return target, matching
+// the inline work-email link; seeker routes keep the bare /refer (D-1340).
+describe("REFER-shared-pages-give-referral-return: the give-referral link on shared pages keeps the page", () => {
+  afterEach(() => { cleanup(); state.path = "/requests"; state.signedIn = true; state.referrer = "unverified"; state.credits = { state: "ready", count: 9 }; window.history.replaceState(null, "", "/"); });
+
+  it.each([
+    ["/inbox", "/inbox", "/refer?returnTo=%2Finbox"],
+    ["/conversation/12", "/conversation/12", "/refer?returnTo=%2Fconversation%2F12"],
+    ["/conversation/12?from=inbox", "/conversation/12", "/refer?returnTo=%2Fconversation%2F12%3Ffrom%3Dinbox"],
+    ["/conversation/12?from=other&x=1", "/conversation/12", "/refer?returnTo=%2Fconversation%2F12"],
+  ])("signed out on %s, the goal-give-referral links open the door with the page kept", (route, path, expected) => {
+    state.signedIn = false;
+    state.path = path;
+    window.history.replaceState({}, "", route);
+    render(<AppShell><p>page</p></AppShell>);
+    const giveReferral = screen.getAllByTestId("goal-give-referral");
+    expect(giveReferral.length).toBeGreaterThan(0);
+    for (const link of giveReferral) expect(link.getAttribute("href")).toBe(expected);
+  });
+
+  it("keeps the header Sign in on /inbox on the seeker sign-in (D-1322) and leaves /requests and seeker routes on bare /refer", () => {
+    state.signedIn = false;
+    state.path = "/inbox";
+    window.history.replaceState({}, "", "/inbox");
+    const { unmount } = render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in?returnTo=%2Finbox");
+    unmount();
+    for (const route of ["/requests", "/explore"]) {
+      state.path = route;
+      window.history.replaceState({}, "", route);
+      const rendered = render(<AppShell><p>page</p></AppShell>);
+      for (const link of screen.getAllByTestId("goal-give-referral")) expect(link.getAttribute("href"), route).toBe("/refer");
+      rendered.unmount();
+    }
+  });
+
+  it("leaves the referrer surfaces' give-referral return unchanged (D-1340/D-1378)", () => {
+    state.signedIn = false;
+    for (const [route, path, expected] of [
+      ["/queue?request=7", "/queue", "/refer?returnTo=%2Fqueue%3Frequest%3D7"],
+      ["/referrer?request=901", "/referrer", "/refer?returnTo=%2Freferrer%3Frequest%3D901"],
+    ] as const) {
+      state.path = path;
+      window.history.replaceState({}, "", route);
+      const rendered = render(<AppShell><p>page</p></AppShell>);
+      const giveReferral = screen.getAllByTestId("goal-give-referral");
+      expect(giveReferral.length).toBeGreaterThan(0);
+      for (const link of giveReferral) expect(link.getAttribute("href"), route).toBe(expected);
+      rendered.unmount();
+    }
+  });
+});
+
 // D-222 over D-467: the allowance is the person's, not the surface's, so it shows on every
 // signed-in route and keeps truthful ready/loading/error states wherever it appears. What a
 // referrer must never see is the purchase affordance, and that is what these tests pin.

@@ -101,11 +101,15 @@ describe("login rule: referrer", () => {
     expect(screen.queryByRole("button", { name: /Create a free account/ })).toBeNull();
   });
 
-  it("switching to Give a referral on the shared screen removes every personal and social option", () => {
+  it("choosing Give a referral on the shared screen meets the /refer employer-policy door first", () => {
+    const assign = vi.fn();
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
-    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Company email")).toBeNull();
+    expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("the OTP send call goes to the work-domain OTP route, never to WorkOS", () => {
@@ -194,6 +198,13 @@ describe("login rule: referrer", () => {
     }
     expect(inbox).toContain('referDoorHref("/inbox")');
     expect(conversation).toMatch(/returnPath === "\/inbox"/);
+    // REFER-alerts-referrer-gate (D-2900000): the signed-out /alerts gate carries the same referrer
+    // work-email door link and passkey link beside the seeker Sign in, and never the hosted AuthKit page.
+    const alerts = readFileSync("client/src/pages/goal/alerts/GoalAlerts.tsx", "utf8");
+    expect(alerts, "GoalAlerts.tsx must not use the hosted AuthKit page").not.toMatch(/auth\/workos/);
+    expect(alerts, "GoalAlerts.tsx must use referDoorHref for the referrer work-email sign-in").toContain('referDoorHref("/alerts")');
+    expect(alerts, "GoalAlerts.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
+    expect(alerts).toMatch(/<ReferrerPasskeySignInLink returnTo="\/alerts" primary=\{false\} \/>/);
   });
 
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
