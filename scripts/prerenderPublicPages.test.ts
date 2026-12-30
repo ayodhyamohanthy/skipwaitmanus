@@ -178,9 +178,10 @@ describe("crawlable landing and public snapshots", () => {
 
   it("sends every employee-verify CTA in the public snapshots through the referrer's door (D-973)", () => {
     const all = [...publicSnapshots(), ...entrySnapshots()];
-    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify"]) {
+    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify", "/referrer-setup", "/referrer-home", "/queue", "/referrer/find-candidates", "/referrer/wall-link", "/suggest-company", "/circles"]) {
       const snapshot = all.find(item => item.route === route)!;
       expect(snapshot.markup, route).not.toContain('href="/referrer"');
+      expect(snapshot.markup, route).not.toContain('href="/verify"');
       expect(snapshot.markup, route).toContain('href="/refer"');
     }
     // The wall's post-opportunity link stays: that page now goes through the door itself.

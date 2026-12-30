@@ -18,12 +18,15 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 type DmThreadSummary = { counterpartUserId: number; counterpartLabel: string; lastMessageBody: string; lastMessageIsMine: boolean; lastMessageAt: string; unreadCount: number };
 type DmThreadMessage = { id: number; body: string; createdAt: string; isMine: boolean; moneyRequest?: true };
 type DmThread = { counterpartUserId: number; counterpartLabel: string; messages: DmThreadMessage[] };
+type DmFollowState = { followers: number; followingCount: number; isFollowingViewer: boolean; isFollowingTarget: boolean; isMutual: boolean; joinedMonthYear: string };
 
 export const GOAL_PAGE = { goalLine: "Your chats." } as const;
 const LIST_ERROR = "We could not load your direct messages";
 const OPEN_ERROR = "We could not open this conversation";
 const SEND_ERROR = "We could not send this direct message";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
+const FOLLOW_LOAD_ERROR = "We could not load your follow status.";
+const FOLLOW_UPDATE_ERROR = "We could not save this follow";
 
 function relativeTime(iso: string) {
   const elapsed = Date.now() - new Date(iso).getTime();
@@ -87,6 +90,72 @@ function FollowRule({ rule }: { rule: DmFollowRequired }) {
     <div data-testid="goal-dm-follow-rule" role="status" className="mb-3 border border-g-hairline p-4">
       <p className="flex items-center gap-2 text-g-label text-g-ink"><UserPlus aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />Follow each other to message</p>
       <p className="mt-1 text-g-meta text-g-ink-2">{rule.error}</p>
+    </div>
+  );
+}
+
+/** Follow / Following for the thread's counterpart, wired to the session-gated follow routes. */
+function ThreadFollowControl({ targetUserId, onMutualChange }: { targetUserId: number; onMutualChange: (isMutual: boolean) => void }) {
+  const { getToken } = useAuth();
+  const [state, setState] = useState<DmFollowState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const onMutualChangeRef = useRef(onMutualChange);
+  onMutualChangeRef.current = onMutualChange;
+
+  useEffect(() => {
+    let active = true;
+    setState(null); setError(""); setLoadError("");
+    void fetch(`/api/users/${targetUserId}/follow-state`, { credentials: "include" }).then(async response => {
+      const payload = await readApiJson<DmFollowState & { viewerSignedIn?: boolean; error?: string }>(response, FOLLOW_LOAD_ERROR);
+      if (!response.ok) throw new Error(FOLLOW_LOAD_ERROR);
+      if (!active) return;
+      const next: DmFollowState = { followers: payload.followers ?? 0, followingCount: payload.followingCount ?? 0, isFollowingViewer: payload.isFollowingViewer ?? false, isFollowingTarget: payload.isFollowingTarget ?? false, isMutual: payload.isMutual ?? false, joinedMonthYear: payload.joinedMonthYear ?? "" };
+      setState(next);
+      onMutualChangeRef.current?.(next.isMutual);
+    }).catch(() => { if (active) setLoadError(FOLLOW_LOAD_ERROR); });
+    return () => { active = false; };
+  }, [targetUserId]);
+
+  const toggle = async () => {
+    if (busy || !state) return;
+    setBusy(true); setError("");
+    try {
+      const token = await getToken();
+      let response: Response;
+      try {
+        response = await fetch(`/api/users/${targetUserId}/follow`, { method: state.isFollowingViewer ? "DELETE" : "POST", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      } catch { throw new Error(NETWORK_ERROR); }
+      const payload = await readApiJson<DmFollowState & { following: boolean; error?: string }>(response, FOLLOW_UPDATE_ERROR);
+      if (!response.ok) throw new Error(payload.error || FOLLOW_UPDATE_ERROR);
+      const next: DmFollowState = {
+        ...state,
+        followers: payload.followers ?? state.followers,
+        followingCount: payload.followingCount ?? state.followingCount,
+        isFollowingViewer: payload.following ?? payload.isFollowingViewer ?? !state.isFollowingViewer,
+        isFollowingTarget: payload.isFollowingTarget ?? state.isFollowingTarget,
+        isMutual: payload.isMutual ?? state.isMutual,
+        joinedMonthYear: payload.joinedMonthYear || state.joinedMonthYear,
+      };
+      setState(next);
+      onMutualChangeRef.current?.(next.isMutual);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : FOLLOW_UPDATE_ERROR); }
+    finally { setBusy(false); }
+  };
+
+  if (loadError) return <p role="status" data-skipwait-follow-error className="text-g-meta text-g-ink-2">{loadError}</p>;
+  if (!state) return null;
+
+  const mutualLine = state.isMutual ? "You follow each other" : state.isFollowingTarget ? "Follows you" : "";
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1" data-skipwait-follow="row">
+      {mutualLine ? <span data-skipwait-follow-mutual className="text-g-meta text-g-ink-2">{mutualLine}</span> : null}
+      <button type="button" onClick={() => { void toggle(); }} aria-pressed={state.isFollowingViewer} aria-busy={busy ? "true" : undefined} aria-disabled={busy ? "true" : undefined} data-skipwait-follow-state={state.isFollowingViewer ? "following" : "not-following"}
+        className={`inline-flex min-h-11 items-center rounded-g-control border px-3.5 text-g-label transition-colors duration-(--g-dur-hover) ease-g-out ${state.isFollowingViewer ? "border-g-control-edge bg-g-surface-selected text-g-ink" : "border-g-ink text-g-ink hover:bg-g-surface-hover"}`}>
+        {busy ? "Saving…" : state.isFollowingViewer ? "Following" : "Follow"}
+      </button>
+      {error ? <span role="alert" className="text-g-meta text-g-crimson">{error}</span> : null}
     </div>
   );
 }
@@ -246,7 +315,9 @@ export default function GoalMessages() {
   if (thread) {
     return shell(<>
       <button type="button" onClick={closeThread} className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />All chats</button>
-      <h1 className="mt-2 text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+        <ThreadFollowControl targetUserId={thread.counterpartUserId} onMutualChange={mutual => { if (mutual) setFollowRule(null); }} />      </div>
       {!online ? <OfflineNotice /> : null}
       <ol aria-label="Messages" className="mt-4 grid gap-2 pb-4" data-skipwait-thread="open">
         {thread.messages.map(message => (

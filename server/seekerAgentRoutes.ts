@@ -14,6 +14,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
+import { skippyAccessSchema } from "../shared/skippyAccess";
 import { fitPacketResponseSchema, type FitPacketResponse } from "../shared/fitPacket";
 import type { VerifiedHistoryExpiryDays, VerifiedHistoryMe } from "../shared/verifiedHistory";
 import type { GivingCardOwnerResponse, GivingCardPublicResponse, GivingCardSettings } from "../shared/givingCard";
@@ -4163,6 +4164,32 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `${kind} failed` });
       return skippieUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-skippie-access (D-443 (2), D-740000): the grant owner's own Skippy availability ----
+  // Same SKIPPIE_SEEKER_ENABLED and skippieSeekerAllowed verdict the person's GET /api/skippie/access
+  // route and the account menu, /explore Skippy entry and /requests prefetch read, always on the grant
+  // owner's own user id. Any live grant reads; the audit detail carries the outcome only, never
+  // allow-list ids, user id, session, resumes or another account's verdict.
+  app.get("/api/agent/v1/skippie/access", skippieLimit, async (req, res) => {
+    const action = "agent.skippie_access_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const skippie = deps.skippie;
+    if (!skippie) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.skippieAccessUnavailable });
+    }
+    try {
+      const available = skippie.enabled() && skippie.allowed(grant.userId);
+      const view = skippyAccessSchema.parse({ available });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.skippieAccessUnavailable });
     }
   });
 
