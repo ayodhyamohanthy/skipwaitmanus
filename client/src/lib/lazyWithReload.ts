@@ -132,6 +132,62 @@ export function reloadOnceForStaleChunk(deps: StaleChunkReloadDeps = browserDeps
   return true;
 }
 
+/**
+ * A dynamic import that failed, named where it happened.
+ *
+ * WEBAPP-4D/4S (30 Dec 2026): five delivery faults in one night surfaced as five different app bugs. A rejected import
+ * reached the app as whatever the browser happened to say - and when it said nothing recognisable, the failure was
+ * read further down as an undefined property, so the report named the caller's line instead of the missing chunk.
+ * This names the failure at the import site, once per page, with the chunk URL when the browser gives one.
+ */
+export type ChunkImportFailure = Error & { chunkUrl: string | null; importFailed: true };
+
+/** The chunk a failed import names, when the browser names one: Chrome, Safari and Firefox all put the URL in the text. */
+const CHUNK_URL_IN_MESSAGE = /(https?:\/\/[^\s"'()]+\.(?:m?js|css))(?:\?[^\s"'()]*)?/i;
+
+/**
+ * The failure as an error that says what it is, annotated where it already is.
+ *
+ * It is the same object the import threw, not a copy: the error boundary that catches it reports that object, and a
+ * copy would make its report describe a different error than the one it caught - the boundary's own context lost the
+ * chunk, and two objects for one failure is how a count of import failures stops being a count of anything. The
+ * message is left exactly as the browser wrote it, because this error can reach the error screen and rewriting what a
+ * person reads there would be a copy change smuggled in with a telemetry fix.
+ */
+export function chunkImportError(error: unknown): ChunkImportFailure {
+  const message = error instanceof Error ? error.message : String(error);
+  const failure = (error instanceof Error ? error : new Error(message)) as ChunkImportFailure;
+  failure.chunkUrl = message.match(CHUNK_URL_IN_MESSAGE)?.[1] ?? null;
+  failure.importFailed = true;
+  return failure;
+}
+
+type ChunkImportReporter = (error: unknown, context?: Record<string, unknown>) => void;
+let chunkImportReporter: ChunkImportReporter | null = null;
+let reportedChunkImportInThisPage = false;
+
+/**
+ * Where a failed import is reported. Registered once by the app shell rather than imported here: this module is in
+ * every page's import graph, and pulling the error reporter into it is the weight the predicate in staleChunkError
+ * exists to avoid.
+ */
+export function setChunkImportReporter(reporter: ChunkImportReporter | null): void { chunkImportReporter = reporter }
+/** Test-only: forget the reporter and the once-per-page guard. */
+export function resetChunkImportReporterForTest(): void { chunkImportReporter = null; reportedChunkImportInThisPage = false }
+
+/**
+ * Names a failed import and reports it once per page. A page that fails one import usually fails several as the route
+ * loads, and the report that matters is the first one; the reload guard is what stops a loop, not this.
+ */
+export function reportChunkImportFailure(error: unknown, extra: Record<string, unknown> = {}): ChunkImportFailure {
+  const failure = chunkImportError(error);
+  if (!reportedChunkImportInThisPage && chunkImportReporter) {
+    reportedChunkImportInThisPage = true;
+    try { chunkImportReporter(failure, { source: "lazy-import", chunkUrl: failure.chunkUrl, route: typeof location === "undefined" ? "" : location.pathname, ...extra }); } catch { /* reporting never breaks an import */ }
+  }
+  return failure;
+}
+
 /** React.lazy, plus one automatic reload when the page's file is gone after a deploy. */
 export function lazyWithReloadUsing(deps: StaleChunkReloadDeps): typeof lazy {
   const online = deps.online ?? browserOnline;
@@ -145,14 +201,16 @@ export function lazyWithReloadUsing(deps: StaleChunkReloadDeps): typeof lazy {
           unsubscribe();
           factory().then(resolve, (retryError: unknown) => {
             if ((needsReload(retryError) || isEmptyNamespaceRead(retryError)) && reloadOnceForStaleChunk(deps)) return;
-            reject(retryError);
+            reject(reportChunkImportFailure(retryError));
           });
         });
       });
     }
     // While the page reloads, stay on the loading fallback instead of flashing the error screen.
     if ((needsReload(error) || isEmptyNamespaceRead(error)) && reloadOnceForStaleChunk(deps)) return new Promise<never>(() => {});
-    throw error;
+    // Not a shape the reload can fix: name it here, where the import failed, rather than letting the caller's own
+    // line be the only thing a report ever says.
+    throw reportChunkImportFailure(error);
   }));
 }
 

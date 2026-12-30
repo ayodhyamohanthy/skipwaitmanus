@@ -19,7 +19,7 @@ export default defineConfig({
   // sharing the journeys' "./.results" deleted the phone speed report and every shard-1 capture (#5287). The proof's
   // own screenshots go to e2e/.results/no-show-warning/ explicitly and are unaffected.
   outputDir: "./.results/no-show-warning-output",
-  testMatch: "no-show-warning.e2e.ts",
+  testMatch: "no-show-warning.proof.ts",
   webServer: webServer
     ? { ...webServer, env: { ...(webServer.env ?? {}), NO_SHOW_BAN_ENABLED: "true", NO_SHOW_WARNING_PROOF: "1" } }
     : webServer,

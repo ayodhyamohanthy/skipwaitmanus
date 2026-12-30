@@ -716,7 +716,7 @@ describe("unsafe container answers fail closed", () => {
     expect(dom.querySelector('a[href="/explore"]')).not.toBeNull();
   });
 
-  // STYLE-company-failure-page (owner, 29 Dec 2026): the failure page is a document the edge builds itself, so it
+  // STYLE-company-failure-page (main's operator, 29 Dec 2026): the failure page is a document the edge builds itself, so it
   // has no shell to inherit a stylesheet from. Reported from production on 28 Dec: /explore/wipro answered the 503
   // as bare browser HTML - black serif text, blue underlined links, no product. It must paint with the product's
   // own rules and still offer both ways out.

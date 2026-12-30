@@ -46,6 +46,41 @@ describe("health planes",()=>{
   const bad=express();registerHealthRoutes(bad,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("mysql://secret")}});
   const b=await request(bad).get("/api/health/latency");expect(b.status).toBe(200);expect(b.body.dbRoundTripMs).toBeNull();expect(JSON.stringify(b.body)).not.toMatch(/mysql|secret/);
  });
+ // LATENCY-best-of-three (30 Dec 2026): one slow or failed attempt must not turn a working database into a null.
+ it("keeps the reading when one of the three attempts fails",async()=>{
+  let n=0;const app=express();
+  registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{n++;if(n===1)throw new Error("mysql://secret");return 1}});
+  const res=await request(app).get("/api/health/latency");
+  expect(res.status).toBe(200);
+  expect(typeof res.body.dbRoundTripMs).toBe("number");
+  expect(res.body.samplesMs).toHaveLength(2);
+  expect(JSON.stringify(res.body)).not.toMatch(/mysql|secret/);
+ });
+ it("still answers null, with no samples, when every attempt fails",async()=>{
+  let n=0;const app=express();
+  registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{n++;throw new Error("no db")}});
+  const res=await request(app).get("/api/health/latency");
+  expect(n).toBe(3);
+  expect(res.body.dbRoundTripMs).toBeNull();
+  expect(res.body.samplesMs).toEqual([]);
+ });
+ // LATENCY-name-the-failure (30 Dec 2026): a null reading names which failure it was, in a fixed word, so the next
+ // person reading the route from outside does not need the container log to know what to look for.
+ it("names the failure when the ping throws, and never the error's own text",async()=>{
+  const noHandle=express();registerHealthRoutes(noHandle,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("no db")}});
+  const a=await request(noHandle).get("/api/health/latency");
+  expect(a.body.dbRoundTripFailure).toBe("no_db");
+  const query=express();registerHealthRoutes(query,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>{throw new Error("Access denied for user 'sw'@'10.0.0.1' to database 'prod'")}});
+  const b=await request(query).get("/api/health/latency");
+  expect(b.body.dbRoundTripFailure).toBe("query");
+  expect(JSON.stringify(b.body)).not.toMatch(/Access denied|10\.0\.0\.1|prod/);
+ });
+ it("says nothing about failure when the reading succeeded",async()=>{
+  const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>true,lastError:()=>undefined,dbPing:async()=>1});
+  const res=await request(app).get("/api/health/latency");
+  expect(typeof res.body.dbRoundTripMs).toBe("number");
+  expect(res.body).not.toHaveProperty("dbRoundTripFailure");
+ });
  // POOL-headroom-facts (30 Dec 2026): the ceiling, the live count and the peak, read in the ping's existing statement so
  // the probe still costs one round trip. D-100 put this route on notice for publishing server internals to an anonymous
  // caller, so the public body keeps its old shape and only an authenticated administrator sees the three numbers.

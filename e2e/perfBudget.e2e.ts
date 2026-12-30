@@ -19,6 +19,8 @@ interface Measurement {
   readiness: PerfRoute["readiness"];
   status: "measured" | "error" | "setup_failed";
   realPageMs?: number;
+  /** The readiness predicate satisfied, clocked from navigation start: when the page was actually usable. */
+  usableMs?: number;
   responseStatus?: number;
   finalPath?: PerfRoute["path"];
   ready: boolean;
@@ -109,8 +111,11 @@ function medianOf(route: PerfRoute, samples: readonly Measurement[]): Measuremen
   const first = runs[0];
   if (!first) return { ...route, status: "setup_failed", ready: false, routeMatched: false, authMatched: false, identityMatched: false, setupComplete: false };
   const median = medianOfTimes(runs.map(run => run.realPageMs));
+  // The usable reading is reported beside the budget number and is not part of what makes a route clean: a route that
+  // measured three times still reports it, so a slow graph cannot hide a fast hero or the other way round.
+  const usableMedian = medianOfTimes(runs.map(run => run.usableMs));
   const clean = runs.length === PERF_RUNS && runs.every(run => run.status === "measured" && Number.isFinite(run.realPageMs));
-  return { ...first, status: clean ? "measured" : "error", realPageMs: median ?? undefined };
+  return { ...first, status: clean ? "measured" : "error", realPageMs: median ?? undefined, usableMs: usableMedian ?? undefined };
 }
 
 // Uses the real app's data and DOM. No route fulfillment, cached page or synthetic baseline.
@@ -163,17 +168,24 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
       const navigation = await page.goto(new URL(route.path, origin).href, { waitUntil: "domcontentloaded", timeout: 45_000 });
       if (navigation) result.responseStatus = navigation.status();
       if (!navigation?.ok()) throw new Error("navigation_http_error");
+      // PERF-budget-usable (30 Dec 2026): the moment the predicate first passes, on the page's own clock. performance.now()
+      // counts from navigation start, so this is usable-ms from navigation, not from the end of the harness's own waits.
+      // realPageMs below is deliberately left exactly as it was - it is the DCL-bound number the persisted budget judges.
+      let usableMs: number | undefined;
       await expect.poll(async () => {
         if (runtimeFailed || !exactRoute(samplePage, origin, route)) throw new Error("navigation_or_runtime_failed");
         if (!perfDataReady(route.id, evidence)) return false;
         // Scroll is measured. A below-fold DOM marker alone never proves a visible main-content paint.
         await samplePage.evaluate(selector => document.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "instant" }), anchors[route.id]);
-        return samplePage.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 });
+        const satisfied = await samplePage.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 });
+        if (satisfied && usableMs === undefined) usableMs = await samplePage.evaluate(() => Math.round(performance.now()));
+        return satisfied;
       }, { timeout: 45_000, intervals: [25, 50, 100], message: `${route.id}: resolved_content_missing` }).toBe(true);
       // Observe a paint opportunity after all required data and content have resolved.
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       result.ready = await page.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 }) && perfDataReady(route.id, evidence) && !runtimeFailed;
       result.realPageMs = await page.evaluate(() => performance.now());
+      result.usableMs = usableMs;
       result.routeMatched = exactRoute(page, origin, route);
       if (result.routeMatched) result.finalPath = route.path;
       result.status = result.ready && result.routeMatched ? "measured" : "error";
@@ -199,7 +211,9 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
   for (const route of PERF_ROUTES) measurements.push(medianOf(route, samples));
   const perRun = PERF_ROUTES.map(route => {
     const times = samples.filter(sample => sample.id === route.id).map(sample => (Number.isFinite(sample.realPageMs) ? Math.round(sample.realPageMs as number) : null));
-    return `${route.id} ${times.map(time => (time === null ? "n/a" : `${time}ms`)).join("/")} -> median ${Math.round(measurements.find(measurement => measurement.id === route.id)?.realPageMs ?? 0)}ms`;
+    const usable = samples.filter(sample => sample.id === route.id).map(sample => (Number.isFinite(sample.usableMs) ? Math.round(sample.usableMs as number) : null));
+    return `${route.id} ${times.map(time => (time === null ? "n/a" : `${time}ms`)).join("/")} -> median ${Math.round(measurements.find(measurement => measurement.id === route.id)?.realPageMs ?? 0)}ms`
+      + ` | usable ${usable.map(time => (time === null ? "n/a" : `${time}ms`)).join("/")}`;
   });
   const sha = process.env.GITHUB_SHA;
   const sourceSha = sha && /^[a-f0-9]{40}$/.test(sha) ? sha : undefined;
