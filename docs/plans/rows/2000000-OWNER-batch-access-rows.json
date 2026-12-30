@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "owner-batch-access-rows",
   "branch": "agent/queue/owner-batch-access-rows",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2000000",
   "dependsOn": [],
   "epic": "ROADMAP",
