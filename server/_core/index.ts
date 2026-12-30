@@ -428,7 +428,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // KEYWORD-demand (owner, 23 Dec 2026): "refer me here" at a company with no referrer yet, and the
   // admin ranking that turns it into where to recruit the first referrer.
   registerCompanyReferralDemandRoutes(app, { resolveIdentity, store: createLazyCompanyReferralDemandStore() });
-  // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
+  // ALERTS-channels (D-571): one encrypted alert destination per person; ALERTS_CHANNELS_ENABLED is true (shared/alertChannels.ts), false is the one-line rollback.
   registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
   // is the one-line rollback (404 before identity or storage work, UI renders nothing).

@@ -4,8 +4,8 @@
 // Read-only and private: the user id comes only from the session, never from the request.
 // The card itself stays on the seeker's device; this endpoint returns only the existing
 // profile facts a card may start from (skills, current company, target roles, location) and
-// leaves blanks empty, so nothing is invented (D-086). The same endpoint is the agent read
-// path under the person's own grant (D-443).
+// leaves blanks empty, so nothing is invented (D-086). The same loader and shaped prefill
+// serve /api/agent/v1/pitch-card under the person's own grant (D-443, D-49000).
 import type { Express, Request } from "express";
 import { eq } from "drizzle-orm";
 import { profiles } from "../drizzle/schema";
@@ -80,7 +80,7 @@ export type PitchCardRouteDeps = {
   loadPrefill?: (userId: number) => Promise<PitchCardPrefill>;
 };
 
-async function loadFromDb(userId: number): Promise<PitchCardPrefill> {
+export async function loadPitchCardPrefill(userId: number): Promise<PitchCardPrefill> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const row = (await db.select({
@@ -90,7 +90,7 @@ async function loadFromDb(userId: number): Promise<PitchCardPrefill> {
 }
 
 export function registerPitchCardRoutes(app: Express, deps: PitchCardRouteDeps): void {
-  const loadPrefill = deps.loadPrefill ?? loadFromDb;
+  const loadPrefill = deps.loadPrefill ?? loadPitchCardPrefill;
   app.get(PITCH_CARD_PATH, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     try {
