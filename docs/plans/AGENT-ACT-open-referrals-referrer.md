@@ -83,4 +83,4 @@
 
 ## Status
 
-- AGENT-ACT-open-referrals-referrer: todo — registered by the CEO review D-122000; no implementation yet.
+- AGENT-ACT-open-referrals-referrer: in progress — DeepSeek · 9584 — 2026-12-30 — branch agent/queue/agent-act-open-referrals-referrer.
