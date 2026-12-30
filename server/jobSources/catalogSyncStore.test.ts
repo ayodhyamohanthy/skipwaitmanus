@@ -541,6 +541,62 @@ describe("one job shows once and the company's own board wins (JOBS-search-scale
   });
 });
 
+describe("OPS-catalog-deadlock: the cross-source close runs after the commit, not inside it", () => {
+  // Two sweeps took catalogJobs rows in opposite orders: A held source 7 and wrote source 9's row, B held 9 and wrote
+  // 7's. The close now leaves the per-source transaction and runs in ascending id after it commits (Sentry
+  // SKIPWAIT-BACKEND-33). These pin the two properties that would silently disappear if someone moved it back.
+  const otherSource = { ...source, id: 9, boardToken: "fictional-other", evidenceUrl: "https://other.example.test" };
+  const incoming = (externalId: string, dedupeKey: string | null): CatalogJobUpsert => ({
+    companyId: 3, sourceId: 7, externalId, title: "Role a", rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const,
+    department: null, jobFunction: null, level: 5, applyUrl: "https://careers.example.test/jobs/a", snippet: "Build things.",
+    publishedAt: new Date("2026-12-01T09:30:00.000Z"), employmentType: null, salaryMin: null, salaryMax: null,
+    salaryCurrency: null, salaryPeriod: null, dedupeKey,
+  });
+  const duplicate = {
+    id: 7001, companyId: 3, sourceId: 9, externalId: "other-1", title: "Role a", rawLocation: "Pune", locations: '["Pune"]',
+    workMode: "onsite", department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: "https://other.example.test/jobs/a",
+    snippet: "Build things.", publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null, dedupeKey: "k1",
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE,
+  };
+  const fixtureFor = () => createInMemoryDrizzle([
+    [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE }, { ...otherSource, createdAt: BEFORE, updatedAt: BEFORE }]],
+    [catalogJobs, [duplicate]],
+  ]);
+
+  it("leaves another source's row open when the transaction returns, and closes it only afterwards", async () => {
+    const fixture = fixtureFor();
+    let closedAtInsideTransaction: unknown = "the transaction never ran";
+    const observed = {
+      ...fixture.db,
+      transaction: (run: Parameters<typeof fixture.db.transaction>[0]) => fixture.db.transaction(async tx => {
+        const result = await run(tx);
+        // Read at the last instant before the commit: if the close were still inside the transaction, the row would
+        // already be closed here. This is the assertion that fails if the call moves back in.
+        closedAtInsideTransaction = fixture.rows(catalogJobs).find(row => row.id === 7001)?.closedAt;
+        return result;
+      }),
+    };
+    database.getDb.mockResolvedValue(observed);
+    const store = await createDrizzleCatalogSyncStore();
+    const outcome = await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
+    expect(outcome).toEqual({ applied: true, closed: 0, count: 1 });
+    expect(closedAtInsideTransaction).toBeNull();
+    expect(fixture.rows(catalogJobs).find(row => row.id === 7001)?.closedAt).toEqual(NOW);
+  });
+
+  it("a second sync leaves the first close timestamp where it was", async () => {
+    const fixture = fixtureFor();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
+    const later = new Date("2026-12-06T13:00:00Z");
+    await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next2"' }, later);
+    // The close is guarded by isNull(closedAt), so a second pass cannot move the timestamp or reopen the row.
+    expect(fixture.rows(catalogJobs).find(row => row.id === 7001)?.closedAt).toEqual(NOW);
+  });
+});
+
 describe("a not-modified sync re-parses stored places (JOBS-1930-location-reparse, D-595)", () => {
   const storedJob = (id: number, change: Partial<StoredCatalogJob> = {}): StoredCatalogJob => ({
     id: 1000 + id, externalId: String(id), title: `Role ${id}`, rawLocation: "Pune", locations: '["Pune"]', workMode: "onsite",
