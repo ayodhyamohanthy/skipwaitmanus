@@ -1030,6 +1030,65 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       });
     }
 
+    // The one thing the job-detail work cannot prove locally: closing a job sheet remounts the list, jsdom does not
+    // reproduce that, so the focus restore is reasoned rather than tested. A real browser is the only place it settles.
+    // If the row control is not in the DOM at all, this records not-run rather than inventing a red about a selector
+    // this suite does not own.
+    if (!failure) {
+      await step(page, info, "jobs-detail-focus", async () => {
+        const rowSelector = '[class*="jobs-result-details"], [data-testid*="jobs-result-details"], [id*="jobs-result-details"]';
+        await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+        const rows = page.locator(rowSelector);
+        const count = await rows.count().catch(() => 0);
+        if (count === 0) {
+          measured.taken.push({ name: "jobs-detail-focus", value: "not-run reason=no jobs-result-details control in the DOM" });
+          return;
+        }
+        const beforeFocus = await page.evaluate(() => (document.activeElement?.tagName ?? "none").toLowerCase());
+        await rows.first().click({ timeout: STEP_TIMEOUT });
+        const dialog = page.locator('[role="dialog"][aria-modal="true"]').first();
+        const opened = await dialog.waitFor({ state: "visible", timeout: 30_000 }).then(() => true).catch(() => false);
+        if (!opened) {
+          measured.taken.push({ name: "jobs-detail-focus", value: "not-run reason=the job sheet did not open from the row control" });
+          return;
+        }
+        const closer = dialog.getByRole("button", { name: /close|back|done/i }).first();
+        let closedBy = "Escape";
+        if (await closer.isVisible().catch(() => false)) {
+          closedBy = "the sheet's own close control";
+          await closer.click({ timeout: STEP_TIMEOUT }).catch(() => { closedBy = "the close control would not click"; });
+        } else {
+          await page.keyboard.press("Escape").catch(() => {});
+        }
+        await dialog.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
+        const after = await page.evaluate((selector: string) => {
+          const active = document.activeElement as HTMLElement | null;
+          const rowsInDom = document.querySelectorAll(selector).length;
+          const first = document.querySelector(selector) as HTMLElement | null;
+          const box = first?.getBoundingClientRect();
+          return {
+            tag: active ? active.tagName.toLowerCase() : "none",
+            label: (active?.getAttribute("aria-label") ?? active?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40),
+            className: (active?.getAttribute("class") ?? "").slice(0, 80),
+            isRow: Boolean(active && active.matches(selector)),
+            rowsInDom,
+            firstRowBox: box ? `${Math.round(box.width)}x${Math.round(box.height)}@${Math.round(box.x)},${Math.round(box.y)}` : "none",
+            firstRowVisibility: first ? `${getComputedStyle(first).visibility}/${getComputedStyle(first).display}` : "none",
+          };
+        }, rowSelector).catch(() => null);
+        measured.taken.push({
+          name: "jobs-detail-focus",
+          value: `closed=${closedBy} active=${after?.tag ?? "unreadable"} row=${after?.isRow ?? "unreadable"} rows=${after?.rowsInDom ?? "unreadable"} label="${after?.label ?? ""}"`,
+        });
+        if (!after || !after.isRow) {
+          throw new Error(`after the job sheet closed, focus did not return to the row control: activeElement=${after?.tag ?? "unreadable"}`
+            + ` "${after?.label ?? ""}" class="${after?.className ?? ""}"; rows in the DOM=${after?.rowsInDom ?? "unreadable"}`
+            + ` first row ${after?.firstRowBox ?? "none"} visibility/display=${after?.firstRowVisibility ?? "none"};`
+            + ` closed by ${closedBy}; focus before opening was on ${beforeFocus}`);
+        }
+      });
+    }
+
     await step(page, info, "seeker-sign-in", async () => {
       await signIn(page, "seeker");
       await verifyRoleIdentity(page, "seeker", expectation);
