@@ -188,7 +188,7 @@ describe("loadReferrerBonusTracker shared reader (D-443 (2), D-310000)", () => {
   });
 
   it("refuses an injected tracker that would add an extra field to the strict response", async () => {
-    const extra = { ...VERIFIED_TRACKER, outcomesEnabled: false } as unknown as ReferrerBonusTrackerData;
+    const extra = { tracker: { ...VERIFIED_TRACKER.tracker, outcomesEnabled: false }, domain: VERIFIED_TRACKER.domain } as unknown as ReferrerBonusTrackerData;
     const result = await loadReferrerBonusTracker(7, { referrerTracker: async () => extra, store: async () => fakeStore().store, now: noNow });
     expect(result).toEqual({ ok: false, reason: "unavailable", cause: "error" });
   });
