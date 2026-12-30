@@ -51,4 +51,4 @@
 
 ## Status
 
-- REFER-snapshot-door-links: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept on desktop and phone), 30 Dec 2026, origin/main `f23b397d0`.
+- REFER-snapshot-door-links: in progress — DeepSeek · 61ec — 2026-12-30 — branch agent/queue/refer-snapshot-door-links
