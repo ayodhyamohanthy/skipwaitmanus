@@ -44,4 +44,4 @@
 
 ## Status
 
-- EXPLORE-claim-row-separator: registered by the CEO review (D-43000), 30 Dec 2026 — row `docs/plans/rows/43000-EXPLORE-claim-row-separator.json`, `status: todo`, `syncedTo: D-43000`.
+- EXPLORE-claim-row-separator: in progress — DeepSeek · 6c10 (took over from Codex GPT-6 · e327) — 2026-12-30 — branch `agent/queue/explore-claim-row-separator`: `18da257b11` adds `max-gdesk:hidden` to the separator span and the pin in `companyTouchTargets.test.tsx`; verified red-first (2 signed-out/verified separator cases fail at pre-change `4654671585`, 8 passed; 10/10 at head), `pnpm check`, `design-token-audit`, migration lint, deploy triggers and `pnpm build` pass (built CSS carries `.max-gdesk\:hidden` inside `@media not all and (min-width:40.0625rem)`); local Playwright readback at 390x844 and 320x568 on `/explore/cloudflare` and `/explore/stripe` shows the separator `display:none` with the links on two rows and overflow 0, and at 1280x900 the separator visible on one line; BrowserStack and live proof unverified.
