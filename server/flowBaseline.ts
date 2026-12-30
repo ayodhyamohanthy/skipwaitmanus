@@ -149,21 +149,25 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   // sandbox asks never inflate the card.
   let expiriesTotal = 0;
   let expiriesLast7 = 0;
-  // Time to a referrer's first decision: the earliest accept or pass per ask.
-  const firstDecision = new Map<number, number>();
+  const firstInWindow = new Map<number, number>();
   for (const transition of transitions) {
     const at = toMs(transition.createdAt);
     if (transition.action === "expire" && createdById.has(transition.requestId)) {
       expiriesTotal += 1;
       if (at >= nowMs - WEEK_MS) expiriesLast7 += 1;
     }
-    if (!DECISION_ACTIONS.has(transition.action)) continue;
-    if (!Number.isFinite(at)) continue;
-    const current = firstDecision.get(transition.requestId);
-    if (current === undefined || at < current) firstDecision.set(transition.requestId, at);
+    if (!DECISION_ACTIONS.has(transition.action) || !createdById.has(transition.requestId)) continue;
+    if (!Number.isFinite(at) || at < windowStartMs || at > nowMs) continue;
+    const current = firstInWindow.get(transition.requestId);
+    if (current === undefined || at < current) firstInWindow.set(transition.requestId, at);
   }
+  // D-50000001: an older ask may already have had a pass before this window.
+  // A colleague's later decision is still activity, but cannot restart the response clock.
+  const olderIds = Array.from(firstInWindow.keys()).filter(id => createdById.get(id)! < windowStartMs);
+  const prior = await source.loadPriorDecisionRequestIds(olderIds, windowStartMs);
   const latencySamples: number[] = [];
-  for (const [requestId, decidedAt] of Array.from(firstDecision.entries())) {
+  for (const [requestId, decidedAt] of Array.from(firstInWindow.entries())) {
+    if (prior.has(requestId)) continue;
     const createdAt = createdById.get(requestId);
     if (createdAt !== undefined && decidedAt >= createdAt) latencySamples.push(decidedAt - createdAt);
   }

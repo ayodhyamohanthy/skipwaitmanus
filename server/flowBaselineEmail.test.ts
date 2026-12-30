@@ -24,6 +24,7 @@ const source: FlowBaselineSource = {
   ],
   loadPassedRequestIds: async () => [2],
   loadTransitionsSince: async () => [{ requestId: 2, actorUserId: 11, action: "pass", createdAt: new Date(MONDAY - DAY), resultingStatus: "pending" }],
+  loadPriorDecisionRequestIds: async () => new Set<number>(),
   loadReferrerProfiles: async () => [referrer(11, "acme.com"), referrer(12, "acme.com", { paused: true }), referrer(13, "beta.com", { referralCapacity: 1 })],
   loadAllocatedSlotCounts: async () => new Map([[13, 1]]),
   loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }, { companyId: 2, domain: "beta.com" }],
