@@ -57,4 +57,4 @@
 
 ## Status
 
-- DEPLOY-rollback-outcome-truth: in progress — DeepSeek · c4cf — 2026-12-30 — branch agent/queue/deploy-rollback-outcome-truth
+- DEPLOY-rollback-outcome-truth: done — 5fda5de21e — DeepSeek V4.1 Flash · bb75 (takeover from DeepSeek · c4cf) — 2026-12-30 — branch agent/queue/deploy-rollback-outcome-truth — rollback_to_current reads production after the rollback poll: a ready EXPECTED_SHA is named as the promoted release still serving (rollback did not take, no rollback.yml guidance), a ready before_sha is verified, any other answer keeps the guidance plus the actual HTTP/sha/state; poll_cloudflare_readiness names an identity mismatch with expected and seen sha on timeout; red-first deployContainerImagePath.test.ts (2 new cases fail on main's scripts, pass after) and poll-cloudflare-readiness.test.sh (deterministic virtual clock, identity-mismatch pin); focused 13/13 and sh pass, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI remains.
