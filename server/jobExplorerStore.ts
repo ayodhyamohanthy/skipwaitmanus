@@ -480,7 +480,10 @@ export async function readCombinedAggregates(snapshot: JobExplorerSnapshot, stat
   const parsed = rows(combinedAggregateRow, await snapshot.execute(statement));
   const payloadOf = (row: { payload: string | Record<string, unknown> }): Record<string, unknown> =>
     typeof row.payload === "string" ? z.record(z.string(), z.unknown()).parse(JSON.parse(row.payload)) : row.payload;
-  const of = (kind: string) => parsed.filter(row => row.kind === kind).map(row => ({ ...payloadOf(row), count: row.n }));
+  // Object.assign, not a spread: the payload's keys are dynamic, and a spread of a Record into an object
+  // literal narrows to the keys the literal names.
+  const of = (kind: string): Array<Record<string, unknown>> =>
+    parsed.filter(row => row.kind === kind).map(row => Object.assign({}, payloadOf(row), { count: row.n }));
   const summary = of("summary");
   if (summary.length !== 1) throw new Error("Invalid job search total");
   const locations = of("locations").map(row => ({ locations: row.locations, workMode: row.workMode, count: row.count }));
