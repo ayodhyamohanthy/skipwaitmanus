@@ -184,7 +184,18 @@ describe("goal /report", () => {
     await screen.findByRole("heading", { level: 1, name: REPORT_LINE });
     assertGoalPage(container, { goalLine: REPORT_LINE });
     expect(screen.getByRole("button", { name: "Sign in" })).toBe(primary(container));
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Freport");
+    expect(container.textContent).toContain("Give referrals? You can sign in with your work email.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("pins the referrer work-email door and passkey link on the signed-out /report gate", () => {
+    const source = readFileSync("client/src/pages/goal/support/GoalReport.tsx", "utf8");
+    expect(source).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+    expect(source).toContain("ReferrerPasskeySignInLink");
+    expect(source).toContain('referDoorHref("/report")');
+    expect(source).toContain('<ReferrerPasskeySignInLink returnTo="/report" primary={false} />');
+    expect(source).toContain("Give referrals? You can");
   });
 
   it("does not show preview-only copy", async () => {
@@ -487,6 +498,7 @@ describe("review 6562676959: additional items that reproduce in the owned files"
     expect(signIn).toBe(primary(container));
     expect(signIn.parentElement?.closest("button")).toBeNull();
     expect(container.querySelectorAll("button button")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Freport");
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
   });
