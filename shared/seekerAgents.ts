@@ -1878,6 +1878,10 @@ export const AGENT_ERROR = {
   trustScoreNotAvailable: "Your private referral score is not available.",
   /** D-443 (2), AGENT-ACT-trust-score: the scoring store is unavailable right now. */
   trustScoreUnavailable: "Your private referral score is unavailable right now. Try again in a minute.",
+  /** D-443 (2), D-760000 (AGENT-ACT-request-readiness-tag): the grant owner cannot preview this pending request, or it is not a pending request. */
+  readinessTagNotAvailable: "This private request is not available to your verified company account",
+  /** D-443 (2), D-760000 (AGENT-ACT-request-readiness-tag): the readiness service is unavailable right now. */
+  readinessTagUnavailable: "This readiness signal is unavailable right now. Try again in a minute.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): best bets takes no filters. */
   bestBetsQuery: "Best bets takes no filters.",
   /** D-443 (2), D-1007 (AGENT-ACT-best-bets): the best-bets store is unavailable right now. */
