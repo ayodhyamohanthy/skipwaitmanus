@@ -49,4 +49,4 @@
 
 ## Status
 
-- ADMIN-baseline-operator-subdomain-scope: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `b6be458d37e651f3986db295a61b3fdef40c247e`.
+- ADMIN-baseline-operator-subdomain-scope: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 64dd — 2027-01-01 — branch agent/queue/admin-baseline-operator-subdomain-scope.
