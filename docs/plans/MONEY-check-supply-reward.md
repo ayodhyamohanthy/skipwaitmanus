@@ -59,4 +59,4 @@ With `server/dailyMoneyCheck.supplyReward.test.ts` seeded with a drifted `unitsR
 
 ## Status
 
-- MONEY-check-supply-reward: todo — registered 1 Jan 2027 by CEO review D-2027010199999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999 (D-085, D-515 stand-in). No build yet.
+- MONEY-check-supply-reward: in progress — Claude Code · db76 — 2026-12-31 — branch agent/queue/money-check-supply-reward
