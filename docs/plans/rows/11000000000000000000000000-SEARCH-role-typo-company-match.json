@@ -5,7 +5,7 @@
   "packet": "docs/plans/SEARCH-role-typo-company-match.md",
   "tier": 2,
   "lane": "search-role-typo-company-match",
-  "branch": "agent/queue/search-role-typo-company-match",
+  "branch": "agent/queue/search-role-typo-company-match-20270101",
   "status": "todo",
   "syncedTo": "D-11000000000000000000000000",
   "dependsOn": [],
