@@ -16,6 +16,7 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { getGlobalAccessToken } from "./_core/accessToken";
+import { installTeardownWatch } from "./lib/cancelledRequest";
 import { initializeDevicePreferences } from "./lib/device";
 import { loadRevealFonts } from "./lib/revealFonts";
 import "./index.css";
@@ -95,6 +96,10 @@ scheduleIdle(() => {
 // Apply the stored cookie choice on every entry route, not only when the home page mounts the banner.
 applyAnalyticsConsent(readCookieConsent());
 if (typeof window !== "undefined") {
+  // SENTRY-8X/68: a request this page cancelled (route change, reload, backgrounded tab) is reported by the browser
+  // as a failed fetch. This watches the three teardown events so the reporter can tell a cancellation from a real
+  // network or server failure; see lib/cancelledRequest.ts for the rule.
+  installTeardownWatch();
   // SENTRY-chunk-anywhere: an import that failed outside a lazy route used to leave a blank page with no
   // recovery. Any stale-chunk failure a window handler sees now gets the same single reload, and only a failure
   // that is not one reaches Sentry as an error.
