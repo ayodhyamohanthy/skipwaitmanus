@@ -99,7 +99,7 @@ describe("D-414 mobile sign-in", () => {
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "Person@employer.example" } });
     fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     await screen.findByLabelText("Six-digit code");
-    expect(fetch).toHaveBeenCalledWith("/api/auth/otp/send", expect.objectContaining({ body: JSON.stringify({ email: "person@employer.example" }) }));
+    expect(fetch).toHaveBeenCalledWith("/api/auth/otp/send", expect.objectContaining({ body: JSON.stringify({ email: "person@employer.example", returnTo: "/queue" }) }));
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
     fireEvent.click(screen.getByRole("button", { name: /I want a referral/ }));
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
