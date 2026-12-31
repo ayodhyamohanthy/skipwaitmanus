@@ -2557,6 +2557,29 @@ describe("llms-full.txt (D-1367)", () => {
     expect(line).toContain("Any live grant may read it; an invalid or unknown query is refused with HTTP 400, and the audit log records only the outcome");
   });
 
+  it("documents the agent job-link preview route and its outcome-only audit in both files (D-443, D-110000000000)", () => {
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/job-link/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/prices`, `/job-link/preview`, `/quote`");
+      expect(line).toContain("The job-link preview route covers a pasted job link's read-only preview");
+      expect(line).toContain("`POST /api/agent/v1/job-link/preview` runs the same preview pipeline as the person's `POST /api/job-link/preview` route");
+      expect(line).toContain("`agentJobLinkPreviewResponseSchema`");
+      for (const field of ["`canonicalUrl`", "`status`", "`employerConfidence`", "`companyDomain`", "`companyName`", "`roleTitle`", "`fetched`", "`catalogListed`", "`companySuggestion`", "`reason`", "`recoveryAction`"]) {
+        expect(line).toContain(field);
+      }
+      expect(line).toContain("Any live grant may call it, read-only, no `send` scope");
+      expect(line).toContain("the body is the strict `{ url }` shape (no `source`/`step` telemetry)");
+      expect(line).toContain("every answer is `private, no-store`");
+      expect(line).toContain("no browser visit funnel count is recorded");
+      expect(line).toContain("30 calls per client per minute, then 429 with Retry-After");
+      expect(line).toContain("400 `jobLinkPreviewInvalid`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `jobLinkPreviewUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the URL, company domain/name, role title, suggestion or status detail");
+    }
+  });
+
   // D-9995 (AGENT-llms-full-routes): /llms-full.txt must carry the same live agent REST surface as
   // /llms.txt; comparing the two route lists catches drift when a new route is added to llms.txt alone.
   it("carries every agent REST route and route paragraph of llms.txt (D-9995)", () => {
@@ -2624,6 +2647,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer access routes cover",
       "The referrer private impact routes cover",
       "The referrer impact summary routes cover",
+      "The job-link preview route covers",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);
