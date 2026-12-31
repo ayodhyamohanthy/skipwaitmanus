@@ -34,6 +34,7 @@ import {
   demandFewLine,
   demandHelpLine,
   demandLine,
+  isDemandEligibleSeeker,
   isLiveDemandRow,
   isOperatorAccountEmail,
   orderDemandList,
@@ -90,6 +91,27 @@ describe("isOperatorAccountEmail (D-900000000000)", () => {
     expect(isOperatorAccountEmail("not-an-email", operator)).toBe(false);
     expect(isOperatorAccountEmail(null, operator)).toBe(false);
     expect(isOperatorAccountEmail("ops@skipwait.me")).toBe(false);
+  });
+});
+
+describe("isOperatorAccountEmail (D-9000000000000000)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  it("matches an exact operator domain or one of its subdomains, case-insensitively, and never guesses", () => {
+    expect(isOperatorAccountEmail("ops@skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail(" OPS@SkipWait.ME ", operator)).toBe(true);
+    expect(isOperatorAccountEmail("qa@reviewer.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("someone@careers.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("seeker@acme.com", operator)).toBe(false);
+    expect(isOperatorAccountEmail("not-an-email", operator)).toBe(false);
+    expect(isOperatorAccountEmail(null, operator)).toBe(false);
+    expect(isOperatorAccountEmail("ops@skipwait.me")).toBe(false);
+  });
+
+  it("keeps the existing demand eligibility contract for callers passing no operator domains", () => {
+    expect(isDemandEligibleSeeker({ role: "user", email: "ops@skipwait.me" })).toBe(true);
+    expect(isDemandEligibleSeeker({ role: "user", email: "ops@skipwait.me" }, operator)).toBe(false);
+    expect(isDemandEligibleSeeker({ role: "admin", email: "seeker@acme.com" }, operator)).toBe(false);
+    expect(isDemandEligibleSeeker({ role: "user", userSuspended: true, email: "seeker@acme.com" }, operator)).toBe(false);
   });
 });
 

@@ -84,9 +84,10 @@ export function isLiveDemandRow(row: DemandRow, nowMs: number): boolean {
 export type DemandEligibility = { role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null; email?: string | null };
 
 /**
- * D-900000000000: an account whose email is on an operator domain (skipwait.me, reviewer.skipwait.me,
- * the admin mailbox domain) or a subdomain of one is never market demand. A row without an email, or
- * an address with no domain part, stays counted exactly as before.
+ * D-900000000000 / D-9000000000000000: an account whose email is on an operator domain (skipwait.me,
+ * reviewer.skipwait.me, the admin mailbox domain) or a subdomain of one is never market demand or a
+ * market sign-in. A row without an email, or an address with no domain part, stays counted exactly
+ * as before.
  */
 export function isOperatorAccountEmail(email: string | null | undefined, operatorDomains: readonly string[] = []): boolean {
   const address = (email ?? "").trim().toLowerCase();
