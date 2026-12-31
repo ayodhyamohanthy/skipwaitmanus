@@ -348,3 +348,49 @@ describe("resolveIdentities", () => {
     expect(resolved.size).toBe(0);
   });
 });
+
+// PERF-wordmarks-batch: /api/landing/wordmarks asked get() once per hero wordmark, and get() is loadWithPresence - four
+// source reads per call, so six wordmarks cost twenty-four reads on a public endpoint every visitor hits. One pass now
+// answers every requested slug, and the two tests below are the before and after on the same fixture: two slugs cost
+// two sets of reads through get() and one through presenceForSlugs.
+describe("presenceForSlugs", () => {
+  const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
+
+  function counted(input: { companies: CompanyRecord[]; domains: CompanyDomainRecord[]; candidates?: ReferrerCandidate[] }) {
+    const base = source(input);
+    const reads = { companies: 0, domains: 0, candidates: 0, allocated: 0 };
+    const directory = createCompanyDirectory({
+      ...base,
+      loadCompanies: async () => { reads.companies += 1; return base.loadCompanies(); },
+      loadDomains: async () => { reads.domains += 1; return base.loadDomains(); },
+      loadReferrerCandidates: async wanted => { reads.candidates += 1; return base.loadReferrerCandidates(wanted); },
+      loadAllocatedSlotCounts: async ids => { reads.allocated += 1; return base.loadAllocatedSlotCounts(ids); },
+    });
+    return { directory, reads };
+  }
+
+  it("answers several slugs from one set of reads, with the same presence get() gives", async () => {
+    const { directory, reads } = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    const presence = await directory.presenceForSlugs(["acme", "beta"], NOW);
+    expect(presence.get("acme")).toBe("present");
+    expect(presence.get("beta")).toBe("none");
+    expect(reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
+  });
+
+  it("costs one pass where the per-slug path costs one per slug", async () => {
+    const perSlug = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    expect((await perSlug.directory.get("acme", NOW))?.referrerPresence).toBe("present");
+    expect((await perSlug.directory.get("beta", NOW))?.referrerPresence).toBe("none");
+    const batched = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    await batched.directory.presenceForSlugs(["acme", "beta"], NOW);
+    expect(perSlug.reads).toEqual({ companies: 2, domains: 2, candidates: 2, allocated: 2 });
+    expect(batched.reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
+  });
+
+  it("leaves a slug that is not a listed company out of the answer", async () => {
+    const { directory } = counted({ companies: [acme], domains });
+    const presence = await directory.presenceForSlugs(["acme", "not-a-company"], NOW);
+    expect(presence.get("acme")).toBe("none");
+    expect(presence.has("not-a-company")).toBe(false);
+  });
+});

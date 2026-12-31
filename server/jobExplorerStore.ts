@@ -34,6 +34,22 @@ export interface JobExplorerSnapshot {
   presentCompanyIds(companyIds: readonly number[]): Promise<ReadonlySet<number>>;
   /** Every company with the existing present referrer-presence verdict (JOBS-filters-more), read in this snapshot. */
   presentCompanyIdsAll(): Promise<ReadonlySet<number>>;
+  /**
+   * JOBS-results-round-trips (31 Dec 2026): the five aggregate result sets from one statement, when the
+   * snapshot can run it. createJobExplorerStore always defines it on the snapshot it builds, so the store
+   * path - production and every test that goes through the store - always takes the combined statement; the
+   * five separate reads remain only for a caller that builds a JobExplorerSnapshot itself. A search pays one
+   * hop for its aggregates instead of five on a 96ms link.
+   */
+  executeAggregates?(statement: SQL): Promise<AggregateSets>;
+}
+/** The five aggregate result sets `readJobResults` parses: total and scalar facets, the three grouped facets, and the facet union. */
+export interface AggregateSets {
+  summary: object;
+  locations: object;
+  companies: object;
+  industries: object;
+  facetUnion: object;
 }
 export interface JobExplorerDatabase {
   readSnapshot<T>(read: (snapshot: JobExplorerSnapshot) => Promise<T>): Promise<T>;
@@ -477,9 +493,7 @@ const combinedAggregateRow = z.strictObject({
  * The ordering the separate builders get from ORDER BY (companies and industries by count, then name) is
  * applied here: a UNION branch cannot carry its own ORDER BY, and sorting differently is a behaviour change.
  */
-export async function readCombinedAggregates(snapshot: JobExplorerSnapshot, statement: SQL): Promise<{
-  summary: object; locations: object; companies: object; industries: object; facetUnion: object;
-}> {
+export async function readCombinedAggregates(snapshot: JobExplorerSnapshot, statement: SQL): Promise<AggregateSets> {
   const parsed = rows(combinedAggregateRow, await snapshot.execute(statement));
   const payloadOf = (row: { payload: string | Record<string, unknown> }): Record<string, unknown> =>
     typeof row.payload === "string" ? z.record(z.string(), z.unknown()).parse(JSON.parse(row.payload)) : row.payload;
@@ -839,6 +853,22 @@ function companyPlaceQuery(rawQuery: string, split: { query: string; location: s
   return [...before.slice(0, -1), ...tail].join(" ");
 }
 
+/**
+ * JOBS-results-round-trips (31 Dec 2026): the five aggregate reads, from one statement when the adapter can
+ * run it and from five when it cannot. The combined builder is only rendered when the adapter takes it, so
+ * an adapter without the capability pays nothing for it.
+ */
+async function readAggregateSets(snapshot: JobExplorerSnapshot, plan: JobExplorerQueries, combined: () => SQL): Promise<AggregateSets> {
+  if (snapshot.executeAggregates) return snapshot.executeAggregates(combined());
+  return {
+    summary: await snapshot.execute(plan.summary),
+    locations: await snapshot.execute(plan.locations),
+    companies: await snapshot.execute(plan.companies),
+    industries: await snapshot.execute(plan.industries),
+    facetUnion: await snapshot.execute(plan.facetUnion),
+  };
+}
+
 /** One results read in the caller's snapshot: aggregates (cached 60 s) and the fresh page. */
 async function readJobResults(
   snapshot: JobExplorerSnapshot,
@@ -875,7 +905,11 @@ async function readJobResults(
     // The referrer facet counts the existing presence verdict; the snapshot is read-only.
     const presentIds = await snapshot.presentCompanyIdsAll();
     const aggregatePlan = buildJobExplorerQueries(effectiveQuery, now, locationFilter, presentIds, locationFirstFilter);
-    const summaryRows = rows(summaryRow, await snapshot.execute(aggregatePlan.summary));
+    // JOBS-results-round-trips (31 Dec 2026): one statement for the five aggregate sets on an adapter that
+    // can run it. The five builders stay authoritative; the e2e guard compares both against one database.
+    const aggregateSets = await readAggregateSets(snapshot, aggregatePlan,
+      () => buildCombinedAggregateQuery(effectiveQuery, now, locationFilter, presentIds, locationFirstFilter));
+    const summaryRows = rows(summaryRow, aggregateSets.summary);
     if (summaryRows.length !== 1 || !summaryRows[0]) throw new Error("Invalid job search total");
     const summaryValues: Record<string, number | string | null> = Object.fromEntries(Object.entries(summaryRows[0]));
     const requireCount = (key: string): number => {
@@ -889,11 +923,11 @@ async function readJobResults(
     const total = count.parse(summaryValues.total);
     const locationTotal = locationFirstFilter ? requireCount("location_total") : undefined;
     const updatedAt = summaryRows[0].updated_at ?? undefined;
-    const locationRows = await snapshot.execute(aggregatePlan.locations);
-    const companyRows = await snapshot.execute(aggregatePlan.companies);
-    const industryRows = await snapshot.execute(aggregatePlan.industries);
+    const locationRows = aggregateSets.locations;
+    const companyRows = aggregateSets.companies;
+    const industryRows = aggregateSets.industries;
     const union = new Map<string, Map<string, number>>();
-    for (const facetRow of rows(facetUnionRow, await snapshot.execute(aggregatePlan.facetUnion))) {
+    for (const facetRow of rows(facetUnionRow, aggregateSets.facetUnion)) {
       const values = union.get(facetRow.facet) ?? new Map<string, number>();
       if (values.has(facetRow.a)) throw new Error("Duplicate job search facet");
       values.set(facetRow.a, facetRow.count);
@@ -1514,11 +1548,15 @@ async function productionDatabase(): Promise<JobExplorerDatabase | null> {
           .where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt), inArray(profiles.workEmailDomain, names)));
         return computePresentCompanyIds(domains, candidates);
       };
-      return read({
+      const snapshot: JobExplorerSnapshot = {
         execute: statement => tx.execute(statement),
         presentCompanyIds: async ids => (ids.length ? presentIdsFor(ids) : new Set<number>()),
         presentCompanyIdsAll: () => presentIdsFor(),
-      });
+        // JOBS-results-round-trips (31 Dec 2026): production answers the five aggregate sets from one
+        // statement, inside the same repeatable-read snapshot the separate reads used.
+        executeAggregates: statement => readCombinedAggregates(snapshot, statement),
+      };
+      return read(snapshot);
     }, JOB_EXPLORER_SNAPSHOT_CONFIG),
   };
 }
