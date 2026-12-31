@@ -47,4 +47,4 @@ The new pins fail before the change: the fixture's `lumen.example` viewer does n
 
 ## Status
 
-- REFER-colleague-invite-count-family: todo — registered 31 Dec 2026 by CEO review D-20000000000000000000000 (D-085, D-515 stand-in, referrer supply D-064 focus). No build yet.
+- REFER-colleague-invite-count-family: in progress — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-colleague-invite-count-family
