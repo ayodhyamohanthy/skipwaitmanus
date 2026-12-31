@@ -35,7 +35,22 @@ describe("decision id assignment", () => {
     expect(text).toContain("| D-1035 |");
     expect(text).toContain("| D-1036 |");
     expect(pendingRows(text)).toBe(0);
-    expect(registerIds(main).next).toBe(1035);
+    expect(registerIds(main).next).toBe(1035n);
+  });
+
+  it("assigns the true next id above an id beyond 2^53 (D-7663)", () => {
+    // Number("5000000000000000000000") + 1 is still 5e21 and formats as "5e+21": the old assigner wrote D-5e+21.
+    const table = register(row("D-5000000000000000000000", "**Big.**"));
+    const branch = `${table}${row("D-PENDING", "**Mine.**")}\n`;
+    expect(registerIds(table).next).toBe(5000000000000000000001n);
+    expect(assignPendingIds(branch).ids).toEqual(["D-5000000000000000000001"]);
+    expect(assignPendingIds(branch, [], { nextAtLeast: 5000000000000000000002n }).ids).toEqual(["D-5000000000000000000002"]);
+    const dir = tempDir();
+    writeFileSync(join(dir, "D-PENDING-big.md"), decisionFile("D-PENDING", "Mine"));
+    const files = [parseDecisionFile(decisionFile("D-5000000000000000000000", "Big"))];
+    const result = assignPendingFiles(dir, { table: register(row("D-001", "**A.**")), files });
+    expect(result.ids).toEqual(["D-5000000000000000000001"]);
+    expect(readdirSync(dir)).toEqual(["D-5000000000000000000001.md"]);
   });
 
   it("two branches that both land in sequence cannot take the same id", () => {
@@ -127,7 +142,7 @@ describe("decision id assignment for decision files", () => {
       ? register(row("D-1257", "**Landed.**"))
       : "docs/decisions/D-1291.md\ndocs/decisions/D-PENDING-1291.md";
     const base = registerAt("origin/main", git);
-    expect(base.next).toBe(1292);
+    expect(base.next).toBe(1292n);
   });
 
   it("origin/main carries no pending decision file", () => {

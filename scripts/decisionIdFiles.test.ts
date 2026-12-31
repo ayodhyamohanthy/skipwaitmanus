@@ -13,16 +13,16 @@ const file = (id: string, title = "A decision") => ({ id, number: Number(id.slic
 describe("decision ids are assigned and checked against the files too", () => {
   it("assigns the next id above a decision that lives as a file", () => {
     const text = table(row("D-001"), "| D-PENDING | 2026-12-22 | **Pending** | e | Affects task: none. | adopted |");
-    expect(registerIds(text).next).toBe(2);
+    expect(registerIds(text).next).toBe(2n);
     // D-002 is a file, so the pending row must not take it.
-    expect(registerIds(text, [file("D-002")]).next).toBe(3);
+    expect(registerIds(text, [file("D-002")]).next).toBe(3n);
     const { ids } = assignPendingIds(text, [file("D-002")]);
     expect(ids).toEqual(["D-003"]);
   });
 
   it("still counts ids when the register has a malformed row", () => {
     const text = `${table(row("D-001"))}\n| D-9 | 2026-12-01 | **Bad** | e | — | adopted |`;
-    expect(registerIds(text, [file("D-500")]).next).toBe(501);
+    expect(registerIds(text, [file("D-500")]).next).toBe(501n);
   });
 
   it("fails a branch that adds a decision file with an id origin/main already uses", () => {
