@@ -483,9 +483,15 @@ export async function offlineNavigation(page: Page, path = "/requests"): Promise
     const response = await page.goto(`https://skipwait.me${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
     const text = await page.locator("body").innerText({ timeout: 8_000 }).then(value => value.replace(/\s+/g, " ").slice(0, 160)).catch(() => "");
     const shell = /skipwait|offline|connection/i.test(text);
+    // ASK-offline-shell-claim (31 Dec 2026): the text test alone cannot tell the service worker's offline shell from a
+    // page the browser served out of its own cache - both say "SkipWait". So the contract is read beside it: whether the
+    // navigation document was fulfilled by a service worker. `offline_shows_shell` keeps its key and now states what it
+    // measured; the worker's answer is the line that can support "the offline shell answered".
+    const fromWorker = response ? response.fromServiceWorker() : false;
     return [
       { name: "offline_status", value: response ? response.status() : "no response" },
-      { name: "offline_shows_shell", value: shell ? "yes" : "no" },
+      { name: "offline_document_from_service_worker", value: response ? (fromWorker ? "yes" : "no") : "no response" },
+      { name: "offline_shows_shell", value: shell ? "body mentions the app" : "no app text" },
       { name: "offline_text", value: text || "empty" },
     ];
   } catch (error) {

@@ -912,6 +912,29 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             .catch(() => null);
           if (openShot) await info.attach("jobs-filters-open", { body: openShot, contentType: "image/png" });
 
+          // Whether focus entered the sheet at all, read before the Tab walk below moves it.
+          // ASK-focus-attribution (31 Dec 2026): the after-close check "focus returned to Filters" cannot distinguish
+          // the app's onCloseAutoFocus restore from focus that never left the trigger - the tap that opens the sheet
+          // focuses the Filters button first, so a sheet that never took focus leaves activeElement on Filters and the
+          // return reads as a pass. This reading is what makes the return attributable, and when focus never entered,
+          // the return is recorded as unverified rather than passed.
+          // The mechanism, from the dependency source: @radix-ui/react-dialog 1.1.15 wraps the content in FocusScope
+          // (@radix-ui/react-focus-scope 1.1.7), whose mount effect focuses the first tabbable candidate, or the content
+          // itself, whenever the previously focused element sits outside the content - which it does here, since it is
+          // the Filters button. JobsFiltersSheet does not override onOpenAutoFocus. That is the mechanism, not a device
+          // reading: what this run sees is recorded below and nothing is claimed from it alone.
+          const focusOnOpen = await page.evaluate(() => {
+            const active = document.activeElement as HTMLElement | null;
+            const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+            return {
+              label: active ? `${active.tagName.toLowerCase()}:${(active.getAttribute("aria-label") ?? active.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}` : "none",
+              inSheet: Boolean(active && dialog && (dialog === active || dialog.contains(active))),
+            };
+          }).catch(() => ({ label: "unreadable", inSheet: false }));
+          measured.taken.push(
+            { name: "jobs-filters.focus_on_open", value: `${focusOnOpen.inSheet ? "in sheet" : "outside sheet"} (${focusOnOpen.label})` },
+          );
+
           const expandedOpen = handle ? await handle.evaluate(node => node.getAttribute("aria-expanded")) : null;
           // Every control the sheet offers, by role, with the box the device actually renders: a control under 44pt that
           // cannot be tapped is the same as a missing one on a phone.
@@ -940,25 +963,32 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             { name: "jobs-filters.controls_under_44", value: small.length, detail: small.map(c => `${c.label} ${c.w}x${c.h}`).join(" | ") || undefined },
           );
 
-          // The scroll lock: read the lock state directly instead of trying to scroll the background.
-          // QA-device-filters-scroll-probe (D-260000): `overflow: hidden` does not block a programmatic scroll,
-          // and `html { scroll-behavior: smooth }` (client/src/index.css:30) makes a synchronous `window.scrollY`
-          // read after `window.scrollTo` see the first frame - so a scroll probe can neither prove nor disprove the
-          // lock. While the sheet is open the contract reads directly: body computed overflow hidden or the
-          // `data-scroll-locked` attribute present.
+          // The scroll lock, read at the two points the mechanism actually writes.
+          // What sets it, from the dependency source and not from guesswork: @radix-ui/react-dialog 1.1.15 wraps its
+          // content in RemoveScroll from react-remove-scroll 2.7.1, whose react-remove-scroll-bar 2.3.8 does
+          // `document.body.setAttribute("data-scroll-locked", String(counter + 1))` while it is mounted, removes the
+          // attribute on release, and injects `body[data-scroll-locked] { overflow: hidden !important;
+          // overscroll-behavior: contain }`. So the attribute is the lock mounting and the body's computed overflow is
+          // that same rule's effect - one mechanism, read at the write and at the effect.
+          // Both can fail, which is why both are read: a marker whose stylesheet the page's CSP blocked would leave the
+          // page scrolling, and the overflow alone would not say which mechanism produced it. Neither proves that a
+          // gesture cannot scroll the page - D-260000's own live probe moved scrollY to 600 with the lock on - so no
+          // part of this reads a scroll. QA-assertion-method (31 Dec 2026): this replaces the `||` of bdf32211a, whose
+          // two clauses are the same signal and whose absence of the marker is a real failure, not a dead clause.
           const lockedState = await page.evaluate(() => {
             const bodyOverflow = getComputedStyle(document.body).overflow;
-            const locked = document.body.getAttribute("data-scroll-locked") ?? document.documentElement.getAttribute("data-scroll-locked");
+            // Body only: the library writes the marker on body, and nothing in this app writes it on documentElement.
+            const locked = document.body.getAttribute("data-scroll-locked");
             return {
               scrollBehaviour: getComputedStyle(document.documentElement).scrollBehavior,
               bodyOverflow,
               htmlOverflow: getComputedStyle(document.documentElement).overflow,
               locked,
-              lockApplied: bodyOverflow === "hidden" || Boolean(locked),
+              lockApplied: Boolean(locked) && bodyOverflow === "hidden",
             };
           });
           if (!lockedState.lockApplied) {
-            throw new Error(`the background was not scroll-locked while the sheet was open: body overflow=${lockedState.bodyOverflow}, html overflow=${lockedState.htmlOverflow}, lock=${lockedState.locked ?? "none"}. The lock's contract is overflow hidden on the body or the lock attribute present; a programmatic scroll proves nothing either way.`);
+            throw new Error(`the background was not scroll-locked while the sheet was open: body overflow=${lockedState.bodyOverflow}, data-scroll-locked=${lockedState.locked ?? "absent"}, html overflow=${lockedState.htmlOverflow}. The lock's contract is the marker the dialog's scroll lock sets on the body plus the overflow hidden that marker applies; a programmatic scroll proves nothing either way.`);
           }
           measured.taken.push(
             { name: "jobs-filters.scroll_lock_applied", value: lockedState.lockApplied ? "yes" : "no" },
@@ -1096,12 +1126,29 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           const problems: string[] = [];
           if (!closedAfter.dialogGone) problems.push("the sheet did not close");
           // QA-device-filters-scroll-probe (D-260000): the lock's own state is checked while the sheet is open
-          // (lockApplied above), so after close the page must both move with an instant scroll and show the lock
-          // released: no `data-scroll-locked` attribute and the body's computed overflow no longer hidden.
-          if (!closedAfter.scrollMoved || !closedAfter.lockReleased) {
-            problems.push(`the page could not scroll after the sheet closed, so the lock was not released (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} lockReleased=${closedAfter.lockReleased ? "yes" : "no"}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter})`);
+          // (lockApplied above), so after close the assertion is the contract read: no `data-scroll-locked` attribute
+          // and the body's computed overflow no longer hidden.
+          // ASK-scroll-lock-contract-closed (31 Dec 2026): the instant-scroll attempt is recorded as a reading and not
+          // asserted. The same reason the open-state probe was replaced by a contract read applies in this direction:
+          // a programmatic scroll can fail to move a page that is not locked at all - a document with nothing to scroll,
+          // a scroller somewhere else, a restored position already past the target - so "did not move" cannot support
+          // "the lock was not released". D-260000's own live probe is the proof that the direction is dead: with the
+          // sheet open and the lock on, an instant `window.scrollTo` moved scrollY to 600. Asserting the scroll made a
+          // green that could not fail for the right reason and a red that could not be believed.
+          // This amends D-260000 section 2, which kept `scrollMoved` as a failing condition; the release itself is still
+          // asserted, on the marker's absence and the overflow it was applying.
+          if (!closedAfter.lockReleased) {
+            problems.push(`the scroll lock was not released after the sheet closed (body overflow=${closedAfter.bodyOverflow} position=${closedAfter.bodyPosition} touchAction=${closedAfter.bodyTouchAction} locked=${closedAfter.bodyScrollLocked} lockReleased=${closedAfter.lockReleased ? "yes" : "no"}; html overflow=${closedAfter.htmlOverflow} position=${closedAfter.htmlPosition}; scrollY=${closedAfter.scrollY} of ${closedAfter.documentScrollHeight} in ${closedAfter.viewportHeight}; full-viewport fixed=[${closedAfter.fullViewportFixed.join(" | ") || "none"}]; scroller ${closedAfter.scroller} scrollTop ${closedAfter.scrollerBefore} -> ${closedAfter.scrollerAfter}; scrollingElement ${closedAfter.scrollingElementBefore} -> ${closedAfter.scrollingElementAfter}; the instant-scroll reading was scrollMoved=${closedAfter.scrollMoved ? "yes" : "no"}, recorded and not asserted)`);
           }
-          if (!closedAfter.focusIsFilters) problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
+          // ASK-focus-attribution: the return to Filters is asserted only when focus was inside the sheet first. If it
+          // never entered, the tap that opened the sheet left focus on Filters and the return proves nothing, so the
+          // reading is recorded as unverified with that reason instead of passing.
+          if (focusOnOpen.inSheet && !closedAfter.focusIsFilters) {
+            problems.push(`focus did not return to the Filters button (it was on ${closedAfter.focusLabel})`);
+          }
+          if (!focusOnOpen.inSheet) {
+            measured.unverified.push(`jobs-filters: focus was not inside the sheet after it opened (activeElement was ${focusOnOpen.label}), so focus returning to Filters cannot be attributed to the app's restore - the tap that opens the sheet focuses Filters itself`);
+          }
           if (expandedClosed !== "false") problems.push(`aria-expanded read ${expandedClosed ?? "absent"} after close`);
           if (pageErrors > 0) problems.push(`${pageErrors} page error(s)`);
           if (problems.length) throw new Error(`jobs filters sheet: ${problems.join("; ")}`);
@@ -1150,6 +1197,22 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           measured.taken.push({ name: "jobs-detail-focus", value: "not-run reason=the job sheet did not open from the row control" });
           return;
         }
+        // ASK-focus-attribution (31 Dec 2026): whether focus entered the sheet while it was open, read before anything
+        // is closed. The tap that opens it focuses the row control, so a sheet that never took focus leaves
+        // activeElement on that row and the after-close check below reads as a pass without the app restoring anything.
+        // Mechanism: JobsResultsDetail renders Dialog.Content, whose FocusScope mount effect focuses the first tabbable
+        // candidate or the content itself when the previously focused element is outside it (@radix-ui/react-focus-scope
+        // 1.1.7); it does not override onOpenAutoFocus, and its onCloseAutoFocus is the restore this step measures. That
+        // is the library's mechanism, not a reading on this device: the reading is taken below, and where it shows focus
+        // outside the sheet the restore is recorded as unverified rather than passed.
+        const focusInDialog = await page.evaluate(() => {
+          const active = document.activeElement as HTMLElement | null;
+          const open = document.querySelector('[role="dialog"][aria-modal="true"]');
+          return {
+            label: active ? `${active.tagName.toLowerCase()}:${(active.getAttribute("aria-label") ?? active.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}` : "none",
+            inDialog: Boolean(active && open && (open === active || open.contains(active))),
+          };
+        }).catch(() => ({ label: "unreadable", inDialog: false }));
         const closer = dialog.getByRole("button", { name: /close|back|done/i }).first();
         let closedBy = "Escape";
         if (await closer.isVisible().catch(() => false)) {
@@ -1176,9 +1239,14 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         }, rowSelector).catch(() => null);
         measured.taken.push({
           name: "jobs-detail-focus",
-          value: `closed=${closedBy} active=${after?.tag ?? "unreadable"} row=${after?.isRow ?? "unreadable"} rows=${after?.rowsInDom ?? "unreadable"} label="${after?.label ?? ""}"`,
+          value: `closed=${closedBy} focus_in_sheet=${focusInDialog.inDialog ? "yes" : "no"} (${focusInDialog.label}) active=${after?.tag ?? "unreadable"} row=${after?.isRow ?? "unreadable"} rows=${after?.rowsInDom ?? "unreadable"} label="${after?.label ?? ""}"`,
         });
-        if (!after || !after.isRow) {
+        // ASK-focus-attribution: the restore is asserted only when focus was inside the sheet first. If the sheet never
+        // took focus, the row still holds the focus the tap gave it and this check cannot tell a restore from that, so
+        // it is recorded as unverified with the reason rather than passing on the harness's own focus.
+        if (!focusInDialog.inDialog) {
+          measured.unverified.push(`jobs-detail-focus: focus was not inside the job sheet after it opened (activeElement was ${focusInDialog.label}), so focus returning to the row control cannot be attributed to the app's restore`);
+        } else if (!after || !after.isRow) {
           throw new Error(`after the job sheet closed, focus did not return to the row control: activeElement=${after?.tag ?? "unreadable"}`
             + ` "${after?.label ?? ""}" class="${after?.className ?? ""}"; rows in the DOM=${after?.rowsInDom ?? "unreadable"}`
             + ` first row ${after?.firstRowBox ?? "none"} visibility/display=${after?.firstRowVisibility ?? "none"};`

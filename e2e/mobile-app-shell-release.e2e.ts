@@ -322,6 +322,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectSameDocument(page, "seeker");
         await expect(row).toBeVisible();
         // Offline, a pull keeps what is on screen readable; back online the next pull re-reads.
+        // ASK-offline-pull-claim (31 Dec 2026): what is asserted here is that the rows are still readable after the
+        // pull, not that the pull itself reached the app - pullToRefresh dispatches synthetic touch events, and if they
+        // did not fire the handler, "no Refreshing… spinner" and "the row is visible" would both hold anyway. The pull's
+        // own delivery is proved by the online pull below, which waits for the re-read it asks for. Recorded here so the
+        // weaker claim is not read as a stronger one.
         await context.setOffline(true);
         await pullToRefresh(page);
         await expect(page.getByRole("status").filter({ hasText: "Refreshing…" })).toHaveCount(0, { timeout: 15_000 });
