@@ -77,15 +77,30 @@ export function rollbackState({ rollbackRuns, liveDeployedAt }) {
 }
 
 /**
+ * DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): `red-fallback-check` is a deliberately non-blocking alarm job
+ * (deploy-api.yml:204-208), so a run that shipped and verified its commit still concludes `failure` when that
+ * alarm fires (run 53010093764: release-gate, reviewer-reset-preflight, source-retirement, migrate-db and deploy
+ * all success, red-fallback-check failure). Classify the run by what it did: a passed gate with a successful
+ * deploy and no other job failed or cancelled is a shipped run with a warning, not a failure for a person to look
+ * at. A real post-gate failure (deploy, migrate-db, source-retirement, reviewer-reset-preflight) stays
+ * failed-after-gate, and the alarm job itself stays red in its own run and summary.
+ */
+const WARNING_ONLY_JOBS = new Set(["red-fallback-check"]);
+
+/**
  * What the newest finished Deploy API run was: `run` is { conclusion, jobs: [{ name, conclusion }] } or null.
- * @returns {"none" | "success" | "refused" | "replaced" | "failed-after-gate"}
+ * @returns {"none" | "success" | "shipped-with-warning" | "refused" | "replaced" | "failed-after-gate"}
  */
 export function classifyNewestFinished(run) {
   if (!run) return "none";
   if (run.conclusion === "success") return "success";
   if (!run.jobs.length) return "replaced";
   const gate = run.jobs.find(j => j.name === "release-gate");
-  return gate?.conclusion === "success" ? "failed-after-gate" : "refused";
+  if (gate?.conclusion !== "success") return "refused";
+  const deploy = run.jobs.find(j => j.name === "deploy");
+  const failed = run.jobs.filter(j => j.conclusion !== "success" && j.conclusion !== "skipped");
+  if (deploy?.conclusion === "success" && failed.every(j => WARNING_ONLY_JOBS.has(j.name))) return "shipped-with-warning";
+  return "failed-after-gate";
 }
 
 /** Pure decision. `notice: true` marks a skip a person should look at. */
@@ -173,8 +188,18 @@ async function readRunState(get, liveSha) {
   const gatePassed = finishedJobs.some(j => j.name === "release-gate" && j.conclusion === "success");
   const lastDeployCompletedAt = finished && gatePassed ? finished.created_at : null;
 
-  const shipped = (await get(`/actions/workflows/deploy-api.yml/runs?head_sha=${liveSha}&status=success&per_page=1`)).workflow_runs ?? [];
-  const liveDeployedAt = shipped[0]?.created_at ?? null;
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): a run that shipped the live commit can still conclude
+  // failure on the warning-only red-fallback-check job, so the status=success filter alone missed that deploy
+  // and a rollback older than it looked in force. Read the newest completed runs for this head and accept a
+  // success or a shipped-with-warning run.
+  const headRuns = (await get(`/actions/workflows/deploy-api.yml/runs?head_sha=${liveSha}&per_page=10`)).workflow_runs ?? [];
+  let liveDeployedAt = null;
+  for (const r of headRuns) {
+    if (r.status !== "completed") continue;
+    if (r.conclusion === "success") { liveDeployedAt = r.created_at; break; }
+    const rJobs = await jobsOf(get, r.id);
+    if (classifyNewestFinished({ conclusion: r.conclusion, jobs: rJobs }) === "shipped-with-warning") { liveDeployedAt = r.created_at; break; }
+  }
   const since = liveDeployedAt ? Date.parse(liveDeployedAt) : null;
   const rollbacks = (await get(`/actions/workflows/rollback.yml/runs?per_page=30`)).workflow_runs ?? [];
   const rollbackRuns = [];
