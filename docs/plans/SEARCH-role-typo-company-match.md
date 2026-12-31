@@ -48,4 +48,4 @@
 
 ## Status
 
-- SEARCH-role-typo-company-match: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-role-typo-company-match-20261231`, decision D-11000000000000000000000000; `todo`, no implementation yet.
+- SEARCH-role-typo-company-match: in progress — DeepSeek · 947b — 2026-12-31 — branch agent/queue/search-role-typo-company-match — registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-role-typo-company-match-20261231`, decision D-11000000000000000000000000.
