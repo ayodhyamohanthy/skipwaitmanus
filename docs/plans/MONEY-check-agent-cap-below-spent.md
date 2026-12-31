@@ -1,6 +1,6 @@
 # MONEY-check-agent-cap-below-spent: the daily agent over-cap finding fires on the paid-spending-off state, and the cap field accepts a cap below what was already spent
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000000.md) · `agent/queue/money-check-agent-cap-below-spent` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-5000000000000000000000000000.md) · `agent/queue/money-check-agent-cap-below-spent` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** A seeker who turns paid spending off for an agent after it spent a few referrals has done nothing wrong — the panel tells them "Paid spending from your balance is not allowed for this agent." Under the contract the same save sets `maxReferralsPerGrant` to 0 while the lifetime `paidReferralsSpent` counter keeps its count, and the new daily money check (D-065, `listAgentPaidSpendFindings` shipped in PR #7572 today) reads the counter against the cap and reports the grant as `agent_grant_over_cap` in the owner's daily email. A seeker who instead leaves spending on and types a smaller cap than what the agent already spent gets a panel reading "Used 2 of 1 referrals from this cap." and the same finding on the next daily run.
 
@@ -46,4 +46,4 @@
 
 ## Status
 
-- MONEY-check-agent-cap-below-spent: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows) on `docs/ceo-review-money-check-agent-cap-20261231`, decision D-100000000000000000000000000; implementation needs a separate assignment.
+- MONEY-check-agent-cap-below-spent: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows) on `docs/ceo-review-money-check-agent-cap-20261231`, decision D-5000000000000000000000000000; implementation needs a separate assignment.
