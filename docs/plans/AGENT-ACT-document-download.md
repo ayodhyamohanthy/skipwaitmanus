@@ -76,3 +76,4 @@
 ## Status
 
 - AGENT-ACT-document-download: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `3ad5757e87e5` (carried forward from the salvaged draft `agent/salvage/ceo-review-agent-act-document-download-20261231-20261231141904`, session `ZCode · 8f3a`).
+- AGENT-ACT-document-download: in progress — GPT-6 Astra · eb86 — 2026-12-31 — branch agent/queue/agent-act-document-download
