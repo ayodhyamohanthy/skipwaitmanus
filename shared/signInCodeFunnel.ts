@@ -29,4 +29,9 @@ export type SignInCodeRow = {
   outcome: string;
   metadata: string | null;
   createdAt: Date | string;
+  /** D-4000000000 / ADMIN-signin-code-account-scope: the event's actor and joined account scope (role and suspension flags only; counts only, never an address). */
+  actorUserId?: number | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
 };

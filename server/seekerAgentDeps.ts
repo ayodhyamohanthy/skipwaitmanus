@@ -21,7 +21,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById, spendEmployerUnlockCredit } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, sponsorCompanyOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById, spendEmployerUnlockCredit } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -115,7 +115,7 @@ import type { FeedbackActor } from "./feedbackStoreTypes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
-import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed } from "./billingSettings";
+import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed, employerSponsorshipEnabled } from "./billingSettings";
 import { scheduleChargebeeSubscriptionCancellation } from "./chargebee";
 import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
 import { normalizeTargetRoleUrl } from "../shared/referralUrl";
@@ -450,7 +450,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -1837,9 +1837,15 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * D-800000000 (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount`
      * transaction the person's `POST /api/employer/account` calls, and `primaryEmail`, the same
      * `getUserEmailById` primary email the person route uses as the verified billing email.
-     * D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
+     * uses as the billing email. D-7000000000 (AGENT-ACT-employer-sponsor) adds `sponsorOpportunity`,
+     * the same `sponsorCompanyOpportunity` transaction the person's
+     * `POST /api/employer/opportunities/:opportunityId/sponsor` calls, and `sponsorEnabled`, the D-040
+     * paid-placement pause switch (nothing is charged while paused). D-100000000
+     * (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
      * `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
-     * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls.
+     * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. Buying unlock
+     * credits and ATS connections stay person-only. Optional so an older caller answers 503
+     * until wired.
      * A missing database is a store failure (503), never a false empty answer.
      */
     employerTools: {
@@ -1869,6 +1875,11 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         await requireDb();
         return publishEmployerOpportunity(userId, input);
       },
+      sponsorOpportunity: async (userId: number, opportunityId: number, input: { tier: "featured" | "spotlight"; idempotencyKey: string }) => {
+        await requireDb();
+        return sponsorCompanyOpportunity(userId, opportunityId, input);
+      },
+      sponsorEnabled: () => employerSponsorshipEnabled(),
       talentProfile: async (userId: number, displayRef: string) => {
         await requireDb();
         const seekerUserId = await resolveEmployerTalentRef(userId, displayRef);
@@ -1898,6 +1909,19 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         }
         return { ok: true as const, remaining: result.remaining, alreadyUnlocked: result.alreadyUnlocked === true };
       },
+    },
+    /**
+     * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
+     * connections through the same `createAtsEmployerSubmitService()` connection methods the person's
+     * `/api/employer/ats/connections` routes call (`listConnections`, `connect`, `disconnect`), always
+     * on the grant owner's own user id; the company, approved-account, verified-work-email, scope,
+     * consent and vault rules stay single-sourced in the service.
+     */
+    employerAts: {
+      enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
+      listConnections: (actor: AtsActor) => requireAtsService().listConnections(actor),
+      connect: (actor: AtsActor, body: unknown) => requireAtsService().connect(actor, body),
+      disconnect: (actor: AtsActor, connectionId: number) => requireAtsService().disconnect(actor, connectionId),
     },
     /**
      * D-443 (2), AGENT-ACT-trust-score: the person's own private score summary through

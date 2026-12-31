@@ -9,8 +9,9 @@
 //
 // A send that follows another send to the same recipient while that earlier code is still live
 // (10 minutes) counts as a resend as well as a send.
-import { and, asc, gt, gte, inArray } from "drizzle-orm";
-import { operationalActivityLogs } from "../drizzle/schema";
+import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
+import { canonicalPeople, operationalActivityLogs, users } from "../drizzle/schema";
+import { isDemandEligibleSeeker } from "../shared/companyDemand";
 import { DEFAULT_CODE_FUNNEL_DAYS, SIGN_IN_CODE_ACTIONS, SIGN_IN_CODE_LIFETIME_MS, type SignInCodeFunnel, type SignInCodeRow } from "../shared/signInCodeFunnel";
 import type { getDb } from "./db";
 
@@ -21,7 +22,10 @@ export const SIGN_IN_CODE_EVENT_BATCH = 500;
 /**
  * D-1420 (ADMIN-signin-code-funnel-window): every sign-in code event at or after `since`, read in
  * ascending id keyset pages until a short page. A page that does not move past the last id throws
- * rather than returning a partial window; only the five aggregate columns are returned, never an id.
+ * rather than returning a partial window; never an id. D-4000000000 / ADMIN-signin-code-account-scope:
+ * each row also carries the event's actor and the joined account scope (role and the two suspended
+ * flags only — no email, name or other account field leaves the query), and a missing user row
+ * yields nulls.
  */
 export async function readSignInCodeEventsSince(db: SignInCodeDb, since: Date, batch: number = SIGN_IN_CODE_EVENT_BATCH): Promise<SignInCodeRow[]> {
   const pageSize = Number.isInteger(batch) && batch > 0 ? batch : SIGN_IN_CODE_EVENT_BATCH;
@@ -34,7 +38,13 @@ export async function readSignInCodeEventsSince(db: SignInCodeDb, since: Date, b
       outcome: operationalActivityLogs.outcome,
       metadata: operationalActivityLogs.metadata,
       createdAt: operationalActivityLogs.createdAt,
+      actorUserId: operationalActivityLogs.actorUserId,
+      role: users.role,
+      userSuspended: users.suspended,
+      personSuspended: canonicalPeople.suspended,
     }).from(operationalActivityLogs)
+      .leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId))
+      .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
       .where(and(
         inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]),
         gte(operationalActivityLogs.createdAt, since),
@@ -44,7 +54,16 @@ export async function readSignInCodeEventsSince(db: SignInCodeDb, since: Date, b
     if (page.length === 0) break;
     let lastId = afterId;
     for (const row of page) {
-      rows.push({ action: row.action, outcome: row.outcome, metadata: row.metadata, createdAt: row.createdAt });
+      rows.push({
+        action: row.action,
+        outcome: row.outcome,
+        metadata: row.metadata,
+        createdAt: row.createdAt,
+        actorUserId: row.actorUserId,
+        role: row.role,
+        userSuspended: row.userSuspended,
+        personSuspended: row.personSuspended,
+      });
       if (row.id > lastId) lastId = row.id;
     }
     if (page.length < pageSize) break;
@@ -89,12 +108,16 @@ export function emptySignInCodeFunnel(windowDays: number = DEFAULT_CODE_FUNNEL_D
  * Aggregate the code-step counts over the last `windowDays` ending at `nowMs`.
  * A row without an `emailKey` or `maskedEmail` cannot be tied to anyone else, so it is its own
  * recipient: people counts never merge two strangers, and no address is read or returned.
+ * D-4000000000 / ADMIN-signin-code-account-scope: an `admin`-role account and a suspended user or
+ * canonical person are excluded like every sibling funnel (isDemandEligibleSeeker, D-086/D-710);
+ * a row with no scope fields (legacy event or missing user row) counts exactly as before.
  */
 export function buildSignInCodeFunnel(rows: readonly SignInCodeRow[], nowMs: number = Date.now(), windowDays: number = DEFAULT_CODE_FUNNEL_DAYS): SignInCodeFunnel {
   const since = nowMs - windowDays * DAY_MS;
   const events: Array<{ kind: "send" | "verify"; recipient: string; at: number; order: number }> = [];
   rows.forEach((row, order) => {
     if (!SIGN_IN_CODE_ACTION_SET.has(row.action)) return;
+    if (!isDemandEligibleSeeker(row)) return;
     const at = timeOf(row.createdAt);
     if (!Number.isFinite(at) || at < since || at > nowMs) return;
     const meta = parseMetadata(row.metadata);

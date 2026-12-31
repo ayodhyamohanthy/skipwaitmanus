@@ -41,7 +41,10 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
     enabled: enabled && isSignedIn && afterFirstPaint,
     retry: 1,
     staleTime: 30_000,
-    queryFn: async () => {
+    // A route change or an invalidation aborts this read through React Query's own signal: the
+    // balance belongs to the screen the person is on, and a request left running for a screen they
+    // have left is a 499 at the edge and data spent on a phone for nothing (WEBAPP-68, 31 Dec 2026).
+    queryFn: async ({ signal }) => {
       const token = await fetchToken();
       // PERF-phone-budget-2500-next: the shared query takes one early answer once per page; a retry or
       // a refetch after sending a request asks the server, never a stale prefetched summary.
@@ -49,6 +52,7 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
       const response = await earlyOrRequest(early, () => fetch("/api/credits/summary?role=job_seeker", {
         credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal,
       }));
       const payload = await readApiJson<Record<string, unknown>>(response, CREDIT_BALANCE_ERROR);
       if (!response.ok) throw new Error(CREDIT_BALANCE_ERROR);

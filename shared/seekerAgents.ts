@@ -8,7 +8,7 @@ import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
-import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { atsEmployerCapabilitySchema, atsEmployerConnectionStatusSchema, atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
 import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
@@ -1457,6 +1457,39 @@ export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
 export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
 
 /**
+ * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
+ * connection as the agent routes return it — the public connection view the person's
+ * `/api/employer/ats/connections` routes answer (id, provider, workspaceId, companyDomain, scopes,
+ * consent, status, lastVerifiedAt, createdAt, updatedAt, capability and missingScopes), never
+ * `credentialRef`, `companyId` or the credential itself.
+ */
+export const agentEmployerAtsConnectionSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  provider: atsEmployerProviderSchema,
+  workspaceId: z.string().min(1).max(200),
+  companyDomain: z.string().min(1).max(253),
+  scopes: z.array(z.string().min(1).max(80)).max(20),
+  consent: z.strictObject({
+    connectedByEmail: z.string().min(1).max(254),
+    agreedAt: z.iso.datetime({ offset: false }),
+    agreementVersion: z.string().min(1).max(80),
+  }),
+  status: atsEmployerConnectionStatusSchema,
+  lastVerifiedAt: z.iso.datetime({ offset: false }),
+  createdAt: z.iso.datetime({ offset: false }),
+  updatedAt: z.iso.datetime({ offset: false }),
+  capability: atsEmployerCapabilitySchema,
+  missingScopes: z.array(z.string().min(1).max(80)).max(20),
+});
+export type AgentEmployerAtsConnection = z.infer<typeof agentEmployerAtsConnectionSchema>;
+export const agentEmployerAtsConnectionPublicSchema = agentEmployerAtsConnectionSchema;
+export type AgentEmployerAtsConnectionPublic = AgentEmployerAtsConnection;
+export const agentEmployerAtsConnectionsResponseSchema = z.strictObject({ connections: z.array(agentEmployerAtsConnectionPublicSchema) });
+export type AgentEmployerAtsConnectionsResponse = z.infer<typeof agentEmployerAtsConnectionsResponseSchema>;
+export const agentEmployerAtsConnectionResponseSchema = z.strictObject({ connection: agentEmployerAtsConnectionPublicSchema });
+export type AgentEmployerAtsConnectionResponse = z.infer<typeof agentEmployerAtsConnectionResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
  * returns them — the same rows the person's `GET /api/employer/opportunities` answers (dates ISO
  * strings), never another owner's rows.
@@ -1509,6 +1542,23 @@ export const agentEmployerOpportunityPostResponseSchema = z.strictObject({
   }),
 });
 export type AgentEmployerOpportunityPostResponse = z.infer<typeof agentEmployerOpportunityPostResponseSchema>;
+
+/**
+ * D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the sponsorship the agent route answers —
+ * the same `{ sponsorship }` shape the person's `POST /api/employer/opportunities/:opportunityId/sponsor`
+ * returns (public fields only, never a company domain, owner id, role title or link).
+ */
+export const agentEmployerSponsorResponseSchema = z.strictObject({
+  sponsorship: z.strictObject({
+    opportunityId: z.number().int().positive(),
+    tier: z.enum(["featured", "spotlight"]),
+    sponsoredUntil: z.string(),
+    creditsSpent: z.number().int().nonnegative(),
+    credits: z.number().int().nonnegative(),
+    replayed: z.boolean(),
+  }),
+});
+export type AgentEmployerSponsorResponse = z.infer<typeof agentEmployerSponsorResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
@@ -2259,6 +2309,22 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): sponsoring the grant owner's own role needs the `send` scope. */
+  employerSponsorScope: "Sponsoring a role needs the send scope.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 503 sentence while paid placement is paused (nothing charged). */
+  employerSponsorPaused: "Paid placement is paused right now. Nothing was charged — please try again later.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a tier other than featured or spotlight. */
+  employerSponsorInvalid: "Choose a featured or spotlight sponsorship tier",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a malformed opportunity reference. */
+  employerSponsorInvalidReference: "Invalid opportunity reference",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the employer sponsorship store is unavailable right now. */
+  employerSponsorUnavailable: "Sponsoring this role is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): connecting or disconnecting the grant owner's own employer ATS connections needs the `send` scope. */
+  employerAtsScope: "Managing ATS connections needs the send scope.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the connection id in the path is not a positive integer. */
+  employerAtsInvalid: "Check the ATS connection and try again.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the employer ATS connection service is unavailable right now. */
+  employerAtsUnavailable: "The ATS connections are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
   employerIntroScope: "Requesting an intro needs the send scope.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */

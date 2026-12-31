@@ -1,0 +1,27 @@
+{
+  "id": "AGENT-ACT-job-link-preview",
+  "title": "An agent acting for a signed-in person cannot preview a pasted job link: POST /api/job-link/preview (canonical URL, employer confidence, company domain/name, role title, catalog-listed flag, recovery action and employer suggestion the /ask and landing pages use to prefill a request) is public, undocumented in llms.txt and disallowed by robots.txt, and no /api/agent/v1/job-link/preview route exists (live 404) - add POST /api/agent/v1/job-link/preview on the same preview pipeline and strict result contract, available to any live grant, read-only, rate-limited, with outcome-only audit and no funnel visit count, plus llms.txt / llms-full.txt route and rule (D-110000000000, D-443, D-178, D-141, D-452 (4), D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-job-link-preview.md",
+  "tier": 2,
+  "lane": "agent-act-job-link-preview",
+  "branch": "agent/queue/agent-act-job-link-preview",
+  "status": "todo",
+  "syncedTo": "D-110000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobLinkPreviewRoutes.ts",
+    "server/jobLinkPreview.test.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentJobLinkPreview.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-job-link-preview.md",
+    "docs/plans/rows/110000000000-AGENT-ACT-job-link-preview.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - agent readiness: a person's action with no agent path, D-443), 31 Dec 2026, origin/main 331dd07427; live API a44293fc13f0782c5011d675902028e377e1277a; code read and live probes. Evidence: the /ask and landing pages POST /api/job-link/preview (server/jobLinkPreviewRoutes.ts:132, registered server/_core/index.ts:296) with an 8 KB body cap, per-IP 12/min window, URL validation, own-job-page/permitted-board/Workday/SmartRecruiters/SuccessFactors catalog branches, forbidden-host rules, previewJobLink fallback, employer suggestion, public cache headers and browser funnel recordPreviewVisit; the answer carries canonicalUrl, status, employerConfidence, companyDomain/name, roleTitle, fetched, catalogListed, companySuggestion, reason and recoveryAction. llms.txt and llms-full.txt have zero job-link occurrences; robots.txt disallows /api/ and omits /api/job-link/preview; seekerAgentRoutes.ts, seekerAgentDeps.ts and shared/seekerAgents.ts have zero job-link/jobLinkPreview occurrences. Live probes 31 Dec 2026 ~09:40 UTC on https://skipwait.me: POST /api/job-link/preview {\"url\":\"https://boards.greenhouse.io/razorpay/jobs/123\"} signed out -> 200 with canonicalUrl, status unreachable, employerConfidence unreachable, fetched true, reason 'We could not reach this job link.', recoveryAction 'Check the link and try again.' and companySuggestion { name: Razorpay, domain: razorpay.com }; POST /api/agent/v1/job-link/preview with well-formed unknown swa_ bearer (64 hex zeros) -> 404 {\"error\":\"Not found\"}; GET /api/agent/v1/me control -> 401 'This agent key is not valid' private, no-store. Switches: SKIPPIE_AGENT_ENABLED true, SKIPPIE_AGENT_USER_IDS all; the public preview route has no feature switch. Tests today: server/jobLinkPreview.test.ts, jobLinkPreview.roleTitle.test.ts, jobLinkPreviewSuggestion.test.ts and client prefill tests cover the public route; none names an agent preview route. Not covered: D-670000 (AGENT-ACT-referrer-preview) is the referrer request preview, D-1359 (ASK-preview-permitted-board-redirect) is a public redirect rule, D-1308/D-1328 are person-side catalog preview branches; no row, packet, decision or open PR names an agent job-link preview route. Fix per packet docs/plans/AGENT-ACT-job-link-preview.md: extract previewJobLinkRequest(input, deps) in server/jobLinkPreviewRoutes.ts without recording a browser visit and keep the public route unchanged; wire jobLinkPreview in server/seekerAgentDeps.ts with the same resolver/catalog lookups/employer suggestion defaults as server/_core/index.ts; add AGENT_ERROR.jobLinkPreviewInvalid ('Paste a complete public HTTP(S) job link.'), jobLinkPreviewUnavailable ('We could not preview this job link right now. Try again in a moment.') and strict agentJobLinkPreviewResponseSchema in shared/seekerAgents.ts; add POST /api/agent/v1/job-link/preview beside the lookup routes with a 30/min limiter and noStore on every answer: agent switch off 404 before identity/store, agentGuard agent.job_link_previewed, any live grant (read-only, no send scope), strict body { url } (no source/step telemetry), invalid URL 400 jobLinkPreviewInvalid, missing dep or thrown failure 503 jobLinkPreviewUnavailable, success 200 parsed by strict schema, audit agent.job_link_previewed outcome only (never URL, company, role, suggestion or status detail), no funnel count; red-first server/seekerAgentJobLinkPreview.test.ts; add /job-link/preview and 'The job-link preview route covers' rule to llms.txt and llms-full.txt and pin in scripts/llmsTxt.test.ts incl. D-9995 parity. No change to the public route, preview service, catalog lookups, robots.txt, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking. Packet docs/plans/AGENT-ACT-job-link-preview.md."
+}
