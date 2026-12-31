@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-sources-google-amazon",
   "branch": "agent/queue/jobs-sources-google-amazon",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-27000000002",
   "dependsOn": [],
   "epic": "JOBS-engine",

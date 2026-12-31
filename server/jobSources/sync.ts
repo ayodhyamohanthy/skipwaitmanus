@@ -291,6 +291,15 @@ export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoa
 /** `skipped`: postings left out of a published board because their id or link is longer than its column. */
 export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
 
+/**
+ * JOBS-empty-vs-total (owner, 30 Dec 2026): a read that parsed no rows while the board itself reports postings has not
+ * found an empty board, it has failed to read one. Returns the failure detail in that case, otherwise null.
+ */
+export function emptyReadAgainstTotalFailure(result: FetchJobBoardResult): string | null {
+  if (!result.ok || result.notModified || result.jobs.length !== 0 || (result.total ?? 0) <= 0) return null;
+  return `the board reports ${result.total} postings and this read parsed none, so the empty list is not published`;
+}
+
 /** One board's HTTP read and normalization, before any store transaction. The snapshot is copied first, so a caller's later change cannot alter it. */
 export async function readOneSource(
   source: CatalogSourceRow,
@@ -324,8 +333,9 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
   // found an empty board, it has failed to read one. Published as a whole read it would close every posting the board
   // had (planCatalogPublication closes everything a whole read does not return) and leave the row looking verified.
   // Radancy's first page is where this bit: one page that parsed to zero emptied Intuit's catalogue.
-  const result = read.result.ok && !read.result.notModified && read.result.jobs.length === 0 && (read.result.total ?? 0) > 0
-    ? { ok: false as const, reason: "invalid_payload" as const, detail: `the board reports ${read.result.total} postings and this read parsed none, so the empty list is not published` }
+  const emptyFailure = emptyReadAgainstTotalFailure(read.result);
+  const result = emptyFailure !== null
+    ? { ok: false as const, reason: "invalid_payload" as const, detail: emptyFailure }
     : read.result;
   if (!result.ok) {
     const kind = catalogFailureKind(result);
@@ -501,6 +511,11 @@ export function createJobCatalogSync(
     const refusedHosts = new Set<string>();
     // Postings a published board had to leave out (an id or a link over its column): item failures, never the verdict.
     let leftOut = 0;
+    // OPS-run-record-honest: what the store actually did with each read, counted for the run's publish: note.
+    let boardsPublished = 0;
+    let boardsUnchanged = 0;
+    let boardsSuperseded = 0;
+    let postingsClosed = 0;
     let firstError: unknown;
     const fail = (error: unknown, source: CatalogSourceRow) => {
       failed += 1;
@@ -589,7 +604,17 @@ export function createJobCatalogSync(
         await writers.start(async () => {
           try {
             const outcome = await publishOneRead(board, resolved, now);
-            if (!outcome.ok) failed += 1;
+            const publishable = board.result.ok && emptyReadAgainstTotalFailure(board.result) === null;
+            if (outcome.ok) {
+              if (board.result.ok && board.result.notModified) boardsUnchanged += 1;
+              else boardsPublished += 1;
+            } else if (publishable) {
+              // The read succeeded, but the source lock changed before applyFetch could write it: superseded, not a failed read.
+              boardsSuperseded += 1;
+            } else {
+              failed += 1;
+            }
+            postingsClosed += outcome.closed;
             if (outcome.skipped) {
               leftOut += outcome.skipped;
               captureServerError(new Error(`job-catalog-sync left out ${outcome.skipped} posting(s): id or link longer than its catalogJobs column`), { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
@@ -602,6 +627,11 @@ export function createJobCatalogSync(
     };
     await Promise.all(Array.from(lanes.values(), runLane));
     await writers.idle();
+    // OPS-run-record-honest: processed counts boards read; this line says what the store actually wrote so a sweep that
+    // read hundreds of boards and published none can no longer read as healthy.
+    if (processed > 0) {
+      readNotes.push(`publish: ${processed} read, ${boardsPublished} published, ${boardsUnchanged} unchanged (304), ${boardsSuperseded} superseded, ${failed} failed, ${postingsClosed} closed`);
+    }
     // JOBS-refusal-record: a run that did not read every due board says so, with the host it backed off and the board a
     // lane stopped at. Silence here is what let a refused board look healthy for a day.
     if (unread > 0) {
