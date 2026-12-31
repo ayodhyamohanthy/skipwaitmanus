@@ -47,3 +47,4 @@
 ## Status
 
 - PROCESS-ci-main-queue: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `3ad5757e87`, 31 Dec 2026; packet and row only, no runtime or workflow change yet.
+- PROCESS-ci-main-queue: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · af4a — 2026-12-31 — branch agent/queue/process-ci-main-queue
