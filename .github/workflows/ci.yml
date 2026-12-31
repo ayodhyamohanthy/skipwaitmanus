@@ -25,17 +25,22 @@ on:
 # main gives main because `head_ref` is empty there. `github.ref_name` alone is `<pr>/merge` on a pull request and
 # `github.ref` is refs/pull/7/merge against refs/heads/my-branch, so either one alone still tests a commit twice.
 #
-# CI-queue-concurrency-reverted (21 Dec 2026): main shares one group per commit again. For a few hours main shared a
-# single `ci-main` group with cancel-in-progress false, to stop a busy main queueing one full run per merge (95 waiting
-# at 05:00). GitHub keeps one run in flight and one pending per group, and a newer pending run REPLACES the older pending
-# one, which GitHub records as `cancelled` - the same conclusion a deliberate cancel produces, with no way to tell them
-# apart. scripts/require-green-release.mjs refuses a commit whose every CI run was cancelled, so serialising main did not
-# just delay commits, it made them permanently undeployable: 6387222b9, 2ebb076f2 and 2282c1196 were each refused on both
-# surfaces that way. A per-commit group lets every merge keep its own run, so a commit that loses the runner race is
-# waiting rather than finished. The queue pressure that motivated the shared group is real, and it is fixed at its source
-# instead: fewer runs per push (the fan-out), not fewer commits per run.
+# PROCESS-ci-main-queue (31 Dec 2026, issue #7594): every push to main shares one `ci-main` group with
+# cancel-in-progress false. With a group per commit, every merge started its own full suite and nothing superseded
+# anything: on 31 Dec 2026 the queue held 60 runs (38 of them CI, 21 of them main push runs) and six pull requests
+# had no completed checks. GitHub keeps one run in flight and one pending per group, and a newer pending run REPLACES
+# the older pending one, which GitHub records as `cancelled`; main therefore runs at most one suite at a time and the
+# newest pending tip runs next, instead of one full suite per merge stacking behind the runner ceiling.
+#
+# CI-queue-concurrency-reverted (21 Dec 2026) was the same group without the evidence rule that makes it safe: a
+# cancelled commit was refused as untested, and 6387222b9, 2ebb076f2 and 2282c1196 became permanently undeployable.
+# A push to main always runs the full suite and the journeys (CI-main-tip-is-measured, CI-main-journeys), so the
+# completed green main run is complete evidence about its own tree: scripts/releaseTarget.mjs reads that own run and
+# steps over superseded pushes to the newest completed green main run (reporting each gap), whose tree includes
+# them, instead of refusing a commit for a superseded run. The scheduled and manually dispatched runs on main keep
+# their own per-commit group so they never replace a pending push run.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
