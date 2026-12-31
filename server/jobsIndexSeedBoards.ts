@@ -33,6 +33,14 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = 
   { name: "Athena Education", domain: "athenaeducation.co.in", country: "IN", board: { provider: "lever", token: "athena-education" } },
   { name: "Playpower Labs", domain: "playpowerlabs.com", country: "IN", board: { provider: "ashby", token: "playpowerlabs" } },
   { name: "Razorpay", domain: "razorpay.com", country: "IN", board: { provider: "greenhouse", token: "razorpaysoftwareprivatelimited" } },
+  // JOBS-swiggy-seed (owner, 31 Dec 2026). Evidence is the ATS account's own identity, NOT a link seen on Swiggy's
+  // site: careers.swiggy.in is a client-rendered page that names no board in its HTML, so nobody has observed Swiggy's
+  // page pointing at this token. What was observed, on 31 Dec 2026 11:01 IST, is api.smartrecruiters.com/v1/companies/
+  // swiggy answering totalFound 120 and the reader's own read (limit=100, offset 0 then 100) returning 120 rows, 120
+  // distinct ids, every row with a name and a city, 119 in India and 1 in Canada, newest released 2026-12-30. The
+  // postings' own company record reads name SWIGGY, identifier SWIGGY. That is strong evidence the board belongs to
+  // Swiggy and it is not proof the employer controls the token; the D-424 (3) proof at check time is what decides.
+  { name: "Swiggy", domain: "swiggy.com", country: "IN", board: { provider: "smartrecruiters", token: "swiggy" } },
 ];
 
 const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
