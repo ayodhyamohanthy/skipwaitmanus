@@ -21,7 +21,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById, spendEmployerUnlockCredit, prepareUnlockCreditCheckout, bindUnlockCreditProviderOrder, markUnlockCheckoutRequiresReview, UNLOCK_CREDIT_PACKS } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, sponsorCompanyOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById, spendEmployerUnlockCredit, prepareUnlockCreditCheckout, bindUnlockCreditProviderOrder, markUnlockCheckoutRequiresReview, UNLOCK_CREDIT_PACKS } from "./db";
 import { findRazorpayOrdersByReceipt, razorpayConfigured, razorpayOrderInPaise } from "./payments";
 import { startEmployerUnlockCreditCheckout } from "./employerRoutes";
 import { loadReferrerDmGate } from "./dmReferrerGate";
@@ -117,7 +117,7 @@ import type { FeedbackActor } from "./feedbackStoreTypes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
-import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed } from "./billingSettings";
+import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed, employerSponsorshipEnabled } from "./billingSettings";
 import { scheduleChargebeeSubscriptionCancellation } from "./chargebee";
 import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
 import { normalizeTargetRoleUrl } from "../shared/referralUrl";
@@ -1839,13 +1839,17 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * D-800000000 (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount`
      * transaction the person's `POST /api/employer/account` calls, and `primaryEmail`, the same
      * `getUserEmailById` primary email the person route uses as the verified billing email.
-     * D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
+     * uses as the billing email. D-7000000000 (AGENT-ACT-employer-sponsor) adds `sponsorOpportunity`,
+     * the same `sponsorCompanyOpportunity` transaction the person's
+     * `POST /api/employer/opportunities/:opportunityId/sponsor` calls, and `sponsorEnabled`, the D-040
+     * paid-placement pause switch (nothing is charged while paused). D-100000000
+     * (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
      * `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
      * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls.
      * D-200000000000 (AGENT-ACT-employer-unlock-credits) adds `purchaseUnlockCredits`, the same
      * `startEmployerUnlockCreditCheckout` helper the person's `POST /api/employer/unlock-credits/purchase`
      * calls (prepare/bind/review/reconcile store functions, Razorpay order when configured and the
-     * operational activity record).
+     * operational activity record). Optional so an older caller answers 503 until wired.
      * A missing database is a store failure (503), never a false empty answer.
      */
     employerTools: {
@@ -1875,6 +1879,11 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         await requireDb();
         return publishEmployerOpportunity(userId, input);
       },
+      sponsorOpportunity: async (userId: number, opportunityId: number, input: { tier: "featured" | "spotlight"; idempotencyKey: string }) => {
+        await requireDb();
+        return sponsorCompanyOpportunity(userId, opportunityId, input);
+      },
+      sponsorEnabled: () => employerSponsorshipEnabled(),
       talentProfile: async (userId: number, displayRef: string) => {
         await requireDb();
         const seekerUserId = await resolveEmployerTalentRef(userId, displayRef);

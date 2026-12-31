@@ -488,6 +488,12 @@ export async function fetchWorkdayJobBoard(
     return { ok: true, notModified: false, jobs, bytes, etag: null, whole: false, passComplete: "cap" };
   }
   while (pagesRead < budget) {
+    // JOBS-workday-count-unobservable (31 Dec 2026): the walk can reach the cap mid-read as well as start past it. The
+    // cursor moves 120 postings a sweep (1800 -> 1920 -> 2040), so a resumed read never starts at 2,000; it crosses it
+    // here, and past it Workday answers an empty or repeated window with total 0, which the checks below read as the
+    // board's own end. That end closed 43 genpact postings on 31 Dec (2049 -> 2006) and published no cap flag. The
+    // check before the loop and this one are the same rule: at the cap there is no page left to ask for.
+    if (offset >= WORKDAY_TOTAL_CAP) { finished = true; endedAtCap = true; break; }
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
     // finishes on a later sweep rather than fighting for it in this one.
     const now = opts.now?.() ?? Date.now();

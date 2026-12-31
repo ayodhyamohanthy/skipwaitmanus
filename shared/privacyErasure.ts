@@ -7,7 +7,7 @@
 // holds a name, an email address or a provider identifier.
 //
 // While ERASURE_COMPLETION_ENABLED is false the completion endpoint keeps its earlier 409 answer and
-// the admin page offers no completion control. Production is on: wrangler.jsonc:123 sets "ERASURE_COMPLETION_ENABLED": "true".
+// the admin page offers no completion control. Production is on: wrangler.jsonc:127 sets "ERASURE_COMPLETION_ENABLED": "true".
 import { z } from "zod";
 import { runtimeFlag } from "./runtimeFlag";
 

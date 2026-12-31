@@ -57,3 +57,4 @@ With the new test file seeded with a `requires_review` employer fulfillment, a s
 ## Status
 
 - MONEY-check-employer-unlock-payments: todo — registered by CEO review (D-085, D-515) on origin/main `0f0ff991d540`, 31 Dec 2026; packet and row only, no runtime change yet.
+- MONEY-check-employer-unlock-payments: in progress — DeepSeek · 591d — 2026-12-31 — branch agent/queue/money-check-employer-unlock-payments

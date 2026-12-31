@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GuardedFetchOptions } from "./fetch";
 import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests, workdayTargetAdmitted } from "./sourceAdmission";
 import {
-  WORKDAY_DETAIL_RETRY_MS, WORKDAY_MIN_HOST_INTERVAL_MS, WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayDetailRemoteType,
+  WORKDAY_DETAIL_RETRY_MS, WORKDAY_MIN_HOST_INTERVAL_MS, WORKDAY_PAGE_SIZE, WORKDAY_TOTAL_CAP, clearWorkdayThrottle, fetchWorkdayDetailRemoteType,
   fetchWorkdayJobBoard, noteWorkdayThrottle, parseWorkdayDetailRemoteType, resetWorkdayDetailStateForTests,
   resetWorkdayThrottleForTests, parseWorkdayPostingJsonLd, resolveWorkdayWorkModeInBackground, workdayDetailTargetOf,
   workdayDetailUrl, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdayRemoteTypeMode,
@@ -554,6 +554,32 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     expect(result.ok && result.etag).toBeNull();
     // A cap end names itself, so the store can refuse to close a posting on it.
     expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
+  });
+
+  // JOBS-workday-count-unobservable (31 Dec 2026): the cursor moves 120 postings a sweep (1800 -> 1920 -> 2040), so a
+  // resumed read never STARTS at the cap; it crosses it inside the walk. Workday reports total 0 after the first page,
+  // so a resumed read cannot learn the board is capped from the payload either. Live genpact, 09:29Z 31 Dec: the read
+  // resumed at 1920 ended as an ordinary end, published no cap flag and closed 43 postings (2049 -> 2006).
+  it("ends at the cap when a resumed read crosses it inside the walk, without asking past it", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const offsets: number[] = [];
+    const fetchImpl = (async (_url: string, init: { body?: string }) => {
+      const offset = Number(JSON.parse(String(init?.body ?? "{}")).offset);
+      offsets.push(offset);
+      // Past the cap the API has nothing new: an empty window, exactly what a capped search returns.
+      return offset >= WORKDAY_TOTAL_CAP ? page(0, []) : page(0, full(offset + 1));
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:1920" },
+      { fetchImpl, pageBudget: 6, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(offsets).toEqual([1920, 1940, 1960, 1980]);
+    expect(result.ok && result.jobs.length).toBe(WORKDAY_TOTAL_CAP - 1920);
+    expect(result.ok && result.etag).toBeNull();
+    // A cap end names itself, so the store closes nothing on it and the listing can say the pass ended at the cap.
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
   });
 
   it("reports a single pass that starts at the top and reaches the end as whole", async () => {

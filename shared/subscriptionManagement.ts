@@ -102,7 +102,7 @@ export const SUBSCRIPTION_REFUSALS = {
 } as const;
 
 // ---- BANDED-checkout (D-219 prices, D-367 answers, D-370 approval) ----
-// Behind BANDED_SALES_ENABLED ("true" in wrangler.jsonc:115; env default off). The client names a plan or a cart
+// Behind BANDED_SALES_ENABLED ("true" in wrangler.jsonc:119; env default off). The client names a plan or a cart
 // of levels; every amount comes from shared/planFamily.ts, never the client.
 
 /** Refusal codes the banded plans UI branches on (409 unless noted). */

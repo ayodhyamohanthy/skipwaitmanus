@@ -189,7 +189,7 @@ MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
 // D-057-referrer-continuity.ui: the private record, personal-login sheet, employment sheet, account panel
 // and purpose-bound password setter, new and goal-native (Goal primitives and goal tokens only), mounted
-// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switched on ("true" in wrangler.jsonc:127-128).
+// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switched on ("true" in wrangler.jsonc:131-132).
 MOVED_SURFACES.add("components/continuity/PrivateReferrerHistory.tsx");
 MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
@@ -203,7 +203,7 @@ MOVED_SURFACES.add("pages/ReferralConversation.tsx");
 MOVED_SURFACES.add("components/thread/ShareWinCard.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
-// REFERRER_CONTINUITY_ENABLED is "true" (wrangler.jsonc:127).
+// REFERRER_CONTINUITY_ENABLED is "true" (wrangler.jsonc:131).
 MOVED_SURFACES.add("components/continuity/ReferrerFindNudge.tsx");
 // RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
 // FindMeToggle in the moved goal settings PrivacySection.
