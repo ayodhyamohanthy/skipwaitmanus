@@ -1,0 +1,91 @@
+name: Prove a shard can pull the gate image
+
+# DEPLOY-journeys-gate-pull (owner, 31 Dec 2026): nothing has ever shown that a runner can pull an image from
+# registry.cloudflare.com. The gate's shards `docker run` a registry reference and there is no `docker login` anywhere in
+# deploy-journeys.yml; the deploy path never pulls on a runner either, because it rewrites wrangler.jsonc's `image` and
+# Cloudflare pulls server-side. So the pull is unproved in both directions, and it has to be proved somewhere that
+# cannot ship anything. This file has no deploy job at all: the gate can decide whatever it likes here and production is
+# not reachable from it.
+#
+# It runs on a pull request and on dispatch only. It is not the deploy path and must never be wired into one - the gate
+# on the deploy path is deploy-api.yml's journey-gate job. Fork pull requests get no secrets, so the account id is empty
+# there and the gate refuses by name; that is correct, not a bug to work around.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit to build an image for and then pull.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: the gate, with no deploy job behind it
+    uses: ./.github/workflows/deploy-journeys.yml
+    with:
+      # The pull request's own head, or the sha given to a dispatch. Never a resolver target: this file exists to test
+      # bytes, not to decide what ships.
+      sha: ${{ github.event.pull_request.head.sha || inputs.sha }}
+      target: api
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Runs whatever the gate did, because the case that matters is the one where the gate's shard could not pull. It asks
+  # the registry the same question the shard asked, and it quotes the answer: `docker pull` fails the way `docker run`
+  # fails, and its words separate three different problems - a missing login, a wrong account id, or a repository that
+  # will not let this token read. No login is added here on purpose: a login would make the proof pass without
+  # answering the question, and which token to scope is a decision, not something to improvise in a proof branch.
+  pull:
+    name: can a runner pull this image, and if not, why not
+    needs: gate
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SHA: ${{ github.event.pull_request.head.sha || inputs.sha }}
+    steps:
+      - name: Build the reference the shard would have used
+        id: reference
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::error title=Infrastructure::this job has no Cloudflare account id, so there is no reference to pull"
+            exit 1
+          fi
+          # The same construction as deploy-journeys.yml's shard step and the same tag the image job was told to push.
+          REFERENCE="registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/skipwait-api-gate:${SHA:0:12}"
+          echo "reference=$REFERENCE" >> "$GITHUB_OUTPUT"
+          echo "the reference this proves: $REFERENCE"
+
+      - name: Pull it with no login, and quote what the registry says
+        env:
+          REFERENCE: ${{ steps.reference.outputs.reference }}
+        run: |
+          set -uo pipefail
+          err=$(mktemp)
+          if docker pull "$REFERENCE" 2>"$err"; then
+            echo "::notice title=The pull works::a runner pulled $REFERENCE with no login"
+            docker image inspect --format 'digest: {{index .RepoDigests 0}}' "$REFERENCE" || true
+            exit 0
+          fi
+          message=$(cat "$err")
+          printf 'docker pull %s said:\n%s\n' "$REFERENCE" "$message"
+          flat=$(printf '%s' "$message" | tr '\n' ' ')
+          case "$message" in
+            *unauthorized*|*"authentication required"*|*"no basic auth credentials"*)
+              title="The pull needs a login: missing or insufficient credentials" ;;
+            *"pull access denied"*|*"denied: requested access"*)
+              title="The registry refuses this token read access to the repository" ;;
+            *"manifest unknown"*|*"not found"*)
+              title="No image exists under this account and tag" ;;
+            *)
+              title="The pull failed for another reason: read the quoted message" ;;
+          esac
+          echo "::error title=$title::docker pull $REFERENCE failed; the registry said: $flat"
+          exit 1
