@@ -2158,6 +2158,15 @@ async function authenticateAgent(req: Request, deps: SeekerAgentRouteDeps, nowMs
   return { ok: true, grant };
 }
 
+/**
+ * D-494 (REFER-action-freshness): a work-email access verdict that still needs re-verifying is treated as
+ * unverified, so the route answers its existing 403 unverified error instead of acting on the grant owner's behalf.
+ */
+function referrerAccessUnverified(access: unknown): boolean {
+  return !access || (typeof access === "object" && access !== null
+    && (access as { reverifyRequired?: unknown }).reverifyRequired === true);
+}
+
 export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDeps) {
   const nowMs = () => (deps.now ? deps.now() : Date.now());
   /** SKIPPY-7: an unwired switch reads as off, so a missing dep can never throw inside a route. */
@@ -2546,7 +2555,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimUnverified });
     }
@@ -2633,7 +2642,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffUnverified });
     }
@@ -2736,7 +2745,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
       }
@@ -2792,7 +2801,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
       }
@@ -2861,7 +2870,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
     }
@@ -2922,7 +2931,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
     }
@@ -4450,7 +4459,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerImpactMe.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactMeUnverified });
       }
@@ -4485,7 +4494,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerImpactSummary.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactUnverified });
       }
@@ -4528,7 +4537,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerInbox.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerInboxUnverified });
       }
@@ -4642,7 +4651,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await availabilityDep.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityUnverified });
       }
@@ -8194,7 +8203,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerPreview.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} unverified` });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreviewUnverified });
       }
@@ -8252,7 +8261,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.fitPacket.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.fitPacketUnverified });
       }
@@ -8334,7 +8343,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.requestDetail.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.requestDetailUnverified });
       }

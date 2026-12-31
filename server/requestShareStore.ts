@@ -19,6 +19,7 @@ import {
   type RequestSharePreview, type RequestShareResolveResponse, type RequestShareStoredLink,
 } from "../shared/requestSharing";
 import { isSandboxReferrer } from "../shared/sandboxRequests";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import type { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
@@ -375,14 +376,15 @@ export function createRequestShareStore(db: RequestShareDb, deps: RequestShareSt
         return { shareId: stored.id, response: { state: "not_available" } };
       }
       const profileRows = await tx.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
-        workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(profiles)
+        workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt }).from(profiles)
         .where(eq(profiles.userId, check.viewerUserId)).limit(2);
       if (profileRows.length > 1) throw new Error("Ambiguous employee profile");
       const profile = profileRows[0] ? z.object({ accountType: z.string().nullable(), workEmailDomain: z.string().nullable(),
-        workEmailVerifiedAt: z.date().nullable() }).parse(profileRows[0]) : null;
+        workEmailVerifiedAt: z.date().nullable(), workEmailBouncedAt: z.date().nullable() }).parse(profileRows[0]) : null;
       const viewerEmail = (await tx.select({ email: users.email }).from(users)
         .where(eq(users.id, check.viewerUserId)).limit(1))[0]?.email ?? null;
-      const verified = (profile !== null && isVerifiedEmployeeOfCompany(profile, result.companyDomains))
+      const verified = (profile !== null && isVerifiedEmployeeOfCompany(profile, result.companyDomains)
+        && isReferrerReverifyCurrent(profile.workEmailVerifiedAt, now.getTime(), profile.workEmailBouncedAt))
         || isSandboxReferrer(viewerEmail);
       if (!verified) return { shareId: stored.id, response: { state: "not_available" } };
       const requestRows = await tx.select({ waitingForCoverage: referralRequests.waitingForCoverage,
