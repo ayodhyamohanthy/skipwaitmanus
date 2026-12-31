@@ -40,7 +40,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string>, prRuns = [] as Partial<Run>[] } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], commitsHistory = [] as { sha: string; tree: string }[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string>, prRuns = [] as Partial<Run>[] } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -54,6 +54,9 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     // A commit with one parent is not a merge, so nothing identifies a pull-request run for it: the default keeps
     // every test that predates the merge-commit journey rule refusing exactly as it did.
     async commitParents(sha: string) { gate(`parents ${sha}`); return parents[sha] ?? [OLDER]; },
+    // PROCESS-ci-main-queue (31 Dec 2026): main's commit history with each commit's tree, one page of 100 per
+    // read, for the same-tree search that cannot rely on the newest-green-runs window holding the match.
+    async mainCommits(page: number) { gate(`commits ${page}`); return commitsHistory.slice((page - 1) * 100, page * 100); },
     async ciRunsOf(sha: string) { gate(`allruns ${sha}`); return allRuns[sha] ?? runs; },
     async mergeBase(base: string, head: string) { gate(`mergebase ${base}...${head}`); return mergeBases[`${base}...${head}`] ?? OLDER; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
@@ -1347,7 +1350,64 @@ describe("a commit whose own CI never reached a verdict is released on the same 
     const many = Array.from({ length: 14 }, (_, i) => greenRun({ id: 100 + i, head_sha: String(i).padStart(40, "b") }));
     const gh = fake({ runs: [cancelled()], trees: { [T]: "tree-1" }, greenRuns: many, jobsOf: {} });
     expect((await evaluate(gh)).state).toBe("red");
-    expect(gh.calls.filter(c => c.startsWith("tree ")).length).toBeLessThanOrEqual(11);
+    expect(gh.calls.filter(c => c.startsWith("green ")).length).toBe(1);
+    expect(gh.calls.filter(c => c.startsWith("tree ")).length).toBeLessThanOrEqual(12);
+  });
+
+  // PROCESS-ci-main-queue (31 Dec 2026): e21370c0 (live API, 16:55 UTC on 31 Dec) had only a cancelled CI run while
+  // its byte-identical tree 8572ab40 had a completed green main run 56 first-parent merges back (68cb0fed5, CI run
+  // 52976080835, journeys executed). By then it had left the newest ten green main runs, so the gate refused the web
+  // target solely for the cancelled run. The same-tree search now reads main's commit history for the tree.
+  it("finds an identical tree further back in main's history when the newest green runs no longer carry it", async () => {
+    const sameTree = "d".repeat(40);
+    const old = "9".repeat(40);
+    const newer = Array.from({ length: 12 }, (_, i) => greenRun({ id: 200 + i, head_sha: String(i + 1).padStart(40, "e") }));
+    const history = [
+      ...Array.from({ length: 14 }, (_, i) => ({ sha: String(i + 3).padStart(40, "f"), tree: `tree-other-${i}` })),
+      { sha: old, tree: sameTree },
+    ];
+    const gh = fake({
+      runs: [cancelled()],
+      trees: { [T]: sameTree, [old]: sameTree, ...Object.fromEntries(newer.map(r => [r.head_sha!, "tree-newer"])) },
+      greenRuns: newer,
+      commitsHistory: history,
+      allRuns: { [old]: [run({ id: 77, head_sha: old })] },
+      jobsOf: { 77: jobs({}, old) },
+    });
+    const v = await evaluate(gh);
+    expect(v.state).toBe("green");
+    expect(v.reason).toContain("CI run 77");
+    expect(v.reason).toContain(old);
+    expect(v.reason).toContain(sameTree);
+  });
+
+  it("refuses a history match whose green run did not execute the journeys, and one whose tree differs", async () => {
+    const sameTree = "d".repeat(40);
+    const old = "9".repeat(40);
+    const skipped = fake({
+      runs: [cancelled()],
+      trees: { [T]: sameTree, [old]: sameTree },
+      commitsHistory: [{ sha: old, tree: sameTree }],
+      allRuns: { [old]: [run({ id: 78, head_sha: old })] },
+      jobsOf: { 78: jobs({ journeyStep: { conclusion: "skipped" } }, old) },
+    });
+    expect((await evaluate(skipped)).state).toBe("red");
+    const otherTree = fake({
+      runs: [cancelled()],
+      trees: { [T]: sameTree, [old]: "tree-different" },
+      commitsHistory: [{ sha: old, tree: "tree-different" }],
+      allRuns: { [old]: [run({ id: 79, head_sha: old })] },
+      jobsOf: { 79: jobs({}, old) },
+    });
+    expect((await evaluate(otherTree)).state).toBe("red");
+  });
+
+  it("bounds the main-history walk it reads before refusing", async () => {
+    const sameTree = "d".repeat(40);
+    const page = Array.from({ length: 100 }, (_, i) => ({ sha: String(i + 1).padStart(40, "1"), tree: `tree-other-${i}` }));
+    const gh = fake({ runs: [cancelled()], trees: { [T]: sameTree }, commitsHistory: [...page, ...page, ...page, ...page, ...page, ...page, ...page, ...page] });
+    expect((await evaluate(gh)).state).toBe("red");
+    expect(gh.calls.filter(c => c.startsWith("commits ")).length).toBeLessThanOrEqual(5);
   });
 });
 
