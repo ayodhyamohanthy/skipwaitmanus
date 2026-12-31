@@ -5,7 +5,7 @@
   "packet": "docs/plans/ALERTS-insider-freshness.md",
   "tier": 2,
   "lane": "alerts-insider-freshness",
-  "branch": "agent/queue/alerts-insider-freshness",
+  "branch": "agent/queue/alerts-insider-freshness-20261231",
   "status": "todo",
   "syncedTo": "D-90000000",
   "dependsOn": [],

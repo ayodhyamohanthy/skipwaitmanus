@@ -50,3 +50,4 @@
 ## Status
 
 - ALERTS-insider-freshness: in progress — DeepSeek · 0a8e — 2026-12-31 — branch agent/queue/alerts-insider-freshness
+- ALERTS-insider-freshness: verification re-sync — DeepSeek · f0c0 — 2026-12-31 — PR #7367 merged (0763c6697; all PR checks green): red-first proved against 2054ef387e source (4 stale/bounced cases fail; 56/56 pass on merged source: server/companyReferralDemandJoin.test.ts 14, server/seekerJobAlerts.test.ts 42); live at 01:58 UTC is API `b50b9f7432` / web `370830ad0b` (neither descends from 0763c6697; API deploy 52882361057 for 8cdd429431 is in progress), so the live-deploy leg remains; row left todo on fresh carrier agent/queue/alerts-insider-freshness-20261231
