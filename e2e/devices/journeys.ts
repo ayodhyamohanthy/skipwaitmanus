@@ -632,6 +632,37 @@ const NAV_RECORDER = () => {
 };
 
 /**
+ * BOUNCE-history (31 Dec 2026): the timeline of one document's own history, written from inside the document.
+ *
+ * The three readings the two remaining explanations turn on are history.length before the navigation, at the moment the
+ * new document commits, and at the point the probe first reads the URL. A reading taken from the runner costs a round
+ * trip through the provider's bridge and can be late by exactly the interval that matters, so the document writes its
+ * own: at document start, and at fixed offsets out to four seconds, which is where a bounce at 1.8 s shows as a URL
+ * change with no new entry (a client-side replace) or a length that falls (a return to an earlier entry).
+ */
+const HISTORY_LOG_KEY = "sw-history-log";
+const HISTORY_RECORDER = () => {
+  const KEY = "sw-history-log";
+  const target = window as unknown as { __swHistoryRecorder?: boolean };
+  if (target.__swHistoryRecorder) return;
+  target.__swHistoryRecorder = true;
+  const write = (entry: Record<string, unknown>) => {
+    try {
+      const prior = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as Record<string, unknown>[];
+      prior.push({ ms: Math.round(performance.now()), ...entry });
+      sessionStorage.setItem(KEY, JSON.stringify(prior.slice(-60)));
+    } catch {
+      /* a recorder that cannot write never hides the failure it was installed for */
+    }
+  };
+  const snap = (event: string) => write({ event, path: `${location.pathname}${location.search}`, historyLength: history.length });
+  snap("doc-start");
+  for (const delay of [300, 800, 1400, 1800, 2400, 3200, 4000]) setTimeout(() => snap(`t+${delay}`), delay);
+  addEventListener("pagehide", () => snap("pagehide"));
+  addEventListener("popstate", () => snap("popstate"));
+};
+
+/**
  * Drives both journeys on one page and leaves the sandbox as it found it. The caller owns the browser, the session
  * verdict and the report; this function owns only the journey.
  */
@@ -681,25 +712,139 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const notRun = (label: string, reason: string) => {
         measured.taken.push({ name: `jobs-route.${label}`, value: `not-run reason=${reason}` });
       };
+      // One pass, read the way the bounce has to be caught: the navigation entry of the document that ends up being the
+      // document, the worker in the path, whether a cache answers /jobs or /, the document response's status and both
+      // snapshot headers, and the runner's own record of what navigated and when. The pass settles for four seconds
+      // before it reads, because the bounce happens about 1.8 s into boot and a reading taken at domcontentloaded would
+      // report a clean page that had not yet moved.
       const readRoute = async (
         target: Page,
         label: string,
         navigate: () => Promise<{ status(): number; url(): string; headers(): Record<string, string> } | null>,
+        withHistory?: boolean,
       ) => {
-        const response = await navigate();
-        const headers = response?.headers() ?? {};
-        const view = await target.evaluate(() => ({
-          path: location.pathname,
-          commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
-          filters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
-        })).catch(() => ({ path: "unreadable", commit: "", filters: false }));
-        const line = `status=${response?.status() ?? 0} url=${response?.url() ?? "none"}`
-          + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
-          + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`
-          + ` path=${view.path} commit=${view.commit.slice(0, 12) || "none"} filters=${view.filters}`;
-        measured.taken.push({ name: `jobs-route.${label}`, value: line });
-        await target.screenshot({ path: info.outputPath(`jobs-route-${label}.png`), fullPage: false, timeout: 20_000 }).catch(() => null);
-        return line;
+        const events: string[] = [];
+        const started = Date.now();
+        const at = () => `${Date.now() - started}ms`;
+        // Frame identity does not survive the provider's bridge, so the main frame is identified by having no parent -
+        // the identity check recorded nothing at all on iOS, which is a silent gap rather than a fact about the page.
+        const onNavigated = (frame: Frame) => {
+          if (frame.parentFrame() === null) events.push(`${at()} framenavigated ${frame.url()}`);
+        };
+        const onRequest = (request: Request) => {
+          if (request.resourceType() !== "document") return;
+          const from = request.redirectedFrom();
+          events.push(`${at()} document ${request.method()} ${request.url()} navigation=${request.isNavigationRequest()} redirectedFrom=${from ? new URL(from.url()).pathname : "none"}`);
+        };
+        const onFailed = (request: Request) => {
+          if (request.resourceType() === "document") events.push(`${at()} document FAILED ${request.url()} ${request.failure()?.errorText ?? ""}`);
+        };
+        const onResponse = (response: Response) => {
+          if (response.request().resourceType() !== "document") return;
+          const headers = response.headers();
+          events.push(`${at()} response ${response.status()} ${response.url()} snapshot=${headers["x-skipwait-snapshot"] ?? "none"} fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
+        };
+        target.on("framenavigated", onNavigated);
+        target.on("request", onRequest);
+        target.on("requestfailed", onFailed);
+        target.on("response", onResponse);
+        try {
+          // BOUNCE-history: the three history readings, in the order the two remaining explanations need them. `before`
+          // is the outgoing document's own length; `atCommit` is read the moment the new document commits, and the
+          // recorder's doc-start entry carries the same value written from inside the document, so a late round trip
+          // cannot be mistaken for a page that had not moved yet; `atRead` is the first URL reading the probe judges.
+          let historyBefore = "not-read";
+          if (withHistory) {
+            historyBefore = await target.evaluate(() => history.length).then((value: unknown) => String(value)).catch(() => "unreadable");
+            await target.addInitScript(HISTORY_RECORDER).catch(() => null);
+            await target.evaluate((key: string) => {
+              try {
+                sessionStorage.removeItem(key);
+              } catch {
+                /* nothing stored to clear */
+              }
+            }, HISTORY_LOG_KEY).catch(() => null);
+          }
+          const response = await navigate();
+          const headers = response?.headers() ?? {};
+          const atCommit = withHistory
+            ? await target.evaluate(() => `${location.pathname}${location.search} length=${history.length}`).catch(() => "unreadable")
+            : "not-read";
+          // Long enough for a bounce at 1.8 s to have happened and settled.
+          await target.waitForTimeout(4_000).catch(() => {});
+          const view = await target.evaluate(async () => {
+            const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+            const cacheState = async (path: string) => {
+              try {
+                const match = await caches.match(path);
+                return match ? `match ${new URL(match.url).pathname}` : "no match";
+              } catch (error) {
+                return `unreadable (${(error as Error)?.message ?? error})`;
+              }
+            };
+            return {
+              path: location.pathname,
+              search: location.search,
+              historyLength: history.length,
+              href: location.href,
+              commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
+              filters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
+              navName: entry ? new URL(entry.name).pathname : "no navigation entry",
+              navType: entry?.type ?? "no navigation entry",
+              redirectCount: entry?.redirectCount ?? "no navigation entry",
+              swController: navigator.serviceWorker?.controller?.scriptURL ?? "none",
+              cacheJobs: await cacheState("/jobs"),
+              cacheRoot: await cacheState("/"),
+            };
+          }).catch(() => null);
+          const line = `status=${response?.status() ?? 0} url=${response?.url() ?? "none"}`
+            + ` snapshot=${headers["x-skipwait-snapshot"] ?? "none"}`
+            + ` fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`
+            + ` | final path=${view?.path ?? "unreadable"} href=${view?.href ?? "unreadable"} commit=${view?.commit.slice(0, 12) || "none"} filters=${view?.filters ?? "unreadable"}`
+            + ` | nav name=${view?.navName ?? "unreadable"} type=${view?.navType ?? "unreadable"} redirectCount=${view?.redirectCount ?? "unreadable"}`
+            + ` | sw controller=${view?.swController ?? "unreadable"} cache /jobs=${view?.cacheJobs ?? "unreadable"} cache /=${view?.cacheRoot ?? "unreadable"}`
+            + ` | events: ${events.join(" ; ").slice(0, 700) || "none"}`;
+          // BOUNCE-history: the verdict is the whole point of the pass, so it is computed rather than left to the
+          // reader. A URL that changed with the same length is a client-side replace; a length that fell is a return to
+          // an earlier entry; a length that grew is another document having navigated.
+          let historyLine = "";
+          if (withHistory) {
+            const commitPath = atCommit.split(" ")[0] || "unreadable";
+            const commitLength = Number(/length=(\d+)/.exec(atCommit)?.[1] ?? NaN);
+            const readPath = view ? `${view.path}${view.search}` : "unreadable";
+            const readLength = Number(view?.historyLength ?? NaN);
+            const moved = commitPath !== readPath;
+            // A reading that could not be taken is never turned into a verdict: "the URL moved" and "we could not read
+            // the URL" are different facts, and the whole night has been about not reading the second as the first.
+            const unreadable = !Number.isFinite(commitLength) || !Number.isFinite(readLength)
+              || commitPath === "unreadable" || readPath === "unreadable";
+            const verdict = unreadable ? "unreadable-readings"
+              : !moved ? "stayed"
+                : readLength < commitLength ? "history-return"
+                  : readLength > commitLength ? "new-document"
+                    : "replace";
+            const series = await target.evaluate((key: string) => {
+              try {
+                return (JSON.parse(sessionStorage.getItem(key) ?? "[]") as Record<string, unknown>[])
+                  .map(entry => `${entry.ms}ms ${entry.event} ${entry.path} len=${entry.historyLength}`)
+                  .join(" ; ");
+              } catch {
+                return "unreadable";
+              }
+            }, HISTORY_LOG_KEY).catch(() => "unreadable");
+            historyLine = ` | history before=${historyBefore} at_commit=${atCommit} at_read=${readPath} length=${view?.historyLength ?? "unreadable"}`
+              + ` moved=${moved ? "yes" : "no"} verdict=${verdict}`
+              + ` | history series: ${String(series).slice(-600)}`;
+          }
+          measured.taken.push({ name: `jobs-route.${label}`, value: `${line}${historyLine}` });
+          await target.screenshot({ path: info.outputPath(`jobs-route-${label}.png`), fullPage: false, timeout: 20_000 }).catch(() => null);
+          return line;
+        } finally {
+          target.off("framenavigated", onNavigated);
+          target.off("request", onRequest);
+          target.off("requestfailed", onFailed);
+          target.off("response", onResponse);
+        }
       };
       // 1. Cold: the first navigation this session makes, before any cookie or cache the journey would leave behind.
       try {
@@ -727,6 +872,61 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           await tab.close().catch(() => {});
         }
       }
+
+      // 4-6. BOUNCE-history (owner instruction, 31 Dec 2026): the navigation the standing capture has never made.
+      // The bounce it did catch - run 52690379008, ios-small - arrived on a session that had already navigated six
+      // times: history.length was 6 at the /jobs document, the document request answered 200 at 1939 ms, and by the time
+      // anything read the URL the page was on "/" with no snapshot header and no fallback header. Every clean pass this
+      // lane has recorded is a cold load or a single home-then-/jobs, so the capture has never been in that state.
+      //
+      // So the state is built on purpose: real document loads up to the length the bounce was caught at, a back
+      // navigation, then /jobs as the sixth - and the three readings above separate the two explanations left. A URL
+      // that moves with history.length unchanged is a client-side replace; a length that falls is a browser-level
+      // return to an earlier entry.
+      // Two controls so a clean result cannot be read as a fact about history: the same build-up with no back
+      // navigation, and /jobs as the first entry in a fresh tab. Every pass records the length it actually arrived at,
+      // because on iOS the tab's history carries over from the passes before it and an assumed length would be a guess.
+      if (Boolean((process.env.DEVICE_JOBS_HISTORY ?? "").trim())) {
+        // Real document loads, not client-side route changes: the query string makes each stop its own document, so the
+        // app boots at every one the way it boots on a shared link. Stops are added until the tab's own length reaches
+        // `until`, so a pass arrives at the length it is meant to arrive at rather than at whatever the tab had left.
+        const buildHistory = async (target: Page, until: number) => {
+          let length = await target.evaluate(() => history.length).catch(() => 0);
+          for (let stop = 1; length < until && stop <= 8; stop += 1) {
+            const suffix = stop === 1 ? "" : `?qa=hist-${stop}`;
+            await target.goto(`${ORIGIN}/${suffix}`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+            length = await target.evaluate(() => history.length).catch(() => length + 1);
+          }
+          return length;
+        };
+        try {
+          const built = await buildHistory(page, 6);
+          const wentBack = await page.goBack({ waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT }).then(() => "yes").catch(() => "no");
+          measured.taken.push({ name: "jobs-route.history_build", value: `sixth_navigation built_to=${built} back=${wentBack}` });
+          await readRoute(page, "history_sixth_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "commit", timeout: STEP_TIMEOUT }), true);
+        } catch (error) {
+          notRun("history_sixth_navigation", `${(error as Error)?.message ?? error}`.slice(0, 140));
+        }
+        try {
+          const built = await buildHistory(page, 5);
+          measured.taken.push({ name: "jobs-route.history_build", value: `no_back_navigation built_to=${built} back=no` });
+          await readRoute(page, "history_no_back_navigation", () => page.goto(`${ORIGIN}/jobs`, { waitUntil: "commit", timeout: STEP_TIMEOUT }), true);
+        } catch (error) {
+          notRun("history_no_back_navigation", `${(error as Error)?.message ?? error}`.slice(0, 140));
+        }
+        const firstEntryTab = await page.context().newPage().catch(() => null);
+        if (!firstEntryTab) {
+          notRun("jobs_first_entry", "the provider did not open a second page");
+        } else {
+          try {
+            await readRoute(firstEntryTab, "jobs_first_entry", () => firstEntryTab.goto(`${ORIGIN}/jobs`, { waitUntil: "commit", timeout: STEP_TIMEOUT }), true);
+          } catch (error) {
+            notRun("jobs_first_entry", `${(error as Error)?.message ?? error}`.slice(0, 140));
+          } finally {
+            await firstEntryTab.close().catch(() => {});
+          }
+        }
+      }
     });
 
 
@@ -741,8 +941,9 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       const apiCommit = await page.evaluate(async (origin: string) => {
         try {
           const answer = await fetch(`${origin}/api/health`, { cache: "no-store" });
-          const body = await answer.json() as { commitSha?: string };
-          return `${body.commitSha ?? "no commitSha"} (HTTP ${answer.status})`;
+          const body = await answer.json().catch(() => null) as { commitSha?: unknown } | null;
+          const sha = typeof body?.commitSha === "string" ? body.commitSha : `no string commitSha in the body (${JSON.stringify(body).slice(0, 120)})`;
+          return `${sha} (HTTP ${answer.status})`;
         } catch (error) {
           return `unreadable (${(error as Error)?.message ?? error})`;
         }
@@ -774,7 +975,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
         const navEvidence = { started: Date.now(), events: [] as string[], documents: [] as string[] };
         const stamp = () => `${Date.now() - navEvidence.started}ms`;
         const onNavigated = (frame: Frame) => {
-          if (frame === page.mainFrame()) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
+          if (frame.parentFrame() === null) navEvidence.events.push(`${stamp()} framenavigated ${frame.url()}`);
         };
         const onDocument = (request: Request) => {
           if (request.resourceType() === "document" && Date.now() - navEvidence.started <= 3_000) {
@@ -994,7 +1195,11 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
 
           await sheet.locator("button", { hasText: /Close filters/i }).first().click({ timeout: STEP_TIMEOUT });
           await sheet.waitFor({ state: "hidden", timeout: STEP_TIMEOUT }).catch(() => {});
-          const closedAfter = await page.evaluate(() => {
+          // Programmatic scroll is not synchronous on iOS - scrollTo returns before the scroll is applied - so the
+          // attempt has to settle before it is read, or a page that scrolls perfectly well reads as locked.
+          await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
+          await page.waitForTimeout(250).catch(() => {});
+          const closedAfter = await page.evaluate(async () => {
             const active = document.activeElement as HTMLElement | null;
             const body = getComputedStyle(document.body);
             const html = getComputedStyle(document.documentElement);
@@ -1183,6 +1388,51 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             + ` "${after?.label ?? ""}" class="${after?.className ?? ""}"; rows in the DOM=${after?.rowsInDom ?? "unreadable"}`
             + ` first row ${after?.firstRowBox ?? "none"} visibility/display=${after?.firstRowVisibility ?? "none"};`
             + ` closed by ${closedBy}; focus before opening was on ${beforeFocus}`);
+        }
+      });
+    }
+
+    // The bounce's outcome, asserted as its own step: a /jobs navigation must end on the catalogue, and a document that
+    // arrives without x-skipwait-snapshot must still be the catalogue shell rather than the home hero. The edge-side
+    // trigger cannot be forced from a device session - that belongs to the function's own tests - but this is the
+    // assertion that would have failed on ecee0351 and 1ab80d7bec, which is what a regression test for this bug has to do.
+    if (!failure) {
+      await step(page, info, "jobs-document-identity", async () => {
+        const responses: string[] = [];
+        const onResponse = (response: Response) => {
+          if (response.request().resourceType() !== "document") return;
+          const headers = response.headers();
+          responses.push(`${response.status()} ${response.url()} snapshot=${headers["x-skipwait-snapshot"] ?? "none"} fallback=${headers["x-skipwait-snapshot-fallback"] ?? "none"}`);
+        };
+        page.on("response", onResponse);
+        try {
+          await page.goto(`${ORIGIN}/jobs`, { waitUntil: "domcontentloaded", timeout: STEP_TIMEOUT });
+          // The bounce lands about 1.8 s in; a check at domcontentloaded would pass on the page that is about to move.
+          await page.waitForTimeout(4_000).catch(() => {});
+          const identity = await page.evaluate(() => {
+            const text = document.body.innerText.replace(/\s+/g, " ");
+            return {
+              path: location.pathname,
+              href: location.href,
+              hasFilters: Boolean(document.querySelector('[aria-haspopup="dialog"]')),
+              catalogueCopy: /Browse roles worth a referral|Showing jobs in/i.test(text),
+              homeHero: /Referred applications reach an interview/i.test(text),
+              commit: document.querySelector('meta[name="git-commit"]')?.getAttribute("content") ?? "",
+              head: text.slice(0, 160),
+            };
+          }).catch(() => null);
+          measured.taken.push({
+            name: "jobs-document-identity",
+            value: `path=${identity?.path ?? "unreadable"} filters=${identity?.hasFilters ?? "?"} catalogueCopy=${identity?.catalogueCopy ?? "?"} homeHero=${identity?.homeHero ?? "?"} commit=${identity?.commit.slice(0, 12) || "none"}`,
+          });
+          const onCatalogue = Boolean(identity && identity.path === "/jobs" && identity.catalogueCopy && !identity.homeHero);
+          if (!onCatalogue) {
+            throw new Error(`a /jobs navigation did not end on the catalogue: path=${identity?.path ?? "unreadable"} href=${identity?.href ?? "unreadable"}`
+              + ` catalogueCopy=${identity?.catalogueCopy ?? "?"} homeHero=${identity?.homeHero ?? "?"} filters=${identity?.hasFilters ?? "?"}`
+              + ` head="${identity?.head ?? ""}" responses=[${responses.join(" | ") || "none"}]`);
+          }
+        } finally {
+          page.off("response", onResponse);
         }
       });
     }
