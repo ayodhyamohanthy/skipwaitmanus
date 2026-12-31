@@ -1,11 +1,11 @@
 import express from "express";
 import { request as httpRequest } from "node:http";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { RESUME_AUTOFILL_LIMITS } from "../shared/resumeAutofill";
 import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
 import { ResumeAutofillPdfError } from "./resumeAutofillPdf";
-import { registerResumeAutofillRoutes, type ResumeAutofillRouteDeps } from "./resumeAutofillRoutes";
+import { registerResumeAutofillRoutes, runResumeAutofill, type ResumeAutofillRouteDeps } from "./resumeAutofillRoutes";
 import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -204,5 +204,56 @@ describe("resume autofill HTTP boundary", () => {
       server.close(error => error ? closing.reject(error) : closing.resolve());
       await closing.promise;
     }
+  });
+});
+
+describe("resume autofill 503 identification", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  afterAll(() => warn.mockRestore());
+  const lines = () => warn.mock.calls
+    .filter(call => call[0] === "[resume-autofill] unavailable")
+    .map(call => call[1] as Record<string, unknown>);
+
+  it("names the admission limiter as the path that fired", async () => {
+    const { app } = fixture({ limitStore: null });
+    await post(app).send({ attachmentId: 1 }).expect(503);
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toMatchObject({
+      path: "admission_limiter_unavailable", userId: 1, attachmentId: 1, stage: "admission", errorName: "ResumeAutofillUnavailable",
+    });
+  });
+
+  it("names a missing document rather than a generic failure", async () => {
+    const { app } = fixture({ storageGetBytes: async () => undefined });
+    await post(app).send({ attachmentId: 1 }).expect(503);
+    expect(lines()[0]).toMatchObject({ path: "document_missing", stage: "storage" });
+  });
+
+  it("names the stage when the parser throws a contained error", async () => {
+    const { app } = fixture({ parsePdf: async () => { throw new ResumeAutofillPdfError("parse_timeout"); } });
+    await post(app).send({ attachmentId: 1 }).expect(503);
+    expect(lines()[0]).toMatchObject({ path: "unexpected_error", stage: "parse", errorName: "ResumeAutofillPdfError" });
+  });
+
+  it("names the abort checkpoint that fired instead of a generic failure", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await runResumeAutofill(1, 1, {
+      storageGetBytes: async () => bytes,
+      getOwnedResume: async () => attachment,
+      parsePdf: async () => resumeText,
+      limitStore: createMemoryDurableLimitStore(),
+      now: () => Date.UTC(2026, 11, 6, 12, 5),
+    }, controller.signal);
+    expect(result).toMatchObject({ ok: false, status: 503 });
+    expect(lines()[0]).toMatchObject({ path: "client_aborted_after_owned_lookup", stage: "owned_lookup" });
+  });
+
+  it("never logs a dependency message, a storage key or resume text", async () => {
+    const secret = "private/secret-resume.pdf private@example.com";
+    const { app } = fixture({ parsePdf: async () => { throw new Error(secret); } });
+    await post(app).send({ attachmentId: 1 }).expect(503);
+    expect(lines()[0]).toMatchObject({ path: "unexpected_error", stage: "parse", errorName: "Error" });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
   });
 });
