@@ -82,7 +82,7 @@ jobs:
       - name: Take the demo-account lease
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/liveQaAgent.mjs --account-lease acquire
+        run: node scripts/liveQaAccountLease.mjs --account-lease acquire
 
   devices:
     # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
@@ -360,4 +360,4 @@ jobs:
       - name: Release the demo-account lease
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/liveQaAgent.mjs --account-lease release
+        run: node scripts/liveQaAccountLease.mjs --account-lease release
