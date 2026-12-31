@@ -1,0 +1,23 @@
+{
+  "id": "REFER-door-setup-verify-consent-band",
+  "title": "The signed-out referrer entry screens before the sign-in form do not pay the consent band: on a first-visit phone the pinned CookieConsent card covers the '/refer' door commit 'Continue with work email' at 320x568 (y 469-513 under card 455-568), the '/referrer-setup' signed-out 'Sign in with work email' link at 320x568 (y 453-501 under card 391-504) and '/verify''s signed-out 'Sign in with work email' at 360x640 (y 502.6-550.6 under card 463-576) and after focus scroll at 320x568 (y 463.6-511.6 under card 391-504); elementFromPoint returns [data-cookie-consent] and scrollIntoView leaves the 320 door/setup controls covered",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-door-setup-verify-consent-band.md",
+  "tier": 2,
+  "lane": "refer-door-setup-verify-consent-band",
+  "branch": "agent/queue/refer-door-setup-verify-consent-band",
+  "status": "todo",
+  "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/ReferDoor.tsx",
+    "client/src/components/refer/PolicyCheck.tsx",
+    "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/pages/goal/entryConsentBand.test.tsx",
+    "docs/plans/REFER-door-setup-verify-consent-band.md",
+    "docs/plans/rows/1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000-REFER-door-setup-verify-consent-band.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 1 Jan 2027, origin/main 379a5c6584; code, rows and all open PRs read; local Vite fixture probe on 127.0.0.1:48911 (signed out, no stored skipwait:cookie-consent, headless Chromium, fonts.ready + 400-600 ms). Surfaces: ReferDoor.tsx:52,69 renders PolicyCheck inside GoalStaticFrame; PolicyCheck.tsx:70-86 holds the next-step section and a[data-testid=refer-commit] Continue with work email (:80-85); GoalSignInPage.tsx:46 INTENT_RETURN_TO.referrer=/referrer-setup; GoalReferrerSetup.tsx:223-233 signed-out block (:229 GoalButton asChild -> referDoorHref('/referrer-setup') Sign in with work email); GoalVerify.tsx:399-413 signed-out block (:407 Sign in with work email -> referDoorHref(.../verify)). Card: CookieConsent.tsx:177 fixed phone sheet, :238-242 no yield on phones, :284 body paddingBottom, :289-290 --sw-consent-height, :419 [data-cookie-consent]. Probe: /refer?returnTo=%2Freferrer-setup 320x568 after Yes: card 455-568, commit 469-513 -> cookie-consent, scrollIntoView sy 0 still covered (docH 2829); /referrer-setup 320x568: card 391-504, link 453-501 -> cookie-consent, scrollIntoView sy 0 still covered (docH 735); /verify 320x568: card 391-504, link 574.6-622.6 then after scrollIntoView sy 111 463.6-511.6 -> cookie-consent (docH 857); /verify 360x640: card 463-576, link 502.6-550.6 -> cookie-consent, scrollIntoView sy 0 still covered (docH 785); /refer commit 441-485 and /referrer-setup link 397-445 clear at 360x640; 390x844 all clear (card 731-844); 1280x900 card below fold. Siblings pay the band: MyCompanyInbox.tsx:757-776 (D-1331), ReferrerConversation.tsx:150,334,345 (D-1304/D-1331), D-10002 (/ /explore /pricing); open rows REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000, GoalAuthFrame/GoalSignInPage/sign-in forms only), REFER-claimed-review-consent-band (D-10000000000000000000000000, ClaimedReview.tsx), REFER-email-review-consent-band (D-100000000000000000000000000000000000000000, GoalEmailReviewAction.tsx). Not covered (rows, decisions, all open PRs checked): no row/packet/decision/PR names the consent band on ReferDoor.tsx/PolicyCheck.tsx, GoalReferrerSetup.tsx or GoalVerify.tsx signed-out block; open PR #4852 touches PolicyCheck.tsx and GoalReferrerSetup.tsx (cookie button 44px box) and #4173 touches GoalReferrerSetup.tsx (persona nav), neither for the consent band. Fix per packet: pay --sw-consent-height at max-gdesk on the PolicyCheck next-step section/refer-commit anchor, the GoalReferrerSetup signed-out block and the GoalVerify signed-out block (scroll margin + spacing collapse/pin, Explore.tsx:518,529 / GoalPricing.tsx:101-103 pattern), with red-first entryConsentBand.test.tsx; no change to CookieConsent, GoalButton, App, the sign-in forms, copy, routes, returnTo carriers, login rule, server, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal text or ranking order. D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000."
+}
