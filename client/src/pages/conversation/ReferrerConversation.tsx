@@ -321,11 +321,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>{returnLabel}</Link></GoalButton>
             ) : null}
-            {deciding ? (
-              <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
-            ) : null}
-            {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
-            {deciding ? <VouchEvidence requestId={request.id} /> : null}
+            {/* REFER-conversation-phone-decision (D-2000000000000000000000000000000000, D-414): the pending decision
+                row sits directly under the heading, deadline and status, before the rules and the evidence, so
+                Accept & connect and Pass privately are in the first screen on a phone. */}
             {deciding ? (
               // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
               // inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit
@@ -336,6 +334,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalButton variant="ghost" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
+            {deciding ? (
+              <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
+            ) : null}
+            {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
+            {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch.
                 REFER-clarify-claim-event (D-4600): remounts after the review claim resolves so it reads can_ask. */}
             {deciding ? <PreAcceptQuestionPanel key={`${request.id}:${claimState?.requestId === request.id ? claimState.state : "idle"}`} requestId={request.id} viewer="referrer" /> : null}
