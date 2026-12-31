@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-check-employer-unlock-payments.md",
   "tier": 2,
   "lane": "money-check-employer-unlock-payments",
-  "branch": "agent/queue/money-check-employer-unlock-payments",
+  "branch": "agent/queue/money-check-employer-unlock-payments-20261231",
   "status": "todo",
   "syncedTo": "D-64300000000",
   "dependsOn": [],
