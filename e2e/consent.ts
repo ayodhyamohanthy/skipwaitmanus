@@ -51,7 +51,7 @@ export function consentVerdict(reading: ConsentReading): ConsentVerdict {
 }
 
 export type ConsentOutcome = {
-  state: "answered" | "dismissed" | "dismissed-unstored";
+  state: "answered" | "dismissed" | "dismissed-unstored" | "absent";
   stored: string | null;
   reason: string;
 };
@@ -110,6 +110,14 @@ async function answerNotice(page: Page, notice: ReturnType<typeof noticeLocator>
  */
 export async function settleConsent(page: Page, options: SettleOptions = {}): Promise<ConsentOutcome> {
   const { timeoutMs = 20_000, intervalMs = 100, where = "" } = options;
+  // CONSENT-absent-window: a page that never mounts the notice and stores nothing is a real state, not a failure.
+  // reconfirm.e2e.ts on /requests is exactly that: nothing stored, no notice in the DOM, and no answer to wait for -
+  // so a rule that demanded a stored answer threw after twenty seconds on a page that was never overlaid. The rule
+  // below keeps the guard the helper exists for (a notice that may still mount must not be called absent) by
+  // requiring the notice to be *out of the DOM* for a sustained window, and records that as its own outcome so a
+  // reader can tell "answered" from "there was nothing to answer".
+  const ABSENT_WINDOW_MS = 1_500;
+  let absentSince: number | null = null;
   const deadline = Date.now() + timeoutMs;
   const at = where ? ` on ${where}` : "";
   let dismissals = 0;
@@ -138,6 +146,16 @@ export async function settleConsent(page: Page, options: SettleOptions = {}): Pr
       continue;
     }
 
+    const noticeInDom = await page.locator("[data-cookie-consent]").count().catch(() => 1);
+    if (noticeInDom === 0) {
+      absentSince = absentSince ?? Date.now();
+      if (Date.now() - absentSince >= ABSENT_WINDOW_MS) {
+        return { state: "absent", stored, reason: `the notice is not in the DOM and has not appeared for ${ABSENT_WINDOW_MS} ms` };
+      }
+      await page.waitForTimeout(intervalMs);
+      continue;
+    }
+    absentSince = null;
     const verdict = consentVerdict({ stored, noticeVisible });
     if (verdict.settled) {
       return { state: dismissed ? "dismissed" : "answered", stored, reason: verdict.reason };
@@ -180,5 +198,5 @@ export async function settleConsent(page: Page, options: SettleOptions = {}): Pr
  */
 export async function dismissConsentBanner(page: Page, options: SettleOptions = {}): Promise<boolean> {
   const outcome = await settleConsent(page, options);
-  return outcome.state === "dismissed" || outcome.state === "dismissed-unstored";
+  return outcome.state === "dismissed" || outcome.state === "dismissed-unstored" || outcome.state === "absent";
 }
