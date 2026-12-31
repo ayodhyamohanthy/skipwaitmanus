@@ -548,7 +548,7 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
   .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
 }
 
-/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:132). Structure follows the approved
+/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:136). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
 .sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }

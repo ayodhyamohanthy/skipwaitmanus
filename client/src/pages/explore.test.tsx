@@ -948,7 +948,7 @@ describe("Goal redesign of the find surfaces", () => {  // The contract pieces (
   });
 
   // N1 (PR #1161 re-review): the claim page is behind VITE_COMPANY_CLAIM, which
-  // is on in production (deploy-pages.yml:166 "true"; COMPANY_CLAIM_ENABLED "true" in wrangler.jsonc:133; the local
+  // is on in production (deploy-pages.yml:166 "true"; COMPANY_CLAIM_ENABLED "true" in wrangler.jsonc:137; the local
   // .env.example false is the rollback); the door must gate the link exactly as
   // ForCompanies and GoalForCompanies do, or every company door is a dead link.
   it("the door's claim link follows the company-claim switch, like the other two pages", async () => {

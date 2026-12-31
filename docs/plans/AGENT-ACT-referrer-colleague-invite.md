@@ -1,6 +1,6 @@
 # AGENT-ACT-referrer-colleague-invite: an agent cannot read the referrer's colleague invite (D-443)
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-600000000000.md) · `agent/queue/agent-act-referrer-colleague-invite` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-750000000000.md) · `agent/queue/agent-act-referrer-colleague-invite` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a verified referrer's home (`/referrer-home`) shows a "Bring a colleague at <company>" card: how many referral requests are waiting at their company and the colleague invite link (`https://skipwait.me/referrer?company=<domain>`) to share with a teammate who can help review them. The card reads `GET /api/referrer/colleague-invite`, a referrer session-gated route (verified work email plus the D-057/D-408 session proof). An assistant acting for that referrer under their own live grant cannot read it — no `/api/agent/v1` route exists and the live agent URL answers 404 — while every sibling referrer read (access, inbox, home, impact-summary, record, bonus-tracker, thank-yous, slack-webhook, preferences, referrer-search, availability/open, referral-link, hand-off) has an agent route.
 
@@ -59,7 +59,7 @@
 
 - Code on origin/main `7d365bc046debf9741ac075e2e01e787493ab28d`: `shared/colleagueInvite.ts:6-20`; `server/colleagueInviteRoutes.ts:27-49,51-76`; `server/_core/index.ts:410`; `client/src/components/referrer-home/ColleagueInviteCard.tsx:9,31,35,62,70`; `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:34,460`; `server/seekerAgentRoutes.ts:4309,4405`; `server/seekerAgentDeps.ts:923`; `server/db.ts:3922-3960`; `shared/poolNudges.ts:11`; `client/public/llms.txt`; `client/public/llms-full.txt`.
 - Tests: `server/colleagueInviteRoutes.test.ts`.
-- Decisions: D-600000000000, D-443, D-178, D-141, D-538, D-019(e), D-153, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-750000000000, D-443, D-178, D-141, D-538, D-019(e), D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 

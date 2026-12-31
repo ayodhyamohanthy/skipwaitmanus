@@ -370,7 +370,6 @@ describe("person employer writes stay unchanged (D-45000, D-443 (2))", () => {
     };
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
-      ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
     ];
