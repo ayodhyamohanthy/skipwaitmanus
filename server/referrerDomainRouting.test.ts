@@ -137,7 +137,9 @@ describe("listed secondary-domain employees", () => {
       { ...waiting, id: 309, jobSeekerId: NORMAL },
     ]);
     expect(await countWaitingPoolRequestsForReferrer(EMPLOYEE)).toBe(1);
-    expect(await countWaitingPoolRequestsForReferrer(POSTER)).toBe(2);
+    // Blocks and the viewer's own person are viewer-specific: for POSTER only the admin, suspended,
+    // suspended-canonical and sandbox waiters are excluded, leaving the five other waiters.
+    expect(await countWaitingPoolRequestsForReferrer(POSTER)).toBe(5);
   });
 
   it.each([SUBDOMAIN, OUTSIDER])("denies an unlisted employee (%i) even with a known request id", async viewer => {
