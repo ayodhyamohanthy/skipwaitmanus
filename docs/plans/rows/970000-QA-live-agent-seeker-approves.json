@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-live-agent-seeker-approves",
   "branch": "agent/queue/qa-live-agent-seeker-approves-leg-20261231-20261231-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-970000",
   "dependsOn": [],
   "epic": "ROADMAP",
