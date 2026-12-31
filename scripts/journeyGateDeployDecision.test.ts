@@ -162,3 +162,33 @@ describe("a cancelled gate cannot reach production", () => {
     expect(decisionScript).toContain("process.exitCode = decision.action === GATE_DECISION.REFUSE ? 1 : 0");
   });
 });
+
+// DEPLOY-journeys-gate-image (owner, 31 Dec 2026): the Dockerfile's last instruction is `COPY commit-sha.txt`, a file
+// that is generated rather than committed. The deploy job has always written it; the gate's image job did not, and its
+// first real run died on that COPY with a bare exit 1 and no wrangler error to read. This pins both jobs writing it, and
+// pins the gate's to the sha it is testing rather than to the resolver's target.
+describe("the image build has the file the Dockerfile copies", () => {
+  const gateWorkflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-journeys.yml"), "utf8");
+  const deployWorkflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-api.yml"), "utf8");
+
+  it("writes commit-sha.txt before the gate builds the image", () => {
+    // The anchors are the executed lines, not the prose: both the write and the build are described in comments above
+    // their steps, and a plain indexOf finds the comment first - which is how a test can pass while checking nothing.
+    const write = gateWorkflow.indexOf(`printf '%s\\n' "$SHA" > commit-sha.txt`);
+    const build = gateWorkflow.indexOf("npx wrangler containers build");
+    expect(write).toBeGreaterThan(-1);
+    expect(build).toBeGreaterThan(-1);
+    expect(write).toBeLessThan(build);
+  });
+
+  it("bakes the sha the gate is testing, not the resolver's target", () => {
+    const start = gateWorkflow.indexOf("- name: Write the commit this image bakes");
+    const step = gateWorkflow.slice(start, gateWorkflow.indexOf("npx wrangler containers build", start));
+    expect(step).toContain("SHA: ${{ inputs.sha }}");
+    expect(step).not.toContain("resolve-target");
+  });
+
+  it("still writes it in the deploy job, where the Dockerfile was first satisfied", () => {
+    expect(deployWorkflow).toContain("> commit-sha.txt");
+  });
+});

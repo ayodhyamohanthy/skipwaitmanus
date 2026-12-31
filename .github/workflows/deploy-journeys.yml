@@ -90,6 +90,23 @@ jobs:
           fi
           echo "checked out $actual, which is the resolved target"
 
+      - name: Write the commit this image bakes
+        # DEPLOY-journeys-gate-image (31 Dec 2026): the Dockerfile's last instruction is `COPY commit-sha.txt
+        # ./commit-sha.txt`, and that file is generated, not committed (.gitignore:121). The deploy job has always
+        # created it in its own workspace before building; this job did not, so its first real run died on that COPY -
+        # "failed to calculate checksum of ref ...: /commit-sha.txt: not found" - with a bare exit 1 and no wrangler
+        # error to read, because the failure is docker's and the cause is a file nobody wrote.
+        #
+        # It carries the sha THIS JOB is testing, not the resolver's target: the gate tests main's tip, and the journeys
+        # then check that the baked sha is the one the deploy would serve. Writing the target here would make the image
+        # claim to be a commit it was not built from.
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$SHA" > commit-sha.txt
+          echo "baking $(cat commit-sha.txt) into the image"
+
       - name: Build and push the image for this commit
         id: build
         env:
