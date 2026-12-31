@@ -47,4 +47,4 @@ The new pins fail before the change: the fixture's `lumen.example` viewer does n
 
 ## Status
 
-- REFER-colleague-invite-count-family: in progress — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-colleague-invite-count-family
+- REFER-colleague-invite-count-family: done — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-colleague-invite-count-family — red-first 4 failed before the fix (primary and sibling viewers counted 1 instead of 2, family exclusion and route family-count pins), unlisted-suffix and isolation pins green; after: colleagueInviteRoutes.test.ts 16/16; `pnpm check`, `pnpm build`, design-token audit, lint-deploy-migrations and check-deploy-triggers pass on the branch merged with origin/main `03f69e6dbb`; required CI on PR pending.
