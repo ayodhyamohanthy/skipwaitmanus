@@ -1045,17 +1045,29 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all six reads there", async () => {
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
+  it("passes the snapshot configuration to the existing DB connection and runs the combined aggregate and the page there", async () => {
+    // JOBS-results-round-trips (31 Dec 2026): the store defines executeAggregates on the snapshot it builds, so
+    // through the store the five aggregate sets come from ONE statement - this test pins the hop count production
+    // actually takes, not the five-read fallback (which the direct-database tests below still cover).
+    const combined = vi.fn(async (statement: SQL): Promise<object> => {
+      if (render(statement).sql.includes("UNION ALL")) {
+        return [[{ kind: "summary", payload: summaryRowFor(0, DEFAULT_FACETS(), new Set()), n: 0 }], []];
+      }
+      return [[], []];
+    });
     const transaction = vi.fn(async <T>(read: (tx: object) => Promise<T>) => read({
-      execute: empty.execute,
+      execute: combined,
       // presentCompanyIdsAll runs a read-only Drizzle select in the same snapshot; empty domains short-circuit it.
       select: () => ({ from: async () => [] }),
     }));
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(6);
+    // One combined aggregate statement and one page read: seven database round trips became fewer, and the count
+    // is the assertion because the round trip is what the route spends its latency on.
+    expect(combined).toHaveBeenCalledTimes(2);
+    const statements = combined.mock.calls.map(([statement]) => render(statement as SQL).sql);
+    expect(statements.filter(sql => sql.includes("UNION ALL"))).toHaveLength(1);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });
