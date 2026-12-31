@@ -66,7 +66,9 @@ const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 // CI-pr-one-journey-shard (31 Dec 2026): the job name renders the shard TOTAL from the event, because a pull
 // request runs one shard of one and main runs one of four. The pins below still name the job by its source
 // expression, so the inventory stays exact.
-const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 4 }})";
+// CI-main-journeys (31 Dec 2026): a push to main runs the whole suite in one shard too, so the total is 1 for a
+// pull request and for a push, and 4 for the schedule and a dispatch.
+const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 1 || 4 }})";
 /** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
 const E2E_JOB = "e2e journeys";
 // PROCESS-queue-checks-split (owner, 25 Dec 2026): the four queue checks are four jobs, so a red check names its

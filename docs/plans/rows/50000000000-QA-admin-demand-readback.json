@@ -1,0 +1,23 @@
+{
+  "id": "QA-admin-demand-readback",
+  "title": "Add the admin wish-demand ranking readback as a leg of the manual-dispatch admin-jobs-readback Live QA mode: signed in as the fixed QA admin demo (admin@reviewer.skipwait.me, D-542) prove GET /api/admin/company-referral-demand answers 200 parsed by the strict schema, the /admin/flow-health 'Companies people asked to be referred at - no verified employee yet' panel renders at 1280/390/320 matching the API, and the ranking excludes companies whose verified employee has joined (D-36000000) - because the admin demo path already exists and the route gates on role === \"admin\" (D-50000000000)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-admin-demand-readback.md",
+  "tier": 2,
+  "lane": "qa-admin-demand-readback",
+  "branch": "agent/queue/qa-admin-demand-readback",
+  "status": "todo",
+  "syncedTo": "D-50000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-admin-jobs.mjs",
+    "scripts/liveQaAdminJobs.mjs",
+    "scripts/liveQaAdminJobs.test.ts",
+    "scripts/ciMarkerSkip.test.ts",
+    "docs/plans/QA-admin-demand-readback.md",
+    "docs/plans/rows/50000000000-QA-admin-demand-readback.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the board's red, blocked and re-sync rows: unblock what you may, re-sync what trails a decision), 31 Dec 2026, origin/main 6d1b18c84c0a05b6c326fdf136bcae09c89056fc; rows, decisions, code and workflow read. Evidence: ADMIN-demand-ranking-joined (row 36000000, D-36000000) is built (PR #7358, merge 699d81f35d) and verified (PR #7431, merge 74d7fe25ba) and carries needsAccess admin-session with the reason 'The only remaining acceptance leg is a signed-in admin readback of GET /api/admin/company-referral-demand (and /admin/flow-health) with a verified employee joined at a wished company; it needs the owner's administrator session (D-1028, D-986; no live QA mode reads this route)'. That premise is stale the same way D-1200000000 found on four other rows: REVIEWER_ALLOW_ADMIN true at wrangler.jsonc:149, server/_core/reviewerLogin.ts:85 sets users.role = admin on the fixed admin@reviewer.skipwait.me account (D-542 (2)), the manual-dispatch Live QA modes admin-ops and admin-flow-health sign in as it with the masked secret REVIEWER_ADMIN_PASSWORD (live dispatch 51752213113 passed), and QA-admin-jobs-readback landed the manual-dispatch admin-jobs-readback mode (.github/workflows/live-qa.yml:953, PR #7448 merged 06:28Z). The route gate checks role === admin: server/companyReferralDemandRoutes.ts:382 answers 403 when identity.account.role !== admin; path ADMIN_COMPANY_REFERRAL_DEMAND_PATH = /api/admin/company-referral-demand (shared/companyReferralDemand.ts:10); panel CompanyReferralDemandPanel (client/src/pages/goal/admin-ops/CompanyReferralDemandPanel.tsx:13 title 'Companies people asked to be referred at - no verified employee yet') mounted in /admin/flow-health at client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:218. scripts/liveQaAdminJobs.mjs has no company-referral-demand leg (grep: no match). Not covered (31 Dec 2026, origin/main 6d1b18c84c, docs/plans/rows/, docs/decisions/ and open PR files checked): no row, packet, decision or open PR names a Live QA readback of this route or panel. Fix per packet docs/plans/QA-admin-demand-readback.md: add one leg to the existing manual-dispatch-only admin-jobs-readback mode (never push/pull_request/schedule/workflow_run; masks REVIEWER_ADMIN_PASSWORD; never the founder; redacted summary and captures): (1) GET /api/admin/company-referral-demand 200 parsed by the existing strict schema (403 fails the leg), company count and private, no-store recorded; (2) the /admin/flow-health demand panel renders signed in at 1280x900, 390x844 and 320x640 with no error state, no horizontal scroll, honest loading/empty/error/retry states and figures matching the API, panel-only redacted captures; (3) the D-36000000 exclusion rule: every listed company has no joined verified employee and a wished company whose verified employee has since joined is absent (cross-check presence with the public company read; when production holds no such company record the leg unproven, never fail); red-first scripts/liveQaAdminJobs.test.ts. Out of scope: server/companyReferralDemandRoutes.ts, CompanyReferralDemandPanel.tsx, the four existing legs, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text, ranking order. Packet docs/plans/QA-admin-demand-readback.md."
+}
