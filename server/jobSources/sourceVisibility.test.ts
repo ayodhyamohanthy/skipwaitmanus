@@ -5,7 +5,7 @@ import {
   JOB_SOURCE_VISIBILITY_JOB, SOURCE_VISIBILITY_DEAD_REVIEW_MS, SOURCE_VISIBILITY_FIRST_READ_MS, SOURCE_VISIBILITY_GRACE_MS,
   SOURCE_VISIBILITY_VERIFIED_STALE_MS,
   classifySourceVisibility, createSourceVisibilityJob, describeSourceVisibility, sourceCadenceMs, sourceOverdueAfterMs,
-  type SourceVisibilityRow,
+  sourceIdFromRefreshWindow, type DroppedPageRefresh, type SourceVisibilityRow,
 } from "./sourceVisibility";
 import { JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_REFRESH_MS } from "./catalogSyncStore";
 import { JOB_CATALOG_PER_ORG_REFRESH_MS } from "./cadence";
@@ -16,6 +16,12 @@ const row = (over: Partial<SourceVisibilityRow> = {}): SourceVisibilityRow => ({
   id: 1, provider: "ashby", boardToken: "acme", status: "verified",
   lastFetchedAt: new Date(NOW - hours(1)), updatedAt: new Date(NOW - hours(1)), lastCount: 12, ...over,
 });
+
+// JOBS-page-refresh-observability (31 Dec 2026): the job reads the page-open refresh records as well as the source
+// rows, so the harness states both. It lives at module scope because two describes now build a job, and an empty
+// dropped list is the ordinary case - most sources are never opened in a day - rather than a fault.
+const job = (rows: SourceVisibilityRow[], dropped: DroppedPageRefresh[] = []) =>
+  createSourceVisibilityJob({ listRows: async () => rows, listDroppedRefreshes: async () => dropped, now: () => NOW });
 
 describe("the clock each status answers to", () => {
   it("uses the sweep's own cadences for verified and failing, and its own windows for dead and unverified", () => {
@@ -76,7 +82,6 @@ describe("classifying a source table", () => {
 });
 
 describe("the job", () => {
-  const job = (rows: SourceVisibilityRow[]) => createSourceVisibilityJob({ listRows: async () => rows, now: () => NOW });
 
   it("names every dead and unverified row on every run, inside their window or not", async () => {
     const out = await job([
@@ -129,5 +134,56 @@ describe("the job", () => {
 
   it("carries a job name the scheduled contract knows", () => {
     expect(JOB_SOURCE_VISIBILITY_JOB).toBe("job-source-visibility");
+  });
+});
+
+// JOBS-page-refresh-observability (owner, 31 Dec 2026): a page-open refresh runs after the response has been sent, so
+// a dropped one used to leave no trace anywhere. These pin the two rules that make the new record useful rather than
+// noisy: a claimed-but-unfinished row is a fault, and the absence of a claim is not.
+describe("page-open refresh records", () => {
+  const dropped = (over: Partial<DroppedPageRefresh> = {}): DroppedPageRefresh => ({
+    windowKey: "source-42-29761920", sourceId: 42,
+    startedAtMs: NOW - 20 * 60_000, leaseExpiresAtMs: NOW - 18 * 60_000, attempt: 1, ...over,
+  });
+
+  it("reads the source id out of a refresh window key and refuses anything else", () => {
+    expect(sourceIdFromRefreshWindow("source-42-29761920")).toBe(42);
+    expect(sourceIdFromRefreshWindow(" source-7-1 ")).toBe(7);
+    for (const key of ["", "source--1-2", "source-abc-1", "source-42", "sweep-42-1", "source-0-1", "source-42-1-2"]) {
+      expect(sourceIdFromRefreshWindow(key)).toBeNull();
+    }
+  });
+
+  it("fails the run and names the source when a refresh was claimed and never finished", async () => {
+    const out = await job([row()], [dropped()])();
+    expect(out.failed).toBe(1);
+    expect(out.firstError?.message).toContain("1 page-open refresh(es) claimed and never finished");
+    const notes = (out.notes ?? []).join("\n");
+    expect(notes).toContain("page-open refreshes claimed and never finished (1)");
+    expect(notes).toContain("source 42");
+    expect(notes).toContain("18m past its lease");
+  });
+
+  it("names a row it cannot attribute by its window key rather than dropping it", async () => {
+    const out = await job([row()], [dropped({ windowKey: "unparseable-1", sourceId: null })])();
+    expect(out.failed).toBe(1);
+    expect((out.notes ?? []).join("\n")).toContain("window unparseable-1");
+  });
+
+  it("does not fail on the absence of a claim, and says so, because a source nobody opened owes no refresh", async () => {
+    const out = await job([row()], [])();
+    expect(out.failed).toBe(0);
+    expect((out.notes ?? []).join("\n")).toContain("none claimed and left unfinished");
+  });
+
+  it("fails the run when the refresh read itself throws, rather than reporting none", async () => {
+    const broken = createSourceVisibilityJob({
+      listRows: async () => [row()],
+      listDroppedRefreshes: async () => { throw new Error("jobRuns unavailable"); },
+      now: () => NOW,
+    });
+    const out = await broken();
+    expect(out.failed).toBe(1);
+    expect(out.firstError).toBeInstanceOf(Error);
   });
 });

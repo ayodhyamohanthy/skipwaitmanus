@@ -17,7 +17,9 @@
 //     re-probe (and before that patch ships, the monitor still says so), and an unverified row is due a first read.
 //     A row past its own clock is `overdue`, and the job fails rather than notes it.
 import { companyJobSources } from "../../drizzle/schema";
+import { and, asc, eq, isNull, lt } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
+import { jobRuns } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { captureServerError } from "../sentry";
 import { JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
@@ -48,6 +50,36 @@ export const SOURCE_VISIBILITY_GRACE_MS = 30 * 60_000;
 export const SOURCE_VISIBILITY_VERIFIED_STALE_MS = 12 * 60 * 60_000;
 /** Names one run prints before it counts the rest. */
 export const SOURCE_VISIBILITY_MAX_NAMES = 25;
+/**
+ * JOBS-page-refresh-observability (owner, 31 Dec 2026): the job that records a page-open refresh. The refresh runs
+ * fire-and-forget after the response has been sent, so a refresh the runtime drops leaves no trace anywhere - a
+ * dropped refresh, a failed refresh and no refresh at all used to look identical. Every attempt is now a jobRuns row
+ * claimed under this name, and a row still unfinished past its lease is the case that was invisible.
+ */
+export const JOB_CATALOG_PAGE_REFRESH_JOB = "job-catalog-page-refresh";
+/** Dropped refreshes one run names before it counts the rest. */
+export const SOURCE_VISIBILITY_MAX_DROPPED_REFRESHES = 50;
+
+/** One page-open refresh that was claimed and never finished. */
+export type DroppedPageRefresh = {
+  windowKey: string;
+  /** The source the refresh was for, or null when the key is not one of ours to read. */
+  sourceId: number | null;
+  startedAtMs: number;
+  leaseExpiresAtMs: number;
+  attempt: number;
+};
+
+/**
+ * The source id out of a page-open refresh window key, shaped `source-<id>-<minuteOfEpoch>`. Null for anything else:
+ * another job's window key must never be read as a source id, and a row this job cannot name is still reported.
+ */
+export function sourceIdFromRefreshWindow(windowKey: string): number | null {
+  const match = /^source-(\d+)-(\d+)$/.exec(String(windowKey).trim());
+  if (!match) return null;
+  const id = Number(match[1]);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
 export type SourceVisibilityRow = {
   id: number;
@@ -153,6 +185,8 @@ export function describeSourceVisibility(entry: SourceVisibilityEntry, nowMs: nu
 
 export type SourceVisibilityDeps = {
   listRows?: () => Promise<SourceVisibilityRow[]>;
+  /** JOBS-page-refresh-observability: the page-open refreshes claimed and left unfinished past their lease. */
+  listDroppedRefreshes?: (nowMs: number) => Promise<DroppedPageRefresh[]>;
   now?: () => number;
 };
 
@@ -174,6 +208,24 @@ export function createSourceVisibilityJob(deps: SourceVisibilityDeps = {}) {
     }).from(companyJobSources);
     return rows as SourceVisibilityRow[];
   });
+  const listDroppedRefreshes = deps.listDroppedRefreshes ?? (async (nowMs: number): Promise<DroppedPageRefresh[]> => {
+    const db = await getDb();
+    if (!db) throw new Error("database unavailable");
+    const rows = await db.select({
+      windowKey: jobRuns.windowKey, startedAt: jobRuns.startedAt,
+      leaseExpiresAt: jobRuns.leaseExpiresAt, attempt: jobRuns.attempt,
+    }).from(jobRuns).where(and(
+      eq(jobRuns.jobName, JOB_CATALOG_PAGE_REFRESH_JOB),
+      // Claimed and never finished. A refresh that completed is not this check's business whatever it said.
+      isNull(jobRuns.finishedAt),
+      lt(jobRuns.leaseExpiresAt, new Date(nowMs)),
+    )).orderBy(asc(jobRuns.leaseExpiresAt)).limit(SOURCE_VISIBILITY_MAX_DROPPED_REFRESHES);
+    return rows.map(row => ({
+      windowKey: row.windowKey, sourceId: sourceIdFromRefreshWindow(row.windowKey),
+      startedAtMs: ms(row.startedAt) ?? 0, leaseExpiresAtMs: ms(row.leaseExpiresAt) ?? 0,
+      attempt: Number(row.attempt ?? 1),
+    }));
+  });
 
   return async (_context?: JobRunContext): Promise<JobRunOutput> => {
     if (!JOB_CATALOG_ENABLED) return { processed: 0, failed: 0, skipped: "flag_off" };
@@ -186,6 +238,16 @@ export function createSourceVisibilityJob(deps: SourceVisibilityDeps = {}) {
       return { processed: 0, failed: 1, firstError: error };
     }
     const report = classifySourceVisibility(rows, nowMs);
+    // JOBS-page-refresh-observability: a refresh that was claimed and never finished is a fault, and it is the only
+    // one of the three silent cases that can be seen. A store that cannot answer fails the run rather than reporting
+    // "none", because "the query broke" and "nothing was dropped" must not look the same.
+    let dropped: DroppedPageRefresh[];
+    try {
+      dropped = await listDroppedRefreshes(nowMs);
+    } catch (error) {
+      captureServerError(error, { lane: "job-source-visibility-refresh" });
+      return { processed: report.total, failed: 1, firstError: error };
+    }
     const notes: string[] = [
       `sources by status: verified ${report.byStatus.verified}, failing ${report.byStatus.failing}, dead ${report.byStatus.dead}, unverified ${report.byStatus.unverified} (${report.total} rows)`,
       `legitimately empty: ${report.empty} verified source${report.empty === 1 ? "" : "s"} whose last read returned no postings - not a problem`,
@@ -205,10 +267,22 @@ export function createSourceVisibilityJob(deps: SourceVisibilityDeps = {}) {
         + `${report.overdue.slice(0, SOURCE_VISIBILITY_MAX_NAMES).map(entry => describeSourceVisibility(entry, nowMs)).join("; ")}`
         + `${report.overdue.length > SOURCE_VISIBILITY_MAX_NAMES ? `; ${report.overdue.length - SOURCE_VISIBILITY_MAX_NAMES} more` : ""}`);
     }
+    if (dropped.length > 0) {
+      notes.push(`page-open refreshes claimed and never finished (${dropped.length}): `
+        + `${dropped.slice(0, SOURCE_VISIBILITY_MAX_NAMES).map(entry => {
+          const who = entry.sourceId === null ? `window ${entry.windowKey}` : `source ${entry.sourceId}`;
+          const late = Math.max(0, Math.round((nowMs - entry.leaseExpiresAtMs) / 60_000));
+          return `${who} claimed ${Math.round((nowMs - entry.startedAtMs) / 60_000)}m ago, ${late}m past its lease (attempt ${entry.attempt})`;
+        }).join("; ")}`
+        + `${dropped.length > SOURCE_VISIBILITY_MAX_NAMES ? `; ${dropped.length - SOURCE_VISIBILITY_MAX_NAMES} more` : ""}`);
+    } else {
+      notes.push("page-open refreshes: none claimed and left unfinished (a source nobody opened owes no refresh, so absence is not a fault)");
+    }
+    const failed = report.overdue.length + dropped.length;
     return {
       processed: report.total,
-      failed: report.overdue.length,
-      ...(report.overdue.length > 0 ? { firstError: new Error(`job-source-visibility: ${report.overdue.length} source(s) past their own clock`) } : {}),
+      failed,
+      ...(failed > 0 ? { firstError: new Error(`job-source-visibility: ${report.overdue.length} source(s) past their own clock, ${dropped.length} page-open refresh(es) claimed and never finished`) } : {}),
       notes,
     };
   };
