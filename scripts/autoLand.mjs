@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { documentationLanding, releaseFixTasks, releaseLandingHold } from "./nextTaskCore.mjs";
+import { MERGE_TREE } from "./mergeTreeGate.mjs";
 
 const PR_NUMBER = /\/pull\/([1-9][0-9]*)$/;
 // PROCESS-decision-id-assign-at-land (D-1289): the assigner that runs on a branch before auto-merge arms.
@@ -216,6 +217,8 @@ export function graphqlOrRest(graphql, rest) {
  * Land each candidate. `io` supplies:
  *   readPull(number) -> { state, draft, merged, head: { ref, sha }, node_id, mergeable_state, auto_merge }
  *   markReady(nodeId, number), updateBranch(number, expectedSha), enableAutoMerge(nodeId, number), log(line)
+ *   mergeTree(number, headSha) (optional) -> { verdict, reason } from scripts/mergeTreeGate.mjs: is the tree
+ *     GitHub would build one a run tested? Without the hook the gate is skipped, which is the pre-gate behaviour.
  *   preparePendingDecision(candidate, pull) (optional; defaults to `assignPendingDecisionIdAtLand`)
  * Returns one result per candidate: { id, number, outcome, detail? }. A failure never stops the next candidate.
  * `updateBehind` (default UPDATE_BEHIND_BRANCHES) updates a branch that is behind main before queueing it.
@@ -251,6 +254,14 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
       const headChanged = assigned && Boolean(prepared.sha) && prepared.sha !== c.sha;
       if (pr.draft) { await io.markReady(pr.node_id, c.number); steps.push("ready"); }
       if (updateBehind && pr.mergeable_state === "behind" && !headChanged) { await io.updateBranch(c.number, c.sha); steps.push("updated with main"); }
+      // Tree identity at merge time (docs/DEPLOY.md, "Rebase immediately before merging"): GitHub builds the merge
+      // commit's tree when it merges, so a base that moved since the run that went green leaves a tree no run tested.
+      // It is recorded on every cycle, and it is a hard gate on the one path that merges immediately (mergeNow below),
+      // because that path is where we choose the tree. Arming auto-merge is left alone: GitHub waits for checks on the
+      // merge ref there, and forcing a branch update on a stale tree is the up-to-date rule D-542 turned off - a policy
+      // question, not a mechanical one, so this records the fact instead of changing the rule.
+      const tree = typeof io.mergeTree === "function" ? await io.mergeTree(c.number, c.sha) : null;
+      const treeNote = tree && tree.verdict !== MERGE_TREE.TESTED ? `merge tree ${tree.verdict}: ${tree.reason}` : null;
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
@@ -266,9 +277,11 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
           // Where GraphQL is unavailable, a non-draft PR already clean against main merges now over REST, same checks.
           // After a pending-decision commit was pushed, the new head has no CI yet: let auto-merge wait for it.
           if (headChanged || current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
+          if (tree && tree.verdict !== MERGE_TREE.TESTED) throw new Error(`merge tree is ${tree.verdict}: ${tree.reason}`);
           await io.mergeNow(c.number, c.sha); steps.push("merged");
         }
       }
+      if (treeNote) steps.push(treeNote);
       results.push({ ...result, outcome: steps.length ? "queued" : "already-queued", ...(steps.length ? { detail: steps.join(", ") } : {}) });
     } catch (error) {
       results.push({ ...result, outcome: "error", detail: error instanceof Error ? error.message : String(error) });
