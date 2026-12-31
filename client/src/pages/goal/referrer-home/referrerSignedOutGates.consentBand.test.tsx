@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
 // on a first-visit phone the pinned cookie notice covers the signed-out referrer gates' one commit on
-// /referrer-home and /referrer-setup at 320x568 and on /referrer/impact at 375x667. Each gate pays the published
+// /referrer-home at 320x568 and on /referrer/impact at 375x667. Each gate pays the published
 // --sw-consent-height band (reserve + scroll margin) and pins its commit block above the notice only while a
-// notice is present, so a returning visitor's layout is today's.
+// notice is present, so a returning visitor's layout is today's. (/verify and /referrer-setup are owned by
+// REFER-door-setup-verify-consent-band and covered by its entryConsentBand.test.tsx.)
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GoalReferrerHome from "./GoalReferrerHome";
-import GoalReferrerSetup from "./GoalReferrerSetup";
 import GoalReferrerImpact from "../referrer/GoalReferrerImpact";
 
 vi.mock("@/_core/auth", () => ({
@@ -51,7 +51,6 @@ afterEach(() => { cleanup(); setConsentBand(null); vi.unstubAllGlobals(); });
 
 const GATES = [
   { name: "/referrer-home", ui: <GoalReferrerHome />, screen: "referrer-home-sign-in" },
-  { name: "/referrer-setup", ui: <GoalReferrerSetup />, screen: "referrer-setup-sign-in" },
   { name: "/referrer/impact", ui: <GoalReferrerImpact />, screen: "referrer-impact-sign-in" },
 ] as const;
 

@@ -1,6 +1,6 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation, locationTerms } from "../shared/jobLocation";
-import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { correctedRoleWord, queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { isBareWorkModePhrase, isRemoteJobsQuery, JOB_SEARCH_QUERY_WORDS, splitCareerStageQuery, splitEmploymentTypeQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames, regionPostalCode } from "./jobPlaces";
@@ -568,6 +568,10 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = before.slice(0, endsInThe ? -2 : -1);
     const location = foldLocation(tail);
     const restText = rest.join(" ");
+    // SEARCH-manger-typo: a single-word tail that is a clear role-word typo ("manger" -> "manager") is
+    // the role word, never a place beside role words ("product manger" is not product in Manger); an
+    // explicit "in <place>" ("engineer in manger"), a scoped country or a comma tail still splits.
+    if (size === 1 && !afterIn && !scoped && correctedRoleWord(tail) !== null) continue;
     // SEARCH-short-country-jobs-query (D-888): a two-letter country alias ("uk", "us") splits before a
     // job-search word or a bare work-mode phrase ("jobs uk", "remote jobs uk") so the D-795 leading-place
     // probe and the D-798 remote-place reading confirm it; "engineer uk" keeps the two-letter rule.
@@ -611,6 +615,8 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     const head = tokens.slice(0, size).join(" ");
     const location = foldLocation(head);
     if (!location) continue;
+    // SEARCH-manger-typo: a leading clear role-word typo ("manger engineer") is the role word, not a place.
+    if (size === 1 && correctedRoleWord(head) !== null) continue;
     if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))
       || TECH_WORD_PLACE_ALIASES.has(location)) continue;
     if (size > 3 && !isCountryAlias(places, location)) continue;

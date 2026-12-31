@@ -75,16 +75,27 @@ function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts
 
 export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
-  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const signupFetching = useIsFetching({ queryKey: ["admin-signup-attribution"] });
   const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   const demandFetching = useIsFetching({ queryKey: COMPANY_REFERRAL_DEMAND_KEY });
   const reach = useReachReport();
-  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isLoaded && isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
   const responseTime = useAdminCompanyResponseTime();
+
+  // ADMIN-auth-loading-gate: isLoaded is false while trpc.auth.me is in flight; wait rather
+  // than claiming the visitor is signed out (the Live QA reads the prompt as signed_out).
+  if (!isLoaded) {
+    return (
+      <AdminGoalFrame screen="admin-flow-health-loading">
+        <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
+        <GoalSkeletonRows density="company" count={3} className="mt-4 px-0" />
+      </AdminGoalFrame>
+    );
+  }
 
   if (!isSignedIn) {
     return (

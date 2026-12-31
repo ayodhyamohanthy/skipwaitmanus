@@ -24,7 +24,6 @@ import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referre
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
-import { CONSENT_BAND_DOCK_STUCK, CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL, useConsentBand } from "../useConsentBand";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
 
@@ -100,7 +99,7 @@ function ownDomainSlug(domain: string, companies: readonly PublicCompany[]): str
 /** Dot-and-text stages: /verify's four steps map onto none of GoalStatus's ask states. */
 function StageLine({ current }: { current: number }) {
   return (
-    <ol className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Verification progress">
+    <ol className="mt-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Verification progress">
       {STAGES.map((label, index) => (
         <li key={label} aria-current={index === current ? "step" : undefined} className="flex items-center gap-2">
           <span aria-hidden="true" className={`size-1.5 rounded-full ${index <= current ? "bg-g-ink" : "bg-g-hairline"}`} />
@@ -112,29 +111,25 @@ function StageLine({ current }: { current: number }) {
 }
 
 /** The one frame every state shares: the goal line is the only h1 on the page. */
-function Frame({ screen, stage, children, consentDock = false, consentBanded = false }: { screen: string; stage: number; children: ReactNode; consentDock?: boolean; consentBanded?: boolean }) {
-  // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
-  // the signed-out gate's commit block pays the published consent band (reserve + scroll margin) and, only
-  // while a notice is present, pins above it; with no notice the classes resolve to today's layout.
+function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
   return (
-    <div data-skipwait-screen={screen} data-goal-page="verify" className={`g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8${consentDock ? ` ${CONSENT_BAND_RESERVE}` : ""}`}>
+    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
-      <div
-        data-consent-commit-dock={consentDock ? "" : undefined}
-        data-consent-banded={consentDock && consentBanded ? "true" : undefined}
-        className={`mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-w-[760px]${consentDock ? ` ${CONSENT_BAND_SCROLL}` : ""}${consentDock && consentBanded ? ` ${CONSENT_BAND_DOCK_STUCK}` : ""}`}
-      >{children}</div>
+      {/* REFER-door-setup-verify-consent-band: on a first-visit phone the pinned consent card sits over the
+          signed-out sign-in commit at 360x640, so the frame's spacing collapses by the published band
+          (--sw-consent-height); with the card gone (0px band) the spacing is today's. */}
+      <div className="mt-6 max-w-[760px] max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">{children}</div>
     </div>
   );
 }
 
-function Stage({ title, children }: { title: string; children: ReactNode }) {
+function Stage({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="mt-3">
+    <section className={className ?? "mt-3"}>
       <h2 className="text-g-heading text-g-ink">{title}</h2>
       {children}
     </section>
@@ -241,7 +236,6 @@ export default function GoalVerify() {
   const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
-  const consentBanded = useConsentBand();
   const [step, setStep] = useState<Step>("company");
   const [company, setCompany] = useState("");
   const [companyQuery, setCompanyQuery] = useState("");
@@ -407,13 +401,16 @@ export default function GoalVerify() {
 
   if (!isSignedIn) {
     return (
-      <Frame screen="verify-signed-out" stage={0} consentDock consentBanded={consentBanded}>
+      <Frame screen="verify-signed-out" stage={0}>
+        {/* REFER-door-setup-verify-consent-band: the signed-out block pays the consent band — the spacing collapses
+            by --sw-consent-height on phones and the sign-in commit carries the band scroll margin and bottom
+            padding, so a first-visit phone's pinned card never covers it on first paint or when focused. */}
         <GoalNextStep reason="A work-email sign-in comes first, then the one-time code that proves where you work today.">
-          <Stage title="Sign in to verify">
-            <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
-                <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")} className={CONSENT_BAND_SCROLL}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
+          <Stage title="Sign in to verify" className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]">
+            <p className="mt-2 max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))] flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
+                <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
             </div>
