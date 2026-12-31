@@ -49,6 +49,8 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
  * - BA = business analyst
  * - HR = people
  * - intern = interns = internship (BUG-7438: "intern" is never "Internal" or "International")
+ * - mechanic = mechanics, office = offices, care = carer = caregiver, bar = bartender = barback = barman
+ *   (BUG-7477: never "Mechanical", "Officer", "Career", or a place such as "Barcelona" or "Bareilly")
  * Plus common Roman/Arabic level numerals (2 = ii, 3 = iii, 1 = i).
  */
 const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
@@ -67,6 +69,12 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["ba", "business analyst"],
   ["hr", "people"],
   ["intern", "interns", "internship"],
+  // BUG-7477: each first word reads as a whole word, never the start of another one: "mechanic" is not
+  // "Mechanical", "office" is not "Officer", "care" is not "Career", "bar" is not "Barcelona" or "Bareilly".
+  ["mechanic", "mechanics"],
+  ["office", "offices"],
+  ["care", "carer", "caregiver"],
+  ["bar", "bartender", "barback", "barman"],
   ["2", "ii"],
   ["3", "iii"],
   ["4", "iv"],
