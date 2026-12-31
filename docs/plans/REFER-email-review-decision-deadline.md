@@ -54,3 +54,4 @@
 ## Status
 
 - REFER-email-review-decision-deadline: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `11e95fb58d94f14eb21de109dca21ca9c5bb26be`.
+- REFER-email-review-decision-deadline: in progress — DeepSeek · f456 — 2026-12-31 — branch agent/queue/refer-email-review-decision-deadline-20261231
