@@ -50,4 +50,4 @@ The full evidence and the probe numbers are in the decision, recorded on origin/
 
 ## Status
 
-- REFER-claimed-review-consent-band: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-claimed-review-consent-20261231`. `todo`, no claim or build yet.
+- REFER-claimed-review-consent-band: in progress — DeepSeek · 75f9 — 2026-12-31 — branch agent/queue/refer-claimed-review-consent-band

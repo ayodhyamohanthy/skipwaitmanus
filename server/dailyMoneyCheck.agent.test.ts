@@ -95,6 +95,22 @@ describe("listAgentPaidSpendFindings (MONEY-check-agent-paid-spend)", () => {
     ]);
   });
 
+  it("does not flag the legal paid-spending-off state, where the cap is 0 and the lifetime counter keeps its count", async () => {
+    const off = grant(2, 2, 0, { allowPaidBalanceSpend: false, paymentScopes: null, allowedBands: null });
+    const spends = Array.from({ length: 2 }, (_, index) => spend({ id: 30 + index, grantId: 2, units: 1, status: "executed", requestId: 10 }));
+    store.reset([[seekerAgentGrants, [off]], [agentReferralSpends, spends], [referralRequests, [request(10)]]]);
+    expect(await listAgentPaidSpendFindings(NOW, 50)).toEqual([]);
+  });
+
+  it("still reconciles a paid-spending-off grant whose counter and spends disagree", async () => {
+    const off = grant(2, 3, 0, { allowPaidBalanceSpend: false, paymentScopes: null, allowedBands: null });
+    const spends = Array.from({ length: 2 }, (_, index) => spend({ id: 40 + index, grantId: 2, units: 1, status: "executed", requestId: 10 }));
+    store.reset([[seekerAgentGrants, [off]], [agentReferralSpends, spends], [referralRequests, [request(10)]]]);
+    expect(await listAgentPaidSpendFindings(NOW, 50)).toEqual([
+      "agent_spend_counter_mismatch: grant #2 has paidReferralsSpent 3 but its spend rows count 2 (executed, plus admitted with 1 unit)",
+    ]);
+  });
+
   it("flags an executed spend with no request id and one whose request row does not exist", async () => {
     store.reset([
       [seekerAgentGrants, [grant(1, 4, 5), grant(2, 0, 3)]],

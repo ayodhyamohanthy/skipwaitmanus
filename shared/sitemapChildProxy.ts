@@ -13,6 +13,10 @@ import { isSitemapChildPath } from "./sitemapChildren";
 const CANONICAL_ORIGIN = "https://skipwait.me";
 export const SITEMAP_CHILD_CACHE_SECONDS = 3_600;
 const STORED_AT_HEADER = "x-sitemap-stored-at";
+// The Worker Cache API entry already answers repeats within the published max-age=3600; keep Cloudflare's
+// outer CDN cache from caching the bare path with its 4-hour Browser Cache TTL (which rewrote max-age=14400).
+const OUTER_CACHE_HEADER = "cloudflare-cdn-cache-control";
+const OUTER_CACHE_VALUE = "no-store";
 
 export type SitemapChildCache = {
   match: (request: Request) => Promise<Response | undefined>;
@@ -61,7 +65,11 @@ const notModified = (request: Request, response: Response): Response | null => {
   if (!matches) return null;
   return new Response(null, {
     status: 304,
-    headers: { etag, "cache-control": response.headers.get("cache-control") ?? `public, max-age=${SITEMAP_CHILD_CACHE_SECONDS}` },
+    headers: {
+      etag,
+      "cache-control": response.headers.get("cache-control") ?? `public, max-age=${SITEMAP_CHILD_CACHE_SECONDS}`,
+      [OUTER_CACHE_HEADER]: OUTER_CACHE_VALUE,
+    },
   });
 };
 
@@ -93,6 +101,7 @@ export async function serveEdgeCachedSitemapChild(
       if (fresh) {
         const headers = new Headers(hit.headers);
         headers.delete(STORED_AT_HEADER);
+        headers.set(OUTER_CACHE_HEADER, OUTER_CACHE_VALUE);
         const served = new Response(hit.body, { status: hit.status, headers });
         return notModified(request, served) ?? served;
       }
@@ -124,7 +133,9 @@ export async function serveEdgeCachedSitemapChild(
       else await store;
     } catch { /* cache write failure still serves the fresh child */ }
   }
-  const response = new Response(body, { status: 200, headers });
+  const servedHeaders = new Headers(headers);
+  servedHeaders.set(OUTER_CACHE_HEADER, OUTER_CACHE_VALUE);
+  const response = new Response(body, { status: 200, headers: servedHeaders });
   return notModified(request, response) ?? response;
 }
 
