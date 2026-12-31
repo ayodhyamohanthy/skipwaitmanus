@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "rsearch-viewer-freshness",
   "branch": "agent/queue/rsearch-viewer-freshness",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-173000000",
   "dependsOn": [],
   "epic": "ROADMAP",

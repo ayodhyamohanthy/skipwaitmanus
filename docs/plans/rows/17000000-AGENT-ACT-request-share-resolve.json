@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-request-share-resolve",
   "branch": "agent/queue/agent-act-request-share-resolve",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-17000000",
   "dependsOn": [],
   "epic": "ROADMAP",

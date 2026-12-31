@@ -6,7 +6,14 @@ import { JOBS_CRON, JOBS_TICK_HEADER, JOBS_TICK_PATH, unixMinute } from "../shar
 import { adminScheduledJobsResponseSchema, jobsTickResponseSchema } from "../shared/scheduledJobs";
 import { JobRunStoreUnavailableError, type JobRunRecord, type JobRunStore } from "./jobRunStore";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
-import { registerScheduledJobsRoutes, type ScheduledJobsRouteDeps } from "./scheduledJobsRoutes";
+import { readMoneyCheckAlertRows, registerScheduledJobsRoutes, summarizeMoneyCheckAlerts, type ScheduledJobsRouteDeps } from "./scheduledJobsRoutes";
+
+type Alert = { id: number; outcome: string; createdAt: Date | string };
+type AlertPage = { action: string; before?: number; limit: number };
+const listActivity = vi.hoisted(() => vi.fn<(input: AlertPage) => Promise<Alert[]>>());
+vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), listOperationalActivity: listActivity }));
+// Use the old 100-row boundary so the same 121 attempts exercise both pages.
+vi.mock("../shared/adminActivity", async importOriginal => ({ ...await importOriginal<typeof import("../shared/adminActivity")>(), ACTIVITY_PAGE_MAX: 100 }));
 
 const SECRET = "route-test-secret";
 const NOW = Date.parse("2026-10-14T10:15:00.300Z");
@@ -339,5 +346,79 @@ describe("GET /api/admin/money-check/status", () => {
     const { app } = appWith({ listMoneyCheckAlerts: async () => [rows[2]!] });
     const response = await request(app).get("/api/admin/money-check/status").set("x-test-user", "admin");
     expect(response.body).toMatchObject({ ownerNotReached: false, failuresLast7Days: 0 });
+  });
+});
+
+describe("money-check alert history", () => {
+  const cutoff = NOW - 7 * 24 * 60 * MINUTE;
+  const failures = (count: number, at = NOW, firstId = 1000) => Array.from({ length: count }, (_, i) => ({
+    id: firstId - i, outcome: "failure", createdAt: new Date(at - i * MINUTE),
+  }));
+  const success = (id: number, at: number) => ({ id, outcome: "success", createdAt: new Date(at).toISOString() });
+  const pages = (rows: Alert[]) => vi.fn(async ({ before, limit }: AlertPage) =>
+    rows.filter(row => before === undefined || row.id < before).slice(0, limit));
+
+  it("uses the paged reader by default and reports all 120 failures and the prior delivery", async () => {
+    const delivered = success(880, NOW - 120 * MINUTE);
+    const listPage = pages([...failures(120), delivered]);
+    listActivity.mockImplementationOnce(listPage).mockImplementationOnce(listPage);
+    const { app } = appWith();
+    const response = await request(app).get("/api/admin/money-check/status").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      latestOutcome: "failure", latestAt: new Date(NOW).toISOString(), lastSuccessAt: delivered.createdAt,
+      failuresLast7Days: 120, ownerNotReached: true,
+    });
+    expect(listPage.mock.calls).toEqual([
+      [{ action: "billing.daily_money_check_alert", limit: 100 }],
+      [{ action: "billing.daily_money_check_alert", limit: 100, before: 901 }],
+    ]);
+  });
+
+  it("finds a delivery older than the week after 120 failures", async () => {
+    const delivered = success(880, cutoff - 1);
+    const listPage = pages([...failures(120), delivered]);
+    const rows = await readMoneyCheckAlertRows(listPage, NOW);
+    expect(listPage).toHaveBeenCalledTimes(2);
+    expect(summarizeMoneyCheckAlerts(rows, NOW)).toMatchObject({ failuresLast7Days: 120, lastSuccessAt: delivered.createdAt });
+  });
+
+  it("continues after crossing the cutoff if no delivery has been found", async () => {
+    const delivered = success(800, cutoff - 200 * MINUTE);
+    const listPage = pages([...failures(200, cutoff + 119 * MINUTE), delivered]);
+    const rows = await readMoneyCheckAlertRows(listPage, NOW);
+    expect(listPage).toHaveBeenCalledTimes(3);
+    expect(summarizeMoneyCheckAlerts(rows, NOW)).toMatchObject({ failuresLast7Days: 120, lastSuccessAt: delivered.createdAt });
+  });
+
+  it("includes every failure tied at the cutoff even after a success, then stops on a full older page", async () => {
+    const delivered = success(1001, NOW);
+    const listPage = pages([
+      delivered, ...failures(99, cutoff + 98 * MINUTE),
+      ...failures(100, cutoff, 901), success(801, cutoff - 101 * MINUTE),
+    ]);
+    const rows = await readMoneyCheckAlertRows(listPage, NOW);
+    expect(listPage).toHaveBeenCalledTimes(2);
+    expect(summarizeMoneyCheckAlerts(rows, NOW)).toMatchObject({ failuresLast7Days: 100, lastSuccessAt: delivered.createdAt });
+  });
+
+  it("keeps the summary unchanged for a short page with no delivery", async () => {
+    const attempts = failures(3);
+    const listPage = pages(attempts);
+    const rows = await readMoneyCheckAlertRows(listPage, NOW);
+    expect(listPage).toHaveBeenCalledTimes(1);
+    expect(summarizeMoneyCheckAlerts(rows, NOW)).toEqual(summarizeMoneyCheckAlerts(attempts, NOW));
+  });
+
+  it("stops at an empty page after a full page without a delivery", async () => {
+    const listPage = pages(failures(100, cutoff - 1));
+    const rows = await readMoneyCheckAlertRows(listPage, NOW);
+    expect(listPage).toHaveBeenCalledTimes(2);
+    expect(summarizeMoneyCheckAlerts(rows, NOW)).toMatchObject({ latestOutcome: "failure", failuresLast7Days: 0, lastSuccessAt: null });
+  });
+
+  it("rejects a repeated cursor even on a short final page", async () => {
+    const listPage = vi.fn().mockResolvedValueOnce(failures(100)).mockResolvedValueOnce([success(901, cutoff - 1)]);
+    await expect(readMoneyCheckAlertRows(listPage, NOW)).rejects.toThrow(/did not advance/i);
   });
 });

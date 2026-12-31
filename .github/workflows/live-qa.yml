@@ -53,7 +53,7 @@ jobs:
       - name: Take the demo-account lease
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/liveQaAgent.mjs --account-lease acquire
+        run: node scripts/liveQaAccountLease.mjs --account-lease acquire
 
   live-qa:
     if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
@@ -1101,4 +1101,4 @@ jobs:
       - name: Release the demo-account lease
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/liveQaAgent.mjs --account-lease release
+        run: node scripts/liveQaAccountLease.mjs --account-lease release
