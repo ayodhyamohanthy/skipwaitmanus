@@ -47,4 +47,4 @@ The full evidence is in the decision, recorded on origin/main `0f0ff991d540fdb2c
 
 ## Status
 
-- REFER-giving-card-gates: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-giving-card-gates
+- REFER-giving-card-gates: done — fdecd35de5 — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-giving-card-gates. Giving-card link/vanity/profile resolvers join `users` and left-join `canonicalPeople`, refuse a suspended user or canonical person, and apply `isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt)` with the fixed D-393 sandbox referrer exempt; `loadImpactCard` applies the same suspension/freshness gate (returns `insufficient`). Red-first: `givingCardRoutes.test.ts` and `impactCard.test.ts` failed before and pass after (45/45); focused related suites 8 files 120/120; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass on the branch merged with origin/main.
