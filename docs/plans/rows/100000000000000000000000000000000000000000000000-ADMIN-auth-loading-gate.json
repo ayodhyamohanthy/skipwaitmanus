@@ -1,0 +1,23 @@
+{
+  "id": "ADMIN-auth-loading-gate",
+  "title": "The four admin ops pages (GoalAdminFlowHealth, GoalAdminActivity, GoalAdminPartners, GoalAdminSchema) render the sign-in prompt while useAuth().isLoaded is false, so a signed-in admin sees 'Sign in with the designated administrator account' flash on every page load and the admin-flow-health Live QA reads it as signed_out even when sign-in returned 200 and identityVerified: true",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-auth-loading-gate.md",
+  "tier": 2,
+  "lane": "admin-auth-loading-gate",
+  "branch": "agent/queue/admin-auth-loading-gate",
+  "status": "todo",
+  "syncedTo": "D-100000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminActivity.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminPartners.tsx",
+    "client/src/pages/goal/admin-ops/GoalAdminSchema.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-auth-loading-gate.md",
+    "docs/plans/rows/100000000000000000000000000000000000000000000000-ADMIN-auth-loading-gate.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, admin journey: signed-in /admin pages on load), 1 Jan 2027, origin/main 7307861185; code, tests and live QA artifacts read. Gates: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:78 reads { isSignedIn, userId, getToken, openSignIn } = useAuth() and :89-97 returns the AdminGoalFrame screen admin-flow-health-sign-in with AdminGoalHeading body 'Sign in with the designated administrator account to view aggregate referral performance and privacy-safe coverage gaps.' and a Sign in button when !isSignedIn; siblings GoalAdminActivity.tsx:46,60-68, GoalAdminPartners.tsx:62,112-120, GoalAdminSchema.tsx:46,57-65 do the same; none reads isLoaded. Auth: client/src/_core/auth.tsx:73-76 signedIn = Boolean(synthetic) || Boolean(serverUser) || Boolean(auth.user), isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading); CompatShell renders children immediately (:173) so during the first trpc.auth.me read a signed-in admin has isSignedIn false and isLoaded false; useAuth() (:229-232) returns { isLoaded, isSignedIn, ... }. QA: scripts/liveQaAdminFlowHealth.mjs:223-230 races SIGN_IN_PROMPT ('Sign in with the designated administrator account', :50) visible against the /api/admin/flow-health response; run 53006420918 (17:14Z) 390 flow_health_read_failed status 500 and 320 signed_out plus release changed during the run; run 53008423621 (17:27Z) summary signIn { ok: true, identityVerified: true, status: 200 }, checks[0] 1280 verified signedIn true baseline shown no page errors no horizontal scroll, checks[1] 390 and checks[2] 320 failed signedIn false problems [signed_out]; run 53017645851 (19:03Z) 1280 failed signedIn false problems [signed_out] with summary signIn { ok: true, identityVerified: true, status: 200 }. Queries enabled Boolean(isSignedIn) (GoalAdminFlowHealth.tsx:86), no loading branch. Tests today: flowHealth.goal.test.tsx:36 mocks useAuth () => ({ isLoaded: true, ...authState }); :725-735 signed-out test uses isSignedIn false with isLoaded true; activity.goal.test.tsx:20, partners.goal.test.tsx:21, schema.goal.test.tsx:19 same mock; no test renders isLoaded false isSignedIn false. Not covered (1 Jan 2027, origin/main 7307861185, docs/plans/rows/, docs/decisions/ and every open PR's files read): QA-admin-flow-health D-1240, QA-admin-jobs-readback D-1200000000, QA-admin-ops D-1528 are QA rows; ASK-evidence-signed-out D-1090, CIRCLE-coverage-signed-out D-1155, DRIVE-referrer-gate D-1348, REFER-signin-existing-session D-1661 are other surfaces; QA-scheduled-capture-starvation (PR #7694) is the signed-in Live QA walk retry; no open PR touches the four pages' auth gate. Fix per packet docs/plans/ADMIN-auth-loading-gate.md: destructure isLoaded in GoalAdminFlowHealth.tsx, GoalAdminActivity.tsx, GoalAdminPartners.tsx and GoalAdminSchema.tsx; render a neutral AdminGoalFrame loading state while !isLoaded (no sign-in prompt text, no Sign in button), queries enabled Boolean(isLoaded && isSignedIn); sign-in prompt only for isLoaded && !isSignedIn; keep the signed-in panel unchanged; red-first pins in flowHealth.goal.test.tsx with { isLoaded: false, isSignedIn: false } rendering neither prompt nor button and firing no admin GET; no change to copy, panel, API, QA script, auth provider, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal text or ranking order. D-100000000000000000000000000000000000000000000000."
+}
