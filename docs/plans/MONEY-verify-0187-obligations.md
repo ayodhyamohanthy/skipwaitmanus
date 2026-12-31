@@ -143,3 +143,4 @@ nine-field row contract unchanged.
 ## Status
 
 - MONEY-verify-0187-obligations: todo — registered by CEO review (D-1000000000000000000000000000000, session DeepSeek · 96d3) — 2026-12-31; supersedes the stale 25 Dec registration PR #5627 (D-1273, pre-D-1267 format).
+- MONEY-verify-0187-obligations: in progress — DeepSeek · 685d — 2026-12-31 — branch agent/queue/money-verify-0187-obligations
