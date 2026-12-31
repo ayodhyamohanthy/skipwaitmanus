@@ -156,7 +156,7 @@ describe("per-company fairness cap at ask creation (D-006)", () => {
     expect(cap.companyDomain).toBe("acme.com");
     expect(cap.open).toBe(2);
     expect(cap.cap).toBe(MAX_OPEN_ASKS_PER_COMPANY);
-    expect(cap.message).toBe("You already have 2 open asks at acme.com. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.");
+    expect(cap.message).toBe("You already have 2 open referral requests at acme.com. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.");
     expect(sideEffects).toEqual([]);
   });
 

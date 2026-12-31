@@ -28,14 +28,39 @@ export type KitCheckout = {
   buyPass: (card: PassCardCopy) => Promise<void>;
 };
 
+// RECOVERY-pending-local (28 Dec 2026): the pending record lives in localStorage, not sessionStorage. On 28 Dec a
+// TEST buyer paid, the webhook never came, and the return screen said "still confirming" forever because the record
+// was gone with the tab - so the recovery the screen exists for never ran. A closed tab, a reopened browser or a
+// different device can no longer erase the only pointer to a checkout the buyer has already paid for. The record is
+// small, carries no money and no secret, and is cleared the moment recovery settles it.
 const PENDING_CHECKOUT_KEY = "skipwait.pending-chargebee-checkout";
 
 export type PendingCheckout = { hostedPageId: string; role: Role; kind: "pack" | "plan" };
 
+/**
+ * The record as stored, from whichever store has it. localStorage is authoritative; sessionStorage is where every
+ * record written before this change lives, so it is read only when localStorage is empty - and the value is moved
+ * forward as it is read. Without that, the one cohort this change could fail is the cohort that was mid-checkout when
+ * it shipped: their pointer would sit in a store nothing reads any more, and their paid checkout would stay pending.
+ */
+function readPendingRaw(): string | null {
+  try {
+    const current = window.localStorage.getItem(PENDING_CHECKOUT_KEY);
+    if (current !== null) return current;
+  } catch { /* storage optional */ }
+  try {
+    const legacy = window.sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+    if (legacy === null) return null;
+    try { window.localStorage.setItem(PENDING_CHECKOUT_KEY, legacy); } catch { /* storage optional */ }
+    window.sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+    return legacy;
+  } catch { return null; }
+}
+
 /** The checkout the pending-return screen reconciles if the webhook is late. */
 export function readPendingCheckout(): PendingCheckout | null {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(PENDING_CHECKOUT_KEY) ?? "null");
+    const saved = JSON.parse(readPendingRaw() ?? "null");
     if (typeof saved?.hostedPageId !== "string" || saved.hostedPageId.length === 0) return null;
     if (saved.role !== "job_seeker" && saved.role !== "referrer") return null;
     return { hostedPageId: saved.hostedPageId, role: saved.role, kind: saved.kind === "plan" ? "plan" : "pack" };
@@ -45,6 +70,9 @@ export function readPendingCheckout(): PendingCheckout | null {
 }
 
 export function clearPendingCheckout() {
+  try { window.localStorage.removeItem(PENDING_CHECKOUT_KEY); } catch { /* storage optional */ }
+  // The legacy location too: an older cached bundle in another tab still reads it, and a stale record there is what
+  // would run the pass recovery against a page that was never a pass.
   try { window.sessionStorage.removeItem(PENDING_CHECKOUT_KEY); } catch { /* storage optional */ }
 }
 
@@ -67,7 +95,9 @@ export function useKitCheckout(input: { role: Role; currency: CatalogCurrency; i
       const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; checkoutUrl?: string; hostedPageId?: string };
       if (response.ok && typeof payload.checkoutUrl === "string") {
         // The pending-return screen reconciles this checkout if the webhook is late.
-        try { window.sessionStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ hostedPageId: payload.hostedPageId ?? "", role: input.role, kind })); } catch { /* storage optional */ }
+        try { window.localStorage.setItem(PENDING_CHECKOUT_KEY, JSON.stringify({ hostedPageId: payload.hostedPageId ?? "", role: input.role, kind })); } catch { /* storage optional */ }
+        // The new record supersedes any legacy one; leaving it behind lets a cached bundle reconcile the wrong page.
+        try { window.sessionStorage.removeItem(PENDING_CHECKOUT_KEY); } catch { /* storage optional */ }
         openChargebeeCheckout(payload.checkoutUrl);
         return;
       }

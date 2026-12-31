@@ -3,9 +3,11 @@
 // the same people goal line, and the review keeps the kit page's exact server
 // call and body - POST /api/admin/privacy-requests/:id/review with
 // { status: "in_review" } plus the typed resolution note only when there is
-// one (guardrail 1). Completion stays blocked: this page offers one commit and
-// no way to record an erasure as done. Loading, empty, error and the access
-// gate are pinned; fixtures are synthetic.
+// one (guardrail 1). With ERASURE_COMPLETION_ENABLED on (wrangler.jsonc:123;
+// VITE_ERASURE_COMPLETION_ENABLED "true" in deploy-pages.yml:183) the page offers
+// the audited "Complete erasure"; this suite's default-off render pins the
+// rollback path where completion stays blocked. Loading, empty, error and the
+// access gate are pinned; fixtures are synthetic.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -230,7 +232,7 @@ describe("goal /admin/privacy-requests (D-048-p3-admin-people)", () => {
   });
 });
 
-// PRIVACY-erasure-workflow (D-436): the completion mode, behind ERASURE_COMPLETION_ENABLED (off).
+// PRIVACY-erasure-workflow (D-436): completion is on in production (wrangler.jsonc:123 and deploy-pages.yml:183).
 describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
   const LOG_FAILED = "Identity review started\nerasure-v1:" + JSON.stringify({ v: 1, s: "dddfpppp", f: "documents_deleted", r: "storage_unconfirmed", n: 1, at: "2026-12-02T10:00:00.000Z" });
   const LOG_DONE = "erasure-v1:" + JSON.stringify({ v: 1, s: "dddddddd", n: 2, at: "2026-12-02T11:00:00.000Z" });
@@ -329,7 +331,8 @@ describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
 });
 
 // PRIVACY-erasure-decline (D-534): an administrator can deliberately decline an account-deletion
-// request with a resolution note. The account stays; the request is closed; ERASURE_COMPLETION_ENABLED stays false.
+// request with a resolution note. The account stays; the request is closed with no erasure
+// completion (ERASURE_COMPLETION_ENABLED is "true" in wrangler.jsonc:123).
 describe("goal /admin/privacy-requests decline action (D-534)", () => {
   const DECLINE_COPY = "Declining closes the request and leaves the account in place. The person can ask again later.";
   const DECLINE_RECOVERED = "The request was declined. Its confirmation was lost, so this page re-read the request.";

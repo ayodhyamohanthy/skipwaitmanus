@@ -1,0 +1,19 @@
+{
+  "id": "BANDED-schema-migration",
+  "title": "Apply and verify the exact banded storage migration before schema-dependent readiness lands",
+  "row": "PRICING",
+  "packet": "docs/plans/BANDED-schema-migration.md",
+  "tier": 1,
+  "lane": "banded-schema-migration",
+  "branch": "agent/queue/banded-schema-migration",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [],
+  "owns": [
+    "drizzle/deploy/0123_banded_plans.sql",
+    "e2e/banded-migration.e2e.ts",
+    "docs/plans/BANDED-schema-migration.md"
+  ],
+  "epic": "BANDED-release",
+  "note": "Completed PR #1395 at 50b06d14b: exact 0123 SQL from #1371, unchanged checksum. PR CI44789656269 and main CI44790210736 passed; Deploy API44790210931 applied 0123 (migration gate passed:1 applied) and converged canonical readiness on 50b06d14b with workers.dev closed. Release verify44792600283 and eight read-only HTTP probes passed. Parent BANDED-schema must merge current main, retain the same SQL/checksum and pass fresh CI; this completes only the migration prerequisite and enables no sale."
+}

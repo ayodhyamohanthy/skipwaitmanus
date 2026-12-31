@@ -54,4 +54,16 @@ describe("flow baseline subscriber wallets exclude the fixed sandbox accounts (D
     expect(wallets.filter(wallet => wallet.plan === "early_to_mid")).toHaveLength(2);
     expect(wallets.filter(wallet => wallet.plan === "free")).toHaveLength(1);
   });
+
+  it("selects subscriptionStatus and subscriptionCurrentTermStart beside the term end", async () => {
+    const termStart = new Date("2026-12-01T00:00:00Z");
+    const termEnd = new Date("2026-12-31T00:00:00Z");
+    store.reset([
+      [users, [full(users, { id: 1, email: "real@example.com" })]],
+      [tokenBalances, [full(tokenBalances, { id: 1, userId: 1, role: "job_seeker", plan: "mid_to_senior", subscriptionStatus: "cancelled", subscriptionCurrentTermStart: termStart, subscriptionCurrentTermEnd: termEnd })]],
+    ]);
+    const db = await getDb();
+    const wallets = await drizzleFlowBaselineSource(db!).loadSubscriberWallets();
+    expect(wallets).toEqual([{ plan: "mid_to_senior", trialEndsAt: null, subscriptionStatus: "cancelled", subscriptionCurrentTermStart: termStart, subscriptionCurrentTermEnd: termEnd }]);
+  });
 });

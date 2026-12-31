@@ -232,6 +232,16 @@ export function evaluatePage({ route, pageErrors = [], responses = [], consoleEr
     if (isExpectedConsoleError(text)) continue;
     if (noGoogleAccount && String(text) === GSI_NO_ACCOUNT_REJECTION_LINE) continue;
     problems.push(`console: ${String(text).slice(0, 160)}`);
+    // #6171 (D-1386): Chromium's "Failed to load resource ... status of 404 ()" line carries no URL.
+    // Name the recorded same-origin response(s) with that status right after it, path only (never a query string).
+    const failedStatus = /status of (\d{3})/.exec(String(text))?.[1];
+    if (failedStatus) {
+      for (const res of responses) {
+        if (String(res.status) !== failedStatus) continue;
+        const entry = `${res.status} ${templatePath(res.url)}`;
+        if (!problems.includes(entry)) problems.push(entry);
+      }
+    }
   }
   if (problems.length) return result(name, false, problems.slice(0, 4).join("; "));
   return result(name, true, `${responses.length} responses`);

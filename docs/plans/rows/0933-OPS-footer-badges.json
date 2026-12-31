@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-footer-badges.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-footer-badges",
+  "title": "Landing footer: a 'Featured on' row with the StartupBase and Startup Fame badges, crawlable in the prerendered HTML, at 1280 and 390",
+  "tier": 3,
+  "lane": "ops-footer-badges",
+  "branch": "agent/instinct/footer-badges",
+  "dependsOn": [],
+  "owns": [
+    "scripts/prerender-public-pages.tsx",
+    "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+    "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
+    "docs/plans/OPS-footer-badges.md"
+  ],
+  "note": "Owner coordinator request, Dec 6 2026. Static markup only; verbatim badge links and images."
+}

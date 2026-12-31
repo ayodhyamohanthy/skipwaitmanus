@@ -1,0 +1,27 @@
+{
+  "id": "D-057-referrer-continuity.employment-access.callers",
+  "title": "Delivery, review dispatch, document access and the claim/allocation/accept paths assert current employment before their request locks (cutover step 6, callers)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-employment-callers",
+  "branch": "agent/queue/d057-continuity-employment-callers",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/coverageDelivery.ts",
+    "server/referralReviewDispatch.ts",
+    "server/referrerDocumentAccess.ts",
+    "server/db.ts",
+    "server/referrerEmploymentCallers.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet step 6 and employment handoff: assertCurrentEmploymentTx precedes request locks in claim/allocation/accept/grant/dispatch; no new referrer notification, email/Slack link, queue allocation or share-card access derives from ended employment. server/db.ts: the lock order of those transitions only (shared file, D-309/D-314). Preserve delivery, privacy and recovery logic; no money rule changes.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

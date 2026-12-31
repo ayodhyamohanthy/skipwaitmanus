@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
+import { postalAddresses } from "../../shared/jobPostingPlace";
 import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
 import { secondRouteBoardIo } from "./secondRoute";
 import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
@@ -30,6 +31,21 @@ const ashbyBoardResponseSchema = z.object({
         .optional(),
       isRemote: z.boolean().nullable().optional(),
       workplaceType: z.string().nullable().optional(),
+      // SEO-remote-jobposting (owner, 26 Dec 2026): the board states the country the role is open in here, and the
+      // reader used to drop it. Aleph's payload carries address.postalAddress.addressCountry "United States" for a
+      // posting whose location reads "Remote", and the stored row kept only "Remote".
+      address: z
+        .object({
+          postalAddress: z
+            .object({
+              addressCountry: z.string().nullable().optional(),
+              addressRegion: z.string().nullable().optional(),
+            })
+            .nullable()
+            .optional(),
+        })
+        .nullable()
+        .optional(),
       isListed: z.boolean().nullable().optional(),
       jobUrl: z.string().url().nullable().optional(),
       applyUrl: z.string().url().nullable().optional(),
@@ -87,6 +103,20 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
           }
         }
       }
+    }
+    // SEO-remote-jobposting: keep the board's own country as the place. "Remote" alone resolves to no country, and a
+    // posting that resolves to no country emitted no JobPosting block at all - 18 of aleph's 23 postings. The country
+    // here is the employer's, taken from its board's payload, never one we assemble; a board that states no country
+    // still stores "Remote" and its page still emits nothing.
+    const boardCountry = job.address?.postalAddress?.addressCountry ?? null;
+    const boardRegion = job.address?.postalAddress?.addressRegion ?? null;
+    // The place the board states wins over the word "Remote": "Remote" resolves to no country, which is why these
+    // postings emitted no JobPosting at all. Any real place already parsed is kept; a bare "Remote" is dropped because
+    // the work mode already carries it.
+    if (boardCountry && postalAddresses(locations).length === 0) {
+      const kept = locations.filter(place => place.trim().toLowerCase() !== "remote");
+      locations.length = 0;
+      locations.push(...kept, boardRegion ? `${boardRegion}, ${boardCountry}` : boardCountry);
     }
     if (locations.length === 0 && workMode === "remote") {
       locations.push("Remote");

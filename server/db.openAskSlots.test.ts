@@ -242,7 +242,7 @@ describe("open-ask slot cap at ask creation", () => {
     const error = await send().catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(OpenAskSlotCapError);
     expect((error as OpenAskSlotCapError).slots).toMatchObject({ plan: "start", planLabel: "Start", open: 8, cap: 8, nextPlan: null });
-    expect((error as Error).message).toBe("All 8 slots are in use. Wait for an answer or withdraw an ask.");
+    expect((error as Error).message).toBe("All 8 slots are in use. Wait for an answer or withdraw a request.");
   });
 
   // D-067: Pro and Max are removed completely; no grandfathered 10 or 30 open asks.

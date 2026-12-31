@@ -11,7 +11,9 @@
 // email, a user id or request text — the panel is admin-only, and the columns
 // are counts.
 import { z } from "zod";
+import { isBandedPlan } from "./acceptedAskCost";
 import { isDemandEligibleSeeker } from "./companyDemand";
+import { isPaidPlanActive } from "./planEntitlements";
 
 /** Four weeks: long enough to see a trend, short enough to act on. */
 export const BASELINE_WINDOW_DAYS = 28;
@@ -25,8 +27,9 @@ export const flowBaselineWeekSchema = z.object({
   asks: z.number().int().nonnegative(),
   accepted: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
+  /** Terminal closures: expiry/closed rows and a rules request closed by its release path (D-180000). */
   expired: z.number().int().nonnegative(),
-  /** Terminal referrer declines: only historic rows (D-021 stopped writing them). */
+  /** Terminal referrer declines: historic rows (D-021 stopped writing them); a rules release close counts as expired, not declined (D-180000). */
   declined: z.number().int().nonnegative(),
   withdrawn: z.number().int().nonnegative(),
   waiting: z.number().int().nonnegative(),
@@ -53,6 +56,14 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** D-1480: the complete sorted verified-company list before the coverage table's top-12 slice. Optional so older API answers still parse. */
+  coverageAll: z.array(z.object({
+    companyDomain: z.string(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+    waitingAsks: z.number().int().nonnegative(),
+  })).optional(),
   /** Counts over every verified company before the coverage table's top-12 slice (D-729, D-805). Optional so older API answers still parse. */
   coverageSummary: z.object({
     totalCompanies: z.number().int().nonnegative(),
@@ -61,6 +72,10 @@ export const flowBaselineSchema = z.object({
     atOrAboveOneAvailable: z.number().int().nonnegative().optional(),
     atOrAboveTwoAvailable: z.number().int().nonnegative().optional(),
     atOrAboveThreeAvailable: z.number().int().nonnegative(),
+    /** D-1335: the D-064 weekly reading's referrer totals over every verified company. Optional so older API answers still parse. */
+    totalVerifiedReferrers: z.number().int().nonnegative().optional(),
+    totalAvailableReferrers: z.number().int().nonnegative().optional(),
+    totalPausedOrFull: z.number().int().nonnegative().optional(),
   }).optional(),
   /** Counts over every company with waiting demand before the demand table's top-12 slice (D-799). Optional so older API answers still parse. */
   demandSummary: z.object({
@@ -75,6 +90,15 @@ export const flowBaselineSchema = z.object({
     availableReferrers: z.number().int().nonnegative(),
     pausedOrFull: z.number().int().nonnegative(),
   })),
+  /** D-1351: the complete sorted waiting-demand list before the top-12 slice. Optional so older API answers still parse. */
+  demandAll: z.array(z.object({
+    companyDomain: z.string(),
+    waitingAsks: z.number().int().nonnegative(),
+    oldestWaitingDays: z.number().int().nonnegative(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+  })).optional(),
   externalReferrers: z.object({
     activeLast7Days: z.number().int().nonnegative(),
     activeInWindow: z.number().int().nonnegative(),
@@ -148,6 +172,31 @@ export function isExternalReferrerDomain(domain: string | null | undefined, oper
   const normalized = (domain ?? "").trim().toLowerCase();
   if (!normalized) return false;
   return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
+}
+
+/** The wallet fields the paid-in-force rule reads: plan ids and term clocks only, no identity. */
+export type PaidWalletInForce = {
+  plan: string;
+  subscriptionStatus: string | null;
+  subscriptionCurrentTermStart: Date | null;
+  subscriptionCurrentTermEnd: Date | null;
+};
+
+/**
+ * True while a wallet's paid plan is in force at `nowMs` (D-018, D-153). A banded
+ * plan follows activeBand (PAY-cancel-keeps-term): it counts while its status is
+ * active, non_renewing or cancelled and its paid term covers now, so a cancelled
+ * wallet inside its term still counts and term end ends it. A catalog plan follows
+ * isPaidPlanActive. Any other stored plan (Free, retired Pro/Max, reserved ids) is
+ * not paid.
+ */
+export function isPaidWalletInForce(wallet: PaidWalletInForce, nowMs: number): boolean {
+  if (isBandedPlan(wallet.plan)) {
+    return (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing" || wallet.subscriptionStatus === "cancelled") &&
+      wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= nowMs &&
+      wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > nowMs;
+  }
+  return isPaidPlanActive(wallet, new Date(nowMs));
 }
 
 /** Fields the verified-referrer coverage rule reads: counts and dates only, no identity. */
@@ -293,9 +342,11 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
-    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 },
+    coverageAll: [],
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
     demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],
+    demandAll: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },
     referredWithin7DaysPct: 0,

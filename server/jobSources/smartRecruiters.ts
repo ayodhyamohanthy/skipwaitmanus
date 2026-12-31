@@ -13,6 +13,18 @@ import type { fetch as undiciFetch } from "undici";
 export const SMARTRECRUITERS_API_HOST = "api.smartrecruiters.com";
 /** One page is 100 postings; the board is read to its own totalFound, and this cap is a refusal, never a truncation. */
 export const SMARTRECRUITERS_MAX_PAGES = 12;
+/**
+ * JOBS-smartrecruiters-page-budget (owner, 25 Dec 2026): "Add a per-source page budget override instead, default 12,
+ * set to 45 for Bosch, so 4,426 postings get read whole and every other tenant keeps its protection." Bosch's own
+ * widget loads with dcr_ci=BoschGroup and that board answers totalFound 4,426, which is 45 pages of 100; the shared cap
+ * stops at 1,200 and the read refuses budget_exhausted, which is what a create on it answered on 25 Dec.
+ */
+export const SMARTRECRUITERS_PAGE_BUDGET_OVERRIDES: Readonly<Record<string, number>> = { boschgroup: 45 };
+
+/** One board's page budget: its own override when it has one, the shared cap for every other tenant. */
+export function smartRecruitersPageBudget(boardToken: string): number {
+  return SMARTRECRUITERS_PAGE_BUDGET_OVERRIDES[boardToken.toLowerCase()] ?? SMARTRECRUITERS_MAX_PAGES;
+}
 
 const postingSchema = z.object({
   id: z.string().min(1),
@@ -75,7 +87,8 @@ export async function fetchSmartRecruitersJobBoard(
   const jobs: NormalizedCatalogJob[] = [];
   let bytes = 0;
   let total = 0;
-  for (let page = 0; page < SMARTRECRUITERS_MAX_PAGES; page += 1) {
+  const maxPages = smartRecruitersPageBudget(source.boardToken);
+  for (let page = 0; page < maxPages; page += 1) {
     const url = `https://${SMARTRECRUITERS_API_HOST}/v1/companies/${encodeURIComponent(source.boardToken)}/postings?limit=100&offset=${page * 100}`;
     const result = await fetchGuardedJobBoardJson(url, { allowedHost: SMARTRECRUITERS_API_HOST, fetchImpl: opts.fetchImpl });
     if (!result.ok) return result;

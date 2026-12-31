@@ -15,7 +15,7 @@ import { FREE_PLAN } from "@shared/planCatalog";
 import { FREE_ALLOWANCE_NO_CARRY_FORWARD, PAID_CREDITS_NEVER_EXPIRE } from "@shared/planFamily";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { GoalShell } from "@/components/goal/GoalShell";
-import { HELP_ANSWERS, REPORT_REASONS, SAFETY_ANSWERS } from "./supportContent";
+import { HELP_ANSWERS, REPORT_REASONS, SAFETY_ANSWERS, openRequestsAnswer } from "./supportContent";
 
 const { authState, go } = vi.hoisted(() => ({
   authState: { isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
@@ -26,6 +26,10 @@ vi.mock("@/_core/auth", () => ({
   // Mirrors client/src/_core/auth.tsx: a child that is not a plain <button> is
   // wrapped in SignInButton's own <button>, so a GoalButton child nests.
   SignInButton: ({ children }: { children?: React.ReactNode }) => <button type="button" data-testid="sign-in-button" onClick={() => authState.openSignIn()}>{children}</button>,
+}));
+vi.mock("@/pages/goal/sign-in/referrerPasskeyAvailability", () => ({
+  useReferrerPasskeyAvailability: () => ({ enabled: false, pending: false }),
+  useReferrerPasskeyLead: () => false,
 }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & Record<string, unknown>) => <a href={href} {...rest}>{children}</a>,
@@ -132,6 +136,22 @@ describe("goal /help", () => {
     const questions = within(screen.getByRole("list", { name: "Answers" })).getAllByRole("button").map(button => button.textContent);
     expect(questions).toEqual(["Someone asked me for money.", "How do I block someone?"]);
   });
+
+  it("states the open-requests answer from the no-expiry rule, matching the next answer", async () => {
+    // D-174/D-193/D-411: the ask clocks are off, so the open-requests answer no longer says "expired".
+    expect(openRequestsAnswer()).toContain("An answered or withdrawn referral request frees its slot.");
+    expect(openRequestsAnswer()).not.toMatch(/expired|expire/i);
+    // Rollback: with the flag off the sentence stays byte-identical to the pre-no-expiry copy.
+    expect(openRequestsAnswer(false)).toBe(
+      `Free: ${FREE_PLAN.openRequests} at a time. An answered, withdrawn or expired referral request frees its slot.`,
+    );
+    render(<Help />);
+    await screen.findByRole("heading", { level: 1, name: HELP_LINE });
+    fireEvent.click(screen.getByRole("button", { name: "How many referral requests can I have open?" }));
+    const answer = screen.getByText(new RegExp(`^Free: ${FREE_PLAN.openRequests} at a time\\.`));
+    expect(answer.textContent).toContain("An answered or withdrawn referral request frees its slot.");
+    expect(answer.textContent).not.toMatch(/expired/i);
+  });
 });
 
 describe("goal /safety", () => {
@@ -168,7 +188,18 @@ describe("goal /report", () => {
     await screen.findByRole("heading", { level: 1, name: REPORT_LINE });
     assertGoalPage(container, { goalLine: REPORT_LINE });
     expect(screen.getByRole("button", { name: "Sign in" })).toBe(primary(container));
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Freport");
+    expect(container.textContent).toContain("Give referrals? You can sign in with your work email.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("pins the referrer work-email door and passkey link on the signed-out /report gate", () => {
+    const source = readFileSync("client/src/pages/goal/support/GoalReport.tsx", "utf8");
+    expect(source).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+    expect(source).toContain("ReferrerPasskeySignInLink");
+    expect(source).toContain('referDoorHref("/report")');
+    expect(source).toContain('<ReferrerPasskeySignInLink returnTo="/report" primary={false} />');
+    expect(source).toContain("Give referrals? You can");
   });
 
   it("does not show preview-only copy", async () => {
@@ -471,6 +502,7 @@ describe("review 6562676959: additional items that reproduce in the owned files"
     expect(signIn).toBe(primary(container));
     expect(signIn.parentElement?.closest("button")).toBeNull();
     expect(container.querySelectorAll("button button")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Freport");
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
   });

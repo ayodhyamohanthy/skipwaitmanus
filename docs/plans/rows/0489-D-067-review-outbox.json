@@ -1,0 +1,12 @@
+{
+  "id": "D-067-review-outbox",
+  "title": "Billing review recovery outbox (#322): renumber its migration, then review and land",
+  "row": "D-067-pro-max-removal",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "billing",
+  "branch": "agent/kat/d067-allocated-0098-oct19",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Migration renumbered 0098 to 0099 (the Neutrinos rebrand took 0098 on main); SQL bytes unchanged (SHA256 d14c261e). Merged with origin/main, independent review passed, landed; live check in the landing report."
+}

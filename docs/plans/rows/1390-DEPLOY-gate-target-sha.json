@@ -1,0 +1,22 @@
+{
+  "id": "DEPLOY-gate-target-sha",
+  "title": "The release gate judges the run's own commit, not the resolved target: GitHub Actions ignores an env GITHUB_SHA override, so a cancelled CI run on the triggering commit refuses a green target and the live release goes red (incident #4262)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-gate-target-sha.md",
+  "tier": 2,
+  "lane": "deploy-gate-target-sha",
+  "branch": "agent/queue/deploy-gate-target-sha",
+  "status": "done",
+  "syncedTo": "D-998",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    ".github/workflows/deploy-api.yml",
+    "docs/plans/DEPLOY-gate-target-sha.md",
+    "docs/plans/tasks/1336-DEPLOY-gate-target-sha.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fixes incident: #4262\nD-998 CEO review (D-515 stand-in, board's red/blocked rows focus; D-212, D-509, D-520 (5), D-376, D-977, D-890, D-437, D-434, D-200, D-085): live 21 Dec 2026: Deploy API run 50739209890 (workflow_dispatch on 2ebb076f27, created 05:58:08Z) printed resolve-target 'deploy target: 97e995abe920f5c74fe16ea77fadc933ea8b5c90' and release-gate env 'GITHUB_SHA: 97e995abe920f5c74fe16ea77fadc933ea8b5c90', but the verdict was 'RELEASE GATE REFUSED (api): 2ebb076f272c38648bbc87ee0cb4246bc088218b — every CI run of 2ebb076f27 was cancelled or skipped (CI run 50739094243 (attempt 1, push))' — the run's own commit, not the resolved target; Deploy API run 50730608415 (head 20318d5d9) printed resolve-target 'deploy target: 2f9c8e2231a0ffd4f756adba3445f91695018cf8' and release-gate env 'GITHUB_SHA: 2f9c8e223...' but the verdict was 'RELEASE GATE PASS (api): 20318d5d995d89258325fb35b541e418fca2d0a6 — CI run 50730556071 ... succeeded on 20318d5d9' while the deploy job checked out and deployed the target 2f9c8e223 (.github/workflows/deploy-api.yml:299); GitHub Actions does not let a workflow env: override the default GITHUB_SHA (the runner prints the override in the env block but the process gets the workflow commit) and scripts/require-green-release.mjs:325 reads env.GITHUB_SHA as the commit to judge; the two re-checks (:271, :351) pass no target at all. Consequence: the API stayed on 528555206, Deploy Web run 50734935352 for 97e995abe failed 'API WAIT DID NOT CONVERGE: 97e995abe — the live API runs 528555206' and opened incident #4262 at 06:23:17Z; live release lights 4 and 7 are red and landings are held (D-212, D-520 (5)). Fix per packet docs/plans/DEPLOY-gate-target-sha.md: in scripts/require-green-release.mjs read the commit to judge from RELEASE_TARGET_SHA when it is a full 40-hex SHA else GITHUB_SHA (keep workflowSha: env.GITHUB_SHA for the recovery schema comparison; --recovery keeps RECOVERY_COMMIT); in .github/workflows/deploy-api.yml pass RELEASE_TARGET_SHA: ${{ needs.resolve-target.outputs.target }} to all three gate invocations (release-gate :187-192, migrate-db re-check :268-271, deploy re-check :347-351); leave deploy-pages.yml unchanged (no resolve-target; it ships github.sha); red-first tests in scripts/requireGreenRelease.test.ts (RELEASE_TARGET_SHA wins, GITHUB_SHA fallback, malformed/empty falls back, workflowSha stays GITHUB_SHA, workflow shape pin on all three steps). No application runtime, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-gate-target-sha.md."
+}

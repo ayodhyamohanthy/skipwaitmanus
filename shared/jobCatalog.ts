@@ -1,13 +1,13 @@
 // Job catalog contracts (D-174-job-catalog, packet
 // docs/plans/D-193-journey-foundations.md section 5.5). Shared between the
-// server and tests. The catalog ships behind a switch and starts OFF
-// (D-097: a cut ships off until QA turns it on). While the switch is off the
+// server and tests. JOB_CATALOG_ENABLED is on below (D-174-job-catalog; false is
+// the one-line rollback). While the switch is off the
 // jobs route answers completeness "unavailable" and the sync job does
 // nothing.
 
 import { z } from "zod";
 
-/** Launch switch. QA flips this on after the deployed-unavailable check. */
+/** Launch switch, on: shared/jobCatalog.ts:11, JOB_CATALOG_ENABLED = true (false is the one-line rollback). */
 export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;
@@ -46,15 +46,46 @@ export const jobCatalogProviderSchema = z.enum([
   // JOBS-phenom (D-1126, owner, 23 Dec 2026): the career site's own widget endpoint, POST <host>/widgets. The token
   // is the employer's career-site host, admitted per host and never as a blanket provider - see sourceAdmission.
   "phenom",
+  // JOBS-sitemap (owner, 22 Dec 2026): a career site whose own JSON endpoint sits on a robots-disallowed path but
+  // which publishes its postings in /sitemap.xml; the token is the host. Admitted per host - see sourceAdmission.
+  "sitemap",
+  // JOBS-radancy (owner, 22 Dec 2026): a Radancy career site - search page pagination, postings on /en/job/ paths -
+  // admitted per host; the token is the host. See sourceAdmission.
+  "radancy",
 ]);
 export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 
-export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing"]);
+/**
+ * OPS-dead-source-status (owner, 25 Dec 2026): `dead` is a status a person sets, and it is in this enum because this
+ * enum is the shape the PUBLIC response serialises, not only the shape the store writes. It was added to the row, the
+ * admin route and the migration and left out here, so every company whose board was marked dead answered
+ * `GET /api/companies/:slug/jobs` with a 500 - the response failed its own parse after a successful read.
+ *
+ * An enum that can be written but not served is a trap: when a status value is added, check every schema that
+ * serialises it (the row, the admin route, this response, and the coverage reads in server/jobsCoverage*), not just
+ * the ones that store it.
+ */
+export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing", "dead"]);
 export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
 
 export const workModeSchema = z.enum(["onsite", "hybrid", "remote", "unknown"]);
 export type WorkMode = z.infer<typeof workModeSchema>;
 
+/**
+ * What "complete" means here, because it was read wrong once and a field name is not a definition.
+ *
+ * JOBS-accumulate (owner, 24 Dec 2026): "complete" answers the question a reader is asking - has this board ever been
+ * read in full - not "did the last pass happen to finish". A board read whole once keeps saying "complete" while a
+ * later pass runs, and `boardCoverage.resumesAt` carries where that pass has reached, so the two facts stay separate
+ * instead of the label alternating every time a walk restarts. `boardReadWholeEver` in server/jobSources/boardCursor.ts
+ * is the function that decides it.
+ *
+ * It is deliberately NOT a statement about the last pass, and it is not a claim about a company's openings as a whole:
+ * a verified board that has been read whole says "complete" even when the provider's own board holds more than its
+ * published count admits (Workday caps its `total` at 2000), and the page's own copy still says the list covers this
+ * source only. "partial" means a pass is in flight and no pass has ever landed; "unavailable" means there is no source
+ * to read. A cursor in the response (`nextCursor`) is the public route paginating the rows it has, not a partial read.
+ */
 export const catalogCompletenessSchema = z.enum(["complete", "partial", "unavailable"]);
 export type CatalogCompleteness = z.infer<typeof catalogCompletenessSchema>;
 
@@ -70,6 +101,10 @@ export const companyJobSourceSchema = z
     boardToken: z.string().min(1).max(120),
     evidenceUrl: z.string().url(),
     status: jobSourceStatusSchema,
+    /** JOBS-refused-beats-allowlist (owner, 27 Dec 2026): true when the stored row's host is on
+     *  REFUSED_CAREER_HOSTS. The row keeps its stored status - a refusal is not a status the sweep writes - and the
+     *  page serves no postings from it. Absent on every admitted source, so an older client reads exactly what it did. */
+    refused: z.boolean().optional(),
   })
   .strict();
 export type CompanyJobSource = z.infer<typeof companyJobSourceSchema>;
@@ -92,6 +127,13 @@ export const catalogJobSchema = z
     applyUrl: z.string().url(),
     snippet: z.string().max(400),
     publishedAt: z.string().datetime().nullable(),
+    /**
+     * SEO-job-posting-required-fields (owner, 24 Dec 2026): when the sweep last saw this posting still on
+     * its board. Optional and additive, so an older recorded response still parses. JOBS-full-read (25 Dec 2026):
+     * the job page derives `validThrough` from `lastFullReadAt` (jobsResultsJobSchema), never from this timestamp,
+     * which a 304 moves.
+     */
+    lastSeenAt: z.string().datetime().nullable().optional(),
   })
   .strict();
 export type CatalogJob = z.infer<typeof catalogJobSchema>;
@@ -119,6 +161,12 @@ export const companyJobsResponseSchema = z
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
     completeness: catalogCompletenessSchema,
+    /** JOBS-workday-count-unobservable (owner, 26 Dec 2026, D-1283): our reader stops a pass at its own posting cap
+     *  (`WORKDAY_TOTAL_CAP` = 2000), so a board of exactly 2,000 cannot be told from a truncated one. Present as
+     *  `"cap"` when the last pass over this source ended at that cap, absent when it was read whole. Additive and
+     *  opt-in like `total`: the number in `total`/the jobs list stays what the catalog holds, and this field only
+     *  says whether that number is the board's size or our boundary. */
+    passEndedAt: z.literal("cap").optional(),
     /** JOBS-accumulate (owner, 23 Dec 2026): a board the sweep has only partly read says how much of it this page
      *  holds, so "partial" is a number a seeker can read rather than a shrug. `published` is the open postings the page
      *  has for the company now; `resumesAt` is the offset the next sweep continues from. Absent on a whole read, and

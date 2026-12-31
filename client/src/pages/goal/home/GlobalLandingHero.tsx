@@ -3,6 +3,7 @@ import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { isDeliberateLink } from "@/lib/jobLink/readJobLink";
+import { saveAskPrefill } from "@/lib/askPrefill";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
@@ -83,7 +84,7 @@ export function LandingHeader() {
           <summary>{copy.menuLabel}</summary>
           <nav className="sw-mobile-links" aria-label="Mobile navigation">{links.map(link => navLink(link, closeMenu))}</nav>
         </details>
-        <Link href="/sign-in" className="sw-sign-in">Sign in</Link>
+        <Link href="/sign-in" className="sw-sign-in">{copy.signIn}</Link>
       </div>
     </header>
   );
@@ -221,7 +222,7 @@ export function LandingMotionToggle() {
   );
 }
 
-export function LandingHero() {
+export function LandingHero({ island = false }: { island?: boolean } = {}) {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
   useLandingIntroState();
@@ -234,7 +235,11 @@ export function LandingHero() {
     initialValue: boot().__swLandingQuery ?? "",
     onSearch: query => setLocation(searchHref(query)),
     // The commit hands over and sends nothing: the request form opens with the link filled in.
-    onRequest: url => setLocation(requestFormHref(url)),
+    // ASK-fresh-link-wins: save this link as the prefill so an older saved ask cannot win on /ask.
+    onRequest: url => {
+      saveAskPrefill({ companySlug: null, targetRoleUrl: url, note: "" });
+      setLocation(requestFormHref(url));
+    },
   });
   const { accept, inputRef } = bar;
   // BUG-5169: the snapshot's mirror script writes window.__swLandingQuery on every input event, so a
@@ -269,18 +274,22 @@ export function LandingHero() {
           <h1 className="sw-heading" id="landing-heading">
             <span className="sw-heading-line">{copy.h1Lines[0]} </span>
             <span className="sw-heading-line">{copy.h1Lines[1]} </span>
-            {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
-            <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
+            {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2));
+                the attribution stays beside it so the 40%/3% figures never lose their source (D-088, HOME-hero-link-attribution). */}
+            <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}. ${copy.h1Sr}` : copy.h1Sr}</span>
           </h1>
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
           {/* 23 Dec 2026: the wordmarks leave the hero and sit in the search section, under a line that
               is true whether or not any of them has a verified referrer today. */}
           <p className="mt-4 text-g-meta text-g-ink-3" data-testid="landing-search-wordmark-lead">
-            Search open roles at these companies and ask; your request waits free until an employee joins.
+            {copy.wordmarkLead}
           </p>
-          <HeroLogoSlot company={company} present={presentWordmarks} />
-          {/* Offer search presets only once there are words, never alongside a posting. */}
-          {bar.query && copy.tryChips ? (
+          <HeroLogoSlot company={company} present={presentWordmarks} islandId={island ? "sw-island-wordmarks" : undefined} />
+          {/* Offer search presets only once there are words, never alongside a posting. The static island
+              renders the slot only: its widget (heroIslandWidgets) fills it from the bar's live value. */}
+          {island ? (
+            <div id="sw-island-try-chips" />
+          ) : bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
               {copy.tryChips.map((label, index) => {
@@ -293,11 +302,11 @@ export function LandingHero() {
             </div>
           ) : null}
         </div>
-        <LandingGlobe pick={pick} />
+        <LandingGlobe pick={pick} island={island} />
       </div>
       <div className="sw-hero-footer">
         <p className="sw-qualifier">{copy.qualifier.map(line => <span key={line}>{line}</span>)}</p>
-        <LandingMotionToggle />
+        {island ? <div id="sw-island-motion" /> : <LandingMotionToggle />}
       </div>
     </section>
   );

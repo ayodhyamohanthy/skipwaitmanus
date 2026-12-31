@@ -7,7 +7,7 @@
 // holds a name, an email address or a provider identifier.
 //
 // While ERASURE_COMPLETION_ENABLED is false the completion endpoint keeps its earlier 409 answer and
-// the admin page offers no completion control. The release row turns it on after its live check.
+// the admin page offers no completion control. Production is on: wrangler.jsonc:123 sets "ERASURE_COMPLETION_ENABLED": "true".
 import { z } from "zod";
 import { runtimeFlag } from "./runtimeFlag";
 
@@ -181,3 +181,13 @@ export const ERASURE_COMPLETE_EMAIL = {
     "If you did not ask for this, contact support@skipwait.me.",
   ],
 } as const;
+
+// PRIVACY-self-serve-account-deletion (D-2023): the account holder can start deletion themselves from
+// /settings. The destructive request requires the exact typed word, and a completed run answers only
+// { deleted: true }; paused and incomplete runs answer the route's ordinary error shape with words.
+export const SELF_SERVE_DELETE_CONFIRMATION = "DELETE" as const;
+export const selfServeDeletionRequestSchema = z.strictObject({
+  confirm: z.literal(SELF_SERVE_DELETE_CONFIRMATION),
+});
+export const selfServeErasureResultSchema = z.strictObject({ deleted: z.literal(true) });
+export type SelfServeErasureResult = z.infer<typeof selfServeErasureResultSchema>;

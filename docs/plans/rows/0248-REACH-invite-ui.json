@@ -1,0 +1,26 @@
+{
+  "id": "REACH-invite-ui",
+  "title": "Show the two weekly invitation counts in the Search reach admin panel with honest coverage, loading, error and offline states (Base, D-450 (5))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 2,
+  "lane": "reach-invite-ui",
+  "branch": "agent/queue/reach-invite-ui",
+  "status": "done",
+  "syncedTo": "D-532",
+  "dependsOn": [
+    "REACH-invite-backend",
+    "REACH-ui"
+  ],
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
+    "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "design/goal-ui/captures/reach/**",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "D-532, packet sections 4.4/5/7. Extend the existing flat Search reach section (no new page, nav, chart or visual redesign) with the two weekly invitation counts and stated coverage: loading, unavailable/partial, empty, error, offline and retry states stay truthful and never show zero for incomplete or pre-collection attribution; keep account/week isolation and no-store refresh, 1280/390/320 captures and responsive checks, aggregate-only privacy (no per-person data). Hidden while REACH_TELEMETRY_ENABLED is off; release acceptance stays with REACH-dashboard.",
+  "epic": "ROADMAP"
+}

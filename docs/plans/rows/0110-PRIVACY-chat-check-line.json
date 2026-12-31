@@ -1,0 +1,19 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "syncedTo": "D-530",
+  "status": "done",
+  "epic": "GAPS-dec9",
+  "id": "PRIVACY-chat-check-line",
+  "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
+  "tier": 1,
+  "lane": "privacy-chat-check-line",
+  "branch": "agent/queue/privacy-chat-check-line",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/TrustPrivacy.tsx",
+    "client/src/pages/trustPrivacy.test.tsx",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes."
+}

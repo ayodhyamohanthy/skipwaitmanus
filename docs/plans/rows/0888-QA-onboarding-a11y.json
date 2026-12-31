@@ -1,0 +1,19 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-558",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QA-onboarding-a11y",
+  "title": "/onboarding checklist rows announce 'Edit/Add <item>' over visible '<item> Done/Add' (axe label-content-name-mismatch, serious, 1280/390) and 'Skip for now' is a 20 px target at 390 (axe target-size, serious)",
+  "tier": 2,
+  "lane": "qa-onboarding-a11y",
+  "branch": "agent/queue/qa-onboarding-a11y",
+  "owns": [
+    "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+    "client/src/pages/onboardingGoal.test.tsx",
+    "docs/plans/QUALITY-ten.md"
+  ],
+  "note": "Found by QUALITY-seeker-10-evidence (live signed-out scan, 18 Dec 2026, live web fca32c3e). Axe label-content-name-mismatch (serious) at 1280 and 390 on the five setup-checklist row buttons (GoalOnboarding.tsx:237 sets aria-label='Edit/Add <item>' while the visible text is '<item>' plus 'Done'/'Add'); let the visible text name the button or make the aria-label contain it. Axe target-size (serious) at 390 on the 'Skip for now' button (GoalOnboarding.tsx:230, 20 px high) — give it a 24 px minimum target. Red-first tests; no copy, flow, login, price or privacy change."
+}

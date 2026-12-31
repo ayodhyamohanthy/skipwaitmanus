@@ -73,6 +73,23 @@ function withBrowserHeaders(test: request.Test): request.Test {
     .set("Referer", `https://skipwait.me/reset-password?token=${SECRETS.refererToken}`);
 }
 
+/**
+ * The Sentry wire text with only known-random noise blanked, so the payment-leak check reads app values and not the
+ * test runner's state: the ephemeral port, hex event/trace/span ids, ISO timestamps, epoch numbers, the sample random
+ * and the machine/transport numbers (memory bytes, ports, content length).
+ */
+function paymentWireNoise(lines: string[]): string {
+  return lines.join("\n")
+    .replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:<port>")
+    .replace(/\b[0-9a-f]{16,}\b/g, "<id>")
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "<iso>")
+    .replace(/\b\d{10}(?:\.\d+)?\b/g, "<epoch>")
+    // Red main e02e3b93 (28 Dec 2026): the runner's free_memory 14242209792 contains "4242" by chance. Blank these
+    // named machine and transport fields and the sample random; a payment value anywhere else on the wire still fails.
+    .replace(/("(?:app_memory|free_memory|memory_size|processor_count|processor_frequency|net\.host\.port|net\.peer\.port|http\.request_content_length_uncompressed)":)\d+/g, "$1<machine>")
+    .replace(/("sample_rand":")[^"]*(")/g, "$1<rand>$2");
+}
+
 beforeAll(async () => {
   upstream = http.createServer((_req, res) => { res.setHeader("Content-Type", "application/json"); res.end('{"data":[]}'); });
   await new Promise<void>(resolve => upstream.listen(0, "127.0.0.1", resolve));
@@ -144,6 +161,22 @@ describe("server Sentry privacy (real SDK, real password routes)", () => {
     expect(wire.join("\n")).not.toContain(secret);
   });
 
+  it("blanks machine and transport numbers on the wire without hiding a payment value", () => {
+    const payload = JSON.stringify({
+      contexts: {
+        app: { app_memory: 219049984, free_memory: 14242209792 },
+        device: { memory_size: 16759402496, free_memory: 14242209792, processor_count: 4 },
+      },
+      net: { "net.host.port": 39133, "net.peer.port": 35846 },
+      sample_rand: "0.42424",
+      payment: { amount_minor: 22900, card_last4: "4242" },
+    });
+    const text = paymentWireNoise([payload]);
+    for (const noise of ["14242209792", "219049984", "16759402496", "39133", "35846", "0.42424"]) expect(text).not.toContain(noise);
+    expect(text).toContain("22900");
+    expect(text).toContain("4242");
+  });
+
   // The Oct 31 alarm named four things: auth headers, cookies, query strings and the caller's IP. The test above
   // proves the first three on the wire for password traffic. This one drives a payment-shaped request that carries
   // a client IP, then asserts those values never reach the transport and that no outgoing payload keeps the
@@ -186,11 +219,7 @@ describe("server Sentry privacy (real SDK, real password routes)", () => {
     // Issue: the wire text also carries random tokens (the ephemeral test-server port, hex event/trace/span ids and
     // timestamps) that can contain a payment test value's digits by chance (port 42429 contains "4242"). Blank only those
     // known-random tokens; any real leak (a quoted value, a header, a message) still fails.
-    const everything = fresh.join("\n")
-      .replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:<port>")
-      .replace(/\b[0-9a-f]{16,}\b/g, "<id>")
-      .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "<iso>")
-      .replace(/\b\d{10}(?:\.\d+)?\b/g, "<epoch>");
+    const everything = paymentWireNoise(fresh);
     for (const [name, value] of Object.entries(payment)) expect(everything, name).not.toContain(String(value));
 
     for (const payload of payloads) {

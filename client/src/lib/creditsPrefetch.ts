@@ -7,7 +7,7 @@
 export const CREDITS_PREFETCH_MAX_AGE_MS = 30_000;
 
 type PrefetchedCredits = { at: number; responses: Array<Promise<Response>> };
-const holder = globalThis as unknown as { __swCredits?: PrefetchedCredits };
+const holder = globalThis as unknown as { __swCredits?: PrefetchedCredits; __swCreditsBalanceTaken?: boolean };
 
 /** Takes one early credit-summary answer once, or null when absent, stale or failed. */
 export function takePrefetchedCredits(): Promise<Response | null> | null {
@@ -18,4 +18,16 @@ export function takePrefetchedCredits(): Promise<Response | null> | null {
   if (!answer) return null;
   if (early.responses.length === 0) holder.__swCredits = undefined;
   return answer.catch(() => null);
+}
+
+/**
+ * Takes one early answer for the shared credit-balance query, once per page. The query has more than one
+ * observer (the shell pill and the composer), and React Query keeps whichever observer's queryFn it saw
+ * last, so a per-hook flag can let a refetch after sending a request take the other stale early answer.
+ * After the first read every retry/refetch asks the server.
+ */
+export function takePrefetchedCreditsForBalance(): Promise<Response | null> | null {
+  if (holder.__swCreditsBalanceTaken) return null;
+  holder.__swCreditsBalanceTaken = true;
+  return takePrefetchedCredits();
 }

@@ -1,0 +1,20 @@
+{
+  "id": "FIX-unit-explore-teardown-flake",
+  "title": "Explore's fire-and-forget ask-drawer dynamic import can resolve after Vitest tears down the test file's jsdom environment and fail main CI's unit job with 3 unhandled EnvironmentTeardownError rejections although all 34,018 tests passed (CI run 52145651126 on 72187a96b, explore.demandMount.test.tsx; D-1168, D-521, D-1287, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-unit-explore-teardown-flake.md",
+  "tier": 2,
+  "lane": "fix-unit-explore-teardown-flake",
+  "branch": "agent/queue/fix-unit-explore-teardown-flake",
+  "status": "done",
+  "syncedTo": "D-1372",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore.warmTeardown.test.tsx",
+    "docs/plans/FIX-unit-explore-teardown-flake.md",
+    "docs/plans/rows/1632-FIX-unit-explore-teardown-flake.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, main health / red CI focus; D-1168, D-521, D-1287, D-437, D-153, D-434, D-200), 28 Dec 2026, main d8141fb6c, failure on merge 72187a96b. CI run 52145651126 job 161244529220 unit tests (shard 1/1) (27 Dec 2026, 1369.95 s): Test Files 1835 passed | 7 skipped (1842), Tests 34018 passed | 69 skipped (34087), Errors 3 errors, job failure; error EnvironmentTeardownError: Cannot load '/client/src/components/trust/NoShowConsequence.tsx' imported from client/src/pages/explore/AskDrawer.tsx after the environment was torn down; callstack NoShowConsequence.tsx <- AskDrawer.tsx:34 <- ExploreAskDrawer.tsx:8 <- Explore.tsx <- client/src/pages/explore.demandMount.test.tsx. Explore.tsx:57 lazy(() => import('./explore/ExploreAskDrawer')) renders in Suspense whenever a company is resolved (:481-494); explore.demandMount.test.tsx:22 sets routeState slug wipro and renders <Explore /> at :119,:153,:158,:167. Explore.tsx:61 warmExploreAskDrawer = () => import('./explore/ExploreAskDrawer'); the mount effect :136-154 schedules warm via requestIdleCallback or requestAnimationFrame(() => setTimeout(warm, 0)) (:148-149) or setTimeout (:152); :139 calls void warmExploreAskDrawer() with no rejection handler; the rAF cleanup (:150) never captures the inner setTimeout. jsdom 30 supplies requestAnimationFrame; the 43-module drawer graph can still load when Vitest tears down jsdom after cleanup (:100), rejecting the late import. vitest.setup.ts:43-60 drains one macrotask (D-1287 Radix timer) only. Not covered: rows searched for NoShowConsequence, EnvironmentTeardown, AskDrawer, after the environment was torn down (NoShowConsequence only NO-SHOW-call-ui D-1318 and REFER-email-review-no-show D-1344; AskDrawer only unrelated); D-1287 is the different Radix mechanism; no open PR or open bug issue names this error. Fix per packet docs/plans/FIX-unit-explore-teardown-flake.md: reproduce which import (warm :61/:139 or lazy :57 or both) leaves the rejection, attach a rejection handler to warmExploreAskDrawer(), capture and clear the rAF branch inner setTimeout in cleanup, handle lazy path if it is also a source without changing drawer behaviour; red-first focused test in client/src/pages/explore.warmTeardown.test.tsx; existing explore.demandMount.test.tsx stays green; no schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/FIX-unit-explore-teardown-flake.md."
+}

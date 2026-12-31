@@ -1,0 +1,26 @@
+{
+  "id": "NO-SHOW-decision-evidence",
+  "title": "The admin review screen decides a no-show permanent ban from the report's prose alone: show the call's start time, duration and proposer and the seeker's and referrer's attendance statements side by side before either decision button (#4943, D-1141 (9))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NO-SHOW-decision-evidence.md",
+  "tier": 2,
+  "lane": "no-show-decision-evidence",
+  "branch": "agent/queue/no-show-decision-evidence",
+  "status": "todo",
+  "syncedTo": "D-1264",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/safetyRoutes.ts",
+    "server/safetyRoutes.test.ts",
+    "client/src/components/admin/adminApi.ts",
+    "client/src/components/admin/reviewCases.ts",
+    "client/src/components/admin/reviewCases.test.ts",
+    "client/src/pages/goal/admin/GoalAdminReview.tsx",
+    "client/src/pages/goal/admin/admin.goal.test.tsx",
+    "docs/plans/NO-SHOW-decision-evidence.md",
+    "docs/plans/tasks/1471-NO-SHOW-decision-evidence.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1264 CEO review (D-085; D-515 stand-in, open bug issues focus; D-1141, D-153, D-437, D-200): issue #4943 (23 Dec 2026, no label), recorded in D-1141 (9) when the no-show ladder was built: the reviewer decides a permanent ban from the existing safety-report row (reason, reporter's note, reviewer's note) without the two facts the decision turns on — the call time the report is anchored to and both sides' attendance statements side by side. Code read 25 Dec 2026 (main d6d191018): referralCalls (drizzle/schema.ts:451-465) carries startsAt, minutes (default 15), proposedByUserId, seekerAttendance and referrerAttendance (pending|attended|missed); safetyReports.callId (drizzle/schema.ts:419) links the report to the call; listSafetyReportsAdmin (server/db.ts:1396-1414) selects id, severity, dueAt, reporterUserId, reason, details, referralRequestId, reportedUserId, urgent, status, createdAt, updatedAt — no callId, no call facts, no attendance; getSafetyReportForDecision (server/db.ts:1417-1422) reads callId for the decision path but not the call's facts; reportCase (client/src/components/admin/reviewCases.ts:69-83) builds evidence from details, the linked request, the reported account and the thread copy at filing — no call time or attendance; safetyReportSchema (client/src/components/admin/adminApi.ts:65-83) has no call or attendance fields; server/noShowService.ts:31-38 already types the call row with proposedByUserId, startsAt, minutes, seekerAttendance and referrerAttendance, and the ladder's notice names them (D-1141 (5)). No row, packet or open PR covers it (board and open PRs checked 25 Dec 2026); related rows are P0-device-no-show-state (done) and the NO-SHOW-ban build (D-1141). Fix per packet docs/plans/NO-SHOW-decision-evidence.md: listSafetyReportsAdmin also returns the report's call facts (callId, startsAt, minutes, proposedByUserId and which side proposed it, seekerAttendance, referrerAttendance) joined from referralCalls for reports with a callId, null when none; safetyReportSchema gains the optional call fields; reportCase carries the call time, duration, proposer and both attendance statements as evidence lines; GoalAdminReview shows them side by side before the decision controls with the buttons on the same screen; red-first tests in server/safetyRoutes.test.ts, client/src/components/admin/reviewCases.test.ts and client/src/pages/goal/admin/admin.goal.test.tsx (both statements and the call time rendered before either decision button can be pressed). No rule change to the no-show ladder, ban keys, suspension/appeal machinery or notice text; no schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/NO-SHOW-decision-evidence.md."
+}

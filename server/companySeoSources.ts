@@ -13,12 +13,15 @@ import { assignJobLevel } from "../shared/jobLevel";
 import { classifyJobFunction } from "../shared/jobFunctionClassifier";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { jobCatalogProviderSchema, jobLevelSchema, type JobCatalogProvider } from "../shared/jobCatalog";
+import { COMPANY_SEO_SOURCE_FAILURES, type CompanySeoSourceFailure } from "../shared/companySeo";
 import { COMPANY_SEO_MAX_AGE_MS, companySeoJobSchema, companySeoSourceSchema, type CompanySeoJob, type CompanySeoSource } from "../shared/companySeo";
 import type { DiscoveredCompany } from "../shared/companies";
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { HeldBoard } from "./discoveredCompanyJobs";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { StoredCatalogJob, StoredJobSource } from "./jobCatalogRoutes";
+import { refusedCareerHost, refusedSourceHost, type RefusedCareerHost } from "./jobSources/sourceAdmission";
+import { HOSTED_JOB_PLATFORMS } from "../shared/referralUrl";
 
 /** Jobs a public document lists; the rest are counted in `total` and flagged `truncated`. */
 export const COMPANY_SEO_JOB_LIMIT = 50;
@@ -38,11 +41,13 @@ export type CompanySeoEvidence = {
   total: number;
   truncated: boolean;
 };
-export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
-export type CompanySeoSourceFailure = (typeof COMPANY_SEO_SOURCE_FAILURES)[number];
+// The closed set lives in the shared contract so the public document can carry it; re-exported here for the readers.
+export { COMPANY_SEO_SOURCE_FAILURES };
+export type { CompanySeoSourceFailure };
 export type CompanySeoSourceOutcome =
   | { status: "healthy"; evidence: CompanySeoEvidence }
-  | { status: "unavailable"; reason: CompanySeoSourceFailure }
+  // The provider travels on the failure so a captured error names the class that failed, as a closed enum value.
+  | { status: "unavailable"; reason: CompanySeoSourceFailure; provider?: JobCatalogProvider }
   /** Worldwide only: discovery answered and no company has this exact official domain. */
   | { status: "unproven" };
 
@@ -79,12 +84,75 @@ const timeOf = (value: string | null): number | null => {
 export const officialWebsiteOf = (domain: string) => `https://${domain}`;
 
 const SAFE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+const SAFE_HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+/**
+ * SEARCH-jobs-workday (owner, 27 Dec 2026): a Workday token is "host/site" - two segments, and the only token that
+ * carries a "/". Each segment must pass the same rule a single-segment token does, the host must be a hostname, and
+ * nothing may smuggle a path segment: no empty segment, no "..", no leading or trailing slash.
+ *
+ * This is checked here, not by the single-segment gate below, because that gate rejected every real Workday token
+ * before any I/O: four directory companies answered "unavailable"/"unsupported_source" while their jobs read fine.
+ */
+function workdayBoardOf(token: string): { host: string; site: string } | null {
+  if (token.includes("..")) return null;
+  const parts = token.split("/");
+  if (parts.length !== 2) return null;
+  const [host, site] = parts;
+  if (!SAFE_TOKEN.test(host) || !SAFE_TOKEN.test(site)) return null;
+  if (!SAFE_HOST.test(host)) return null;
+  return { host: host.toLowerCase(), site };
+}
+
 /** Every public board path a provider serves this token on, the first one canonical. */
 export function boardUrlsFor(provider: JobCatalogProvider, token: string, evidenceUrl?: string | null): string[] {
   // JobTech is an official feed keyed by employer name, not a hosted board. Its hits link to the public
   // Platsbanken annonser path, and employer names may contain spaces or Unicode, so this case precedes the
   // host-token check. The public path, not the API host, is the checked board for the company's job links.
   if (provider === "jobtech") return ["https://arbetsformedlingen.se/platsbanken/annonser"];
+  // A token is one path segment for the providers below this switch. The cases here own a different shape - a host,
+  // or a host and a site - and check that shape themselves, before the single-segment rule can reject a token that
+  // was never a single segment.
+  switch (provider) {
+    case "workday": {
+      const board = workdayBoardOf(token);
+      return board ? [`https://${board.host}/${encodeURIComponent(board.site)}`] : [];
+    }
+    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
+    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
+    case "successfactors": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/search/?q=&startrow=0`];
+    }
+    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
+    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
+    case "careers_page": {
+      const host = token.toLowerCase().replace(/^www\./, "");
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
+    }
+    // JOBS-phenom (D-1126, owner, 23 Dec 2026): the token is the employer's own career-site host, and its public
+    // board is that host's own search page - the same page its /widgets endpoint feeds.
+    case "phenom": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/`];
+    }
+    // JOBS-sitemap (owner, 22 Dec 2026): the token is the host, and the board a reader proves itself against is that
+    // host's own sitemap.
+    case "sitemap": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/sitemap.xml`];
+    }
+    // JOBS-radancy (owner, 22 Dec 2026): the token is the host, and the board is that host's own search page.
+    case "radancy": {
+      const host = token.toLowerCase();
+      if (!SAFE_HOST.test(host)) return [];
+      return [`https://${host}/en/search-jobs`];
+    }
+  }
   if (!SAFE_TOKEN.test(token)) return [];
   const t = encodeURIComponent(token);
   switch (provider) {
@@ -97,48 +165,104 @@ export function boardUrlsFor(provider: JobCatalogProvider, token: string, eviden
     case "workable": return [`https://apply.workable.com/${t}/`];
     case "personio": return [`https://${t.toLowerCase()}.jobs.personio.de`, `https://${t.toLowerCase()}.jobs.personio.com`];
     case "teamtailor": return [`https://${t.toLowerCase()}.teamtailor.com`];
-    // D-1033: a SuccessFactors tenant is named by its host and its listing is the portal's own search page; there is
-    // no per-tenant path template to build, so the only URL is the evidence the admission was proved against.
-    case "successfactors": {
-      const host = token.toLowerCase();
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/search/?q=&startrow=0`];
-    }
-    // SEARCH-jobs-workday: a Workday token is a host plus one site segment, and the public board is that site's own
-    // search page. The token is already checked by SAFE_TOKEN above, so only the shape of the two parts is checked.
-    case "workday": {
-      const [host, site, ...rest] = token.split("/");
-      if (rest.length || !site || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(host)) return [];
-      return [`https://${host.toLowerCase()}/${encodeURIComponent(site)}`];
-    }
     case "recruitee": return [`https://${t.toLowerCase()}.recruitee.com`];
-    // JOBS-careers-page (D-1094, owner, 22 Dec 2026): the token is the company's own host, so its board is the
-    // careers page on that host. The apex is the fallback when the site keeps its roles at /careers.
-    case "careers_page": {
-      const host = token.toLowerCase().replace(/^www\./, "");
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/careers/`, `https://www.${host}/careers/`];
-    }
     // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): the token is the company identifier SmartRecruiters
     // uses in its own URLs, and its public board is that company's page on jobs.smartrecruiters.com.
     case "smartrecruiters": return [`https://jobs.smartrecruiters.com/${t}`];
-    // JOBS-phenom (D-1126, owner, 23 Dec 2026): the token is the employer's own career-site host, and its public
-    // board is that host's own search page - the same page its /widgets endpoint feeds.
-    case "phenom": {
-      const host = token.toLowerCase();
-      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return [];
-      return [`https://${host}/`];
-    }
   }
+  return [];
 }
 
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
-function withinBoard(apply: URL, board: URL): boolean {
+/** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
+const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+/** COMPANY-greenhouse-apply-host: Greenhouse's own board hosts - canonical, regional (`job-boards.<region>`) and embed. */
+const GREENHOUSE_BOARD_HOST = /^(?:boards|job-boards(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?)\.greenhouse\.io$/i;
+const GREENHOUSE_REGIONAL_HOST = /^job-boards\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.greenhouse\.io$/i;
+
+/** The board's token and base path on a Greenhouse board URL (`https://job-boards.greenhouse.io/<token>`). */
+function greenhouseBoardPath(board: URL): { token: string; base: string } | null {
+  if (!GREENHOUSE_BOARD_HOST.test(board.hostname)) return null;
   const base = board.pathname.replace(/\/$/, "");
-  return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+  if (!base.startsWith("/") || base.length < 2 || base.slice(1).includes("/")) return null;
+  return { token: base.slice(1), base };
+}
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's postings apply on a regional Greenhouse host under the same
+ * `/<token>` path, or through the embed job-app path whose `for` query is the board's own token. A lookalike host,
+ * another token's path or another token's embed stays dropped: never a suffix match on an arbitrary host.
+ */
+function withinGreenhouseBoard(apply: URL, board: URL): boolean {
+  const greenhouse = greenhouseBoardPath(board);
+  if (!greenhouse) return false;
+  const onBoardPath = (pathname: string) => pathname === greenhouse.base || pathname.startsWith(`${greenhouse.base}/`);
+  if (GREENHOUSE_REGIONAL_HOST.test(apply.hostname) && onBoardPath(apply.pathname)) return true;
+  return apply.hostname === "boards.greenhouse.io"
+    && apply.pathname === "/embed/job_app"
+    && apply.searchParams.get("for") === greenhouse.token;
+}
+function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (provider === "greenhouse" && withinGreenhouseBoard(apply, board)) return true;
+  if (apply.origin !== board.origin) return false;
+  const base = board.pathname.replace(/\/$/, "");
+  const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (onBoardPath(apply.pathname)) return true;
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in its display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs). Same host, same
+  // org segment, compared case-insensitively; every other provider keeps the exact path.
+  if (provider === "ashby") {
+    const lowerPath = apply.pathname.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) return true;
+  }
+  if (provider !== "workday") return false;
+  // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
+  const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
+  return locale !== undefined && onBoardPath(apply.pathname.slice(locale.length));
 }
 
 type RawJob = { externalId: string; title: string; locations: readonly string[]; level: number; jobFunction: string | null; publishedAt: string | null; applyUrl: string };
+
+/**
+ * COMPANY-phenom-jobs-empty (D-1277): a phenom board is the employer's own careers host (careers.cisco.com), and
+ * its own postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company
+ * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
+ * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
+ * a caller link: a posting on any other host is still dropped.
+ * COMPANY-greenhouse-apply-host: the same rule covers a Greenhouse board whose postings apply on the employer's own
+ * careers host (www.pinterestcareers.com). A Greenhouse host is shared by every employer, so it never counts as the
+ * employer's own host; the board-path rules accept only the board's own token there.
+ */
+function payloadApplyHost(jobs: readonly RawJob[]): string | null {
+  const counts = new Map<string, number>();
+  for (const raw of jobs) {
+    let host: string;
+    try { host = new URL(raw.applyUrl).hostname.toLowerCase(); } catch { continue; }
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  counts.forEach((count, host) => {
+    if (count > bestCount) { best = host; bestCount = count; }
+  });
+  return best;
+}
+
+const hostedPlatformHost = (host: string) => HOSTED_JOB_PLATFORMS.some(platform => host === platform || host.endsWith(`.${platform}`));
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's employer apply host is the host most of its payload applies
+ * on (www.pinterestcareers.com), the same D-1277 rule phenom uses. It must be a real Greenhouse board and never a
+ * shared job platform (Greenhouse's own regional hosts, Workday, etc.) - those are shared by every employer - so the
+ * board's own token path and embed rules handle them.
+ */
+function employerApplyHostFor(provider: JobCatalogProvider, jobs: readonly RawJob[], boards: readonly URL[]): string | null {
+  if (provider === "phenom") return payloadApplyHost(jobs);
+  if (provider !== "greenhouse" || !boards.some(board => GREENHOUSE_BOARD_HOST.test(board.hostname))) return null;
+  const host = payloadApplyHost(jobs);
+  return host !== null && !hostedPlatformHost(host) ? host : null;
+}
 
 function sortNewestFirst(jobs: CompanySeoJob[]): CompanySeoJob[] {
   return jobs.sort((a, b) => {
@@ -163,6 +287,7 @@ export function evidenceFromBoard(input: {
   if (!name || boardUrls.length === 0) return null;
   const boards = boardUrls.map(url => new URL(url));
   const sourceKeys = boards.map((_, index) => `${input.provider}-${index + 1}`);
+  const employerApplyHost = employerApplyHostFor(input.provider, input.jobs, boards);
   const used = new Set<number>();
   const seen = new Set<string>();
   const jobs: CompanySeoJob[] = [];
@@ -170,8 +295,9 @@ export function evidenceFromBoard(input: {
     let apply: URL;
     try { apply = new URL(raw.applyUrl); } catch { continue; }
     const onDomain = withinDomain(apply.hostname, input.domain);
-    const boardIndex = boards.findIndex(board => withinBoard(apply, board));
-    if (!onDomain && boardIndex < 0) continue;
+    const boardIndex = boards.findIndex(board => withinBoard(apply, board, input.provider));
+    const onEmployerApplyHost = employerApplyHost !== null && apply.hostname === employerApplyHost;
+    if (!onDomain && boardIndex < 0 && !onEmployerApplyHost) continue;
     const index = boardIndex >= 0 ? boardIndex : 0;
     const title = plain(raw.title, 300);
     if (!title) continue;
@@ -212,6 +338,21 @@ export function evidenceFromBoard(input: {
 }
 
 /** A successful check that found no readable board: healthy, empty, no source. */
+/**
+ * JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy is a publication. The refusal that covers a snapshot's
+ * own source URLs, or null when every source it names is admissible. A copy written before the refusal is still a
+ * copy, and the page and the crawler read it long after the writer stopped producing new ones.
+ */
+export function refusedSnapshotSource(payload: { sources: readonly { boardUrl: string }[] }): RefusedCareerHost | null {
+  for (const source of payload.sources) {
+    let host: string;
+    try { host = new URL(source.boardUrl).hostname; } catch { continue; }
+    const refusal = refusedCareerHost(host);
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
 function noBoard(domain: string, rawName: string, checkedAtMs: number): CompanySeoSourceOutcome {
   const name = plain(rawName, 160);
   if (!name) return { status: "unavailable", reason: "invalid_name" };
@@ -257,10 +398,14 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const source = await deps.catalog.getSource(company.id);
       // No proven board for this company: the check succeeded and there is nothing to list.
       if (!source || source.status === "unverified") return noBoard(company.primaryDomain, company.name, nowMs);
+      // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a board whose host is refused on its own terms is not
+      // published here either. The company page states its jobs in plain HTML, so a refusal that only stopped the
+      // catalog route would leave the same rows readable to anyone who opened the company page or a crawler.
+      if (refusedSourceHost(source.boardToken)) return noBoard(company.primaryDomain, company.name, nowMs);
       const provider = jobCatalogProviderSchema.safeParse(source.provider);
       if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
       const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
-      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source" };
+      if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       // One guarded on-open read with no conditional validator; a failed read still fails closed.
       const readFreshOnce = async (): Promise<NormalizedCatalogJob[] | null> => {
         try {
@@ -273,15 +418,15 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         // Issue #2912: the sync marked this board failing and only retries it hours later, so a page open
         // heals it with the same single guarded read the stale-copy path uses. A failed read stays unavailable.
         const fresh = await readFreshOnce();
-        if (!fresh) return { status: "unavailable", reason: "source_failing" };
+        if (!fresh) return { status: "unavailable", reason: "source_failing", provider: provider.data };
         const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       if (provider.data === "ashby") {
         const fresh = await deps.catalog.readFresh(source);
-        if (!fresh) return { status: "unavailable", reason: "read_failed" };
+        if (!fresh) return { status: "unavailable", reason: "read_failed", provider: provider.data };
         const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: "ashby", boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       const fetchedAt = source.lastFetchedAt?.getTime();
       const publishable = fetchedAt !== undefined && Number.isFinite(fetchedAt) && fetchedAt <= nowMs
@@ -291,13 +436,13 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         // rotation running behind the six-hour ceiling never turns a real company page into a 503. One guarded
         // read with no conditional validator; a failed read still fails closed.
         const fresh = await readFreshOnce();
-        if (!fresh) return { status: "unavailable", reason: "stale_source" };
+        if (!fresh) return { status: "unavailable", reason: "stale_source", provider: provider.data };
         const freshEvidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
-        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source" };
+        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }
       const jobs = (await deps.catalog.listJobs(company.id)).filter(job => job.sourceId === source.id && job.companyId === company.id && !job.closedAt);
       const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: fetchedAt, jobs: jobs.map(fromCatalog) });
-      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
     },
 
     /** The owned-board read for a worldwide company whose name `nameOf` just proved from its official domain. */
@@ -316,7 +461,7 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         domain, name: named.name, provider: provider.data, boardUrls, checkedAtMs, jobs: held.jobs.map(fromDiscovered),
         extraTotal: Math.max(0, held.total - held.jobs.length),
       });
-      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
+      return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
     },
   };
 }

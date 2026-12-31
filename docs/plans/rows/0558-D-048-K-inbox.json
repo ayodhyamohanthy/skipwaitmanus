@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-inbox",
+  "title": "Delete the old inbox design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-inbox",
+  "branch": "agent/queue/d048-k-inbox",
+  "status": "done",
+  "syncedTo": "D-360",
+  "dependsOn": [
+    "D-048-R-inbox"
+  ],
+  "owns": [
+    "client/src/pages/UnifiedInbox.tsx",
+    "client/src/pages/ThreadAlias.tsx",
+    "client/src/pages/goal/inbox/**",
+    "client/src/pages/inboxGoal.test.tsx",
+    "client/src/pages/unifiedInbox.test.tsx",
+    "client/src/components/inbox/**"
+  ],
+  "note": "Retirement row (D-332), one per surface so none waits on a slower sibling (D-223, D-317); replaces this surface's share of the never-registered K1-K5 rows in docs/plans/D-048-phase-3-split.md. Surface id: inbox. Built by D-048-p3-inbox; released by D-048-R-inbox. Release #1196 was live before retirement; D-349 launch mode suspended the 7-day soak. PR #1278 merged as 8d4232b4. Release verify run 44362721356 passed on the exact release pair: Pages web 8d4232b4 and unchanged ready API ac2eb04b (client-only diff); canonical /inbox and /thread render the goal inbox, with production signed-out screenshots at 1280 and 390, zero overflow/page errors, and no private inbox/access calls. Sentry search over 30d found no unresolved production /inbox issues in web or backend. See docs/plans/D-048-retire.md status and PR #1278. D-360 checked; no inbox scope change.",
+  "epic": "D-048-p3"
+}

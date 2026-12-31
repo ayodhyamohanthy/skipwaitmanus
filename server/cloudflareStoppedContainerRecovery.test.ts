@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { containerStartingRetries, fetchContainerWithStoppedRecovery } from "../src/containerRecovery";
+import { containerStartingRetries, fetchContainerWithStoppedRecovery, VALIDATING_RETRY_ATTEMPTS } from "../src/containerRecovery";
 
 const stopped = "Error proxying request to container: The container is not running, consider calling start()";
 // @cloudflare/containers answers this when the connection drops because the container just restarted (BUG-3184).
@@ -194,5 +194,76 @@ describe("Cloudflare container retry counter", () => {
     const posted = await fetchContainerWithStoppedRecovery({ fetch: post, start: vi.fn() }, new Request("https://skipwait.me/api/jobs/results", { method: "POST" }));
     expect(posted.status).toBe(503);
     expect(containerStartingRetries()).toBe(before + 1);
+  });
+});
+
+// DEPLOY-validating-503 (#6295): during a container roll the new API instance answers product routes with a
+// retryable 503 { ok: false, state: "validating", service: "skipwait-api" } and Retry-After: 1 while its schema
+// validation is still running. Live QA on /approve (28 Dec 2026, 23:34:56Z, three seconds after a deploy switched
+// the container) recorded 11 of these 503s from one page load: the one 400 ms retry is shorter than that window.
+describe("schema-validating 503 during a container roll (#6295)", () => {
+  const validating = () => new Response(JSON.stringify({ ok: false, state: "validating", service: "skipwait-api" }), {
+    status: 503,
+    headers: { "content-type": "application/json", "retry-after": "1" },
+  });
+
+  it.each(["/api/assistants/approvals", "/api/credits/summary"])("retries a safe GET %s through the validating window", async (path) => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const fetch = vi.fn()
+        .mockResolvedValueOnce(validating())
+        .mockResolvedValueOnce(validating())
+        .mockResolvedValueOnce(new Response('{"approvals":[]}', { status: 200 }));
+      const pending = fetchContainerWithStoppedRecovery({ fetch, start: vi.fn() }, new Request(`https://skipwait.me${path}`));
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(1000);
+      const response = await pending;
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('{"approvals":[]}');
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("while the container was validating"), expect.objectContaining({ path, retryStatus: 503 }));
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops after the bounded validating attempts and returns the 503, never looping", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const fetch = vi.fn().mockImplementation(async () => validating());
+      const pending = fetchContainerWithStoppedRecovery({ fetch, start: vi.fn() }, new Request("https://skipwait.me/api/assistants/approvals"));
+      await vi.advanceTimersByTimeAsync(60_000);
+      const response = await pending;
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ ok: false, state: "validating" });
+      expect(fetch).toHaveBeenCalledTimes(1 + VALIDATING_RETRY_ATTEMPTS);
+      expect(warn).toHaveBeenCalledTimes(VALIDATING_RETRY_ATTEMPTS);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("never retries a mutation on the validating 503: the origin may have applied it", async () => {
+    const fetch = vi.fn().mockResolvedValue(validating());
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start: vi.fn() }, new Request("https://skipwait.me/api/assistants/approvals", { method: "POST", body: "{}" }));
+    expect(response.status).toBe(503);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a different 503 with Retry-After on the one 400 ms retry, so a real outage is not looped", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const other = () => new Response(JSON.stringify({ error: "Payments are not available right now." }), { status: 503, headers: { "content-type": "application/json", "retry-after": "1" } });
+      const fetch = vi.fn().mockImplementation(async () => other());
+      const response = await fetchContainerWithStoppedRecovery({ fetch, start: vi.fn() }, new Request("https://skipwait.me/api/chargebee/banded/offer"));
+      expect(response.status).toBe(503);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

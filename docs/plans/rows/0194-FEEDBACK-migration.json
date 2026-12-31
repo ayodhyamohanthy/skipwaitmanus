@@ -1,0 +1,27 @@
+{
+  "id": "FEEDBACK-migration",
+  "title": "Give Feedback: additive feedback and recovery tables, Drizzle contracts and verified apply-twice before runtime (D-472)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEEDBACK-give-feedback.md",
+  "tier": 1,
+  "lane": "feedback-migration",
+  "branch": "agent/queue/feedback-migration",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [
+    "FEEDBACK-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/0140_user_feedback.sql",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/feedbackMigration.test.ts",
+    "server/feedbackMigration.mysql.test.ts",
+    "server/feedbackSchemaCheckExpression.ts",
+    "server/feedbackSchemaCheckExpression.test.ts",
+    "docs/plans/FEEDBACK-give-feedback.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-472, checked through D-478. 0140_user_feedback.sql (0139 reserved by PR #2241): userFeedback plus durable screenshot-upload/cleanup and status-write receipts; explicit column collations, Drizzle contracts and SELECT-only optional-group metadata with bounded CHECK-expression equality. Verify both fresh SQL and canonical Drizzle creation on MySQL's normal default, apply-twice, database bounds/recovery and serializability. No feedback-row consumer, mounted route or activation; production migration proof is required before FEEDBACK-api consumers land. | Board audit 23 Dec 2026 (D-1129): closed as already merged — FEEDBACK-migration merged in PR #2272 as 171c98e557, which is on main."
+}

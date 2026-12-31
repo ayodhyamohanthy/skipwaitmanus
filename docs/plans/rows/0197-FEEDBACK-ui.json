@@ -1,0 +1,26 @@
+{
+  "id": "FEEDBACK-ui",
+  "title": "Give Feedback: in-place modal matching the owner's 3 screenshots, wired into More, Account menu and Settings (D-472)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEEDBACK-give-feedback.md",
+  "tier": 2,
+  "lane": "feedback-ui",
+  "branch": "agent/queue/feedback-ui",
+  "status": "done",
+  "syncedTo": "D-472",
+  "dependsOn": [
+    "FEEDBACK-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/goal/GoalFeedbackModal.tsx",
+    "client/src/components/goal/goalFeedbackModal.test.tsx",
+    "client/src/components/goal/GoalMoreMenu.tsx",
+    "client/src/components/goal/goalMoreMenu.test.tsx",
+    "client/src/components/AccountMenu.tsx",
+    "client/src/pages/goal/settings/AppSection.tsx",
+    "docs/plans/FEEDBACK-give-feedback.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-472. Radix Dialog + goal tokens only (no kit/shadcn). Matches the 5 radio types, dynamic helper bullets & placeholders, Steps to Reproduce on Bug Report, optional screenshot attach/remove, Attach SkipWait page diagnostics and Send feedback as <email> checkboxes, Submit and Support & Legal Help link. Hidden while GIVE_FEEDBACK_ENABLED is false."
+}

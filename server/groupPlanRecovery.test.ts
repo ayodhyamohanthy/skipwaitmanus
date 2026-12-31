@@ -62,6 +62,8 @@ type SeedOptions = {
   readonly allocationState?: string;
   readonly receipts?: boolean;
   readonly spentUnits?: number;
+  /** D-1358: the spend was returned by a withdrawn/expired ask (reversal row present). */
+  readonly reversedSpend?: boolean;
   readonly secondAllocation?: boolean;
   readonly outboxReview?: boolean;
   readonly claimedAt?: boolean;
@@ -123,7 +125,7 @@ function seed(options: SeedOptions = {}) {
         includedRemaining: withReceipts ? 5 : 0,
         includedCycleKey: withReceipts ? CYCLE_KEY : null,
         includedExpiresAt: withReceipts ? TERM_END : null,
-        purchasedRemaining: (withReceipts ? 2 : 0) - spent,
+        purchasedRemaining: (withReceipts ? 2 : 0) - spent + (options.reversedSpend ? 1 : 0),
       }),
       ...(options.secondAllocation ? [full(bandedReferralBalances, { userId: CANDIDATE_B_USER, level: "mid", includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: 2 })] : []),
     ]],
@@ -132,6 +134,7 @@ function seed(options: SeedOptions = {}) {
       ...([
         full(tokenTransactions, { id: LEDGER_PURCHASE_ID, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "pur-a" }),
         ...(spent > 0 ? [full(tokenTransactions, { id: 502, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: -spent, kind: "credit_spend", source: "banded:spend", referenceType: "ask", referenceId: "ask-1", idempotencyKey: "spend-a", creditGrantId: LEDGER_PURCHASE_ID })] : []),
+        ...(options.reversedSpend ? [full(tokenTransactions, { id: 503, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 1, kind: "withdrawal_refund", source: "banded:spend", referenceType: "referral_request", referenceId: "ask-1#refund1", idempotencyKey: "return-a", reversesTransactionId: 502, creditGrantId: LEDGER_PURCHASE_ID })] : []),
         ...(options.secondAllocation ? [full(tokenTransactions, { id: LEDGER_B_PURCHASE_ID, userId: CANDIDATE_B_USER, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_B}:mid`, idempotencyKey: "pur-b" })] : []),
       ]),
     ] : []],
@@ -356,6 +359,18 @@ describe("Group refund recovery over the locked store", () => {
     expect(rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid")?.purchasedRemaining).toBe(1);
     expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(0);
     expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 0n, remainingUnits: 2n });
+  });
+
+  // D-1358 (GROUP-purchased-spend-reversal): a spend returned by a withdrawal is not spent, so a
+  // full refund of the lot revokes the restored units and queues no spent_units review.
+  it("revokes the restored units when the only spend was returned before the refund", async () => {
+    seed({ spentUnits: 1, reversedSpend: true });
+    const result = await service().recoverRefund(refundRequest());
+    expect(result.applied).toMatchObject({ status: "revoked", revokeUnits: 2 });
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 2n, remainingUnits: 0n });
+    expect(rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid")?.purchasedRemaining).toBe(0);
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund" && candidate.tokenCount === -2)).toHaveLength(1);
+    expect(rows(operationalActivityLogs).some(candidate => candidate.action === GROUP_REFUND_REVIEW_ACTION)).toBe(false);
   });
 
   it("keeps two allocations funded by the same invoice independent", async () => {

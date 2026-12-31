@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-entity",
+  "title": "Entity SEO: Organization alternateName and sameAs, one-sentence definition in home and what-is metadata",
+  "tier": 3,
+  "lane": "ops-seo-entity",
+  "branch": "agent/instinct/seo-entity",
+  "dependsOn": [],
+  "owns": [
+    "client/index.html",
+    "client/src/content/guides.ts",
+    "scripts/prerenderOutput.test.ts",
+    "shared/landingContent.ts",
+    "shared/publicRoutes.ts"
+  ],
+  "note": "Coordinator request Dec 6 2026 from Manicule audit."
+}

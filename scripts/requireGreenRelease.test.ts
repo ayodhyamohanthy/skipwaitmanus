@@ -2,14 +2,14 @@
 // P1-deploy-green-gate (#748): no production migration or deployment starts until the CI
 // workflow has passed on the exact commit being released. On Oct 27 main 2dcea864 migrated
 // and deployed while its CI failed; these tests pin every path that must now refuse it.
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, parseCompare, readLiveWebMarker, recoveryProblem, runGate, sameTreeVerdict, unitProblem } from "./require-green-release.mjs";
+import { MEASURE_WINDOW_MS, REQUIRED_JOBS, SCHEMA_CONTRACT, ancestorSuiteEvidence, ciVerdict, contextProblem, evaluateRelease, gitHubClient, journeyProblem, firstFailingAssertion, journeyRepairs, parseCompare, prJourneyEvidence, readLiveWebMarker, recoveryProblem, requestMeasurement, runGate, sameTreeVerdict, schemaSkewProblem, unitProblem, describeGitHubFailure } from "./require-green-release.mjs";
 
 const root = path.resolve(__dirname, "..");
 const T = "a".repeat(40);
@@ -40,7 +40,7 @@ type Contents = { kind: "dir"; entries: { name: string; sha: string }[] } | { ki
 const sameSchema = (p: string): Contents => (p === "drizzle/deploy" ? { kind: "dir", entries: [{ name: "0120_job_catalog.sql", sha: "m120" }] } : { kind: "file", sha: `blob-${p}` });
 
 // A GitHub stand-in with the same calls the gate makes. `compares` keys are "<base>...<head>"; a value is a status, or a raw response body.
-function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[] } = {}) {
+function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>, compares = {} as Record<string, string | Record<string, unknown>>, marker = null as string | null, webMarker = null as string | null, pages = [] as Partial<Run>[], trees = {} as Record<string, string | null>, greenRuns = [] as Partial<Run>[], fail = 0, schema = {} as Record<string, Contents>, files = {} as Record<string, string[]>, recentRuns = [] as Partial<Run>[], parents = {} as Record<string, string[]>, allRuns = {} as Record<string, Run[]>, mergeBases = {} as Record<string, string>, prRuns = [] as Partial<Run>[] } = {}) {
   const calls: string[] = [];
   let failures = fail;
   const gate = (what: string) => { calls.push(what); if (failures > 0) { failures--; throw new Error("HTTP 502 from GitHub"); } };
@@ -51,7 +51,13 @@ function fake({ runs = [run()], jobsOf = { 1: jobs() } as Record<number, Job[]>,
     async ciRuns(sha: string) { gate(`runs ${sha}`); return runs; },
     async ciJobs(id: number) { gate(`jobs ${id}`); return jobsOf[id] ?? []; },
     async commitTree(sha: string) { gate(`tree ${sha}`); return sha in trees ? trees[sha] : `tree-${sha}`; },
+    // A commit with one parent is not a merge, so nothing identifies a pull-request run for it: the default keeps
+    // every test that predates the merge-commit journey rule refusing exactly as it did.
+    async commitParents(sha: string) { gate(`parents ${sha}`); return parents[sha] ?? [OLDER]; },
+    async ciRunsOf(sha: string) { gate(`allruns ${sha}`); return allRuns[sha] ?? runs; },
+    async mergeBase(base: string, head: string) { gate(`mergebase ${base}...${head}`); return mergeBases[`${base}...${head}`] ?? OLDER; },
     async greenMainRuns(limit: number) { gate(`green ${limit}`); return greenRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "push", head_branch: "main", status: "completed", conclusion: "success", ...r })); },
+    async prRuns(limit: number) { gate(`prruns ${limit}`); return prRuns.map(r => run({ path: ".github/workflows/ci.yml", event: "pull_request", status: "completed", conclusion: "success", ...r })); },
     async apiRuntimeMarker() { gate("marker"); return marker; },
     async liveWebMarker() { gate("webMarker"); return webMarker; },
     async pagesRuns() { gate("pages"); return pages.map(p => run({ path: ".github/workflows/deploy-pages.yml", ...p })); },
@@ -119,6 +125,20 @@ describe("CI verdict for the exact commit", () => {
     expect(verdict([run({ event: "workflow_dispatch" })]).state).toBe("green");
   });
 
+  // QUEUE-merge-group-evidence (28 Dec 2026): with the merge queue on, the commit that lands on main is the
+  // merge commit the queue built, and its CI run is a merge_group run on gh-readonly-queue/main/... . Judging it
+  // by head_branch alone calls it untested and refuses the deploy the queue just made safe, so the sha decides.
+  it("accepts a merge_group run of the exact commit the queue is landing, and nothing looser", () => {
+    const queued = run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef" });
+    expect(verdict([queued]).state).toBe("green");
+    // The queue run tests the tree that lands, so a run of another commit is not evidence for this one.
+    expect(verdict([run({ event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", head_sha: NEWER })]).state).toBe("missing");
+    // A merge_group run outside the queue ref is not evidence either: only the queue builds these.
+    expect(verdict([run({ event: "merge_group", head_branch: "main" })]).state).toBe("missing");
+    // A red queue run decides against the commit, like any other real conclusion.
+    expect(verdict([run({ id: 4, event: "merge_group", head_branch: "gh-readonly-queue/main/pr-6265-0123456789abcdef", conclusion: "failure" })], { 4: jobs() }).state).toBe("red");
+  });
+
   it("never lets an older green run hide a newer red or running one on the same commit", () => {
     const pass = run({ id: 1 });
     expect(verdict([pass, run({ id: 2, event: "workflow_dispatch", conclusion: "failure" })], { 1: jobs(), 2: jobs() }).state).toBe("red");
@@ -175,6 +195,32 @@ describe("the journeys have to have run", () => {
     expect(verdict([run()], { 1: jobs({ journeyStep: { status: "in_progress", conclusion: null } }) }).state).toBe("pending");
   });
 
+  // QUEUE-pr-same-tree-evidence (28 Dec 2026): the merge commit's tree is the tree the pull request's merge ref
+  // tested, so a green pull-request run of that tree is evidence for it - but only when the journeys actually ran.
+  it("borrows a pull-request run of the identical tree, and only when its journeys ran", async () => {
+    const sameTree = "d".repeat(40);
+    const mergeRef = "e".repeat(40);
+    const borrow = (journeyStep: Partial<Step>) => fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: sameTree },
+      prRuns: [{ id: 11, head_sha: mergeRef, head_branch: "feat/x" }],
+      jobsOf: { 1: jobs(), 11: jobs({ journeyStep }, mergeRef) },
+    });
+    const passed = await sameTreeVerdict({ gh: borrow({}), sha: T, jobsByRun: new Map() });
+    expect(passed?.state).toBe("green");
+    expect(passed?.reason).toMatch(/merge ref/);
+    // The guard: a green pull-request run whose journeys were skipped is not evidence for the same bytes.
+    await expect(sameTreeVerdict({ gh: borrow({ conclusion: "skipped" }), sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+    // And a pull-request run of a different tree is not evidence either.
+    const other = fake({
+      runs: [run({ status: "completed", conclusion: "cancelled" })],
+      trees: { [T]: sameTree, [mergeRef]: "f".repeat(40) },
+      prRuns: [{ id: 12, head_sha: mergeRef, head_branch: "feat/y" }],
+      jobsOf: { 1: jobs(), 12: jobs({}, mergeRef) },
+    });
+    await expect(sameTreeVerdict({ gh: other, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+  });
+
   it("does not borrow the evidence of a same-tree run whose journeys never ran", async () => {
     const sameTree = "d".repeat(40);
     const gh = fake({
@@ -184,6 +230,141 @@ describe("the journeys have to have run", () => {
       jobsOf: { 1: jobs(), 7: jobs({ journeyStep: { conclusion: "skipped" } }, NEWER) },
     });
     await expect(sameTreeVerdict({ gh, sha: T, jobsByRun: new Map() })).resolves.toBeNull();
+  });
+});
+
+describe("journeys evidence from the pull-request run of a merge's second parent", () => {
+  // QUEUE-main-light (owner, 27 Dec 2026): ci.yml runs the e2e shards for pull_request and schedule only, so a
+  // main push run has no "Journeys" step at all and every release was refused. Owner decision, 27 Dec: the
+  // journeys evidence for a merge commit comes from the pull-request run of its second parent, and only when
+  // every main commit that landed between that run's merge base and the merge's first parent has its own green
+  // CI run. The pass must say in plain words that the tested tree differs, so the next reader is not told the
+  // interaction was proven when it was not.
+  const FIRST = "e".repeat(40);
+  const HEAD = "f".repeat(40);
+  const BASE = "1".repeat(40);
+  const pushOnly = jobs().filter(j => !j.name.startsWith("e2e journeys"));
+  const merge = (extra: { parents?: Record<string, string[]>; allRuns?: Record<string, Run[]>; mergeBases?: Record<string, string>; jobsOf?: Record<number, Job[]> } = {}) => fake({
+    runs: [run({ status: "completed", conclusion: "success" })],
+    jobsOf: { 1: pushOnly, 42: jobs({}, HEAD), 7: jobs({}, FIRST), ...(extra.jobsOf ?? {}) },
+    parents: { [T]: [FIRST, HEAD], [FIRST]: [BASE], ...(extra.parents ?? {}) },
+    allRuns: {
+      [HEAD]: [run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD })],
+      [FIRST]: [run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST })],
+      ...(extra.allRuns ?? {}),
+    },
+    mergeBases: { [`${FIRST}...${HEAD}`]: BASE, ...(extra.mergeBases ?? {}) },
+  });
+  const evaluate = (gh: ReturnType<typeof fake>) => evaluateRelease({ gh, sha: T, target: "api", runId: "999" });
+
+  it("passes on that run and says plainly that the tested tree differs by the intervening commits", async () => {
+    const v = await evaluate(merge());
+    expect(v.state).toBe("green");
+    expect(v.reason).toContain("42");
+    expect(v.reason).toContain(HEAD);
+    expect(v.reason).toContain("differs");
+    expect(v.reason).toContain("interaction");
+  });
+
+  it("refuses when the pull-request run's Journeys step did not run", async () => {
+    const v = await evaluate(merge({ jobsOf: { 42: jobs({ journeyStep: { conclusion: "skipped" } }, HEAD) } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("Journeys");
+  });
+
+  it("refuses when the pull-request run itself failed", async () => {
+    const failed = run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD, conclusion: "failure" });
+    const v = await evaluate(merge({ allRuns: { [HEAD]: [failed] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("failure");
+  });
+
+  it("refuses when a main commit that landed after the merge base has no green run of its own", async () => {
+    const red = run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST, conclusion: "failure" });
+    const v = await evaluate(merge({ allRuns: { [FIRST]: [red] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain(FIRST);
+  });
+
+  it("refuses when an intervening main commit has no CI run at all", async () => {
+    const v = await evaluate(merge({ allRuns: { [FIRST]: [] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain(FIRST);
+  });
+
+  it("waits while the pull-request run is still going", async () => {
+    const open = run({ id: 42, event: "pull_request", head_branch: "feat/x", head_sha: HEAD, status: "in_progress", conclusion: null });
+    expect((await evaluate(merge({ allRuns: { [HEAD]: [open] } }))).state).toBe("pending");
+  });
+
+  it("waits while an intervening main commit's run is still going", async () => {
+    const open = run({ id: 7, event: "push", head_branch: "main", head_sha: FIRST, status: "queued", conclusion: null });
+    expect((await evaluate(merge({ allRuns: { [FIRST]: [open] } }))).state).toBe("pending");
+  });
+
+  it("refuses a commit that is not a merge, because no pull-request run identifies its journeys", async () => {
+    const v = await evaluate(merge({ parents: { [T]: [FIRST] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("not a merge commit");
+  });
+
+  it("refuses when the first parent's chain never reaches the pull request's merge base", async () => {
+    const v = await evaluate(merge({ parents: { [T]: [FIRST, HEAD], [FIRST]: [] } }));
+    expect(v.state).toBe("red");
+    expect(v.reason).toContain("merge base");
+  });
+
+  it("reads the pull-request run's jobs, never the main run's, for the journey lane", () => {
+    const gh = merge();
+    return evaluate(gh).then(() => {
+      expect(gh.calls).toContain("allruns " + HEAD);
+      expect(gh.calls).toContain("mergebase " + FIRST + "..." + HEAD);
+      expect(gh.calls).toContain("allruns " + FIRST);
+    });
+  });
+
+  // CI-docs-light: a documentation-only pull request reports the e2e shards green with the "Journeys" step skipped, so
+  // every docs-only merge at main's head has no run that executed a journey. Owner decision, 27 Dec: carry the evidence
+  // forward across a documentation-only tail, and only across documentation.
+  describe("a documentation-only tail carries the journeys forward", () => {
+    const DOCS_MERGE = "3".repeat(40);
+    const DOCS_HEAD = "4".repeat(40);
+    const CODE_MERGE = "5".repeat(40);
+    const CODE_HEAD = "6".repeat(40);
+    const docsTail = (files: string[], extra: { allRuns?: Record<string, Run[]> } = {}) => fake({
+      runs: [run({ status: "completed", conclusion: "success" })],
+      jobsOf: { 1: pushOnly, 51: jobs({ journeyStep: { conclusion: "skipped" } }, DOCS_HEAD), 52: jobs({}, CODE_HEAD) },
+      parents: { [T]: [DOCS_MERGE, DOCS_HEAD], [DOCS_MERGE]: [CODE_MERGE, CODE_HEAD], [CODE_MERGE]: [BASE] },
+      allRuns: {
+        [DOCS_HEAD]: [run({ id: 51, event: "pull_request", head_branch: "docs/x", head_sha: DOCS_HEAD })],
+        [CODE_HEAD]: [run({ id: 52, event: "pull_request", head_branch: "feat/x", head_sha: CODE_HEAD })],
+        [T]: [run({ id: 8, event: "push", head_branch: "main", head_sha: T })],
+        [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE })],
+        ...(extra.allRuns ?? {}),
+      },
+      files: { [`${DOCS_MERGE}...${T}`]: files, [`${CODE_MERGE}...${DOCS_MERGE}`]: files },
+    });
+
+    it("passes on the newest ancestor whose pull-request run ran the journeys, and says the evidence is carried forward", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "docs/plans/REFER-x.md"]));
+      expect(v.state).toBe("green");
+      expect(v.reason).toContain("carried forward");
+      expect(v.reason).toContain(CODE_HEAD);
+      expect(v.reason).toContain("cannot change what a journey does");
+    });
+
+    it("refuses when one commit in the tail is not documentation", async () => {
+      const v = await evaluate(docsTail(["docs/plans/rows/1623-x.json", "server/companySeoRoutes.ts"]));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain("server/companySeoRoutes.ts");
+      expect(v.reason).toContain("not documentation");
+    });
+
+    it("refuses when a commit in the tail has no green run of its own", async () => {
+      const v = await evaluate(docsTail(["docs/plans/REFER-x.md"], { allRuns: { [DOCS_MERGE]: [run({ id: 9, event: "push", head_branch: "main", head_sha: DOCS_MERGE, conclusion: "failure" })] } }));
+      expect(v.state).toBe("red");
+      expect(v.reason).toContain(DOCS_MERGE);
+    });
   });
 });
 
@@ -276,10 +457,15 @@ describe("the waiting gate", () => {
     expect(c.now()).toBe(0);
   });
 
-  it("refuses when CI is still running at the timeout", async () => {
+  it("says a run was still going when its budget runs out, rather than calling it a refusal", async () => {
+    // RELEASE-gate-still-running (29 Dec 2026): on 29 Dec the gate gave up after 965 s on a CI run that was
+    // still in progress and printed REFUSED, which is the same word a red main gets. Different facts.
     const result = await runGate({ ...opts, ...clock(), gh: fake({ runs: [run({ status: "in_progress", conclusion: null })] }) });
     expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/timed out/);
+    expect(result.pending).toBe(true);
+    expect(result.reason).toMatch(/still running after \d+ s of its 2700 s wait/);
+    expect(result.reason).toMatch(/Nothing was refused: that run had not concluded/);
+    expect(result.reason).not.toMatch(/timed out/);
   });
 
   it("refuses when no CI run appears, and says how to start one for a [skip ci] commit", async () => {
@@ -429,6 +615,16 @@ describe("strict compare responses", () => {
     expect(result.reason).toMatch(/unexpected GitHub response/);
   });
 
+  it("DEPLOY-web-own-target: a web target newer than the live API commit passes --target web on its own green CI", async () => {
+    // api-runtime still points at an older commit (OLDER); the web target is the web's own newest green merge (T)
+    // and the live page already carries it. The web gate reads the web's own marker and never requires the API.
+    const gh = fake({ runs: [run({ head_sha: T })], jobsOf: { 1: jobs() }, marker: OLDER, webMarker: T });
+    const result = await runGate({ ...opts, ...clock(), target: "web", gh });
+    expect(result.ok).toBe(true);
+    expect(gh.calls).toContain("webMarker");
+    expect(gh.calls).not.toContain("marker");
+  });
+
   it("refuses when main membership comes back malformed, for a release and a recovery alike", async () => {
     const release = await runGate({ ...opts, ...clock(), gh: fake({ compares: { [`${T}...main`]: { status: "ahead", ahead_by: 2, behind_by: "0" } } }) });
     expect(release.ok).toBe(false);
@@ -514,16 +710,20 @@ describe("require-green-release.mjs as a process", () => {
     } finally { s.close(); }
   });
 
-  it("exits 1 for red CI, running CI past the timeout, and an unreachable API", async () => {
+  it("exits 1 for red CI and an unreachable API, and 75 for a run that was still going", async () => {
     const red = await serve(api([run({ conclusion: "failure" })], jobs({ "unit + component + route tests": { conclusion: "failure" } })));
     const running = await serve(api([run({ status: "in_progress", conclusion: null })], []));
     try {
       const a = await cli(red.base, "web");
       expect(a.code).toBe(1);
       expect(a.out).toContain("RELEASE GATE REFUSED (web)");
+      // RELEASE-gate-still-running: a budget that expires on a run still going is not a refusal, and the run page
+      // must not say it is. 75 is EX_TEMPFAIL, and the line names the elapsed wait and the run's state.
       const b = await cli(running.base, "api");
-      expect(b.code).toBe(1);
-      expect(b.out).toMatch(/timed out/);
+      expect(b.code).toBe(75);
+      expect(b.out).toContain("RELEASE GATE STILL RUNNING (api)");
+      expect(b.out).toMatch(/still running after \d+ s of its \d+ s wait/);
+      expect(b.out).not.toContain("RELEASE GATE REFUSED");
       const c = await cli("http://127.0.0.1:9", "api");
       expect(c.code).toBe(1);
     } finally { red.close(); running.close(); }
@@ -661,6 +861,10 @@ describe.each([
     // commit from /api/health, and it is what decides whether the gate runs at all. It is held to the same intent from
     // the other side: read-only permissions, and no production command anywhere in it.
     const preGate = "resolve-target";
+    // DEPLOY-red-fallback-loud (#5879): red-fallback-check is a read-only diagnostic job that must NOT depend on
+    // the release gate (the last-green deploy still finishes); held from the other side: needs resolve-target,
+    // read-only permissions and no production command.
+    const diagnostic = "red-fallback-check";
     const apiWorkflow = file === "deploy-api.yml";
     if (apiWorkflow) {
       expect(wf.jobs.has(preGate)).toBe(true);
@@ -668,9 +872,14 @@ describe.each([
       expect(preGateLines).toContain("contents: read");
       expect(preGateLines).not.toContain("contents: write");
       for (const s of wf.steps(preGate)) expect(has(s, PRODUCTION)).toBe(false);
+      expect(wf.jobs.has(diagnostic)).toBe(true);
+      expect(wf.needs(diagnostic)).toEqual([preGate]);
+      const diagnosticLines = (wf.jobs.get(diagnostic) ?? []).join("\n");
+      expect(diagnosticLines).toContain("permissions: {}");
+      for (const s of wf.steps(diagnostic)) expect(has(s, PRODUCTION)).toBe(false);
     }
     for (const job of wf.jobs.keys()) {
-      if (job === "release-gate" || (apiWorkflow && job === preGate)) continue;
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -701,11 +910,17 @@ describe.each([
         // queued run costs seconds instead of a full build. DEPLOY-noop-is-not-a-deploy (21 Dec 2026): a dispatched
         // run obeys the same decision - the dispatch exemption that used to sit here is what let five runs build the
         // commit production already served and report success.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): a resolved target production already serves stops
+        // before the build, the gate reads or the production steps (8570365dca).
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.target != needs.resolve-target.outputs.live"]);
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "red-fallback-check") {
+        // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
+        // more than one first-parent merge unshipped; it never gates or cancels the deploy jobs.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.fallback_red == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
@@ -1278,9 +1493,470 @@ describe("the workflow reports a lightened commit as skipped", () => {
   it("publishes suite_ran from the classifier on the unit shard", () => {
     expect(ci).toMatch(/outputs:\n\s+suite_ran: \$\{\{ steps\.classify\.outputs\.docs_only != 'true'/);
   });
-  it("skips the required aggregate when the suite did not run, and keeps the fail-closed result check", () => {
+  it("skips the required aggregate only when no shard failed and the suite did not run, and keeps the fail-closed result check", () => {
     const aggregate = ci.slice(ci.indexOf("  test:\n"), ci.indexOf("  build:\n"));
-    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && needs\.test-shard\.outputs\.suite_ran == 'true' \}\}/);
+    expect(aggregate).toMatch(/if: \$\{\{ always\(\) && \(needs\.test-shard\.result != 'success' \|\| needs\.test-shard\.outputs\.suite_ran == 'true'\) \}\}/);
     expect(aggregate).toContain('if [ "$SHARDS" != "success" ]');
+  });
+});
+
+// GATE-dispatch (24 Dec 2026): a starved gate asks for its own measurement. A workflow_dispatch run is not in the
+// classifier's lightening condition, so the suites actually run; the gate still refuses until they have. These pin
+// the two halves the deploy log has to carry: what was dispatched (and that an older sha cannot be measured), and
+// the guard that refuses a second dispatch inside the window rather than silently doing nothing.
+describe("requestMeasurement", () => {
+  const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+  const ghFor = ({ tip = NEWER, dispatches = [] as { id: number; created_at: string; head_sha: string }[] } = {}) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      mainTip: async () => tip,
+      ciDispatches: async () => dispatches.map(d => ({ ...run({ id: d.id, head_sha: d.head_sha, event: "workflow_dispatch", created_at: d.created_at }) })),
+      dispatchCi: async () => { calls.push("dispatch"); },
+    };
+  };
+
+  it("dispatches one measurement of main's tip and says it cannot measure an older sha", async () => {
+    const gh = ghFor();
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual(["dispatch"]);
+    expect(asked.dispatched).toBe(true);
+    expect(asked.line).toContain(NEWER);
+    expect(asked.line).toContain("cannot measure an older sha");
+    expect(asked.line).toContain("the suites will run");
+  });
+
+  it("refuses a second dispatch inside the window, naming the run that was already asked for", async () => {
+    const gh = ghFor({ dispatches: [{ id: 4242, created_at: at(5 * 60_000), head_sha: OLDER }] });
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual([]);
+    expect(asked.dispatched).toBe(false);
+    expect(asked.line).toContain("already dispatched");
+    expect(asked.line).toContain("4242");
+    expect(asked.line).toContain("repeatedly lightening");
+  });
+
+  it("dispatches again once the window has passed", async () => {
+    const gh = ghFor({ dispatches: [{ id: 4242, created_at: at(MEASURE_WINDOW_MS + 60_000), head_sha: OLDER }] });
+    const asked = await requestMeasurement({ gh });
+    expect(gh.calls).toEqual(["dispatch"]);
+    expect(asked.dispatched).toBe(true);
+  });
+
+  it("never asks during a recovery, which names its own commit", async () => {
+    const gh = ghFor();
+    const asked = await requestMeasurement({ gh, recovery: true });
+    expect(gh.calls).toEqual([]);
+    expect(asked.line).toBe("");
+  });
+
+  it("lets a failed dispatch surface so the refusal can say it could not ask", async () => {
+    const gh = { mainTip: async () => NEWER, ciDispatches: async () => [], dispatchCi: async () => { throw new Error("HTTP 403 dispatching ci.yml on main"); } };
+    await expect(requestMeasurement({ gh })).rejects.toThrow("HTTP 403");
+  });
+});
+
+// ── REL-api-schema-skew (D-1258) ─────────────────────────────────────────────
+// On 25 Dec 2026 the live API shipped `lastSeenAt` on every job row while the Pages function ran from
+// an older commit whose shared `jobsResultsJobSchema` ends in `.strict()`: every job URL answered the
+// landing page for about twenty minutes. These pin the web deploy's pre-publish refusal.
+const SCHEMA_SKEW_READER = 'import { jobsResultsJobSchema } from "../../shared/jobsResults";\nexport const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });';
+const schemaSkewJobsResults = (strict: boolean) => `import { catalogJobSchema } from "./jobCatalog";
+export const jobsResultsJobSchema = catalogJobSchema.omit({ companyId: true }).extend({
+  companySlug: z.string(),
+})${strict ? ".strict()" : ".passthrough()"};`;
+const schemaSkewJobCatalog = (strict: boolean, withLastSeenAt: boolean) => `import { z } from "zod";
+export const catalogJobSchema = z
+  .object({
+    id: z.number().int().positive(),
+    companyId: z.number().int().positive(),
+    title: z.string(),${withLastSeenAt ? "\n    lastSeenAt: z.string().datetime().nullable().optional()," : ""}
+  })
+  ${strict ? ".strict()" : ".passthrough()"};`;
+const schemaSkewFiles = ({ tolerant = false, apiAddsField = true } = {}) => {
+  const strict = !tolerant;
+  const web: Record<string, string> = {
+    "functions/jobs/[id].ts": SCHEMA_SKEW_READER,
+    "shared/jobsResults.ts": schemaSkewJobsResults(strict),
+    "shared/jobCatalog.ts": schemaSkewJobCatalog(strict, false),
+    "shared/unrelated.ts": 'import { z } from "zod";\nexport const unrelatedSchema = z.object({ id: z.string() }).strict();',
+  };
+  return { web, api: { ...web, "shared/jobCatalog.ts": schemaSkewJobCatalog(strict, apiAddsField) } };
+};
+
+describe("REL-api-schema-skew: a web deploy refuses a shared schema its Pages functions would reject", () => {
+  const judge = (web: Record<string, string>, api: Record<string, string>, webSha = T, apiSha = NEWER) =>
+    schemaSkewProblem({ webSha, apiSha, webPaths: Object.keys(web), apiPaths: Object.keys(api), readText: (sha: string, file: string) => (sha === webSha ? web : api)[file] ?? null });
+
+  it("refuses when a strict schema the Pages functions read gains a field in the API commit", () => {
+    const { web, api } = schemaSkewFiles();
+    const reason = judge(web, api);
+    expect(reason).toEqual(expect.any(String));
+    expect(reason).toContain("REL-api-schema-skew");
+    expect(reason).toContain(T);
+    expect(reason).toContain(NEWER);
+    expect(reason).toContain("shared/jobCatalog.ts");
+    expect(reason).toMatch(/lastSeenAt/);
+  });
+
+  it("passes the same change when the boundary tolerates unknown fields", () => {
+    const { web, api } = schemaSkewFiles({ tolerant: true });
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes an unrelated shared change that the Pages functions do not import", () => {
+    const { web } = schemaSkewFiles();
+    const api = { ...web, "shared/unrelated.ts": 'import { z } from "zod";\nexport const unrelatedSchema = z.object({ id: z.string(), added: z.string() }).strict();' };
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes a changed shared module when the API commit adds no field to a strict schema", () => {
+    const { web } = schemaSkewFiles();
+    const api = { ...web, "shared/jobCatalog.ts": `${web["shared/jobCatalog.ts"]}\n// comment-only API change` };
+    expect(judge(web, api)).toBeNull();
+  });
+
+  it("passes immediately when the API and web commits are the same", () => {
+    const { web } = schemaSkewFiles();
+    expect(judge(web, web, T, T)).toBeNull();
+  });
+});
+
+describe("require-green-release.mjs --schema-skew as a process", () => {
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const write = (dir: string, files: Record<string, string>) => {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), content);
+    }
+  };
+  const runSkew = (cwd: string, webSha: string, env: Record<string, string>) => new Promise<{ code: number | null; out: string }>(resolve => {
+    const child = spawn(process.execPath, [path.join(root, "scripts/require-green-release.mjs"), "--schema-skew", "--web-sha", webSha], {
+      cwd, env: { PATH: process.env.PATH ?? "", SCHEMA_SKEW_READ_INTERVAL_SECONDS: "0.01", ...env },
+    });
+    let out = "";
+    child.stdout.on("data", d => { out += d; });
+    child.stderr.on("data", d => { out += d; });
+    child.on("close", code => resolve({ code, out }));
+  });
+  // REL-schema-skew-validating-wait (D-1510): /api/health/ready answers HTTP 503 with a state body while a
+  // container roll hands traffic to an instance whose schema validation has not passed yet.
+  const serveReady = (handler: (read: number) => { status: number; body: unknown }) => {
+    let reads = 0;
+    const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+      if (!req.url?.startsWith("/api/health/ready")) {
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end("{}");
+        return;
+      }
+      const { status, body } = handler(reads++);
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    });
+    return new Promise<{ base: string; reads: () => number; close: () => void }>(resolve => server.listen(0, "127.0.0.1", () => resolve({
+      base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+      reads: () => reads,
+      close: () => server.close(),
+    })));
+  };
+  const skewRepo = () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    write(dir, { "shared/jobCatalog.ts": schemaSkewJobCatalog(true, true) });
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "api");
+    const apiSha = git(dir, "rev-parse", "HEAD");
+    return { dir, webSha, apiSha };
+  };
+
+  it("refuses a skewed pair with both commits, the file and the field, and passes when the API matches", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    write(dir, { "shared/jobCatalog.ts": schemaSkewJobCatalog(true, true) });
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "api");
+    const apiSha = git(dir, "rev-parse", "HEAD");
+    let liveSha = apiSha;
+    const s = await serve(url => (url.pathname === "/api/health/ready" ? { ok: true, state: "ready", service: "skipwait-api", commitSha: liveSha } : undefined));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(refused.code).toBe(1);
+      for (const part of ["REL-api-schema-skew", webSha, apiSha, "shared/jobCatalog.ts", "lastSeenAt"]) expect(refused.out).toContain(part);
+      liveSha = webSha;
+      const passed = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(passed.code).toBe(0);
+      expect(passed.out).toContain("REL-api-schema-skew PASS");
+    } finally { s.close(); }
+  });
+
+  it("fails closed when the live API commit cannot be read", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "skew-repo-"));
+    git(dir, "init", "-q");
+    git(dir, "config", "user.email", "test@example.invalid");
+    git(dir, "config", "user.name", "Test");
+    write(dir, schemaSkewFiles({ apiAddsField: false }).web);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "web");
+    const webSha = git(dir, "rev-parse", "HEAD");
+    const s = await serve(() => ({ ok: false, state: "degraded", service: "skipwait-api" }));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toMatch(/live API commit could not be read/);
+    } finally { s.close(); }
+  });
+
+  it("waits through the validating 503 of an API container roll and compares once the API is ready", async () => {
+    const { dir, webSha, apiSha } = skewRepo();
+    const validating = { ok: false, state: "validating", service: "skipwait-api" };
+    const ready = { ok: true, state: "ready", service: "skipwait-api", commitSha: apiSha };
+    const s = await serveReady(read => (read < 3 ? { status: 503, body: validating } : { status: 200, body: ready }));
+    try {
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base, SCHEMA_SKEW_WAIT_SECONDS: "5" });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toContain("shared/jobCatalog.ts");
+      expect(refused.out).toMatch(/lastSeenAt/);
+      expect(s.reads()).toBe(4);
+    } finally { s.close(); }
+  });
+
+  it("fails closed with the state and the wait window named when the API stays validating", async () => {
+    const { dir, webSha } = skewRepo();
+    const validating = { ok: false, state: "validating", service: "skipwait-api" };
+    const s = await serveReady(() => ({ status: 503, body: validating }));
+    try {
+      const started = Date.now();
+      const refused = await runSkew(dir, webSha, { LIVE_SITE_URL: s.base, SCHEMA_SKEW_WAIT_SECONDS: "0.05" });
+      expect(refused.code).toBe(1);
+      expect(refused.out).toContain("REL-api-schema-skew");
+      expect(refused.out).toMatch(/HTTP 503 "validating" after \d+ ms/);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally { s.close(); }
+  });
+});
+
+describe("deploy-pages.yml shared-schema skew guard", () => {
+  const wf = workflow("deploy-pages.yml");
+
+  it("runs before the production publish, compares the web build with the live API and names the file on refusal", () => {
+    const steps = wf.steps("deploy");
+    const skew = steps.findIndex(s => s.name.includes("shared-schema skew"));
+    const publish = steps.findIndex(s => has(s, /npx wrangler pages deploy dist\/public --project-name skipwait --branch main/));
+    expect(skew).toBeGreaterThanOrEqual(0);
+    expect(publish).toBeGreaterThan(skew);
+    const body = steps[skew].body.join("\n");
+    expect(body).toContain('require-green-release.mjs" --schema-skew');
+    expect(body).toContain("WEB_SHA: ${{ steps.target.outputs.sha }}");
+    const record = steps.findIndex(s => has(s, /steps\.schema-skew\.outcome == 'failure'/));
+    expect(record).toBeGreaterThan(skew);
+    expect(steps[record].body.join("\n")).toContain("REL-api-schema-skew");
+  });
+});
+
+describe("a 403 says which of the two it is, and who read it", () => {
+  const headers = (values: Record<string, string>) => ({ get: (name: string) => values[name.toLowerCase()] ?? null });
+
+  it("names an exhausted limit with its reset time", () => {
+    const line = describeGitHubFailure({
+      status: 403,
+      message: JSON.stringify({ message: "API rate limit exceeded for installation. If you reach out to GitHub Support..." }),
+      headers: headers({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1798451310" }),
+      reader: "the Actions installation token",
+      path: "/compare/a...main",
+    });
+    expect(line).toContain("as the Actions installation token");
+    expect(line).toContain("the limit is exhausted");
+    expect(line).toContain("resets at 2026-12-28T09:48:30.000Z");
+    expect(line).toContain("x-ratelimit-remaining 0");
+  });
+
+  it("names a permission problem instead, and does not pretend a reset will fix it", () => {
+    const line = describeGitHubFailure({
+      status: 403,
+      message: JSON.stringify({ message: "Resource not accessible by integration" }),
+      headers: headers({ "x-ratelimit-remaining": "4171" }),
+      reader: "the Actions installation token",
+      path: "/compare/a...main",
+    });
+    expect(line).toContain("permission denied, not a limit");
+    expect(line).toContain("Resource not accessible by integration");
+    expect(line).not.toContain("exhausted");
+  });
+
+  it("still describes an ordinary error without the 403 vocabulary", () => {
+    const line = describeGitHubFailure({ status: 502, message: "", headers: headers({}), reader: "the Actions installation token", path: "/compare/a...main" });
+    expect(line).toBe("HTTP 502 for /compare/a...main as the Actions installation token");
+  });
+});
+
+describe("a spent GitHub limit refuses once and waits only for its reset (D-5200)", () => {
+  const epoch = Date.parse("2026-12-28T13:00:00.000Z");
+  const clock = () => { let t = epoch; return { now: () => t, sleep: async (ms: number) => { t += ms; } }; };
+  const opts = { sha: T, ref: "refs/heads/main", event: "push", target: "api", runId: "999", timeoutMs: 15 * 60_000, appearMs: 10 * 60_000, intervalMs: 120_000, log: () => {} };
+  const limit = (resetAtMs: number | null, message = "API rate limit exceeded for installation.") => new Response(JSON.stringify({ message }), {
+    status: 403,
+    headers: resetAtMs === null ? {} : { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(resetAtMs / 1000)) },
+  });
+  const clientFor = (answer: () => Response) => {
+    let reads = 0;
+    const client = gitHubClient({
+      apiUrl: "https://api.github.com", repo: "o/r", token: "t", sleep: async () => {},
+      fetchImpl: (async () => { reads += 1; return answer(); }) as never,
+    });
+    return { client, reads: () => reads };
+  };
+  const thrown = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error as { status?: number; resetAt?: number; message?: string });
+
+  it("keeps the HTTP status and the header's reset time on the error get rethrows", async () => {
+    const resetAt = epoch + 120_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.status).toBe(403);
+    expect(error?.resetAt).toBe(resetAt);
+    expect(error?.message).toMatch(/the limit is exhausted/);
+    expect(reads()).toBe(1);
+  });
+
+  it("keeps a reset named only in the response body", async () => {
+    const { client } = clientFor(() => limit(null, "API rate limit exceeded; resets at 2026-12-28T13:02:00.000Z"));
+    const error = await thrown(client.compare("a", "b"));
+    expect(error?.resetAt).toBe(Date.parse("2026-12-28T13:02:00.000Z"));
+  });
+
+  it("stops runGate in one evaluation with (rate limited: not retried) when the limit names no reset", async () => {
+    const { client, reads } = clientFor(() => limit(null));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("sleeps to a reset inside the budget and passes on the next evaluation", async () => {
+    const resetAt = epoch + 200_000; // 200 s away, deliberately not the 120 s interval
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake();
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, ...c, gh });
+    expect(result).toMatchObject({ ok: true });
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+
+  it("refuses at once, naming its reset, when the reset is beyond the gate's remaining budget", async () => {
+    const resetAt = epoch + 10 * 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const c = clock();
+    const result = await runGate({ ...opts, timeoutMs: 5 * 60_000, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(result.reason).toContain(new Date(resetAt).toISOString());
+    expect(reads()).toBe(1);
+    expect(c.now()).toBe(epoch);
+  });
+
+  it("refuses rather than waiting twice when the limit is still spent after its reset", async () => {
+    const first = epoch + 60_000;
+    let answers = 0;
+    const { client, reads } = clientFor(() => limit(first + (answers++ === 0 ? 0 : 60_000)));
+    const c = clock();
+    const result = await runGate({ ...opts, ...c, gh: client as never });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("(rate limited: not retried)");
+    expect(c.now()).toBe(first);
+    expect(reads()).toBe(2);
+  });
+
+  it("--once still never waits for CI: a reset wait ends at pending CI with a refusal", async () => {
+    const resetAt = epoch + 60_000;
+    const { client, reads } = clientFor(() => limit(resetAt));
+    const base = fake({ runs: [run({ status: "in_progress", conclusion: null })] });
+    const c = clock();
+    const gh = {
+      ...base,
+      async ciRuns(sha: string) { return c.now() < resetAt ? client.ciRuns(sha) : base.ciRuns(sha); },
+    };
+    const result = await runGate({ ...opts, once: true, ...c, gh });
+    expect(result.ok).toBe(false);
+    expect(c.now()).toBe(resetAt);
+    expect(reads()).toBe(1);
+  });
+});
+
+// GATE-journey-repair (owner, 29 Dec 2026): the gate already accepts a repaired red - a failed run must itself be
+// re-run green, and a re-run keeps the run id and adds an attempt - so the verdict only ever sees the newest attempt
+// and a repair leaves no trace. These pin the record that says it happened. It refuses nothing: every case below is
+// still a pass, and the record is the only new thing.
+describe("a repaired journey red is recorded, and refuses nothing", () => {
+  const journey = (name: string, conclusion: string | null, id = 1): Job => ({
+    id,
+    name,
+    status: "completed",
+    conclusion,
+    head_sha: T,
+    steps: [{ name: "Journeys", status: "completed", conclusion }],
+  });
+  const runOf = (attempt: number) => ({ id: 52519517057, run_attempt: attempt });
+
+  it("records the shard that failed first, the attempt it failed in, and the attempt that passed", () => {
+    const records = journeyRepairs({
+      sha: NEWER,
+      head: T,
+      run: runOf(2),
+      jobsByAttempt: new Map([
+        [1, [journey("typecheck", "success"), journey("e2e journeys (shard 2/4)", "failure", 42)]],
+        [2, [journey("e2e journeys (shard 2/4)", "success", 42)]],
+      ]),
+      logs: new Map([[42, "Running 12 tests\n✘ referrer queue › keeps the notice (1200ms)\n"]]),
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ commit: NEWER, head: T, run_id: 52519517057, failed_attempt: 1, accepted_attempt: 2, shard: "e2e journeys (shard 2/4)" });
+    expect(records[0].assertion).toContain("referrer queue");
+  });
+
+  it("records nothing when the accepted run passed on its first attempt", () => {
+    expect(journeyRepairs({ sha: NEWER, head: T, run: runOf(1), jobsByAttempt: new Map([[1, [journey("e2e journeys (shard 1/4)", "failure")]]]) })).toEqual([]);
+  });
+
+  it("does not widen to the unit lane: a re-run unit shard is not a journey repair", () => {
+    expect(journeyRepairs({
+      sha: NEWER, head: T, run: runOf(2),
+      jobsByAttempt: new Map([[1, [journey("unit tests (shard 1/3)", "failure")]]]),
+    })).toEqual([]);
+  });
+
+  it("records the shard even when its log could not be read, with no assertion invented", () => {
+    const records = journeyRepairs({
+      sha: NEWER, head: T, run: runOf(3),
+      jobsByAttempt: new Map([[2, [journey("e2e journeys (shard 4/4)", "failure", 7)]]]),
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0].assertion).toBeNull();
+    expect(records[0].step).toBe("Journeys failure");
+  });
+
+  it("takes the failure line from a log, and invents nothing when there is none", () => {
+    expect(firstFailingAssertion("\u001b[31mError: expect(received).toBe(expected)\u001b[0m\n")).toBe("Error: expect(received).toBe(expected)");
+    expect(firstFailingAssertion("all good\n12 passed")).toBeNull();
+    expect(firstFailingAssertion(null)).toBeNull();
   });
 });

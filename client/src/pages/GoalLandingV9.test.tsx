@@ -12,10 +12,12 @@ const wordmarksResponse = (present: readonly string[]) =>
   new Response(JSON.stringify({ wordmarks: GLOBAL_LANDING.wordmarks.map(slug => ({ slug, present: present.includes(slug) })) }), { status: 200, headers: { "content-type": "application/json" } });
 
 describe("GoalLandingV9", () => {
-  it("mounts the cookie consent banner when no choice is stored", () => {
+  // CONSENT-shell-mount: mounted once in App.tsx, above the router - a page mounting its own would
+  // render two notices on one screen.
+  it("mounts no cookie notice of its own", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
     render(<GoalLandingV9 />);
-    expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /cookie choices/i })).toBeNull();
   });
 
   it("renders the owner-approved globe hero with the unified field and the band in pictures (Dec 7 concept, D-508)", () => {
@@ -61,6 +63,15 @@ describe("GoalLandingV9", () => {
     expect(GLOBAL_LANDING.h1Sr).toContain("not a promise for any one person");
   });
 
+  it("keeps the Ashby attribution in the heading after a job link completes it (HOME-hero-link-attribution)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "https://www.mongodb.com/careers/jobs/7001" } });
+    const h1 = container.querySelector("h1")?.textContent ?? "";
+    expect(h1).toContain("MongoDB.");
+    expect(h1).toContain(GLOBAL_LANDING.h1Sr);
+  });
+
   it("offers the Try: presets for search terms only (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
     const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
@@ -68,7 +79,7 @@ describe("GoalLandingV9", () => {
     fireEvent.change(input, { target: { value: "Engineer" } });
     const tries = screen.getByRole("group", { name: "Try a search" });
     expect(tries.textContent).toContain("Try:");
-    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Razorpay", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
     // SEARCH-try-chips (D-758): a preset opens its destination instead of filling the literal label.
     expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");
@@ -105,5 +116,17 @@ describe("GoalLandingV9", () => {
         expect(text).not.toMatch(forbidden);
       }
     }
+  });
+
+  // I18N-language-control (D-1300, #5837): the English landing offers the Spanish and Portuguese
+  // (Brasil) landings through one route-aware control with endonyms in their own lang.
+  it("offers the Spanish and Portuguese (Brasil) landings through the Language control", () => {
+    render(<GoalLandingV9 />);
+    const nav = screen.getByRole("navigation", { name: "Language" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map(link => [(link.textContent ?? "").trim(), link.getAttribute("href"), link.getAttribute("lang")])).toEqual([
+      ["español", "/es", "es"],
+      ["Português (Brasil)", "/pt-br", "pt-BR"],
+    ]);
   });
 });

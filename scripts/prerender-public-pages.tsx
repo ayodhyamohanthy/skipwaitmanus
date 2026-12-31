@@ -15,13 +15,15 @@
  * description. This file owns page *content*; @scripts/prerenderSeo owns the
  * head and body rewriting.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
@@ -31,7 +33,7 @@ import { LANDING_ES } from "../shared/landingContentEs";
 import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
+import { JOBS_FIRST_SCREEN_CSS, JOBS_FIRST_SCREEN_MARKUP, JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
 import { GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 import { REFER_DOOR_ROUTE } from "../shared/referDoorContent";
 import { hreflangFor } from "../shared/hreflang";
@@ -47,7 +49,8 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { withInlinedFirstScreenCss, withInlinedHeroCss } from "./criticalCss";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, withRouteDataPreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -125,6 +128,7 @@ export type PublicPage = {
 export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/terms", load: () => import("../client/src/pages/Terms") },
   { route: "/privacy", load: () => import("../client/src/pages/TrustPrivacy") },
+  { route: "/account-deletion", load: () => import("../client/src/pages/AccountDeletion") },
   { route: "/refunds", load: () => import("../client/src/pages/RefundPolicy") },
   { route: "/cancellations", load: () => import("../client/src/pages/CancellationPolicy") },
   { route: "/shipping", load: () => import("../client/src/pages/ShippingPolicy") },
@@ -152,9 +156,12 @@ export const PUBLIC_PAGES: PublicPage[] = [
  * Keep early input, focus and scroll across mount. Before React loads a direct
  * posting can already go to /ask, including links beyond the search length limit.
  * Only fixed local actions are used. Keep all localized copy out of the script.
+ * PERF-landing-perf: scroll is recorded from scroll events only. The script runs while the parser is inside
+ * the island, where reading window.scrollY forces a layout of the half-built page before the first paint;
+ * a fresh page has not scrolled yet, and a reload or Back/Forward restore arrives as a scroll event.
  */
 export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
-  document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
+  document.querySelectorAll('#sw-hero-island [data-sw-bar-input], [data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
     var form=i.form, button=form.querySelector('[data-link-label]'), label=button.querySelector('.sw-primary-text'), search=label.textContent;
     function sync(){
       window.__swLandingQuery=i.value;
@@ -171,9 +178,7 @@ export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
     i.addEventListener('blur',function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
     if(i.value)sync();
   });
-  function scroll(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;}
-  window.addEventListener('scroll',scroll,{passive:true});
-  scroll();
+  window.addEventListener('scroll',function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;},{passive:true});
 })();</script>`;
 
 /**
@@ -199,6 +204,23 @@ const INFO_SNAPSHOT_ROUTES: ReadonlyArray<string> = [
  * resolve before the bundle runs. The hero defaults to a native GET to /explore,
  * which accepts both search terms and links. The mirror routes direct links to /ask while the app loads.
  */
+/**
+ * PERF-hero-static-island: the landing's header and hero, rendered once as static HTML into the island
+ * container outside #root (client/index.html). The island is not behind `html.sw-boot #root
+ * {visibility:hidden}`, so the h1 and the search field paint with the stylesheet instead of waiting for
+ * React's first commit, and React never renders them again: the element that painted stays the LCP and
+ * there is exactly one h1 and one search field in the document. The same shared components the mounted
+ * landing used to render are used here, so the markup cannot drift, and the hero's search is a real GET
+ * form, so it works with JavaScript off.
+ */
+export function landingIsland(locale: LandingLocaleCode = "en"): string {
+  const content = landingContentFor(locale);
+  const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
+  const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
+  const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero island /></LandingContentProvider></Router>);
+  return `<div data-sw-island-inner="hero" class="sw-landing bg-white font-g-sans text-g-ink">${header}${hero}${LANDING_HERO_MIRROR_SCRIPT}</div>`;
+}
+
 export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
   // I18N-es-pt-landing: the locale twin renders through the same shared components under the
   // locale provider, so the /es snapshot cannot drift from the mounted /es page.
@@ -211,8 +233,8 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // wordmark slot holds its neutral text (no company is named without a verified referrer); the
   // presence read happens after mount in the browser.
   const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
-  const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
-  const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
+  // PERF-hero-static-island: the header and the hero live in the island (landingIsland), not in #root.
+  // What stays here is everything below them, which React still renders and may replace freely.
   const story = renderToStaticMarkup(<LandingContentProvider value={content}><GlobalLandingTrust /></LandingContentProvider>);
   const faqSection = renderToStaticMarkup(<LandingContentProvider value={content}><LandingFaq /></LandingContentProvider>);
   const footerCols = content.footerCols.map(col =>
@@ -239,22 +261,24 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .filter(item => item.hreflang !== "x-default" && item.path !== ssrPath)
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
-  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="main-content" tabindex="-1"><span id="landing-top"></span>${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
-  if (!mobileLandingEnabled) return `${desktop}${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}`;
+  // I18N-crawler-nav-own-language: this block is English in every locale and stays English on purpose.
+  // Its links go to English pages (policies, guides, company pages), so a Spanish label would promise a
+  // Spanish page and deliver an English one - worse than announcing it honestly. What it must not do is
+  // inherit the document's language: on /es and /pt-br that made a screen reader read ~45 English link
+  // labels with Spanish phonetics. lang="en" on the block is the own-language rule, not a missing translation.
+  const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only" lang="en"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only" lang="en">${homeLinks(policyLinks)}</div>`;
+  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink"><main id="main-content" tabindex="-1"><span id="landing-top"></span>${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
+  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once, and each half keeps its own h1 (A11Y-nojs-h1,
   // 23 Dec 2026): the two halves are mutually exclusive by width (the desktop one is inside `hidden gdesk:block`,
   // the phone one inside `gdesk:hidden`), so exactly one h1 is exposed at any width. Demoting the phone headline
   // to a paragraph left a phone visitor with no level-one heading at all when JavaScript did not run.
   // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
   // document, and <use> references resolve to it (the standard hidden-sprite pattern, unaffected by display:none).
-  const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
-    .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "")
-    // A distinct id per view: the desktop half already carries landing-heading, and two elements with one id
-    // is an accessibility defect of its own.
-    .replaceAll('id="landing-heading"', 'id="landing-heading-mobile"')
-    .replaceAll('aria-labelledby="landing-heading"', 'aria-labelledby="landing-heading-mobile"');
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}</div>`;
+  // The phone half renders without its header and hero too: both come from the island, which is responsive
+  // on its own, so the document carries one h1 and one search field at every width instead of one per half.
+  const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding heroIsland /></LandingContentProvider></Router>);
+  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile" data-testid="goal-mobile-landing">${mobile}</div>${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
 
@@ -281,10 +305,24 @@ export function inlineScriptString(value: string): string {
  * the mounted Home to keep showing the landing while sign-in state loads. A signed-in device, blocked
  * storage or any other route served this HTML keeps the old order, so a signed-in person never sees the
  * landing first (D-414 rule 2) and no other page flashes it (BOOT-no-wrong-snapshot).
+ *
+ * PERF-phone-budget-2500-next: the landing renders in SW Instrument Sans (the two preloaded
+ * /brand/landing/fonts files), never in the app's Instrument Sans weights, so the early reveal waits for
+ * the two weights the landing actually paints with instead of four app weights it never uses.
  */
 export function landingEarlyRevealScript(hintKey: string = SIGNED_IN_HINT_KEY): string {
-  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500","600","700"].map(function(w){return fonts.load(w+' 1em "Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
+  return `<script>(function(){try{if(!window.__swReveal||!window.__swSnapshotIsThisPage||!window.__swSnapshotIsThisPage())return;if(localStorage.getItem(${inlineScriptString(hintKey)})==="1")return;}catch(e){return;}window.__swLandingEarly=true;var done=false;var show=function(){if(done)return;done=true;var raf=window.requestAnimationFrame||function(f){setTimeout(f,0);};raf(function(){window.__swReveal();});};var fonts=document.fonts;if(!fonts||typeof fonts.load!=="function"){show();return;}Promise.all(["400","500"].map(function(w){return fonts.load(w+' 1em "SW Instrument Sans"',"Abc 123 skipwait.me").catch(function(){});})).then(show,show);setTimeout(show,1800);})();</script>`;
 }
+
+/**
+ * EXPLORE-real-device-paint (D-1212 (3)(c)): the device LCP observer (e2e/devices/measure.ts) is installed with
+ * `page.addInitScript`, and on the real iPhone that script can arrive after the app mounted: the boot layer is gone
+ * and `__swMounted` is already true, so the reading named no element and no mount time (run 51913865581). This
+ * inline script runs while the HTML is parsed, before the app bundle, and records the same two facts on the page
+ * itself: when the app set `__swMounted`, and when the static shell and the prerendered snapshot left the document.
+ * The observer reads them whether it arrives before or after the mount.
+ */
+export const BOOT_TIMING_SCRIPT = `<script data-skipwait-boot-timing="1">(function(){try{var w=window;if(typeof w.__appMountedAt!=="number")w.__appMountedAt=null;if(!w.__bootGone)w.__bootGone={shell:null,snapshot:null};var d=Object.getOwnPropertyDescriptor(w,"__swMounted");if(!d||!d.set){var mounted=w.__swMounted;Object.defineProperty(w,"__swMounted",{configurable:true,enumerable:true,get:function(){return mounted;},set:function(v){mounted=v;if(v&&w.__appMountedAt===null)w.__appMountedAt=performance.now();}});}var gone=w.__bootGone;if(typeof MutationObserver!=="undefined"&&typeof document!=="undefined"){var watcher=new MutationObserver(function(records){for(var i=0;i<records.length;i++){var nodes=records[i].removedNodes;for(var j=0;j<nodes.length;j++){var n=nodes[j];if(!n||n.nodeType!==1)continue;var now=performance.now();if(gone.shell===null&&(n.id==="sw-static-shell"||(n.querySelector&&n.querySelector("#sw-static-shell"))))gone.shell=now;if(gone.snapshot===null&&((n.hasAttribute&&n.hasAttribute("data-skipwait-snapshot"))||(n.querySelector&&n.querySelector("[data-skipwait-snapshot]"))))gone.snapshot=now;}}if((gone.shell!==null&&gone.snapshot!==null)||(typeof w.__appMountedAt==="number"&&performance.now()-w.__appMountedAt>10000))watcher.disconnect();});watcher.observe(document,{childList:true,subtree:true});}}catch(e){}})();</script>`;
 
 export type PublicSnapshot = { route: string; title: string; description: string; markup: string };
 
@@ -309,12 +347,14 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: JOBS_LIST_STATIC_SNAPSHOT,
     },
     {
-      // Kit /explore copy and the company directory's deterministic launch
-      // seed (names and approved descriptors only, the rows migration 0076
-      // inserts): no count, no availability, no role, no person, no address.
-      // The live page then renders the server directory.
+      // EXPLORE-snapshot-copy (D-1280): the current goal UI copy (Explore.tsx's h1, sub,
+      // next step and search placeholder) so the first paint a slow phone, a crawler or a
+      // no-JS reader gets is the page the app renders, not the old Kit copy. The launch-company
+      // links stay: the directory's deterministic seed (names and approved descriptors only,
+      // the rows migration 0076 inserts): no count, no availability, no role, no person, no
+      // address. The form is the landing's native GET to /explore, working without JavaScript.
       route: "/explore",
-      markup: `<main data-skipwait-snapshot="explore"><h1>Where would you love to work next?</h1><p>Start with a company. We’ll help you make a thoughtful ask.</p><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><h2>Work at one of these companies?</h2><p>Open another door. You control every request you accept. <a href="${REFER_DOOR_ROUTE}">I can refer</a></p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="explore"><h1>Get referred.</h1><p>Ask a verified employee. Your name and resume stay private until they accept.</p><h2>Your next step</h2><p>Search a job title, a company or paste a job link.</p><form action="/explore" method="get" role="search"><label for="snapshot-explore-search">Job title, company or job link</label><input id="snapshot-explore-search" type="search" name="q" placeholder="Job title, company or job link" /><button type="submit">Search</button></form><ul>${LAUNCH_COMPANY_SEED.map(company => `<li><a href="/explore/${company.slug}">${escapeHtml(company.name)}</a> — ${escapeHtml(company.blurb)}</li>`).join("")}</ul><p><a href="${REFER_DOOR_ROUTE}">Give a referral</a> · Work email only.</p><p><a href="/jobs">Browse roles worth a referral</a> · <a href="/start">Request a referral for a role link you already have</a></p></main>`,
     },
     {
       route: "/wall",
@@ -330,7 +370,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/plans",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="plans"><h1>Plans and credits.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. More credits are sold on the credits page, and a credit you buy never expires. ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/premium">Buy credits</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`
-        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
+        : `<main data-skipwait-snapshot="plans"><h1>Plans and prices.</h1><p>${FREE_PLAN.creditsPerMonth} referral requests are free every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}; no carry-forward, and up to ${FREE_PLAN.openRequests} can be open at once. Compare plans and pricing for job referrals. ${REFERRER_MONEY_SENTENCE}</p><p><a href="/plans">Open plans</a> · <a href="/pricing">See all prices</a> · <a href="/refunds">Refunds &amp; cancellation</a></p></main>`,
     },
     {
       route: "/referrer",
@@ -340,7 +380,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       route: "/employer",
       markup: CREDIT_PACKS_ON_SALE
         ? `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP} and can add more referral requests with a plan, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`
-        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get 3 free referrals every month, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
+        : `<main data-skipwait-snapshot="employer"><h1>Hire without the noise.</h1><p>Employer accounts feature open roles as a clearly labeled listing, unlock anonymized opt-in talent, and manage a self-serve promotion budget. Employers never buy referrals: seekers get ${FREE_ASKS_CHIP}, and referrers are never paid.</p><p><a href="/employer">Open the employer workspace</a> · <a href="/jobs">See the seeker side of the product</a> · <a href="/pricing">See prices</a> · <a href="/contact">Contact us</a></p></main>`,
     },
     {
       // QUALITY-public-agent-read (D-528, D-443): the goal /help page's own
@@ -374,7 +414,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       // The goal /suggest-company page's h1 and form: name and website, the
       // role, review before anything appears, up to 3 suggestions a day.
       route: "/suggest-company",
-      markup: `<main data-skipwait-snapshot="suggest-company"><h1>Bring a company onto skipwait.</h1><p>Real employers only. We review every suggestion before it appears.</p><p>Sign in, name the company and its website, and say whether you are looking to join or work there now. Suggestions are reviewed before any company page or role appears, and you can suggest up to 3 companies a day. Unlisted domains go to a person for review.</p><p><a href="/explore">Explore companies</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="suggest-company"><h1>Bring a company onto skipwait.</h1><p>Real employers only. We review every suggestion before it appears.</p><p>Sign in, name the company and its website, and say whether you are looking to join or work there now. Suggestions are reviewed before any company page or role appears, and you can suggest up to 3 companies a day. Unlisted domains go to a person for review.</p><p><a href="/explore">Explore companies</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/support">Support</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       // The goal /for-companies page's h1, benefits and fair-hiring commitments.
@@ -446,25 +486,25 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/company/claim",
-      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral asks for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: asks answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered asks qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="company-claim"><h1>Claim your company</h1><p>See how referral requests for your company actually move - and give your employees a warmer way to help people in.</p><h2>What you get</h2><ul><li>Aggregate activity: referral requests answered, usual first-reply time, referrers inside - company totals only, this month.</li><li>Your people, verified: employees join with their work email. You see a count, never their chats.</li><li>A public signal you earn: your responsiveness shows on your company page once 3+ employees and 3+ answered referral requests qualify. Never for sale, never a ranking.</li></ul><h2>What we never show you</h2><p>No seeker names. No resumes. No individual referrer stats. Companies see aggregates - people stay people, not leads.</p><p>We email a verification link to your work email. Claiming is free. There is nothing to buy here.</p><p><a href="/for-companies">For companies</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/sign-in">Sign in</a></p></main>`,
     },
     {
       route: "/circles",
-      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="/verify">Verify your work email</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="circles"><h1>Get referred by people you already know in your circle.</h1><p>Aggregate only · Members never see who works where or who is job-hunting. Your own employer is never shown to you.</p><p>Anyone signed in can create a circle for alumni, a cohort, friends or a laid-off team, or join one with its invite link. Up to 500 members.</p><ul><li>Members see only aggregate company coverage and how many people are asking — never who works where or who is job-hunting.</li><li>Your own employer is left out of what you see. SkipWait never messages anyone; you copy the invite and send it yourself.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/sign-in">Sign in</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a></p></main>`,
     },
     {
       route: "/referrer/find-candidates",
-      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/verify">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-find-candidates"><h1>Find people who want a referral at your company.</h1><p>People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p><p>Verified employees at the company filter by role or title, job function, level, skills, years of experience, location and maximum notice period, then send one interest for a role they can refer for at their company.</p><p>Sending an interest is free and promises nothing; the candidate decides. At most 5 interests a day, one live interest per candidate, and an unanswered interest expires after 7 days.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer/wall-link",
-      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-wall-link"><h1>Your public referrals link</h1><p>One link listing the roles you refer for at your company. Off by default, and yours to revoke.</p><p>Turn on one public page that lists your open referral posts. Off until you turn it on, and off again the moment you revoke it.</p><p>Shown as a verified employee at your company, or your first name if you choose. No counts, no requests and no seekers appear on it. Your share line is your own words to edit and paste — nothing is posted for you. Revoking breaks the link at once; turning it on again creates a new link.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     // QUALITY-signed-in-routes-identity (D-1082): the remaining static signed-in routes. Every sentence
     // below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/requests",
-      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referral requests answered.</h1><p>Where each request stands and what happens next.</p><p>Pending, shortlisted, referred and closed requests stay in one place.</p></main>`,
+      markup: `<main data-skipwait-snapshot="requests"><h1>Get your referrals answered.</h1><p>Where each referral stands and what happens next.</p><p>Pending, shortlisted, referred and closed referrals stay in one place.</p></main>`,
     },
     {
       route: "/billing",
@@ -480,7 +520,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/skippy",
-      markup: `<main data-skipwait-snapshot="skippy"><h1>Get your ask ready.</h1><p>Compare your resume with the job, draft your note and confirm every skill before saving. The final words are always yours.</p></main>`,
+      markup: `<main data-skipwait-snapshot="skippy"><h1>Get your referral request ready.</h1><p>Compare your resume with the job, draft your note and confirm every skill before saving. The final words are always yours.</p></main>`,
     },
     {
       route: "/verified-history",
@@ -525,7 +565,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/onboarding",
-      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your ask), show your work and say where you can work.</p></main>`,
+      markup: `<main data-skipwait-snapshot="onboarding"><h1>Get ready to ask for a referral.</h1><p>Pick up to 3 roles you are targeting, add your resume (private, shared only with a referrer after they accept your referral request), show your work and say where you can work.</p></main>`,
     },
     {
       route: "/profile",
@@ -549,7 +589,7 @@ export function entrySnapshots(): PublicSnapshot[] {
     },
     {
       route: "/request",
-      markup: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Open the ask form with the job link you shared. <a href="/ask">Continue to the request form</a>.</p></main>`,
+      markup: `<main data-skipwait-snapshot="request"><h1>Get referred.</h1><p>Start a referral request with the job link you shared. We keep only the hand-off fields and take you to <a href="/ask">the request form</a>.</p></main>`,
     },
     {
       route: "/thread",
@@ -625,17 +665,17 @@ export function entrySnapshots(): PublicSnapshot[] {
     // Every sentence below is what the visible page already says; no count, price or claim the page does not show.
     {
       route: "/queue",
-      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="/referrer">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="queue"><h1>Help the right person get referred.</h1><p>Read one private referral request. Accept only when you can help through your company’s official process.</p><p>Requests for your company arrive here. Names and resumes stay hidden until you accept; passing is private and always okay.</p><p><a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/referrer-home">Referrer home</a> · <a href="/privacy">Privacy &amp; trust</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-home",
       // Refs #5089: the snapshot heading uses the React H1's display classes so the snapshot is the LCP
       // and the later React H1 is not a larger repaint on slow 4G.
-      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="/referrer">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-home"><h1 class="text-balance text-g-display text-g-ink">Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Review referral requests from people looking to join your company, when you are ready.</p><p>Your referral requests waiting for review, your monthly capacity and your private record. Referrers are never paid and never ask you for money.</p><p><a href="/queue">Open referral queue</a> · <a href="/referrer-setup">Referrer setup</a> · <a href="${REFER_DOOR_ROUTE}">Verify a work email to review private referrals</a> · <a href="/support">Support</a></p></main>`,
     },
     {
       route: "/referrer-setup",
-      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="/verify">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="referrer-setup"><h1>Getting referral requests in your DMs? Send them your SkipWait link.</h1><p>Choose the roles you can review and a monthly limit that fits your time.</p><p>Pick the areas and levels you can assess, a monthly request limit and whether to get new-request emails. Change or pause them at any time.</p><p><a href="/referrer-home">Referrer home</a> · <a href="/queue">Open referral queue</a> · <a href="${REFER_DOOR_ROUTE}">Verify your work email</a> · <a href="/support">Support</a></p></main>`,
     },
   ].map(snapshot => {
     const route = publicRoute(snapshot.route);
@@ -655,6 +695,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // PERF-hero-static-island: the hero island container is part of the shell contract. Without it the landing
+  // would silently lose its header and hero, so a template that drops it fails the build instead.
+  if (!/<div id="sw-hero-island"[^>]*>\s*<\/div>/.test(template)) throw new Error("prerender: #sw-hero-island placeholder not found in index.html");
   // Bare route shells keep the untouched template (D-443); only the rendered pages add the support contact.
   const contactTemplate = withOrganizationContactPoint(template);
   // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
@@ -687,13 +730,15 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const shellTemplates = new Map<string, string>();
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => {
-    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [] }) : null;
+    const files = manifest ? routePreloadFiles(manifest, modules, templateAssets, { skipManifestPrefixes: ROUTE_SHELL_SKIP_SHARED_CHUNKS[routePath] ?? [], allowInlinedPage: true }) : null;
     // PERF-phone-budget-2500-next: route shells render goal pages (Instrument Sans), never the landing's
     // SW Instrument Sans headline, so the landing font preloads only compete with the entry on a slow phone.
     // The reveal waits for the four Instrument Sans weights, so the shell starts them with the HTML.
-    const html = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
-    shellTemplates.set(routePath, html);
-    return { file: outputFileFor(dist, routePath), html };
+    const bare = withBrandFontPreloads(files ? withPagePreloads(companyTemplate, files) : companyTemplate, manifest);
+    // Keep the template bare: `write` adds the route data preloads once to every final page, including
+    // entry snapshots built from this shell (otherwise the links were emitted twice).
+    shellTemplates.set(routePath, bare);
+    return { file: outputFileFor(dist, routePath), html: withRouteDataPreloads(bare, routePath) };
   });
   // PERF-tokenised-entry: bare shells for the parameterised token routes whose Pages handlers serve them
   // instead of the landing fallback. Token pages never use the landing's headline fonts, so those preloads
@@ -709,7 +754,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // /jobs lazy page graph (JobExplorer, JobsResultsPage) starts with the HTML instead of the company graph.
   // Refs #4987: the streamed /jobs page reveals its snapshot after the four Instrument Sans weights load,
   // so jobs-shell.html starts them with the HTML like the /jobs snapshot and the route shells do.
-  writeFileSync(path.join(dist, "jobs-shell.html"), withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest));
+  // PERF-jobs-lighthouse: /jobs paints its first screen from inlined rules before the stylesheet and scripts, so
+  // jobs-shell.html carries the critical CSS for that first screen and loads the entry stylesheet just before #root.
+  const stylesheetText = (href: string): string => readFileSync(path.join(dist, href), "utf8");
+  const jobsShell = withBrandFontPreloads(routeTemplates.get("/jobs") ?? companyTemplate, manifest);
+  writeFileSync(path.join(dist, "jobs-shell.html"), withInlinedFirstScreenCss(jobsShell, stylesheetText, "jobs", JOBS_FIRST_SCREEN_MARKUP, JOBS_FIRST_SCREEN_CSS));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
   for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
@@ -717,6 +766,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
   const write = (routePath: string, html: string, size: number) => {
+    html = withRouteDataPreloads(html, routePath);
     const file = outputFileFor(dist, routePath);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, html);
@@ -741,7 +791,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) }), markup.length);
   }
 
@@ -751,27 +801,61 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   for (const snapshot of entrySnapshots()) {
     const route = require(snapshot.route);
     const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template), manifest);
-    const markup = protectEmailAddresses(snapshot.markup);
+    const markup = protectEmailAddresses(snapshot.markup) + BOOT_TIMING_SCRIPT;
     const html = renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) })
       .replace("</head>", '<meta name="robots" content="noindex, follow" /></head>');
     write(snapshot.route, html, markup.length);
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
+  // PERF-landing-perf (D-1233): the landings paint their hero island from its own inlined rules and load the entry
+  // stylesheet just before #root, so the first paint no longer waits on the whole stylesheet (mobile Lighthouse
+  // counted it as about 0.4 s of render-blocking time). Pages that also serve as the fallback for routes without a
+  // shell are safe: the island is removed there, and #root and the app still wait for the stylesheet.
+  const landingPage = (html: string): string => withInlinedHeroCss(html, stylesheetText);
   const home = require("/");
-  const landing = landingSnapshot(policyLinks);
+  const landing = landingSnapshot(policyLinks) + BOOT_TIMING_SCRIPT;
+  // PERF-phone-budget-2500-next: the landing starts its React page graph with the HTML, so the
+  // route does not wait for the entry to download and execute before discovering those chunks.
+  const homePageInManifest = Boolean(manifest && (Object.hasOwn(manifest, "src/pages/Home.tsx") || Object.values(manifest).some(chunk => chunk.isDynamicEntry && chunk.name === "Home")));
+  const homeTemplate = homePageInManifest && manifest ? withPagePreloads(contactTemplate, pagePreloadFiles(manifest, "src/pages/Home.tsx", templateAssets)) : contactTemplate;
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
+  write("/", landingPage(renderPublicPage(homeTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)], island: { markup: landingIsland(), canonical: "/" } })), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
-  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
+  const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es") + BOOT_TIMING_SCRIPT;
+  write("/es", landingPage(renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)], island: { markup: landingIsland("es"), canonical: "/es" } })), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
-  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
+  const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR") + BOOT_TIMING_SCRIPT;
+  write("/pt-br", landingPage(renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)], island: { markup: landingIsland("pt-BR"), canonical: "/pt-br" } })), landingPtBr.length);
+  precompressStatic(dist);
+}
+
+const PRECOMPRESS_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".webmanifest"]);
+
+/** Warm the brotli/gzip siblings once at build time so the server never compresses on a request's critical path. */
+export function precompressStatic(root: string): void {
+  const walk = (dir: string): void => {
+    let entries;
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "functions") walk(file);
+        continue;
+      }
+      if (!entry.isFile() || !PRECOMPRESS_EXT.has(path.extname(entry.name).toLowerCase())) continue;
+      let raw;
+      try { raw = readFileSync(file); } catch { continue; }
+      if (raw.length < 1024) continue;
+      writeFileSync(`${file}.br`, brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }));
+      writeFileSync(`${file}.gz`, gzipSync(raw, { level: 9 }));
+    }
+  };
+  walk(root);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });

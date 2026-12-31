@@ -1,0 +1,43 @@
+{
+  "id": "JOBS-search-scale",
+  "title": "Title search at catalog scale: MATCH AGAINST with relevance and synonyms, readers fill employment type and posted salary, one job shown once (dedupeKey), p95 proof at 1M rows and a storage projection for the founder",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 2,
+  "lane": "jobs-search-scale",
+  "branch": "agent/queue/jobs-search-scale",
+  "status": "done",
+  "syncedTo": "D-537",
+  "dependsOn": [
+    "JOBS-search-scale-migration",
+    "P0-title-search"
+  ],
+  "owns": [
+    "docs/plans/JOBS-global-search.md",
+    "scripts/load-catalog-search.mjs",
+    "server/careersSiteJsonLd.test.ts",
+    "server/careersSiteJsonLd.ts",
+    "server/jobCatalogRoutes.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobSources/ashby.test.ts",
+    "server/jobSources/ashby.ts",
+    "server/jobSources/careerJson.ts",
+    "server/jobSources/catalogSyncStore.test.ts",
+    "server/jobSources/catalogSyncStore.ts",
+    "server/jobSources/greenhouse.test.ts",
+    "server/jobSources/greenhouse.ts",
+    "server/jobSources/lever.test.ts",
+    "server/jobSources/lever.ts",
+    "server/jobSources/sync.test.ts",
+    "server/jobSources/sync.ts",
+    "server/jobTitleFulltext.test.ts",
+    "server/jobTitleFulltext.ts",
+    "server/search.test.ts",
+    "server/search.ts",
+    "shared/jobDedupe.test.ts",
+    "shared/jobDedupe.ts"
+  ],
+  "note": "Packet §4.4 (D-501). Synthetic 1M rows locally only. Targets: /api/jobs/results with facets p95<=400 ms, /api/search p95<=300 ms. Any Azure tier upgrade is the owner's spend (D-428). Shares server/search.ts with P0 rows (D-314).",
+  "epic": "JOBS-global-search"
+}

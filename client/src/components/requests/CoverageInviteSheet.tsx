@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalIconButton } from "@/components/goal/GoalIconButton";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
+import { trackClarityEvent } from "@/lib/clarity";
 import { SUPPLY_REWARD_RULES } from "@shared/supplyReward";
 
 export type CoverageInviteSheetProps = {
@@ -24,6 +26,7 @@ export function coverageInviteUrl(origin: string, companyDomain: string, code: s
  */
 export function CoverageInviteSheet({ companyName, companyDomain, coverageInviteCode }: CoverageInviteSheetProps) {
   const [open, setOpen] = useState(false);
+  useSheetBackClose(open, () => setOpen(false));
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const code = typeof coverageInviteCode === "string" ? coverageInviteCode.trim() : "";
@@ -38,6 +41,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
       if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      trackClarityEvent("journey_coverage_invite_copied");
     } catch {
       setCopied(false);
       setError("Copy isn’t available here. The link is still visible above so you can select it.");
@@ -52,6 +56,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
         text: `Could you join SkipWait as a verified employee at ${companyName}? You choose whether to help anyone.`,
         url: link,
       });
+      trackClarityEvent("journey_coverage_invite_shared");
     } catch {
       // Native share cancellation is a user choice; the link remains available to copy.
     }
@@ -60,7 +65,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 px-1 pb-1">
-        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setCopied(false); setOpen(true); }}>Invite a colleague at {companyName}</GoalButton>
+        <GoalButton size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setError(""); setCopied(false); setOpen(true); trackClarityEvent("journey_coverage_invite_opened"); }}>Invite a colleague at {companyName}</GoalButton>
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
@@ -74,7 +79,7 @@ export function CoverageInviteSheet({ companyName, companyDomain, coverageInvite
               <Dialog.Close asChild><GoalIconButton icon={X} aria-label="Close company invite sheet" /></Dialog.Close>
             </header>
 
-            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-5">
+            <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <ul className="grid gap-2 text-g-meta text-g-ink-2">
                 <li>Bring a verified employee at {companyName}: earn {SUPPLY_REWARD_RULES.requestsPerCompany} extra referral requests once they make their first decision (once per company, up to {SUPPLY_REWARD_RULES.monthlyCompaniesCap} companies a month; valid {SUPPLY_REWARD_RULES.expiryDays} days, non-refundable).</li>
                 <li>No monetary value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</li>

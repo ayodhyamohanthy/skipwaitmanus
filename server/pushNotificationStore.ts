@@ -3,7 +3,7 @@
 // revocation. Access-changing writers and dispatch share the same ascending
 // recipient gate; no process memory holds consent or cap state.
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { getDb } from "./db";
 import {
@@ -52,8 +52,31 @@ export class PushStoreError extends Error {
 }
 
 export type PushActor = { canonicalPersonId: number; recipientUserId: number; sessionChainId: string };
+/** AGENT-ACT-push-notifications (D-443 (2), D-1379): a live grant acting for its owner. */
+export type PushGrantActor = { canonicalPersonId: number; recipientUserId: number; grantId: number };
+export type PushSettingsActor = PushActor | PushGrantActor;
+/** One device's push summary for the agent read: ids, generation, enabled state and quiet hours only. */
+export type PushSubscriptionSummary = {
+  subscriptionId: string; generation: number; enabled: boolean;
+  timeZone: string; quietStartMinute: number; quietEndMinute: number;
+};
 const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 const positiveId = z.number().int().min(1).max(2_147_483_647);
+
+export function isPushGrantActor(actor: PushSettingsActor): actor is PushGrantActor {
+  return "grantId" in actor;
+}
+
+/** The per-credential slot in every operation digest: unchanged for a session chain, the grant for an agent. */
+function actorCredential(actor: PushSettingsActor): string {
+  return isPushGrantActor(actor) ? `agent-grant:${actor.grantId}` : actor.sessionChainId;
+}
+
+/** True when the subscription row belongs to this actor: its own account, and its own chain for a web session. */
+function ownsSubscriptionRow(row: Pick<PushSubscriptionRow, "canonicalPersonId" | "recipientUserId" | "sessionChainId">, actor: PushSettingsActor): boolean {
+  return row.canonicalPersonId === actor.canonicalPersonId && row.recipientUserId === actor.recipientUserId
+    && (isPushGrantActor(actor) || row.sessionChainId === actor.sessionChainId);
+}
 
 export function sessionChainIdFromSessionKey(sessionKey: string | undefined): string | undefined {
   if (!sessionKey) return undefined;
@@ -61,18 +84,53 @@ export function sessionChainIdFromSessionKey(sessionKey: string | undefined): st
   return match && uuidSchema.safeParse(match[1]).success ? match[1].toLowerCase() : undefined;
 }
 
-/** Resolves a proved canonical actor or refuses legacy/ambiguous/suspended identity. */
-export async function resolvePushActor(db: PushDb, input: { userId: number; sessionKey?: string }): Promise<PushActor> {
-  const sessionChainId = sessionChainIdFromSessionKey(input.sessionKey);
-  if (!sessionChainId) throw new PushStoreError("session_chain_required", "Sign in again to manage notifications on this device");
-  if (!positiveId.safeParse(input.userId).success) throw new PushStoreError("identity_required", "Sign in to continue");
+/** The canonical-person and suspension checks shared by the session and grant push actors. */
+async function resolvePushIdentity(db: PushDb, userId: number): Promise<{ canonicalPersonId: number; recipientUserId: number }> {
+  if (!positiveId.safeParse(userId).success) throw new PushStoreError("identity_required", "Sign in to continue");
   const user = (await db.select({ id: users.id, canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
-    .from(users).where(eq(users.id, input.userId)).limit(1))[0];
+    .from(users).where(eq(users.id, userId)).limit(1))[0];
   if (!user || user.suspended || user.canonicalPersonId === null) throw new PushStoreError("identity_required", "Sign in to continue");
   const person = (await db.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
     .from(canonicalPeople).where(eq(canonicalPeople.id, user.canonicalPersonId)).limit(1))[0];
   if (!person || person.suspended || person.reviewReason) throw new PushStoreError("identity_required", "Sign in to continue");
-  return { canonicalPersonId: person.id, recipientUserId: user.id, sessionChainId };
+  return { canonicalPersonId: person.id, recipientUserId: user.id };
+}
+
+/** Resolves a proved canonical actor or refuses legacy/ambiguous/suspended identity. */
+export async function resolvePushActor(db: PushDb, input: { userId: number; sessionKey?: string }): Promise<PushActor> {
+  const sessionChainId = sessionChainIdFromSessionKey(input.sessionKey);
+  if (!sessionChainId) throw new PushStoreError("session_chain_required", "Sign in again to manage notifications on this device");
+  const identity = await resolvePushIdentity(db, input.userId);
+  return { ...identity, sessionChainId };
+}
+
+/**
+ * AGENT-ACT-push-notifications (D-443 (2), D-1379): the grant owner's canonical push actor. The grant
+ * is the credential, so it carries its own id in place of a browser session chain; the canonical-person
+ * and suspended checks are the same ones the session actor applies.
+ */
+export async function resolvePushGrantActor(db: PushDb, input: { userId: number; grantId: number }): Promise<PushGrantActor> {
+  if (!positiveId.safeParse(input.grantId).success) throw new PushStoreError("identity_required", "Sign in to continue");
+  const identity = await resolvePushIdentity(db, input.userId);
+  return { ...identity, grantId: input.grantId };
+}
+
+/** The grant owner's own device summaries: ids, generation, enabled state and quiet hours, never an endpoint or key. */
+export async function listPushSubscriptionSummaries(db: PushDb, actor: PushSettingsActor): Promise<PushSubscriptionSummary[]> {
+  const filters = [
+    eq(webPushSubscriptions.canonicalPersonId, actor.canonicalPersonId),
+    eq(webPushSubscriptions.recipientUserId, actor.recipientUserId),
+    ...(isPushGrantActor(actor) ? [] : [eq(webPushSubscriptions.sessionChainId, actor.sessionChainId)]),
+  ];
+  const rows = await db.select({
+    id: webPushSubscriptions.id, generation: webPushSubscriptions.generation, state: webPushSubscriptions.state,
+    timeZone: webPushSubscriptions.timeZone, quietStartMinute: webPushSubscriptions.quietStartMinute, quietEndMinute: webPushSubscriptions.quietEndMinute,
+  }).from(webPushSubscriptions).where(and(...filters))
+    .orderBy(asc(webPushSubscriptions.createdAt), asc(webPushSubscriptions.id));
+  return rows.map(row => ({
+    subscriptionId: row.id, generation: row.generation, enabled: row.state === "active",
+    timeZone: row.timeZone, quietStartMinute: row.quietStartMinute, quietEndMinute: row.quietEndMinute,
+  }));
 }
 
 export async function ensurePushRecipientTx(tx: PushTx, canonicalPersonId: number, now: Date): Promise<PushRecipientGate> {
@@ -148,18 +206,18 @@ export async function enqueuePushNotificationTx(tx: PushTx, input: EnqueuePushIn
   return { eventId: stored.id, inserted: stored.id === id };
 }
 
-export function subscriptionOperationDigest(input: PushSubscriptionInput, actor: PushActor): string {
-  return sha256Hex(JSON.stringify(["push-subscribe-v1", actor.canonicalPersonId, actor.recipientUserId, actor.sessionChainId,
+export function subscriptionOperationDigest(input: PushSubscriptionInput, actor: PushSettingsActor): string {
+  return sha256Hex(JSON.stringify(["push-subscribe-v1", actor.canonicalPersonId, actor.recipientUserId, actorCredential(actor),
     input.version, input.operationId, input.installationId, input.expectedGeneration, input.endpoint, input.vapidKeyId, input.timeZone]));
 }
 
-export function preferencesOperationDigest(input: PushPreferencesInput, actor: PushActor): string {
-  return sha256Hex(JSON.stringify(["push-preferences-v1", actor.canonicalPersonId, actor.recipientUserId, actor.sessionChainId,
+export function preferencesOperationDigest(input: PushPreferencesInput, actor: PushSettingsActor): string {
+  return sha256Hex(JSON.stringify(["push-preferences-v1", actor.canonicalPersonId, actor.recipientUserId, actorCredential(actor),
     input.version, input.operationId, input.expectedGeneration, input.subscriptionId, input.timeZone, input.quietStartMinute, input.quietEndMinute]));
 }
 
-export function deleteOperationDigest(input: PushSubscriptionDeleteInput, actor: PushActor, subscriptionId: string): string {
-  return sha256Hex(JSON.stringify(["push-delete-v1", actor.canonicalPersonId, actor.recipientUserId, actor.sessionChainId,
+export function deleteOperationDigest(input: PushSubscriptionDeleteInput, actor: PushSettingsActor, subscriptionId: string): string {
+  return sha256Hex(JSON.stringify(["push-delete-v1", actor.canonicalPersonId, actor.recipientUserId, actorCredential(actor),
     subscriptionId, input.version, input.operationId, input.expectedGeneration]));
 }
 
@@ -253,14 +311,14 @@ export async function registerPushSubscription(db: PushDb, input: {
 
 /** Updates per-device quiet hours/timezone; owner, session chain and generation fenced. */
 export async function updatePushPreferences(db: PushDb, input: {
-  actor: PushActor; input: PushPreferencesInput; now: Date;
+  actor: PushSettingsActor; input: PushPreferencesInput; now: Date;
 }): Promise<PushPreferencesResponse> {
   const { actor, now } = input;
   if (!uuidSchema.safeParse(input.input.subscriptionId).success) throw new PushStoreError("invalid_input", "Invalid subscription");
   const digest = preferencesOperationDigest(input.input, actor);
   return db.transaction(async tx => withPushRecipientGate(tx, [actor.canonicalPersonId], async () => {
     const row = (await tx.select().from(webPushSubscriptions).where(eq(webPushSubscriptions.id, input.input.subscriptionId)).limit(1).for("update"))[0];
-    if (!row || row.canonicalPersonId !== actor.canonicalPersonId || row.recipientUserId !== actor.recipientUserId || row.sessionChainId !== actor.sessionChainId) {
+    if (!row || !ownsSubscriptionRow(row, actor)) {
       throw new PushStoreError("not_found", "That notification setting is not available");
     }
     if (row.lastOperationId === input.input.operationId) {
@@ -295,15 +353,14 @@ async function cancelUnsentDeliveriesTx(tx: PushTx, subscriptionIds: readonly st
 
 /** Owner- and session-scoped off switch; neutral and idempotent on absent/revoked rows. */
 export async function deletePushSubscription(db: PushDb, input: {
-  actor: PushActor; subscriptionId: string; input: PushSubscriptionDeleteInput; now: Date;
+  actor: PushSettingsActor; subscriptionId: string; input: PushSubscriptionDeleteInput; now: Date;
 }): Promise<PushSubscriptionDeleteResponse> {
   const neutral: PushSubscriptionDeleteResponse = { version: 1, state: "off" };
   if (!uuidSchema.safeParse(input.subscriptionId).success) return neutral;
   const digest = deleteOperationDigest(input.input, input.actor, input.subscriptionId);
   return db.transaction(async tx => withPushRecipientGate(tx, [input.actor.canonicalPersonId], async () => {
     const row = (await tx.select().from(webPushSubscriptions).where(eq(webPushSubscriptions.id, input.subscriptionId)).limit(1).for("update"))[0];
-    if (!row || row.canonicalPersonId !== input.actor.canonicalPersonId
-      || row.recipientUserId !== input.actor.recipientUserId || row.sessionChainId !== input.actor.sessionChainId) {
+    if (!row || !ownsSubscriptionRow(row, input.actor)) {
       return pushSubscriptionDeleteResponseSchema.parse(neutral);
     }
     if (row.lastOperationId === input.input.operationId && row.lastOperationDigest !== digest) {
@@ -478,21 +535,22 @@ export function dailyCapConsumed(lastAdmittedAt: Date | null | undefined, now: D
 
 /** Safe same-origin preview for the worker: class only, public company label only when still authorized. */
 export async function getSafePushPreview(db: PushDb, input: {
-  actor: PushActor; subscriptionId: string; generation: number; config: PushRuntimeConfig; now: Date;
+  actor: PushSettingsActor; subscriptionId: string; generation: number; config: PushRuntimeConfig; now: Date;
 }): Promise<PushPreview> {
   const generic: PushPreview = { version: 1, kind: "generic" };
   if (input.config.state !== "ready") return generic;
   if (!uuidSchema.safeParse(input.subscriptionId).success) return generic;
+  const ownerFilters = [
+    eq(webPushSubscriptions.id, input.subscriptionId),
+    eq(webPushSubscriptions.canonicalPersonId, input.actor.canonicalPersonId),
+    eq(webPushSubscriptions.recipientUserId, input.actor.recipientUserId),
+    ...(isPushGrantActor(input.actor) ? [] : [eq(webPushSubscriptions.sessionChainId, input.actor.sessionChainId)]),
+  ];
   const subscription = (await db.select({
     id: webPushSubscriptions.id, state: webPushSubscriptions.state, generation: webPushSubscriptions.generation,
     expiresAt: webPushSubscriptions.expiresAt, consentVersion: webPushSubscriptions.consentVersion,
     encryptionKeyFingerprint: webPushSubscriptions.encryptionKeyFingerprint, encryptedEndpointEnvelope: webPushSubscriptions.encryptedEndpointEnvelope,
-  }).from(webPushSubscriptions).where(and(
-    eq(webPushSubscriptions.id, input.subscriptionId),
-    eq(webPushSubscriptions.canonicalPersonId, input.actor.canonicalPersonId),
-    eq(webPushSubscriptions.recipientUserId, input.actor.recipientUserId),
-    eq(webPushSubscriptions.sessionChainId, input.actor.sessionChainId),
-  )).limit(1))[0];
+  }).from(webPushSubscriptions).where(and(...ownerFilters)).limit(1))[0];
   if (!subscription || subscription.state !== "active" || subscription.generation !== input.generation
     || subscription.expiresAt.getTime() <= input.now.getTime() || subscription.consentVersion < 1
     || !subscription.encryptedEndpointEnvelope || subscription.encryptionKeyFingerprint !== input.config.encryptionKeyFingerprint) return generic;

@@ -176,7 +176,7 @@ function OfferError({ sales }: { sales?: BandedSales }) {
   );
 }
 
-export default function PlansV2({ book = "INR", sales, offerHighlight = false, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED }: { book?: PlanPriceBook; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales; offerHighlight?: boolean; earlyBirdEnabled?: boolean }) {
+export default function PlansV2({ book = "INR", sales, offerHighlight = false, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED, paymentCancelled = false }: { book?: PlanPriceBook; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales; offerHighlight?: boolean; earlyBirdEnabled?: boolean; paymentCancelled?: boolean }) {
   const cmpRef = useRef<HTMLDivElement>(null);
   const [cmpCanScrollRight, setCmpCanScrollRight] = useState(false);
   useEffect(() => {
@@ -222,12 +222,15 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
         <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
         <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit mt-1 inline-flex font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How plans work</button>
       </div>
+      {paymentCancelled ? (
+        <p role="status" data-testid="plans-cancelled-return" className="mt-4 inline-flex rounded-g-control border border-g-hairline bg-g-surface-sunken px-3 py-2 text-g-label font-semibold text-g-ink">Checkout was cancelled. Nothing was charged.</p>
+      ) : null}
       <div id={howId} data-testid="how-plans-work" className={howOpen ? "" : "hidden max-gdesk:hidden"}>
         <p className="mt-2 text-g-small text-g-ink-2">{planIntroduction}</p>
         <p className="mt-2 text-g-small text-g-ink-3">
           {book === "INR"
-            ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
-            : "Founding-member global prices - set by your profile location, confirmed against your card's billing country at checkout."}
+            ? "Founding-member prices for India - set by your internet connection's country, confirmed against your card's billing country at checkout."
+            : "Founding-member global prices - set by your internet connection's country, confirmed against your card's billing country at checkout."}
         </p>
         <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">Plan names say which referrers you can reach, not how senior you are.</p>
         <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Reach sets who you can ask. It never changes your place in a queue.</p>

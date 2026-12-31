@@ -1,0 +1,25 @@
+{
+  "id": "PERF-requests-usable-live",
+  "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-requests-usable.md",
+  "tier": 2,
+  "lane": "perf-requests-usable-live",
+  "branch": "agent/queue/perf-requests-usable-live",
+  "status": "done",
+  "syncedTo": "D-925",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.*.test.tsx",
+    "docs/plans/PERF-requests-usable.md",
+    "docs/qa/perf-requests-usable.md",
+    "design/goal-ui/captures/perf-requests-usable/**"
+  ],
+  "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
+}

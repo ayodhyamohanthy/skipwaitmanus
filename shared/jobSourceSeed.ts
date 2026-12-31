@@ -4,6 +4,13 @@
 // Free, public, documented endpoints only (D-031, D-170, D-175, D-394).
 // Uncovered companies (e.g. Workday, SuccessFactors, Taleo, custom ATS) are
 // recorded as not covered in the packet, never faked or left empty.
+//
+// JOBS-seed-authoritative (owner, 27 Dec 2026): for the companies named here, this file is the record of truth and the
+// admin UI is subordinate to it. On the first page read of each process, server/jobSources/seed.ts reconciles every
+// company named here against the row the catalog holds: a row that already matches is kept whatever its status, a row
+// that has never published anything (or a dead row this entry postdates) is replaced in place, and a row that is live and
+// working - or dead with a marker newer than this entry - is left alone and reported instead. So the place to record a
+// board token you want to keep is this file.
 
 import { z } from "zod";
 import { jobCatalogProviderSchema } from "./jobCatalog";
@@ -75,7 +82,54 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     verifiedAt: "2026-12-22T16:35:00.000Z",
     status: "verified",
   },
+  // JOBS-radancy (owner, 22 Dec 2026): Intuit's board is Radancy's other template - 599 postings over 40 pages,
+  // server-rendered, robots-clear, read through the same reader as Ford with the shape named per host.
+  {
+    companySlug: "intuit",
+    provider: "radancy",
+    boardToken: "jobs.intuit.com",
+    evidenceUrl: "https://jobs.intuit.com/search-jobs",
+    verifiedAt: "2026-12-22T17:35:00.000Z",
+    status: "verified",
+  },
   // Listed directory companies (shared/companyDirectoryExpansionSeed.ts)
+  // JOBS-sitemap (owner, 22 Dec 2026): two SuccessFactors Career Site Builder sites whose JSON endpoint sits on a
+  // robots-disallowed path. Their sitemaps are the permitted surface, so the source is the host and the reader walks
+  // /sitemap.xml then the /job/ pages. The rows go in with the reader; the company pages stay honestly empty until a
+  // sweep has actually produced rows.
+  // JOBS-radancy (owner, 22 Dec 2026): Ford's careers site is a Radancy site with 810 postings, India among them, and
+  // no challenge in the way. The row goes in with the reader; the company page stays honestly empty until a sweep has
+  // actually produced rows.
+  {
+    companySlug: "ford",
+    provider: "radancy",
+    boardToken: "www.careers.ford.com",
+    evidenceUrl: "https://www.careers.ford.com/en/search-jobs",
+    verifiedAt: "2026-12-22T14:40:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "capgemini",
+    provider: "sitemap",
+    boardToken: "careers.capgemini.com",
+    evidenceUrl: "https://careers.capgemini.com/sitemap.xml",
+    verifiedAt: "2026-12-22T14:35:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "snap",
+    provider: "sitemap",
+    boardToken: "careers.snap.com",
+    evidenceUrl: "https://careers.snap.com/sitemap.xml",
+    verifiedAt: "2026-12-22T13:45:00.000Z",
+    status: "verified",
+  },
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): wipro and hcltech are NOT seeded. Both were seeded here as
+  // sitemap sources on 22 Dec and both are on REFUSED_CAREER_HOSTS (server/jobSources/sourceAdmission.ts) for their own
+  // terms of use, measured 24 Dec: Wipro's disclaimer forbids copying material from the site without written
+  // permission, and HCLTech's terms forbid crawling or spidering its pages. robots.txt permitted the paths this reader
+  // uses, which is why the read shipped; permitting a path is not the same as permitting the read. A refusal outranks
+  // every allowlist now, so neither host can be admitted here again without the refusal being withdrawn first.
   {
     companySlug: "stripe",
     provider: "greenhouse",
@@ -220,6 +274,69 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     boardToken: "reddit",
     evidenceUrl: "https://www.redditinc.com/careers",
     verifiedAt: VERIFIED_AT,
+    status: "verified",
+  },
+
+  // JOBS-miro-former-name (owner, 27 Dec 2026): Miro's Greenhouse board is `realtimeboardglobal`, the company's former
+  // product name, not `miro`. The row the catalog carried under `miro` answers a real but empty board, so Miro's page
+  // listed nothing while its live board published 10 postings (measured 27 Dec 2026; miro.com/careers links
+  // boards.greenhouse.io/realtimeboardglobal/jobs, whose board answers name "Miro"). A token that does not match the
+  // slug is normal here - 124 of 736 sources differ from their slug and 14 share no four-character run with it - so the
+  // employer's own careers page is the only test. The stale `miro` row is replaced by this entry on the first read after
+  // the deploy - it is the replace case because it has never published anything - and the 10 postings appear with it.
+  {
+    companySlug: "miro",
+    provider: "greenhouse",
+    boardToken: "realtimeboardglobal",
+    evidenceUrl: "https://miro.com/careers/",
+    verifiedAt: "2026-12-27T07:00:00.000Z",
+    status: "verified",
+  },
+
+  // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch, aimed at the absence gap rather than at easy
+  // boards - large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with the
+  // catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
+  // CrowdStrike 503 postings, Visa 988, Samsung 591. Target (2000, its cap) and Workday (338) were measured and are
+  // NOT here: both serve one cold 200 and then a Cloudflare challenge on every repeat, so a board that needs ~100 pages
+  // at 20 rows a page cannot be read whole. Flipkart was the other large absent employer checked and is not here: its
+  // careers site links flipkart.turbohire.co, which no reader of ours supports. Swiggy, Zepto, Dream11, Meesho and Canva
+  // serve their own portals with no ATS to read, and Booking.com and Atlassian are on iCIMS, which is also unread.
+  {
+    companySlug: "crowdstrike",
+    provider: "workday",
+    boardToken: "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+    evidenceUrl: "https://www.crowdstrike.com/en-us/careers/",
+    verifiedAt: "2026-12-27T12:45:00.000Z",
+    status: "verified",
+  },
+  // JOBS-workday-class (owner, 27 Dec 2026): the rest of the Workday class, same day and same request, added to the same
+  // batch: Visa 988 postings, Samsung 591. Citi measured 2000 (its cap) and is deliberately absent - its robots.txt
+  // disallows the very segment that serves the board, and we do not read a path a site has closed.
+  {
+    companySlug: "visa",
+    provider: "workday",
+    boardToken: "visa.wd5.myworkdayjobs.com/Visa",
+    evidenceUrl: "https://usa.visa.com/careers.html",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "samsung",
+    provider: "workday",
+    boardToken: "sec.wd3.myworkdayjobs.com/Samsung_Careers",
+    evidenceUrl: "https://www.samsung.com/us/careers/",
+    verifiedAt: "2026-12-27T12:50:00.000Z",
+    status: "verified",
+  },
+  // JOBS-sitemap-citi (28 Dec 2026): Citi's own job site, read through the sitemap reader that already serves
+  // careers.capgemini.com. 2,811 /job/ URLs against the 2,717 the eightfold careers page displays, robots disallowing
+  // only /search-jobs/, and each posting page carrying the role in <title> plus a schema.org JobPosting block.
+  {
+    companySlug: "citi",
+    provider: "sitemap",
+    boardToken: "jobs.citi.com",
+    evidenceUrl: "https://jobs.citi.com/sitemap.xml",
+    verifiedAt: "2026-12-28T05:30:00.000Z",
     status: "verified",
   },
 ];

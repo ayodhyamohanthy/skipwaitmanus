@@ -13,7 +13,7 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { isDemandEligibleSeeker } from "../shared/companyDemand";
-import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { BASELINE_WINDOW_DAYS, baselineWeekStarts, companyDomainFamily, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isPaidWalletInForce, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
@@ -40,14 +40,19 @@ const toMs = (value: Date | string | number): number => (value instanceof Date ?
 
 type OutcomeCounts = { accepted: number; passed: number; expired: number; declined: number; withdrawn: number; waiting: number };
 
-function outcomeOf(request: BaselineRequestRow, wasPassed: boolean, wasHired: boolean): keyof OutcomeCounts {
+// D-180000 (D-71000): actions whose rules-request branch closes the request to terminal declined.
+const RULES_RELEASE_ACTIONS: ReadonlySet<string> = new Set(["claim_lapse", "step_back", "referred_lapse"]);
+
+function outcomeOf(request: BaselineRequestRow, wasPassed: boolean, wasHired: boolean, releasedClosed: boolean = false): keyof OutcomeCounts {
   if (request.status === "approved" || request.status === "intro_made" || request.status === "interview" || request.status === "offer") return "accepted";
   if (request.status === "withdrawn") return "withdrawn";
   // D-736: "closed" is also how a Hired referral ends. Only a closing progress
   // transition (the Hired milestone) makes it accepted; expire and legacy
   // closed rows with no transition stay expired.
   if (request.status === "closed") return wasHired ? "accepted" : "expired";
-  if (request.status === "declined") return "declined";
+  // D-180000 (D-71000): a rules request closed by its release path (step back, claim lapse,
+  // referred lapse) ends terminal declined with no referrer decline; it counts as expired.
+  if (request.status === "declined") return releasedClosed ? "expired" : "declined";
   return wasPassed ? "passed" : "waiting";
 }
 
@@ -61,9 +66,9 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   if (weeks.length === 0) return emptyFlowBaseline(nowMs, operator);
   const windowStartMs = nowMs - (weeks.length * WEEK_MS);
 
-  const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets, requestsWithoutTransitions] = await Promise.all([
+  const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets] = await Promise.all([
     source.loadRequests(), source.loadPassedRequestIds(), source.loadTransitionsSince(windowStartMs),
-    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(windowStartMs),
+    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(),
   ]);
 
   const passed = new Set(passedIds);
@@ -73,6 +78,12 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const hiredClosedIds = new Set<number>();
   for (const transition of transitions) {
     if (transition.action === "progress" && transition.resultingStatus === "closed") hiredClosedIds.add(transition.requestId);
+  }
+  // D-180000 (D-71000): a rules request closed by a release action (claim_lapse, step_back,
+  // referred_lapse) ends status declined with no referrer decline; it counts as expired.
+  const releasedClosedIds = new Set<number>();
+  for (const transition of transitions) {
+    if (RULES_RELEASE_ACTIONS.has(transition.action) && transition.resultingStatus === "declined") releasedClosedIds.add(transition.requestId);
   }
   const companyByDomain = new Map(domainRows.map(row => [row.domain.trim().toLowerCase(), row.companyId]));
   // D-828: a listed company's exact registered domains count as one company keyed by its
@@ -104,7 +115,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Waiting demand and weekly outcomes come from the request rows themselves.
   const waitingByDomain = new Map<string, { waiting: number; oldestMs: number }>();
-  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
+  const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
   const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
@@ -127,7 +138,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
     if (!bucket) continue;
     bucket.asks += 1;
-    const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id));
+    const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id), releasedClosedIds.has(request.id));
     bucket[outcome] += 1;
     if ((coverageByDomain.get(company)?.verified ?? 0) === 0) bucket.uncovered += 1;
   }
@@ -209,12 +220,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
   // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
+  // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {
     totalCompanies: coverageRows.length,
     shownCompanies: coverage.length,
     atOrAboveOneAvailable: coverageRows.filter(row => row.availableReferrers >= 1).length,
     atOrAboveTwoAvailable: coverageRows.filter(row => row.availableReferrers >= 2).length,
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+    totalVerifiedReferrers: coverageRows.reduce((total, row) => total + row.verifiedReferrers, 0),
+    totalAvailableReferrers: coverageRows.reduce((total, row) => total + row.availableReferrers, 0),
+    totalPausedOrFull: coverageRows.reduce((total, row) => total + row.pausedOrFull, 0),
   };
 
   const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => {
@@ -229,8 +244,10 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     shownCompanies: demand.length,
   };
 
-  // Subscribers: a paid plan is a plan other than free; a trial is a Free wallet inside its window.
-  const paidWallets = wallets.filter(wallet => wallet.plan !== "free");
+  // Subscribers (D-018, D-153): a wallet counts only while its paid plan is in force at nowMs
+  // (active banded including cancelled-inside-term, or an active catalog plan); a trial is a
+  // Free wallet inside its window. A stored non-free plan outside the rule is not a subscriber.
+  const paidWallets = wallets.filter(wallet => isPaidWalletInForce(wallet, nowMs));
   const byPlan = new Map<string, number>();
   for (const wallet of paidWallets) byPlan.set(wallet.plan, (byPlan.get(wallet.plan) ?? 0) + 1);
   let trialing = 0;
@@ -252,10 +269,24 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
     })
     .map(request => request.companyDomain.trim().toLowerCase()));
+  // ADMIN-baseline-no-transition-scope, ADMIN-baseline-no-transition-buckets (D-9000): the row counts the
+  // same in-window real-ask cohort as the weekly table beside it (isRealAsk and the table's UTC-week bucket
+  // rule weekKeyFor(createdAt, weeks) !== null), not a second raw SQL predicate: operator domains (and their
+  // listed aliases), admin accounts, suspended users and suspended people are excluded, and an ask before the
+  // earliest UTC week bucket is never counted even when it falls inside the rolling 28 days. Every transition
+  // for an in-bucket ask happens after its creation, so loadTransitionsSince(windowStartMs) covers it because
+  // every bucket start is on or after windowStartMs.
+  const transitionedIds = new Set(transitions.map(transition => transition.requestId));
+  const asksWithoutTransition = requests
+    .filter(request => {
+      const domain = request.companyDomain.trim().toLowerCase();
+      return weekKeyFor(toMs(request.createdAt), weeks) !== null && isRealAsk(request, domain) && !transitionedIds.has(request.id);
+    })
+    .length;
   const dataQuality = [
-    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
+    { id: "asks_without_transition", label: "Asks with no state-machine record", count: asksWithoutTransition, hint: "A request row in this window with no transition event at all; operator, admin, suspended and sandbox asks excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
-    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: paidWallets.filter(wallet => wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
+    { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: wallets.filter(wallet => wallet.plan !== "free" && wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
   ].filter(row => row.count > 0);
 
   return {
@@ -265,9 +296,11 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageAll: coverageRows,
     coverageSummary,
     demandSummary,
     demand,
+    demandAll: demandRows,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,
     referredWithin7DaysPct,

@@ -1,0 +1,12 @@
+{
+  "id": "PICKER-status-rows",
+  "title": "Tasks that share a plan row write status in their packet section",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-status-rows",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Done in D-134 (PR #395): the picker marks shared rows and the printed steps send their status to the packet's Status section."
+}

@@ -152,7 +152,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email adds job coverage and the D-064 supply reading.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
@@ -259,7 +259,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
     // COMPANY_SEO_ENABLED is false.
     name: "company-seo-refresh",
-    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 25 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),

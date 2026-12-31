@@ -57,7 +57,7 @@ describe("My asks empty state", () => {
     // The one action is real and leads to the live company directory.
     fireEvent.click(screen.getByRole("button", { name: "Explore companies" }));
     expect(go).toHaveBeenCalledWith("/explore");
-    expect(screen.getByRole("link", { name: "New request" }).getAttribute("href")).toBe("/explore");
+    expect(screen.getByRole("link", { name: "New referral" }).getAttribute("href")).toBe("/explore");
     // The kit's second next step survives the move (0e1ccba4): finish the profile.
     expect(screen.getByRole("link", { name: "Finish setup" }).getAttribute("href")).toBe("/onboarding");
   });
@@ -94,7 +94,7 @@ describe("My asks empty state", () => {
     expect(row?.getAttribute("href")).toBe("/conversation/12");
     expect(within(row as HTMLElement).getByTestId("goal-status").textContent).toBe("Accepted");
     expect(row?.textContent).toContain("2 new");
-    expect(document.querySelector("main")?.textContent).not.toContain("77");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("77");
     // The referrer's note reaches the thread, not an extra aside here.
     expect(screen.queryByLabelText("Referrer update")).toBeNull();
     expect(row?.textContent).not.toContain("I can introduce you to the hiring team.");

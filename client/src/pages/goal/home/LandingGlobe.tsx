@@ -69,7 +69,7 @@ export function linkGlobeCards(svg: SVGSVGElement, labels: { companies: string; 
  * transform only (index.css .sw-earth / .sw-orbits, 22s/29s) driven by the page's motion state
  * (LandingMotionToggle).
  */
-export function LandingGlobe({ className = "", pick = null }: { className?: string; pick?: LinkPick | null }) {
+export function LandingGlobe({ className = "", pick = null, island = false }: { className?: string; pick?: LinkPick | null; island?: boolean }) {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
   const artRef = useRef<HTMLDivElement>(null);
@@ -116,7 +116,7 @@ export function LandingGlobe({ className = "", pick = null }: { className?: stri
   }, [present]);
   return (
     <div data-testid="landing-globe" data-landing-stage data-pick={pick ? "true" : undefined} ref={stageRef} className={`sw-globe-stage ${className}`}>
-      <div className="sw-globe-art" ref={artRef} />
+      <div className="sw-globe-art" id={island ? "sw-island-globe-art" : undefined} ref={artRef} />
       {pick ? (
         <div aria-hidden="true" className="sw-globe-pick" data-testid="landing-globe-pick" data-logo={pick.logo ?? undefined}>
           {/* Keyed on the link: a new link settles in again. */}

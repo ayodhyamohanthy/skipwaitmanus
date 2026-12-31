@@ -1,0 +1,12 @@
+{
+  "id": "REGISTER-oct24",
+  "title": "Land the Oct 24 CEO rulings as one reviewed docs change: #621 (D-186, D-187), #620 (D-182 to D-185, D-188 to D-191) and #624 (D-193, the journey rows)",
+  "row": "D-163",
+  "packet": "docs/plans/STRANDED-OCT23.md",
+  "tier": 2,
+  "lane": "register-ceo",
+  "branch": "agent/queue/register-oct24",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Landed the Oct 24 CEO rulings as one docs pull request, #637: #621 (D-186, D-187), #620 (D-182 to D-185, D-188 to D-191) and #624 (D-193), plus D-197 and the D-199-era queue edges. #636's commits ride inside it. D-198 was withdrawn by D-200 before landing. Under D-200, a docs-only pull request passes the queue gate from any branch and lands on green required CI."
+}

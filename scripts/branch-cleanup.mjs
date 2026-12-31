@@ -24,8 +24,10 @@ import { fileURLToPath } from "node:url";
 import { RETENTION_LIST, classifyBranches, classifyLocal, markerOnlyCommits, markerPrefixOf, parseRetention, relatedTo, render, repoOfRemote, summarize } from "./branchHygieneCore.mjs";
 import { ciStateFromRuns } from "./nextTaskCore.mjs";
 import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 
-const LIST = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
+const ROWS = "docs/plans/rows";
 const BATCH = 20;
 const DEFAULT_MAX = 150;
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -114,14 +116,13 @@ function markerOnlyBranches(branches) {
 /** Everything the verdicts rest on, read fresh from origin and GitHub, and the verdicts. */
 async function snapshot() {
   if (tryGit("fetch", "-q", "--prune", "origin") === null) stop("git fetch origin failed", 2);
-  const raw = tryGit("show", `origin/main:${LIST}`);
-  if (raw === null) stop(`${LIST} is missing on origin/main`, 2);
-  let doc;
-  try { doc = JSON.parse(raw); } catch (e) { stop(`${LIST} is not valid JSON: ${e.message}`, 2); }
-  if (!/^[\w.-]+\/[\w.-]+$/.test(doc?.repo ?? "") || !Array.isArray(doc.tasks)) stop(`${LIST} needs repo and tasks`, 2);
+  const mainSha = tryGit("rev-parse", "--verify", "-q", "origin/main");
+  const doc = mainSha ? readRowRegisterAt(mainSha) : null;
+  if (doc === null) stop(`${ROWS} is missing or unreadable on origin/main`, 2);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(doc?.repo ?? "") || !Array.isArray(doc.tasks)) stop(`${ROWS} needs repo and tasks`, 2);
   // Every GitHub answer below describes doc.repo: act on them only for an origin that is that repository.
   const originRepo = repoOfRemote(tryGit("remote", "get-url", "origin"));
-  if (!originRepo || originRepo.toLowerCase() !== doc.repo.toLowerCase()) stop(`origin is ${originRepo ?? "unreadable"}, but ${LIST} names ${doc.repo}; ${NOTHING}`, 2);
+  if (!originRepo || originRepo.toLowerCase() !== doc.repo.toLowerCase()) stop(`origin is ${originRepo ?? "unreadable"}, but ${ROWS} names ${doc.repo}; ${NOTHING}`, 2);
   let retained = null;
   const holds = tryGit("show", `origin/main:${RETENTION_LIST}`);
   if (holds !== null) {
@@ -242,7 +243,7 @@ async function main() {
   let scope = rows => rows;
   if (args.only) {
     const task = first.doc.tasks.find(t => t.id === args.only);
-    if (!task) stop(`no task ${args.only} in ${LIST} on origin/main`);
+    if (!task) stop(`no task ${args.only} in ${ROWS} on origin/main`);
     scope = rows => rows.filter(r => relatedTo(task, r.name));
   }
   const rows = scope(first.rows);

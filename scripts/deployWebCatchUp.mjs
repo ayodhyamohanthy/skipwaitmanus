@@ -22,6 +22,8 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { boundedGitReader } from "./provenanceGitOutput.mjs";
+import { gitHubClient } from "./require-green-release.mjs";
+import { journeyTestedMainTarget } from "./releaseTarget.mjs";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const SITE = "https://skipwait.me/";
@@ -85,7 +87,7 @@ export function decideCatchUp(c) {
   if (!c.liveSha) return skip(`could not read the live web commit from ${SITE}; dispatch Deploy Web by hand if it is behind`, true);
   if (c.liveSha === target) return skip(`${target} is already live`);
   if (!c.liveIsAncestor) return skip(`live ${c.liveSha} is not an ancestor of ${target} (a rollback or a divergence); not overriding it`, true);
-  if (c.activeDeployForHead) return skip(`a Deploy Web run for ${target} is already queued or running`);
+  if (c.activeDeployForHead) return skip(`a Deploy Web run is already queued or running; this tick adds nothing`);
   const web = c.changedFiles.filter(f => matchesAnyPath(f, c.paths));
   if (!web.length) return skip(`no web-path change between live ${c.liveSha} and ${target}`);
   return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${target} with ${web.length} web-path file(s) changed, e.g. ${web[0]}` };
@@ -93,26 +95,48 @@ export function decideCatchUp(c) {
 
 const git = boundedGitReader();
 
-async function activeDeployFor(sha, env) {
-  const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/runs?head_sha=${sha}&per_page=50`;
+/**
+ * Is a Deploy Web run already in flight? Any run, not only one whose head is the target.
+ *
+ * RELEASE-catchup-sees-its-own-dispatch (28 Dec 2026): a `gh workflow run deploy-pages.yml` dispatch enters with the
+ * head at main's tip, which is not the resolved target, so filtering the list by head_sha=target never saw the run
+ * this workflow had just dispatched. The catch-up then dispatched again on the next tick, and again, and GitHub's
+ * default concurrency queue (one pending run per group) replaced each pending dispatch with the next arrival before a
+ * runner ever picked it up. Nothing deployed for hours while every run reported success or a cancellation.
+ */
+// RELEASE-gate-api-budget (28 Dec 2026): the same printed cost as the gate and the API catch-up, so a 403 names the
+// call that spent the budget. This path is small on purpose - one listing, no walk - and the count is here to prove it.
+export const reads = { total: 0 };
+
+export function activeDeployFrom(runs) {
+  return (runs ?? []).some(run => run.status !== "completed");
+}
+
+async function activeDeployFor(env) {
+  const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/runs?per_page=50`;
+  reads.total += 1;
   const res = await fetch(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`GitHub answered ${res.status} listing Deploy Web runs`);
-  const body = await res.json();
-  return (body.workflow_runs ?? []).some(r => r.status !== "completed");
+  return activeDeployFrom((await res.json()).workflow_runs);
 }
 
 /**
- * The deploy target, resolved exactly as the API deploy resolves its own: the head sha of the newest
- * successful ci.yml run on main. One API read, never a walk. Falling back to the CI head this run was raised
- * for keeps the guarantee (that commit's own CI concluded green) when the read fails.
+ * The deploy target, resolved by the same resolver the deploy itself uses (scripts/releaseTarget.mjs, reached through
+ * rollbackTarget web-target): the newest main commit whose own tree executed the journeys, anchored so it can never go
+ * backwards. Falling back to the CI head this run was raised for keeps the guarantee (that commit's own CI concluded
+ * green) when the read fails.
+ *
+ * RELEASE-one-target (28 Dec 2026): this used to resolve the newest green main commit, which is not what the deploy
+ * deploys. The two disagreed, so live never equalled the catch-up's target, every tick dispatched a deploy, and the
+ * deploy published a commit the catch-up would never count as live. One resolver, used by both, is the fix: the
+ * component that judges a deploy owed and the component that decides what to deploy cannot disagree.
  */
-export async function resolveTarget(env, fallback) {
-  const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1`;
+export async function resolveTarget(env, fallback, liveSha) {
   try {
-    const res = await fetch(url, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) return fallback;
-    const run = ((await res.json()).workflow_runs ?? [])[0];
-    return run && FULL_SHA.test(String(run.head_sha)) ? String(run.head_sha) : fallback;
+    const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN });
+    const isAncestor = (a, b) => { try { git("merge-base", "--is-ancestor", a, b); return true; } catch { return false; } };
+    const result = await journeyTestedMainTarget({ gh, deployed: liveSha, isAncestor });
+    return FULL_SHA.test(String(result.target ?? "")) ? String(result.target) : fallback;
   } catch {
     return fallback;
   }
@@ -132,17 +156,20 @@ async function main(env = process.env) {
   if (!FULL_SHA.test(ciHead)) throw new Error(`CI_HEAD_SHA is not a full SHA: ${ciHead}`);
   const paths = webPathsOf(readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8"));
   const mainTip = git("rev-parse", "HEAD");
-  const target = await resolveTarget(env, ciHead);
+  // The resolver anchors on what is live, so it is read first: one resolver, and it needs the same anchor the deploy
+  // uses or the two can still disagree about whether a deploy would go backwards.
   const liveSha = await readLiveSha();
+  const target = await resolveTarget(env, ciHead, liveSha);
   const reachable = sha => { try { git("cat-file", "-e", `${sha}^{commit}`); return true; } catch { return false; } };
   const liveIsAncestor = Boolean(liveSha && reachable(liveSha) && (() => { try { git("merge-base", "--is-ancestor", liveSha, target); return true; } catch { return false; } })());
   const changedFiles = liveSha && liveIsAncestor && liveSha !== target ? git("diff", "--name-only", liveSha, target).split("\n").filter(Boolean) : [];
-  const activeDeployForHead = liveSha && liveSha !== target ? await activeDeployFor(target, env) : false;
+  const activeDeployForHead = liveSha && liveSha !== target ? await activeDeployFor(env) : false;
   const decision = decideCatchUp({
     ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip, target,
     liveSha, liveIsAncestor, changedFiles, paths, activeDeployForHead,
   });
   const line = `Deploy Web catch-up: ${decision.deploy ? "deploying" : "skipped"}: ${decision.reason}`;
+  console.error(`Deploy Web catch-up: GitHub reads: ${reads.total}`);
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.
   console.error(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${line}\n`);

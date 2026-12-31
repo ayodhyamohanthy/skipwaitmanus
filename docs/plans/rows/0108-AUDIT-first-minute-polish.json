@@ -1,0 +1,26 @@
+{
+  "id": "AUDIT-first-minute-polish",
+  "title": "Four first-minute fixes: Enter in company search, Sign in for signed-out visitors, honest careers-site message, self-hosted Featured-on badges",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 2,
+  "lane": "audit-first-minute-polish",
+  "branch": "agent/queue/audit-first-minute-polish",
+  "status": "done",
+  "syncedTo": "D-490",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/pages/explore/CompanyJobs.tsx",
+    "client/src/pages/goal/how-it-works/LandingProofSections.tsx",
+    "client/public/",
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/pages/explore/companyJobs.test.tsx",
+    "client/src/pages/goal/how-it-works/landingFooterBadges.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B8. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

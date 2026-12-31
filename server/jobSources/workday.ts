@@ -17,9 +17,13 @@
 // sites (Accenture runs AccentureCareers, AccentureLeadershipCareers, AvanadeCareers and AvanadeLeadershipCareers on one
 // host). A bare host is still a valid token shape for every provider that only needs a host, so this widens the token
 // shape additively rather than changing it: `workdayTargetOf` accepts both and reports which it read.
+import { and, eq } from "drizzle-orm";
+import { catalogJobs } from "../../drizzle/schema";
+import { getDb } from "../db";
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
-import { fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
+import { fetchGuardedJson, fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
+import { boardCursorValue, boardPassStartedAt } from "./boardCursor";
 
 export const WORKDAY_PAGE_SIZE = 20;
 
@@ -46,6 +50,8 @@ export const WORKDAY_BASE_BACKOFF_MS = 5_000;
 export const WORKDAY_MIN_HOST_INTERVAL_MS = 3_000;
 export const WORKDAY_SWEEP_PAGE_BUDGET = 6;
 /** The count Workday reports is capped here, so a board reporting exactly this is not reporting its own size. */
+// D-1283: this cap is ours, not the provider's. It ends a pass so a cursor stops walking past the end of a search that
+// cannot return more; a listing whose pass ended here says so instead of letting the count read as a size.
 export const WORKDAY_TOTAL_CAP = 2000;
 const hostLastRequestAt = new Map<string, number>();
 export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
@@ -160,7 +166,19 @@ export function workdayPageTotal(payload: unknown): number | null {
   return typeof total === "number" && Number.isFinite(total) && total >= 0 ? total : null;
 }
 
-/** One posting as a catalog job. The list carries no description, no real date and no work mode, so none is invented. */
+/**
+ * JOBS-workday-work-mode (#5730): the posting's own location label is the one mode signal the list payload carries
+ * ("Remote, UK", "Taiwan - Remote", "Hybrid - London"). A label with no mode word stays `unknown` - never the
+ * greenhouse parser's onsite default, which would publish a located role the employer never stated.
+ */
+export function workdayWorkModeFromLocation(location: string | null | undefined): "hybrid" | "remote" | "unknown" {
+  const text = typeof location === "string" ? location : "";
+  if (/\bhybrid\b/i.test(text)) return "hybrid";
+  if (/\bremote\b/i.test(text)) return "remote";
+  return "unknown";
+}
+
+/** One posting as a catalog job. The list carries no description or real date; the mode comes only from its label. */
 export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): NormalizedCatalogJob | null {
   const title = typeof posting.title === "string" ? posting.title.trim() : "";
   const externalPath = typeof posting.externalPath === "string" ? posting.externalPath.trim() : "";
@@ -182,7 +200,7 @@ export function workdayJobOf(target: WorkdayTarget, posting: WorkdayPosting): No
     title,
     rawLocation: location || null,
     locations: singlePlace ? [location] : [],
-    workMode: "unknown",
+    workMode: workdayWorkModeFromLocation(location),
     department: null,
     applyUrl,
     snippet: "",
@@ -252,6 +270,152 @@ export async function fetchWorkdayPostingFacts(
 }
 
 /**
+ * JOBS-workday-work-mode (#5730): the CXS detail endpoint for one posting. The list payload carries no mode; the
+ * detail's `jobPostingInfo.remoteType` states it on tenants that set one (observed 27 Dec 2026: Genpact "Hybrid"
+ * and "Office", Salesforce "Remote Home-Based" and "Office - Flexible"); Postman and Expedia answer no remoteType.
+ */
+export function workdayDetailUrl(target: WorkdayTarget, externalPath: string): string | null {
+  if (!target.site) return null;
+  const path = (externalPath ?? "").trim();
+  if (!path.startsWith("/job/") || path.includes("..") || path.includes("?") || path.includes("#")) return null;
+  return `https://${target.host}/wday/cxs/${target.tenant}/${target.site}${path}`;
+}
+
+/** The Workday target and posting path a public apply URL names, or null when it is not a Workday posting URL. */
+export function workdayDetailTargetOf(applyUrl: string): { target: WorkdayTarget; externalPath: string } | null {
+  try {
+    const raw = String(applyUrl ?? "");
+    if (/(?:^|[/?])\.\.(?:[/?#]|$)/.test(raw)) return null;
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const host = url.hostname.toLowerCase();
+    if (!host.endsWith(".myworkdayjobs.com")) return null;
+    const parts = url.pathname.split("/").filter(Boolean).map(part => { try { return decodeURIComponent(part); } catch { return part; } });
+    const jobIndex = parts.indexOf("job");
+    if (jobIndex < 1) return null;
+    const siteParts = parts.slice(0, jobIndex);
+    if (siteParts.length > 1 && /^[a-z]{2}(?:-[A-Za-z]{2})?$/.test(siteParts[0])) siteParts.shift();
+    if (siteParts.length !== 1) return null;
+    const target = workdayTargetOf(`${host}/${siteParts[0]}`);
+    if (!target) return null;
+    const tail = parts.slice(jobIndex);
+    if (tail.length >= 2 && tail[tail.length - 1] === "apply") tail.pop();
+    const externalPath = `/${tail.join("/")}`;
+    return workdayDetailUrl(target, externalPath) ? { target, externalPath } : null;
+  } catch { return null; }
+}
+
+/**
+ * The mode a Workday detail `jobPostingInfo.remoteType` states, over the values observed on the admitted tenants
+ * (27 Dec 2026): "Remote Home-Based" -> remote; "Hybrid" -> hybrid; "Office" -> onsite; "Office - Flexible" and
+ * any unrecognised value stay unknown, because a flexible office is not a stated mode. A tenant with no
+ * remoteType keeps the mode its location label gave.
+ */
+export function workdayRemoteTypeMode(value: unknown): "onsite" | "hybrid" | "remote" | "unknown" {
+  if (typeof value !== "string") return "unknown";
+  const text = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!text || text.includes("flexible")) return "unknown";
+  if (/\bremote\b/.test(text)) return "remote";
+  if (/\bhybrid\b/.test(text)) return "hybrid";
+  if (/\b(?:on-?site|office)\b/.test(text)) return "onsite";
+  return "unknown";
+}
+
+/** The detail payload's jobPostingInfo.remoteType, or null when the answer is not a Workday detail payload. */
+export function parseWorkdayDetailRemoteType(payload: unknown): { remoteType: string | null } | null {
+  if (!payload || typeof payload !== "object") return null;
+  const info = (payload as { jobPostingInfo?: unknown }).jobPostingInfo;
+  if (!info || typeof info !== "object" || Array.isArray(info)) return null;
+  const remoteType = (info as { remoteType?: unknown }).remoteType;
+  return { remoteType: typeof remoteType === "string" && remoteType.trim() ? remoteType.trim() : null };
+}
+
+/**
+ * Read one posting's detail remoteType under the board reader's rules: an admitted target only, no request inside
+ * a host's 429 wait, the host's minimum interval held before the request, and a 429/403 remembered per host with
+ * no retry here.
+ */
+export async function fetchWorkdayDetailRemoteType(
+  target: WorkdayTarget,
+  externalPath: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"]; now?: () => number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ ok: true; remoteType: string | null } | { ok: false; reason: string }> {
+  const url = workdayDetailUrl(target, externalPath);
+  if (!url || !target.site) return { ok: false, reason: "invalid_input" };
+  if (!workdayTargetAdmitted(target) || !isSourceAdmitted("workday", `${target.host}/${target.site}`)) return { ok: false, reason: "invalid_input" };
+  const now = opts.now ?? (() => Date.now());
+  const readyAt = workdayHostReadyAt(target.host);
+  if (readyAt > now()) return { ok: false, reason: "throttled" };
+  const last = hostLastRequestAt.get(target.host);
+  if (last !== undefined) {
+    const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now() - last);
+    if (wait > 0) await (opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))))(wait);
+  }
+  hostLastRequestAt.set(target.host, now());
+  const read = await fetchGuardedJson(url, { allowedHost: [target.host], fetchImpl: opts.fetchImpl });
+  if (!read.ok) {
+    if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) noteWorkdayThrottle(target.host, read.retryAfterMs, now());
+    return { ok: false, reason: read.reason };
+  }
+  const parsed = parseWorkdayDetailRemoteType(read.payload);
+  if (!parsed) return { ok: false, reason: "invalid_payload" };
+  return { ok: true, remoteType: parsed.remoteType };
+}
+
+/** One job's mode read is not repeated on every page view; a failed, throttled or empty answer waits this long. */
+export const WORKDAY_DETAIL_RETRY_MS = 10 * 60_000;
+const detailAttemptedAt = new Map<number, number>();
+const detailInFlight = new Set<number>();
+
+/** Forget every in-flight and retry record. Tests only. */
+export function resetWorkdayDetailStateForTests(): void {
+  detailAttemptedAt.clear();
+  detailInFlight.clear();
+}
+
+/** Persist a sourced Workday mode over an unknown stored mode only; a stated mode is never overwritten. */
+export async function persistWorkdayWorkMode(jobId: number, mode: "onsite" | "hybrid" | "remote"): Promise<boolean> {
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) return false;
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.update(catalogJobs).set({ workMode: mode }).where(and(eq(catalogJobs.id, jobId), eq(catalogJobs.workMode, "unknown")));
+  const header = Array.isArray(result) ? result[0] : result;
+  return Number((header as { affectedRows?: number } | undefined)?.affectedRows ?? 0) > 0;
+}
+
+/**
+ * JOBS-workday-work-mode (#5730): when a job page reads a Workday job whose stored mode is still unknown, source
+ * the detail remoteType in the background and persist the mode so later reads carry it. Never awaited by a page
+ * request; at most one read per job at a time and none again inside WORKDAY_DETAIL_RETRY_MS; a 429 is remembered
+ * on the host and leaves the row unknown.
+ */
+export function resolveWorkdayWorkModeInBackground(
+  jobId: number,
+  applyUrl: string,
+  opts: { fetchImpl?: GuardedFetchOptions["fetchImpl"]; now?: () => number; sleep?: (ms: number) => Promise<void>; persist?: (jobId: number, mode: "onsite" | "hybrid" | "remote") => Promise<boolean> } = {},
+): Promise<void> {
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) return Promise.resolve();
+  const parsed = workdayDetailTargetOf(applyUrl);
+  if (!parsed) return Promise.resolve();
+  const at = (opts.now ?? (() => Date.now()))();
+  const attempted = detailAttemptedAt.get(jobId);
+  if (attempted !== undefined && at - attempted < WORKDAY_DETAIL_RETRY_MS) return Promise.resolve();
+  if (detailInFlight.has(jobId)) return Promise.resolve();
+  detailAttemptedAt.set(jobId, at);
+  detailInFlight.add(jobId);
+  return (async () => {
+    try {
+      const read = await fetchWorkdayDetailRemoteType(parsed.target, parsed.externalPath, opts);
+      if (!read.ok || read.remoteType === null) return;
+      const mode = workdayRemoteTypeMode(read.remoteType);
+      if (mode === "unknown") return;
+      await (opts.persist ?? persistWorkdayWorkMode)(jobId, mode);
+    } catch { /* an unread or unsaved mode leaves the row unknown; the page has already answered */ }
+    finally { detailInFlight.delete(jobId); }
+  })();
+}
+
+/**
  * Reads a Workday career site: page after page until a page comes back with fewer rows than asked for, or the page cap
  * is reached. `total` is read for nothing and never ends the read.
  */
@@ -297,7 +461,32 @@ export async function fetchWorkdayJobBoard(
   // read across consecutive sweeps instead of being restarted from the top and never finishing.
   let offset = workdayCursorOf(source.etag);
   const resumed = offset > 0;
+  // JOBS-absence-by-pass (owner, 24 Dec 2026): the stamp of the pass this read belongs to, carried across slices in
+  // the cursor. A read that starts at the top begins a pass; a resumed read keeps the one it was already in. It is
+  // taken once, at the read's start, because every slice of one read belongs to the same pass - including the tail
+  // return below, which is outside the page loop.
+  const passStartedAt = boardPassStartedAt(source.etag) ?? new Date(opts.now?.() ?? Date.now());
   let pagesRead = 0;
+  // Whether this read ended because a window added nothing, which is the one end that is the board's own end without
+  // the board having said so. It is named separately so the tail return can say which end it reached.
+  let endedByRepeatedWindow = false;
+  // JOBS-cap-repeat (owner, 26 Dec 2026): at or above the provider's cap, a window that adds nothing is the cap
+  // talking, not the board ending. Workday repeats ids it has already served past that point, so the repetition says
+  // "there is no new page here", never "the board has ended". Genpact, measured 25-26 Dec 2026: the repeated window
+  // ended a pass at a capped total, the pass closed the 255 postings it had not returned (2117 -> 1862), the next pass
+  // re-added 100 of them, and the count oscillated. Ending at the cap instead closes nothing, because a board of
+  // exactly the cap cannot be told from a truncated one.
+  let endedAtCap = false;
+  // JOBS-accumulate (owner, 25 Dec 2026): Workday caps every search at 2,000 postings, so an offset at or past that cap
+  // has nothing left to read - there is no page 2,001 to ask for. Genpact's cursor climbed to 4,680 doing exactly that,
+  // six requests a sweep for ids it already held, and its walk could never end because the board's own total is the cap
+  // and a capped total is deliberately never trusted as a size. This ends the pass instead of walking past the end.
+  if (offset >= WORKDAY_TOTAL_CAP) {
+    // `cap`, not `end` (JOBS-absence-by-pass, owner, 25 Dec 2026): this pass is over, but the board was not read
+    // whole - a board of exactly the cap cannot be told from a truncated one - so the end may close nothing and must
+    // not mark the board as read in full. boardPassCompletion is what enforces both.
+    return { ok: true, notModified: false, jobs, bytes, etag: null, whole: false, passComplete: "cap" };
+  }
   while (pagesRead < budget) {
     // Inside a wait this host set: make no request at all, and let the sweep come back later. A throttled source
     // finishes on a later sweep rather than fighting for it in this one.
@@ -305,7 +494,7 @@ export async function fetchWorkdayJobBoard(
     const readyAt = workdayHostReadyAt(target.host);
     if (readyAt > now) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 429, retryAfterMs: readyAt - now };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     // Never back to back: hold the host's minimum interval before each request after the first.
     const last = hostLastRequestAt.get(target.host);
@@ -321,7 +510,7 @@ export async function fetchWorkdayJobBoard(
     // must not be read off it. The flag, not the key, is what distinguishes the two shapes.
     if (read.ok && read.notModified) {
       if (pagesRead === 0) return { ok: false, reason: "http_error", status: 304 };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     if (!read.ok) {
       // 429 or 403 from the host: remember the wait per host and stop. Never a retry here.
@@ -332,20 +521,30 @@ export async function fetchWorkdayJobBoard(
         return { ok: false, reason: "http_error", status: read.status, ...(read.retryAfterMs === undefined ? {} : { retryAfterMs: read.retryAfterMs }) };
       }
       if (pagesRead === 0) return { ok: false, reason: read.reason };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     bytes += read.bytes;
     const postings = workdayPagePostings(read.payload);
     if (!postings) {
       if (pagesRead === 0) return { ok: false, reason: "invalid_payload" };
-      return { ok: true, notModified: false, jobs, bytes, etag: `cursor:${offset}`, whole: false };
+      return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     if (boardTotal === null) boardTotal = workdayPageTotal(read.payload);
     pagesRead += 1;
     if (postings.length === 0) { finished = true; break; }
+    let added = 0;
     for (const posting of postings) {
       const job = workdayJobOf(target, posting);
-      if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); }
+      if (job && !seen.has(job.externalId)) { seen.add(job.externalId); jobs.push(job); added += 1; }
+    }
+    // A window that adds nothing is the end of the board. Past its end the API repeats postings it has already served,
+    // so no short page ever arrives and the walk would otherwise continue forever, one window an hour, re-reading ids
+    // the row already holds. This is the signal that does not depend on trusting the board's reported total.
+    if (added === 0 && pagesRead > 0) {
+      finished = true;
+      endedByRepeatedWindow = true;
+      endedAtCap = boardTotal !== null && boardTotal >= WORKDAY_TOTAL_CAP;
+      break;
     }
     // Nothing new at the top of the board: the caller already holds every id on the first page, so the rest of the
     // walk would only re-read rows it has. This only applies to a read that started at the top.
@@ -373,5 +572,14 @@ export async function fetchWorkdayJobBoard(
   // publication said complete over its last 96. Only a read that started at offset 0 and reached the end in one pass
   // may close what it did not return; a resumed read never closes, and the nine-hour absence rule retires what really
   // vanished.
-  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : `cursor:${offset}`, whole: finished && !resumed, passComplete: finished };
+  // JOBS-absence-by-pass (owner, 25 Dec 2026): `end` says this read was itself a pass over the board from the top to
+  // its own end, which is what a repeated window proves when the read started at the top. A resumed read that reaches
+  // the same end is not a whole pass on its own - it is the last window of one - so it says only that it reached the
+  // end (`true`), and boardPassCompletion decides whether that finishes the pass it belongs to.
+  // JOBS-cap-repeat: a repeated window on a capped board names itself `cap`, exactly like an offset past the cap, so
+  // boardPassCompletion cannot treat it as the end of a pass and the store closes nothing on it.
+  const passComplete = finished
+    ? (endedAtCap ? "cap" as const : endedByRepeatedWindow && !resumed ? "end" as const : true as const)
+    : false;
+  return { ok: true, notModified: false, jobs, bytes, etag: finished ? null : boardCursorValue(offset, passStartedAt), whole: finished && !resumed && !endedAtCap, passComplete };
 }

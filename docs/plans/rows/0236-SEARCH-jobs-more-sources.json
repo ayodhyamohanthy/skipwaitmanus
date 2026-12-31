@@ -1,0 +1,24 @@
+{
+  "id": "SEARCH-jobs-more-sources",
+  "title": "More companies show their careers jobs: Workable, Personio, BambooHR, Rippling, Teamtailor, Recruitee and schema.org JobPosting, each proven the company's (Base, D-431)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 2,
+  "lane": "search-jobs-more-sources",
+  "branch": "agent/queue/search-jobs-more-sources",
+  "status": "done",
+  "syncedTo": "D-452",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/",
+    "server/discoveredJobBoards.ts",
+    "server/discoveredCompanyJobs.ts",
+    "server/discoveredCompanyJobs.test.ts",
+    "server/discoveredJobsPage.ts",
+    "shared/discoveredJobs.ts",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Permitted keyless sources only, robots/terms re-checked at build; D-424 (3) ownership proof; SmartRecruiters stays unread.",
+  "epic": "ROADMAP"
+}

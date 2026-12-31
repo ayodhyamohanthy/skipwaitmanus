@@ -1,0 +1,27 @@
+{
+  "id": "D-048-K-admin",
+  "title": "Delete the old admin design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-admin",
+  "branch": "agent/queue/d048-k-admin",
+  "status": "done",
+  "syncedTo": "D-363",
+  "dependsOn": [
+    "D-048-release-platform"
+  ],
+  "owns": [
+    "client/src/pages/AdminOverview.tsx",
+    "client/src/pages/AdminReview.tsx",
+    "client/src/pages/goal/admin/**",
+    "scripts/kit-screens/fixtures/*__goal-admin-*.json",
+    "client/src/lib/goalSurfaces.ts",
+    "client/src/components/goal/wrapper/appWrapper.goal.test.tsx",
+    "client/src/pages/adminOverview.test.tsx",
+    "client/src/pages/adminReview.test.tsx",
+    "client/src/components/admin/**"
+  ],
+  "note": "Completion effective only on protected merge of PR #1322. Source 094c532d removes the two inline Kit admin bodies and four exclusive presentation modules; lazy exports/fallbacks, goal implementations, shared APIs/models, required notes, exact decision payloads and access/privacy behavior are preserved. Baseline release d6dd9c66 is done; D-349 suspends soak. Focused admin coverage, TypeScript/build/audits pass; 24/24 desktop/mobile pairs are pixel-identical with equal requests/payloads. Full local suite: 7,773 passed, 6 unchanged-suite failures, 18 skipped; preserved, not green or rerun. Exact-source CI 44526234882 passed; final current-main CI and canonical verification remain required. Main e7783e10 integrated with both task histories preserved. Full assertion map, gate/browser receipts and prior writer preservation: docs/plans/D-048-retire.md and design/goal-ui/captures/admin/retire-814e. Rollback is a protected revert of this PR.",
+  "epic": "D-048-p3"
+}

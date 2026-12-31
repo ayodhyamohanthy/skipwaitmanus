@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-policy",
+  "title": "Delete the old policy design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-policy",
+  "branch": "agent/queue/d048-k-policy",
+  "status": "done",
+  "syncedTo": "D-366",
+  "dependsOn": [
+    "D-048-release-platform"
+  ],
+  "owns": [
+    "client/src/components/PolicyPageShell.tsx",
+    "client/src/pages/GuidePage.tsx",
+    "client/src/pages/goal/policy/**",
+    "client/src/pages/goal/policy/policyText.goal.test.tsx",
+    "client/src/pages/goal/system/goalEmails.releaseDrift.test.tsx",
+    "client/src/pages/support.promises.test.tsx"
+  ],
+  "note": "D-366 re-sync (Nov 19, GPT-6.1 Sol · c120): follow docs/plans/D-048-retire.md's Policy retirement current text baseline. Remove only the old layout/switch after preserving current origin/main legal/guide text and the D-365 business identity; never port old proprietor-name or personal-mailbox expectations. Keep current allowed postal/phone facts where already displayed; Support retains its separate support-only contract. Run noPersonalName.test.ts unchanged; preserve negative source/rendered identity assertions, policy article/summary/guide/FAQ/contact/anchor/SEO/prerender checks and the non-policy pricing/support boundary. Port flag-off and synthetic policy assertions without weakening unrelated GoalEmails checks; document every replacement. No legal/copy, behavior, route, price, login, flag or shared data change. Runtime rollback is a protected retirement revert retaining D-365 and later approved content. policy stays RELEASED. D-349 launch mode suspends the soak; otherwise the packet's release/soak/Sentry rules apply. Current path-tier review, required exact-head CI, desktop/phone capture and canonical-release gates remain. This row's status/order/branch/owns/dependencies do not change; this docs re-sync performs no runtime retirement or release.",
+  "epic": "D-048-p3"
+}

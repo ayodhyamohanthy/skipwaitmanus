@@ -38,6 +38,7 @@ import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
+import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompany, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -47,7 +48,7 @@ import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -80,7 +81,7 @@ export default function Ask() {
   })();
   const directoryCompany = slugCompany ?? urlCompany;
 
-  const composer = useAskComposer(directoryCompany);
+  const composer = useAskComposer(directoryCompany, { companyLookupPending: directory.isPending });
   const company = composer.discoveredCompany ? null : directoryCompany;
   // D-832: the directory list omits presence (D-174 public payload); the company detail carries it.
   const companyDetail = useCompany(company?.slug ?? "", { enabled: Boolean(company) });
@@ -155,6 +156,7 @@ export default function Ask() {
                 <>
                   <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
                   <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                  <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={companyPresence} />
                 </>
               ) : null}
               <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
@@ -173,7 +175,7 @@ export default function Ask() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2">Put the link back</button></p>
+                  <p className="text-g-meta text-g-ink-2">Asking at {companyName ?? "this company"} without the private link. Your job link and reasons stay. <button type="button" onClick={composer.fastLinkNotice.restore} className="font-semibold underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Put the link back</button></p>
                 )}
               </div>
             ) : null}
@@ -198,11 +200,18 @@ export default function Ask() {
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{authPending ? "The cost and your balance show once sign-in is checked." : composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
-                {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
+                {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+                {composer.creditGap ? (
+                  <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+                    You have no referral to use for this request yet.{" "}
+                    <Link href={composer.creditGap.href} onClick={composer.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+                  </p>
+                ) : null}
+                {/* D-438 (on: shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
                 <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
-                {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
+                {composer.sendError ? <div role="alert" data-testid="ask-send-error" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}
                 {/* D-1131: the consequence, before they commit, in the words the server enforces. It sits
                     above the Send control, not below it: the phone screenshot showed it under the button,
                     where a person taps before they ever read it. */}
@@ -248,7 +257,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
   return (
     <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
       <div className="grid gap-2">
-        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">01 · Official job posting</p>
+        <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">{isJobsListPreview(composer.jobLinkPreview) ? "01 · Jobs list" : "01 · Official job posting"}</p>
         <GoalField
           label={composer.linkOptional ? "Job link (optional)" : "Job link"}
           htmlFor={linkId}
@@ -257,6 +266,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
         >
           <GoalTextInput
             id={linkId}
+            data-ask-send-field="link"
             type="url"
             inputMode="url"
             autoCapitalize="none"
@@ -269,9 +279,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
             onBlur={composer.onUrlBlur}
           />
         </GoalField>
-        {/* MOBILE-device-native (switch off): paste a job link in one tap while the field is empty. */}
+        {/* MOBILE-device-native (on: client/src/lib/deviceNative.ts:12, MOBILE_DEVICE_NATIVE = true): paste a job link in one tap while the field is empty. */}
         {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
-        {/* D-094 item 2 (switch off): what the posting says, under its link. */}
+        {/* D-094 item 2 (on: client/src/pages/explore/jobLinkPrefill.ts:14, JOB_LINK_PREFILL_ENABLED = true): what the posting says, under its link. */}
         <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
         {/* D-781: an unreadable link keeps the typed reasons while the seeker chooses a company and role. */}
         {composer.chooseCompany ? (
@@ -283,7 +293,9 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           </div>
         ) : null}
         {composer.postSelection ? (
-          <p className="text-pretty text-g-meta text-g-ink-3">{`The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
+          <p className="text-pretty text-g-meta text-g-ink-3">{composer.postRules.length > 0
+            ? "The employee who posted this role sees your referral request and decides it alone, because the post has rules. If they pass, it closes with the line they give and does not open to other verified referrers at the company."
+            : `The employee who posted this role sees your referral request first, for ${OPPORTUNITY_FIRST_LOOK_HOURS} hours. After that, other verified referrers at the company can pick it up.`}</p>
         ) : null}
       </div>
 
@@ -298,7 +310,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           {!composer.signedIn && !authPending ? (
             <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
           ) : composer.resumeView ? (
-            <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+            <div data-ask-send-field="resume" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline bg-g-surface-sunken py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
               <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
               <span title={composer.resumeView.name} className="min-w-0 truncate text-g-body text-g-ink">{composer.resumeView.name}</span>
               <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
@@ -307,7 +319,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
               </label>
             </div>
           ) : (
-            <label className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-g-control border border-dashed border-g-control-edge bg-g-surface-sunken px-4 py-5 text-center text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:border-g-ink hover:bg-g-surface-hover">
+            <label data-ask-send-field="resume" className="flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-g-control border border-dashed border-g-control-edge bg-g-surface-sunken px-4 py-5 text-center text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:border-g-ink hover:bg-g-surface-hover">
               <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
               <span>Add your resume</span>
               <span className="text-g-meta font-normal text-g-ink-3">PDF, Word document, PNG, or JPEG — shared only after acceptance</span>
@@ -317,7 +329,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
         </GoalField>
       </div>
 
-      <fieldset className="grid gap-2 border-t border-g-hairline pt-5">
+      <fieldset data-ask-send-field="reasons" className="grid gap-2 border-t border-g-hairline pt-5">
         <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>

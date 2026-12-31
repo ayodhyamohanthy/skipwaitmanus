@@ -1,0 +1,20 @@
+{
+  "id": "REFER-conversation-action-stepup",
+  "title": "A referrer action on /conversation/:id refused with 403 work_email_code_required (the 12-hour work-email step-up proof expired or a second tab superseded it) shows only 'Confirm your work email with a code to continue.' beside the still-open accept step or message box and never the in-session work-email step-up that /queue, /inbox, /referrer, /referrer-home and /email-review/:linkToken render in place on the same refusal",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-conversation-action-stepup.md",
+  "tier": 2,
+  "lane": "refer-conversation-action-stepup",
+  "branch": "agent/queue/refer-conversation-action-stepup",
+  "status": "done",
+  "syncedTo": "D-1361",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/conversation/referralConversation.stepup.test.tsx",
+    "docs/plans/REFER-conversation-action-stepup.md",
+    "docs/plans/rows/1627-REFER-conversation-action-stepup.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main 3ac26a5ed. Code read: server/referrerSessionGate.ts refuses a referrer action with workEmailCodeRequiredBody() (shared/referrerStepUp.ts:25-26) when the session has no fresh work-email proof; STEP_UP_PROOF_TTL_MS is 12 hours (shared/referrerStepUp.ts:21) and supersedeProofs leaves one live proof per session (server/referrerStepUp.ts:47-48); threadApi.ts:164,173-190,266,270,287,302,315,319 raises notifyWorkEmailCodeRequired() and throws ThreadCodeRequiredError for every thread action; useReferrerAccess.ts:75,81 subscribes to that signal and refetches codeRequired: true (server/privateReferralRoutes.ts:1468), so access.status becomes code_required. MyCompanyInbox.tsx:372, GoalInbox.tsx:184, GoalReferrer.tsx:234,476, GoalReferrerHome.tsx:288-292,310-311 and GoalEmailReviewAction.tsx:191-193,274 all render GoalWorkEmailStepUp from that verdict in place. ReferralConversation.tsx:41 holds a local codeRequired flag set only by reload()'s catch of loadThread (ReferralConversation.tsx:80-82), and the step-up renders only inside if (codeRequired) (:121-140); the action callbacks (:205-210) and send (:142-151) never set it — ReferrerConversation.tsx:175-177 catches into actionError (:355,:375) and messageError (:465) — so after the refusal the pending view and accept step stay with the bare sentence and no code field; access.status is code_required but nothing reads it. Measured on a local dev server (5dab6b1da, files unchanged on 3ac26a5ed), mocked API, 390x844: /conversation/601 pending thread, Accept & connect -> vouch + official-process tick -> Accept with POST /api/company-referrals/601/one-click-review 403 work_email_code_required and access codeRequired:true -> #conversation-accept-step still open, only role=alert 'Confirm your work email with a code to continue.', no [data-skipwait-screen='referrer-step-up'], no verify/step-up/sign-in link. A reload recovers (D-923 first-load path). Existing pins cover the first-load refusal only (referralConversation.stepup.test.tsx:54,74,109,130). Not covered: D-923 (first-load), D-901, D-1356 (PR #6120), D-1345 (PR #6103), D-1331, D-1304, D-1311; board and 100 open PRs checked 27 Dec 2026. Fix per packet docs/plans/REFER-conversation-action-stepup.md: when a referrer action rejects with ThreadCodeRequiredError, put the page into the same codeRequired state so GoalWorkEmailStepUp renders in place and the same thread reopens after confirm; keep seeker-side and non-code refusals unchanged; red-first cases in referralConversation.stepup.test.tsx; no server, API, schema, migration, switch, env, dependency, price, money, business, login, identity, privacy, legal or ranking change. Packet docs/plans/REFER-conversation-action-stepup.md."
+}

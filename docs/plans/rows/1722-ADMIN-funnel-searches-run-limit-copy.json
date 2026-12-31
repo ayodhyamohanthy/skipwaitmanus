@@ -1,0 +1,22 @@
+{
+  "id": "ADMIN-funnel-searches-run-limit-copy",
+  "title": "The Activation funnel drawer-counter panel added by open PR #6161 says 'Searches run counts admitted /api/jobs/results calls before the store read.' but after merged PR #6253 (D-1393) the counter is written by admitted non-crawler GET /api/search and by /api/jobs/results only on a first-page (offset 0, not explore=1) request with words or a filter — change only that limit sentence and pin it once ADMIN-funnel-drawer-counters lands (D-1393, D-1365, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-funnel-searches-run-limit-copy.md",
+  "tier": 3,
+  "lane": "admin-funnel-searches-run-limit-copy",
+  "branch": "agent/queue/admin-funnel-searches-run-limit-copy",
+  "status": "done",
+  "syncedTo": "D-1561",
+  "dependsOn": [
+    "ADMIN-funnel-drawer-counters"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-funnel-searches-run-limit-copy.md",
+    "docs/plans/rows/1722-ADMIN-funnel-searches-run-limit-copy.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers D-018 panel, D-054 analytics), 28 Dec 2026, origin/main 381cc2796. PR #6161 (agent/queue/admin-funnel-drawer-counters, open, head 03ee91c6a) adds the drawer-counter section to client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx with line 69: 'Searches run counts admitted /api/jobs/results calls before the store read. Ask drawer opened and drafts saved from search are browser-reported after the drawer opens and after a draft save succeeds, so a missed report is not counted. Counts only — no person or query text.' PR #6253 merged as cf40bbb5c (D-1393) changed the counting: server/searchRoutes.ts counts one search_executed per admitted non-crawler GET /api/search (after Zod parse and per-IP rate limit, before deps.search); server/jobExplorerRoutes.ts startsJobSearch counts /api/jobs/results only when offset is 0, explore !== '1' and q is non-empty or a filter (company/location/loc/workMode/level/function/posted/postedSalary/referrer/industry) is set, so continuation pages (offset 50,100), the bare /jobs browse and the Explore paged read (explore=1) write nothing. The sentence therefore omits /api/search and misstates /api/jobs/results. D-1393 kept the admin panel and its copy out of scope; the owner row ADMIN-funnel-drawer-counters (1628, todo, PR #6161) still carries the old rule; other funnel-copy rows D-1551 (ADMIN-funnel-conversion-coverage-copy) and D-1530 (ADMIN-funnel-drafted-conversion-cohort) cover different wording. Fix per packet docs/plans/ADMIN-funnel-searches-run-limit-copy.md: change only that limit sentence to 'Searches run counts each admitted search once: searches on /api/search and first-page searches on /api/jobs/results (continuation pages and the bare /jobs browse are not counted).' keep the rest of the limit paragraph and muted style; pin it in client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx; build after ADMIN-funnel-drawer-counters lands, merge main and keep both; if PR #6161 updates the sentence itself, close this row as already done. No change to counts, shared/activationFunnel.ts, server routes, funnelCounter.ts, other copy, schema, migration, switch, env key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/ADMIN-funnel-searches-run-limit-copy.md."
+}

@@ -9,7 +9,50 @@
 //
 // A send that follows another send to the same recipient while that earlier code is still live
 // (10 minutes) counts as a resend as well as a send.
+import { and, asc, gt, gte, inArray } from "drizzle-orm";
+import { operationalActivityLogs } from "../drizzle/schema";
 import { DEFAULT_CODE_FUNNEL_DAYS, SIGN_IN_CODE_ACTIONS, SIGN_IN_CODE_LIFETIME_MS, type SignInCodeFunnel, type SignInCodeRow } from "../shared/signInCodeFunnel";
+import type { getDb } from "./db";
+
+type SignInCodeDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+/** Rows read per keyset page: an in-window read is never one capped page. */
+export const SIGN_IN_CODE_EVENT_BATCH = 500;
+
+/**
+ * D-1420 (ADMIN-signin-code-funnel-window): every sign-in code event at or after `since`, read in
+ * ascending id keyset pages until a short page. A page that does not move past the last id throws
+ * rather than returning a partial window; only the five aggregate columns are returned, never an id.
+ */
+export async function readSignInCodeEventsSince(db: SignInCodeDb, since: Date, batch: number = SIGN_IN_CODE_EVENT_BATCH): Promise<SignInCodeRow[]> {
+  const pageSize = Number.isInteger(batch) && batch > 0 ? batch : SIGN_IN_CODE_EVENT_BATCH;
+  const rows: SignInCodeRow[] = [];
+  let afterId = 0;
+  for (;;) {
+    const page = await db.select({
+      id: operationalActivityLogs.id,
+      action: operationalActivityLogs.action,
+      outcome: operationalActivityLogs.outcome,
+      metadata: operationalActivityLogs.metadata,
+      createdAt: operationalActivityLogs.createdAt,
+    }).from(operationalActivityLogs)
+      .where(and(
+        inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]),
+        gte(operationalActivityLogs.createdAt, since),
+        gt(operationalActivityLogs.id, afterId),
+      ))
+      .orderBy(asc(operationalActivityLogs.id)).limit(pageSize);
+    if (page.length === 0) break;
+    let lastId = afterId;
+    for (const row of page) {
+      rows.push({ action: row.action, outcome: row.outcome, metadata: row.metadata, createdAt: row.createdAt });
+      if (row.id > lastId) lastId = row.id;
+    }
+    if (page.length < pageSize) break;
+    if (lastId <= afterId) throw new Error(`sign_in_code_events: the event page after #${afterId} did not move past it (last #${lastId})`);
+    afterId = lastId;
+  }
+  return rows;
+}
 
 const DAY_MS = 86_400_000;
 const SIGN_IN_CODE_ACTION_SET: ReadonlySet<string> = new Set(SIGN_IN_CODE_ACTIONS);

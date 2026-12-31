@@ -5,6 +5,7 @@ import { z } from "zod";
 import { onRequest, STREAMED_LIST_WAIT_MS } from "../functions/jobs/index";
 import { EMPTY_JOBS_RESULTS_FACETS, jobsResultsResponseSchema, type JobsResultsResponse } from "../shared/jobsResults";
 import { jobPath } from "../shared/jobPath";
+import { JOBS_LIST_STATIC_SNAPSHOT } from "../shared/jobsListPageHtml";
 
 const SHELL = `<!doctype html><html><head><title>Generic</title><meta name="description" content="generic" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/jobs" /><meta property="og:title" content="generic" /><meta property="og:description" content="generic" /><meta property="og:url" content="https://skipwait.me/jobs" /><meta name="twitter:title" content="generic" /><meta name="twitter:description" content="generic" /></head><body><div id="root"></div></body></html>`;
 const LANDING = `<!doctype html><html><head><title>landing</title></head><body><div id="root"><main>landing</main></div></body></html>`;
@@ -103,7 +104,11 @@ describe("functions/jobs (numbered pages)", () => {
     }
   });
 
-  it("falls back to today's response when the API, the shell or the parsed results fail", async () => {
+  // JOBS-fallback-stays-on-route (29 Dec 2026): this test used to assert LANDING here, which was the repository
+  // encoding the defect as the contract - a navigation to /jobs answered with the landing document. The assertion
+  // moves from "serves landing" to "serves a jobs document" on purpose: the visitor asked for the catalogue, so a
+  // render failure answers with it, and next() is no longer called for one.
+  it("keeps a /jobs visitor on the jobs page when the API, the shell or the parsed results fail", async () => {
     for (const options of [
       { api: () => new Response("nope", { status: 503 }) },
       { api: () => new Response(JSON.stringify({ jobs: [] }), { status: 200 }) },
@@ -113,8 +118,10 @@ describe("functions/jobs (numbered pages)", () => {
     ]) {
       const { ctx, next } = context("?page=2", options);
       const response = await run(ctx);
-      expect(await response.text()).toContain("landing");
-      expect(next).toHaveBeenCalledTimes(1);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain(JOBS_LIST_STATIC_SNAPSHOT);
+      expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+      expect(next).not.toHaveBeenCalled();
     }
   });
 
@@ -219,6 +226,27 @@ describe("functions/jobs (numbered pages)", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it("PERF-jobs-lighthouse: puts the styled first screen in the first chunk before #root, once, in streamed and full renders", async () => {
+    let resolveApi!: (value: Response) => void;
+    const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
+    const { ctx } = context("", { api: () => apiPromise });
+    const response = await run(ctx);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    const firstText = decoder.decode(first.value, { stream: true });
+    expect(firstText.match(/id="sw-jobs-first-screen"/g)).toHaveLength(1);
+    expect(firstText).toContain('<h1 class="text-g-display text-g-ink">Browse roles worth a referral.</h1>');
+    expect(firstText.indexOf('id="sw-jobs-first-screen"')).toBeGreaterThan(firstText.indexOf("<body>"));
+    expect(firstText.indexOf('id="sw-jobs-first-screen"')).toBeLessThan(firstText.indexOf('<div id="root">'));
+    resolveApi(new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }));
+    for (;;) { const chunk = await reader.read(); if (chunk.done) break; }
+    const full = await run(context("", { api: () => new Response(JSON.stringify(results({ jobs: [job(1)], total: 1 })), { status: 200 }) }).ctx);
+    const html = await full.text();
+    expect(html.match(/id="sw-jobs-first-screen"/g)).toHaveLength(1);
+    expect(html.indexOf('id="sw-jobs-first-screen"')).toBeLessThan(html.indexOf('<div id="root">'));
+  });
+
   it("D-925: starts the app entry in the streamed first chunk while the API is still pending", async () => {
     const MODULE_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
     let resolveApi!: (value: Response) => void;
@@ -283,7 +311,7 @@ describe("functions/jobs (numbered pages)", () => {
     it.each([
       ["stream", "?sort=relevant&company=acme&q=R%26D+Engineer&workMode=hybrid", "q=R%26D+Engineer&company=acme&workMode=hybrid&sort=relevant&"],
       ["results before shell", "", ""],
-    ])("%s: seeds both exact answers, keeping the no-JS list and ItemList plain", async (path, search, filters) => {
+    ])("%s: ships the ranked seed for a country visit, keeping the no-JS list and ItemList plain", async (path, search, filters) => {
       const [plainKey, rankedKey] = keys(filters);
       const release = Promise.withResolvers<void>();
       if (path !== "stream") release.resolve();
@@ -307,8 +335,11 @@ describe("functions/jobs (numbered pages)", () => {
       expect(html).not.toContain(jobPath(job(2)));
       expect(html).not.toContain("</script><b>team");
       expect.soft(response.headers.get("cache-control")).toBe("private, no-store");
+      // PERF-jobs-lighthouse: the head names the country this visit was ranked by, once, so the app starts in it.
+      expect(html.split("</head>")[0].match(/<meta name="skipwait-location-default" content="([^"]*)"/g)).toEqual(['<meta name="skipwait-location-default" content="United States"']);
       expect.soft(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(keys(filters).map(key => `https://skipwait.me${key}`).sort());
-      expect(seedsOf(html)).toEqual([{ key: plainKey, response: plain }, { key: rankedKey, response: ranked }]);
+      // PERF-jobs-lighthouse: the ranked seed is the one the first visit paints; the plain copy is not shipped.
+      expect(seedsOf(html)).toEqual([{ key: rankedKey, response: ranked }]);
     });
 
     it.each([
@@ -326,6 +357,7 @@ describe("functions/jobs (numbered pages)", () => {
       expect(seedsOf(html)).toEqual(method === "HEAD" ? [] : [{ key, response: results() }]);
       expect(html).not.toContain("locDefault=1");
       expect(announcements(html)).toEqual([]);
+      expect(html).not.toContain("skipwait-location-default");
     });
 
     it.each(["plain", "ranked"])("omits a %s read that already failed before the stream opened", async failed => {
@@ -337,7 +369,9 @@ describe("functions/jobs (numbered pages)", () => {
       const response = await run(ctx);
       pending.resolve(Response.json(failed === "plain" ? ranked : plain));
       const expected = failed === "plain" ? keys()[1] : keys()[0];
-      expect(announcements(await response.text())).toEqual([expected.replaceAll("&", "&amp;")]);
+      const html = await response.text();
+      expect(announcements(html)).toEqual([expected.replaceAll("&", "&amp;")]);
+      expect(html.split("</head>")[0]).toContain('<meta name="skipwait-location-default" content="United States" />');
     });
 
     it("reuses the plain cache entry across countries but only reuses a matching country answer", async () => {
@@ -350,7 +384,7 @@ describe("functions/jobs (numbered pages)", () => {
       const indiaKey = "/api/jobs/results?loc=India&locDefault=1&offset=0";
       for (const [country, key, response, misses] of [["US", keys()[1], ranked, 2], ["IN", indiaKey, india, 1], ["US", keys()[1], ranked, 0]] as const) {
         const { ctx, fetchMock } = context("", { country, api: url => Response.json(url.endsWith(indiaKey) ? india : url.endsWith(keys()[1]) ? ranked : plain) });
-        expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key: keys()[0], response: plain }, { key, response }]);
+        expect(seedsOf(await (await run(ctx)).text())).toEqual([{ key, response }]);
         expect(fetchMock).toHaveBeenCalledTimes(misses);
       }
       expect([...cache.keys()].sort()).toEqual([...keys(), indiaKey].map(key => `https://skipwait.me${key}`).sort());
@@ -503,9 +537,10 @@ describe("functions/jobs (numbered pages)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const broken = context("", { shell: "throw" });
     const brokenResponse = await run(broken.ctx);
-    expect(brokenResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
-    expect(broken.next).toHaveBeenCalledTimes(1);
-    expect(await brokenResponse.text()).toBe(LANDING);
+    expect(brokenResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("shell-unreadable");
+    expect(brokenResponse.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(broken.next).not.toHaveBeenCalled();
+    expect(await brokenResponse.text()).toContain(JOBS_LIST_STATIC_SNAPSHOT);
 
     let resolveShell!: (value: Response) => void;
     const shellPromise = new Promise<Response>(resolve => { resolveShell = resolve; });
@@ -514,33 +549,94 @@ describe("functions/jobs (numbered pages)", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     resolveShell(new Response(SHELL, { status: 200 }));
     const failedResponse = await pending;
-    expect(failedResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+    expect(failedResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
     expect(failedResponse.headers.get("cache-control")).toBe("no-store");
-    expect(earlyFailure.next).toHaveBeenCalledTimes(1);
-    expect(await failedResponse.text()).toBe(LANDING);
+    expect(earlyFailure.next).not.toHaveBeenCalled();
+    expect(await failedResponse.text()).toContain(JOBS_LIST_STATIC_SNAPSHOT);
   });
 
   it("marks a real fallback with the fallback header and no-store after a 4xx, an invalid 200, a failed retry or a broken shell", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const cases: Array<[string, { api?: Answer | Answer[]; shell?: Response | "throw" }]> = [
-      ["a 404 answer", { api: [new Response("none", { status: 404 }), new Response(JSON.stringify(results()), { status: 200 })] }],
-      ["a 400 answer", { api: [new Response("bad", { status: 400 }), new Response(JSON.stringify(results()), { status: 200 })] }],
-      ["a schema-invalid 200", { api: [new Response(JSON.stringify({ jobs: [] }), { status: 200 }), new Response(JSON.stringify(results()), { status: 200 })] }],
-      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }],
-      ["a timeout twice", { api: [Object.assign(new Error("t"), { name: "TimeoutError" }), Object.assign(new Error("t"), { name: "TimeoutError" })] }],
-      ["a trial shell that throws", { shell: "throw" }],
+    // The marker names the condition that fired instead of "1": shell-unreadable, template-mismatch or
+    // results-unreadable, so a device run can say which one without reading the container log.
+    const cases: Array<[string, { api?: Answer | Answer[]; shell?: Response | "throw" }, "results-unreadable" | "shell-unreadable"]> = [
+      ["a 404 answer", { api: [new Response("none", { status: 404 }), new Response(JSON.stringify(results()), { status: 200 })] }, "results-unreadable"],
+      ["a 400 answer", { api: [new Response("bad", { status: 400 }), new Response(JSON.stringify(results()), { status: 200 })] }, "results-unreadable"],
+      ["a schema-invalid 200", { api: [new Response(JSON.stringify({ jobs: [] }), { status: 200 }), new Response(JSON.stringify(results()), { status: 200 })] }, "results-unreadable"],
+      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }, "results-unreadable"],
+      ["a timeout twice", { api: [Object.assign(new Error("t"), { name: "TimeoutError" }), Object.assign(new Error("t"), { name: "TimeoutError" })] }, "results-unreadable"],
+      ["a trial shell that throws", { shell: "throw" }, "shell-unreadable"],
     ];
-    for (const [label, options] of cases) {
+    for (const [label, options, trigger] of cases) {
       vi.restoreAllMocks();
       vi.spyOn(console, "error").mockImplementation(() => {});
       const { ctx, next, fetchMock } = context("?page=2", options);
       const response = await run(ctx);
-      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe("1");
-      expect(response.headers.get("x-skipwait-snapshot"), label).toBeNull();
+      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe(trigger);
+      expect(response.headers.get("x-skipwait-snapshot"), label).toBe("jobs");
       expect(response.headers.get("cache-control"), label).toBe("no-store");
-      expect(next, label).toHaveBeenCalledTimes(1);
-      expect(await response.text(), label).toBe(LANDING);
+      expect(next, label).not.toHaveBeenCalled();
+      expect(await response.text(), label).toContain(JOBS_LIST_STATIC_SNAPSHOT);
       if (label === "a 404 answer" || label === "a 400 answer" || label === "a schema-invalid 200") expect(fetchMock, label).toHaveBeenCalledTimes(1);
     }
+  });
+
+  // JOBS-page-fallback-shell (D-47000): a failed read on page 2 or beyond answers the app shell with the static
+  // snapshot inside #root, as page 1 already does, so the entry script boots the app and it loads the page from
+  // the browser instead of leaving the visitor on the standalone dead-end document.
+  const MODULE_ENTRY_SHELL = SHELL.replace("<head>", '<head><script type="module" crossorigin src="/assets/index-AbC123.js"></script>');
+  const ENTRY_SCRIPT = '<script type="module" crossorigin src="/assets/index-AbC123.js"></script>';
+
+  it("JOBS-page-fallback-shell: a page-2 results-unreadable fallback answers the shell with its entry script and the snapshot inside #root", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx, next } = context("?page=2", {
+      shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }),
+      api: () => new Response("down", { status: 503 }),
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain(ENTRY_SCRIPT);
+    expect(html).toContain('id="sw-jobs-first-screen"');
+    expect(html).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  });
+
+  it("JOBS-page-fallback-shell: the clamped last page's unreadable read answers the same shell-backed fallback", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ctx, next } = context("?page=99", {
+      shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }),
+      api: [
+        new Response(JSON.stringify(results({ total: 120 })), { status: 200 }),
+        new Response("down", { status: 503 }),
+        new Response("down", { status: 503 }),
+      ],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(next).not.toHaveBeenCalled();
+    expect(html).toContain(ENTRY_SCRIPT);
+    expect(html).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
+  });
+
+  it("JOBS-page-fallback-shell: an unreadable shell keeps the standalone snapshot page, and page 1 keeps its page shell", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const standalone = context("?page=2", { shell: "throw", api: () => new Response("down", { status: 503 }) });
+    const standaloneResponse = await run(standalone.ctx);
+    const standaloneHtml = await standaloneResponse.text();
+    expect(standaloneResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(standaloneHtml).toContain(JOBS_LIST_STATIC_SNAPSHOT);
+    expect(standaloneHtml).not.toContain('<script type="module"');
+    vi.restoreAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const pageOne = context("", { shell: new Response(MODULE_ENTRY_SHELL, { status: 200 }), api: () => new Response("none", { status: 404 }) });
+    const pageOneResponse = await run(pageOne.ctx);
+    const pageOneHtml = await pageOneResponse.text();
+    expect(pageOneResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("results-unreadable");
+    expect(pageOneHtml).toContain(ENTRY_SCRIPT);
+    expect(pageOneHtml).toContain(`<div id="root">${JOBS_LIST_STATIC_SNAPSHOT}</div>`);
   });
 });

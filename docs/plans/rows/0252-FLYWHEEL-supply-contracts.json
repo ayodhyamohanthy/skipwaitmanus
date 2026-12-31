@@ -1,0 +1,28 @@
+{
+  "id": "FLYWHEEL-supply-contracts",
+  "title": "Supply reward: Zod contracts, SUPPLY_REWARD_V2_ENABLED switch (off), banded supply_reward spend bucket and non-refund rules (D-450, D-457, D-473)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLYWHEEL.md",
+  "tier": 1,
+  "lane": "flywheel-supply-contracts",
+  "branch": "agent/queue/flywheel-supply-contracts",
+  "status": "done",
+  "syncedTo": "D-473",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/supplyReward.ts",
+    "shared/supplyReward.test.ts",
+    "shared/planFamily.ts",
+    "shared/planFamily.test.ts",
+    "shared/acceptedAskCost.ts",
+    "shared/acceptedAskCost.test.ts",
+    "client/src/components/assistants/format.ts",
+    "client/src/components/assistants/format.test.ts",
+    "server/skippieSeekerCost.ts",
+    "server/skippieSeekerCost.test.ts",
+    "docs/plans/FLYWHEEL.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-473 (2), packet §8.3-8.5. Declares SUPPLY_REWARD_V2_ENABLED = false, extends SPENDING_ORDER with supply_reward between free and purchased, validates supply:<grantId> cycleKey in acceptedAskCostSchema, and locks strict aggregate schemas for /api/supply-rewards/me. Red-first unit tests."
+}

@@ -289,7 +289,7 @@ export default function GoalCreateDrive() {
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Verify your work email to publish roles for your own company. Colleagues can then co-host the drive.">
-            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email</Link></GoalButton></div>
+            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/drives/new")}`}>Verify your work email</Link></GoalButton></div>
           </GoalNextStep>
         </div>
       </main>
@@ -340,7 +340,7 @@ export default function GoalCreateDrive() {
             {error ? (
               <GoalFieldError role="alert">
                 {error.verifyLink
-                  ? <><Link href="/verify" className="underline underline-offset-[3px]">Verify your work email</Link> before publishing a drive.</>
+                  ? <><Link href={`/verify?returnTo=${encodeURIComponent("/drives/new")}`} className="underline underline-offset-[3px]">Verify your work email</Link> before publishing a drive.</>
                   : error.message}
               </GoalFieldError>
             ) : null}

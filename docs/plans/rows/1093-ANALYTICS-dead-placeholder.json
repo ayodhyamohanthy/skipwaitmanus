@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-dead-placeholder.md",
+  "syncedTo": "D-603",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "ANALYTICS-dead-placeholder",
+  "title": "Production HTML still ships unreplaced %VITE_ANALYTICS_*% placeholders (issue #102): make the build emit no %VITE_ placeholder and keep the optional Umami loader working when the owner sets the env",
+  "lane": "analytics-dead-placeholder",
+  "branch": "agent/queue/analytics-dead-placeholder",
+  "owns": [
+    "client/index.html",
+    "vite.config.ts",
+    "client/src/lib/analyticsLoader.test.ts",
+    "docs/plans/ANALYTICS-dead-placeholder.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-603 CEO review (D-054, D-204 (3), D-087, D-434 (3), D-085; issue #102): live GET https://skipwait.me/ (18:48 UTC, web ee7962536) contains one literal %VITE_ANALYTICS_ENDPOINT% and one %VITE_ANALYTICS_WEBSITE_ID%; the inline loader at client/index.html:210-211 returns early when a placeholder remains, so no analytics script loads. .env.example:269-270 leaves both blank and vite.config.ts transforms %VITE_GIT_COMMIT_SHA% (line 175) but not the analytics placeholders, so Vite leaves them in the built HTML; issue #102 acceptance 1 'No %VITE_ placeholder in production HTML' is unmet since Sep 23. Add a build-time transformIndexHtml step that replaces unset %VITE_ANALYTICS_ENDPOINT%/%VITE_ANALYTICS_WEBSITE_ID% with empty strings (or strips the dead loader when both are unset) so dist/index.html has no %VITE_ placeholder, while keeping the optional loader working when the owner later sets the env; red-first client/src/lib/analyticsLoader.test.ts cases for unset (no placeholder, loader returns early) and set (script loads with data-exclude-search=true, never on /reset-password). No third-party script enabled, no env key, no Privacy/legal text change, no schema, migration, switch, dependency, price, money, login, identity or API-shape change. PR body Refs #102, never a closing keyword; after deploy live GET https://skipwait.me/ has no %VITE_ANALYTICS literal."
+}

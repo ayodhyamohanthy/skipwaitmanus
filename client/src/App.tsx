@@ -3,20 +3,24 @@ import React, { Suspense } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
-import { Redirect, Route, Switch, useLocation } from "wouter";
+import { Redirect, Route, Switch, useLocation, useSearch } from "wouter";
+import { standDownHeroIslandOffRoute } from "@/lib/heroIsland";
 import { isMixpanelActive } from "@/lib/mixpanel";
-import { trackLandingView } from "@/lib/journeyEvents";
+import { trackLandingView, rememberJourneyCampaign } from "@/lib/journeyEvents";
 import ErrorBoundary, { ErrorFallbackSwitch } from "./components/ErrorBoundary";
 import { captureClientError } from "./lib/sentry";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
-import { RequestRedirect } from "./lib/requestRedirect";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
+import CookieConsent from "./components/CookieConsent";
 import { useLanguageSync } from "@/lib/useLanguageSync";
+import { useSignupAttributionSync } from "@/lib/useSignupAttributionSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
+import { DeferredMount } from "./components/DeferredMount";
+import { useDocumentLanguage } from "@/lib/documentLanguage";
 // PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
 // the job-path redirect are not needed for the first paint of the public routes; loading them on
 // demand keeps them (and their schema modules) out of the entry bundle.
@@ -24,6 +28,9 @@ const AppShell = lazy(() => import("./components/AppShell").then(module => ({ de
 const AppToaster = lazy(() => import("./components/AppToaster").then(module => ({ default: module.AppToaster })));
 const CompanySeoRouteLoading = lazy(() => import("./pages/explore/CompanySeoLoading").then(module => ({ default: module.CompanySeoRouteLoading })));
 const JobPathRedirect = lazy(() => import("./pages/JobPathRedirect"));
+// PERF-phone-budget-2500-next: /request is the only reader of the fast-link parser, which imports the
+// shared company schema (and Zod classic); lazy-loading it keeps those bytes off every other route's entry.
+const RequestRedirect = lazy(() => import("./lib/requestRedirect").then(module => ({ default: module.RequestRedirect })));
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -39,7 +46,10 @@ const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Work = lazy(() => import("./pages/Work"));
 const PublicProfile = lazy(() => import("./pages/PublicProfile"));
-const ReferrerHome = lazy(() => import("./pages/ReferrerHome"));
+// PERF-phone-budget-2500-next: one route boundary that loads the shell and page together and renders them
+// synchronously, instead of two nested lazy boundaries (AppShell's chunk, then the page's chunk) that
+// committed a fallback in between and cost the route an extra render round on a slow phone.
+const ReferrerHome = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/ReferrerHome")]).then(([{ AppShell }, { default: Page }]) => ({ default: function ReferrerHomeRoute() { return <AppShell><Page /></AppShell>; } })));
 const Invite = lazy(() => import("./pages/Invite"));
 const ReferrerSetup = lazy(() => import("./pages/ReferrerSetup"));
 const Safety = lazy(() => import("./pages/Safety"));
@@ -92,10 +102,11 @@ const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGrou
 const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
 // GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
 const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
-// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+// DRIVE-ui (D-177, D-476): shareable team referral drives; REFERRAL_DRIVES_ENABLED is true (shared/clientRouteFlags.ts).
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
+const AccountDeletion = lazy(() => import("./pages/AccountDeletion"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
@@ -124,7 +135,8 @@ const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
-const UnifiedInbox = lazy(() => import("./pages/UnifiedInbox"));
+// PERF-phone-budget-2500-next: same single route boundary as /referrer-home (see above).
+const UnifiedInbox = lazy(() => Promise.all([import("./components/AppShell"), import("./pages/UnifiedInbox")]).then(([{ AppShell }, { default: Page }]) => ({ default: function InboxRoute() { return <AppShell><Page /></AppShell>; } })));
 const AdminFlowHealth = lazy(() => import("./pages/AdminFlowHealth"));
 const AdminTokenRecovery = lazy(() => import("./pages/AdminTokenRecovery"));
 const AdminPaymentsReview = lazy(() => import("./pages/AdminPaymentsReview"));
@@ -175,9 +187,17 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
+  const search = useSearch();
+  // ANALYTICS-signup-attribution-campaign-memory (D-1535): remember the landing URL's closed campaign
+  // labels before sign-in even without analytics consent; nothing is sent to Mixpanel before consent.
+  useEffect(() => { rememberJourneyCampaign(search); }, [path, search]);
   // D-715: every later page counts too, not just the landing. Guarded so nothing fires before consent
   // and nothing fires after a withdrawal; the route is normalised to a closed allow-list inside.
   useEffect(() => { if (isMixpanelActive()) trackLandingView(path); }, [path]);
+  // PERF-hero-static-island: the island is the landing's. A client-side navigation away from its canonical
+  // path removes it, so an app screen never carries the website header; it can only ever remove off that path,
+  // so the landing keeps its island however many times this runs.
+  useEffect(() => { standDownHeroIslandOffRoute(path); }, [path]);
   // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
@@ -224,9 +244,7 @@ function Router() {
             <AppShell><Work /></AppShell>
           </Route>
           <Route path="/p/:handle" component={PublicProfile} />
-          <Route path="/referrer-home">
-            <AppShell><ReferrerHome /></AppShell>
-          </Route>
+          <Route path="/referrer-home" component={ReferrerHome} />
           <Route path="/referrer/find-candidates">
             {REFERRER_SEARCH_ENABLED ? <AppShell><FindCandidates /></AppShell> : <NotFound />}
           </Route>
@@ -326,9 +344,7 @@ function Router() {
           <Route path="/drives/new">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalCreateDrive /></AppShell> : <NotFound />}
           </Route>
-          <Route path="/inbox">
-            <AppShell><UnifiedInbox /></AppShell>
-          </Route>
+          <Route path="/inbox" component={UnifiedInbox} />
           <Route path="/queue" component={MyCompanyInbox} />
           <Route path="/settings">
             <AppShell><Settings /></AppShell>
@@ -347,6 +363,7 @@ function Router() {
             <AppShell><Billing /></AppShell>
           </Route>
           <Route path="/privacy" component={TrustPrivacy} />
+          <Route path="/account-deletion" component={AccountDeletion} />
           <Route path="/terms" component={Terms} />
           <Route path="/refunds" component={RefundPolicy} />
           <Route path="/shipping" component={ShippingPolicy} />
@@ -373,6 +390,7 @@ function Router() {
           <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
           <Route path="/linkedin-referral-message-examples" component={GuidePage} />
           <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/referral-refund-rules" component={GuidePage} />
           <Route path="/job-referral-platform-india" component={GuidePage} />
           <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
           <Route path="/hi/job-referral-platform" component={GuidePage} />
@@ -419,4 +437,8 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}
+// CONSENT-shell-mount (owner, 25 Dec 2026): the cookie notice was mounted per page, in five of 264 pages, so the
+// routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
+// once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
+// which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
+export default function App(){useLanguageSync();useSignupAttributionSync();useDocumentLanguage();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}

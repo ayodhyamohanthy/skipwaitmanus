@@ -1,0 +1,24 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+  "syncedTo": "D-627",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "AGENT-ACT-reconfirm-clarify",
+  "title": "An agent acting for a seeker cannot confirm a waiting request over 30 days or read and answer the pre-accept clarification question: both 404 on the grant API (D-443)",
+  "lane": "agent-act-reconfirm-clarify",
+  "branch": "agent/queue/agent-act-reconfirm-clarify",
+  "owns": [
+    "shared/seekerAgents.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/seekerAgentRequests.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-627 CEO review (D-443, D-434, D-200): live POST /api/agent/v1/requests/1/reconfirm, GET /api/agent/v1/requests/1/pre-accept-question and POST /api/agent/v1/requests/1/pre-accept-question/reply answer 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; shared/seekerAgents.ts:23 AGENT_SCOPES is lookup, draft, send; AgentRequestView (138-152) and requestView (server/seekerAgentRoutes.ts:151) drop awaitingReconfirm which listJobSeekerCompanyReferrals already sets (server/db.ts:4071-4078); ASK_RECONFIRM_ENABLED (shared/askReconfirm.ts:4) and PRE_ACCEPT_QUESTION_ENABLED (shared/preAcceptQuestion.ts:7) are live. Add behind the existing switch and agentGuard: POST /api/agent/v1/requests/:requestId/reconfirm calling reconfirmWaitingAsk (server/db.ts:4166) through a new reconfirmRequest dep; GET /api/agent/v1/requests/:requestId/pre-accept-question calling readPreAcceptQuestion (server/preAcceptQuestionStore.ts:258) for the grant owner; POST /api/agent/v1/requests/:requestId/pre-accept-question/reply parsing preAcceptQuestionReplySchema and calling replyPreAcceptQuestion (store reply, 376). The two writes require the existing send scope (no new scope, column, migration or consent change); invalid body answers closed invalid_input 400; refusals carry the stores own closed codes and next steps (404/409/503); clarification routes answer 404 not_available_yet when PRE_ACCEPT_QUESTION_ENABLED is false; replies are idempotent on the same key and text; audit events name only the request id and never question or reply text. Add awaitingReconfirm boolean to AgentRequestView/requestView; wire the three deps in createSeekerAgentSourceDeps (server/seekerAgentDeps.ts:199; server/_core/index.ts already spreads it); update client/public/llms.txt lines 51 and 67 and pin in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool (the agent never asks a question; that is the referrer action and needs the referrer work-email session). Owns shared/seekerAgents.ts, server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, server/seekerAgentRequests.test.ts, client/public/llms.txt, scripts/llmsTxt.test.ts, the packet and docs/plans/assignments.json. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+}

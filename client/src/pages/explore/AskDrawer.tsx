@@ -4,7 +4,8 @@
 // the cost line beside Send ask from the first moment. The parent owns the
 // form state, so closing the drawer keeps the draft.
 import { FileText, Info, Lock } from "lucide-react";
-import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { reportFunnelStep } from "@/lib/funnelStep";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalDrawer } from "@/components/goal/GoalDrawer";
@@ -12,6 +13,7 @@ import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/Goal
 import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalReasonInput } from "@/components/goal/GoalReasonInput";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
+import { CompanyReferMeHere } from "@/components/goal/CompanyReferMeHere";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
@@ -28,6 +30,7 @@ import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import type { SendProblemField } from "./sendProblemField";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
 import type { LinkHint } from "./findModel";
@@ -48,6 +51,9 @@ export type AskSentView = {
   requestId: number;
   roleTitle: string;
   waitingForCoverage: boolean;
+  /** D-1450: the response's own company domain and waiting-request coverage invitation code, when it returned one. */
+  companyDomain?: string | null;
+  coverageInviteCode?: string;
 };
 /** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
 export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
@@ -109,6 +115,8 @@ export type AskDrawerProps = {
   onChangeJob?: () => void;
   /** D-132 item 3 (flag VITE_ASK_LEVEL_COST): set when the by-level quote is short; the primary action becomes the top-up. */
   topUp: { shortfall: number; href?: string } | null;
+  /** P0 zero-balance: the quote prices the ask above an empty wallet; the cost block offers the way to get a referral. */
+  creditGap?: { shortfall: number; href: string } | null;
   onTopUp?: (event?: React.MouseEvent) => void;
   sendLabel: string;
   sendBusyLabel: string;
@@ -122,7 +130,7 @@ export type AskDrawerProps = {
   /** A press on a blocked Send (button or keyboard): marks the attempt so the reason shows as an error. */
   onBlockedSend?: () => void;
   /** The first field to fix before Send can go; a press moves focus there. */
-  sendProblemField?: "link" | "resume" | "reasons" | null;
+  sendProblemField?: SendProblemField | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked?: boolean;
   onSaveDraft: (() => void) | null;
@@ -145,6 +153,11 @@ const sentenceStop = (line: string): string => (/[.!?]$/.test(line) ? "" : ".");
 
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
+  // FUNNEL-drawer-open: one count per opening, so the cohort that opens the drawer and leaves is visible. Signed out
+  // included on purpose - that is the person this counter exists for, and it is why the endpoint is public.
+  useEffect(() => {
+    if (props.open) reportFunnelStep("ask_drawer_opened");
+  }, [props.open]);
   const isPostSelected = Boolean(props.isPostSelected || props.postSelection?.opportunityId);
   // FIRSTVISIT-drafts-keep (§2.26): the phone sheet gives the form room by collapsing the long refund
   // paragraph into one line and a link to the refund policy; desktop keeps the full paragraph.
@@ -174,8 +187,8 @@ export function AskDrawer(props: AskDrawerProps) {
   };
   const footer = sent ? (
     <div className="flex flex-wrap items-center justify-end gap-2 max-gdesk:grid max-gdesk:grid-cols-[1fr_2fr]">
-      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New request</GoalButton>
-      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this request</Link></GoalButton>
+      <GoalButton variant="ghost" touch="large" onClick={props.onAnother}>New referral</GoalButton>
+      <GoalButton asChild variant="primary" touch="large"><Link href={sent.trackHref}>Track this referral</Link></GoalButton>
     </div>
   ) : (
     <>
@@ -190,7 +203,7 @@ export function AskDrawer(props: AskDrawerProps) {
       {isRefundDetail ? (
         <p data-testid="goal-ask-charge" className="text-pretty text-g-meta text-g-ink-2">
           <span data-testid="goal-ask-cost" aria-live="polite" className="font-medium text-g-ink">{props.cost.line}</span>{sentenceStop(props.cost.line)}{" "}
-          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
+          {ASK_REFUND_CLAUSE} <Link href="/help#charging" className="g-hit whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How charging works</Link>
         </p>
       ) : (
         <>
@@ -200,6 +213,13 @@ export function AskDrawer(props: AskDrawerProps) {
         </>
       )}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
+      {/* P0 zero-balance: a quote that prices the ask above an empty wallet offers the way to get a referral. */}
+      {props.creditGap ? (
+        <p data-testid="ask-credit-gap" className="mt-1 text-pretty text-g-meta text-g-ink-2">
+          You have no referral to use for this request yet.{" "}
+          <Link href={props.creditGap.href} onClick={props.onTopUp} className="g-hit text-g-ink underline underline-offset-4">Add referrals</Link>
+        </p>
+      ) : null}
       {/* SPEC-first-ask C follow-up: the allowance and balance clauses repeated the cost line directly above,
           so only the trust fact stays. It is the one a nervous person needs - whether this is a scam - and it
           keeps the block above Send shorter than it was. */}
@@ -255,10 +275,11 @@ export function AskDrawer(props: AskDrawerProps) {
         <div className="contents" onKeyDown={onKeyDown}>
           <div className="grid gap-2">
             {company ? <GoalVerifiedMark>{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-            {company?.referrerPresence === "none" ? (
+            {company && company.referrerPresence === "none" ? (
               <>
                 <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p>
                 <p data-testid="ask-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p>
+                <CompanyReferMeHere companySlug={company.slug} companyName={company.name} source="ask" presence={company.referrerPresence} />
               </>
             ) : null}
             <p className="text-pretty text-g-meta text-g-ink-2">{props.contact ? "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
@@ -321,6 +342,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 <div className="flex items-center gap-2">
                   <GoalTextInput
                     id={linkId}
+                    data-ask-send-field="link"
                     readOnly
                     aria-readonly="true"
                     type="url"
@@ -342,6 +364,7 @@ export function AskDrawer(props: AskDrawerProps) {
               ) : (<>
                 <GoalTextInput
                   id={linkId}
+                  data-ask-send-field="link"
                   autoFocus
                   type="url"
                   inputMode="url"
@@ -372,7 +395,7 @@ export function AskDrawer(props: AskDrawerProps) {
             {!props.signedIn ? (
               <p className="text-pretty text-g-meta text-g-ink-2">You’ll add your resume after you sign in.</p>
             ) : props.resume ? (
-              <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
+              <div data-ask-send-field="resume" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-g-control border border-g-hairline py-2 pr-1.5 pl-3.5 max-gdesk:pr-1 max-gdesk:pl-3">
                 <FileText aria-hidden="true" className="size-5 text-g-ink-2" strokeWidth={1.75} />
                 <span title={props.resume.name} className="min-w-0 truncate text-g-body text-g-ink">{props.resume.name}</span>
                 <label className="relative inline-flex h-9 cursor-pointer items-center rounded-g-control px-3 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-11">
@@ -381,7 +404,7 @@ export function AskDrawer(props: AskDrawerProps) {
                 </label>
               </div>
             ) : (
-              <label className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
+              <label data-ask-send-field="resume" className="relative inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge px-3.5 text-g-label text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out focus-within:shadow-g-focus hover:bg-g-surface-hover max-gdesk:h-12">
                 <FileText aria-hidden="true" className="size-4" strokeWidth={1.75} />
                 Add your resume
                 <input id={resumeId} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" onChange={event => { props.onPickResume(event.target.files?.[0] ?? null); event.currentTarget.value = ""; }} />
@@ -389,7 +412,7 @@ export function AskDrawer(props: AskDrawerProps) {
             )}
           </GoalField>
 
-          <fieldset ref={reasonsRef} className="grid gap-2">
+          <fieldset ref={reasonsRef} data-ask-send-field="reasons" className="grid gap-2">
             <legend className="text-g-label text-g-ink">Why me</legend>
             <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
             {props.reasons.map((reason, index) => (

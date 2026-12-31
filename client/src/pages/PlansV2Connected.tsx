@@ -10,8 +10,8 @@ import { trpc } from "@/lib/trpc";
 import Plans from "./Plans";
 import PlansV2 from "./PlansV2";
 
-function PlansV2ConnectedContent() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+function PlansV2ConnectedContent({ paymentCancelled = false }: { paymentCancelled?: boolean }) {
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const utils = trpc.useUtils();
   const level = trpc.profile.level.useQuery(undefined, { enabled: Boolean(isSignedIn), retry: false, staleTime: 60_000 });
   const save = trpc.profile.setLevel.useMutation({ onSuccess: () => utils.profile.level.invalidate() });
@@ -23,7 +23,11 @@ function PlansV2ConnectedContent() {
   // BANDED-ui: buying follows the server's banded offer. D-055: the referrer role is
   // never offered a purchase, so it never reads the offer and keeps the read-only page.
   const isReferrer = searchParams?.get("role") === "referrer";
-  const banded = useBandedSales({ book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn, enabled: !isReferrer });
+  // A pending cookie session is not a visitor. Avoid fetching its offer under both query keys.
+  const banded = useBandedSales({
+    book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn,
+    enabled: !isReferrer && (isLoaded || isSignedIn),
+  });
   const sales = isReferrer ? undefined : banded;
   // PLANS-claim-signin-return (D-776): a signed-in return with a claim marker resumes that plan's hosted
   // checkout once, stripping the marker before the request so reload, back or a re-render never repeats it.
@@ -54,8 +58,8 @@ function PlansV2ConnectedContent() {
     }
     void buyPlan(claim.plan);
   }, [isSignedIn, isReferrer, claim.present, claim.plan, readyOffer, buyPlan]);
-  if (!isSignedIn) return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} />;
-  return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} />;
+  if (!isSignedIn) return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} paymentCancelled={paymentCancelled} />;
+  return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} paymentCancelled={paymentCancelled} />;
 }
 
 export default function PlansV2Connected() {
@@ -64,5 +68,7 @@ export default function PlansV2Connected() {
   // banded display is the default. Do not render a new read-only page over an
   // already-started payment return.
   if (payment === "pending") return <Plans />;
-  return <PlansV2ConnectedContent />;
+  // PLANS-cancelled-return-notice (D-1357): a cancelled hosted checkout returns to /plans?payment=cancelled
+  // (bandedCheckoutRoutes.ts urlsFor); the banded page says so with the same sentence the legacy body uses.
+  return <PlansV2ConnectedContent paymentCancelled={payment === "cancelled"} />;
 }

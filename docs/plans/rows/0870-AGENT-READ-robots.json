@@ -1,0 +1,14 @@
+{
+  "id": "AGENT-READ-robots",
+  "title": "robots.txt allows well-behaved agents to read public search and company endpoints while private /api paths stay disallowed (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ROADMAP-versions.md",
+  "tier": 2,
+  "lane": "agent-read-robots",
+  "branch": "agent/queue/agent-read-robots",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [],
+  "note": "docs/AGENT_READY.md gap 2. Keep scripts/llmsTxt.test.ts and the public-route list aligned; private routes stay blocked.",
+  "epic": "ROADMAP"
+}

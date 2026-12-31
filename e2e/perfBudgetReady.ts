@@ -50,7 +50,18 @@ export function recordPerfResponse(evidence: PerfEvidence, response: { path: str
     return;
   }
   if (url.pathname === "/api/company-referrals/access") {
-    evidence.access = ok && perfAccessMatches(response.body, expectedDomain); return;
+    evidence.access = ok && perfAccessMatches(response.body, expectedDomain);
+    // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the inbox's one verdict-and-lists call carries the lists
+    // themselves when the session gate passed as a verified referrer; the rows are the same the inbox endpoint
+    // returns, and the DOM readiness check still proves they painted.
+    if (ok && url.searchParams.get("inbox") === "1") {
+      try {
+        const payload = JSON.parse(response.body) as { inboxNew?: unknown; inboxCompleted?: unknown };
+        if (listSchema.safeParse(payload.inboxNew).success) evidence.inboxNew = true;
+        if (listSchema.safeParse(payload.inboxCompleted).success) evidence.inboxCompleted = true;
+      } catch { /* An unreadable response supplies no inbox evidence. */ }
+    }
+    return;
   }
   try {
     const payload = JSON.parse(response.body);
@@ -100,10 +111,19 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
     return box.width > 0 && box.height > 0 && (!inViewport || (box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth));
   };
   const screen = (name: string) => document.querySelector(`[data-skipwait-screen="${name}"]`);
+  // An external reimplementation of this predicate must keep this first requirement: on home the root is
+  // [data-testid="goal-mobile-landing"], and a check written against the hero island alone returns false forever -
+  // it did for a whole hour on 30 Dec 2026, and it read as "the predicate never becomes true" rather than as a
+  // missing condition. Everything below hangs off `root`.
   const root = id === "home" ? document.querySelector('[data-testid="goal-mobile-landing"]')
     : id === "explore" ? screen("find-a-referral") : id === "requests" ? screen("my-requests")
     : id === "queue" ? document.querySelector("main") : screen(id);
   if (!visible(root, false) || !navigator.onLine) return false;
+  // PERF-hero-static-island: the landing's hero (headline, search form) paints from the static island outside
+  // #root before React mounts, so on a page that carries one the readiness signal is read there. Same elements,
+  // same heading text, same enabled search button - the probe follows the content, and a page with neither
+  // still fails. It is deliberately not a check that the island exists.
+  const heroHost = id === "home" ? document.getElementById("sw-hero-island") ?? root : root;
   const blockers = '[data-testid="goal-error-state"],[data-testid="asks-slots-error"],[data-testid="goal-skeleton-rows"],[data-testid="goal-offline-state"],[data-skipwait-loading="true"],[aria-busy="true"],[data-skipwait-screen$="sign-in"],[data-skipwait-screen="referrer-step-up"],[role="alert"]';
   if ([...document.querySelectorAll(blockers)].some(element => visible(element, false))) return false;
   const paragraphs = [...root.querySelectorAll("p")];
@@ -111,17 +131,20 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
   // A partial-source loading sentence can be outside <main> in a fixture or portal.
   if ([...document.querySelectorAll('[role="status"]')].some(element => visible(element, false) && /offline|still checking for replies/i.test(element.textContent ?? ""))) return false;
   const has = (selector: string) => [...root.querySelectorAll(selector)].some(element => visible(element));
-  const exactParagraph = (selector: string, text: string) => [...root.querySelectorAll(selector)].some(element => visible(element) && element.textContent?.trim() === text);
+  // Markup whitespace is not a readiness signal: the same words, compared after collapsing runs of whitespace.
+  const sameText = (element: Element, text: string) => (element.textContent ?? "").replace(/\s+/g, " ").trim() === text;
+  const exactParagraphIn = (host: Element, selector: string, text: string) => [...host.querySelectorAll(selector)].some(element => visible(element) && sameText(element, text));
+  const exactParagraph = (selector: string, text: string) => exactParagraphIn(root, selector, text);
   const emptyTitle = (titles: string[]) => [...root.querySelectorAll('[data-testid="goal-empty-state"]')].some(element => {
     const title = element.querySelector("p"); return visible(title) && titles.includes(title.textContent?.trim() ?? "");
   });
   switch (id) {
     case "home": {
       // Only the unified entry counts, not a legacy search-only or link-only shell.
-      const form = root.querySelector('form[role="search"][action="/explore"][method="get"]');
+      const form = heroHost.querySelector('form[role="search"][action="/explore"][method="get"]');
       const input = form?.querySelector('input[data-sw-bar-input][name="q"][type="text"][placeholder="Job title or job link"]') ?? null;
       const submit = form?.querySelector('button[type="submit"][data-g-primary="true"]') ?? null;
-      return exactParagraph("h1", homeHeading) && visible(input) && !input.matches(':disabled, [readonly], [aria-disabled="true"]')
+      return exactParagraphIn(heroHost, "h1", homeHeading) && visible(input) && !input.matches(':disabled, [readonly], [aria-disabled="true"]')
         && visible(submit) && !submit.matches(':disabled, [aria-disabled="true"]') && submit.textContent?.trim() === "Search";
     }
     case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);

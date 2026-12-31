@@ -40,7 +40,7 @@ describe("GoalWallLink work-email verification destination (D-919)", () => {
     state.access = { status: "unverified" } as unknown as ReferrerAccessState;
     renderWallLink();
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Freferrer%2Fwall-link");
     expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByRole("link", { name: "Sign in with your work email" })).toBeNull();
     expect(screen.queryAllByRole("link").some(anchor => anchor.getAttribute("href")?.includes("/sign-in"))).toBe(false);

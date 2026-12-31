@@ -2,6 +2,7 @@
 // PICKER-land-exact-head (D-293): the picker hands LAND only when the CI run it relies on
 // is green and its head_sha matches the pull request branch's current tip on origin.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -210,10 +211,10 @@ describe("PICKER-land-exact-head: wiring cases with mocked-fetch", () => {
       "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
       "| D-001 | 2026-11-01 | **One** | e | — | adopted |", "",
     ].join("\n"));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r",
       tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "process", branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
-    }, null, 2) + "\n");
+    }, path.join(work, "docs/plans/rows"));
     run(["add", "."]);
     run(["commit", "-m", "root"]);
     run(["push", "-u", "origin", "main"]);

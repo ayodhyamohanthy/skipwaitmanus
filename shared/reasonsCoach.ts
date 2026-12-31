@@ -5,8 +5,8 @@ import {
   reasonsCoachMicrosSchema, reasonsCoachPolicySchema, reasonsCoachTimeSchema,
 } from "./reasonsCoachBudget";
 
-// D-264: dark build only. Enabling needs confirmed data terms, sole-provider
-// proof, a durable budget guard and the owner's word; these local caps are not it.
+// D-264: the server is on (wrangler.jsonc:126); the web stays deliberately hidden
+// (.github/workflows/deploy-pages.yml:191). These local caps alone do not prove provider readiness.
 import { runtimeFlag } from "./runtimeFlag";
 
 // The default stays off; the deployed Worker overrides it from REASONS_COACH_ENABLED.

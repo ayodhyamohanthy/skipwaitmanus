@@ -47,7 +47,7 @@ export const REFER_DOOR = {
   /** The one next step. It opens the existing work-email sign-in. */
   nextStepHeading: "Your next step",
   commit: "Continue with work email",
-  emailNote: "A one-time code confirms your company. Your name and work email never appear to job seekers.",
+  emailNote: "A one-time code confirms your company. Your work email never appears to job seekers; they see your name and title only after you accept.",
   /** Shown instead of the commit when the person\u2019s own policy says no. */
   passInstead: "Pass. Nothing to sign up for, and nothing you owe anyone.",
 
@@ -83,7 +83,7 @@ export const REFER_DOOR = {
   /** REFER-fears-signin (D-511): the two true lines beside the work-email field, word for word. */
   fears: {
     employerSees: "What your employer sees: nothing from us. We send one code to this address and never contact your employer.",
-    seekersNeverSee: "Seekers never see your name or work email.",
+    seekersNeverSee: "Seekers never see your work email. They see your name and title only after you accept.",
   },
 } as const;
 

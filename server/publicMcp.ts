@@ -14,6 +14,7 @@ import type { PublicCompany } from "../shared/companies";
 import { searchNextOffset, searchOffsetSchema, type SearchResponse } from "../shared/search";
 import { preferredLocationSchema } from "../shared/jobLocation";
 import { referrerPresenceLabel } from "../shared/referrerPresenceCopy";
+import { FREE_ALLOWANCE_LINE } from "../shared/moneyCopy";
 import { jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import type { PublicCompanyJobs } from "./jobCatalogRoutes";
 import { createJobExplorerStore, type JobExplorerStore } from "./jobExplorerStore";
@@ -118,7 +119,7 @@ const HOW_IT_WORKS = {
   ],
   privacy: "Your name and resume stay hidden until an employee accepts.",
   noReferrerYet: "If no verified employee has joined a company yet, a request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.",
-  cost: `Seekers get a free monthly allowance of referral requests; current prices are only on ${SITE}/pricing. Employees are never paid.`,
+  cost: `Seekers get ${FREE_ALLOWANCE_LINE} Current prices are only on ${SITE}/pricing. Employees are never paid.`,
   guarantees: "No referral or interview is guaranteed.",
   assistants: "This public server only reads. Acting for a person (sending, withdrawing, replying in an accepted conversation, confirming, and the rest of the grant surface) happens only under that person's own live grant: OAuth 2.0 authorization code + PKCE through https://skipwait.me/connect-assistant, the authenticated POST https://skipwait.me/api/mcp, and https://skipwait.me/api/agent/v1/* — with approval by default, opt-in auto-send inside the grant's limits, and never as a referrer. Details: https://skipwait.me/llms.txt.",
   moreInfo: `${SITE}/llms.txt`,

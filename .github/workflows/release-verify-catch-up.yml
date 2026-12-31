@@ -22,14 +22,17 @@ permissions:
   actions: write
   statuses: read
 
-# The newest completion supersedes an older pending decision, and the group is the surface rather
-# than the head: a group that carries the head sha is a different group on every push, so no run ever
-# superseded another and each push added one more queued catch-up instead of replacing the last
-# (measured 21 Dec 2026: four Deploy Web catch-up runs queued at once for four different heads, each
-# competing with the Release verify run it exists to chase). The decision reads main's tip, so the newest
-# run decides for the newest tip and an older one has nothing left to add.
+# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, which reverses the 21 Dec
+# decision on purpose. Surface-keyed, a burst of completions had every arrival cancel the run that was
+# deciding a *different* head, so the only survivor for a head was always cancelled and the next replay
+# found "no earlier run for this head" and decided it again (measured 28 Dec 2026: eight Release verify
+# catch-up runs for one head, none of them for that head's own CI). Keyed on the head, a repeat for the
+# same head supersedes its predecessor and the completed run for that head stays visible to
+# scripts/catchUpOncePerHead.mjs, so a replay skips at one read instead of re-deciding. The 21 Dec cost
+# of a per-head group - runs for different heads at once, competing with the verification they exist to
+# chase - is bounded by the decision itself: it skips while a Release verify run is queued or running.
 concurrency:
-  group: release-verify-catch-up
+  group: release-verify-catch-up-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: true
 
 jobs:

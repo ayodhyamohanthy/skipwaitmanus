@@ -2,7 +2,9 @@ import type { Express, NextFunction, Request, Response } from "express";
 import express from "express";
 import { DATE_FORMATS, type AccountPreferences, type DateFormat } from "../shared/accountPreferences";
 import { isVisibleLanguage, signupLanguageOf, type LanguageCode, type SignupLanguage } from "../shared/languages";
+import { signupAttributionInputSchema, type SignupAttributionInput } from "../shared/signupAttribution";
 import { getAccountLanguage, recordSignupLanguage, saveAccountLanguage } from "./accountLanguage";
+import { recordSignupAttribution } from "./signupAttribution";
 
 export function validTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.length > 64) return false;
@@ -54,12 +56,15 @@ export type AccountPreferenceDeps = {
   getLanguage?: (userId: number) => Promise<LanguageCode | null>;
   saveLanguage?: (userId: number, code: LanguageCode | null) => Promise<void>;
   recordSignupLanguage?: (userId: number, value: SignupLanguage | null, now: Date) => Promise<boolean>;
+  // D-1245: optional so server/_core/index.ts stays untouched; tests inject fakes.
+  recordSignupAttribution?: (userId: number, input: SignupAttributionInput, now: Date) => Promise<boolean>;
 };
 
 export function registerAccountPreferenceRoutes(app: Express, deps: AccountPreferenceDeps) {
   const readLanguage = deps.getLanguage ?? ((userId: number) => getAccountLanguage(userId));
   const writeLanguage = deps.saveLanguage ?? ((userId: number, code: LanguageCode | null) => saveAccountLanguage(userId, code));
   const captureSignup = deps.recordSignupLanguage ?? ((userId: number, value: SignupLanguage | null, now: Date) => recordSignupLanguage(userId, value, now));
+  const captureAttribution = deps.recordSignupAttribution ?? ((userId: number, input: SignupAttributionInput, now: Date) => recordSignupAttribution(userId, input, now));
 
   app.get("/api/account/preferences", async (req, res) => {
     try {
@@ -104,6 +109,19 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AccountPrefe
   });
   // A malformed or oversized body is not an account-state signal either.
   app.use("/api/account/signup-language", (_error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    res.status(204).end();
+  });
+  // D-1245: signed-in only, 204 always (never an oracle); malformed or oversized bodies capture nothing.
+  app.post("/api/account/signup-attribution", express.json({ limit: "1kb" }), async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to record your signup source" });
+      const parsed = signupAttributionInputSchema.safeParse(req.body ?? {});
+      if (parsed.success) await captureAttribution(identity.account.id, parsed.data, new Date());
+    } catch { /* Never turn a capture failure into a user-visible oracle. */ }
+    res.status(204).end();
+  });
+  app.use("/api/account/signup-attribution", (_error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(204).end();
   });
 }

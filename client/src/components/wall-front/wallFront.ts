@@ -5,7 +5,7 @@
 // outcome or per-referrer count exists in any shape here.
 import { z } from "zod";
 import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "@shared/opportunityAskRules";
-import { SITE_ORIGIN } from "@shared/publicRoutes";
+import { SITE_ORIGIN } from "@shared/siteOrigin";
 import { publicReferralDrivesResponseSchema, type PublicReferralDrive } from "@shared/referralDrives";
 
 /** One public post row from GET /api/opportunities; unknown fields are stripped. */

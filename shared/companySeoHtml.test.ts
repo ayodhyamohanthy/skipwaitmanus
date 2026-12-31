@@ -6,7 +6,7 @@ import {
 } from "./companySeo";
 import { demandLine, toPublicDemand } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { renderCompanySeoHeadHtml, renderCompanySeoHtml } from "./companySeoHtml";
 
@@ -201,7 +201,12 @@ describe("renderCompanySeoHtml", () => {
     const input = ready({ presence });
     const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);
     expect(dom.querySelectorAll("[data-company-seo-presence]")).toHaveLength(presence === "unknown" ? 0 : 1);
-    if (presence !== "unknown") expect(dom.body.textContent).toContain(referrerPresenceLabel(presence, input.name));
+    if (presence !== "unknown") expect(dom.body.textContent).toContain(companyPresenceLabel(presence, input.name));
+    if (presence === "present") {
+      // COMPANY-presence-label-consistent (D-10000000, D-818): the server HTML uses the company page's own line.
+      expect(dom.body.textContent).toContain("Verified referrers have joined");
+      expect(dom.body.textContent).not.toContain("Referrers here");
+    }
     if (presence === "none") expect(dom.body.textContent).toContain(noReferrerYetExplainer(input.name));
     expect(dom.body.textContent).not.toMatch(/at capacity|available referrers|guaranteed referral|response rate/i);
   });

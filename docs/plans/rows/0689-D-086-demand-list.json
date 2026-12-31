@@ -1,0 +1,29 @@
+{
+  "id": "D-086-demand-list",
+  "title": "Demand list (D-086, loop L1): k-anonymous public counts of people asking for a referral at each listed company, with moderated admission of unlisted companies; release row",
+  "row": "D-086",
+  "packet": "docs/plans/D-086-demand-list.md",
+  "tier": 1,
+  "lane": "demand",
+  "branch": "agent/queue/d086-demand-list",
+  "status": "done",
+  "syncedTo": "D-378",
+  "dependsOn": [
+    "D-086.count",
+    "D-086.ui",
+    "D-086.mount",
+    "D-090-BYOR",
+    "D-048-p3-live-review-find"
+  ],
+  "note": "D-374 (4), owner Nov 21: \"Drop the bonus lead\". Re-sync to D-374: remove the bonus sentence from the demand line (demandBonusLine() in CompanyDemandLine; the one neutral, sourced bonus fact line on the company page belongs to D-099-bonus-line), then release under packet sections 5.4 and 8. D-366 (7) re-sync: release held for the owner's decision on the company detail's employer-bonus line versus D-323 (4). Both company-demand switches stay false; green CI, merged build rows and this docs re-sync are not activation authority. Record the owner's decision in DECISIONS.md, re-sync this row and route any necessary copy repair before preview/privacy acceptance and required exact-head CI (packet §§5.4, 8). D-227's distinct-person, coverage-neutral counts, k-anonymity, admin-only moderation and runtime liveness are unchanged. No new dependency, ordering, ownership, legal, login, money or runtime change. D-374 re-sync (2026-11-22): copy repair first (remove demandBonusLine from CompanyDemandLine), then the §5.4 release; counts, k-anonymity and moderation unchanged.",
+  "owns": [
+    "shared/companyDemand.ts (switch only)",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "client/src/components/demand/CompanyDemandLine.tsx",
+    "client/src/components/demand/companyDemand.test.tsx",
+    "shared/companyDemand.ts",
+    "shared/companyDemand.test.ts"
+  ]
+}

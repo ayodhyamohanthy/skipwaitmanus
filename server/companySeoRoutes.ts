@@ -2,7 +2,7 @@
 //   GET /api/company-seo/directory/:slug     -> 200 ready/empty, 404 not_found, 503 unavailable, or 308 to a slug
 //   GET /api/company-seo/worldwide/:domain   -> the same; a domain the directory owns redirects to its /explore page
 //   GET /api/company-seo/publications?cursor= -> one strict page of current, indexable publications
-// Off (COMPANY_SEO_ENABLED false): every route answers 404 before any directory, store or source read.
+// On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false every route answers 404 before any directory, store or source read.
 // Public and signed-out; no cookie, account or administrative field is read or returned.
 import type { Express, Response } from "express";
 import {
@@ -31,6 +31,15 @@ export type CompanySeoRouteDeps = {
 
 const NO_STORE = "no-store";
 const RETRY_SECONDS = 60;
+/**
+ * SEO-503-shared-cache (owner, 26 Dec 2026): Retry-After 60 and no-store are a self-defeating pair - the answer tells
+ * the client to come back in a minute and then guarantees every one of those comebacks reaches the origin. Measured
+ * on the directory route: 2,118 503s in a week for one slug, about 300 a day, which is what obeying that instruction
+ * looks like. A transient "no document right now" answer is cached for exactly the retry window, so a crawler's
+ * retries collapse into one origin request; anything that is about this request rather than this page - a store
+ * error, a bad slug, a not-found - stays no-store and is never cached.
+ */
+const RETRYABLE = `public, max-age=${RETRY_SECONDS}, s-maxage=${RETRY_SECONDS}`;
 /** A public lookup answers inside this or falls back: measured 2.3 to 7.1 seconds on 22 Dec 2026. */
 export const COMPANY_SEO_LOOKUP_DEADLINE_MS = 2_500;
 /** How long a document we already served may stand in for a lookup that ran past the deadline. */
@@ -117,7 +126,9 @@ function sendDocument(res: Response, status: 200 | 404 | 503, document: CompanyS
     const hasJobs = "jobs" in document && Array.isArray(document.jobs) && document.jobs.length > 0;
     res.set("Cache-Control", hasJobs && remaining > 0 ? `public, max-age=${Math.min(60, remaining)}` : NO_STORE);
   } else {
-    res.set("Cache-Control", NO_STORE);
+    // A 503 here is the page being temporarily unavailable, not this request being wrong: it is the answer the
+    // retry window is for, so it is cached for exactly that long. Everything else stays no-store.
+    res.set("Cache-Control", status === 503 ? RETRYABLE : NO_STORE);
     if (status === 503) setRetryAfter(res, RETRY_SECONDS);
   }
   res.status(status).json(document);
@@ -130,7 +141,7 @@ function sendAnswer(res: Response, answer: CompanySeoAnswer, nowMs: number): voi
   }
   if (answer.kind === "unreadable") {
     setRetryAfter(res, RETRY_SECONDS);
-    res.status(503).set("Cache-Control", NO_STORE).json({ error: "Company pages are unavailable right now. Try again in a minute." });
+    res.status(503).set("Cache-Control", RETRYABLE).json({ error: "Company pages are unavailable right now. Try again in a minute." });
     return;
   }
   sendDocument(res, answer.status, answer.document, nowMs);
@@ -200,6 +211,14 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       res.status(previous.status).json(previous.document);
       return;
     }
+    // SEO-directory-503-capture (28 Dec 2026): this branch and the catch above answer an identical 503 - same
+    // Retry-After, same sentence - and differed only in whether Sentry saw anything, which is why four samples had
+    // to be reasoned out from their durations instead of read off a capture. Capture here, with the page and the
+    // wait, so the next occurrence identifies itself. Nothing is captured when a snapshot was served above: a slow
+    // answer is not a failure, and capturing it would bury the lookups that really had nothing to serve.
+    captureServerError(new Error("company-seo lookup deadline expired with no snapshot to serve"), {
+      route, key, deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+    });
     sendAnswer(res, { kind: "unreadable" }, now());
   }
 
@@ -263,9 +282,15 @@ export function defaultCompanySeoService(): CompanySeoService {
     sources,
     presence: createCompanySeoPresence(async domains => (await resolveCompanySource()).loadReferrerCandidates(domains)),
     demand: createCompanySeoDemand((companies, nowMs) => loadCompanyDemand(companies, nowMs)),
-    // Closed codes only: no domain, query, person or provider body reaches the error tracker.
+    // Closed codes only: no domain, query, person or provider body reaches the error tracker. The reason is the
+    // closed code the refresh already returned, so the message says why without naming what it was about.
     record: event => {
-      if (event.outcome === "error") captureServerError(new Error("Company SEO refresh failed"), { lane: "company-seo", kind: event.kind });
+      if (event.outcome !== "error") return;
+      const message = event.reason ? `Company SEO refresh failed: ${event.reason}` : "Company SEO refresh failed";
+      // The provider is a closed enum value, never a board token or a domain: it names the class that failed without
+      // naming the company (owner, 27 Dec 2026). Without it a log said only "unsupported_source" for four companies
+      // whose provider was the one thing that explained them.
+      captureServerError(new Error(message), { lane: "company-seo", kind: event.kind, ...(event.provider ? { provider: event.provider } : {}) });
     },
   });
   return defaultService;

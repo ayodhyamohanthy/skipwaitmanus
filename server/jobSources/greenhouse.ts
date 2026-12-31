@@ -9,6 +9,7 @@ import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
 import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
+import type { BoardPassEnd } from "./boardCursor";
 
 /**
  * Some employers publish Greenhouse jobs with their own career-site URL template, and the payload's
@@ -148,7 +149,14 @@ export type FetchJobBoardResult =
   // read could never have seen.
   // `whole` says this read reached the end of the board in one pass; `passComplete` says a pass over the board has
   // now landed, which is what lets a company page say "complete" and keep saying it while the next pass runs.
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean }
+  // JOBS-absence-by-pass: `passComplete` is `true` when the read reached the board's own end, `"end"` when the read
+  // was itself a whole pass over the board, and `"cap"` when a pass ended at a provider ceiling and so read no whole
+  // board. The string values carry a distinction a boolean cannot: only a cap end may not close anything.
+  // JOBS-empty-vs-total (owner, 30 Dec 2026): `total` is the count the board itself reports, when the reader can see
+  // one. It is what lets the publisher tell "this board has no postings" from "this read parsed none of them": a read
+  // that returns zero rows while the board says 585 is a failed read, and publishing it as empty would close every
+  // posting the board had, because a whole read closes everything it does not return.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd; total?: number | null }
   | { ok: true; notModified: true; bytes: 0; etag: string }
   // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
   // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
@@ -198,8 +206,8 @@ export async function fetchJobBoard(
   // JOBS-phenom (D-1126): phenom is admitted per host, and the host is the token, exactly as for Workday and
   // SuccessFactors. Without the token here every phenom row was refused as `invalid_input` before its reader ran, so
   // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
-  const tenantKey = source.provider === "successfactors" || source.provider === "workday" || source.provider === "phenom"
-    ? source.boardToken : undefined;
+  // JOBS-radancy (owner, 22 Dec 2026): radancy is admitted per host too, so its token is the host that is asked about.
+  const tenantKey = ["successfactors", "workday", "phenom", "sitemap", "radancy"].includes(source.provider) ? source.boardToken : undefined;
   if (!isSourceAdmitted(source.provider, tenantKey)) {
     return { ok: false, reason: "invalid_input" };
   }
@@ -210,6 +218,14 @@ export async function fetchJobBoard(
   if (source.provider === "workday") {
     const { fetchWorkdayJobBoard } = await import("./workday");
     return fetchWorkdayJobBoard(source, opts);
+  }
+  if (source.provider === "sitemap") {
+    const { fetchSitemapJobBoard } = await import("./sitemapJobs");
+    return fetchSitemapJobBoard(source, opts);
+  }
+  if (source.provider === "radancy") {
+    const { fetchRadancyJobBoard } = await import("./radancy");
+    return fetchRadancyJobBoard(source, opts);
   }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);

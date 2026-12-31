@@ -64,7 +64,14 @@ misses 100 on four surfaces, every time for the same two audits (`errors-in-cons
 |---|---|---|---|
 | LCP | **2.5 s or less** | 4.3 s to 6.9 s across the five surfaces; 1.0 s at desktop | **fails on every mobile surface** |
 | CLS | **0.1 or less** | 0.001, 0.03, 0.006, 0.005, **0.155** | fails on the job page; passes elsewhere |
-| INP | **200 ms or less** | no field INP exists; lab TBT is 290 ms to 1,730 ms | **unverified** |
+| INP | **200 ms or less** | no field INP exists; lab INP trace (4x CPU, Slow 4G, 390, 3 runs, 25 Dec 2026, live `d1409aa4a`): worst **96 ms** (tap 72, search submit 56, ask submit 96, checkout tap 24 ms) — lab proxy, not field data; lab TBT is 290 ms to 1,730 ms | **lab proxy good; field unverified** |
+
+**INP (25 Dec 2026, lab proxy).** `scripts/inp-trace.mjs` runs four scripted interactions at 4x CPU
+and Slow 4G on a 390x844 viewport (tap on `/`, search submit on `/jobs`, ask submit on `/ask`,
+checkout tap on `/plans`) and records event timing via `PerformanceObserver`; report in
+`docs/qa/inp-trace-20261225.json`. Three runs on live `d1409aa4a`: worst interaction **96 ms**
+(tap 72, search submit 56, ask submit 96, checkout tap 24 ms), under the 200 ms bar. This is a lab
+proxy, not field data: field INP still needs Cloudflare Web Analytics or CrUX once traffic exists.
 
 The job page's 0.155 CLS is one shift: `aside.mt-6` inside the article (score 0.155), late content
 pushing the referral panel down.
@@ -355,8 +362,14 @@ The ratings axes we can affect, and where they stand:
 | Axis | Category bar | Ours |
 |---|---|---|
 | App store rating | G2 category average 4.44/5 across 480 products; bestcompany scores ZipRecruiter 6.3/10, Indeed 6.0, LinkedIn 5.8 | no store listing yet, so no rating |
-| Crash-free rate | Play 1.09% crash / 0.47% ANR bad-behaviour lines; no Apple line | no store telemetry yet; the web analogue is the console-error finding in §6 |
+| Crash-free rate | Play 1.09% crash / 0.47% ANR bad-behaviour lines; no Apple line | **unmeasured**: the Android app is not published in Play, so no Play Console vitals exist yet; the web analogue is the console-error finding in §6 |
 | Support response | review sites score it; no published category number | no published number and no measurement here, so **unverified** |
+
+**Unmeasured store lines (25 Dec 2026).** Play Console vitals (crash-free sessions, ANR, DAU/MAU,
+uninstalls) have no number because the Android app is not published in Play yet. The Play
+data-safety form is not filled, so its answers are unmeasured until completed against what the app
+actually collects (accounts, resumes, payments, analytics) and checked line by line against the SDK
+list (`docs/STORE-COMPLIANCE.md`).
 
 ## How to re-run this
 

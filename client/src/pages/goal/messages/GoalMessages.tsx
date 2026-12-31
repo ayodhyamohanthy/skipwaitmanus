@@ -4,13 +4,15 @@
 // a parsed sendBlock (on open, or a 403 on send) replaces the composer with
 // the rule in the server's own words; nothing on the client guesses it. A
 // failed load renders its error with a retry, never an empty inbox.
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, CircleAlert, LockKeyhole, Send, UserPlus } from "lucide-react";
 import { DM_REFERRER_ACCEPTANCE_ERROR, parseDmFollowRequired, parseDmSendBlock, type DmFollowRequired, type DmSendBlock } from "@shared/directMessages";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
 import { ChatMoneyNotice, ChatMoneyReminder } from "@/pages/conversation/ChatMoneyGuard";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -18,12 +20,21 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 type DmThreadSummary = { counterpartUserId: number; counterpartLabel: string; lastMessageBody: string; lastMessageIsMine: boolean; lastMessageAt: string; unreadCount: number };
 type DmThreadMessage = { id: number; body: string; createdAt: string; isMine: boolean; moneyRequest?: true };
 type DmThread = { counterpartUserId: number; counterpartLabel: string; messages: DmThreadMessage[] };
+type DmFollowState = { followers: number; followingCount: number; isFollowingViewer: boolean; isFollowingTarget: boolean; isMutual: boolean; joinedMonthYear: string };
 
 export const GOAL_PAGE = { goalLine: "Your chats." } as const;
+const SIGNED_OUT_RULE = "Messages open once a referral request is accepted.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// REFER-messages-referrer-gate (D-16420000): the signed-out gate offers a referrer the same work-email door and
+// passkey control as /inbox (D-716) and /alerts (D-2900000); the passkey UI loads on demand so the signed-in
+// list's first paint pays nothing for it.
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 const LIST_ERROR = "We could not load your direct messages";
 const OPEN_ERROR = "We could not open this conversation";
 const SEND_ERROR = "We could not send this direct message";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
+const FOLLOW_LOAD_ERROR = "We could not load your follow status.";
+const FOLLOW_UPDATE_ERROR = "We could not save this follow";
 
 function relativeTime(iso: string) {
   const elapsed = Date.now() - new Date(iso).getTime();
@@ -91,6 +102,72 @@ function FollowRule({ rule }: { rule: DmFollowRequired }) {
   );
 }
 
+/** Follow / Following for the thread's counterpart, wired to the session-gated follow routes. */
+function ThreadFollowControl({ targetUserId, onMutualChange }: { targetUserId: number; onMutualChange: (isMutual: boolean) => void }) {
+  const { getToken } = useAuth();
+  const [state, setState] = useState<DmFollowState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const onMutualChangeRef = useRef(onMutualChange);
+  onMutualChangeRef.current = onMutualChange;
+
+  useEffect(() => {
+    let active = true;
+    setState(null); setError(""); setLoadError("");
+    void fetch(`/api/users/${targetUserId}/follow-state`, { credentials: "include" }).then(async response => {
+      const payload = await readApiJson<DmFollowState & { viewerSignedIn?: boolean; error?: string }>(response, FOLLOW_LOAD_ERROR);
+      if (!response.ok) throw new Error(FOLLOW_LOAD_ERROR);
+      if (!active) return;
+      const next: DmFollowState = { followers: payload.followers ?? 0, followingCount: payload.followingCount ?? 0, isFollowingViewer: payload.isFollowingViewer ?? false, isFollowingTarget: payload.isFollowingTarget ?? false, isMutual: payload.isMutual ?? false, joinedMonthYear: payload.joinedMonthYear ?? "" };
+      setState(next);
+      onMutualChangeRef.current?.(next.isMutual);
+    }).catch(() => { if (active) setLoadError(FOLLOW_LOAD_ERROR); });
+    return () => { active = false; };
+  }, [targetUserId]);
+
+  const toggle = async () => {
+    if (busy || !state) return;
+    setBusy(true); setError("");
+    try {
+      const token = await getToken();
+      let response: Response;
+      try {
+        response = await fetch(`/api/users/${targetUserId}/follow`, { method: state.isFollowingViewer ? "DELETE" : "POST", credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      } catch { throw new Error(NETWORK_ERROR); }
+      const payload = await readApiJson<DmFollowState & { following: boolean; error?: string }>(response, FOLLOW_UPDATE_ERROR);
+      if (!response.ok) throw new Error(payload.error || FOLLOW_UPDATE_ERROR);
+      const next: DmFollowState = {
+        ...state,
+        followers: payload.followers ?? state.followers,
+        followingCount: payload.followingCount ?? state.followingCount,
+        isFollowingViewer: payload.following ?? payload.isFollowingViewer ?? !state.isFollowingViewer,
+        isFollowingTarget: payload.isFollowingTarget ?? state.isFollowingTarget,
+        isMutual: payload.isMutual ?? state.isMutual,
+        joinedMonthYear: payload.joinedMonthYear || state.joinedMonthYear,
+      };
+      setState(next);
+      onMutualChangeRef.current?.(next.isMutual);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : FOLLOW_UPDATE_ERROR); }
+    finally { setBusy(false); }
+  };
+
+  if (loadError) return <p role="status" data-skipwait-follow-error className="text-g-meta text-g-ink-2">{loadError}</p>;
+  if (!state) return null;
+
+  const mutualLine = state.isMutual ? "You follow each other" : state.isFollowingTarget ? "Follows you" : "";
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1" data-skipwait-follow="row">
+      {mutualLine ? <span data-skipwait-follow-mutual className="text-g-meta text-g-ink-2">{mutualLine}</span> : null}
+      <button type="button" onClick={() => { void toggle(); }} aria-pressed={state.isFollowingViewer} aria-busy={busy ? "true" : undefined} aria-disabled={busy ? "true" : undefined} data-skipwait-follow-state={state.isFollowingViewer ? "following" : "not-following"}
+        className={`inline-flex min-h-11 items-center rounded-g-control border px-3.5 text-g-label transition-colors duration-(--g-dur-hover) ease-g-out ${state.isFollowingViewer ? "border-g-control-edge bg-g-surface-selected text-g-ink" : "border-g-ink text-g-ink hover:bg-g-surface-hover"}`}>
+        {busy ? "Saving…" : state.isFollowingViewer ? "Following" : "Follow"}
+      </button>
+      {error ? <span role="alert" className="text-g-meta text-g-crimson">{error}</span> : null}
+    </div>
+  );
+}
+
 function ChatRow({ item, onOpen }: { item: DmThreadSummary; onOpen: () => void }) {
   const waiting = waitingOnYou(item);
   return (
@@ -111,6 +188,8 @@ function ChatRow({ item, onOpen }: { item: DmThreadSummary; onOpen: () => void }
 export default function GoalMessages() {
   useGoalPageTitle("messages");
   const { isSignedIn, getToken, openSignIn } = useAuth();
+  const referrerAccess = useReferrerAccess();
+  const verifiedReferrer = referrerAccess.status === "verified";
   const online = useOnlineStatus();
   const [threads, setThreads] = useState<DmThreadSummary[] | null>(null);
   const [listError, setListError] = useState("");
@@ -235,18 +314,28 @@ export default function GoalMessages() {
   if (!isSignedIn) {
     return shell(<>
       <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR}</p>
+      <p className="mt-2 text-g-meta text-g-ink-2">{SIGNED_OUT_RULE}</p>
       <div className="mt-5"><GoalNextStep reason="Sign in to see your messages.">
         {/* One real button: SignInButton adopts only literal <button> children, so wrapping GoalButton would nest buttons. */}
         <div className="mt-4"><GoalButton variant="primary" touch="large" onClick={() => openSignIn()}>Sign in</GoalButton></div>
       </GoalNextStep></div>
+      {/* D-716 / D-2900000 / D-16420000: a referrer reading /messages gets the work-email-only sign-in, never only the seeker default. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="text-g-meta leading-relaxed text-g-ink-3">
+          Give referrals? You can <a href={referDoorHref("/messages")} className={INLINE_LINK}>sign in with your work email</a>.
+        </p>
+        {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+        <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/messages" primary={false} /></Suspense>
+      </div>
     </>);
   }
 
   if (thread) {
     return shell(<>
       <button type="button" onClick={closeThread} className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />All chats</button>
-      <h1 className="mt-2 text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="text-g-heading text-g-ink">{thread.counterpartLabel}</h1>
+        <ThreadFollowControl targetUserId={thread.counterpartUserId} onMutualChange={mutual => { if (mutual) setFollowRule(null); }} />      </div>
       {!online ? <OfflineNotice /> : null}
       <ol aria-label="Messages" className="mt-4 grid gap-2 pb-4" data-skipwait-thread="open">
         {thread.messages.map(message => (
@@ -280,7 +369,9 @@ export default function GoalMessages() {
   return shell(<>
     <Link href="/" className="inline-flex min-h-11 items-center gap-1 self-start text-g-meta text-g-ink-2 hover:text-g-ink"><ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />Back</Link>
     <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-    <p className="mt-2 text-g-meta text-g-ink-2">{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</p>
+    <p className="mt-2 text-g-meta text-g-ink-2">{verifiedReferrer
+      ? <>Messages with a seeker open after you accept their referral request. Referral-request conversations stay in <Link href="/inbox" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My company inbox</Link>.</>
+      : <>{DM_REFERRER_ACCEPTANCE_ERROR} Referral-request conversations stay in <Link href="/requests" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">My requests</Link>.</>}</p>
     {!online ? <OfflineNotice /> : null}
 
     {openError ? <Alert message={openError.message} onRetry={() => { void openThread(openError.id); }} /> : null}
@@ -291,9 +382,11 @@ export default function GoalMessages() {
         <div aria-hidden="true" className="mt-3 grid gap-2"><div className="h-14 rounded-g-tile bg-g-surface-hover" /><div className="h-14 rounded-g-tile bg-g-surface-hover" /></div>
       </div>
     ) : ordered.length === 0 ? (
-      <div className="mt-5"><GoalNextStep reason="A referrer can message you once they accept your referral request.">
+      <div className="mt-5"><GoalNextStep reason={verifiedReferrer ? "A seeker can message you once you accept their referral request." : "A referrer can message you once they accept your referral request."}>
         <p className="mt-3 text-g-label text-g-ink">No chats yet.</p>
-        <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href="/ask">Ask for a referral</Link></GoalButton></div>
+        <div className="mt-4">{verifiedReferrer
+          ? <GoalButton variant="primary" touch="large" asChild><Link href="/queue">Review new requests</Link></GoalButton>
+          : <GoalButton variant="primary" touch="large" asChild><Link href="/ask">Ask for a referral</Link></GoalButton>}</div>
       </GoalNextStep></div>
     ) : (<>
       <div className="mt-5"><GoalNextStep reason={next ? "This chat is waiting on you." : "No one is waiting on you right now."}>

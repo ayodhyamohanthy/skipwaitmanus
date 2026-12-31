@@ -225,7 +225,7 @@ export async function handBackOldWorkTx(tx: ContinuityTx, rawInput: EmploymentHa
   if (touched > 0) {
     const eventKey = `employment-handback-summary:${input.operationId}`.slice(0, 120);
     const summary = employmentHandBackSummary(companyDomain, disposition);
-    await tx.insert(notifications).values({ userId: input.userId, category: "status", kind: "employment_handback_summary",
+    await tx.insert(notifications).values({ userId: input.userId, category: "referral", kind: "employment_handback_summary",
       title: summary.title, body: summary.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
   }
   return disposition;

@@ -140,7 +140,7 @@ describe("goal inbox", () => {
     stubFetch(() => ({ requests: [] }));
     render(<Page />);
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    const cta = screen.getByRole("link", { name: "Review new requests" });
+    const cta = screen.getByRole("link", { name: "Review new referral requests" });
     expect(cta.getAttribute("href")).toBe("/queue");
     expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
   });

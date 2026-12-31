@@ -5,6 +5,13 @@ import { registerMcpRoutes, type McpRouteDeps } from "./mcpRoutes";
 import { MCP_TOOL_NAMES, MCP_TOOLS, shapeAlert, shapeJob, shapeRequest } from "./mcpServer";
 import { resetAgentCallWindowsForTest } from "./agentPortalAccess";
 import { applyAgentRequestReviewState, type AgentReviewEventRow, type AgentReviewRequestRow } from "./agentRequestReviewState";
+import {
+  agentCreditsResponseSchema,
+  agentJobAlertsListResponseSchema,
+  agentNotificationListResponseSchema,
+  agentProfileResponseSchema,
+  agentSavedRolesListResponseSchema,
+} from "../shared/seekerAgents";
 
 const TOKEN = `sw_${"a".repeat(32)}`;
 
@@ -107,7 +114,11 @@ describe("MCP protocol", () => {
     const init = await rpc(app, { jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
     expect(init.body.result).toMatchObject({ serverInfo: { name: "skipwait" }, capabilities: { tools: {} } });
     const list = await rpc(app, { jsonrpc: "2.0", id: 2, method: "tools/list" });
-    expect(list.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "propose_ask"]);
+    expect(list.body.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      "search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes",
+      "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles",
+      "propose_ask",
+    ]);
     for (const tool of MCP_TOOLS) if (tool.name !== "propose_ask") expect(tool.annotations.readOnlyHint).toBe(true);
   });
   it("offers no tool that sends, accepts, passes, spends or buys; propose_ask is the only non-read tool", () => {
@@ -331,5 +342,213 @@ describe("list_my_requests reviewState for grants (D-1157)", () => {
     expect(shapeRequest({ id: 1, reviewState: null })).toMatchObject({ reviewState: null });
     expect(shapeRequest({ id: 1 })).not.toHaveProperty("reviewState");
     expect(shapeRequest({ id: 1, reviewState: "bogus" })).not.toHaveProperty("reviewState");
+  });
+});
+
+describe("COPY-server-ask-words (D-32000): MCP tool descriptions use referral-request wording", () => {
+  it("describes list_my_resumes and propose_ask without the noun ask", () => {
+    const byName = Object.fromEntries(MCP_TOOLS.map(tool => [tool.name, tool.description]));
+    expect(byName.list_my_resumes).toBe("List the signed-in member's own uploaded resume documents (ids and file names only) that can be attached to a referral request. Read-only.");
+    expect(byName.propose_ask).toBe("Propose a referral request for the member. This does NOT send anything and spends nothing: it creates a pending approval the member must approve in skipwait.me, where the exact credit cost is shown. The member's approval is the only thing that sends it. You do not choose a referrer.");
+  });
+});
+
+describe("AGENT-MCP-read-tools (D-800000): five read-only member reads", () => {
+  const NEW_TOOLS = ["get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles"] as const;
+  const OWNER = 7;
+  const SLOTS = { plan: "free" as const, planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: null };
+  const ALLOWANCE_RAW = {
+    summary: {
+      plan: "free" as const, monthlyAllowance: 3, monthlyCreditsRemaining: 2, purchasedCreditsRemaining: 1,
+      promoCreditsRemaining: 0, promoExpiresAt: new Date("2027-01-01T00:00:00.000Z"), promoStatus: null,
+      promoOfferActive: false, totalAvailable: 3, cycleKey: "2026-12", subscriptionStatus: null,
+      subscriptionCurrentTermEnd: null, cardValidated: true, freeCreditsLocked: false,
+    },
+    slots: SLOTS,
+  };
+  const SETUP = { goal: "Actively looking", roles: ["Product Designer"], level: "Senior", links: ["Portfolio site"], city: "Pune", countries: "India", remote: true, visa: "No sponsorship needed", resume: { id: 12, fileName: "asha-rao.pdf" } };
+  const WORK_ITEM_VIEW = {
+    id: 41, title: "Checkout redesign", kind: "case_study", source: null, url: null,
+    pinned: true, visibleOnProfile: true, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+  };
+  const PROFILE_RAW = {
+    displayName: "Asha Rao",
+    profile: {
+      id: 3, userId: OWNER, headline: "Product designer", currentTitle: "Senior Designer", location: "Pune",
+      bio: "Designs checkouts.", skills: "Figma", openTo: "[\"Product Designer\"]", handle: "asha", profileVisibility: "link",
+      workEmailDomain: "acme.com", workEmailVerifiedAt: new Date("2026-01-01T00:00:00.000Z"), updatedAt: new Date("2026-12-20T00:00:00.000Z"),
+    },
+    workItems: [{ ...WORK_ITEM_VIEW, userId: OWNER, createdAt: new Date(WORK_ITEM_VIEW.createdAt), updatedAt: new Date(WORK_ITEM_VIEW.updatedAt) }],
+    setup: SETUP,
+  };
+  const NOTIFICATION_RAW = {
+    id: 5, userId: OWNER, category: "status", title: "Update", body: "Your request changed.",
+    readAt: null, createdAt: new Date("2026-12-20T00:00:00.000Z"), kind: "ask_update", refId: 9,
+    eventKey: "secret", requestWithdrawn: true,
+  };
+  const JOB_ALERT_RAW = {
+    id: 1, query: "designer", location: "Pune", workMode: "hybrid", companySlug: null,
+    paused: false, lastMatchedJobId: 0, lastSentAt: null, createdAt: "2026-12-20T00:00:00.000Z",
+  };
+  const SAVED_ROLE_RAW = {
+    savedId: 3, createdAt: new Date("2026-12-20T00:00:00.000Z"), jobId: 44, title: "Designer",
+    company: "Wipro", location: "Pune", seniority: "Senior", workMode: "Hybrid", userId: OWNER, description: "secret",
+  };
+  const newReadDeps = (over: Record<string, unknown> = {}) => ({
+    getAllowance: vi.fn(async () => ALLOWANCE_RAW),
+    getProfile: vi.fn(async () => PROFILE_RAW),
+    listNotifications: vi.fn(async () => [NOTIFICATION_RAW]),
+    listJobAlerts: vi.fn(async () => [JOB_ALERT_RAW]),
+    listSavedRoles: vi.fn(async () => [SAVED_ROLE_RAW]),
+    jobAlertsEnabled: () => true,
+    ...over,
+  });
+  const readCall = (name: string, args: Record<string, unknown> = {}) => ({
+    jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args },
+  });
+  const payloadOf = (res: request.Response) => JSON.parse(res.body.result.content[0].text);
+
+  it("lists the five new tools as read-only with empty strict input schemas", () => {
+    for (const name of NEW_TOOLS) {
+      const tool = MCP_TOOLS.find(entry => entry.name === name);
+      expect(tool, name).toBeDefined();
+      expect(tool?.annotations, name).toEqual({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+      expect(tool?.inputSchema, name).toEqual({ type: "object", properties: {}, additionalProperties: false });
+    }
+  });
+
+  it("reads the owner's allowance and profile with strict shapes and no private fields", async () => {
+    const deps = newReadDeps();
+    const { app } = setup(deps as unknown as Partial<McpRouteDeps>);
+    const allowanceRes = await rpc(app, readCall("get_my_allowance", { userId: 99 }));
+    const allowance = payloadOf(allowanceRes);
+    expect(agentCreditsResponseSchema.parse(allowance)).toEqual(allowance);
+    expect(allowance.summary).toMatchObject({
+      plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: 2, purchasedCreditsRemaining: 1,
+      totalAvailable: 3, cardValidated: true, freeCreditsLocked: false, slots: SLOTS,
+    });
+    expect(deps.getAllowance).toHaveBeenCalledWith(OWNER);
+    const profileRes = await rpc(app, readCall("get_my_profile", { userId: 99 }));
+    const profile = payloadOf(profileRes);
+    expect(agentProfileResponseSchema.parse(profile)).toEqual(profile);
+    expect(profile.displayName).toBe("Asha Rao");
+    expect(profile.profile).toMatchObject({
+      headline: "Product designer", currentTitle: "Senior Designer", location: "Pune", bio: "Designs checkouts.",
+      skills: "Figma", openTo: "[\"Product Designer\"]", handle: "asha", profileVisibility: "link",
+      updatedAt: "2026-12-20T00:00:00.000Z",
+    });
+    expect(profile.profile).not.toHaveProperty("userId");
+    expect(profile.profile).not.toHaveProperty("workEmailDomain");
+    expect(profile.profile).not.toHaveProperty("workEmailVerifiedAt");
+    expect(profile.workItems).toEqual([WORK_ITEM_VIEW]);
+    expect(profile.setup).toEqual(SETUP);
+    expect(deps.getProfile).toHaveBeenCalledWith(OWNER);
+    expect(JSON.stringify({ allowance, profile })).not.toMatch(/workEmail|acme\.com|"userId"|secret/);
+  });
+
+  it("lists notifications, job alerts and saved roles with strict allow-listed shapes", async () => {
+    const deps = newReadDeps();
+    const { app } = setup(deps as unknown as Partial<McpRouteDeps>);
+    const notifications = payloadOf(await rpc(app, readCall("list_my_notifications")));
+    expect(agentNotificationListResponseSchema.parse(notifications)).toEqual(notifications);
+    expect(notifications.notifications[0]).toEqual({
+      id: 5, category: "status", title: "Update", body: "Your request changed.",
+      readAt: null, createdAt: "2026-12-20T00:00:00.000Z", kind: "ask_update", refId: 9, requestWithdrawn: true,
+    });
+    expect(JSON.stringify(notifications)).not.toMatch(/eventKey|userId/);
+    const alerts = payloadOf(await rpc(app, readCall("list_my_job_alerts")));
+    expect(agentJobAlertsListResponseSchema.parse(alerts)).toEqual(alerts);
+    expect(alerts.alerts[0]).toEqual(JOB_ALERT_RAW);
+    expect(alerts.truncated).toBe(false);
+    const saved = payloadOf(await rpc(app, readCall("list_my_saved_roles")));
+    expect(agentSavedRolesListResponseSchema.parse(saved)).toEqual(saved);
+    expect(saved.saved[0]).toEqual({
+      savedId: 3, createdAt: "2026-12-20T00:00:00.000Z", jobId: 44, title: "Designer",
+      company: "Wipro", location: "Pune", seniority: "Senior", workMode: "Hybrid",
+    });
+    expect(JSON.stringify(saved)).not.toMatch(/userId|description|secret/);
+    expect(deps.listNotifications).toHaveBeenCalledWith(OWNER);
+    expect(deps.listJobAlerts).toHaveBeenCalledWith(OWNER);
+    expect(deps.listSavedRoles).toHaveBeenCalledWith(OWNER);
+  });
+
+  it("slices notifications, job alerts and saved roles to 25 with truncated", async () => {
+    const many = (count: number, make: (index: number) => unknown) => Array.from({ length: count }, (_, index) => make(index));
+    const deps = newReadDeps({
+      listNotifications: vi.fn(async () => many(26, index => ({ ...NOTIFICATION_RAW, id: index + 1 }))),
+      listJobAlerts: vi.fn(async () => many(26, index => ({ ...JOB_ALERT_RAW, id: index + 1 }))),
+      listSavedRoles: vi.fn(async () => many(26, index => ({ ...SAVED_ROLE_RAW, savedId: index + 1, jobId: index + 100 }))),
+    });
+    const { app } = setup(deps as unknown as Partial<McpRouteDeps>);
+    const notifications = payloadOf(await rpc(app, readCall("list_my_notifications")));
+    expect(notifications.notifications).toHaveLength(25);
+    expect(notifications.truncated).toBe(true);
+    const alerts = payloadOf(await rpc(app, readCall("list_my_job_alerts")));
+    expect(alerts.alerts).toHaveLength(25);
+    expect(alerts.truncated).toBe(true);
+    const saved = payloadOf(await rpc(app, readCall("list_my_saved_roles")));
+    expect(saved.saved).toHaveLength(25);
+    expect(saved.truncated).toBe(true);
+  });
+
+  it("scopes every new read to the token owner and ignores a userId argument", async () => {
+    const deps = newReadDeps();
+    const { app } = setup(deps as unknown as Partial<McpRouteDeps>);
+    for (const name of NEW_TOOLS) {
+      const res = await rpc(app, readCall(name, { userId: 99 }));
+      expect(res.body.result.isError, name).toBe(false);
+    }
+    for (const fn of [deps.getAllowance, deps.getProfile, deps.listNotifications, deps.listJobAlerts, deps.listSavedRoles]) {
+      expect(fn).toHaveBeenCalledWith(OWNER);
+      expect(fn).not.toHaveBeenCalledWith(99);
+    }
+  });
+
+  it("lets a grant bearer with no extra scope read the new tools", async () => {
+    const GRANT_KEY = `swa_${"e".repeat(64)}`;
+    const deps = newReadDeps();
+    const { app } = setup({
+      ...deps,
+      resolveBearer: async (token: string) => token === GRANT_KEY
+        ? { ok: true, capKey: 61, principal: { kind: "grant", grantId: 61, userId: OWNER, canLookup: false, canDraft: false } }
+        : { ok: false, status: 401, error: "This token is not valid. It may have been revoked." },
+    } as unknown as Partial<McpRouteDeps>);
+    const res = await rpc(app, readCall("get_my_allowance"), GRANT_KEY);
+    expect(res.status).toBe(200);
+    expect(res.body.result.isError).toBe(false);
+    expect(deps.getAllowance).toHaveBeenCalledWith(OWNER);
+  });
+
+  it("answers honest tool errors when a dep is missing, a store fails, or job alerts are off", async () => {
+    const cases: Array<[string, string]> = [
+      ["get_my_allowance", "getAllowance"],
+      ["get_my_profile", "getProfile"],
+      ["list_my_notifications", "listNotifications"],
+      ["list_my_job_alerts", "listJobAlerts"],
+      ["list_my_saved_roles", "listSavedRoles"],
+    ];
+    for (const [tool, dep] of cases) {
+      const { app } = setup(newReadDeps({ [dep]: undefined }) as unknown as Partial<McpRouteDeps>);
+      const res = await rpc(app, readCall(tool));
+      expect(res.body.result.isError, tool).toBe(true);
+      expect(res.body.result.content[0].text).toMatch(/could not load|unavailable|not available/i);
+    }
+    const failing = newReadDeps({ listNotifications: vi.fn(async () => { throw new Error("db password=secret"); }) });
+    const failed = await rpc(setup(failing as unknown as Partial<McpRouteDeps>).app, readCall("list_my_notifications"));
+    expect(failed.body.result.isError).toBe(true);
+    expect(failed.body.result.content[0].text).not.toMatch(/secret|password/);
+    const off = newReadDeps({ jobAlertsEnabled: () => false });
+    const offRes = await rpc(setup(off as unknown as Partial<McpRouteDeps>).app, readCall("list_my_job_alerts"));
+    expect(offRes.body.result.isError).toBe(true);
+    expect(offRes.body.result.content[0].text).toBe("Saved job searches are not available.");
+  });
+
+  it("keeps forbidden internal keys out of all five tool outputs", async () => {
+    const { app } = setup(newReadDeps() as unknown as Partial<McpRouteDeps>);
+    for (const name of NEW_TOOLS) {
+      const res = await rpc(app, readCall(name));
+      expect(res.body.result.isError, name).toBe(false);
+      expect(res.body.result.content[0].text, name).not.toMatch(/userId|email|fileKey|referrerId|jobSeekerId|personalPitch|referrerMessage/);
+    }
   });
 });

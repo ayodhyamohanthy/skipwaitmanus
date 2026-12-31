@@ -26,6 +26,7 @@ import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
 import { isFounderSuperAdmin } from "./_core/adminIdentity";
 import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, withdrawCompanyReferralRequest } from "./db";
 import { supplyRewardGrants } from "./supplyReward";
+import { writeSessionEpochTx } from "./sessionEpochWrites";
 
 /** Everything the steps act on: one canonical person and every account row that belongs to them. */
 export type ErasureSubject = {
@@ -279,8 +280,7 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
         // whole canonical person before suspending any account row.
         const personIds = await canonicalPersonIds(tx, subject);
         for (const canonicalPersonId of personIds) await revokePushBindingsTx(tx as never, { canonicalPersonId, now });
-        await tx.update(users).set({ suspended: true, sessionsValidAfter: now }).where(inArray(users.id, ids(subject)));
-        if (subject.personId) await tx.update(canonicalPeople).set({ suspended: true, sessionsValidAfter: now }).where(eq(canonicalPeople.id, subject.personId));
+        await writeSessionEpochTx(tx, { canonicalPersonId: subject.personId, userIds: ids(subject), now, suspend: true });
         await tx.delete(passkeyCredentials).where(inArray(passkeyCredentials.openId, openIds(subject)));
         await tx.delete(passkeyChallenges).where(inArray(passkeyChallenges.openId, openIds(subject)));
         await tx.update(assistantTokens).set({ revokedAt: now }).where(and(inArray(assistantTokens.userId, ids(subject)), isNull(assistantTokens.revokedAt)));

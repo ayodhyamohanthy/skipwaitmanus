@@ -19,7 +19,7 @@ describe("help page charging section (SPEC-first-ask C)", () => {
     const text = (section as HTMLElement).textContent ?? "";
     expect(text).toContain("You are charged when a verified employee can see your request.");
     expect(text).toContain("You get it back if you withdraw before anyone picks it up.");
-    expect(text).toContain("An ask a referrer picked up and acted on is not refunded.");
+    expect(text).toContain("A referral request a referrer picked up and acted on is not refunded.");
     // The policy page the section points at is the one that already exists, not a new route.
     expect(within(section as HTMLElement).getByRole("link", { name: "Refund policy" }).getAttribute("href")).toBe("/refunds");
     expect(screen.getByRole("navigation", { name: "Rules & policies" })).toBeTruthy();

@@ -44,7 +44,7 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
   return (
     <li className="border-b border-g-hairline py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] hover:underline">{company.name}</Link></h3>
+        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] max-gdesk:min-h-11 max-gdesk:min-w-11 hover:underline">{company.name}</Link></h3>
         <p className="text-g-meta text-g-ink-2">{connections.length === 1 ? "1 person you know" : `${connections.length} people you know`}</p>
       </div>
       {isWaiting ? (
@@ -57,7 +57,7 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
         {shown.map((connection, index) => (
           <li key={index} className="text-g-label text-g-ink">
             {connection.profileUrl
-              ? <a href={connection.profileUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-[3px]">{personName(connection)}</a>
+              ? <a href={connection.profileUrl} target="_blank" rel="noopener noreferrer" className="g-hit underline underline-offset-[3px]">{personName(connection)}</a>
               : personName(connection)}
             {connection.position ? <span className="text-g-meta text-g-ink-2"> · {connection.position}</span> : null}
           </li>
@@ -69,11 +69,11 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <GoalButton size="sm" variant="outline" onClick={() => { void copy(); }}>Copy a message for {company.name}</GoalButton>
         {isWaiting
-          ? <Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Or create a one-time link on My referrals</Link>
-          : <Link href={`/explore/${company.slug}`} className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Ask for a referral at {company.name}</Link>}
+          ? <Link href="/requests" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Or create a one-time link on My referrals</Link>
+          : <Link href={`/explore/${company.slug}`} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Ask for a referral at {company.name}</Link>}
       </div>
       <details className="mt-2">
-        <summary className="min-h-6 cursor-pointer py-1 text-g-meta text-g-ink-2">Show the message</summary>
+        <summary className="g-hit min-h-6 cursor-pointer py-1 text-g-meta text-g-ink-2">Show the message</summary>
         <p className="mt-1 whitespace-pre-wrap break-words text-g-meta text-g-ink">{message}</p>
       </details>
     </li>
@@ -92,7 +92,7 @@ function MergedCompanyCard({ match, origin }: { match: WarmMergedCompanyMatch; o
   return (
     <li className="border-b border-g-hairline py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] hover:underline">{company.name}</Link></h3>
+        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] max-gdesk:min-h-11 max-gdesk:min-w-11 hover:underline">{company.name}</Link></h3>
         <p className="text-g-meta text-g-ink-2">{people.length === 1 ? "1 person you know" : `${people.length} people you know`}</p>
       </div>
       {isWaiting ? (
@@ -105,7 +105,7 @@ function MergedCompanyCard({ match, origin }: { match: WarmMergedCompanyMatch; o
         {shown.map((person, index) => (
           <li key={index} className="text-g-label text-g-ink">
             {person.profileUrl
-              ? <a href={person.profileUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-[3px]">{personName(person)}</a>
+              ? <a href={person.profileUrl} target="_blank" rel="noopener noreferrer" className="g-hit underline underline-offset-[3px]">{personName(person)}</a>
               : personName(person)}
             {person.position ? <span className="text-g-meta text-g-ink-2"> · {person.position}</span> : null}
             <span className="text-g-meta text-g-ink-3"> · {person.sources.map(source => WARM_SOURCE_LABELS[source]).join(" · ")}</span>
@@ -118,11 +118,11 @@ function MergedCompanyCard({ match, origin }: { match: WarmMergedCompanyMatch; o
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <GoalButton size="sm" variant="outline" onClick={() => { void copy(); }}>Copy a message for {company.name}</GoalButton>
         {isWaiting
-          ? <Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Or create a one-time link on My referrals</Link>
-          : <Link href={`/explore/${company.slug}`} className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Ask for a referral at {company.name}</Link>}
+          ? <Link href="/requests" className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Or create a one-time link on My referrals</Link>
+          : <Link href={`/explore/${company.slug}`} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Ask for a referral at {company.name}</Link>}
       </div>
       <details className="mt-2">
-        <summary className="min-h-6 cursor-pointer py-1 text-g-meta text-g-ink-2">Show the message</summary>
+        <summary className="g-hit min-h-6 cursor-pointer py-1 text-g-meta text-g-ink-2">Show the message</summary>
         <p className="mt-1 whitespace-pre-wrap break-words text-g-meta text-g-ink">{message}</p>
       </details>
     </li>
@@ -233,7 +233,7 @@ export default function GoalWarmPaths() {
   const peopleChooseReason = (source: WarmPeopleListSource) => reading !== null ? undefined : !consented ? "Tick the box above first" : waitReason;
 
   return (
-    <main data-skipwait-screen="warm-paths" data-testid="goal-warm-paths" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="warm-paths" data-testid="goal-warm-paths" className="g-scope mx-auto w-full max-w-xl pb-10">
       <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 flex items-center gap-2 text-g-meta text-g-ink-2">
@@ -315,6 +315,6 @@ export default function GoalWarmPaths() {
           <li>LinkedIn emails you a download link, usually within minutes. Unzip it and choose Connections.csv here.</li>
         </ol>
       </section>
-    </main>
+    </div>
   );
 }

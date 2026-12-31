@@ -222,6 +222,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         requestId = await sendRequestFromFind(context, page, marker);
 
         await referrerPage.goto(`/queue?request=${requestId}`);
+        // CONSENT-shell-mount: the cookie notice is mounted above every route now, so the referrer's first visit
+        // opens it on /queue; answer it first as a visitor does, before the queue interaction.
+        await answerCookieNotice(referrerPage);
         const detail = referrerPage.getByRole("region", { name: "Request detail" });
         await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
         expect(await offerBrowserInstall(referrerPage), "a phone holds the browser's install offer for later").toBe(true);
@@ -246,7 +249,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
-        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}$`));
         const add = installSheet(referrerPage).getByRole("button", { name: "Add to home screen", exact: true });
         const later = installSheet(referrerPage).getByRole("button", { name: "Not now", exact: true });
         await phoneSheet(referrerPage, info, `install-release-referrer-${viewport.width}`, [add, later]);

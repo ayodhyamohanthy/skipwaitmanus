@@ -10,7 +10,7 @@ import {
 } from "./liveQaJourneyContracts.mjs";
 import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
-import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
+import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, settleScroll, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
 export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
@@ -236,6 +236,9 @@ async function measureA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdi
     if (location?.origin !== ORIGIN || location.pathname !== expectedPath) entry.fails.push("requested screen did not remain on its canonical route");
     if (!entry.status || entry.status >= 400) entry.fails.push(`document answered ${entry.status ?? "no answer"}`);
     try {
+      // Issue #5455: a keyboard walk can end mid smooth-scroll (`html { scroll-behavior: smooth }`); axe reads a
+      // settled layout, never a control still sliding under the sticky header.
+      await settleScroll(page);
       const Builder = AxeBuilder ?? (await import("@axe-core/playwright")).default;
       const report = await new Builder({ page }).withTags(WCAG_TAGS).analyze();
       // A target the phone bottom bar covers only at the fold is measured again once scrolled clear of it (#2014).

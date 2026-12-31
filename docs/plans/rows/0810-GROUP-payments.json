@@ -1,0 +1,27 @@
+{
+  "id": "GROUP-payments",
+  "title": "Group Plan: verified-paid receipts settle once per allocation without granting the buyer or legacy paths",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-payments",
+  "branch": "agent/queue/group-payments-complete",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-checkout"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanPayments.ts",
+    "server/groupPlanPayments.test.ts",
+    "server/groupPlanPaymentStore.ts",
+    "server/groupPlanPaymentStore.test.ts",
+    "server/chargebeeRoutes.ts",
+    "server/chargebeeRoutes.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1633 merged zero files and server/groupPlanPayments.ts/groupPlanPaymentStore.ts are absent, so the row keeps todo on absent fresh carrier agent/queue/group-payments-complete with the same ID, order, lane, tier, owns and dependency.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

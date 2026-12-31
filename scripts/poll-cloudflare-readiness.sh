@@ -20,7 +20,14 @@ poll_cloudflare_readiness(){
     status=$(awk 'toupper($1)~/^HTTP\//{s=$2}END{print s+0}' "$headers");content_type=$(awk -F': *' 'tolower($1)=="content-type"{print tolower($2)}' "$headers"|tr -d '\r'|tail -1);retry_after=$(awk -F': *' 'tolower($1)=="retry-after"{print $2}' "$headers"|tr -d '\r'|tail -1)
     if ((rc==0)) && [[ "$content_type" == application/json* ]] && jq -e 'type=="object" and (.service|type=="string") and (.commitSha|type=="string") and (.state|type=="string")' "$body" >/dev/null 2>&1;then
       service=$(jq -r .service "$body");sha=$(jq -r .commitSha "$body");state=$(jq -r .state "$body");last_sha=$sha;last_state=$state;last_status=$status
-      echo "Runtime readiness attempt=$attempt elapsed=$((($(now_ms)-start_ms)/1000))s HTTP=$status service=$service sha=${sha:0:12} state=$state"
+      # DEPLOY-validating-window (28 Dec 2026): a not-ready answer carries the validation attempt that failed, its
+      # connect time and how many connections the database was holding, so the window names its own reason here
+      # instead of being inferred later from the backoff schedule.
+      why=""
+      if jq -e 'has("attempt")' "$body" >/dev/null 2>&1;then
+        why=" attempt=$(jq -r .attempt "$body") reason=$(jq -r .reason "$body") dbMs=$(jq -r .dbMs "$body") connections=$(jq -r .connections "$body")"
+      fi
+      echo "Runtime readiness attempt=$attempt elapsed=$((($(now_ms)-start_ms)/1000))s HTTP=$status service=$service sha=${sha:0:12} state=$state$why"
       [[ "$service" == skipwait-api ]]||{ echo '::error::Unexpected readiness service/schema';rm -f "$headers" "$body";return 3;}
       [[ "$state" == failed && "$sha" == "$expected" ]]&&{ echo '::error::Expected runtime reported failed';rm -f "$headers" "$body";return 3;}
       [[ "$status" == 200 && "$sha" == "$expected" && "$state" == ready ]]&&{ rm -f "$headers" "$body";return 0;}
@@ -37,5 +44,34 @@ poll_cloudflare_readiness(){
     fi
     [[ "$retry_after" =~ ^[0-9]+$ ]]&&delay=$retry_after;((delay>60))&&delay=60;((delay<1))&&delay=1;sleep "$delay"
   done
+  # DEPLOY-rollback-outcome-truth (D-170000): a timeout whose last answer was HTTP 200 state=ready on another sha
+  # is an identity mismatch, not a readiness failure; name the sha it was waiting for.
+  # DEPLOY-verdict-names-what-happened (30 Dec 2026): an identity mismatch is not a readiness failure and must not be
+  # read as one. It returns its own code (4) so the caller can say what actually happened - superseded by a newer
+  # release, converged, or genuinely failed - before anything considers a rollback. Run 52746053695 failed and tried to
+  # roll production back to a release older than the one it was serving because "not my target" was read as "wrong".
+  if [[ "$last_status" == 200 && "$last_state" == ready && "$last_sha" != "$expected" ]];then
+    echo "::error::Readiness identity mismatch after ${timeout}s attempts=$attempt: production answers HTTP 200 state=ready sha=${last_sha:0:12}, not the expected ${expected:0:12}";return 4
+  fi
   echo "::error::Readiness timeout after ${timeout}s attempts=$attempt finalHTTP=$last_status sha=${last_sha:0:12} state=$last_state";return 1
+}
+
+# DEPLOY-verdict-names-what-happened (30 Dec 2026): compute what happened, then decide the verdict from it. Four
+# outcomes, named rather than inferred from an exit code:
+#   shipped    production serves this run's target and did not before it started
+#   converged  production already served this run's target when it started; nothing new was deployed
+#   superseded production serves a commit that this run's target is an ancestor of - a newer release won
+#   failed     production serves something older or unrelated: the only case that may roll back or go red
+# Ancestry is read from the checkout; when either commit is unknown it falls back to failed rather than guessing.
+classify_deploy_identity(){
+  local expected="$1" served="$2" before="${3:-}"
+  if [[ -z "$served" ]]; then echo failed; return; fi
+  if [[ "$served" == "$expected" ]]; then
+    if [[ -n "$before" && "$before" != "$expected" ]]; then echo shipped; else echo converged; fi
+    return
+  fi
+  if git cat-file -e "${expected}^{commit}" 2>/dev/null && git cat-file -e "${served}^{commit}" 2>/dev/null; then
+    if git merge-base --is-ancestor "$expected" "$served" 2>/dev/null; then echo superseded; return; fi
+  fi
+  echo failed
 }

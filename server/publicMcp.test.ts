@@ -6,6 +6,7 @@ import type { PublicCompany } from "../shared/companies";
 import type { SearchResponse } from "../shared/search";
 import { createPublicCompanyJobsReader, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { PUBLIC_MCP_PATH, PUBLIC_MCP_RATE_LIMIT, PUBLIC_MCP_TOOLS, registerPublicMcpRoutes, type PublicMcpDeps } from "./publicMcp";
+import { FREE_ALLOWANCE_LINE } from "../shared/moneyCopy";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -330,6 +331,47 @@ describe("public MCP tools", () => {
     expect(body.steps[1]).toContain("social");
   });
 
+  it("how_it_works states the verified-card free allowance from the shared money line (D-400000)", async () => {
+    const { app } = appWith();
+    const body = JSON.parse((await call(app, "how_it_works")).text);
+    expect(body.cost).toBe(`Seekers get ${FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
+    expect(body.cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(body.cost).toContain("with a verified card");
+    expect(body.cost).toContain("no carry-forward");
+    expect(body.cost).not.toContain("free monthly allowance");
+    expect(body.cost).toContain("https://skipwait.me/pricing");
+    expect(body.cost).toContain("Employees are never paid.");
+    expect(body.cost).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+  });
+
+  it("how_it_works drops the card condition when the card mirror is off, keeping the same allowance facts (D-300001)", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("../shared/planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const freshCopy = await import("../shared/moneyCopy");
+      const freshMcp = await import("./publicMcp");
+      const app = express();
+      freshMcp.registerPublicMcpRoutes(app, {
+        search: vi.fn(async () => answer),
+        getCompany: vi.fn(async () => company),
+        companyJobs: vi.fn(async () => ({ state: "listed" as const, jobs: [] })),
+      });
+      const response = await request(app).post(freshMcp.PUBLIC_MCP_PATH).send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "how_it_works" } });
+      const body = JSON.parse((response.body.result as { content: Array<{ text: string }> }).content[0].text);
+      expect(freshCopy.FREE_ALLOWANCE_LINE).toBe("3 free referrals a month at any level; no carry-forward.");
+      expect(body.cost).toBe(`Seekers get ${freshCopy.FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
+      expect(body.cost).not.toContain("with a verified card");
+      expect(body.cost).toContain("https://skipwait.me/pricing");
+      expect(body.cost).toContain("Employees are never paid.");
+    } finally {
+      vi.doUnmock("../shared/planFamily");
+      vi.resetModules();
+    }
+  });
+
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {
     const { app } = appWith({ search: vi.fn(async () => { throw new Error("db password=secret"); }) });
     const { result, text } = await call(app, "search_referrals", { query: "openai" });
@@ -350,6 +392,18 @@ describe("createPublicCompanyJobsReader", () => {
     const read = createPublicCompanyJobsReader({ enabled: true, store: store("verified", [row({ id: 1, title: "Old" }), row({ id: 2, title: "New", publishedAt: "2026-12-01T00:00:00.000Z" }), row({ id: 3, title: "Closed", closedAt: "2026-11-20T00:00:00.000Z" })]) as never });
     const result = await read("acme", 1);
     expect(result).toEqual({ state: "listed", jobs: [{ title: "New", locations: ["Remote"], applyUrl: "https://jobs.example.com/1", publishedAt: "2026-12-01T00:00:00.000Z" }] });
+  });
+
+  // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): the agent read must not see postings a person cannot. The
+  // catalog route and this reader share a store, so a refusal applied in only one of them leaks through the other.
+  it("answers unavailable for a source whose host is refused on its own terms", async () => {
+    const refused = {
+      findCompanyBySlug: vi.fn(async (slug: string) => (slug === "acme" ? { id: 10, slug } : null)),
+      getSourceForCompany: vi.fn(async () => ({ id: 5, companyId: 10, provider: "sitemap", boardToken: "careers.hcltech.com", evidenceUrl: "https://careers.hcltech.com/sitemap.xml", status: "verified" as const, lastFetchedAt: null })),
+      listCatalogJobs: vi.fn(async () => [row({ id: 1 })]),
+    };
+    expect(await createPublicCompanyJobsReader({ enabled: true, store: refused as never })("acme", 5)).toEqual({ state: "unavailable" });
+    expect(refused.listCatalogJobs).not.toHaveBeenCalled();
   });
 
   it("answers unknown_company, and unavailable when switched off, unverified or without a source", async () => {

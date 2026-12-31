@@ -1,0 +1,21 @@
+{
+  "id": "AGENT-READ-robots-public-reads",
+  "title": "robots.txt still disallows documented public reads and the no-account MCP endpoint: GET /api/opportunities, /api/drives, /api/public-proof, /api/landing/wordmarks, /api/safety-report-reasons, /api/locations/default, POST /api/locations/near and POST /api/mcp/public are named public in llms.txt but fall under Disallow: /api/ (D-443, D-448, D-568, D-592, D-514, D-468, D-088, D-426, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-READ-robots-public-reads.md",
+  "tier": 2,
+  "lane": "agent-read-robots-public-reads",
+  "branch": "agent/queue/agent-read-robots-public-reads",
+  "status": "done",
+  "syncedTo": "D-1371",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/robots.txt",
+    "scripts/robotsTxt.test.ts",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-READ-robots-public-reads.md",
+    "docs/plans/rows/1630-AGENT-READ-robots-public-reads.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness: D-443 public reads; D-443, D-448, D-568, D-592, D-514, D-468, D-088, D-426, D-153, D-437, D-434, D-200), 27 Dec 2026, origin/main b165b6cc8; live https://skipwait.me read 18:12Z. client/public/robots.txt:27 Disallow: /api/ with only seven /api/ allows at :30-37 (/api/search, /api/companies, /api/jobs, /api/company-bonuses, /api/company-demand, /api/locations$, /api/locations?); live robots.txt byte-identical to main. llms.txt documents eight public, no-sign-in reads that fall under Disallow: /api/: GET /api/opportunities (line 57; server/privateReferralRoutes.ts:483; live 200 {\"opportunities\":[]}), GET /api/drives (line 57; server/referralDrivesRoutes.ts:227; live 200 {\"drives\":[]}), GET /api/public-proof (line 59; server/publicProofRoutes.ts:375; live 200), GET /api/landing/wordmarks (line 60; server/companyDirectoryRoutes.ts:167; live 200), GET /api/safety-report-reasons (line 67; server/safetyRoutes.ts:30; live 200), GET /api/locations/default (line 63; server/locationDefaultRoutes.ts:54; live 200), POST /api/locations/near (line 64; server/locationDefaultRoutes.ts:68; live 200), POST /api/mcp/public (line 66; server/publicMcp.ts:24,302; live 200 tools/list). Pins enforcing the gap: scripts/llmsTxt.test.ts:47-54 exact allow-list equality (seven paths), :453-460 pins /api/locations/near blocked (written 7 Dec 2026 in 235d32914 before locationDefaultRoutes.ts existed on 12 Dec 2026, D-514), scripts/robotsTxt.test.ts:33-53. No row/open PR covers it (AGENT-READ-robots, AGENT-READ-company-bonus, AGENT-READ-demand-list each added only their own paths). Fix per packet docs/plans/AGENT-READ-robots-public-reads.md: add exact-path allows in robots.txt (/api/opportunities$, /api/drives$, /api/public-proof$, /api/landing/wordmarks$, /api/safety-report-reasons$, /api/locations/default$, /api/locations/near$, /api/mcp/public$) under the updated D-443 comment, keep Disallow: /api/ and existing allows; extend scripts/llmsTxt.test.ts exact allow-list pin, flip /api/locations/near to readable while /api/locations/near?q=Cambridge and private paths stay false, add a pin that every documented public read is crawler-readable while /api/mcp, /api/agent/v1, /api/company-referrals, /api/credits, /api/safety-reports, /api/privacy/requests, /api/notifications, /api/admin stay false; add robotsTxt.test.ts crawler-allow cases with private nested prefixes blocked; red-first; no server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AGENT-READ-robots-public-reads.md."
+}

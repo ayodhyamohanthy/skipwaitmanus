@@ -1,6 +1,6 @@
 import type { SearchJobHit } from "@shared/search";
 import type { UniversalSearchState } from "./universalSearch";
-import { namedCompany } from "./UniversalSearchResults";
+import { namedCompany } from "./namedCompany";
 
 type SearchCommit =
   | { kind: "title-results" }

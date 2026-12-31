@@ -70,7 +70,7 @@ describe("A: the verdict comes from the pinned diff", () => {
       "client/src/App.tsx",
       "shared/moneyCopy.ts",
       "docs/DECISIONS.md",
-      "docs/plans/assignments.json",
+      "docs/plans/rows/0001-A.json",
       "docs/plans/CI-architect-real-checks.md",
       ".github/workflows/ci.yml",
       "scripts/classifyCiChange.mjs",
@@ -138,7 +138,7 @@ describe("C: substantive docs and registry changes run the full steps", () => {
       eventName: "pull_request",
       base: SHA_A,
       head: SHA_B,
-      diff: read(["docs/plans/D-100-security-audit.md", "docs/plans/assignments.json"]),
+      diff: read(["docs/plans/D-100-security-audit.md", "docs/plans/rows/0001-A.json"]),
       eventClaimedEmpty: false,
       baseIsDefaultBranch: true,
       branch: "agent/architect/d100-security-audit",
@@ -152,7 +152,7 @@ describe("C: substantive docs and registry changes run the full steps", () => {
       eventName: "pull_request",
       base: SHA_A,
       head: SHA_B,
-      diff: read(["docs/DECISIONS.md", "docs/plans/D-048-dark-mode.md", "docs/plans/assignments.json"]),
+      diff: read(["docs/DECISIONS.md", "docs/plans/D-048-dark-mode.md", "docs/plans/rows/0001-A.json"]),
       eventClaimedEmpty: false,
       baseIsDefaultBranch: true,
       branch: "agent/architect/d048-dark-mode",
@@ -723,7 +723,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
 
   const DOCS = [
     "docs/DECISIONS.md",
-    "docs/plans/assignments.json",
+    "docs/plans/rows/0001-A.json",
     "docs/plans/CI-speed-dec17.md",
     "docs/evidence/D-048-K-admin/receipt.json",
     "docs/design/captures/landing@1280.png",
@@ -898,7 +898,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
       const code = runCli([], { ...env, ...overrides }, () => read(files), (chunk: string) => { out += chunk; });
       return { code, out };
     };
-    const light = outputOf(["docs/DECISIONS.md", "docs/plans/assignments.json"]);
+    const light = outputOf(["docs/DECISIONS.md", "docs/plans/rows/0001-A.json"]);
     expect(light.code).toBe(0);
     expect(light.out).toContain("docs_only=true");
     expect(light.out).toContain("marker_only=false");
@@ -949,7 +949,7 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
 
 describe("CI-docs-light: the light test set is the script tests plus every test that reads docs", () => {
   const SOURCES: Record<string, string> = {
-    "scripts/queueJsonCanonical.test.ts": 'readFileSync("docs/plans/assignments.json")',
+    "scripts/queueJsonCanonical.test.ts": 'readFileSync("docs/plans/rows/0001-A.json")',
     "server/queueOpenAlerts.test.ts": 'readFileSync(resolve(process.cwd(), "docs/queue-open-alerts-spec.md"))',
     "shared/groupPlan.test.ts": 'readFileSync(new URL("../docs/plans/GROUP-schema-contract.md", import.meta.url))',
     "client/src/components/employer/employerPlans.test.ts": 'readFileSync(path.resolve(__dirname, "../../../../PRICING.md"))',
@@ -992,20 +992,32 @@ describe("CI-docs-light: the light test set is the script tests plus every test 
   });
 });
 
-// CI-docs-light-on-main (23 Dec 2026): the event that actually costs a cycle is a push to main. A docs-only
-// commit pushed to main used to run the whole matrix, and every full run also moves the deploy target forward.
-// The same allow-list now answers for a push to main, from the event's own before/after pair, and nothing else
-// may take it: a push to any other branch, a dispatch, a re-run, an unreadable pair or one path outside the
-// allow-list all run the full required steps.
-describe("CI-docs-light-on-main: a docs-only push to main goes light, and nothing else does", () => {
+// CI-main-tip-is-measured (25 Dec 2026, owner decision): a push to main is read from its own before/after
+// pair, and that read never lightens. A docs-only tip has no suite evidence of its own, so the release gate
+// refused it and every deploy stalled behind the next code merge - Deploy API runs 51811523655 and
+// 51814071299 on 25 Dec 2026. The allow-list still answers for pull requests, where the author is present and
+// the read saves a cycle on work that is not shipped yet; the cases below keep that one job and prove the
+// push path cannot take it.
+describe("CI-main-tip-is-measured: a push to main always runs the full suite, a pull request still lightens", () => {
   const push = (diff: unknown, extra: Record<string, unknown> = {}) =>
     decide({ eventName: "push", base: SHA_A, head: SHA_B, diff: diff as never, pushIsMain: true, ...extra });
 
-  it("lightens a push to main whose every changed path is documentation", () => {
+  it("does not lighten a push to main whose every changed path is documentation", () => {
     const verdict = push(read(["docs/plans/CI-deploy-head-move.md", "docs/DECISIONS.md"]));
-    expect(verdict.docsOnly).toBe(true);
+    expect(verdict.docsOnly).toBe(false);
     expect(verdict.markerOnly).toBe(false);
-    expect(verdict.reason).toContain("push to main");
+    expect(verdict.reason).toContain("always runs the full suite");
+  });
+
+  it("still lightens the same documentation diff on a pull request", () => {
+    const verdict = decide({
+      eventName: "pull_request",
+      base: SHA_A,
+      head: SHA_B,
+      diff: read(["docs/plans/CI-deploy-head-move.md", "docs/DECISIONS.md"]),
+      baseIsDefaultBranch: true,
+    });
+    expect(verdict.docsOnly).toBe(true);
   });
 
   it("runs everything for a push to main that touches one runtime path", () => {
@@ -1036,7 +1048,7 @@ describe("CI-docs-light-on-main: a docs-only push to main goes light, and nothin
 
   it("maps the workflow environment onto the same rule", () => {
     const env = { GITHUB_EVENT_NAME: "push", PUSH_BASE_SHA: SHA_A, PUSH_HEAD_SHA: SHA_B, PUSH_IS_MAIN: "true" };
-    expect(classify(env, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(true);
+    expect(classify(env, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
     expect(classify({ ...env, PUSH_IS_MAIN: "false" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
     expect(classify({ ...env, GITHUB_EVENT_NAME: "workflow_dispatch" }, () => read(["docs/DECISIONS.md"])).docsOnly).toBe(false);
   });

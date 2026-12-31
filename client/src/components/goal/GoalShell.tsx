@@ -2,9 +2,11 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { DeferredMount } from "@/components/DeferredMount";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { cn } from "@/lib/utils";
-import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { applyShellTitle, seoTitleVersion } from "@/lib/pageTitle";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
@@ -230,9 +232,12 @@ export function GoalShell({
   const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute && !isWallRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
-  const visibleCredits = !onReferrerSurface ? credits : null;
+  // D-222 (founder, 27 Oct: "show the no. of referrals right", "Anytime", "To user") over D-467: the count stays
+  // visible on a referrer surface, as plain non-linked text - no plan name, no purchase affordance. Nulling it here
+  // is what made the referrer path the one place a person could not see their own number.
+  const visibleCredits = credits;
   const balanceError = visibleCredits?.state === "error";
-  // MOBILE-app-shell (D-435 (1)): phone-only app behaviour behind MOBILE_APP_SHELL (off).
+  // MOBILE-app-shell (D-435 (1)): phone-only app behaviour is on (shared/mobileApp.ts:10, MOBILE_APP_SHELL = true).
   const app = useMobileAppShell();
   // ASK-keyboard-send-clearance (issue 5219): the phone bottom bar never covers a keyboard-open action.
   const keyboardOpen = usePhoneKeyboardOpen();
@@ -341,7 +346,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <Suspense fallback={null}><GoalMoreMenu variant="rail" radarHref={radarHref} /></Suspense>
+          <DeferredMount ms={1200}><GoalMoreMenu variant="rail" radarHref={radarHref} /></DeferredMount>
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -364,10 +369,10 @@ export function GoalShell({
         {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
         <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
-          <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
-          <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
+          <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={!onReferrerSurface} /></span>
+          <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={!onReferrerSurface} /></span>
         </span>
       </header>
 
@@ -399,10 +404,11 @@ export function GoalShell({
               )}
             >
               <item.icon aria-hidden="true" className="size-5" strokeWidth={1.75} />
-              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <AlertsTabBadge /> : null}</span>
+              <span className="flex items-center gap-1">{item.railLabel}{item.id === "alerts" ? <DeferredMount ms={800}><AlertsTabBadge /></DeferredMount> : null}</span>
             </a>
           ))}
-          <Suspense fallback={null}><GoalMoreMenu variant="bar" radarHref={radarHref} /></Suspense>
+          {/* MOBILE-tab-bar-cls (issue 5412): hold the fifth equal column from first paint, so the four tabs never narrow when the lazy More chunk arrives. */}
+          <DeferredMount ms={800} fallback={<span aria-hidden="true" className="flex flex-1" />}><GoalMoreMenu variant="bar" radarHref={radarHref} /></DeferredMount>
         </nav>
       ) : null}
     </div>

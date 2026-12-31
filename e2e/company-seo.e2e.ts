@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import { expect, test, type Page, type TestInfo } from "playwright/test";
+import { dismissConsentBanner } from "./consent";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "../server/companySeoSnapshot";
 import { COMPANY_SEO_ENABLED, companySeoDocumentSchema } from "../shared/companySeo";
 import { renderCompanySeoHtml } from "../shared/companySeoHtml";
@@ -237,13 +238,23 @@ test("directory lookup serves sourced jobs, honest other states and the eligible
   // no-store, never a healthy empty list and no longer the 503 apology that fired 83 alerts between 17 and 22 Dec.
   // The document is still state "unavailable", indexable false and total null, so a thin page is countable in our
   // own logs and can never pass for a real one. Only a directory read that throws is still a 503, pinned below.
-  for (const path of [`/api/company-seo/directory/${slugs.failing}`, `/api/company-seo/directory/${slugs.stale}`, `/api/company-seo/directory/${slugs.expired}`]) {
+  for (const path of [`/api/company-seo/directory/${slugs.failing}`, `/api/company-seo/directory/${slugs.stale}`]) {
     const unavailable = await request.get(path);
     expect(unavailable.status()).toBe(200);
     expect(unavailable.headers()["cache-control"]).toBe("no-store");
     expect(unavailable.headers()["retry-after"]).toBeUndefined();
     expect(await unavailable.json()).toMatchObject({ state: "unavailable", jobs: [], total: null, indexable: false });
   }
+
+  // COMPANY-seo-stale-copy (owner, 27 Dec 2026): the expired slug has a stored copy, and a copy we hold is the page we
+  // serve. It answers as a document with its jobs, marked as past its validity and never indexable, and it is still
+  // no-store - the apology is only for a company we genuinely have nothing for.
+  const expired = await request.get(`/api/company-seo/directory/${slugs.expired}`);
+  expect(expired.status()).toBe(200);
+  expect(expired.headers()["cache-control"]).toBe("no-store");
+  const expiredDocument = companySeoDocumentSchema.parse(await expired.json());
+  expect(expiredDocument).toMatchObject({ state: "ready", listingsStale: true, indexable: false });
+  expect(JSON.stringify(expiredDocument)).toContain(`Expired Role ${suffix}`);
 
   // The stored worldwide document serves its own source-backed job and canonical path.
   const worldwide = await request.get(`/api/company-seo/worldwide/${domains.worldwide}`);
@@ -365,18 +376,88 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.goto(`/explore/${slugs.hidden}`);
+  // The consent notice covers page content until it is answered, so the marker hit-test below needs the page a real
+  // visitor has after answering it - not a bare page. It mounts once above every route and remembers the answer.
+  await dismissConsentBanner(page);
   await expect(page.getByText("This door doesn’t lead anywhere.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
   await page.goto(`/explore/${slugs.empty}`);
   await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.empty}` })).toBeVisible();
-  await expect(page.getByText("No listed jobs were found in the latest careers-source check.")).toBeVisible();
+  // EXPLORE-empty-source-copy (D-31750): the empty fixture has no source (sources: []), so the hydrated page keeps
+  // the server-rendered no-source sentence and offers no dead Retry.
+  // HARNESS-empty-door-diagnosis (30 Dec 2026): a red shard that says only "element(s) not found" cannot say
+  // whether the door answered unavailable, timed out, or rendered another sentence - which is what cost a night.
+  // The failure message now carries the read's status, its timing and which sentences are on the page.
+  const noSourceSentence = page.getByText(`We can’t read ${names.empty}’s job list yet. Its jobs may be on its own careers site.`);
+  const unavailableSentence = page.getByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+  const seoRead = await page.evaluate(async (slug: string) => {
+    const started = performance.now();
+    try {
+      const response = await fetch(`/api/company-seo/directory/${slug}`, { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as { state?: string; reason?: string | null } | null;
+      return { status: response.status, ms: Math.round(performance.now() - started), state: body?.state ?? null, reason: body?.reason ?? null };
+    } catch (error) {
+      return { status: null, ms: Math.round(performance.now() - started), state: null, reason: error instanceof Error ? error.message : String(error) };
+    }
+  }, slugs.empty);
+  const rendered = { noSource: await noSourceSentence.count(), unavailable: await unavailableSentence.count() };
+  await expect(noSourceSentence, `empty door read ${JSON.stringify(seoRead)} and rendered ${JSON.stringify(rendered)}`).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry careers check" })).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
-  for (const slug of [slugs.failing, slugs.stale, slugs.expired]) {
+  for (const slug of [slugs.failing, slugs.stale]) {
     await page.goto(`/explore/${slug}`);
     await expect(page.getByText("We couldn’t check the careers sources. This does not mean there are no jobs.")).toBeVisible();
     await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
+  }
+
+  // COMPANY-seo-stale-copy: the expired door is no longer an apology. The copy we hold is served with its jobs and
+  // says when they were last checked, still noindex and still with a way forward - no dead end.
+  //
+  // Read at 390 as well as 1280 (owner, 27 Dec 2026): the marker is one more line in the jobs section, and a narrow
+  // hero plus a longer footer line is exactly where a copy fix breaks layout. A suite that only looks at 1280 is how
+  // a narrow-screen defect ships green.
+  //
+  // Known gap, stated rather than chased: the twenty-four-hour boundary where a copy is old enough to go back to a
+  // 503 is not covered end to end here. It is covered in two halves - shared/companySeo.test.ts refuses a document one
+  // millisecond past COMPANY_SEO_STALE_MAX_AGE_MS, and company-seo-store.e2e.ts:198 covers the store handing back an
+  // expired snapshot - and the join between them is a line of code rather than a behaviour. If this harness ever gets
+  // a fixture past the limit, that is the case to add.
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/explore/${slugs.expired}`);
+    await expect(page.getByRole("heading", { level: 1, name: `How to get a referral at ${names.expired}` })).toBeVisible();
+    // COMPANY-seo-stale-copy: the marker comes from the document, not from whichever read filled the list, so a door
+    // serving an expired copy says when its listings were last checked. The schema refuses this marker on a document
+    // still inside its validity, so a current page cannot carry it.
+    const marker = page.getByTestId("company-jobs-stale");
+    await expect(marker).toContainText("Listings last checked");
+    await expect(marker).toBeVisible();
+    // Answered above, and answered again here for the width that reloads first: the hit test below is only honest
+    // when nothing of the notice is left over the page.
+    await dismissConsentBanner(page);
+    // Visible is not enough at 390: a line pushed out of the section or overlapped by the ask bar reads as absent.
+    const markerBox = await marker.boundingBox();
+    expect(markerBox).not.toBeNull();
+    expect(markerBox!.width).toBeGreaterThan(0);
+    expect(markerBox!.x).toBeGreaterThanOrEqual(0);
+    expect(markerBox!.x + markerBox!.width).toBeLessThanOrEqual(width + 1);
+    // Vertical is the one that actually breaks at 390: the fixed ask bar sits over the bottom of the page, so a line
+    // fully inside the viewport horizontally can still be underneath it and unreadable. Ask what a tap would hit at
+    // the marker's centre rather than trusting the boxes - and scroll it in first, so "below the fold" is not
+    // mistaken for "covered".
+    await marker.scrollIntoViewIfNeeded();
+    const hit = await marker.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + Math.min(rect.height / 2, 8);
+      const top = document.elementFromPoint(x, y);
+      return { isSelf: !!top && (top === el || el.contains(top)), hitTag: top ? top.tagName : null, hitText: top ? (top.textContent || "").slice(0, 40) : null };
+    });
+    expect(hit, `elementFromPoint at the marker centre hit ${hit.hitTag} (${hit.hitText})`).toMatchObject({ isSelf: true });
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
+    await expect(page.getByRole("link", { name: /All companies/ })).toBeVisible();
   }
 });

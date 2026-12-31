@@ -1,0 +1,20 @@
+{
+  "id": "QA-final-privacy",
+  "title": "Live QA 'privacy' mode: data export request/download and account-deletion request (admin rejects it) on the sandbox at 1280 and 390, fixing what breaks",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-open-all.md",
+  "tier": 2,
+  "lane": "qa-final-privacy",
+  "branch": "agent/queue/qa-final-privacy",
+  "status": "done",
+  "syncedTo": "D-534",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/live-qa-privacy.mjs",
+    "scripts/liveQaPrivacy.mjs",
+    "scripts/liveQaPrivacy.test.ts"
+  ],
+  "note": "D-481, packet §2.1. D-534 (Dec 16 2026): built the manual-only privacy Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-privacy.mjs, scripts/liveQaPrivacy.mjs and scripts/liveQaPrivacy.test.ts. As the demo seeker at 1280 and 390 it requests or reuses the personal-data export, waits for the hourly sweep, downloads and validates the ZIP (exact sections, account identity, ownership fields, no foreign emails or sensitive fields, unauthenticated download refused). It never completes erasure: the account-deletion confirm/received UI is verified, and a deletion request is submitted only when a signed-in administrator can decline it. Two missing prerequisites found outside owns are registered by D-534: PRIVACY-erasure-decline (the review route cannot decline, 409) and QA-admin-demo-access (no production admin QA credential). Never complete erasure on a demo account; no money.",
+  "epic": "FINAL-open-all"
+}

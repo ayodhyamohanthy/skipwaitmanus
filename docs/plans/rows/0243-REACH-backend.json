@@ -1,0 +1,39 @@
+{
+  "id": "REACH-backend",
+  "title": "Admit replay-safe company resolutions and serve the private weekly supply report (Base)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-backend",
+  "branch": "agent/queue/reach-backend",
+  "status": "done",
+  "syncedTo": "D-466",
+  "dependsOn": [
+    "REACH-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/reachStore.ts",
+    "server/reachEvidence.ts",
+    "server/reachTelemetry.ts",
+    "server/reachRoutes.ts",
+    "server/reachRetention.ts",
+    "server/reach*.test.ts",
+    "e2e/reach-store.e2e.ts",
+    "server/searchRoutes.ts",
+    "server/companyDirectoryRoutes.ts",
+    "server/_core/index.ts",
+    "server/scheduledJobRegistry.ts",
+    "shared/scheduledJobs.ts",
+    "server/search.test.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "server/scheduledJobsContract.test.ts",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "One integration owner: models/readiness after verified migration, atomic receipt/counters/witness, authoritative real supply vs unknown, optional discovered proof, no-store admin API and bounded retention. Collection stays off. No counts on suggestion GETs, identity/query logs, provider calls or directory/referral writes.",
+  "epic": "ROADMAP"
+}

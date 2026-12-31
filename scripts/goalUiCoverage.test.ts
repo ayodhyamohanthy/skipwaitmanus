@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -45,7 +46,7 @@ for (const line of routeLines) {
 // The rows a §2 line may name: the task list, plus the split's row table for
 // the rows still waiting on their lane packet ("to be added by its lane
 // packet", D-134).
-const taskIds: string[] = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8")).tasks.map((t: { id: string }) => t.id);
+const taskIds: string[] = readRowRegister(path.join(root, "docs/plans/rows")).tasks.map((t: { id: string }) => t.id);
 const split = readFileSync(path.join(root, "docs/plans/D-048-phase-3-split.md"), "utf8");
 const splitIds = [...split.matchAll(/^\| `(D-[^`]+)`/gm)].map(m => m[1]);
 const knownRows = new Set([...taskIds, ...splitIds]);
@@ -108,7 +109,7 @@ describe("goal UI coverage (D-167 §6.3)", () => {
     expect(appRoutes.filter(r => !tableRoutes.has(r))).toEqual([]);
   });
 
-  it("names only rows that exist in assignments.json or the split's table", () => {
+  it("names only rows that exist in docs/plans/rows/ or the split's table", () => {
     const unknown = [...tableRoutes.entries()].flatMap(([route, rows]) =>
       rows.filter(r => !knownRows.has(r)).map(r => `${route} -> ${r}`));
     expect(unknown).toEqual([]);

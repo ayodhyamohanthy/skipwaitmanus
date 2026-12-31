@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# PROCESS-lane-attribution (29 Dec 2026): refuse a commit whose index carries a path this lane did not name.
+# With no LANE_PATHS set there is nothing declared to compare against, so an ordinary commit passes untouched.
+exec node "$(git rev-parse --show-toplevel)/scripts/laneGuard.mjs" pre-commit

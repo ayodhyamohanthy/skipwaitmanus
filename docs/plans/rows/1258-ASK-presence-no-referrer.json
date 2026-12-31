@@ -1,0 +1,22 @@
+{
+  "id": "ASK-presence-no-referrer",
+  "title": "The ask drawer and /ask at a company with no verified referrers say only \"Only verified <Company> employees can see it\" and never \"goes to <Company> employees as they join\"",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ASK-presence-no-referrer.md",
+  "tier": 2,
+  "lane": "ask-presence-no-referrer",
+  "branch": "agent/queue/ask-presence-no-referrer",
+  "status": "done",
+  "syncedTo": "D-832",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/explore/AskDrawer.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/exploreDrawer.test.tsx",
+    "client/src/pages/ask.test.tsx",
+    "design/goal-ui/captures/ask-presence-no-referrer/",
+    "docs/plans/ASK-presence-no-referrer.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-832 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c51c326aa, API 4834fab27, web e2f7ca72c): the Ask for a referral drawer on /explore/google at 1280 and 390 shows Only verified Google employees can see it, Referrers see your job link and reasons... and Uses 1 from your balance when a verified employee can see it, with no Request now · goes to Google employees as they join and no explainer, while GET /api/company-seo/directory/google answers presence none; /explore/tcs shows Only verified TCS employees can see it with presence present; GET /api/companies lists 749 companies with 0 carrying referrerPresence (the list omits it, D-174 public-payload) and GET /api/companies/google answers referrerPresence none. Code: client/src/pages/explore/AskDrawer.tsx:237 renders only the Only verified ${company.name} employees can see it mark (company: PublicCompany | null at :76 carries referrerPresence from the company page); client/src/pages/Ask.tsx:145 renders the same mark from useCompanyDirectory() (:71-72), whose list omits presence, while useCompany(slug) (client/src/lib/companyDirectory.ts:64) reads /api/companies/:slug with presence; shared/referrerPresenceCopy.ts has referrerPresenceLabel(none, name) and noReferrerYetExplainer(name); client/src/pages/explore/CompanyJobs.tsx:175-176 is the presence line and explainer pattern. Fix: in client/src/pages/explore/AskDrawer.tsx, when company?.referrerPresence === none, render under the Only verified <Company> employees can see it mark the honest line referrerPresenceLabel(none, company.name) and the explainer noReferrerYetExplainer(company.name) (data-testid ask-waiting-explainer), keeping the mark only for present or undefined; in client/src/pages/Ask.tsx, resolve the company detail with useCompany(company?.slug ?? \"\") and pass its referrerPresence to the same line and explainer, keeping the mark only while loading or absent; red-first tests in client/src/pages/exploreDrawer.test.tsx and client/src/pages/ask.test.tsx; 1280/390 captures in design/goal-ui/captures/ask-presence-no-referrer/. Shares client/src/pages/explore/AskDrawer.tsx and client/src/pages/Ask.tsx with the todo ASK-evidence-signed-out, PITCH-ui and ASK-drawer-refund-phone rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Reconciled 21 Dec 2026 (D-373 (6)): the latest report is green and names merged d5dde8712, so the row stays done on that sha; the report status, not the row, was the stale half."
+}

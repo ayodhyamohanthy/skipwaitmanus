@@ -1,0 +1,28 @@
+{
+  "id": "GROUP-candidate-ui",
+  "title": "Group Plan: candidate claims benefits, chooses delegation and approves or declines each proposed referral",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-candidate-ui",
+  "branch": "agent/queue/group-candidate-ui",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-api"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "client/src/pages/goal/groups/candidate/**",
+    "client/src/App.tsx",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.test.tsx",
+    "design/goal-ui/captures/groups/candidate/**",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

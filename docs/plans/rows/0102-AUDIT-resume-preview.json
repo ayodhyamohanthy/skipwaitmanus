@@ -1,0 +1,20 @@
+{
+  "id": "AUDIT-resume-preview",
+  "title": "Referrer résumé preview that works with security headers unchanged: images from an in-memory blob, PDFs Open in new tab + Download, untrue sentence removed",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-resume-preview",
+  "branch": "agent/queue/audit-resume-preview",
+  "status": "done",
+  "syncedTo": "D-490",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/referrer/ClaimedReview.tsx",
+    "client/src/components/referrer/claimedReview.test.tsx",
+    "server/privateReferralRoutes.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet A2. Reproduce first, then fix. No new dependency without owner approval.",
+  "epic": "GAPS-dec9"
+}

@@ -37,7 +37,7 @@ beforeEach(() => {
   fetchMock.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("/radar (RADAR-seeker-home, D-552)", () => {
   it("keeps its goal line, one next step and one black commit while loading and signed out", () => {
@@ -45,12 +45,20 @@ describe("/radar (RADAR-seeker-home, D-552)", () => {
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("status").textContent).toContain("Checking your saved alerts");
     cleanup();
+    window.history.replaceState(null, "", "/radar");
     auth.isLoaded = true; auth.isSignedIn = false;
     fetchMock.mockClear();
     const signedOut = mount();
     assertGoalPage(signedOut.container, GOAL_PAGE);
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fradar");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("carries the radar path and query through the signed-out Sign in link", () => {
+    window.history.replaceState(null, "", "/radar?tab=roles");
+    auth.isLoaded = true; auth.isSignedIn = false;
+    render(<GoalRadar />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fradar%3Ftab%3Droles");
   });
 
   it("sends the last visit as since, stores the new one, and shows honest coverage, sources, roles and request state", async () => {
@@ -78,5 +86,32 @@ describe("/radar (RADAR-seeker-home, D-552)", () => {
     await screen.findByText(SEEKER_RADAR_LOAD_ERROR);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  // D-9100 (RADAR-request-link-company-door): each card's Request a referral opens the company's own ask door.
+  it("points each card's Request a referral link at the company's ask door, never /ask?company=", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const requests = screen.getAllByRole("link", { name: "Request a referral" });
+    expect(requests).toHaveLength(2);
+    expect(requests.map(link => link.getAttribute("href"))).toEqual(["/explore/cedar-labs?open=1", "/explore/northwind?open=1"]);
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"));
+    expect(links.some(link => (link.getAttribute("href") ?? "").startsWith("/ask?company="))).toBe(false);
+  });
+
+  // D-6400 (RADAR-inline-link-targets): the ten inline links on /radar carry a 44px phone hit area.
+  it("gives the company heading, role, action and warm-paths links a 44px phone hit area", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const heading = screen.getByRole("link", { name: "Cedar Labs" });
+    expect(heading.className).toContain("max-gdesk:min-h-11");
+    expect(heading.className).toContain("max-gdesk:min-w-11");
+    expect(screen.getByRole("link", { name: "Staff Engineer" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Cedar Labs" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Open Northwind Traders" }).className).toContain("g-hit");
+    const requests = screen.getAllByRole("link", { name: "Request a referral" });
+    expect(requests).toHaveLength(2);
+    for (const link of requests) expect(link.className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: /See who you already know/ }).className).toContain("g-hit");
   });
 });

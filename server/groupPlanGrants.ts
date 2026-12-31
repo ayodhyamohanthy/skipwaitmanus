@@ -291,6 +291,19 @@ export type GroupGrantWithdrawalPlan = {
 };
 
 /**
+ * D-1358 (GROUP-purchased-spend-reversal): units spent from a purchased lot, net of the
+ * withdrawal/expiry reversal rows that returned a unit (`reversesTransactionId` set). A
+ * revocation row (negative, no reversal link) is not a spend and never reduces this figure.
+ */
+export type PurchasedSpendLedgerRow = { kind: string; tokenCount: number; reversesTransactionId?: number | null };
+export function netPurchasedSpentUnits(rows: ReadonlyArray<PurchasedSpendLedgerRow>): number {
+  const spent = rows.filter(row => row.kind === "credit_spend").reduce((sum, row) => sum + Math.abs(row.tokenCount), 0);
+  const returned = rows.filter(row => row.reversesTransactionId != null && (row.kind === "withdrawal_refund" || row.kind === "expiry_refund"))
+    .reduce((sum, row) => sum + Math.max(0, row.tokenCount), 0);
+  return Math.max(0, spent - returned);
+}
+
+/**
  * Removes only unspent units of this allocation's grants. Included units belong to the
  * current term's cycle; a replaced cycle has nothing left. Purchased units subtract the
  * lot's own spends. Spent units stay spent (D-147) and are reported as a shortfall.

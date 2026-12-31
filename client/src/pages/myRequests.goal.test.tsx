@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { answerTimePhase, MyRequestsView } from "./MyRequests";
 
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
@@ -84,7 +84,7 @@ describe("My referrals on the goal shell", () => {
     await screen.findByText("No open requests.");
     const next = screen.getByRole("region", { name: "Your next step" });
     expect(within(next).getByRole("link", { name: "Find a company" }).getAttribute("href")).toBe("/explore");
-    expect(within(next).queryByRole("link", { name: "View request" })).toBeNull();
+    expect(within(next).queryByRole("link", { name: "View referral" })).toBeNull();
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(1);
   });
 
@@ -92,10 +92,10 @@ describe("My referrals on the goal shell", () => {
     stub([openAsk(42)], slots(1));
     renderPage();
     await screen.findByText("Product Designer");
-    expect(screen.getByRole("heading", { name: "Get your referral requests answered." })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Get your referrals answered." })).toBeTruthy();
     const next = screen.getByRole("region", { name: "Your next step" });
-    expect(within(next).getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/conversation/42");
-    expect(screen.getByRole("link", { name: "New request" }).className).not.toContain("bg-g-primary");
+    expect(within(next).getByRole("link", { name: "View referral" }).getAttribute("href")).toBe("/conversation/42");
+    expect(screen.getByRole("link", { name: "New referral" }).className).not.toContain("bg-g-primary");
     expect(document.querySelectorAll("main .bg-g-primary")).toHaveLength(1);
   });
 
@@ -103,8 +103,8 @@ describe("My referrals on the goal shell", () => {
     stub([openAsk(42)], slots(1));
     const { container } = renderPage();
     await screen.findByText("Product Designer");
-    const main = container.querySelector('main[data-skipwait-screen="my-requests"]');
-    expect(main?.className ?? "").not.toMatch(/max-w-\[var\(--g-asks-list-w\)\]|gdesk:border-r/);
+    const page = container.querySelector('[data-skipwait-screen="my-requests"]');
+    expect(page?.className ?? "").not.toMatch(/max-w-\[var\(--g-asks-list-w\)\]|gdesk:border-r/);
   });
 
   it("prioritizes the referred thread over waiting asks without pretending to confirm it here", async () => {
@@ -146,7 +146,7 @@ describe("My referrals on the goal shell", () => {
     expect(pill[0].getAttribute("href")).toBe("/plans");
     // My referrals is the current destination; the account menu identifies the signed-in account.
     expect(screen.getAllByRole("link", { name: "My referrals" }).some(link => link.getAttribute("aria-current") === "page")).toBe(true);
-    expect(screen.getAllByRole("button", { name: "Account menu" })[0].textContent).toBe("AB");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Account menu" })[0].textContent).toBe("AB"));
     // The list comes from one endpoint; the balance from the credits summary. Nothing else is fetched.
     const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url]) => String(url));
     expect(urls).toContain("/api/company-referrals/mine");
@@ -217,20 +217,20 @@ describe("My referrals on the goal shell", () => {
     stub([openAsk(42), openAsk(43), declined], slots(2));
     renderPage();
     const meter = await screen.findByTestId("asks-slots");
-    expect(meter.textContent).toBe("Open requests 2 of 3 · Free plan");
+    expect(meter.textContent).toBe("Open referrals 2 of 3 · Free plan");
     expect(screen.queryByText(/slots are in use/)).toBeNull();
   });
 
   it("shows the plan's own label and cap, and Concierge's cap of 75", async () => {
     stub([openAsk(42)], slots(12, { plan: "land_concierge", planLabel: "Land Concierge", cap: 75, full: false, nextPlan: null }));
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 12 of 75 · Land Concierge plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 12 of 75 · Land Concierge plan");
   });
 
   it("reads 3 of 3 at the cap and shows the slots-full notice", async () => {
     stub([openAsk(42), openAsk(43), openAsk(44)], slots(3));
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 3 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 3 of 3 · Free plan");
     expect(await screen.findByText(/All 3 slots are in use/)).toBeTruthy();
   });
 
@@ -238,13 +238,13 @@ describe("My referrals on the goal shell", () => {
     const fetchMock = stub([openAsk(42)], { plan: "free", open: "two" });
     renderPage();
     expect(await screen.findByTestId("asks-slots-error")).toBeTruthy();
-    expect(screen.getByText("Open requests didn’t load.")).toBeTruthy();
+    expect(screen.getByText("Open referrals didn’t load.")).toBeTruthy();
     expect(await screen.findByText("Product Designer")).toBeTruthy();
     fetchMock.mockImplementation(async url => String(url).includes("/api/credits/summary")
       ? { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) }
       : { ok: true, status: 200, json: async () => ({ requests: [openAsk(42)], slots: slots(1) }) });
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 1 of 3 · Free plan");
   });
 
   it("renders each ask as one link row to its thread, with the goal status vocabulary", async () => {
@@ -258,7 +258,7 @@ describe("My referrals on the goal shell", () => {
     expect(accepted?.getAttribute("href")).toBe("/conversation/43");
     expect(within(accepted as HTMLElement).getByTestId("goal-status").textContent).toBe("Accepted");
     // The referrer's private id and note stay out of the list.
-    expect(document.querySelector("main")?.textContent).not.toContain("503");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("503");
     expect(screen.queryByLabelText("Referrer update")).toBeNull();
   });
 
@@ -386,8 +386,8 @@ describe("My referrals answer-time context (D-438, switch off)", () => {
     expect((await failed.findByRole("status")).textContent).toBe("Answer-time information is unavailable. Your request details are still here.");
     const fine = within(row("Product Manager"));
     await waitFor(() => expect(fine.getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
-    expect(screen.getByTestId("asks-slots").textContent).toContain("Open requests 2 of 3");
-    expect(within(screen.getByRole("region", { name: "Your next step" })).getByRole("link", { name: "View request" }).getAttribute("href")).toBe("/conversation/42");
+    expect(screen.getByTestId("asks-slots").textContent).toContain("Open referrals 2 of 3");
+    expect(within(screen.getByRole("region", { name: "Your next step" })).getByRole("link", { name: "View referral" }).getAttribute("href")).toBe("/conversation/42");
     expect(reads().sort()).toEqual(["/api/company-response-time?requestId=42", "/api/company-response-time?requestId=48"]);
   });
 

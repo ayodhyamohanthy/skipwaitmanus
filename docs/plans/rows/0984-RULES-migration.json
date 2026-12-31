@@ -1,0 +1,24 @@
+{
+  "row": "RULES-migration",
+  "packet": "docs/plans/RULES-referrer-posts.md",
+  "syncedTo": "D-517",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RULES-migration",
+  "title": "Referrer post rules: additive migration for post rules, request answers, rules version, decline rule and the one-request-per-post unique key",
+  "tier": 1,
+  "lane": "referrer-post-rules",
+  "branch": "agent/queue/rules-migration-20261214",
+  "dependsOn": [
+    "RULES-contracts"
+  ],
+  "owns": [
+    "docs/plans/RULES-referrer-posts.md",
+    "docs/plans/assignments.json",
+    "drizzle/deploy/0154_opportunity_ask_rules.sql",
+    "e2e/opportunity-ask-rules-migration.e2e.ts"
+  ],
+  "priority": "P0",
+  "priorityBy": "D-517",
+  "note": "Additive, no backfill. If 0154 is taken, use the next free number across main and open branches and update the packet table."
+}

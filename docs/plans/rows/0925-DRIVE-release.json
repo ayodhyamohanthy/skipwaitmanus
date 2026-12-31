@@ -1,0 +1,27 @@
+{
+  "id": "DRIVE-release",
+  "title": "Turn on Shareable Team Referral Drives (REFERRAL_DRIVES_ENABLED true) after 1280/390/320 captures, colleague co-host proof and 24 h Sentry watch (D-177, D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "drive-release",
+  "branch": "agent/queue/drive-release",
+  "status": "done",
+  "syncedTo": "D-568",
+  "dependsOn": [
+    "DRIVE-backend",
+    "DRIVE-ui"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/referralDrives.ts",
+    "shared/referralDrives.test.ts",
+    "design/goal-ui/captures/referral-drives/**",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+  "priority": "P1",
+  "priorityBy": "D-568"
+}

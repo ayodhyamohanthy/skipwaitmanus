@@ -15,6 +15,7 @@ import type { BoardIo } from "../discoveredJobBoards";
 import { detectCareersSite } from "../careersSite";
 import { careerIo, perOrgCareerIo, permittedCareerRead } from "./careerRead";
 import { parseJobPage } from "../careersSiteJsonLd";
+import { refusedCareerHost } from "./sourceAdmission";
 import type { NormalizedCatalogJob } from "./greenhouse";
 import type { FetchJobBoardResult } from "./greenhouse";
 
@@ -165,6 +166,13 @@ export async function fetchCareersPageJobBoard(
 ): Promise<FetchJobBoardResult> {
   const host = careersPageHost(source.boardToken);
   if (!host) return { ok: false, reason: "invalid_input" };
+  // D-1211: a site whose own terms forbid automated reading, or whose pages challenge our client, is refused before
+  // any request, robots.txt included. The detail names the entry and its evidence so an administrator sees why.
+  const refused = refusedCareerHost(host);
+  if (refused) {
+    return { ok: false, reason: "refused_host",
+      detail: `${refused.host} is not read (${refused.kind === "terms" ? "its own terms forbid it" : "its pages challenge our client"}, measured ${refused.measured}, ${refused.evidenceUrl}, D-1211)` };
+  }
   const company: DiscoveredCompanyRef = { name: host, domain: host };
   const site = await detectCareersSite(company, opts.io ? { io: opts.io } : {});
   if (site.schemaJobs) return { ok: true, notModified: false, jobs: site.schemaJobs, bytes: 0, etag: null };

@@ -56,8 +56,16 @@ describe("journey response projections", () => {
     expect(freeWallet(wallet({ monthlyCreditsRemaining: 3, totalAvailable: 3, ledger: { balance: 3 } }))).toEqual({ total: 3, free: 3 });
   });
 
+  it.each(["early_to_mid", "mid_to_senior", "senior_to_executive"])("accepts the demo seeker's D-393 Chargebee TEST-site plan %s while keeping no purchased or promo credits", plan => {
+    // BUG-6791: the fixed demo seeker may hold a demo-test banded plan; the sandbox request still spends only
+    // the topped-up free cycle bucket, so the same consistent wallet shape is safe for QA.
+    expect(freeWallet(wallet({ plan }))).toEqual({ total: 2, free: 2 });
+    expect(freeWallet(wallet({ plan, monthlyCreditsRemaining: 3, totalAvailable: 3, ledger: { balance: 3 } }))).toEqual({ total: 3, free: 3 });
+  });
+
   it.each([
-    { plan: "start" }, { monthlyAllowance: 4 }, { purchasedCreditsRemaining: 1 }, { promoCreditsRemaining: 1 },
+    { plan: "start" }, { plan: "early_to_mid", purchasedCreditsRemaining: 1, totalAvailable: 3, ledger: { balance: 3 } },
+    { monthlyAllowance: 4 }, { purchasedCreditsRemaining: 1 }, { promoCreditsRemaining: 1 },
     { monthlyCreditsRemaining: 0, purchasedCreditsRemaining: 2 }, { monthlyCreditsRemaining: 1 },
     { ledger: { balance: 1 } }, { monthlyCreditsRemaining: 4, totalAvailable: 4, ledger: { balance: 4 } },
     { monthlyCreditsRemaining: -1 }, { monthlyCreditsRemaining: 0.5 }, { totalAvailable: Number.NaN },

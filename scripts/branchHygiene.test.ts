@@ -3,6 +3,7 @@
 // The pure rules first, then the script as a process against throwaway git repositories and a
 // local stand-in for the GitHub API, so the dry run and --apply are proven without touching GitHub.
 import { execFileSync, spawn } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -190,7 +191,7 @@ function repos(opts: { retention?: unknown; registry?: string; merged?: number }
   git(dir, "init", "-q", "--bare", "-b", "main", origin);
   git(dir, "clone", "-q", origin, work);
   mkdirSync(path.join(work, "docs/plans"), { recursive: true });
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: opts.registry ?? "o/r", tasks: [task("DONE-1", "done"), task("OPEN-1", "todo")] }));
+  writeSplit({ version: 1, repo: opts.registry ?? "o/r", tasks: [task("DONE-1", "done"), task("OPEN-1", "todo")] }, path.join(work, "docs/plans/rows"));
   if (opts.retention !== undefined) writeFileSync(path.join(work, LIST_PATH), JSON.stringify(opts.retention));
   git(work, "add", "."); git(work, "commit", "-q", "-m", "registry"); git(work, "push", "-q", "origin", "HEAD:main");
   const branch = (name: string, from = "main") => { git(work, "checkout", "-q", "-b", name, from); git(work, "commit", "-q", "--allow-empty", "-m", name); git(work, "push", "-q", "origin", name); return git(work, "rev-parse", "HEAD"); };
@@ -320,7 +321,7 @@ describe("branch-cleanup.mjs as a process", () => {
     const before = remote(r.origin);
     const { code, out } = await run(r.runner, "http://127.0.0.1:9", ["--apply"]);
     expect(code).toBe(2);
-    expect(out).toMatch(/origin is o\/r, but .*assignments\.json names x\/y; nothing was classified or deleted/);
+    expect(out).toMatch(/origin is o\/r, but .*docs\/plans\/rows names x\/y; nothing was classified or deleted/);
     expect(remote(r.origin)).toEqual(before);
   }, 60_000);
 
@@ -555,7 +556,7 @@ describe("branch-cleanup.mjs as a process", () => {
     try {
       git(r.runner, "branch", "-q", "--track", "agent/queue/done-1", "origin/agent/queue/done-1");
       git(r.origin, "update-ref", "-d", "refs/heads/agent/queue/done-1");
-      const file = path.join(r.runner, "docs/plans/assignments.json");
+      const file = path.join(r.runner, "docs/plans/rows/0001-DONE-1.json");
       writeFileSync(file, "stashed edit\n");
       git(r.runner, "stash", "push", "-q", "-m", "keep me");
       writeFileSync(file, "uncommitted edit\n");

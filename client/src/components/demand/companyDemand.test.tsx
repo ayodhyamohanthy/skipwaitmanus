@@ -142,7 +142,8 @@ describe("CompanyDemandLine", () => {
     flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
     const unverified = renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
     const line = await screen.findByTestId("company-demand-line");
-    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified help link keeps the company it came from.
+    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify?company=acme.com");
     unverified.unmount();
     flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
     renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);

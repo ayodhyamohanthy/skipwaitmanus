@@ -8,6 +8,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallBar, MOBILE_INSTALL_BAR } from "./InstallBar";
+import { INSTALL_COPY, type InstallCopy } from "./installCopy";
 import { InstallPrompt } from "./InstallPrompt";
 import { useInstallMenuItem } from "./InstallMenuOffer";
 import { GoalMoreMenu } from "@/components/goal/GoalMoreMenu";
@@ -240,6 +241,68 @@ describe("MOBILE_INSTALL_BAR", () => {
     expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
   });
 
+  // SCORECARD-install-bar-first-search (owner, 25 Dec 2026): the first-search signal asked for a field no live
+  // component renders, so on /explore a first-time visitor who searched could never trip the gate.
+  it("appears on a first visit when /explore's own search field holds a query and a result row is there", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
+  it("stays away on /explore when the field holds a query but no result row exists yet", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    field.value = "Wipro";
+    document.body.append(field);
+    installEvent();
+    render(<InstallBar />);
+    await flushPaint();
+    expect(bar()).toBeNull();
+  });
+
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the search state can arrive with no event and no
+  // mutation this component sees - a controlled field's value is a property, not an attribute. Two runs with identical
+  // DOM differed only in whether the seen-marker was written, so the gate was decided by a lucky refresh.
+  it("appears when the search state arrives with no event after mount", async () => {
+    setDevice();
+    window.history.replaceState({}, "", "/explore");
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Job title, company or job link");
+    const row = document.createElement("a");
+    row.setAttribute("data-testid", "goal-company-wipro");
+    const holder = document.createElement("div");
+    holder.setAttribute("data-testid", "goal-search-input");
+    holder.append(field);
+    document.body.append(holder, row);
+    render(<InstallBar />);
+    installEvent();
+    await flushPaint();
+    expect(bar()).toBeNull();
+    // The visitor types: the value lands as a property, with no input event and no DOM mutation to observe.
+    field.value = "Wipro";
+    expect(await screen.findByRole("region", { name: BAR_NAME })).toBeTruthy();
+  });
+
   it("waits for an open dialog (the cookie notice finishes first) and appears after it closes", async () => {
     const notice = document.createElement("div");
     notice.setAttribute("role", "dialog");
@@ -416,5 +479,18 @@ describe("install bar over the phone bottom navigation (owner, 21 Dec 2026)", ()
     expect(region?.getAttribute("aria-label")).toBe(BAR_NAME);
     // The short copy is what the bar renders; the full sentence stays the accessible name above.
     expect(region?.querySelector("p")?.textContent).toBe("Save to home screen");
+  });
+});
+
+// I18N-install-locale: the home-screen offer shows on /es and /pt-br too, and every one of its words
+// was an English module constant. This pins the two localised sets to the English one, so a string
+// added later cannot be left English-only without this failing.
+describe("install copy in the localised languages", () => {
+  it("carries every English string in Spanish and Portuguese", () => {
+    const keys = Object.keys(INSTALL_COPY.en) as (keyof InstallCopy)[];
+    for (const locale of ["es", "pt-BR"] as const) {
+      for (const key of keys) expect(INSTALL_COPY[locale][key], `${locale}.${key}`).toBeTruthy();
+      for (const key of keys) expect(INSTALL_COPY[locale][key], `${locale}.${key}`).not.toBe(INSTALL_COPY.en[key]);
+    }
   });
 });

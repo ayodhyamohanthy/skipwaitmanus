@@ -1,0 +1,27 @@
+{
+  "id": "D-174-pool-nudges",
+  "title": "Waiting-pool nudges: review email on pool delivery (one a day, D-060), colleague notice on a lapse or pass, waiting count for the referrer's own company (switch off)",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 1,
+  "lane": "d174-pool",
+  "branch": "agent/queue/d174-pool-nudges",
+  "status": "done",
+  "syncedTo": "D-386",
+  "dependsOn": [
+    "D-174-ask-from-job"
+  ],
+  "note": "D-193 packet section 5.9 and ruling (4): keeps the D-062 one-at-a-time hand-off. Tier 1: it reads the delivery spend path and sends to referrers; blocked pairs are never notified. POOL_NUDGES_ENABLED stays false until QA. D-384 (Nov 24) clears the part-2 block: deliverWaitingAskTx writes the review grant (one helper shared with the create path) behind the switch, no delivery row at delivery; the capped hourly pool-review-email job creates the row through prepareReferrerReviewEmailNotifications and sends via the existing claim with PUBLIC_BASE_URL. POOL_NUDGES_ENABLED moves to shared/poolNudges.ts (no import cycle). Parts 1 and 3 on the branch are unaffected.",
+  "epic": "D-174",
+  "owns": [
+    "shared/poolNudges.ts",
+    "server/poolNudges.ts",
+    "server/poolNudges.test.ts",
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/referralTimers.ts",
+    "shared/scheduledJobs.ts (switch only)",
+    "server/scheduledJobRegistry.ts (switch only)",
+    "server/scheduledJobsContract.test.ts (switch only)"
+  ]
+}

@@ -18,7 +18,7 @@ vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isSignedIn: state.signedIn, userId: "12", getToken: vi.fn().mockResolvedValue("t") }),
 }));
 vi.mock("@/components/goal/useOnlineStatus", () => ({ useOnlineStatus: () => state.online }));
-vi.mock("@/components/referrer-home/referrerData", () => ({ getJson }));
+vi.mock("@/components/referrer-home/referrerApi", () => ({ getJson }));
 vi.mock("@/lib/shellPrefetch", () => ({ takePrefetchedTrust: () => undefined }));
 
 import { TrustScoreCard } from "./TrustScoreCard";

@@ -1,6 +1,7 @@
 // @vitest-environment node
 // PICKER-short-session (D-401): a session its client forced to end is continued under the same name, not orphaned.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -173,7 +174,7 @@ function fixture() {
     branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [], syncedTo: "D-001", owns: [`scripts/${id}.mjs`],
   });
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task("A"), task("B")] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task("A"), task("B")] }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), [
     "# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-17 | Fixture | e | Affects tasks: none. | adopted |", "",

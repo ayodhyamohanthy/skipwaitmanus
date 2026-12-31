@@ -112,6 +112,26 @@ const companyFilterInputSchema = z.union([
 });
 
 /** Accept decimal HTTP strings or already-numeric values, never broad coercion. */
+/**
+ * JOBS-tracking-params (owner, 30 Dec 2026): a shared or paid link carries campaign tags, and the query schema is a
+ * strictObject so that a typo in a real filter fails loudly instead of being ignored. Those two rules collided: every
+ * tag arrived as an unknown key and rejected the whole search with "Invalid job search". A tag is not a filter and not
+ * a mistake, so the known ones are dropped at the HTTP boundary before parsing - and only these. An unknown key that
+ * is not on this list still fails, which is the property that catches `location` where `loc` was meant.
+ */
+export const JOBS_RESULTS_TRACKING_KEYS = ["fbclid", "gclid", "msclkid", "dclid", "ref", "ref_src", "mc_cid", "mc_eid"] as const;
+
+/** The query without its campaign tags. A key is a tag when it is listed above or starts with `utm_`. */
+export function withoutTrackingParams<T extends Record<string, unknown>>(query: T): T {
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(query)) {
+    const lowered = key.toLowerCase();
+    if (lowered.startsWith("utm_") || (JOBS_RESULTS_TRACKING_KEYS as readonly string[]).includes(lowered)) continue;
+    kept[key] = value;
+  }
+  return kept as T;
+}
+
 export const jobsResultsQuerySchema = z.strictObject({
   q: z.string().trim().max(SEARCH_QUERY_MAX).default(""),
   location: z.string().trim().max(200).optional().transform(value => value || undefined),
@@ -131,6 +151,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   locDefault: z.literal("1").optional(),
   /** D-773: "Search instead for …" — the typed words exactly, no company-name typo correction (like /api/search). */
   exact: z.literal("1").optional(),
+  /** ANALYTICS-search-executed-route (D-1393): the Explore paged list continues a one-box search already counted by /api/search; never read from or emitted into a public /jobs URL. */
+  explore: z.literal("1").optional(),
   offset: z.union([
     offsetSchema,
     z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(offsetSchema),
@@ -367,7 +389,12 @@ export function companyFirstRemoteQuery(query: string): { company: string; query
  * words are not a remote phrase. The caller confirms the place with the gazetteer.
  */
 export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  // CodeQL js/polynomial-redos alert 315: bound the query before the split so the guarantee travels
+  // with the function, and use a single-character class so the regex cannot backtrack. Queries at or
+  // under the cap keep the same tokens; anything longer has no in-place phrase.
+  const trimmed = query.trim();
+  if (trimmed.length > SEARCH_QUERY_MAX) return null;
+  const tokens = trimmed.split(/\s/).filter(Boolean);
   if (tokens.length < 3) return null;
   // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
   let remoteAt = tokens.length - 1;
@@ -412,6 +439,27 @@ export function roleRemotePlaceQuery(query: string): { query: string } | null {
     return lower === "remote" || lower === "in";
   })) return null;
   return { query: role.join(" ") };
+}
+
+/**
+ * D-957: the place in a trailing "remote in <place>" location ("remote in india" -> "india") for the
+ * role-before-remote phrase. Equivalent to /^remote\s+in\s+(.+)$/i, but linear where CodeQL
+ * js/polynomial-redos alert 315 flagged the quantified \s+ next to .+ as quadratic on a long run of
+ * whitespace ending in a newline. A whitespace-only tail is null (the old regex returned one space,
+ * which is never a known place). The caller confirms the place with the gazetteer.
+ */
+export function remoteInPlace(location: string): string | null {
+  if (location.slice(0, 6).toLowerCase() !== "remote") return null;
+  let at = 6;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === 6 || location.slice(at, at + 2).toLowerCase() !== "in") return null;
+  at += 2;
+  const afterIn = at;
+  while (at < location.length && /\s/.test(location[at]!)) at += 1;
+  if (at === afterIn) return null;
+  const rest = location.slice(at);
+  if (!rest || /[\r\n\u2028\u2029]/.test(rest)) return null;
+  return rest;
 }
 
 /**
@@ -758,6 +806,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
   /**
+   * JOBS-full-read (owner, 25 Dec 2026): the last full read that returned this posting; the job page derives
+   * validThrough from it and emits none when it is null. Optional and additive, so an older payload still parses.
+   */
+  lastFullReadAt: z.string().datetime().nullable().optional(),
+  /**
    * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
    * server's place hierarchy. The page still lists every match (loc ranks, never filters).
    */
@@ -944,6 +997,9 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   const parsedPage = jobsResultsPageSchema.parse(page);
   const params = new URLSearchParams();
   if (parsed.q) params.set("q", parsed.q);
+  // ANALYTICS-search-executed-route: only the Explore paged read passes explore=1 through fetchJobsResultsPage;
+  // readJobsResultsUrl never reads it, so a public /jobs URL never carries it.
+  if (parsed.explore === "1") params.set("explore", "1");
   for (const slug of parsed.company ?? []) params.append("company", slug);
   for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];

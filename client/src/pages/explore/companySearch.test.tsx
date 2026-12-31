@@ -54,7 +54,7 @@ vi.mock("@shared/companies", async importOriginal => ({
 vi.mock("@shared/discoveredJobs", async importOriginal => ({
   ...await importOriginal<typeof DiscoveredJobsModule>(), DISCOVERED_JOBS_ENABLED: false,
 }));
-vi.mock("./reachTelemetry", () => ({ useReachTelemetry: () => recordReach }));
+vi.mock("./reachTelemetryHook", () => ({ useReachTelemetry: () => recordReach }));
 
 import Explore from "../Explore";
 import * as companySearchModule from "./useCompanySearch";

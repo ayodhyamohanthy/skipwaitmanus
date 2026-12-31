@@ -2,6 +2,7 @@
 // PICKER-bug-issues (D-409, D-418): live QA issues enter the ordinary picker lifecycle without
 // becoming static assignment rows or closing themselves when a fix merges.
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -245,7 +246,7 @@ function claimFixture() {
   const task = { id: "W", title: "W title", row: "W", packet: "docs/plans/test.md", tier: 2,
     lane: "w", branch: "agent/queue/w", status: "todo", dependsOn: [], syncedTo: "D-001" };
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
@@ -344,7 +345,7 @@ function bugFixLookupFixture() {
   const task = { id: "W", title: "W title", row: "W", packet: "docs/plans/test.md", tier: 2,
     lane: "w", branch: "agent/queue/w", status: "todo", dependsOn: [], syncedTo: "D-001" };
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
@@ -458,7 +459,7 @@ function bugPostFixEvidenceFixture(setup: {
   const task = { id: "W", title: "W title", row: "W", packet: "docs/plans/test.md", tier: 2,
     lane: "w", branch: "agent/queue/w", status: "todo", dependsOn: [], syncedTo: "D-001" };
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");

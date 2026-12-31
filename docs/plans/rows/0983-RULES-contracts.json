@@ -1,0 +1,24 @@
+{
+  "row": "RULES-contracts",
+  "packet": "docs/plans/RULES-referrer-posts.md",
+  "syncedTo": "D-517",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RULES-contracts",
+  "title": "Referrer post rules: lock the Zod contracts, rule-text validator and additive DDL blueprint for rules, answers, rules version and one request per post",
+  "tier": 1,
+  "lane": "referrer-post-rules",
+  "branch": "agent/queue/rules-contracts-20261214",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/RULES-referrer-posts.md",
+    "docs/plans/assignments.json",
+    "shared/opportunityAskRules.ts",
+    "shared/opportunityAskRules.test.ts",
+    "shared/companyOpportunities.ts",
+    "shared/companyReferralRequest.ts"
+  ],
+  "priority": "P0",
+  "priorityBy": "D-517",
+  "note": "Contracts first. No route, column or UI. See packet 'Rules for every row' 1-4 and the DDL blueprint."
+}

@@ -3,14 +3,30 @@
 import { z } from "zod";
 import { companySlugSchema, discoveredCompanySchema } from "./companies";
 import { publicDemandSchema, demandLine } from "./companyDemand";
-import { jobCatalogProviderSchema, jobLevelSchema } from "./jobCatalog";
+import { jobCatalogProviderSchema, jobLevelSchema, type JobCatalogProvider } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
+import { HOSTED_JOB_PLATFORMS } from "./referralUrl";
 
 export const COMPANY_SEO_ENABLED = true;
 export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
 export const COMPANY_SEO_PUBLICATION_LIMIT = 10;
 export const COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES = COMPANY_SEO_MAX_BYTES * 10 + 4096;
 export const COMPANY_SEO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+/**
+ * COMPANY-seo-stale-copy (owner, 27 Dec 2026): how long a copy that has gone past its validity may still be served,
+ * marked, instead of a 503.
+ *
+ * The store keeps the snapshot after it expires (`readByDomain` returns `{status: "expired", snapshot}`), and the
+ * service used to throw that copy away - so a company we had described an hour ago was answered as if we had never
+ * seen it, and the request went on to the source until the route's ceiling and then said "try again in a minute".
+ * A slightly old company page is the right page; a 503 for a page we hold is not.
+ *
+ * Bounded at a day from the copy's own `generatedAt`, which is up to 18 hours past its six-hour validity. Inside six
+ * hours nothing is marked at all, which is the common case and keeps the marker rare enough to mean something. Past
+ * a day the listings are old enough that a page of jobs someone could apply to is worse than an honest unavailable,
+ * so that stays a 503. A stale document is never indexable: a crawler must not be told old listings are current.
+ */
+export const COMPANY_SEO_STALE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const ORIGIN = "https://skipwait.me";
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const LOCAL_SUFFIX = /(?:^|\.)(?:localhost|local|internal|invalid|test|example|onion|lan|home|arpa)$/;
@@ -159,21 +175,121 @@ const envelope = {
   version: z.literal(1), generatedAt: timestamp, validUntil: timestamp,
   digest: z.string().regex(/^[a-f0-9]{64}$/), indexable: z.boolean(),
 };
+/**
+ * COMPANY-seo-unavailable-reason (owner, 26 Dec 2026): the closed set of reasons a careers-source check can fail,
+ * carried on an `unavailable` document so a company in that state says why instead of only that it failed. Before
+ * this, /explore/salesforce showed the outage sentence while the reason - the one field that turns every one of
+ * these from a hunt into a lookup - existed only inside the process. The vocabulary is the server's own
+ * (`server/companySeoSources.ts` re-exports this list, so the two cannot drift).
+ */
+export const COMPANY_SEO_SOURCE_FAILURES = ["source_failing", "stale_source", "unsupported_source", "read_failed", "identity_degraded", "invalid_name"] as const;
+export const companySeoSourceFailureSchema = z.enum(COMPANY_SEO_SOURCE_FAILURES);
+export type CompanySeoSourceFailure = z.infer<typeof companySeoSourceFailureSchema>;
 const identifiedSchema = z.strictObject({
   ...envelope, state: z.enum(["ready", "empty", "unavailable"]), identity: companySeoIdentitySchema,
   canonicalPath: z.string().max(300), name: text(160), officialWebsite: webUrlSchema,
   jobs: z.array(companySeoJobSchema).max(50), sources: z.array(companySeoSourceSchema).max(20),
   checkedAt: timestamp.nullable(), total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(), truncated: z.boolean(),
   presence: z.enum(["present", "none", "unknown"]), demand: publicDemandSchema.optional(),
+  /**
+   * Set only on a document rebuilt from a snapshot that had gone past its validity. It says the jobs are older than
+   * the normal window, so the page can say when they were last checked and no crawler reads them as current.
+   */
+  listingsStale: z.literal(true).optional(),
+  /** Only on `unavailable`: the closed reason the check failed. Absent when the failure was not observed. */
+  reason: companySeoSourceFailureSchema.optional(),
 });
 const documentShape = z.union([
   identifiedSchema,
   z.strictObject({ ...envelope, state: z.literal("not_found"), indexable: z.literal(false) }),
 ]);
 const withinDomain = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
-function withinBoard(apply: URL, board: URL): boolean {
+/** COMPANY-workday-seo-source (D-1291): Workday posting links carry a locale segment (`/en-US/<site>/job/...`). */
+const WORKDAY_LOCALE_SEGMENT = /^\/[a-z]{2}-[A-Z]{2}(?=\/)/;
+/** COMPANY-greenhouse-apply-host: Greenhouse's own board hosts - canonical, regional (`job-boards.<region>`) and embed. */
+const GREENHOUSE_BOARD_HOST = /^(?:boards|job-boards(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?)\.greenhouse\.io$/i;
+const GREENHOUSE_REGIONAL_HOST = /^job-boards\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.greenhouse\.io$/i;
+
+/** The board's token and base path on a Greenhouse board URL (`https://job-boards.greenhouse.io/<token>`). */
+function greenhouseBoardPath(board: URL): { token: string; base: string } | null {
+  if (!GREENHOUSE_BOARD_HOST.test(board.hostname)) return null;
   const base = board.pathname.replace(/\/$/, "");
-  return apply.origin === board.origin && (apply.pathname === base || apply.pathname.startsWith(`${base}/`));
+  if (!base.startsWith("/") || base.length < 2 || base.slice(1).includes("/")) return null;
+  return { token: base.slice(1), base };
+}
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's postings apply on a regional Greenhouse host under the same
+ * `/<token>` path, or through the embed job-app path whose `for` query is the board's own token. A lookalike host,
+ * another token's path or another token's embed stays rejected: never a suffix match on an arbitrary host.
+ */
+function withinGreenhouseBoard(apply: URL, board: URL): boolean {
+  const greenhouse = greenhouseBoardPath(board);
+  if (!greenhouse) return false;
+  const onBoardPath = (pathname: string) => pathname === greenhouse.base || pathname.startsWith(`${greenhouse.base}/`);
+  if (GREENHOUSE_REGIONAL_HOST.test(apply.hostname) && onBoardPath(apply.pathname)) return true;
+  return apply.hostname === "boards.greenhouse.io"
+    && apply.pathname === "/embed/job_app"
+    && apply.searchParams.get("for") === greenhouse.token;
+}
+function withinBoard(apply: URL, board: URL, provider: JobCatalogProvider): boolean {
+  if (provider === "greenhouse" && withinGreenhouseBoard(apply, board)) return true;
+  if (apply.origin !== board.origin) return false;
+  const base = board.pathname.replace(/\/$/, "");
+  const onBoardPath = (pathname: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (onBoardPath(apply.pathname)) return true;
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in its display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs). Same host, same
+  // org segment, compared case-insensitively; every other provider keeps the exact path.
+  if (provider === "ashby") {
+    const lowerPath = apply.pathname.toLowerCase();
+    const lowerBase = base.toLowerCase();
+    if (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`)) return true;
+  }
+  if (provider !== "workday") return false;
+  // Same Workday host, same site only: an optional `/xx-YY` locale segment before the board path, never `/en-US/Other_Site`.
+  const locale = apply.pathname.match(WORKDAY_LOCALE_SEGMENT)?.[0];
+  return locale !== undefined && onBoardPath(apply.pathname.slice(locale.length));
+}
+/**
+ * COMPANY-phenom-jobs-empty (D-1279): a phenom board is the employer's own careers host (careers.cisco.com), and
+ * its own postings apply on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company
+ * domain nor the board path. The employer's apply host is the host the board's own payload carries: the host most
+ * of its postings apply on. Never a suffix match (myworkdayjobs.com is shared by every Workday employer) and never
+ * a caller link: a posting on any other host is still rejected.
+ * COMPANY-greenhouse-apply-host: the same rule covers a Greenhouse board whose postings apply on the employer's own
+ * careers host (www.pinterestcareers.com). A Greenhouse host is shared by every employer, so it never counts as the
+ * employer's own host; the board-path rules accept only the board's own token there.
+ */
+function payloadApplyHost(jobs: readonly { applyUrl: string }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const url = publicWebUrl(job.applyUrl);
+    if (!url) continue;
+    const host = url.hostname.toLowerCase();
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  counts.forEach((count, host) => {
+    if (count > bestCount) { best = host; bestCount = count; }
+  });
+  return best;
+}
+
+const hostedPlatformHost = (host: string) => HOSTED_JOB_PLATFORMS.some(platform => host === platform || host.endsWith(`.${platform}`));
+
+/**
+ * COMPANY-greenhouse-apply-host: a Greenhouse board's employer apply host is the host most of its payload applies
+ * on (www.pinterestcareers.com), the same D-1277 rule phenom uses. It must be a real Greenhouse board and never a
+ * shared job platform (Greenhouse's own regional hosts, Workday, etc.) - those are shared by every employer - so the
+ * board's own token path and embed rules handle them.
+ */
+function employerApplyHostFor(provider: JobCatalogProvider, jobs: readonly { applyUrl: string }[], boards: readonly (URL | null)[]): string | null {
+  if (provider === "phenom") return payloadApplyHost(jobs);
+  if (provider !== "greenhouse" || !boards.some(board => board !== null && GREENHOUSE_BOARD_HOST.test(board.hostname))) return null;
+  const host = payloadApplyHost(jobs);
+  return host !== null && !hostedPlatformHost(host) ? host : null;
 }
 const payloadFits = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length <= COMPANY_SEO_MAX_BYTES;
 
@@ -183,10 +299,18 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
   return documentShape.superRefine((document, ctx) => {
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     const now = clock(), generated = Date.parse(document.generatedAt), expires = Date.parse(document.validUntil);
-    if (!Number.isFinite(now) || generated > now || expires <= now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
+    const stale = "listingsStale" in document && document.listingsStale === true;
+    if (!Number.isFinite(now) || generated > now || expires <= generated || expires > generated + COMPANY_SEO_MAX_AGE_MS)
       issue("Document generation/expiry must be current, ordered and bounded to six hours");
+    // Only a marked stale copy may be past its validity, and only a copy that is not stale may claim to be current.
+    if (!stale && expires <= now) issue("Document generation/expiry must be current, ordered and bounded to six hours");
+    if (stale && document.indexable) issue("A stale document is never indexable");
+    // And the marker is only ever true of a copy that has actually gone past its validity: a current page never says
+    // it is old, because a marker that shows up on a fresh page teaches people to ignore it when it is real.
+    if (stale && expires > now) issue("A stale document is a copy past its validity");
     if (!payloadFits(document)) issue("Public document exceeds 256 KiB UTF-8");
-    if (document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
+    // A current document's indexability follows its state; a marked stale copy is ready content that is never indexable.
+    if (stale ? document.indexable : document.indexable !== (document.state === "ready")) issue("Indexability is derived from current ready content");
     if (document.state === "not_found") return;
     if (document.canonicalPath !== pathOf(document.identity)) issue("Canonical must match the exact stored identity path");
     const website = publicWebUrl(document.officialWebsite);
@@ -200,14 +324,15 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
         issue("Unavailable has no current jobs, successful source facts or known total");
       return;
     }
+    if (document.reason !== undefined) issue("Only an unavailable document carries a failure reason");
     if (document.checkedAt === null) issue("Healthy content requires a successful source check");
     else {
       const checked = Date.parse(document.checkedAt);
-      if (checked > generated || now - checked > COMPANY_SEO_MAX_AGE_MS || expires > checked + COMPANY_SEO_MAX_AGE_MS)
+      if (checked > generated || now - checked > (stale ? COMPANY_SEO_STALE_MAX_AGE_MS : COMPANY_SEO_MAX_AGE_MS) || expires > checked + COMPANY_SEO_MAX_AGE_MS)
         issue("Required source check must precede generation and bound document validity");
       for (const source of document.sources) {
         const time = Date.parse(source.checkedAt);
-        if (time < checked || time > generated || now - time > COMPANY_SEO_MAX_AGE_MS || expires > time + COMPANY_SEO_MAX_AGE_MS)
+        if (time < checked || time > generated || now - time > (stale ? COMPANY_SEO_STALE_MAX_AGE_MS : COMPANY_SEO_MAX_AGE_MS) || expires > time + COMPANY_SEO_MAX_AGE_MS)
           issue("Each successful source check must be current and inside the check/generation interval");
       }
     }
@@ -215,11 +340,18 @@ export function createCompanySeoDocumentSchema(clock: () => number = () => Date.
       if (!document.jobs.length || !document.sources.length || document.total === null || document.total < document.jobs.length
         || document.truncated !== (document.total > document.jobs.length)) issue("Ready requires sourced jobs and consistent known total/truncation");
     } else if (document.jobs.length || document.total !== 0 || document.truncated) issue("Healthy empty means exactly zero current jobs");
+    const payloadHosts = new Map<string, string | null>();
+    for (const source of document.sources) {
+      if (source.provider === "phenom" || source.provider === "greenhouse")
+        payloadHosts.set(source.key, employerApplyHostFor(source.provider, document.jobs.filter(job => job.sourceKey === source.key), [publicWebUrl(source.boardUrl)]));
+    }
     for (const job of document.jobs) {
       const source = sources.get(job.sourceKey);
       if (!source) { issue("Every job must reference a checked public source"); continue; }
       const apply = publicWebUrl(job.applyUrl), board = publicWebUrl(source.boardUrl);
-      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board)))
+      const onPayloadApplyHost = (source.provider === "phenom" || source.provider === "greenhouse")
+        && apply !== null && apply.hostname === payloadHosts.get(source.key);
+      if (!apply || !board || (!withinDomain(apply.hostname, document.identity.domain) && !withinBoard(apply, board, source.provider) && !onPayloadApplyHost))
         issue("Apply URL must stay on the employer domain or its checked board path");
       if (job.publishedAt !== null && Date.parse(job.publishedAt) > Date.parse(source.checkedAt)) issue("A listed job cannot be posted after its source check");
     }
@@ -231,7 +363,9 @@ export type CompanySeoDocument = z.infer<typeof companySeoDocumentSchema>;
 /** Revalidates all evidence/time invariants, never trusts the serialized verdict. */
 export function isCompanySeoIndexable(document: CompanySeoDocument, nowMs: number): boolean {
   const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse(document);
-  return parsed.success && parsed.data.state === "ready";
+  // COMPANY-seo-stale-copy: a marked stale copy is ready content that is never indexable, so this asks the document's
+  // own flag rather than only its state.
+  return parsed.success && parsed.data.state === "ready" && parsed.data.indexable;
 }
 /** One publication includes its evidence document so every consumer can recheck
  * eligibility at its own clock; no naked caller-asserted sitemap boolean. */
@@ -284,9 +418,16 @@ export function companySeoMetadata(document: CompanySeoDocument, nowMs: number =
     title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
     canonicalUrl: null, robots: "noindex,follow" as const,
   };
+  // JOBS-refused-copy (owner, 28 Dec 2026): the meta description is the line a person reads in a search result before
+  // they click, so it must not promise a job list on a company page that has none to show. A "ready" document lists
+  // jobs and keeps the original sentence; an "empty" or "unavailable" one - a board we read and found empty, or a source
+  // we are refused or that has been retired - describes the referral instead, which is the thing that page does offer.
+  const description = document.state === "ready"
+    ? `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`
+    : `Ask verified ${document.name} employees for a private referral. Nothing is spent until one can see your request.`;
   return {
     title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
-    description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
+    description,
     canonicalUrl: companySeoCanonicalUrl(document.identity), robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };
 }

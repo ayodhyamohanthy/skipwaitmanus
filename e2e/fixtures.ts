@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { test as base, expect, type BrowserContext, type Page, type Request } from "playwright/test";
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type Request } from "playwright/test";
 import { pdfFixture } from "../server/fixtures/documents/pdf";
 import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
 
@@ -19,7 +19,7 @@ export const REFERRER_COMPANY = "acme.example";
 
 type Seed = { accounts: Record<string, string> };
 
-function seededCookie(email: string): string {
+export function seededCookie(email: string): string {
   const seed = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), ".auth", "seed.json"), "utf8")) as Seed;
   const cookie = seed.accounts[email];
   if (!cookie) throw new Error(`no seeded session for ${email}; run node scripts/e2e-server.mjs start`);
@@ -35,11 +35,38 @@ type Fixtures = {
   referrerPage: Page;
 };
 
+/**
+ * The APIRequestContext is not a page: Playwright emits no context event for its requests. Measured on the pinned
+ * playwright, a 5xx from context.request.*, from page.request.* and from a service worker's own fetch never reaches
+ * the context "response" listener in watch() (a page's own fetch does). This file's own helpers make requests through
+ * it - referrerPage's /access probe, devSignIn, every journey that reads the server directly - so a 5xx there passed
+ * the afterEach guard unseen. get/post/put/patch/delete/head all delegate to fetch on the context's one instance,
+ * which page.request shares, so wrapping fetch covers every verb.
+ */
+const apiWatched = new WeakSet<APIRequestContext>();
+
+function watchApiRequests(context: BrowserContext, breakage: string[]) {
+  const api = context.request;
+  if (apiWatched.has(api)) return;
+  apiWatched.add(api);
+  const original = api.fetch.bind(api);
+  api.fetch = async (urlOrRequest, options) => {
+    const response = await original(urlOrRequest, options);
+    if (response.status() >= 500) {
+      const method = (options?.method ?? (typeof urlOrRequest === "string" ? "GET" : urlOrRequest.method())).toUpperCase();
+      const url = typeof urlOrRequest === "string" ? urlOrRequest : urlOrRequest.url();
+      breakage.push(`${response.status()} ${method} ${url}`);
+    }
+    return response;
+  };
+}
+
 function watch(context: BrowserContext, breakage: string[]) {
   const pageWatch = (page: Page) => page.on("pageerror", error => breakage.push(`page error on ${page.url()}: ${error.message}`));
   context.pages().forEach(pageWatch);
   context.on("page", pageWatch);
   context.on("response", response => { if (response.status() >= 500) breakage.push(`${response.status()} ${response.request().method()} ${response.url()}`); });
+  watchApiRequests(context, breakage);
 }
 
 export const test = base.extend<Fixtures>({
@@ -113,7 +140,14 @@ export function acmeJobLink(): string {
 /** Fills the /ask composer: job link and three reasons. */
 export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<string> {
   const link = page.getByLabel("Job link");
-  await link.fill(jobLink);
+  // Refs #5168: in CI the link's one-shot `fill` (one CDP Input.insertText, an IME commit) was lost now and
+  // then when it ran on the frame the form first painted while its first data committed. No trace frame or
+  // snapshot shows the text in the field and no composer path clears it; in failing runs the field's focus
+  // ring paints only after the fill returns, in passing runs at once. Key presses are how a person enters a
+  // link and avoid the IME commit; the check names a lost link in seconds instead of a 120 s wait at Send.
+  await link.clear();
+  await link.pressSequentially(jobLink);
+  await expect(link, "the job link field holds the link that was typed (#5168)").toHaveValue(jobLink);
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);
   await page.getByPlaceholder(/Another result/).fill(REASONS[1]);
@@ -142,9 +176,26 @@ export async function sendAsk(page: Page): Promise<{ body: Record<string, unknow
   const posted = page.waitForRequest(isAskPost);
   const answered = page.waitForResponse(response => isAskPost(response.request()));
   await page.getByRole("button", { name: "Send referral request" }).click();
-  const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, unknown>;
-  const response = await answered;
-  return { body, status: response.status() };
+  try {
+    const body = JSON.parse((await posted).postData() ?? "{}") as Record<string, unknown>;
+    const response = await answered;
+    return { body, status: response.status() };
+  } catch (error) {
+    // ASK-send-tap-goes-somewhere (#5415): a tap that sends nothing leaves only an inline reason beside Send, so a
+    // harness that just waits times out and learns nothing. Read it here and put the words in the failure.
+    const mounts = await page.evaluate(() => (window as unknown as { __askComposerMounts?: number }).__askComposerMounts ?? null).catch(() => null);
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\nNo ask request was sent. Beside Send the page says: ${await readSendProblem(page)}. Composer mounts on this page: ${mounts ?? "unknown"}`);
+  }
+}
+
+/** What the composer says beside Send right now - the guidance line and the send error, in the page's own words. */
+export async function readSendProblem(page: Page): Promise<string> {
+  const parts: string[] = [];
+  for (const id of ["ask-send-guidance", "ask-send-error"]) {
+    const text = (await page.locator(`[data-testid="${id}"]`).first().textContent({ timeout: 2_000 }).catch(() => null))?.trim();
+    if (text) parts.push(`${id}: "${text}"`);
+  }
+  return parts.length ? parts.join("; ") : "nothing (no guidance and no error were rendered)";
 }
 
 /** The send answers 200 or 201 depending on the path; anything else is a failed send. */

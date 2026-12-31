@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, ROUTE_SHELL_SKIP_SHARED_CHUNKS, routeDataPreloadLinks, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -239,6 +239,12 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
     expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
     expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
   });
+  it("allows a page the chunk merge inlined into the entry when allowInlinedPage is set", () => {
+    const merged: ViteManifest = { "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true } };
+    expect(() => routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell)).toThrow("not in the Vite manifest");
+    expect(routePreloadFiles(merged, ["src/pages/ReferrerHome.tsx"], shell, { allowInlinedPage: true })).toEqual({ modules: [], styles: [] });
+  });
+
 });
 
 describe("TOKEN_ROUTE_SHELLS", () => {
@@ -269,8 +275,8 @@ describe("ROUTE_SHELL_MODULES", () => {
 
   it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests, /queue and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
-      "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
-      "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+      "/inbox": ["src/components/AppShell.tsx", "src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
+      "/referrer-home": ["src/components/AppShell.tsx", "src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
       "/queue": ["src/pages/MyCompanyInbox.tsx"],
@@ -291,11 +297,13 @@ describe("ROUTE_SHELL_MODULES", () => {
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
-    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => import\("\.\/pages\/UnifiedInbox"\)\)/);
-    expect(app).toMatch(/<Route path="\/inbox">\s*<AppShell><UnifiedInbox \/><\/AppShell>/);
-    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
-    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
-    expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/UnifiedInbox"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/inbox" component=\{UnifiedInbox\} \/>/);
+    // PERF-phone-budget-2500-next: UnifiedInbox imports GoalInbox statically behind its Suspense fallback so
+    // /inbox has one page chunk and one lazy boundary instead of two.
+    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/import GoalInbox from "\.\/goal\/inbox\/GoalInbox"/);
+    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => Promise\.all\(\[import\("\.\/components\/AppShell"\), import\("\.\/pages\/ReferrerHome"\)\]\)/);
+    expect(app).toMatch(/<Route path="\/referrer-home" component=\{ReferrerHome\} \/>/);
     expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
@@ -320,6 +328,21 @@ describe("ROUTE_SHELL_MODULES", () => {
 describe("withoutLandingFontPreloads (Refs #2344)", () => {
   const template = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
 
+  // PERF-landing-perf: Chrome holds the first paint (up to about 100 ms) while a font preload declared in <head> is
+  // loading, and in that window the 240 KB app bundle arrived and ran first, so Lighthouse charged the whole bundle
+  // to the landing's first paint. Declared first thing in <body> they are found and fetched just as early, but no
+  // longer hold the hero's paint; its metric-matched fallback face covers the short swap.
+  it("declares the landing headline font preloads first in <body>, never in <head> (PERF-landing-perf)", () => {
+    const head = template.slice(0, template.indexOf("</head>"));
+    const body = template.slice(template.indexOf("<body>") + "<body>".length);
+    expect(head).not.toContain("/brand/landing/fonts/");
+    const leading = [...body.matchAll(/<[a-z][^>]*>/gi)].slice(0, 2).map(match => match[0]);
+    expect(leading).toEqual([
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />',
+      '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-400.woff2" type="font/woff2" crossorigin />',
+    ]);
+  });
+
   it("drops exactly the landing headline font preloads from the real template and nothing else", () => {
     const html = withoutLandingFontPreloads(template);
     expect(template).toContain('href="/brand/landing/fonts/sw-instrument-sans-500.woff2"');
@@ -337,7 +360,8 @@ describe("withoutLandingFontPreloads (Refs #2344)", () => {
 });
 
 // PERF-prerender-remount-lcp: the goal public pages reveal once Instrument Sans is ready, so their HEAD
-// starts the four latin woff2 files with the page instead of leaving them behind the render-blocking CSS.
+// starts the body (400) and heading (600) latin woff2 files with the page instead of leaving them behind the
+// render-blocking CSS; the other weights load on demand (PERF-phone-budget-2500-next).
 describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   const brandManifest: ViteManifest = {
     "index.html": {
@@ -355,10 +379,10 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
   };
   const preload = (file: string, weight: number) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/instrument-sans-latin-${weight}-normal-${file}.woff2" />`;
 
-  it("adds the four Instrument Sans latin woff2 files in weight order before </head>", () => {
+  it("adds the 400 and 600 Instrument Sans latin woff2 files in weight order before </head>", () => {
     const html = withBrandFontPreloads("<html><head><title>x</title></head><body></body></html>", brandManifest);
-    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}</head><body></body></html>`);
-    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}`);
+    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("six", 600)}</head><body></body></html>`);
+    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("six", 600)}`);
   });
 
   it("leaves a page unchanged when the manifest or assets are missing, or the files are already linked", () => {
@@ -367,5 +391,22 @@ describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
     expect(withBrandFontPreloads(plain, { "index.html": { file: "assets/index.js", isEntry: true } })).toBe(plain);
     const once = withBrandFontPreloads(plain, brandManifest);
     expect(withBrandFontPreloads(once, brandManifest)).toBe(once);
+  });
+});
+
+// BUG-5926: /inbox's static HTML is served to every visitor, so its fetch preload links must not start the
+// referrer-only employee inbox lists — the referrer session gate answers 403 for a signed-in seeker (401 signed
+// out). One ungated verdict-and-lists call carries the access verdict and, only for a verified referrer whose
+// session passed the gate, both lists.
+describe("route data preloads keep role-gated reads off /inbox's static HTML (BUG-5926)", () => {
+  it("preloads the one verdict-and-lists call instead of the employee inbox endpoints a seeker would answer 403", () => {
+    const links = routeDataPreloadLinks("/inbox");
+    expect(links).not.toContain("/api/company-referrals/inbox");
+    expect(links).toContain('href="/api/company-referrals/mine"');
+    expect(links).toContain('href="/api/company-referrals/access?inbox=1"');
+  });
+
+  it("keeps /queue's referrer preloads, since /queue is a referrer surface", () => {
+    expect(routeDataPreloadLinks("/queue")).toContain("/api/company-referrals/inbox?scope=new");
   });
 });

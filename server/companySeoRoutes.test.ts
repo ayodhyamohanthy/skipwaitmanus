@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
 import { COMPANY_SEO_COLD_LOOKUP_GRACE_MS, COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
 import { notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
+import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -123,6 +124,41 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(second.status).toBe(200);
   }, 20_000);
 
+  // SEO-directory-503-capture (28 Dec 2026): the deadline branch and the throw branch answer the same 503, with the
+  // same Retry-After and the same sentence, and differed only in whether Sentry saw a capture. Four samples that
+  // day had to be reasoned out from their durations because the answer itself could not say which branch produced
+  // it. The capture is what makes the next occurrence identify itself.
+  it("captures the deadline when there is no snapshot to serve", async () => {
+    vi.mocked(captureServerError).mockClear();
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const { app } = appWith(slow as ReturnType<typeof fakeService>);
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(vi.mocked(captureServerError)).toHaveBeenCalledTimes(1);
+    const [error, context] = vi.mocked(captureServerError).mock.calls[0];
+    expect(String((error as Error).message)).toContain("deadline");
+    expect((context as { route?: string }).route).toContain("company-seo");
+  }, 20_000);
+
+  // The other direction: a served snapshot is a slow answer, not a failure. Capturing it would make every slow
+  // lookup look like an error and bury the ones that really had nothing to serve.
+  it("does not capture when it serves the snapshot it last served", async () => {
+    vi.mocked(captureServerError).mockClear();
+    let slow = false;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        if (slow) return new Promise<CompanySeoAnswer>(() => { /* never settles */ });
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    slow = true;
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    expect(vi.mocked(captureServerError)).not.toHaveBeenCalled();
+  }, 20_000);
+
   it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {
     let slow = false;
     const service = {
@@ -205,14 +241,16 @@ describe("company SEO routes", () => {
     expect(res.text).toBe("");
   });
 
-  it("404 and 503 documents are no-store; 503 says when to retry", async () => {
+  it("404 documents are no-store; a 503 is cached for exactly its retry window", async () => {
     const missing = await request(appWith(fakeService({ kind: "document", status: 404, document: notFoundDocument(T0) })).app).get("/api/company-seo/directory/nobody");
     expect(missing.status).toBe(404);
     expect(missing.headers["cache-control"]).toBe("no-store");
     expect(missing.body).toMatchObject({ state: "not_found", indexable: false });
     const down = await request(appWith(fakeService({ kind: "document", status: 503, document: unavailableDocument() })).app).get("/api/company-seo/worldwide/northwind.com");
     expect(down.status).toBe(503);
-    expect(down.headers["cache-control"]).toBe("no-store");
+    // SEO-503-shared-cache: a transient answer cached for the window it asks the client to wait, so retries collapse
+    // into one origin request instead of sixty an hour.
+    expect(down.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     expect(down.headers["retry-after"]).toBe("60");
     expect(down.body).toMatchObject({ state: "unavailable", jobs: [], checkedAt: null });
   });
@@ -234,6 +272,12 @@ describe("company SEO routes", () => {
       expect(res.status).toBe(503);
       expect(res.headers["retry-after"]).toBe("60");
       expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.1/);
+    }
+    // SEO-503-shared-cache: both of these are page-level transients - the route turns a thrown failure into the same
+    // unreadable answer - so both are cached for the retry window, which is what the answer asks the client to wait.
+    for (const answer of [{ kind: "unreadable" as const }, new Error("connect ECONNREFUSED 10.0.0.1:3306")]) {
+      const res = await request(appWith(fakeService(answer)).app).get("/api/company-seo/directory/cedar-labs");
+      expect(res.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     }
   });
 

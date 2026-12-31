@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
+import { BOOT_TIMING_SCRIPT, main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
 import { ROUTE_SHELL_MODULES, TOKEN_ROUTE_SHELLS } from "./routePreload";
 import { BUSINESS } from "../client/src/lib/business";
 import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
@@ -38,7 +38,8 @@ const SHELL = [
   '<meta name="twitter:title" content="shell" />',
   '<meta name="twitter:description" content="shell" />',
   '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","@id":"https://skipwait.me/#website","name":"skipwait.me"}]}</script>',
-  "</head><body><div id=\"root\"></div></body></html>",
+  // PERF-hero-static-island: the hero island container the prerender fills, outside #root.
+  "</head><body><div id=\"sw-hero-island\" data-sw-island=\"hero\" data-sw-island-canonical=\"/\"></div><div id=\"root\"></div></body></html>",
 ].join("");
 
 /** Refs #2344: index.html preloads the landing's headline font; the company shell leaves it out. */
@@ -59,6 +60,11 @@ const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name =
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
+  "src/components/AppShell.tsx": {
+    file: "assets/AppShell-123.js", src: "src/components/AppShell.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_appshell-data.js"],
+  },
+  "_appshell-data.js": { file: "assets/appshell-data-123.js" },
   "src/pages/UnifiedInbox.tsx": {
     file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
@@ -178,8 +184,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     const written = readdirSync(dist);
     expect(written).not.toContain(".html");
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    // The h1 carries the goal page's display classes; pin the tag, not a bare one.
-    expect(home).toMatch(/<h1[ >]/);
+    // PERF-hero-static-island: the h1 now ships inside the island, which is outside #root and outside the
+    // sw-boot visibility gate, so it paints before React mounts. The snapshot below it is still there.
+    const island = /<div id="sw-hero-island"[^>]*>([\s\S]*?)<\/div>\s*<script/.exec(home)?.[1] ?? "";
+    expect(island).toMatch(/<h1[ >]/);
     expect(home).toContain('data-skipwait-snapshot="landing"');
   });
 
@@ -271,6 +279,61 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("paints the landing hero from inlined rules and loads the stylesheet just before #root (PERF-landing-perf)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-landing-css-"));
+    try {
+      const stylesheet = '<link rel="stylesheet" crossorigin href="/assets/index-123.css">';
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("</head>", `${stylesheet}</head>`));
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}.only-the-app{display:grid}");
+      await main(scratch);
+      // Mobile Lighthouse counted the head stylesheet as render-blocking (about 0.4 s on the landing); the hero
+      // island now paints from its own rules, and #root (with the app) still waits for the whole stylesheet.
+      for (const file of ["index.html", "es.html", "pt-br.html"]) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, file), "utf8"));
+        try {
+          const { document } = dom.window;
+          expect(document.head.querySelector('link[rel="stylesheet"]')?.outerHTML ?? null, `${file} has no render-blocking stylesheet`).toBeNull();
+          const critical = document.head.querySelector('style[data-sw-critical="hero"]')?.textContent ?? "";
+          expect(critical, `${file} inlines the hero's rules`).toContain(".sw-landing{color:#0a0a0a}");
+          expect(critical, `${file} inlines only the hero's rules`).not.toContain("only-the-app");
+          const link = document.getElementById("root")?.previousElementSibling?.previousElementSibling;
+          expect(link?.matches('link[rel="stylesheet"]') && link.getAttribute("href"), `${file} loads the stylesheet before #root`).toBe("/assets/index-123.css");
+          expect(document.querySelectorAll('link[rel="stylesheet"]').length, `${file} loads the stylesheet once`).toBe(1);
+        } finally { dom.window.close(); }
+      }
+      // Every other page keeps its stylesheet in the head: none of them has a static first screen to paint
+      // before the stylesheet. jobs-shell.html has one (PERF-jobs-lighthouse), covered by its own test below.
+      for (const file of [APP_SHELL_FILE, "how-it-works.html", ...ROUTE_SHELL_FILES.slice(0, 2)]) {
+        const html = readFileSync(path.join(scratch, file), "utf8");
+        expect(html.slice(0, html.indexOf("</head>")), file).toContain(stylesheet);
+        expect(html, file).not.toContain("data-sw-critical");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it("paints the /jobs first screen from inlined rules and moves the stylesheet before #root (PERF-jobs-lighthouse)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-jobs-first-screen-"));
+    try {
+      const stylesheet = '<link rel="stylesheet" crossorigin href="/assets/index-123.css">';
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("</head>", `${stylesheet}</head>`));
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".text-g-display{font-size:40px}.only-the-app{display:grid}");
+      await main(scratch);
+      const dom = new JSDOM(readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8"));
+      try {
+        const { document } = dom.window;
+        expect(document.head.querySelector('link[rel="stylesheet"]')).toBeNull();
+        const critical = document.head.querySelector('style[data-sw-critical="jobs"]')?.textContent ?? "";
+        expect(critical).toContain(".text-g-display{font-size:40px}");
+        expect(critical).not.toContain("only-the-app");
+        const link = document.getElementById("root")?.previousElementSibling?.previousElementSibling;
+        expect(link?.matches('link[rel="stylesheet"]') && link.getAttribute("href")).toBe("/assets/index-123.css");
+        expect(document.querySelectorAll('link[rel="stylesheet"]')).toHaveLength(1);
+      } finally { dom.window.close(); }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
     try {
@@ -324,17 +387,19 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       }));
       await main(scratch);
       const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(guide).not.toContain(font(weight));
       expect(guide).not.toContain("test400.woff\"");
       expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
-      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same four weights
-      // the early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
+      // Refs #4987: the streamed /jobs page serves jobs-shell.html, so it starts the same weights the
+      // early-reveal script waits for; without them the font wait ran to its 1.8 s cap on slow 4G.
       const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
-      for (const weight of [400, 500, 600, 700]) {
+      for (const weight of [400, 600]) {
         expect(jobsShell).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
       }
+      for (const weight of [500, 700]) expect(jobsShell).not.toContain(font(weight));
       expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -349,6 +414,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         "</head>",
       ].join(""));
       writeFileSync(path.join(scratch, "index.html"), shell);
+      // PERF-landing-perf: the landing reads the entry stylesheet to inline its hero's rules.
+      mkdirSync(path.join(scratch, "assets"));
+      writeFileSync(path.join(scratch, "assets/index-123.css"), ".sw-landing{color:#0a0a0a}");
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
         "index.html": {
@@ -418,12 +486,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         // Refs #2178: both lazy levels of /inbox start with the HTML; the admin page GoalInbox may open later does not.
         {
           file: "inbox.html",
-          modules: ["/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
           styles: ["/assets/inbox-123.css"],
         },
         {
           file: "referrer-home.html",
-          modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
+          modules: ["/assets/AppShell-123.js", "/assets/appshell-data-123.js", "/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
           styles: [],
         },
         // Refs #2664: the SignIn page graph starts with the HTML instead of after the app entry finishes.
@@ -549,6 +617,51 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
+  // EXPLORE-real-device-paint (D-1212 (3)(c)): on the real iPhone the device LCP observer can arrive after the app
+  // mounted, so the reading named no element and no mount time (run 51913865581). The page's own inline script runs
+  // while the HTML is parsed and records the same two facts; the observer reads them whether it arrives before or
+  // after the mount.
+  describe("the prerendered page records its own boot timing", () => {
+    it("puts the boot timing script in the /explore snapshot, once, before the app bundle runs", () => {
+      const html = readFileSync(path.join(dist, "explore.html"), "utf8");
+      expect(html.split(BOOT_TIMING_SCRIPT).length - 1).toBe(1);
+      expect(html.indexOf(BOOT_TIMING_SCRIPT)).toBeGreaterThan(html.indexOf('<div id="root">'));
+      expect(html.indexOf(BOOT_TIMING_SCRIPT)).toBeLessThan(html.indexOf("</body>"));
+    });
+
+    it("keeps the bare shells untouched, so only snapshot pages carry the script", () => {
+      const bare = [APP_SHELL_FILE, JOBS_SHELL_FILE, ...ROUTE_SHELL_FILES.filter(name => !ENTRY_ROUTES.some(route => fileFor(route.route) === name))];
+      for (const file of bare) expect(readFileSync(path.join(dist, file), "utf8"), file).not.toContain(BOOT_TIMING_SCRIPT);
+    });
+
+    it("records the app mount and the boot layers leaving the document", async () => {
+      const openEnd = BOOT_TIMING_SCRIPT.indexOf(">");
+      const closeStart = BOOT_TIMING_SCRIPT.lastIndexOf("</script>");
+      expect(openEnd).toBeGreaterThan(0);
+      expect(closeStart).toBeGreaterThan(openEnd);
+      const script = BOOT_TIMING_SCRIPT.slice(openEnd + 1, closeStart);
+      const dom = new JSDOM(
+        '<!doctype html><html><body><div id="root"><main data-skipwait-snapshot="explore">x</main></div><div id="sw-static-shell"></div></body></html>',
+        { runScripts: "outside-only" },
+      );
+      try {
+        const win = dom.window as unknown as Window & {
+          __appMountedAt?: number | null; __swMounted?: boolean;
+          __bootGone?: { shell: number | null; snapshot: number | null };
+        };
+        win.eval(script);
+        expect(win.__appMountedAt).toBeNull();
+        win.__swMounted = true;
+        expect(typeof win.__appMountedAt).toBe("number");
+        win.document.getElementById("sw-static-shell")?.remove();
+        win.document.querySelector("[data-skipwait-snapshot]")?.remove();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(typeof win.__bootGone?.shell).toBe("number");
+        expect(typeof win.__bootGone?.snapshot).toBe("number");
+      } finally { dom.window.close(); }
+    });
+  });
+
   it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
     expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
@@ -559,13 +672,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
     }
     const dom = new JSDOM(home);
-    const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
+    const doc = dom.window.document;
+    const views = doc.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    // Each view carries its own h1 (A11Y-nojs-h1): the views are exclusive by width, so a visitor gets exactly
-    // one level-one heading whether or not JavaScript runs, at either width.
-    expect(dom.window.document.querySelectorAll("h1").length).toBe(2);
-    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(1);
-    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    // PERF-hero-static-island: one hero for every width, in the island, so the document carries exactly one
+    // h1 and one search field. The two width-gated halves below it carry none of their own any more - the
+    // duplicate h1 and duplicate id="landing-bar-input" they used to print are gone.
+    expect(doc.querySelectorAll("h1").length).toBe(1);
+    expect(doc.querySelectorAll('[data-testid="landing-bar-input"]').length).toBe(1);
+    expect(doc.getElementById("landing-bar-input")).not.toBeNull();
+    for (const view of views) expect(view.querySelectorAll("h1").length, view.getAttribute("data-skipwait-snapshot") ?? "").toBe(0);
+    expect(doc.getElementById("sw-hero-island")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(doc.getElementById("root")?.contains(doc.getElementById("sw-hero-island") ?? null)).toBe(false);
     dom.window.close();
   });
 
@@ -934,5 +1052,42 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
     await settle(700);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
+  });
+
+  it("PERF-jobs-lighthouse: keeps #root hidden while the styled first screen shows, and removes it when the app reveals", async () => {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', '<link rel="canonical" href="https://skipwait.me/jobs" />')
+      .replace("<body>", '<body><div id="sw-jobs-first-screen"><h1>Browse roles worth a referral.</h1></div>')
+      .replace('<div id="root"></div>', '<div id="root"><main><h1>Browse roles worth a referral.</h1></main></div>');
+    const dom = new JSDOM(html, { url: "https://skipwait.me/jobs", runScripts: "dangerously", pretendToBeVisual: true });
+    const window = dom.window as Window & { __swReveal: () => void; __swSnapshotEarly?: boolean };
+    await settle();
+    expect(hidden(window)).toBe(true);
+    expect(window.__swSnapshotEarly).toBeUndefined();
+    expect(window.document.getElementById("sw-jobs-first-screen")).not.toBeNull();
+    window.__swReveal();
+    expect(hidden(window)).toBe(false);
+    expect(window.document.getElementById("sw-jobs-first-screen")).toBeNull();
+    dom.window.close();
+  });
+});
+
+describe("PERF-phone-budget-2500-next entry boundary", () => {
+  it("loads the landing-island widgets on demand, so their copy decks stay out of the entry", () => {
+    const main = readFileSync(path.join(__dirname, "..", "client", "src", "main.tsx"), "utf8");
+    expect(main).not.toMatch(/^import\s.*heroIslandWidgets/m);
+    expect(main).toContain('import("./pages/goal/home/heroIslandWidgets")');
+    expect(main).toMatch(/getElementById\("sw-hero-island"\)/);
+  });
+
+  it("loads the Cloudflare Web Analytics beacon after the page load, never in the HTML head", () => {
+    const html = readFileSync(path.join(__dirname, "..", "client", "index.html"), "utf8");
+    expect(html).not.toContain("static.cloudflareinsights.com/beacon.min.js");
+    expect(html).not.toContain("data-cf-beacon");
+    const main = readFileSync(path.join(__dirname, "..", "client", "src", "main.tsx"), "utf8");
+    expect(main).toContain("https://static.cloudflareinsights.com/beacon.min.js");
+    expect(main).toContain("data-cf-beacon");
+    expect(main).toMatch(/addEventListener\("load", \(\) => scheduleIdle\(loadCloudflareBeacon\), \{ once: true \}\)/);
   });
 });

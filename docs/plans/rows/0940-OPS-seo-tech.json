@@ -1,0 +1,19 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-tech",
+  "title": "SEO: technical gaps (llms-full.txt, security.txt, favicon.ico, IndexNow key, headers)",
+  "tier": 3,
+  "lane": "ops-seo-tech",
+  "branch": "agent/instinct/seo-tech",
+  "dependsOn": [],
+  "owns": [
+    "client/public/",
+    "functions/_middleware.ts",
+    "docs/plans/OPS-seo-what-is.md"
+  ],
+  "note": "Owner directive Dec 6 2026 4:54 PM IST: everything search engines and LLMs look for. Static files only."
+}

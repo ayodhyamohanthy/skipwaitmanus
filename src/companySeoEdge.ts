@@ -9,8 +9,10 @@ import {
 } from "../shared/companySeo";
 import { companyDetailResponseSchema, companySlugSchema } from "../shared/companies";
 import {
-  renderCompanySeoHeadHtml, renderCompanySeoHtml, type CompanySeoHtml,
+  MAIN, TEXT_LINK, renderCompanySeoHeadHtml, renderCompanySeoHtml, type CompanySeoHtml,
 } from "../shared/companySeoHtml";
+import { COMPANY_SEO_CRITICAL_CSS, withCriticalCompanyStyles } from "../shared/companySeoCriticalCss";
+import { inLayerBase } from "../shared/criticalCssInjection";
 
 export const COMPANY_SEO_EDGE_FETCH_DEADLINE_MS = 8_000;
 /** A container document built while handling this request can carry a timestamp slightly ahead of the Worker's
@@ -174,10 +176,13 @@ function notFoundDocument(nowMs: number): CompanySeoDocument {
   });
 }
 
+/** No cache directive on these subrequests, and none is needed: inside a Worker `fetch()` has no HTTP cache to
+ *  bypass. Only the Cache API caches here, and this module drives it explicitly (STALE_PREFIX below), so a
+ *  no-store cache field never changed what was served. It also is not part of the Worker RequestInit type. */
 function containerDocumentRequest(lookup: CompanySeoLookup): Request {
   const key = lookup.kind === "directory" ? lookup.slug : lookup.domain;
   return new Request(`${CANONICAL_ORIGIN}/api/company-seo/${lookup.kind}/${encodeURIComponent(key)}`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
@@ -189,13 +194,13 @@ type UnlistedOpeningPageCheck =
 
 function companyPageRequest(slug: string): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
 function companyAliasRequest(slug: string): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}/alias`, {
-    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual",
   });
 }
 
@@ -419,9 +424,10 @@ function hasRootElement(text: string): boolean {
   return /<div\b[^>]*\bid\s*=\s*["']root["']/i.test(text);
 }
 
+// Same as the subrequests above: fetch() caches nothing, so there is no cache directive to set.
 async function fetchTemplate(request: Request, deps: CompanySeoEdgeDeps, deadlineMs: number): Promise<TemplateShell | null> {
   const templateRequest = new Request(request.url, {
-    method: "GET", headers: templateHeaders(request), redirect: "manual", cache: "no-store",
+    method: "GET", headers: templateHeaders(request), redirect: "manual",
   });
   try {
     const response = await fetchWithDeadline(deps.originFetch, templateRequest, deadlineMs);
@@ -455,7 +461,12 @@ async function rewriteTemplate(template: TemplateShell, rendered: CompanySeoHtml
   }
   rewriter.on("div#root", { element: element => { element.setInnerContent(rendered.rootHtml, { html: true }); } });
   rewriter.on("head", { element: element => { element.append(renderCompanySeoHeadHtml(rendered), { html: true }); } });
-  const copy = new Response(template.text, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  // PERF-explore-company-lcp: the shell carries the app stylesheet as a render-blocking <link> in <head>, so this
+  // document painted only when the sheet arrived (2819 ms on slow 4G, 912 ms with the sheet blocked). The snapshot's
+  // own rules go inline in its place and the full sheet loads without blocking; the body, head and #root rewrites
+  // below are unchanged.
+  const deferred = withCriticalCompanyStyles(template.text);
+  const copy = new Response(deferred, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   return await rewriter.transform(copy).text();
 }
 
@@ -512,9 +523,21 @@ function baseHeaders(): Headers {
   });
 }
 
+/**
+ * STYLE-company-failure-page (main's operator, 29 Dec 2026): a document the edge builds itself has no shell, so it has no
+ * <link rel="stylesheet"> for the inliner to defer - and the snapshot it carries is written in the product's own
+ * classes. Without its rules such a page painted as bare browser HTML (black serif text, blue underlined links,
+ * no product), which is what a reader saw on /explore/wipro when the company read failed at 21:32 on 28 Dec.
+ * These are the same pinned snapshot rules the company page paints with, layered exactly as the inliner layers
+ * them; nothing new is written here and the inliner stays the only place that touches a real shell.
+ */
+function criticalStyleTag(): string {
+  return `<style data-skipwait-company-critical>${inLayerBase(COMPANY_SEO_CRITICAL_CSS)}</style>`;
+}
+
 function standaloneHtml(rendered: CompanySeoHtml): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
-    + renderCompanySeoHeadHtml(rendered) + `</head><body>${rendered.rootHtml}</body></html>`;
+    + renderCompanySeoHeadHtml(rendered) + criticalStyleTag() + `</head><body>${rendered.rootHtml}</body></html>`;
 }
 
 // DEPLOY-window-stale-page (owner, 22 Dec 2026): a container swap makes the company read answer 5xx for a minute
@@ -644,10 +667,17 @@ async function fallbackResponse(request: Request, status: 503 | 404): Promise<Re
   const message = notFound
     ? "Search for a company to browse jobs and request a private referral."
     : "Try again or search for another company. Your name and resume stay private.";
+  // STYLE-company-failure-page (main's operator, 29 Dec 2026): this page used to be bare tags - no stylesheet link, no
+  // classes - so an outage looked like a document that had lost the product. It now carries the snapshot's own
+  // classes, the same critical rules every other company document paints with, and both ways out.
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
-    + `<meta name="robots" content="noindex,follow"><title>${escapeHtml(title)}</title></head><body><main>`
-    + `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(message)}</p>`
-    + `<p><a href="${escapeHtml(path)}">Try again</a> · <a href="/explore">Search for a company</a></p></main></body></html>`;
+    + `<meta name="robots" content="noindex,follow"><title>${escapeHtml(title)}</title>${criticalStyleTag()}</head><body>`
+    + `<main data-company-seo-state="${notFound ? "not_found" : "unavailable"}" class="${MAIN}">`
+    + `<nav aria-label="Breadcrumb" class="text-g-meta"><a href="/" class="${TEXT_LINK}">skipwait.me</a>`
+    + `<span aria-hidden="true"> › </span><a href="/explore" class="${TEXT_LINK}">Companies</a></nav>`
+    + `<h1 class="mt-4 text-g-title">${escapeHtml(heading)}</h1><p class="mt-3">${escapeHtml(message)}</p>`
+    + `<p class="mt-6"><a href="${escapeHtml(path)}" class="inline-flex min-h-11 items-center justify-center rounded-g-control bg-g-ink px-4 py-3 text-g-surface">Try again</a></p>`
+    + `<p class="mt-3"><a href="/explore" class="${TEXT_LINK}">Search for a company</a></p></main></body></html>`;
   const headers = baseHeaders();
   headers.set("cache-control", "no-store");
   headers.set("x-robots-tag", "noindex, follow");

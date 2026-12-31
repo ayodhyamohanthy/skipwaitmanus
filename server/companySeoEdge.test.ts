@@ -4,6 +4,8 @@ import {
   companySeoMetadata, createCompanySeoDocumentSchema,
   type CompanySeoDocument, type CompanySeoLookup,
 } from "../shared/companySeo";
+import { COMPANY_SEO_CRITICAL_CSS } from "../shared/companySeoCriticalCss";
+import { inLayerBase } from "../shared/criticalCssInjection";
 import {
   COMPANY_SEO_EDGE_FETCH_DEADLINE_MS, handleCompanySeoEdge,
   isCompanySeoEdgePath, parseCompanySeoRoute,
@@ -280,7 +282,9 @@ describe("directory company door with the feature on", () => {
     expect(dom.querySelector('[aria-label="Careers-site jobs"] a')?.getAttribute("href")).toBe(ready().jobs[0].applyUrl);
     expect(dom.body.textContent).toContain("London · Remote");
     expect(dom.body.textContent).toContain("Source 1: greenhouse careers source");
-    expect(dom.body.textContent).toContain("Referrers here");
+    // COMPANY-presence-label-consistent (D-10000000): the edge-rendered company page uses the company-page presence line.
+    expect(dom.body.textContent).toContain("Verified referrers have joined");
+    expect(dom.body.textContent).not.toContain("Referrers here");
     expect(dom.body.textContent).toContain("5 people");
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore/cedarworks?open=1");
     expect(dom.querySelector('[data-company-seo-invitation]')?.getAttribute("href")).toBe("/refer");
@@ -601,7 +605,20 @@ describe("directory company door with the feature on", () => {
     const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
     const html = await response.text();
     const dom = parse(html);
-    expect(dom.querySelectorAll("img, svg, iframe, style, [onerror], [onload]")).toHaveLength(0);
+    // PERF-explore-company-lcp: the page now carries two elements of its own - the inlined critical style and the
+    // noscript fallback sheet - so the escaping proof names them and counts them exactly, rather than excluding them
+    // with a :not(). A negative selector would only prove that nothing WITHOUT the marker exists and would allow any
+    // number WITH it; counting the total and then checking which one it is closes that.
+    const styles = Array.from(dom.querySelectorAll("style"));
+    expect(styles).toHaveLength(1);
+    expect(styles[0].hasAttribute("data-skipwait-company-critical")).toBe(true);
+    expect(styles[0].textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
+    const fallbacks = Array.from(dom.querySelectorAll("link[data-skipwait-company-fallback]"));
+    expect(fallbacks).toHaveLength(1);
+    expect(fallbacks[0].getAttribute("rel")).toBe("stylesheet");
+    expect(fallbacks[0].parentElement?.tagName.toLowerCase()).toBe("noscript");
+    // Everything else in this list must be absent: a hostile company or job name cannot create an element.
+    expect(dom.querySelectorAll('img, svg, iframe, [onerror], [onload]:not([data-skipwait-company-sheet]), style:not([data-skipwait-company-critical])')).toHaveLength(0);
     expect(dom.querySelector("title")?.textContent).toBe(`How to get a referral at ${hostile}`);
     expect(dom.querySelector("h1")?.textContent).toBe(`How to get a referral at ${hostile}`);
     expect(dom.querySelector("h3")?.textContent).toBe(hostile);
@@ -701,6 +718,34 @@ describe("unsafe container answers fail closed", () => {
     expect(dom.querySelector('a[href="/explore"]')).not.toBeNull();
   });
 
+  // STYLE-company-failure-page (main's operator, 29 Dec 2026): the failure page is a document the edge builds itself, so it
+  // has no shell to inherit a stylesheet from. Reported from production on 28 Dec: /explore/wipro answered the 503
+  // as bare browser HTML - black serif text, blue underlined links, no product. It must paint with the product's
+  // own rules and still offer both ways out.
+  it("paints the failure page with the product's own rules instead of bare browser HTML", async () => {
+    const { deps } = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("network down"); }) });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(503);
+    const dom = parse(await response.text());
+    expect(dom.querySelector("style[data-skipwait-company-critical]")?.textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
+    const main = dom.querySelector("main");
+    expect(main?.getAttribute("class")).toContain("mx-auto max-w-[696px]");
+    expect(main?.getAttribute("data-company-seo-state")).toBe("unavailable");
+    expect(dom.querySelector("nav[aria-label='Breadcrumb']")).not.toBeNull();
+    const retry = dom.querySelector(`a[href="${new URL(requestUrl).pathname}"]`);
+    expect(retry?.textContent).toBe("Try again");
+    expect(retry?.getAttribute("class")).toContain("rounded-g-control bg-g-ink");
+    expect([...dom.querySelectorAll('a[href="/explore"]')].map(link => link.textContent)).toContain("Search for a company");
+    // The same pin the snapshot carries: a class this page paints with must have its rule in the inlined copy, so
+    // nothing on the failure page is left to the browser's own styles.
+    const tokens = new Set<string>();
+    for (const match of dom.body.innerHTML.matchAll(/class="([^"]*)"/g)) {
+      for (const token of match[1].split(/\s+/)) if (token) tokens.add(token);
+    }
+    const selectorFor = (token: string) => "." + token.replace(/[:[\]()/.,%#]/g, character => `\\${character}`);
+    expect([...tokens].filter(token => token !== "text-g-title" && !COMPANY_SEO_CRITICAL_CSS.includes(selectorFor(token)))).toEqual([]);
+  });
+
   it("answers 503 no-store when the container request fails or times out", async () => {
     const failed = makeDeps({ containerFetch: vi.fn(async () => { throw new Error("network down"); }) });
     const failedResponse = await handleCompanySeoEdge(new Request(requestUrl), failed.deps);
@@ -725,6 +770,8 @@ describe("unsafe container answers fail closed", () => {
     const dom = parse(await response.text());
     expect(dom.body.textContent).toContain("Cedarworks");
     expect(dom.body.textContent).not.toContain("load this company");
+    // The thin page is built from the same class-based snapshot, so it needs the same rules inlined.
+    expect(dom.querySelector("style[data-skipwait-company-critical]")?.textContent).toBe(inLayerBase(COMPANY_SEO_CRITICAL_CSS));
     expect(dom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
 
     const hanging = makeDeps({ deadlineMs: 5, originFetch: vi.fn(() => new Promise<Response>(() => {})) });

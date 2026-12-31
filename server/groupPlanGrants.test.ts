@@ -4,7 +4,7 @@ import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/band
 import type { ReferralLevel } from "../shared/planFamily";
 import {
   groupCycleIdentity, groupGrantLedgerKey, groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
-  groupSeatTermEnd, groupWithdrawalLedgerKey,
+  groupSeatTermEnd, groupWithdrawalLedgerKey, netPurchasedSpentUnits,
   planGroupGrant, planGroupGrantWithdrawal,
   type GroupGrantAllocationFacts, type GroupGrantBalanceFacts, type GroupGrantComponentFacts,
   type GroupGrantFacts, type GroupGrantReceiptFacts, type GroupGrantWalletFacts,
@@ -261,5 +261,36 @@ describe("planGroupGrantWithdrawal", () => {
         ? { ...receipt, grantedUnits: 2, spentUnits: 2, remainingUnits: 2 } : receipt) });
     expect(plan.status).toBe("nothing");
     expect(plan.shortfall).toBe(true);
+  });
+
+  // D-1358 (GROUP-purchased-spend-reversal): a spend returned by a withdrawal/expiry is not
+  // spent; the restored unit is withdrawable and raises no shortfall.
+  it("withdraws a returned purchased unit with no shortfall and nets reversal rows", () => {
+    expect(netPurchasedSpentUnits([])).toBe(0);
+    expect(netPurchasedSpentUnits([{ kind: "credit_spend", tokenCount: -1, reversesTransactionId: null }])).toBe(1);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "withdrawal_refund", tokenCount: 1, reversesTransactionId: 7 },
+    ])).toBe(0);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "expiry_refund", tokenCount: 1, reversesTransactionId: 7 },
+    ])).toBe(0);
+    expect(netPurchasedSpentUnits([
+      { kind: "credit_spend", tokenCount: -1, reversesTransactionId: null },
+      { kind: "withdrawal_refund", tokenCount: -1, reversesTransactionId: null },
+    ])).toBe(1);
+
+    const base = grantedFacts();
+    const plan = planGroupGrantWithdrawal({ ...base,
+      allocation: allocation({ state: "refunded" }),
+      balances: base.balances.map(balance => balance.level === "mid"
+        ? { ...balance, includedRemaining: 1, purchasedRemaining: 2 }
+        : balance),
+      receipts: base.receipts.map(receipt => receipt.grantKind === "purchased" ? { ...receipt, spentUnits: 0 } : receipt) });
+    expect(plan.status).toBe("withdraw");
+    expect(plan.shortfall).toBe(false);
+    expect(plan.lines.map(line => [line.kind, line.level, line.units]).sort())
+      .toEqual([["included", "mid", 1], ["included", "senior", 2], ["purchased", "mid", 2]]);
   });
 });

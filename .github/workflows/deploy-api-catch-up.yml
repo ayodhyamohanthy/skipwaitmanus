@@ -18,14 +18,19 @@ permissions:
   contents: read
   actions: write
 
-# The newest completion supersedes an older pending decision, and the group is the surface rather
-# than the head: a group that carries the head sha is a different group on every push, so no run ever
-# superseded another and each push added one more queued catch-up instead of replacing the last
-# (measured 21 Dec 2026: two Deploy API catch-up runs queued at once for two different heads, each
-# competing with the API deploy it exists to chase). The decision reads main's tip, so the newest
-# run decides for the newest tip and an older one has nothing left to add.
+# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, which reverses the 21 Dec
+# decision on purpose. Surface-keyed, a burst of completions had every arrival cancel the run that was
+# deciding a *different* head, so the only survivor for a head was always cancelled and the next replay
+# found "no earlier run for this head" and decided it again (measured 28 Dec 2026: six Deploy API
+# catch-up runs for one head, none of them for that head's own CI, while that CI had not finished - and
+# between them they spent enough installation API calls to exhaust the budget the deploy needs). Keyed
+# on the head, a repeat for the same head supersedes its predecessor and the completed run for that head
+# stays visible to scripts/catchUpOncePerHead.mjs, so a replay skips at one read instead of re-deciding.
+# The 21 Dec cost of a per-head group - runs for different heads at once, competing with the deploy they
+# exist to chase - is bounded by the decision itself: it skips while a deploy is queued or running
+# (scripts/deployDispatchGuard.mjs).
 concurrency:
-  group: deploy-api-catch-up
+  group: deploy-api-catch-up-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: true
 
 jobs:

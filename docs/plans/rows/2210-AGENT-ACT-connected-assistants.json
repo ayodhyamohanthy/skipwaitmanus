@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-connected-assistants",
+  "title": "An agent acting for a signed-in person cannot list or disconnect the person's connected assistants, list or revoke the person's personal API tokens, or read the person's assistant activity: the /api/assistants/* routes are session-only and the grant API has no assistants route (D-443)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-connected-assistants.md",
+  "tier": 2,
+  "lane": "agent-act-connected-assistants",
+  "branch": "agent/queue/agent-act-connected-assistants",
+  "status": "done",
+  "syncedTo": "D-2311",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/assistantRoutes.ts",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentConnectedAssistants.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-connected-assistants.md",
+    "docs/plans/rows/2210-AGENT-ACT-connected-assistants.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 28 Dec 2026, main a277c5d98; code read and live probes. Person surface: client/src/App.tsx:282 mounts /assistants (GoalAssistants), :289 /approve, :292 /connect-assistant; PrivacySection.tsx:61 links Manage assistants to /assistants; GoalDevelopers.tsx:22 sends personal-token users to /assistants; live GET https://skipwait.me/assistants 200. GoalAssistants.tsx:47-50 loads /api/assistants/access, /connections, /tokens, /activity; :78 DELETE /api/assistants/connections/:id; :93 POST /api/assistants/tokens { name }; :111 DELETE /api/assistants/tokens/:id; ConnectionPanels.tsx renders Assistants, API tokens, Activity tabs. server/assistantRoutes.ts registers 12 /api/assistants/* routes (:101 access, :111/:120/:133 connections, :148/:157/:170 tokens, :185/:198/:215/:229 approvals, :273 activity), each session-only via deps.resolveIdentity(req) (401 without a session); server/_core/index.ts:599 registers them with { resolveIdentity, recordActivity }. Store server/db.ts: getAssistantAccess :866, listAssistantConnections :875, connectAssistant :881, disconnectAssistant :896, listAssistantTokens :904, createAssistantToken :910, revokeAssistantToken :942, listAssistantActivity :1101. Grant surface: server/seekerAgentRoutes.ts has 144 /api/agent/v1/* routes and none for assistants; shared/seekerAgents.ts has no assistant connection/token/activity schema; client/public/llms.txt names no /api/agent/v1/assistants/* route. Live probes 28 Dec 2026 with a well-formed unknown swa_ grant key (64 hex) and Origin https://skipwait.me on writes: GET /api/assistants/access 401 Sign in to manage assistants; GET /api/assistants/connections 401 Sign in to see your assistants; POST /api/assistants/connections 401 Sign in to connect an assistant; DELETE /api/assistants/connections/1 401 Sign in to disconnect assistants; GET /api/assistants/tokens 401 Sign in to see your tokens; POST /api/assistants/tokens 401 Sign in to create a token; DELETE /api/assistants/tokens/1 401 Sign in to revoke tokens; GET /api/assistants/activity 401 Sign in to see assistant activity; GET /api/agent/v1/assistants/connections|tokens|activity 404 Not found; GET /api/agent/v1/me 401 This agent key is not valid (control). Agent access live for every account: wrangler.jsonc:131-132 SKIPPIE_AGENT_ENABLED=true, SKIPPIE_AGENT_USER_IDS=all; server/agentPortalAccess.ts:32 agentPortalAllowed; getAssistantAccess answers hasAccess true. Not covered: board rows on main a277c5d98 and open PRs checked 28 Dec 2026; AGENT-ACT-developer-apps (D-929) is the developer console apps; open PR #6413 (AGENT-ACT-push-subscription-off) and #6415 (AGENT-ACT-talent-consent) are other surfaces. Fix per packet docs/plans/AGENT-ACT-connected-assistants.md: factor the person's connections read, disconnect, token list, token revoke and activity read behind helpers in server/assistantRoutes.ts; add deps in server/seekerAgentDeps.ts wired to the same store functions; add GET /api/agent/v1/assistants/connections, DELETE /api/agent/v1/assistants/connections/:connectionId, GET /api/agent/v1/assistants/tokens, DELETE /api/agent/v1/assistants/tokens/:tokenId and GET /api/agent/v1/assistants/activity behind deps.enabled(), agentGuard and a route limiter (reads any live grant; the two revokes need the existing send scope; owner-scoped 404; never the plaintext token); strict contracts and AGENT_ERROR sentences in shared/seekerAgents.ts; audit each call with outcome only, never a token prefix or plaintext; llms.txt + llmsTxt.test.ts pin; red-first server/seekerAgentConnectedAssistants.test.ts. Person-only by design and not in scope: connect (OAuth consent on /connect-assistant), create token (mints an unrestricted legacy sw_ bearer that would bypass grant limits), approvals decision (/approve, D-178), developer apps, seeker agent grants. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change."
+}

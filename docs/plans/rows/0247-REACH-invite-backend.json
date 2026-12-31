@@ -1,0 +1,32 @@
+{
+  "id": "REACH-invite-backend",
+  "title": "Weekly invitation arrivals: record authoritative arrival events at the canonical person and report the two counts with honest coverage (Base, D-450 (5))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-invite-backend",
+  "branch": "agent/queue/reach-invite-backend",
+  "status": "done",
+  "syncedTo": "D-532",
+  "dependsOn": [
+    "REACH-invite-migration"
+  ],
+  "owns": [
+    "server/reachInvites.ts",
+    "server/reachInvites.test.ts",
+    "server/reachInviteStore.ts",
+    "server/reachInviteStore.test.ts",
+    "server/reachRoutes.ts",
+    "server/reachRoutes.test.ts",
+    "server/reachRetention.ts",
+    "server/reachRetention.test.ts",
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/_core/index.ts",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "D-532, packet sections 4.4/5. Record authoritative invitation arrival events at the canonical person from invitation-completion and identity evidence (company coverage invite completion through completeWorkEmailOtpEnrollment/fulfillCompanyCoverageInvitation and personal referral invite claim through claimPersonalReferralInvite); dedupe one arrival per canonical person across login aliases and channels; arrival time comes from authoritative identity evidence, never reward, claim or current work-email verification dates; incomplete or pre-collection attribution is unavailable with stated coverage, never zero, and an authoritative zero is valid only for a fully covered period. Integrate both weekly counts into the strict GET /api/admin/reach report, extend reach-telemetry-retention to prune arrival rows at the 90-day boundary, keep all admin output aggregate-only (no canonical person, email, hash or channel-per-person), and make no wallet, referral, provider, directory or notification side effects. Collection switch stays off.",
+  "epic": "ROADMAP"
+}

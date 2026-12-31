@@ -34,7 +34,7 @@ afterEach(() => { cleanup(); share.enabled = true; });
 describe("drawer sent state share action", () => {
   it("keeps Track primary and offers Share this request as a secondary action", () => {
     renderDrawer();
-    const track = screen.getByRole("link", { name: "Track this request" });
+    const track = screen.getByRole("link", { name: "Track this referral" });
     expect(track.getAttribute("href")).toBe("/conversation/501");
     expect(track.className).toMatch(/bg-g-primary|variant/);
     const shareButton = screen.getByRole("button", { name: "Share this request" });
@@ -44,7 +44,7 @@ describe("drawer sent state share action", () => {
   it("renders no share action when sharing is off", () => {
     share.enabled = false;
     renderDrawer();
-    expect(screen.getByRole("link", { name: "Track this request" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Track this referral" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Share this request" })).toBeNull();
   });
 });

@@ -22,12 +22,17 @@ Two rules make this usable rather than decorative:
 | Crash-free sessions (iOS) | **No published Apple bar.** 99.5% is an industry convention, not an Apple rule | Apple's [App Crashes](https://developer.apple.com/documentation/analytics-reports/app-crashes) documentation describes the reports, not a threshold | App Store Connect / Xcode Organizer, reported as measured |
 | Web client errors | no published bar; we hold to zero unhandled errors on a release and treat any new error type as a defect | — | Sentry |
 
+**Unmeasured inputs (25 Dec 2026):** the Android app is not published in Play, so Play Console
+vitals (crash rate, ANR, DAU/MAU, uninstalls) have no number yet; the Play data-safety form is not
+filled, so its answers are unmeasured until completed against what the app collects and checked
+line by line against the SDK list.
+
 ## 2. Speed, measured on the web we ship
 
 | Metric | Published bar | Source | How we measure |
 |---|---|---|---|
 | Largest Contentful Paint | **2.5 s or less** | [web.dev Core Web Vitals](https://web.dev/articles/vitals) | field data at the 75th percentile, mobile and desktop separately; Lighthouse is a lab proxy and must be labelled as one |
-| Interaction to Next Paint | **200 ms or less** | same | same |
+| Interaction to Next Paint | **200 ms or less** | same | field data at the 75th percentile (Cloudflare Web Analytics or CrUX); lab proxy `scripts/inp-trace.mjs` (4x CPU, Slow 4G, 390, 3 runs, 25 Dec 2026, live `d1409aa4a`): worst 96 ms across tap/search/ask/checkout — labelled lab, never field |
 | Cumulative Layout Shift | **0.1 or less** | same | same |
 
 A lab number (Lighthouse, a local trace) never stands in for field data in a report. If field data
@@ -154,6 +159,7 @@ security review looks for.
 | Site structured data | `Organization`, `WebSite` with `SearchAction`, and `FAQPage` where the FAQ is real | [Google structured data docs](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data) | Rich Results test and the page's JSON-LD |
 | Job structured data | `JobPosting` with **title, description, datePosted, hiringOrganization, jobLocation** required, plus **validThrough, employmentType, baseSalary, identifier, directApply** recommended | [Google `JobPosting` docs](https://developers.google.com/search/docs/appearance/structured-data/job-posting) | JSON-LD on a sample of job pages |
 | Store listing assets | icon **512×512** (≤1024 KB), feature graphic **1024×500**, at least 2 screenshots per device type, up to 8 | [Play Console: preview assets](https://support.google.com/googleplay/android-developer/answer/98661551) | the listing, once it exists |
+| Data safety form | every collected data type and SDK declared accurately | [Play Console: Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) | the form, completed against what the app collects (accounts, resumes, payments, analytics) and checked line by line against the SDK list — **unmeasured** (form not filled) |
 | Metadata | title, description, Open Graph image with alt text, Twitter card | **ours**, following Google's title and snippet guidance | the rendered page head |
 
 ## 12. The one award with a published score

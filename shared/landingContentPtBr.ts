@@ -16,12 +16,19 @@ import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import type { LandingContent } from "./landingContent";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { COOKIE_COPY_PT_BR } from "./cookieCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFERRED_DEADLINE_ENABLED } from "./referral";
 
+/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition the "Quanto custa?" answer carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " com um cartão verificado" : "";
+
 /** The first-pack claim, from the catalog the server sells; amounts stay data. */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "nosso menor pacote";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "nosso menor pacote";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "nosso menor pacote", usd: firstPackClaim("USD") ?? "nosso menor pacote" });
 
 /** The enabled-variant credit rule (D-063): kept whole in the FAQ, mirroring CREDIT_RULE. */
 const CREDIT_RULE_PT_BR = `Uma solicitação de indicação em uma empresa onde ainda não há um funcionário verificado disponível espera sem custo e não expira. Se ela tiver esperado mais de ${RECONFIRM_AFTER_DAYS} dias quando um funcionário verificado passar a poder vê-la, pedimos que você a confirme uma vez antes de ela ser enviada ou cobrada. No momento em que um funcionário verificado puder ver sua solicitação de indicação, 1 é descontado do seu saldo; se o seu saldo estiver vazio nesse momento, retemos a solicitação de indicação até você adicionar saldo. Ela fica aberta até alguém responder ou você retirá-la. A cobrança é reembolsada uma vez se você retirar antes de alguém aceitá-la, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso. Depois que alguém aceita a solicitação de indicação, a cobrança se mantém, mesmo se a pessoa desistir. Se uma solicitação de indicação aceita não for marcada como indicada a tempo, ou quem indica desistir, a solicitação de indicação reabre para outros funcionários com a cobrança mantida, e a cobrança é reembolsada se você então a retirar, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso.`;
@@ -29,7 +36,7 @@ const CREDIT_RULE_PT_BR = `Uma solicitação de indicação em uma empresa onde 
 const FAQ_PT_BR: LandingContent["faq"] = [
     { question: "O skipwait.me é um site de emprego público?", answer: "Não. Uma solicitação de indicação só é visível para os funcionários verificados da empresa do link da vaga que você cola, e seu currículo fica privado." },
     { question: "Quem pode avaliar minha solicitação?", answer: "Somente funcionários que verificaram um e-mail de empresa desse empregador. Eles veem a vaga e sua nota curta. Seu nome e seu currículo ficam ocultos até um funcionário aceitar indicar você." },
-    { question: "Quanto custa?", answer: `3 indicações grátis por mês; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${FIRST_PACK_INR} na Índia, ${FIRST_PACK_USD} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}` },
+    { question: "Quanto custa?", get answer() { return `3 indicações grátis por mês${VERIFIED_CARD}; solicitações de indicação extras usam seu saldo. Quem indica nunca recebe dinheiro nem pede dinheiro a você. Créditos de indicação extras são vendidos em pacotes únicos (a partir de ${firstPack().inr} na Índia, ${firstPack().usd} em outros países) e nunca expiram. ${CREDIT_RULE_PT_BR}`; } },
     { question: "Uma indicação garante entrevista?", answer: "Não. Os funcionários escolhem se ajudam, e uma indicação nunca garante entrevista, oferta ou emprego. Você pode retirar uma solicitação não reclamada a qualquer momento." },
 ];
 
@@ -38,6 +45,13 @@ const FAQ_PT_BR: LandingContent["faq"] = [
 // than ship a translated 40%/3% number without a translated attribution and sample, which would be a
 // number without its source. When the copy is translated with the attribution intact, the claim moves
 // here too.
+//
+// 30 Dec 2026 (copy): the hero h1 stopped mid-clause at "trabalham na" and leaned on the logo strip's own
+// heading to finish it, with the search bar and the subhead in between - at 390 a sighted reader got a
+// clause that simply ended. It is now a complete sentence on its own, keeping the argument it already
+// made ("a referral from people already on the inside"): "Consiga uma indicação de quem já está dentro."
+// h1Sr carries the strip heading as its own sentence, then the strip's disclaimer, so a screen reader
+// still learns what the logos below are.
 
 export const LANDING_PT_BR: LandingContent = {
   title: "Consiga uma indicação de um funcionário verificado",
@@ -131,9 +145,10 @@ export const LANDING_PT_BR: LandingContent = {
     { title: "Legal", links: [["/terms", "Termos"], ["/privacy", "Privacidade"], ["/refunds", "Reembolsos"], ["/cancellations", "Cancelamento"]] },
   ],
   global: {
-    h1Lines: ["Consiga uma indicação de", "pessoas que trabalham na"],
-    h1Sr: "empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
+    h1Lines: ["Consiga uma indicação de", "quem já está dentro."],
+    h1Sr: "Empresas onde já trabalha gente que pode te indicar. Os logotipos de empresas abaixo são ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+    wordmarkLead: "Busque vagas abertas nessas empresas e peça uma indicação; seu pedido fica esperando de graça até que um funcionário entre.",
     slotUnknownCompany: "essa empresa",
     slotNeutralCompany: "empresa onde você quer entrar",
     barPlaceholder: "Cargo ou link da vaga",
@@ -157,12 +172,8 @@ export const LANDING_PT_BR: LandingContent = {
     navPlans: "Planos",
     navGiveReferral: "Indique alguém",
     menuLabel: "Menu",
-    cookieStrong: "Cookies, sem rodeios.",
-    cookieBody: "Os essenciais mantêm você conectado. As analíticas opcionais nos ajudam a melhorar: nunca são vendidas, nunca anúncios.",
-    cookieAcceptAll: "Aceitar todas",
-    cookieEssential: "Só essenciais",
-    cookieEssentialOnly: "Apenas cookies essenciais: mantêm você conectado e o site funcionando.",
-    cookieDismiss: "Entendi",
+    signIn: "Entrar",
+    ...COOKIE_COPY_PT_BR,
     featuredOnLabel: "Destaque em",
     madeWithCare: "Feito com cuidado, em beta.",
     referrerLink: "Posso indicar na minha empresa",
@@ -189,11 +200,14 @@ export const LANDING_PT_BR: LandingContent = {
       { id: "noPromise", label: "Não garantido", line: "Os funcionários decidem se indicam. Uma solicitação não é uma indicação garantida." },
     ],
   },
-  goalH1: "Consiga uma indicação de pessoas que trabalham na empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
+  goalH1: "Consiga uma indicação de quem já está dentro. Empresas onde já trabalha gente que pode te indicar. Os logotipos de empresas abaixo são ilustrativos.",
   costCopy: {
-    stepBody: "Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal e depois uma que você comprou.",
+    // D-960000 (MONEY-free-card-claims-landing-locales, D-720000, D-079, D-1259): the locale twin of the English
+    // landing cost pair carries the verified-card condition while the production mirror requires it; mirror off is
+    // byte-identical to the earlier sentences.
+    stepBody: `Veja o custo antes de enviar. Sua solicitação usa uma indicação do nível da vaga: primeiro incluída no seu plano, depois sua cota grátis mensal${VERIFIED_CARD} e depois uma que você comprou.`,
     waitBody: "Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação. A cobrança é reembolsada se você retirar antes de alguém aceitar, somente se o seu saldo ou cota original não tiver expirado, terminado ou sido revogado e tiver espaço para o reembolso.",
-    fairRule: "Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis.",
+    fairRule: `Uma indicação só é usada quando um funcionário verificado pode ver sua solicitação; nada enquanto ela espera. Fora da faixa do seu plano, só vale sua cota grátis${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", com um cartão verificado" : ""}.`,
   },
   steps: costCopy => [
     { title: "Escolha onde você quer entrar", body: "Veja as empresas com funcionários verificados dentro e as vagas para as quais você pode pedir uma indicação." },

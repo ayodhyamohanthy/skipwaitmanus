@@ -13,15 +13,19 @@
 import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { COOKIE_COPY_EN } from "./cookieCopy";
 
 // PERF-phone-budget-2500-next: the small constants non-landing pages import live in ./landingMeta.
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 export { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "our smallest pack";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "our smallest pack", usd: firstPackClaim("USD") ?? "our smallest pack" });
 
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
@@ -43,7 +47,9 @@ export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
  * Facts only: no number, rival or outcome the product does not itself produce.
  */
 export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
-export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.";
+/** MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): the verified-card condition the /pricing category summary carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
+export const PRICING_CATEGORY_SUMMARY = `skipwait.me is a job referral platform; referral requests come with a free monthly allowance${VERIFIED_CARD}, and paid plans add more.`;
 
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
@@ -124,7 +130,7 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
   { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
-  { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
+  { question: "What does it cost?", get answer() { return `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${firstPack().inr} in India, ${firstPack().usd} elsewhere) and never expire. ${CREDIT_RULE}`; } },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
 
@@ -173,6 +179,13 @@ export const GOAL_LANDING_EXPLORE_NOTE = "Explore before signing in.";
 export const GOAL_LANDING_BAND_H2 = "Past the pile, into a conversation.";
 export const GOAL_LANDING_BAND_LEAD = "A verified employee inside the company chooses your request and opens a private conversation - so you arrive as a person, not one more application in the pile.";
 export const GOAL_LANDING_COMPARE_H2 = "Mass applying vs a referral.";
+
+/**
+ * The founder's own line (docs/IMPLEMENTATION-BACKLOG-oct25.md): "Rule #1: Never cold-apply. Check
+ * if you can get referred first." It sits in the section that argues it, under the heading, rather
+ * than as a banner of its own: the comparison below says why, this says what to do.
+ */
+export const GOAL_LANDING_RULE_ONE = "Rule #1: never cold-apply. Check whether you can get referred first.";
 export const GOAL_LANDING_COMPARE_ROWS: ReadonlyArray<readonly [label: string, mass: string, referral: string]> = [
   ["Where you land", "One more application in a pile, screened by software before any person.", "One request, read by a verified employee inside the company."],
   ["Your effort", "The same form, re-filled for every posting, hearing nothing back.", "One thoughtful request with your resume and a short note - not another form."],
@@ -258,6 +271,7 @@ export const GLOBAL_LANDING = {
   h1Sr: "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+  wordmarkLead: "Search open roles at these companies and ask; your request waits free until an employee joins.",
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
@@ -288,14 +302,9 @@ export const GLOBAL_LANDING = {
   navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
-  /** Cookie banner (chrome). */
-  cookieStrong: "Cookies, honestly.",
-  cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
-  cookieAcceptAll: "Accept all",
-  cookieEssential: "Essential only",
-  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
-  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
-  cookieDismiss: "Got it",
+  signIn: "Sign in",
+  /** Cookie banner (chrome); the wording lives in ./cookieCopy so the banner does not pull this deck. */
+  ...COOKIE_COPY_EN,
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
@@ -369,6 +378,8 @@ export type LandingGlobalContent = {
   h1Lines: readonly string[];
   h1Sr: string;
   wordmarks: readonly string[];
+  /** I18N-landing-wordmark-lead: the line under the wordmarks. It is copy, not a constant, so every locale says it in its own words. */
+  wordmarkLead: string;
   slotUnknownCompany: string;
   slotNeutralCompany: string;
   barPlaceholder: string;
@@ -395,12 +406,14 @@ export type LandingGlobalContent = {
   navPlans: string;
   navGiveReferral: string;
   menuLabel: string;
+  signIn: string;
   cookieStrong: string;
   cookieBody: string;
   cookieAcceptAll: string;
   cookieEssential: string;
   cookieEssentialOnly: string;
   cookieDismiss: string;
+  cookiePrivacy: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;

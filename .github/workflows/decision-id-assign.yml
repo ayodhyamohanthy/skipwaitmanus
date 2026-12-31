@@ -1,0 +1,97 @@
+name: Decision id assign
+
+# PROCESS-decision-id-assign-converge (owner, 27 Dec 2026): a branch opens a decision as
+# `docs/decisions/D-PENDING-<slug>.md` and the id is assigned where it lands. The assigner exists
+# (scripts/decision-id-assign.mjs, D-1275 / D-1289) and nothing ran it on the way in, so a docs-only
+# PR was green on its own diff - `--changed` never selects decisionIdAssign.test.ts for one - and main
+# went red afterwards, on every commit, because that test reads origin/main. On 27 Dec that happened
+# three times and cost two hours in which no tip could be judged and production could not move.
+#
+# This converges instead of gating. It runs on a schedule, assigns anything still pending against
+# origin/main, and pushes only when it changed something. No required check, no merge-path hook: the
+# owner's 23 Dec decision removed required status checks and this does not reopen it. A quarter of an
+# hour is the worst case for a placeholder's life on main, and the run is a no-op when there is none.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: decision-id-assign
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history: the assigner reads origin/main's register to find the next free id.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Assign anything still pending
+        run: node scripts/decision-id-assign.mjs --base origin/main
+
+      # Nothing pending is the common case: say so and stop without a commit.
+      - name: Stop when nothing changed
+        id: changed
+        run: |
+          if git diff --quiet && git diff --cached --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Decision id assign: nothing pending on main, nothing to do"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --porcelain
+          fi
+
+      # ASSIGN-opens-a-pull-request (28 Dec 2026): this step used to push straight to main, and on
+      # ruleset 25433342 that push can never land - a bot push carries no checks of its own, so
+      # "typecheck", "Analyze (javascript-typescript)" and CodeQL are always "expected" and the push is
+      # refused with GH013. The rename then looked done locally while main stayed red on every commit,
+      # because decisionIdAssign.test.ts reads origin/main and the pending file was still there. A
+      # bypass was considered and rejected: the required-check rule on main is the guarantee, and an
+      # exception for a bot is the same hole by another name. So the assigner opens a pull request like
+      # everyone else - one docs-only run, verified by the same gate, and it cannot deadlock again.
+      - name: Commit on a branch and open a pull request
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "decision-id-assign"
+          git config user.email "decision-id-assign@users.noreply.github.com"
+          branch="chore/decision-id-assign-$(date -u +%Y%m%dT%H%M%SZ)"
+          git checkout -b "$branch"
+          git add -A docs
+          git commit -m "chore(decisions): assign pending decision ids (scheduled)"
+          git push origin "$branch"
+          # A newer run supersedes an older open assigner pull request; close it so exactly one is open.
+          gh pr list --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("chore/decision-id-assign-")) | .number' \
+            | while read -r older; do
+                [ -n "$older" ] && gh pr close "$older" --comment "Superseded by a newer assigner run."
+              done
+          gh pr create --base main --head "$branch" \
+            --title "chore(decisions): assign pending decision ids" \
+            --body "The scheduled decision-id assigner assigned the ids in this diff. It opens a pull request rather than pushing to main: a bot push carries no checks, so on the required-check ruleset it can never land, and the failure is silent because the rename looks done locally."
+
+      - name: Report the ids that were assigned
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          {
+            echo "### Decision ids assigned"
+            echo '```'
+            git show --stat --oneline HEAD
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

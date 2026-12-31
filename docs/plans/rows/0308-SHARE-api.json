@@ -1,0 +1,31 @@
+{
+  "id": "SHARE-api",
+  "title": "Expose minimal public landing and work-code-gated continuation",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-waiting-request.md",
+  "tier": 1,
+  "lane": "share-api",
+  "branch": "agent/queue/share-api",
+  "status": "done",
+  "syncedTo": "D-507",
+  "dependsOn": [
+    "SHARE-storage"
+  ],
+  "owns": [
+    "server/requestSharing.ts",
+    "server/requestShareRoutes.ts",
+    "server/requestSharing.test.ts",
+    "server/requestShareRoutes.test.ts",
+    "server/_core/index.ts",
+    "shared/telemetryScrub.ts",
+    "shared/telemetryScrub.test.ts",
+    "server/referrerSessionGate.ts",
+    "server/referrerSessionGate.test.ts",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; D-507 (packet §3.1.3) resolves exact preview and publication binding: serve owner-only GET /api/company-referrals/:id/share-link/preview with the storage digest, accept create {operationId, publicationDigest} and map preview_changed (409) and the same-operation mismatch (400). Token never grants review rights; no delivery, claim, charge or notification fork.",
+  "epic": "ROADMAP"
+}

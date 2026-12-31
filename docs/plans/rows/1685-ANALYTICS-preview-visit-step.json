@@ -1,0 +1,20 @@
+{
+  "id": "ANALYTICS-preview-visit-step",
+  "title": "The public POST /api/job-link/preview route validates its counter step with isFunnelCounterStep (all five closed labels), so any anonymous caller can write the drawer counter steps search_executed, ask_drawer_opened and ask_drafted_from_search into funnelDaily via a valid job URL, while the sibling /api/funnel/step route accepts only its own two client steps (D-054, D-937, D-1365, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-preview-visit-step.md",
+  "tier": 2,
+  "lane": "analytics-preview-visit-step",
+  "branch": "agent/queue/analytics-preview-visit-step",
+  "status": "done",
+  "syncedTo": "D-1482",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobLinkPreviewRoutes.ts",
+    "server/jobLinkPreview.test.ts",
+    "docs/plans/ANALYTICS-preview-visit-step.md",
+    "docs/plans/rows/1685-ANALYTICS-preview-visit-step.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 28 Dec 2026, main cc15f27a9. Defect: recordPreviewVisit (server/jobLinkPreviewRoutes.ts:36-46) reads step from req.body and returns early only when !isJourneySource(source) || !isFunnelCounterStep(step) (:41); isFunnelCounterStep (server/funnelCounter.ts:14-16) accepts every FUNNEL_COUNTER_STEPS label (shared/activationFunnel.ts:16-24): landing_link_valid, ask_link_valid, search_executed, ask_drawer_opened, ask_drafted_from_search. The last three were added 27 Dec 2026 by commit d92e59e64 (FUNNEL-drawer-open) without narrowing the preview route. The route is public: POST /api/job-link/preview (:126), 8 KB body, per-IP 12-per-minute window (:128-133), syntactically valid URL (:138); recordPreviewVisit is called at :218 on every valid preview and incrementFunnelStep (server/funnelCounter.ts:35-60, check at :41 also uses the whole set) upserts a funnelDaily row for that day/step/source/device. VISIT_COUNTER_STEPS is only landing_link_valid/ask_link_valid (shared/activationFunnel.ts:26-30), so visitCounts is unaffected, but the three drawer steps are the counts PR #6161 (ADMIN-funnel-drawer-counters, D-1365) exposes as drawerCounts (count/bySource/byDevice) and jobExplorerRoutes.ts:35,68-73 is the intended writer of search_executed. Sibling route POST /api/funnel/step accepts only CLIENT_COUNTER_STEPS [ask_drawer_opened, ask_drafted_from_search] (server/funnelStepRoutes.ts:27-38, route :112) and its comment says the link-preview steps are deliberately not accepted there. Probe (28 Dec 2026, main cc15f27a9, temporary vitest on registerJobLinkPreviewRoutes with a recording recordFunnelVisit, 1/1, deleted): posting {url: https://careers.acme.com/jobs/1, source: search, step} for all five steps answered 200 each and recordFunnelVisit was called for all five: RECORDED [landing_link_valid, ask_link_valid, search_executed, ask_drawer_opened, ask_drafted_from_search]. Existing server/jobLinkPreview.test.ts:57-66 tests only invalid step visit, missing step, invalid source, bot and oversized body; no drawer label case. No open PR owns server/jobLinkPreviewRoutes.ts. Fix per packet docs/plans/ANALYTICS-preview-visit-step.md: in recordPreviewVisit check step against VISIT_COUNTER_STEPS only (import from ../shared/activationFunnel, local ReadonlySet and type guard), drop isFunnelCounterStep import; keep every other guard, the swallowed failure, the call before the response and the response shape. Red-first server/jobLinkPreview.test.ts: posting search_executed, ask_drawer_opened, ask_drafted_from_search with a valid URL and source search returns 200 and record is not called (fails before); landing_link_valid and ask_link_valid still count; existing cases stay green. No schema, migration, route list, API shape, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-preview-visit-step.md."
+}

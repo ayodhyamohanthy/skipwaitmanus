@@ -9,6 +9,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { GoalButton, GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
@@ -41,12 +42,12 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 function Frame({ screen, children }: { screen: string; children: React.ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
+    <div data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
       <Kicker>REFERRAL DESK</Kicker>
       <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
       <div className="mt-5"><GoalWorkspaceNav /></div>
       <div className="mt-6 max-w-[640px]">{children}</div>
-    </main>
+    </div>
   );
 }
 
@@ -76,6 +77,8 @@ export default function GoalReferrerImpact() {
       const token = await getToken();
       const response = await fetch("/api/referrer/impact-summary", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const payload = await readApiJson<ReferrerImpactSummary & { error?: string }>(response, "We could not load your referral impact");
+      // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
+      if (isWorkEmailCodeRequired(response.status, payload as unknown as Record<string, unknown>)) notifyWorkEmailCodeRequired();
       if (!response.ok) throw new Error(payload.error || "We could not load your referral impact");
       setSummary({ acceptedReferrals: Math.max(0, Number(payload.acceptedReferrals) || 0), introductions: Math.max(0, Number(payload.introductions) || 0), activeConversations: Math.max(0, Number(payload.activeConversations) || 0), outcomesShared: Math.max(0, Number(payload.outcomesShared) || 0), pendingRequests: Math.max(0, Number(payload.pendingRequests) || 0), declinedRequests: Math.max(0, Number(payload.declinedRequests) || 0), unreadMessages: Math.max(0, Number(payload.unreadMessages) || 0), recentAccepted: Array.isArray(payload.recentAccepted) ? payload.recentAccepted.slice(0, 5) : [] });
     } catch (reason) { setSummary(null); setError(reason instanceof Error ? reason.message : "We could not load your referral impact"); }
@@ -111,7 +114,7 @@ export default function GoalReferrerImpact() {
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify your work email.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Confirm a company email with a one-time code to unlock your private referral impact.</p>
-          <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/verify">Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+          <div className="mt-5"><GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/referrer/impact")}`}>Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
       </Frame>
     );
@@ -121,7 +124,7 @@ export default function GoalReferrerImpact() {
   if (error) return <Frame screen="referrer-impact-error"><GoalErrorState title="We could not load your referral impact." body={error} retry={{ label: "Try again", onClick: () => { void loadSummary(); } }} /></Frame>;
   if (!summary) return null;
 
-  if (summary.acceptedReferrals === 0) {
+  if (summary.acceptedReferrals === 0 && summary.pendingRequests === 0 && summary.unreadMessages === 0) {
     return (
       <Frame screen="referrer-impact">
         <div className="rounded-[10px] border border-g-hairline p-5 gdesk:p-6">
@@ -160,7 +163,9 @@ export default function GoalReferrerImpact() {
           </section>
         ) : null}
         <nav aria-label="Next steps" className="mt-5 flex flex-wrap gap-2">
-          <GoalButton variant="primary" asChild><Link href="/inbox">Open my inbox<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>
+          {summary.pendingRequests > 0 && summary.acceptedReferrals === 0
+            ? <GoalButton variant="primary" asChild><Link href="/queue">Review your referral requests<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" asChild><Link href="/inbox">Open my inbox<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
           <GoalButton variant="outline" asChild><Link href="/share">Share skipwait.me</Link></GoalButton>
         </nav>
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>

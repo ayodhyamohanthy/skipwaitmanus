@@ -1,0 +1,22 @@
+{
+  "id": "SHELL-signin-cta-return",
+  "title": "The signed-out page CTAs on /radar and /referral-proof link to bare /sign-in with no returnTo, so a seeker who signs in there lands on /explore instead of the page they opened (D-1349, D-1322, D-1281, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHELL-signin-cta-return.md",
+  "tier": 2,
+  "lane": "shell-signin-cta-return",
+  "branch": "agent/queue/shell-signin-cta-return",
+  "status": "done",
+  "syncedTo": "D-1349",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/radar/GoalRadar.tsx",
+    "client/src/pages/goal/radar/radar.test.tsx",
+    "client/src/pages/goal/referral-proof/GoalReferralProof.tsx",
+    "client/src/pages/goal/referral-proof/referralProof.test.tsx",
+    "docs/plans/SHELL-signin-cta-return.md",
+    "docs/plans/rows/1621-SHELL-signin-cta-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey signed-out entries; D-481 switch recount unchanged), 27 Dec 2026, main e1601ab83 (full e1601ab83fe37dad3832f4dbc230ebff75cd0de5). Evidence: client/src/pages/goal/radar/GoalRadar.tsx:145-154 signed-out branch renders <GoalNextStep reason='Sign in to see the companies on your radar.'> with <GoalButton variant='primary' asChild><Link href='/sign-in'>Sign in</Link></GoalButton>; /radar is in AppShell (App.tsx:302-304) and radarHref is passed only when signed in (AppShell.tsx:111, GoalAppShell.tsx:90; nav.ts:25 'My radar'). client/src/pages/goal/referral-proof/GoalReferralProof.tsx:182-190 signed-out branch renders <GoalNextStep reason='Sign in to see the referrals you can share proof of.'> with the same bare <Link href='/sign-in'>Sign in</Link>; /referral-proof is in AppShell (App.tsx:305-307) and linked from AccountMenu.tsx:221 and conversation Share proof links (SeekerConversation.tsx:213, ReferrerConversation.tsx:478). A bare /sign-in lands on /explore: seekerSignInReturnTo returns SEEKER_DEFAULT_RETURN_TO='/explore' when no returnTo (seekerReturnTo.ts:5,16-20) and postSignInCompletionReturnTo reads only the returnTo query parameter (postSignInCompletion.ts:33-35). Contrast: openSignIn() passes window.location.href (auth.tsx:99-105; GoalSkippy.tsx:246, GoalAgents.tsx:140, GoalGroupPermissions.tsx:250), GoalVerifiedHistory.tsx:122-126 uses referDoorHref('/verified-history'), shells use signInRedirectTarget(window.location) ?? '/sign-in' (GoalAppShell.tsx:52-53, AppShell.tsx:63; signInRedirect.ts:22-28); a grep of '/sign-in' over client/src (non-test) finds these two page CTAs as the only product-page sign-in links that bypass it. Pins: radar.test.tsx:52 and referralProof.test.tsx:57 assert href === '/sign-in'. Not covered: no row, packet, decision or open PR on 27 Dec 2026 names these CTAs; SHELL-appshell-signin-return (D-1322) covers only the AppShell header Sign in; REFER-request-verify-return (D-1281) carries only /referrer?request=<n>; the D-481 switch recount (§5.18) unchanged (no switch value changed since 38f570b71). Fix per packet: compute signInRedirectTarget(window.location) ?? '/sign-in' in each signed-out branch and use it as the CTA Link href (/radar -> /sign-in?returnTo=%2Fradar; /referral-proof -> /sign-in?returnTo=%2Freferral-proof; query/hash carried); red-first updates to the two existing pins plus a query-carrying case per page; keep copy, label, layout and all signed-in/error/loading branches unchanged; no login rule, API, server, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal text or ranking change. Packet docs/plans/SHELL-signin-cta-return.md."
+}

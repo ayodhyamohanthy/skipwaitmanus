@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COMPANY_SEO_ENABLED, COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_MAX_BYTES,
-  COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES,
+  COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES, COMPANY_SEO_STALE_MAX_AGE_MS,
   companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
   createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
@@ -238,6 +238,107 @@ describe("strict version-one public company documents", () => {
       expect(schema.safeParse({ ...ready(), jobs: [{ ...job, applyUrl: url }] }).success).toBe(false);
     expect(schema.safeParse({ ...ready(), officialWebsite: "https://unrelated-company.com" }).success).toBe(false);
   });
+  // COMPANY-phenom-jobs-empty (D-1279): a phenom board is the employer's own careers host and its postings apply
+  // on the employer's ATS host (cisco.wd5.myworkdayjobs.com), which is neither the company domain nor the board
+  // path. The employer's apply host is the host the board's own payload carries; any other host is still rejected.
+  it("accepts a phenom job on the employer's ATS host the board's payload carries, and rejects any other host", () => {
+    const doc = ready();
+    const phenom = {
+      ...doc,
+      identity: { kind: "directory", slug: "cisco", domain: "cisco.com" } as const,
+      canonicalPath: "/explore/cisco", name: "Cisco", officialWebsite: "https://cisco.com",
+      jobs: [
+        { ...job, id: "public-role-1", sourceKey: "phenom-1", applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_1/apply" },
+        { ...job, id: "public-role-2", sourceKey: "phenom-1", applyUrl: "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Role_2/apply" },
+      ],
+      sources: [{ key: "phenom-1", provider: "phenom", boardUrl: "https://careers.cisco.com/", checkedAt: iso(NOW - 60_000) }],
+      total: 2,
+    };
+    expect(schema.safeParse(phenom).success).toBe(true);
+    for (const url of ["https://evil.example.com/job/3", "https://othercorp.wd5.myworkdayjobs.com/job/4"])
+      expect(schema.safeParse({ ...phenom, jobs: [...phenom.jobs, { ...job, id: "public-role-3", sourceKey: "phenom-1", applyUrl: url }], total: 3 }).success).toBe(false);
+  });
+  // COMPANY-ashby-apply-path-case (D-15000): an Ashby apply URL carries the org in display case
+  // (jobs.ashbyhq.com/ElevenLabs/<uuid>) while the board token is lowercase (/elevenlabs).
+  it("accepts an Ashby apply path in the org's display case, and rejects another org or host", () => {
+    const doc = ready();
+    const ashby = {
+      ...doc,
+      identity: { kind: "directory", slug: "elevenlabs", domain: "elevenlabs.io" } as const,
+      canonicalPath: "/explore/elevenlabs", name: "ElevenLabs", officialWebsite: "https://elevenlabs.io",
+      jobs: [{ ...job, id: "public-role-1", sourceKey: "ashby-1", applyUrl: "https://jobs.ashbyhq.com/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b" }],
+      sources: [{ key: "ashby-1", provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/elevenlabs", checkedAt: iso(NOW - 60_000) }],
+      total: 1,
+    };
+    expect(schema.safeParse(ashby).success).toBe(true);
+    for (const url of [
+      "https://jobs.ashbyhq.com/OtherOrg/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+      "https://jobs.ashbyhq.com.evil.test/ElevenLabs/777342d9-9256-4227-8aaa-8bd8e4b6a08b",
+    ]) expect(schema.safeParse({ ...ashby, jobs: [{ ...ashby.jobs[0], applyUrl: url }] }).success).toBe(false);
+  });
+  // COMPANY-workday-seo-source (D-1291): a Workday board is `host/site` and its postings apply on the site's
+  // locale-prefixed path (/en-US/<site>/job/...). The locale allowance is Workday-only and same-site.
+  it("accepts a Workday job on the board's locale-prefixed site path, and rejects another site or host", () => {
+    const doc = ready();
+    const workday = {
+      ...doc,
+      identity: { kind: "directory", slug: "salesforce", domain: "salesforce.com" } as const,
+      canonicalPath: "/explore/salesforce", name: "Salesforce", officialWebsite: "https://salesforce.com",
+      jobs: [
+        { ...job, id: "public-role-1", sourceKey: "workday-1", applyUrl: "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1" },
+      ],
+      sources: [{ key: "workday-1", provider: "workday", boardUrl: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site", checkedAt: iso(NOW - 60_000) }],
+      total: 1,
+    };
+    expect(schema.safeParse(workday).success).toBe(true);
+    for (const url of [
+      "https://salesforce.wd12.myworkdayjobs.com/en-US/Other_Site/job/Role_1",
+      "https://othercorp.wd5.myworkdayjobs.com/en-US/External_Career_Site/job/Role_1",
+      "https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site-evil/job/Role_1",
+    ]) expect(schema.safeParse({ ...workday, jobs: [{ ...workday.jobs[0], applyUrl: url }] }).success).toBe(false);
+    const greenhouse = { ...ready(), jobs: [{ ...job, applyUrl: "https://boards.cedar-ats.com/en-US/cedar-labs/jobs/role-1" }] };
+    expect(schema.safeParse(greenhouse).success).toBe(false);
+  });
+  // COMPANY-greenhouse-apply-host: a Greenhouse board's jobs apply on a regional Greenhouse host, the board's own
+  // embed path (`for` equals the token) or the employer's careers host its payload carries; another token, another
+  // employer's host and an unrelated host stay rejected.
+  it("accepts greenhouse apply URLs on a regional host, the board's embed path and its payload careers host, and rejects another token or host", () => {
+    const greenhouse = (applyUrls: string[], boardUrl = "https://job-boards.greenhouse.io/cedarlabs") => {
+      const doc = ready();
+      return {
+        ...doc,
+        jobs: applyUrls.map((applyUrl, index) => ({ ...job, id: `public-role-${index + 1}`, sourceKey: "greenhouse-1", applyUrl })),
+        sources: [{ key: "greenhouse-1", provider: "greenhouse", boardUrl, checkedAt: iso(NOW - 60_000) }],
+        total: applyUrls.length,
+      };
+    };
+    const regional = [
+      "https://job-boards.eu.greenhouse.io/cedarlabs/jobs/1",
+      "https://job-boards.anz.greenhouse.io/cedarlabs/jobs/2",
+    ];
+    expect(schema.safeParse(greenhouse(regional)).success).toBe(true);
+    expect(schema.safeParse(greenhouse(regional, "https://boards.greenhouse.io/cedarlabs")).success).toBe(true);
+    for (const url of [
+      "https://job-boards.eu.greenhouse.io/othercorp/jobs/3",
+      "https://job-boards.eu.greenhouse.io/cedarlabs-evil/jobs/3",
+      "https://job-boards.eu.greenhouse.io.evil.example/cedarlabs/jobs/3",
+    ]) expect(schema.safeParse(greenhouse([...regional, url])).success).toBe(false);
+
+    const embed = "https://boards.greenhouse.io/embed/job_app?for=cedarlabs&token=8122744&gh_jid=1";
+    expect(schema.safeParse(greenhouse([embed])).success).toBe(true);
+    expect(schema.safeParse(greenhouse([embed, "https://boards.greenhouse.io/embed/job_app?for=othercorp&token=8122744&gh_jid=2"])).success).toBe(false);
+
+    const careers = [
+      "https://www.pinterestcareers.com/jobs/?gh_jid=1",
+      "https://www.pinterestcareers.com/jobs/?gh_jid=2",
+    ];
+    expect(schema.safeParse(greenhouse(careers, "https://job-boards.greenhouse.io/pinterest")).success).toBe(true);
+    for (const url of [
+      "https://www.pinterestcareers.com.evil.example/jobs/?gh_jid=3",
+      "https://othercorp.myworkdayjobs.com/job/3",
+      "https://www.othercorp.com/jobs/?gh_jid=3",
+    ]) expect(schema.safeParse(greenhouse([...careers, url], "https://job-boards.greenhouse.io/pinterest")).success).toBe(false);
+  });
   it("rejects unsupported, malformed, duplicate and inconsistent facts", () => {
     const doc = ready();
     for (const value of [
@@ -313,6 +414,27 @@ describe("state, clock and publication invariants", () => {
     ]) expect(schema.safeParse(value).success).toBe(false);
     expect(companySeoMetadata(schema.parse(missing), NOW).canonicalUrl).toBeNull();
   });
+  it("accepts a marked stale copy past its validity, never indexable, never marked while current, bounded at a day", () => {
+    const doc = ready();
+    const past = NOW - 7 * 60 * 60_000;
+    const stale = {
+      ...doc, indexable: false, listingsStale: true,
+      generatedAt: iso(past), validUntil: iso(past + 60 * 60_000), checkedAt: iso(past),
+      sources: [{ ...doc.sources[0], checkedAt: iso(past) }],
+    };
+    expect(schema.safeParse(stale).success).toBe(true);
+    expect(isCompanySeoIndexable(schema.parse(stale), NOW)).toBe(false);
+    // The marker is only true of a copy past its validity: a current page never carries it.
+    expect(schema.safeParse({ ...doc, listingsStale: true }).success).toBe(false);
+    // A marked copy never claims to be indexable.
+    expect(schema.safeParse({ ...stale, indexable: true }).success).toBe(false);
+    // And it is still bounded: past a day it is not a document at all.
+    const tooOld = NOW - COMPANY_SEO_STALE_MAX_AGE_MS - 1;
+    expect(schema.safeParse({
+      ...stale, generatedAt: iso(tooOld), validUntil: iso(tooOld + 60 * 60_000), checkedAt: iso(tooOld),
+      sources: [{ ...doc.sources[0], checkedAt: iso(tooOld) }],
+    }).success).toBe(false);
+  });
   it("rejects future, expired, unordered and older-than-six-hour documents", () => {
     const doc = ready();
     for (const value of [
@@ -342,6 +464,15 @@ describe("state, clock and publication invariants", () => {
     expect(companySeoMetadata(doc, NOW).description).toMatch(/jobs.*private referral/i);
     expect(companySeoMetadata(doc, NOW).description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
     expect(companySeoMetadata(doc, NOW + 60_000).robots).toBe("noindex,follow");
+  });
+  // JOBS-refused-copy (28 Dec 2026): the description is what a search result shows before a click, so a page with no
+  // listings must not promise a job list. Wipro, HCLTech and KPMG are the live cases; this pins the copy, not the host.
+  it("describes the referral, not a job list, when the company has no listings to show", () => {
+    const doc = { ...(ready() as unknown as CompanySeoDocument), state: "empty" as const };
+    const description = companySeoMetadata(doc, NOW).description;
+    expect(description).not.toMatch(/browse jobs/i);
+    expect(description).toMatch(/private referral/i);
+    expect(description).not.toMatch(/credit|guarantee|available referrer|\$|paid referral/i);
   });
   it("publishes only a current eligible document and honest content lastmod", () => {
     const publication = { version: 1, document: ready(), lastmod: iso(NOW - 30_000) };

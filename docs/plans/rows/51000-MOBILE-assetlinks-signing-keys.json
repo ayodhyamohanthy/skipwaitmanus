@@ -1,0 +1,22 @@
+{
+  "id": "MOBILE-assetlinks-signing-keys",
+  "title": "The Digital Asset Links statement names one Android signing certificate where the PWA standard requires both: /.well-known/assetlinks.json serves a single sha256_cert_fingerprints value for me.skipwait.app, so whichever key that is the other install (Play-delivered or sideloaded) opens with browser chrome, and no test pins the statement — add the second fingerprint from the owner's Play Console / keystore with a red-first pin (D-51000, D-41000, D-1350, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "todo",
+  "syncedTo": "D-51000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/MOBILE-assetlinks-signing-keys.md",
+  "lane": "mobile-assetlinks-signing-keys",
+  "branch": "agent/queue/mobile-assetlinks-signing-keys",
+  "owns": [
+    "client/public/.well-known/assetlinks.json",
+    "server/mobilePwaAudit.test.ts",
+    "docs/plans/MOBILE-assetlinks-signing-keys.md",
+    "docs/plans/rows/51000-MOBILE-assetlinks-signing-keys.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — mobile PWA standard item 10, no browser chrome), 30 Dec 2026, origin/main b5a7dce465; live read and source read. Live GET https://skipwait.me/.well-known/assetlinks.json at 20:39Z 29 Dec 2026 (cache-busted): HTTP 200, content-type application/json, content-length 323; one target with relation delegate_permission/common.handle_all_urls, namespace android_app, package_name me.skipwait.app, and sha256_cert_fingerprints holding one value 83:DF:34:76:1E:8C:FE:79:35:6E:EC:7F:84:89:D4:1F:84:51:CD:2B:52:11:4B:4B:F1:7D:29:84:4E:7B:B1:BD. Source client/public/.well-known/assetlinks.json:1-12 carries the same single fingerprint; one commit, 8317a653c1 (23 Dec 2026), and neither commit nor file records which key it is. docs/MOBILE-PWA-STANDARD.md:67-71 item 10 requires the statement to name the package and both signing certificates (upload key and Play app signing key) and makes a visible address bar a fail. git grep assetlinks over scripts/server/client/src/shared returns nothing; server/mobilePwaAudit.test.ts:9-30,58-67 pins the manifest, viewport, service worker, CSS and theme colour only. docs/MOBILE-PWA-STANDARD.md:108-109 and docs/DESIGN-BENCHMARK-AUDIT.md:123 still say the path answers with HTML (stale since 8317a653c1). Not covered: rows, decisions and open PR files searched for assetlinks, upload key, app signing, signing certificate; only D-41000 mentions assetlinks. Fix: with the owner's Play app signing key SHA-256 (Play Console, App integrity) and the upload keystore certificate SHA-256, put both values in sha256_cert_fingerprints (colon-separated uppercase hex) keeping the package, namespace and relation; red-first pin in server/mobilePwaAudit.test.ts parsing the JSON and asserting >= 2 distinct well-formed fingerprints; live readback after deploy; no invented fingerprint; no package, route, API, server, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/MOBILE-assetlinks-signing-keys.md.",
+  "needsAccess": "play-app-signing-fingerprint",
+  "needsAccessReason": "Closure needs the owner's two signing-certificate SHA-256 values: the Play app signing key certificate from Play Console > App integrity, and the upload key certificate from the keystore that signs the upload; which key the single current fingerprint belongs to is not recorded anywhere in the repository, and an invented value would be fake data (D-086/D-087)."
+}

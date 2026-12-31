@@ -1,0 +1,29 @@
+{
+  "id": "REASONS-coach-provider-route",
+  "title": "Route coaching only through durable admission and one bounded permitted provider (dark, v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REASONS-coach-release.md",
+  "tier": 1,
+  "lane": "reasons-coach-provider-route",
+  "branch": "agent/queue/reasons-coach-provider-route",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [
+    "REASONS-coach-contracts",
+    "REASONS-coach-durable-store"
+  ],
+  "owns": [
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "server/reasonsCoachProvider.ts",
+    "server/reasonsCoachProvider.test.ts",
+    "server/_core/index.ts",
+    ".env.example",
+    "src/worker.ts",
+    "server/configContract.test.ts",
+    "docs/plans/REASONS-coach-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet sections 4.1/4.3 and 7: consume a genuine bound one-shot store capability before I/O; reject forged/replayed/mismatched capabilities. Coach-scoped single endpoint/model, bounded request/response/deadline, no redirects/retries/Forge/fallback or generic-router edits. Off 404 before storage; no proven funding means zero calls. Minimal index wiring and coach-only blank config/secret passthrough validation; no live config/settings changes. Synthetic fixtures first; explicit release proof remains separate.",
+  "epic": "REASONS-coach-release"
+}

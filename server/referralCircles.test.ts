@@ -1,4 +1,4 @@
-// CIRCLE-backend (D-476, migration 0165): Trusted Referral Circles dark API.
+// CIRCLE-backend (D-476, migration 0165): Trusted Referral Circles API (REFERRAL_CIRCLES_ENABLED = true, shared/clientRouteFlags.ts:7).
 // Pinned against the immutable 0165 migration, the shared contracts, the aggregate
 // privacy helpers and the route boundary: create, join, invite rotation, leave and
 // aggregate-only summaries. No member identity, contact field, money or priority.

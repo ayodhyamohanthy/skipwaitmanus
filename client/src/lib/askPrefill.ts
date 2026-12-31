@@ -13,7 +13,8 @@ import { readExtensionJobUrl } from "@shared/extensionHandoff";
  */
 export const ASK_PREFILL_KEY = "skipwait-ask-prefill";
 export const ASK_NOTE_LIMIT = 600;
-export const ASK_PREFILL_TTL_MS = 60 * 60 * 1000;
+export { ASK_PREFILL_TTL_MS } from "./askPrefillTtl";
+import { ASK_PREFILL_TTL_MS } from "./askPrefillTtl";
 
 export const askPrefillSchema = z.strictObject({
   companySlug: z.string().min(1).max(64).nullable(),

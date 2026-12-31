@@ -13,18 +13,24 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 import {
-  catalogJobs, canonicalPeople, companies, companyDomains, companyJobSources, profiles,
+  catalogJobs, canonicalPeople, companies, companyDomains, companyJobSources, operationalActivityLogs, profiles,
   seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, users,
 } from "../drizzle/schema";
 import {
   ALERTS_DIGEST_ENABLED, MAX_DIGEST_JOB_ITEMS, SEEKER_ALERT_UNSUBSCRIBE_PATH,
   digestUtcDay, seekerAlertUnsubscribeHeaders, signSeekerAlertUnsubscribeToken,
 } from "../shared/seekerJobAlerts";
+import { companyReferralDemandJoinedLine } from "../shared/companyReferralDemand";
 import { rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { configuredPublicOrigin } from "./_core/authPostGuard";
 import {
   createAlertChannelDelivery, type AlertChannelDeliveryDeps,
 } from "./alertChannelsDelivery";
+import {
+  companyReferralDemandJoinPersonIds, companyReferralDemandNotifiedRow, readCompanyReferralDemandJoinNotices,
+  type CompanyReferralDemandJoinNotice,
+} from "./companyReferralDemandJoin";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { sendTransactionalEmail, type TransactionalEmailResult } from "./emailDelivery";
@@ -39,6 +45,7 @@ const DEFAULT_ORIGIN = "https://skipwait.me";
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 export type DigestCompanyItem = { watchId: number; companyName: string; companyUrl: string };
+export type DigestDemandItem = { companySlug: string; companyName: string; url: string };
 export type DigestJobItem = {
   jobId: number; alertIds: readonly number[]; title: string; companyName: string;
   locationLine: string; url: string;
@@ -71,6 +78,8 @@ export type SeekerAlertsDigestDeps = {
   /** ALERTS-channels (D-571): best-effort non-email delivery after a successful email step. */
   deliverChannel?: (input: ChannelDigestDeliveryInput) => Promise<unknown>;
   channelDeliveryDeps?: AlertChannelDeliveryDeps;
+  /** KEYWORD-demand-join-email (D-1700000): the saved-wish reader; a failure leaves the rest of the digest working. */
+  readDemandJoins?: (db: Db, nowMs?: number) => Promise<readonly CompanyReferralDemandJoinNotice[]>;
 };
 
 type AlertCandidate = {
@@ -90,6 +99,8 @@ export type DigestCandidate = {
   email: string;
   alerts: readonly AlertCandidate[];
   watches: readonly WatchCandidate[];
+  /** The person has digest rows (saved searches or watches) and every one is paused: an unsubscribe-all opt-out. */
+  pausedDigestOptOut: boolean;
 };
 
 type JobRow = {
@@ -137,20 +148,40 @@ function escapeHtml(value: string): string {
 export function buildDigestEmailMessage(input: {
   companyItems: readonly Pick<DigestCompanyItem, "companyName" | "companyUrl">[];
   jobItems: readonly Pick<DigestJobItem, "title" | "companyName" | "locationLine" | "url">[];
+  demandItems?: readonly Pick<DigestDemandItem, "companyName" | "url">[];
   unsubscribeUrl: string;
   radarUrl?: string;
 }): DigestEmailMessage {
   const jobs = input.jobItems.length;
   const companies = input.companyItems.length;
-  const subject = jobs > 0 && companies > 0
-    ? `${plural(jobs, "new job match", "new job matches")} and ${plural(companies, "watched company", "watched companies")} with a verified insider`
-    : jobs > 0
-      ? `${plural(jobs, "new job match", "new job matches")} on SkipWait`
-      : companies === 1
-        ? "A verified insider joined a company you watch"
-        : `${companies} companies you watch now have a verified insider`;
+  const demandItems = input.demandItems ?? [];
+  const demands = demandItems.length;
+  const subject = demands === 0
+    ? jobs > 0 && companies > 0
+      ? `${plural(jobs, "new job match", "new job matches")} and ${plural(companies, "watched company", "watched companies")} with a verified insider`
+      : jobs > 0
+        ? `${plural(jobs, "new job match", "new job matches")} on SkipWait`
+        : companies === 1
+          ? "A verified insider joined a company you watch"
+          : `${companies} companies you watch now have a verified insider`
+    : companies === 0 && jobs === 0
+      ? demands === 1
+        ? "A verified insider joined a company you asked about"
+        : `${demands} companies you asked about now have a verified insider`
+      : companies === 0
+        ? `${plural(jobs, "new job match", "new job matches")} and ${demands === 1 ? "a company you asked about" : `${demands} companies you asked about`} with a verified insider`
+        : jobs === 0
+          ? `${plural(companies, "watched company", "watched companies")} and ${plural(demands, "company you asked about", "companies you asked about")} with a verified insider`
+          : `${plural(jobs, "new job match", "new job matches")}, ${plural(companies, "watched company", "watched companies")} and ${plural(demands, "company you asked about", "companies you asked about")} with a verified insider`;
 
   const textLines: string[] = [];
+  if (demands > 0) {
+    textLines.push("You asked us to tell you when a verified employee joins:");
+    for (const item of demandItems) {
+      textLines.push(`- ${companyReferralDemandJoinedLine(item.companyName)}`, `  ${item.url}`);
+    }
+    textLines.push("");
+  }
   if (companies > 0) {
     textLines.push("New at companies you watch:");
     for (const item of input.companyItems) {
@@ -170,6 +201,13 @@ export function buildDigestEmailMessage(input: {
   const text = textLines.join("\n");
 
   const htmlParts: string[] = [];
+  if (demands > 0) {
+    htmlParts.push("<h2 style=\"margin:24px 0 8px;font-size:16px\">You asked us to tell you when a verified employee joins</h2><ul style=\"margin:0;padding-left:20px;line-height:1.5\">");
+    for (const item of demandItems) {
+      htmlParts.push(`<li style="margin:0 0 8px">${escapeHtml(companyReferralDemandJoinedLine(item.companyName))} <a href="${escapeHtml(item.url)}" style="color:#0a0a0a">View company</a></li>`);
+    }
+    htmlParts.push("</ul>");
+  }
   if (companies > 0) {
     htmlParts.push("<h2 style=\"margin:24px 0 8px;font-size:16px\">New at companies you watch</h2><ul style=\"margin:0;padding-left:20px;line-height:1.5\">");
     for (const item of input.companyItems) {
@@ -202,12 +240,13 @@ function pickEmail(normalizedVerifiedEmail: string | null, accounts: ReadonlyArr
 }
 
 /** Candidate persons with unpaused alerts or company watches, excluding receipts already closed/live for today. */
-async function listCandidatePersonIds(db: Db, utcDay: string, nowMs: number, limit: number): Promise<number[]> {
+async function listCandidatePersonIds(db: Db, utcDay: string, nowMs: number, limit: number, extraPersonIds: readonly number[] = []): Promise<number[]> {
   const jobRows = await db.select({ canonicalPersonId: seekerJobAlerts.canonicalPersonId }).from(seekerJobAlerts)
     .where(eq(seekerJobAlerts.paused, false));
   const watchRows = await db.select({ userId: seekerAlerts.userId }).from(seekerAlerts)
     .where(eq(seekerAlerts.paused, false));
   const personIds = new Set<number>();
+  for (const id of extraPersonIds) if (Number.isSafeInteger(id) && id > 0) personIds.add(id);
   for (const row of jobRows) if (Number.isSafeInteger(row.canonicalPersonId) && row.canonicalPersonId > 0) personIds.add(row.canonicalPersonId);
   const watchUserIds = Array.from(new Set(watchRows.map(row => row.userId).filter(id => Number.isSafeInteger(id) && id > 0)));
   if (watchUserIds.length > 0) {
@@ -259,7 +298,8 @@ async function loadCandidate(db: Db, personId: number): Promise<DigestCandidate 
     notifiedAt: seekerAlerts.notifiedAt, paused: seekerAlerts.paused,
   }).from(seekerAlerts).where(inArray(seekerAlerts.userId, accountIds));
   const watches = watchRows.filter(row => !row.paused);
-  return { canonicalPersonId: personId, accountIds, email, alerts, watches };
+  const pausedDigestOptOut = alertRows.length + watchRows.length > 0 && alerts.length === 0 && watches.length === 0;
+  return { canonicalPersonId: personId, accountIds, email, alerts, watches, pausedDigestOptOut };
 }
 
 async function ownVerifiedDomains(db: Db, accountIds: readonly number[]): Promise<string[]> {
@@ -270,7 +310,7 @@ async function ownVerifiedDomains(db: Db, accountIds: readonly number[]): Promis
 }
 
 async function companyArrivalItems(
-  db: Db, candidate: DigestCandidate, origin: string,
+  db: Db, candidate: DigestCandidate, origin: string, nowMs: number,
 ): Promise<DigestCompanyItem[]> {
   if (candidate.watches.length === 0) return [];
   const ownDomains = await ownVerifiedDomains(db, candidate.accountIds);
@@ -294,7 +334,7 @@ async function companyArrivalItems(
     }
     if (domainsOverlap(familyDomains, ownDomains)) continue;
     const referrerRows = await db.select({
-      userId: profiles.userId, verifiedAt: profiles.workEmailVerifiedAt,
+      userId: profiles.userId, verifiedAt: profiles.workEmailVerifiedAt, bouncedAt: profiles.workEmailBouncedAt,
       userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason,
     }).from(profiles)
       .innerJoin(users, eq(users.id, profiles.userId))
@@ -308,7 +348,8 @@ async function companyArrivalItems(
       if (!row.verifiedAt) return false;
       if (row.userSuspended || row.personSuspended || row.reviewReason) return false;
       const verifiedAtMs = new Date(row.verifiedAt).getTime();
-      return Number.isFinite(verifiedAtMs) && verifiedAtMs > notifiedAtMs;
+      if (!Number.isFinite(verifiedAtMs) || verifiedAtMs <= notifiedAtMs) return false;
+      return isReferrerReverifyCurrent(row.verifiedAt, nowMs, row.bouncedAt);
     });
     if (!reachable) continue;
     const companyUrl = companySlug ? `${origin}/explore/${encodeURIComponent(companySlug)}` : `${origin}/jobs?q=${encodeURIComponent(companyName)}`;
@@ -371,6 +412,21 @@ async function jobDigestItems(
   return items;
 }
 
+function demandItemsFor(notices: readonly CompanyReferralDemandJoinNotice[], origin: string): DigestDemandItem[] {
+  const seen = new Set<string>();
+  const items: DigestDemandItem[] = [];
+  for (const notice of notices) {
+    if (seen.has(notice.companySlug)) continue;
+    seen.add(notice.companySlug);
+    items.push({
+      companySlug: notice.companySlug,
+      companyName: notice.companyName,
+      url: `${origin}/explore/${encodeURIComponent(notice.companySlug)}`,
+    });
+  }
+  return items.sort((left, right) => left.companySlug.localeCompare(right.companySlug));
+}
+
 type ClaimOutcome = "claimed" | "skip_sent" | "skip_leased" | "recovered_uncertain";
 
 async function claimReceipt(db: Db, input: {
@@ -422,6 +478,7 @@ async function markReceiptSent(db: Db, input: {
   canonicalPersonId: number; utcDay: string; leaseOwner: string; now: Date;
   jobProgress: ReadonlyArray<{ alertId: number; lastMatchedJobId: number }>;
   companyWatchIds: readonly number[];
+  demandNotices: readonly CompanyReferralDemandJoinNotice[];
 }): Promise<void> {
   await db.transaction(async tx => {
     await tx.update(seekerAlertDigestReceipts).set({ status: "sent", leaseOwner: null, leaseExpiresAt: null })
@@ -441,6 +498,13 @@ async function markReceiptSent(db: Db, input: {
     }
     for (const watchId of input.companyWatchIds) {
       await tx.update(seekerAlerts).set({ notifiedAt: input.now }).where(eq(seekerAlerts.id, watchId));
+    }
+    const marked = new Set<string>();
+    for (const notice of input.demandNotices) {
+      const key = `${notice.userId}:${notice.companySlug}`;
+      if (marked.has(key)) continue;
+      marked.add(key);
+      await tx.insert(operationalActivityLogs).values(companyReferralDemandNotifiedRow(notice));
     }
   });
 }
@@ -478,6 +542,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
       db: input.db, canonicalPersonId: input.canonicalPersonId, utcDay: input.utcDay,
       companyItems: input.companyItems, jobItems: input.jobItems, nowMs: input.nowMs,
     }));
+  const readDemandJoins = deps.readDemandJoins ?? ((database: Db, nowMs?: number) => readCompanyReferralDemandJoinNotices(database, { nowMs }));
 
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "alerts digest disabled" };
@@ -490,7 +555,15 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
     const utcDay = digestUtcDay(nowMs);
     const now = new Date(nowMs);
     const origin = originOf();
-    const candidateIds = await listCandidatePersonIds(db as unknown as Db, utcDay, nowMs, MAX_DIGEST_PERSONS_PER_RUN);
+    let demandNotices: readonly CompanyReferralDemandJoinNotice[] = [];
+    try {
+      demandNotices = await readDemandJoins(db as unknown as Db, nowMs);
+    } catch {
+      // A demand read failure leaves the rest of the digest working (D-1700000).
+      demandNotices = [];
+    }
+    const demandPersonIds = await companyReferralDemandJoinPersonIds(db as unknown as Db, demandNotices);
+    const candidateIds = await listCandidatePersonIds(db as unknown as Db, utcDay, nowMs, MAX_DIGEST_PERSONS_PER_RUN, demandPersonIds);
 
     let processed = 0;
     let failed = 0;
@@ -501,9 +574,13 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
       try {
         const candidate = await loadCandidate(db as unknown as Db, personId);
         if (!candidate) continue;
-        const companyItems = await companyArrivalItems(db as unknown as Db, candidate, origin);
+        const companyItems = await companyArrivalItems(db as unknown as Db, candidate, origin, nowMs);
         const jobItems = await jobDigestItems(db as unknown as Db, candidate, origin, placeMatcher);
-        const itemCount = companyItems.length + jobItems.length;
+        const matchedDemandNotices = candidate.pausedDigestOptOut
+          ? []
+          : demandNotices.filter(notice => candidate.accountIds.includes(notice.userId));
+        const demandItems = demandItemsFor(matchedDemandNotices, origin);
+        const itemCount = companyItems.length + jobItems.length + demandItems.length;
         if (itemCount === 0) continue;
 
         const outcome = await claimReceipt(db as unknown as Db, { canonicalPersonId: personId, utcDay, itemCount, leaseOwner, nowMs });
@@ -513,7 +590,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
           canonicalPersonId: personId, scope: "all", issuedAt: now.toISOString(),
         });
         const unsubscribeUrl = `${origin}${SEEKER_ALERT_UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`;
-        const message = buildDigestEmailMessage({ companyItems, jobItems, unsubscribeUrl, radarUrl: `${origin}/radar` });
+        const message = buildDigestEmailMessage({ companyItems, jobItems, demandItems, unsubscribeUrl, radarUrl: `${origin}/radar` });
         const delivery = await sendEmail({
           to: candidate.email, ...message, headers: seekerAlertUnsubscribeHeaders(token),
         });
@@ -529,12 +606,20 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
                 return acc;
               }, []),
             companyWatchIds: companyItems.map(item => item.watchId),
+            demandNotices: matchedDemandNotices,
           });
           processed += 1;
           // ALERTS-channels (D-571): best-effort channel delivery runs after the authoritative
           // email step; a failed or uncertain channel never changes the email result or other people.
           try {
-            await channelDelivery({ db: db as unknown as Db, canonicalPersonId: personId, utcDay, companyItems, jobItems, nowMs });
+            await channelDelivery({
+              db: db as unknown as Db, canonicalPersonId: personId, utcDay,
+              companyItems: [
+                ...companyItems,
+                ...demandItems.map(item => ({ watchId: 0, companyName: item.companyName, companyUrl: item.url })),
+              ],
+              jobItems, nowMs,
+            });
           } catch {
             // Isolated by design: the delivery module records its own durable outcome.
           }

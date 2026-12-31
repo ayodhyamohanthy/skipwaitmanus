@@ -182,6 +182,52 @@ describe("extension entry on the real Goal start page", () => {
     expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
   });
 
+  it("shows the Workday catalog role title without the open-page warning (START-workday-catalog-preview)", async () => {
+    const workday = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
+    enter(workday);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: workday, status: "fresh", employerConfidence: "verified", companyDomain: "cisco.com", companyName: "Cisco",
+      roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Cisco · Software Engineer");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+    expect(screen.queryByLabelText("Company domain")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("shows the SuccessFactors catalog role title without the open-page warning (START-successfactors-catalog-preview)", async () => {
+    const deloitte = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    enter(deloitte);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: deloitte, status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Deloitte · Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+    expect(screen.queryByLabelText("Company domain")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps today's confirm suggestion for a Workday link with no catalog match (START-workday-catalog-preview control)", async () => {
+    const workday = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Unknown_1/apply";
+    enter(workday);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: workday, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+      companySuggestion: { name: "Cisco", domain: "cisco.com" },
+      reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Is this Cisco?");
+    expect(screen.getByLabelText("Company domain")).toBeTruthy();
+  });
+
   it("says a closed catalog job is no longer listed and keeps Continue available (START-catalog-preview, D-754)", async () => {
     const ashby = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
     enter(ashby);
@@ -194,6 +240,20 @@ describe("extension entry on the real Goal start page", () => {
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Company identified as Zapier; this role is no longer listed.");
     expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("shows the catalog role title for a catalog-listed SmartRecruiters link (START-smartrecruiters-preview, D-1296)", async () => {
+    const smartRecruiters = "https://jobs.smartrecruiters.com/BoschGroup/744000169037209";
+    enter(smartRecruiters);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: smartRecruiters, status: "fresh", employerConfidence: "verified", companyDomain: "bosch.com", companyName: "Bosch",
+      roleTitle: "仓库主管（济南）_VM", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Bosch · 仓库主管（济南）_VM");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
   });
 
   it("keeps the existing warning for a hosted link that was never checked (START-catalog-preview control)", async () => {

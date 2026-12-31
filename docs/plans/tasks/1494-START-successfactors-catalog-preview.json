@@ -1,0 +1,28 @@
+{
+  "id": "START-successfactors-catalog-preview",
+  "title": "A SuccessFactors-hosted catalog job link pasted into /start or /ask is not answered from SkipWait's own catalog: the preview fetches the careers page and answers only Company identified: deloitte.com with no company name, role title or catalogListed, although the catalog holds the job (Deloitte, 2,276 postings) and the by-URL catalog lookup already exists",
+  "row": "ROADMAP",
+  "packet": "docs/plans/START-successfactors-catalog-preview.md",
+  "tier": 2,
+  "lane": "start-successfactors-catalog-preview",
+  "branch": "agent/queue/start-successfactors-catalog-preview",
+  "status": "todo",
+  "syncedTo": "D-1328",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobLinkPreviewRoutes.ts",
+    "server/jobLinkPreviewSuggestion.test.ts",
+    "shared/jobLinkHosts.ts",
+    "shared/jobLinkHosts.test.ts",
+    "client/src/pages/explore/jobLinkPrefill.test.tsx",
+    "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+    "client/src/pages/ask.test.tsx",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/START-successfactors-catalog-preview.md",
+    "docs/plans/tasks/1494-START-successfactors-catalog-preview.json",
+    "docs/plans/assignments.json",
+    "design/goal-ui/captures/start-catalog-preview-successfactors/**"
+  ],
+  "note": "CEO review (seeker journey, request; D-085, D-515 stand-in; D-1328, D-1317, D-1296, D-754, D-763, D-866, D-153, D-437, D-434, D-200), 27 Dec 2026, main 49e55677b, live API/web 66149d85ee92491869ff838ce6e13372b771d5ce: POST /api/job-link/preview with the Deloitte SuccessFactors catalog applyUrl https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/ answers {status:fresh, employerConfidence:direct-domain, companyDomain:deloitte.com, fetched:true, reason:\"Company identified from the job link.\"} with no companyName, roleTitle or catalogListed, though GET /api/companies/deloitte/jobs?cursor=0 holds job 784195 externalId 62681344 title \"Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial\" with source provider successfactors boardToken southasiacareers.deloitte.com status verified (total 2276, completeness complete); Greenhouse (stripe job 8509491) and Ashby (openai) catalog links answer catalogListed:true, fetched:false, companyName and roleTitle. Cause: shared/jobLinkHosts.ts:39-46,63-132 permittedJobBoardFromUrl names Greenhouse/Ashby/Lever/Workable/Personio/Teamtailor/Recruitee only, so classifyJobLinkHost returns company for the custom SuccessFactors host and the D-754 branch (server/jobLinkPreviewRoutes.ts:162-172) never runs; the by-URL catalog lookup createJobLinkCatalogPreviewByUrlLookup (server/jobLinkCatalogLookup.ts:249) is consulted only for forbidden Workday hosts (server/jobLinkPreviewRoutes.ts:85-89,175-180). Fix per packet docs/plans/START-successfactors-catalog-preview.md: consult lookupCatalogJobByUrl for a SuccessFactors-hosted link (custom career-site host or *.successfactors.com/*.sapsf.com vendor host) before the page fetch, answer via catalogPreview on a match, fall through unchanged on a miss; pin client copy with tests; captures 1280/390. Shares server/jobLinkPreviewRoutes.ts with the Workday and SmartRecruiters preview rows. No product copy, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy, legal-text or ranking change."
+}

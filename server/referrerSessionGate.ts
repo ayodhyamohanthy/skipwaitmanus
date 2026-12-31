@@ -11,10 +11,11 @@
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, NextFunction, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
-import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
-import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
+import { gateUnavailableBody, workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, stepUpProofRefusal, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
+import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
@@ -42,15 +43,55 @@ export type ReferrerSessionEmployment =
   | { readonly managed: false }
   | { readonly managed: true; readonly snapshot: CurrentReferrerEmploymentSnapshot };
 /** undefined = no guard configured (legacy); null = guard read failed and must fail closed. */
-export type EmploymentLookup = { configured: false } | { configured: true; employment: ReferrerSessionEmployment | null };
+export type EmploymentLookup =
+  | { configured: false }
+  | { configured: true; employment: ReferrerSessionEmployment | null; unreadable?: boolean };
+
+/**
+ * The error codes a read-only guard read may safely be attempted again: a blip, never a decision.
+ * Exact match only - a continuity refusal carries its own `code` ("identity_review_required",
+ * "stale_employment", "reauth_required", ...) and none of those are here, so a refusal is never replayed.
+ */
+export const RETRYABLE_GUARD_ERROR_CODES: ReadonlySet<string> = new Set([
+  "ER_LOCK_DEADLOCK",       // InnoDB rolled this transaction back to break a cycle; nothing was read.
+  "ER_LOCK_WAIT_TIMEOUT",   // The row lock did not come free inside innodb_lock_wait_timeout.
+  "PROTOCOL_CONNECTION_LOST",
+  "ECONNRESET",
+  "EPIPE",
+]);
+
+export function isRetryableGuardError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && RETRYABLE_GUARD_ERROR_CODES.has(code);
+}
+
+/** Exactly one more attempt, and only for the codes above. Everything else is thrown on the first try. */
+export async function retryGuardReadOnce<T>(run: () => Promise<T>, onRetry?: (error: unknown) => void): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isRetryableGuardError(error)) throw error;
+    onRetry?.(error);
+    return await run();
+  }
+}
 
 async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<EmploymentLookup> {
   if (!deps.readEmployment) return { configured: false };
   try {
     return { configured: true, employment: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
-  } catch {
-    // An unreadable employment guard grants no referrer power.
-    return { configured: true, employment: null };
+  } catch (error) {
+    // An unreadable employment guard grants no referrer power. `unreadable` keeps that failure
+    // distinguishable from a refusal, so it is never reported as "confirm your work email".
+    // This catch used to swallow the cause as well: nothing downstream could say why the guard was
+    // unreadable, so the failure was blind as well as closed. One line, no behaviour change.
+    const cause = error as { name?: unknown; code?: unknown; message?: unknown } | null;
+    console.error("[referrer-gate] employment guard unreadable", {
+      name: typeof cause?.name === "string" ? cause.name : "Error",
+      code: typeof cause?.code === "string" ? cause.code : null,
+      message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null,
+    });
+    return { configured: true, employment: null, unreadable: true };
   }
 }
 
@@ -124,7 +165,13 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
 ];
 
 /** Routes that call one of those functions but stay open, each with its reason. */
-export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [];
+export const REFERRER_GATE_ALLOWLIST: readonly AllowlistedRoute[] = [
+  // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): the verdict route stays open so a seeker's browser can read
+  // its answer (the queue and inbox gates route on it). Its opt-in `?inbox=1` lists are read only when the
+  // request's own verdict from the gate middleware says the session passed as a verified referrer; otherwise
+  // both lists are null. The gate middleware runs for this path before the handler.
+  { method: "get", path: "/api/company-referrals/access", reason: "ungated verdict route; its opt-in inbox lists are read only when the gate middleware says the session passed" },
+];
 
 /** The request's own app session cookie, never one the client names elsewhere. */
 function appSessionCookie(req: Request): string | undefined {
@@ -223,10 +270,92 @@ async function hasFreshPasswordSession(req: Request, identity: GateIdentity, dep
   return freshPasswordSession(session.credentialOpenId, identity, deps, employment);
 }
 
-export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  const employment = await employmentFor(identity, deps);
-  return (await hasWorkEmailCodeSession(req, identity, deps, employment)) || (await hasFreshPasskeySession(req, identity, deps, employment))
-    || (await hasFreshPasswordSession(req, identity, deps, employment)) || (await hasFreshStepUp(identity, deps, employment));
+/** pass, refused, or unavailable: the guard could not be read, so nothing was decided either way. */
+export type ReferrerSessionVerdict = "pass" | "refused" | "unavailable";
+
+/**
+ * PERF-company-access-2s: `mark` names where the verdict's time went (the employment read opens a transaction, so it
+ * is the step that would hold a connection). It is timing only: the checks and their order are unchanged.
+ */
+export async function referrerSessionVerdict(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<ReferrerSessionVerdict> {
+  // Timing only, and generic so a step can return the employment lookup as well as a verdict: the helper records how
+  // long a step took and hands back exactly what the step returned.
+  const timed = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    const started = performance.now();
+    try { return await run(); } finally { mark?.(name, performance.now() - started); }
+  };
+  const employment = await timed("employment", async () => employmentFor(identity, deps));
+  // 0b.3's four alternatives, in the order they were tried before and under the same timing names, now named:
+  // a bare boolean could not say which one admitted a request or why none did, and answering that took an
+  // artifact, a cookie comparison and four rounds of reasoning that one log line answers by itself.
+  const alternatives: ReadonlyArray<readonly [string, () => Promise<boolean>]> = [
+    ["session-code", () => hasWorkEmailCodeSession(req, identity, deps, employment)],
+    ["session-passkey", () => hasFreshPasskeySession(req, identity, deps, employment)],
+    ["session-password", () => hasFreshPasswordSession(req, identity, deps, employment)],
+    ["session-stepup", () => hasFreshStepUp(identity, deps, employment)],
+  ];
+  let admitted: string | null = null;
+  for (const [name, check] of alternatives) if (await timed(name, check)) { admitted = name; break; }
+  const verdict: ReferrerSessionVerdict = admitted ? "pass" : employment.configured && employment.unreadable ? "unavailable" : "refused";
+  await noteReferrerSessionVerdict(identity, deps, employment, admitted, verdict);
+  return verdict;
+}
+
+/**
+ * One structured line per decision. Log only: the verdict is already decided and nothing here can change it,
+ * and every path is wrapped so a logger failure cannot fail a request. No secret is written: no cookie, no
+ * session key, no email, no proof digest, only the account id, the alternative or the reason, and enums.
+ */
+async function noteReferrerSessionVerdict(
+  identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup, admitted: string | null, verdict: ReferrerSessionVerdict,
+): Promise<void> {
+  const fields = {
+    verdict,
+    admitted,
+    userId: identity.account.id,
+    sessionAmr: identity.sessionAmr ?? null,
+    hasSessionKey: Boolean(identity.sessionKey),
+    employment: !employment.configured ? "no_guard" : employment.employment === null ? "unreadable" : employment.employment.managed ? "managed" : "legacy",
+  };
+  if (admitted) {
+    try { console.info("[referrer-gate] session admitted", fields); } catch { /* a logger failure never fails a request */ }
+    return;
+  }
+  // An unreadable guard is already named by the verdict itself, and reading three more tables to say so again
+  // would put that work on the path that answers 503. Name it and stop.
+  if (verdict === "unavailable") {
+    try { console.warn("[referrer-gate] session unavailable", { ...fields, reason: "employment_unreadable" }); } catch { /* same */ }
+    return;
+  }
+  let reason: string;
+  try {
+    reason = await refusalReason(identity, deps, employment);
+  } catch (error) {
+    const cause = error as { message?: unknown } | null;
+    reason = "diagnostic_failed";
+    try { console.error("[referrer-gate] refusal reason unreadable", { message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null }); } catch { /* same */ }
+  }
+  try { console.warn("[referrer-gate] session refused", { ...fields, reason }); } catch { /* same */ }
+}
+
+/** Why all four alternatives failed, read from the same inputs they read. A diagnostic, never a decision. */
+async function refusalReason(identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<string> {
+  if (!employment.configured) return "no_employment_guard";
+  if (employment.employment === null) return "employment_unreadable";
+  if (!identity.sessionKey) return "no_session_key";
+  const sessionKeyHash = sha256Hex(identity.sessionKey);
+  const proof = await deps.store.latestProof(identity.account.id, sessionKeyHash);
+  const [account, profile] = await Promise.all([deps.getAccountByOpenId(identity.account.openId), deps.getProfile(identity.account.id)]);
+  const refusal = stepUpProofRefusal(proof, {
+    userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)(),
+    ...(employment.employment.managed ? { employment: employment.employment.snapshot } : {}),
+  });
+  // A fresh proof would have admitted the request above, so this only fires if the two ever disagree.
+  return refusal ?? "fresh_proof_not_admitted";
+}
+
+export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, mark?: TimingMark): Promise<boolean> {
+  return (await referrerSessionVerdict(req, identity, deps, mark)) === "pass";
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */
@@ -242,11 +371,18 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
     readEmployment: async (userId, nowMs) => {
       const database = await db.getDb();
       if (!database) throw new Error("CONTINUITY_DATABASE_UNAVAILABLE");
-      return database.transaction(async tx => {
-        const now = new Date(nowMs);
+      const now = new Date(nowMs);
+      // The transaction only reads, so a deadlock or a lost connection says nothing about this person's
+      // employment and one more attempt is safe. A refusal is a decision and is never replayed: the
+      // retry is a whitelist of blips, not a second opinion.
+      const read = () => database.transaction(async tx => {
         const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now });
         if (!eligibility.managed) return { managed: false as const };
         return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
+      });
+      return retryGuardReadOnce(read, error => {
+        const code = (error as { code?: unknown } | null)?.code;
+        console.error("[referrer-gate] employment guard read retried once", { code: typeof code === "string" ? code : null });
       });
     },
   };
@@ -261,12 +397,21 @@ export function readableAsRequestId(raw: unknown): boolean {
 
 /** Where the /access verdict finds the gate's answer for its own request (privateReferralRoutes reads it). */
 export const REFERRER_SESSION_LOCAL = "referrerSessionPasses";
+/** Where the /access verdict finds an unreadable guard, so it is never reported as code-required. */
+export const REFERRER_SESSION_UNAVAILABLE_LOCAL = "referrerSessionUnavailable";
+
+/**
+ * PERF-referral-access-2300: the identity the gate already resolved for this request. The /access handler used to
+ * resolve it a second time - a session read and a user read per request, twice - and it only needs the answer the gate
+ * has in hand. Set here, read there, and the handler still resolves for itself when no gate ran (tests, other mounts).
+ */
+export const REFERRER_GATE_IDENTITY_LOCAL = "referrerGateIdentity";
 
 /**
  * Installs the gate in front of every listed route and the /access verdict.
  * Register it before the routers it guards: Express runs these first.
  */
-export function installReferrerSessionGate(app: Express, deps: { resolveIdentity: (req: Request) => Promise<GateIdentity | undefined>; gate: ReferrerSessionGateDeps | (() => Promise<ReferrerSessionGateDeps>); onDenied?: (req: Request, identity: GateIdentity) => void; onError?: (error: unknown, req: Request) => void }): void {
+export function installReferrerSessionGate(app: Express, deps: { resolveIdentity: (req: Request) => Promise<GateIdentity | undefined>; gate: ReferrerSessionGateDeps | (() => Promise<ReferrerSessionGateDeps>); onDenied?: (req: Request, identity: GateIdentity) => void; onUnavailable?: (req: Request, identity: GateIdentity) => void; onError?: (error: unknown, req: Request) => void }): void {
   let resolved: Promise<ReferrerSessionGateDeps> | undefined;
   const gateDeps = () => (resolved ??= typeof deps.gate === "function" ? deps.gate() : Promise.resolve(deps.gate));
   const guard = (route: ReferrerRoute) => async (req: Request, res: Response, next: NextFunction) => {
@@ -275,12 +420,18 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
       // no handler could read as a request id is a sibling: anything Number() or parseInt() takes as a positive id
       // ("0x2bd", "701.0", "+701", " 701") is that request to the handler, so the gate guards it too.
       if (route.path.includes(":requestId") && !readableAsRequestId(req.params.requestId)) return next();
+      const identityStarted = performance.now();
       const identity = await deps.resolveIdentity(req);
+      markTiming(res, "identity", performance.now() - identityStarted);
+      if (identity) res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
       // Signed out: the route answers its own 401, and the client offers the signed-out work-email sign-in.
       if (!identity) return next();
       const gate = await gateDeps();
       if (route.when === "referrer_actor" && !(await gate.isReferrerOfRequest?.(identity.account.id, Number(req.params.requestId)) ?? true)) return next();
-      if (await referrerSessionPasses(req, identity, gate)) return next();
+      const verdict = await referrerSessionVerdict(req, identity, gate, timingMarksFor(res));
+      if (verdict === "pass") return next();
+      // A guard that could not be read is not a refusal: answer retryable, never "confirm your work email".
+      if (verdict === "unavailable") { deps.onUnavailable?.(req, identity); return res.status(503).json(gateUnavailableBody()); }
       deps.onDenied?.(req, identity);
       return res.status(403).json(workEmailCodeRequiredBody());
     } catch (error) {
@@ -292,8 +443,15 @@ export function installReferrerSessionGate(app: Express, deps: { resolveIdentity
   for (const route of REFERRER_ACTION_ROUTES) app[route.method](route.path, guard(route));
   app.get("/api/company-referrals/access", async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const identityStarted = performance.now();
       const identity = await deps.resolveIdentity(req);
-      if (identity) res.locals[REFERRER_SESSION_LOCAL] = await referrerSessionPasses(req, identity, await gateDeps());
+      markTiming(res, "identity", performance.now() - identityStarted);
+      if (identity) {
+        res.locals[REFERRER_GATE_IDENTITY_LOCAL] = identity;
+        const verdict = await referrerSessionVerdict(req, identity, await gateDeps(), timingMarksFor(res));
+        res.locals[REFERRER_SESSION_LOCAL] = verdict === "pass";
+        res.locals[REFERRER_SESSION_UNAVAILABLE_LOCAL] = verdict === "unavailable";
+      }
     } catch (error) {
       deps.onError?.(error, req);
       res.locals[REFERRER_SESSION_LOCAL] = false;

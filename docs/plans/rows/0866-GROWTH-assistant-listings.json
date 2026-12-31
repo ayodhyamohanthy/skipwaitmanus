@@ -1,0 +1,20 @@
+{
+  "id": "GROWTH-assistant-listings",
+  "title": "Listings for AI assistant tool directories and MCP registries: agents draft the text and checks, the founder submits in the company's name (D-451, playbook item 10)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GROWTH-playbook.md",
+  "tier": 3,
+  "lane": "growth-assistant-listings",
+  "branch": "agent/queue/growth-assistant-listings",
+  "status": "owner",
+  "syncedTo": "D-475",
+  "dependsOn": [
+    "GROWTH-assistant-listings-draft"
+  ],
+  "owns": [
+    "docs/plans/GROWTH-assistant-listings.md",
+    "docs/plans/GROWTH-playbook.md"
+  ],
+  "note": "Agents prepare each listing (name, description, endpoint, screenshots, the exact submit step) in the packet; nothing is submitted without the founder's per-item yes (D-089). Public, free listings only (D-031).",
+  "epic": "ROADMAP"
+}

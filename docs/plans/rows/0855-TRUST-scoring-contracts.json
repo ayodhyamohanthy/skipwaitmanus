@@ -1,0 +1,20 @@
+{
+  "id": "TRUST-scoring-contracts",
+  "title": "Two-sided quality rating & referral-to-interview ratio check contracts: private referrer & seeker scores, waiting-exclusion (D-457) and anti-inflation checks (TRUST_SCORING_ENABLED = false) (D-478)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TRUST-two-sided-scoring.md",
+  "tier": 1,
+  "lane": "trust-scoring-contracts",
+  "branch": "agent/queue/trust-scoring-contracts",
+  "status": "done",
+  "syncedTo": "D-478",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/twoSidedScoring.ts",
+    "shared/twoSidedScoring.test.ts",
+    "docs/plans/TRUST-two-sided-scoring.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-478 v1.1 contracts: referrers (confirmed referrals -> corroborated landed interviews) & seekers (decided requests -> landed interviews) with sample floor 3, waiting-request exclusion (D-457), and non-blocking readiness checks."
+}

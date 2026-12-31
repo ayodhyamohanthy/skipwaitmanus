@@ -1,0 +1,25 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-channels.md",
+  "syncedTo": "D-571",
+  "epic": "FIRSTVISIT-fixes",
+  "status": "done",
+  "dependsOn": [
+    "ALERTS-channels-contracts"
+  ],
+  "id": "ALERTS-channels-ui",
+  "title": "Alert channels settings UI: connect/disconnect Slack and Microsoft Teams webhooks and WhatsApp verification behind the dark switches",
+  "tier": 2,
+  "lane": "alerts-channels-ui",
+  "branch": "agent/queue/alerts-channels-ui",
+  "owns": [
+    "client/src/components/settings/settingsApi.ts",
+    "client/src/pages/goal/settings/NotificationsSection.tsx",
+    "client/src/pages/goal/settings/alertChannels.tsx",
+    "client/src/pages/goal/settings/alertChannels.test.tsx",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/ALERTS-channels.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2: add the 'Alerts beyond email' section hidden while ALERTS_CHANNELS_ENABLED=false; Slack/Teams webhook connect, masked status, replace/disconnect; WhatsApp phone + six-digit verification flow only while WHATSAPP_ALERTS_ENABLED=true; pending/loading/error/offline/signed-out/validating states; never redisplay a saved raw URL/phone; causal truth copy (email stays on; one digest per day; disconnect any time); 44px phone targets, 0px overflow 320/390/1280, keyboard and screen-reader names; existing referrer Slack and WebPush sections unchanged."
+}

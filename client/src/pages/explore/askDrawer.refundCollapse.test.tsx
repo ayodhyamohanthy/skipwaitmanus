@@ -48,6 +48,9 @@ describe("charge sentence above Send (SPEC-first-ask C)", () => {
     expect(charge.className).not.toContain("gdesk:block");
     const link = within(charge).getByRole("link", { name: "How charging works" });
     expect(link.getAttribute("href")).toBe("/help#charging");
+    // EXPLORE-results-touch-targets: the charging link is an inline anchor; it carries the phone 44px
+    // hit expansion so the target is not the 16px text line, with the label and desktop box unchanged.
+    expect(link.className.split(/\s+/)).toContain("g-hit");
     // The four-conditional paragraph is gone, and with it the Refund policy link the sheet used to carry.
     expect(within(drawer).queryByText(COST_DETAIL)).toBeNull();
     expect(container.querySelectorAll('a[href="/refunds"]')).toHaveLength(0);

@@ -1,14 +1,14 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, isPermittedJobBoardHost, isSuccessFactorsVendorHost, permittedJobBoardFromUrl, smartRecruitersJobLinkFromUrl } from "../shared/jobLinkHosts";
 import { ownJobPageId } from "../shared/jobPath";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch, type JobLinkCatalogPreviewByIdLookup } from "./jobLinkCatalogLookup";
+import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch, type JobLinkCatalogPreviewByIdLookup, type JobLinkCatalogPreviewByUrlLookup } from "./jobLinkCatalogLookup";
 import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
 import { classifyDevice, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
-import type { FunnelCounterStep } from "../shared/activationFunnel";
-import { incrementFunnelStep, isFunnelCounterStep, isJourneySource } from "./funnelCounter";
+import { VISIT_COUNTER_STEPS, type FunnelCounterStep } from "../shared/activationFunnel";
+import { incrementFunnelStep, isJourneySource } from "./funnelCounter";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
 type SuggestEmployer = (targetRoleUrl: string) => Promise<EmployerSuggestion | undefined>;
@@ -21,22 +21,31 @@ export type JobLinkPreviewRouteDeps = {
   lookupCatalogJob?: JobLinkCatalogLookup;
   /** SEARCH-own-job-page-link (D-866): catalog lookup by job id for a SkipWait job page URL; defaults to the catalog read. */
   lookupCatalogJobById?: JobLinkCatalogPreviewByIdLookup;
+  /** START-workday-catalog-preview (D-1308): read-only catalog lookup by canonical apply URL for a Workday-hosted link; absent means today's forbidden-host answer. */
+  lookupCatalogJobByUrl?: JobLinkCatalogPreviewByUrlLookup;
   /** D-937: best-effort aggregate visit counter; defaults to the funnelDaily increment. */
   recordFunnelVisit?: (step: FunnelCounterStep, source: JourneySource, device: JourneyDevice) => void | Promise<unknown>;
 };
 
+const VISIT_STEP_SET: ReadonlySet<string> = new Set(VISIT_COUNTER_STEPS);
+
+function isVisitCounterStep(value: unknown): value is (typeof VISIT_COUNTER_STEPS)[number] {
+  return typeof value === "string" && VISIT_STEP_SET.has(value);
+}
+
 /**
  * D-937: count one valid preview request. The client sends the closed `source` and `step` labels;
- * the server validates them and derives the device from the User-Agent. Missing or invalid labels
- * and obvious bots are not counted, and the request's Referer is never read as the source. The
- * increment is fired without awaiting it ahead of the response, and a failure never fails the preview.
+ * the server validates them — `step` must be one of the two visit labels, never a drawer step — and
+ * derives the device from the User-Agent. Missing or invalid labels and obvious bots are not
+ * counted, and the request's Referer is never read as the source. The increment is fired without
+ * awaiting it ahead of the response, and a failure never fails the preview.
  */
 function recordPreviewVisit(req: express.Request, deps: JobLinkPreviewRouteDeps): void {
   const userAgent = req.headers["user-agent"];
   if (isBotUserAgent(userAgent)) return;
   const source = req.body?.source;
   const step = req.body?.step;
-  if (!isJourneySource(source) || !isFunnelCounterStep(step)) return;
+  if (!isJourneySource(source) || !isVisitCounterStep(step)) return;
   const device = classifyDevice(userAgent);
   const record = deps.recordFunnelVisit ?? incrementFunnelStep;
   try {
@@ -77,6 +86,12 @@ function prune(now: number) {
   if (++calls % 100 !== 0 && hits.size < 5000) return;
   hits.forEach((value, key) => { if (now - value.start >= 60000) hits.delete(key); });
   while (hits.size > 5000) hits.delete(hits.keys().next().value!);
+}
+
+/** START-workday-catalog-preview (D-1308): only Workday-hosted links consult the catalog by apply URL; every other forbidden host keeps today's answer. */
+function isWorkdayCatalogHost(host: string): boolean {
+  const normalized = host.toLowerCase().replace(/\.$/, "");
+  return ["myworkdayjobs.com", "myworkdaysite.com", "workday.com"].some(domain => normalized === domain || normalized.endsWith(`.${domain}`));
 }
 
 /**
@@ -160,6 +175,40 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
             if (match) result = catalogPreview(canonicalUrl, match);
           } catch { /* A catalog read failure falls back to today's answer. */ }
         }
+      }
+      // START-workday-catalog-preview (D-1308): a Workday-hosted link that matches an open catalog row
+      // answers from that row (read-only, never fetching the host); any link with no match keeps today's
+      // forbidden-host answer.
+      if (!result && forbidden && deps.lookupCatalogJobByUrl && isWorkdayCatalogHost(host)) {
+        try {
+          const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJobByUrl(canonicalUrl));
+          if (match) result = catalogPreview(canonicalUrl, match);
+        } catch { /* A catalog read failure falls back to today's forbidden-host answer. */ }
+      }
+      // START-smartrecruiters-preview (D-1296): a SmartRecruiters job link the catalog holds answers
+      // from its verified catalog row by board token and posting id. The host stays forbidden and is
+      // never fetched; a miss, timeout or error falls through to today's forbidden-host answer. Every
+      // other forbidden host never reaches the catalog lookup.
+      if (!result && forbidden && deps.lookupCatalogJob) {
+        const job = smartRecruitersJobLinkFromUrl(canonicalUrl);
+        if (job) {
+          try {
+            const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJob(job));
+            if (match) result = catalogPreview(canonicalUrl, match);
+          } catch { /* A catalog read failure falls back to today's answer. */ }
+        }
+      }
+      // START-successfactors-catalog-preview (D-1328): a SuccessFactors-hosted link that matches an open
+      // catalog row by canonical apply URL answers from that row before the page fetch: a non-forbidden
+      // company career-site host (for example southasiacareers.deloitte.com, identified by its verified
+      // catalog row) and a forbidden SuccessFactors vendor host. The lookup already requires an open row, a
+      // verified source and a listed company; a miss, timeout or error falls through to today's answer, and
+      // a forbidden vendor host is never fetched. Permitted boards keep their D-754 branch untouched.
+      if (!result && deps.lookupCatalogJobByUrl && (isSuccessFactorsVendorHost(host) || (!forbidden && !isPermittedJobBoardHost(host)))) {
+        try {
+          const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJobByUrl(canonicalUrl));
+          if (match) result = catalogPreview(canonicalUrl, match);
+        } catch { /* A catalog read failure falls back to today's answer. */ }
       }
       if (!result) {
         result = forbidden

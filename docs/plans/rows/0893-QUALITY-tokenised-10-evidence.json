@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-tokenised-10-evidence",
+  "title": "Close the 10/10 evidence gaps for the tokenised entry routes: Gauge 8/8, Agent proof and live 1280/390 journeys for /fast/:linkCode, /refer/:companySlug/:vanityAlias, /r/:token, /appeal/:token and /share-card/:token (D-528 audit)",
+  "tier": 3,
+  "lane": "quality-tokenised-10-evidence",
+  "branch": "agent/queue/quality-tokenised-10-evidence",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-tokenised/**"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The tokenised entry routes lack recorded Gauge 8/8 and Agent proof and live 1280/390 captures; only the /refer referrer own-link state passed at 320/390/1280 in LQ-referrer-journey. Prove each with a fresh token in live QA (or its owning sandbox journey) at 1280/390, record Gauge/Agent lines and queue real defects as their own rows (D-200). No login or money change."
+}

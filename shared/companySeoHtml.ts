@@ -5,7 +5,7 @@ import {
 } from "./companySeo";
 import { demandHelpLine } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer } from "./referrerPresenceCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 
 export interface CompanySeoHtml {
@@ -27,8 +27,8 @@ const JSON_ESCAPES: Readonly<Record<string, string>> = {
 const html = (value: string): string => value.replace(/[&<>"']/g, character => HTML_ESCAPES[character] ?? character);
 const possessive = (name: string): string => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
 const safeJson = (value: object): string => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => JSON_ESCAPES[character] ?? character);
-const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
-const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
+export const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
+export const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
 
 function checkedTime(value: string): string {
   return `<time datetime="${html(value)}">${html(value.slice(0, 16).replace("T", " "))} UTC</time>`;
@@ -50,7 +50,7 @@ function employeeInvitation(name?: string): string {
 
 function presenceMarkup(document: IdentifiedDocument): string {
   if (document.presence === "unknown") return "";
-  return `<div data-company-seo-presence class="mt-3 text-g-meta"><p>${html(referrerPresenceLabel(document.presence, document.name))}</p>`
+  return `<div data-company-seo-presence class="mt-3 text-g-meta"><p>${html(companyPresenceLabel(document.presence, document.name))}</p>`
     + (document.presence === "none" ? `<p class="mt-1">${html(noReferrerYetExplainer(document.name))}</p>` : "") + `</div>`;
 }
 

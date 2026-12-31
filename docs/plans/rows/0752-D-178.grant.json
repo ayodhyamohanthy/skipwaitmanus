@@ -1,0 +1,26 @@
+{
+  "id": "D-178.grant",
+  "title": "OAuth connect creates the seeker's D-141 agent grant and returns its key; MCP and REST check the same grant, scope, expiry and pause (D-290 R1; no migration)",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 1,
+  "lane": "d178-grant",
+  "branch": "agent/queue/d178-grant",
+  "status": "done",
+  "syncedTo": "D-290",
+  "epic": "D-178",
+  "owns": [
+    "server/agentGrantAuth.ts",
+    "server/agentGrantAuth.test.ts",
+    "server/oauthRoutes.ts",
+    "server/oauthRoutes.test.ts",
+    "server/mcpRoutes.ts (bearer verification only)",
+    "server/mcpRoutes.test.ts",
+    "server/seekerAgentDeps.ts",
+    "server/_core/index.ts (verifyBearer and mintToken lines only)"
+  ],
+  "dependsOn": [
+    "D-178.gate"
+  ],
+  "note": "Packet section 5 row 2. Legacy sw_ tokens keep today's behaviour and never send."
+}

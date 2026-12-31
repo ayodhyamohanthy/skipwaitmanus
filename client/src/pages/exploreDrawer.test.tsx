@@ -6,8 +6,10 @@
 // read the shared strings the server and /ask already use.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePageRefresh } from "@/components/install/installSupport";
+import ExploreAskDrawer, { type ExploreAskControls } from "./explore/ExploreAskDrawer";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
 // These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
@@ -19,7 +21,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
 }));
-// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+// SEEKER-wait-ui (D-438): the answer-time switch is on (COMPANY_RESPONSE_TIME_ENABLED = true, shared/companyResponseTime.ts:5); these suites toggle it per test.
 const waitTime = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/companyResponseTime", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
@@ -96,6 +98,34 @@ function stub(options: { directory?: CompanyDirectoryResponse; opportunities?: P
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+// Holds the drawer's opening reads (/api/profile/setup, /api/ask-drafts, /api/work-items) until the test releases
+// them, so a test can type while the start-up reads are still landing, as in the CI burst under #5168.
+function stubOpeningReads(options: { setup?: unknown; draft?: unknown } = {}) {
+  const pending: { path: string; release: () => void }[] = [];
+  const hold = (path: string, body: unknown) => new Promise<ReturnType<typeof json>>(resolve => {
+    pending.push({ path, release: () => resolve(json(200, body)) });
+  });
+  const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+    const path = String(input);
+    const method = init?.method ?? "GET";
+    if (path === "/api/companies") return json(200, ALL_OPEN);
+    if (path === "/api/profile/setup") return hold(path, options.setup ?? setup);
+    if (path === "/api/ask-drafts" && method === "GET") return hold(path, { draft: options.draft ?? null });
+    if (path === "/api/work-items") return hold(path, { items: [] });
+    if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+    if (path === "/api/company-referrals" && method === "POST") return json(200, CREATED);
+    if (path === "/api/ask-drafts" && method === "PUT") return json(200, { draft: { updatedAt: "x" } });
+    if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });
+    return json(404, { error: "not found" });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return {
+    fetchMock,
+    pending,
+    releaseAll: () => { for (const read of pending.splice(0)) read.release(); },
+  };
 }
 
 // Answers only the optional answer-time read; every other request keeps the suite's own stub.
@@ -204,9 +234,9 @@ describe("ask drawer", () => {
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It reached verified wipro.com employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
     expect(within(active).getByText("Open referral requests 1 of 3")).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
     await waitFor(() => expect(fetchMock.mock.calls.some(([path, init2]) => String(path) === "/api/ask-drafts" && (init2 as RequestInit | undefined)?.method === "DELETE")).toBe(true));
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
     expect(go).toHaveBeenCalledWith("/explore", { replace: true });
   });
@@ -232,7 +262,7 @@ describe("ask drawer", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
     const active = await screen.findByTestId("goal-drawer");
     expect(within(active).getByText(`It's waiting in Wipro's pool for verified employees who join, so nothing was spent. It waits for free up to ${COVERAGE_WAIT_DAYS} days: when one can see it, 1 is deducted from your balance and it goes live; if your balance is empty then, we hold it until you add a referral. We'll notify you the moment one can see it. You'll see every update in My referrals and in your notifications.`)).toBeTruthy();
-    expect(within(active).getByRole("link", { name: "Track this request" }).getAttribute("href")).toBe("/conversation/501");
+    expect(within(active).getByRole("link", { name: "Track this referral" }).getAttribute("href")).toBe("/conversation/501");
   });
 
   it("holds the send until the link, resume and reasons are there", async () => {
@@ -296,6 +326,21 @@ describe("ask drawer", () => {
     const alert = await within(drawer).findByRole("alert");
     expect(alert.textContent).toContain(ownEmployerMessage("Wipro"));
     expect(within(alert).getByRole("link", { name: OWN_EMPLOYER_ACTION }).getAttribute("href")).toBe("/explore");
+    expect(screen.queryByText(/Referral request sent to/)).toBeNull();
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+  });
+
+  it("links the insufficient-credits refusal to Plans while keeping the draft (D-1408)", async () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    stub({ send: () => ({ status: 402, body: { code: "insufficient_credits", error } }) });
+    const drawer = await openWipro();
+    fillLink(drawer);
+    fillReasons(drawer);
+    await within(drawer).findByText("ada-resume.pdf");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert.textContent).toContain(error);
+    expect(within(alert).getByRole("link", { name: /plans/i }).getAttribute("href")).toBe("/plans");
     expect(screen.queryByText(/Referral request sent to/)).toBeNull();
     expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
   });
@@ -513,6 +558,79 @@ describe("ask drawer", () => {
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
     const sentBody = JSON.parse(String(posts(fetchMock)[0][1]?.body));
     expect(sentBody.opportunityId).toBe(88);
+  });
+});
+
+describe("ask drawer start-up race (#5168)", () => {
+  // The real drawer beside the real install-bar page watcher: on /explore the watcher's document-capture `input`
+  // listener ran before React's own and a synchronous refresh was flushed between the two, re-rendering the
+  // controlled link field with "" while the drawer's opening reads were landing (ASK-link-typed-words, D-1230).
+  function WatchedDrawer({ refresh }: { refresh: () => void }) {
+    const controls = React.useRef<ExploreAskControls | null>(null);
+    const [, setTick] = React.useState(0);
+    const onRefresh = React.useCallback(() => { refresh(); setTick(count => count + 1); }, [refresh]);
+    usePageRefresh(onRefresh, true);
+    return (
+      <ExploreAskDrawer
+        company={company("wipro")}
+        preview={null}
+        open
+        onOpenChange={() => undefined}
+        onAnother={() => undefined}
+        controls={controls}
+        initialUrl={null}
+        initialJob={null}
+        onInitialUrlApplied={() => undefined}
+      />
+    );
+  }
+
+  it("keeps the typed link, reasons and resume when the drawer's opening reads land late", async () => {
+    const opening = stubOpeningReads({
+      draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/888-older-role", note: "An older saved reason that belongs to another role." },
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
+    const drawer = await screen.findByTestId("goal-drawer");
+    expect(opening.pending.length, "the opening reads are still waiting").toBeGreaterThan(0);
+
+    fillLink(drawer);
+    fillReasons(drawer);
+    await act(async () => { opening.releaseAll(); });
+    expect(await within(drawer).findByText("ada-resume.pdf")).toBeTruthy();
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+    expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off 18%.");
+    expect(within(drawer).getByText("Matches Wipro’s careers site")).toBeTruthy();
+    expect(within(drawer).queryByText("Add the official job link first.")).toBeNull();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    await waitFor(() => expect(posts(opening.fetchMock)).toHaveLength(1));
+    const body = JSON.parse(String(posts(opening.fetchMock)[0][1]?.body)) as Record<string, unknown>;
+    expect(body.targetRoleUrl).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+  });
+
+  it("runs no page refresh inside the drawer's keystroke and keeps the link when the opening reads and the refresh land", async () => {
+    const opening = stubOpeningReads();
+    const refresh = vi.fn();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WatchedDrawer refresh={refresh} /></QueryClientProvider>);
+    const drawer = await screen.findByTestId("goal-drawer");
+    const input = within(drawer).getByLabelText("Job link") as HTMLInputElement;
+    // Let the mutation-observer burst from mounting settle; the keystroke below is what is under test.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    refresh.mockClear();
+
+    fireEvent.change(input, { target: { value: "https://careers.wipro.com/jobs/1234567-product-designer" } });
+    expect(refresh, "the page watcher refreshed inside the keystroke, before React saw the change").not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(input.value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+    expect(within(drawer).getByText("Matches Wipro’s careers site")).toBeTruthy();
+
+    await act(async () => { opening.releaseAll(); });
+    expect(await within(drawer).findByText("ada-resume.pdf")).toBeTruthy();
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(input.value).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
+    expect(within(drawer).getByText("Matches Wipro’s careers site")).toBeTruthy();
+    expect(within(drawer).queryByText("Add the official job link first.")).toBeNull();
   });
 });
 

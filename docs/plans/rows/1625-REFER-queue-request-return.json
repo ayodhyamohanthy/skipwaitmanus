@@ -1,0 +1,22 @@
+{
+  "id": "REFER-queue-request-return",
+  "title": "A referrer who opens a queue link for one request (/queue?request=<id>) signed out loses the request: the signed-out gate's Use company email and Use a passkey drop ?request=<id>, and referrerPageReturnTo keeps only /referrer?request=<n> so the shell header Sign in falls back to /referrer-setup, while /referrer?request=<n> keeps it (D-1281, D-1340, D-1333, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-request-return.md",
+  "tier": 2,
+  "lane": "refer-queue-request-return",
+  "branch": "agent/queue/refer-queue-request-return",
+  "status": "done",
+  "syncedTo": "D-1356",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx",
+    "docs/plans/REFER-queue-request-return.md",
+    "docs/plans/rows/1625-REFER-queue-request-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept; D-1281, D-1340, D-1333, D-437, D-153, D-434, D-200), 27 Dec 2026, main 01fcf152a; live web/API d0864f95fe3a79e9b2b1f7f32f2d60e2d9daae24. Live 390x844 signed out on /queue?request=7: header Sign in renders /refer?returnTo=%2Freferrer-setup (twice); Use company email renders /refer?returnTo=%2Fqueue; Use a passkey is a button whose ReferrerPasskeySignInLink carries returnTo=/queue; every control drops ?request=7. Contrast /referrer?request=7 live: header Sign in renders /refer?returnTo=%2Freferrer%3Frequest%3D7. /queue?request=<id> is a real entry URL: MyCompanyInbox.tsx:119 reads requestedId from the request query and :221-228 selects that request once verified; GoalReferrerHome.tsx:144 links rows as /queue?request=${item.id}; server/requestShareStore.ts:422 returns nextHref /queue?request=${stored.requestId}. The gate hardcodes referDoorHref(\"/queue\") and returnTo=\"/queue\" at MyCompanyInbox.tsx:358-360; referrerPageReturnTo (referrerSignIn.ts:59-66) keeps only /referrer?request=<n> and returns /referrer-setup for /queue?request=<n>, and AppShell.tsx:59, GoalAppShell.tsx:34 and GoalVerify.tsx:133 pass their path and query through it. No row or open PR covers the /queue?request return (1,634 rows and open PRs checked 27 Dec 2026); D-1281 covers /referrer?request=<id>, D-1340 covers /referrer?company=&invite=, D-1333 covers the share/invite step-up islands, REFER-appshell-signin-nesting changes only the nested anchor/button and keeps hrefs. Fix per packet docs/plans/REFER-queue-request-return.md: extend referrerPageReturnTo to keep /queue?request=<n> with the referDoorRequestId positive safe-integer rule; pass /queue?request=<n> (else /queue) from the MyCompanyInbox signed-out gate to referDoorHref and ReferrerPasskeySignInLink; red-first tests in referrerSignIn.test.ts and ReferrerPasskeySignIn.test.tsx; no login rule, copy, API, server, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-request-return.md."
+}

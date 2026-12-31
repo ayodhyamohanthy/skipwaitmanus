@@ -38,14 +38,19 @@ const DIRECTORY = directoryWith();
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[]; inbox?: Reply[]; access?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    // REFER-home-reverify-context (D-33000): the company step reads the signed-in account's own work domain from
+    // the existing access read when no listed company is selected (not an action, like the directory read).
+    if (path === "/api/company-referrals/access") return asResponse(next(routes.access ?? [ok({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null })]));
     if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
+    // D-3701 (REFER-verify-candidates-entry-verdict): the done panel reads the server's candidate-search verdict.
+    if (path === "/api/company-referrals/access?referrerSearch=1") return asResponse(ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", referrerSearchAvailable: true }));
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
@@ -54,6 +59,8 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
       return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
     }
     if (path === "/api/profile/me") return asResponse(next(routes.profile ?? [ok({ profile: { handle: null } })]));
+    // REFER-verify-waiting-requests (D-9999): the done panel reads the referrer's assigned waiting requests.
+    if (path === "/api/company-referrals/inbox?scope=new") return asResponse(next(routes.inbox ?? [ok({ requests: [] })]));
     throw new Error(`unexpected ${path}`);
   }));
   return calls;
@@ -89,6 +96,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("Released goal /verify", () => {
@@ -115,7 +123,7 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
     expect(primary(container)).toHaveLength(1);
     expect(container.querySelector("section[aria-labelledby='goal-next-step-heading']")?.contains(primary(container)[0])).toBe(true);
-    expect(container.querySelector("main.g-scope")).toBeTruthy();
+    expect(container.querySelector('[data-skipwait-screen="verify-company"].g-scope')).toBeTruthy();
     // The kit heading and progress bar are replaced, not recoloured.
     expect(screen.queryByText(/Prove you're inside/)).toBeNull();
     expect(container.textContent).not.toMatch(/\bcredits?\b/i);
@@ -393,6 +401,66 @@ describe("Goal /verify", () => {
     assertGoalPage(container, GOAL_PAGE);
   });
 
+  it("returns to the waiting request after verifying when the link carries a safe returnTo", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Freferrer%3Frequest%3D901");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-request" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Review the request" });
+    expect(link.getAttribute("href")).toBe("/referrer?request=901");
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("returns to a conversation after verifying with a truthful Open the conversation label", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-conversation" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Open the conversation" });
+    expect(link.getAttribute("href")).toBe("/conversation/601?from=inbox");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("returns to the waiting queue request after verifying when returnTo targets /queue?request=<n>", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Fqueue%3Frequest%3D901");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-queue-request" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const link = await screen.findByRole("link", { name: "Review the request" });
+    expect(link.getAttribute("href")).toBe("/queue?request=901");
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("labels another safe page return Continue and keeps its href", async () => {
+    window.history.replaceState({}, "", "/verify?returnTo=%2Freferrer-home");
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-page" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Continue" })).getAttribute("href")).toBe("/referrer-home");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
+  });
+
+  it.each(["https://evil.example/x", "//evil.example/x"])("ignores an unsafe returnTo=%s and keeps the referrer home default", async returnTo => {
+    window.history.replaceState({}, "", `/verify?returnTo=${encodeURIComponent(returnTo)}`);
+    stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-unsafe" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Go to referrer home" })).getAttribute("href")).toBe("/referrer-home");
+    expect(screen.queryByRole("link", { name: "Review the request" })).toBeNull();
+  });
+
   it("keeps both finish prompts hidden while preferences are being checked", async () => {
     let release: (() => void) | undefined;
     const preferencesGate = new Promise<void>(resolve => { release = resolve; });
@@ -527,5 +595,43 @@ describe("Goal /verify company search", () => {
     expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.getByText("Your Neutrinos email")).toBeTruthy();
+  });
+});
+
+describe("Goal /verify company context (REFER-verify-company-context)", () => {
+  it("preselects the listed company whose domain the verify link carried and enables Continue", async () => {
+    window.history.replaceState({}, "", "/verify?company=wipro.com");
+    stubApi();
+    renderVerify();
+    const radio = await screen.findByRole("radio", { name: /Wipro/ });
+    expect(radio.getAttribute("aria-checked")).toBe("true");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(continueButton);
+    expect(screen.getByText("Your Wipro email")).toBeTruthy();
+  });
+
+  it("preselects a listed company by its slug", async () => {
+    window.history.replaceState({}, "", "/verify?company=tcs");
+    stubApi();
+    renderVerify();
+    expect((await screen.findByRole("radio", { name: /TCS/ })).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("keeps no company selected and Continue disabled for an unmatched or absent company param", async () => {
+    window.history.replaceState({}, "", "/verify?company=google.com");
+    stubApi();
+    renderVerify();
+    const unmatched = await screen.findAllByRole("radio");
+    for (const radio of unmatched) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
+    cleanup();
+    window.history.replaceState({}, "", "/verify");
+    stubApi();
+    renderVerify();
+    const absent = await screen.findAllByRole("radio");
+    for (const radio of absent) expect(radio.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).toBe("true");
   });
 });

@@ -1,0 +1,22 @@
+{
+  "id": "P0-support-account-menu",
+  "title": "P0: signed-in Support offers the shared account menu and Sign out without changing public or policy pages (automated bug #1709)",
+  "row": "D-212",
+  "packet": "docs/plans/P0-account-menu-pages.md",
+  "tier": 1,
+  "lane": "p0-support-account-menu",
+  "branch": "agent/queue/p0-support-account-menu",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/Support.tsx",
+    "client/src/components/PolicyPageShell.tsx",
+    "client/src/pages/supportAccountMenu.test.tsx",
+    "client/src/pages/goal/policy/policyText.goal.test.tsx",
+    "design/goal-ui/captures/support/**",
+    "docs/plans/P0-account-menu-pages.md"
+  ],
+  "note": "D-019 P0, D-409/D-412 follow-through. Live run 46065479203 fails the menu check at 1280/390; Support uses the public PolicyPageShell fallback. Preserve signed-out support, actual policy frames and all text; avoid nested chrome. Issue #1709 closes only after a passing live run.",
+  "epic": "D-212"
+}

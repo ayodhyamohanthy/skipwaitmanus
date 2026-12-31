@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-569",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "A11Y-admin-ops-scroll-region",
+  "title": "Admin ops table scroll region at 390 is not keyboard focusable: fix the axe serious scrollable-region-focusable on /admin/flow-health and audit other admin table scroll wrappers",
+  "tier": 3,
+  "lane": "a11y-admin-ops-scroll-region",
+  "branch": "agent/queue/a11y-admin-ops-scroll-region",
+  "owns": [
+    "client/src/pages/goal/admin-ops/goalOpsParts.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "client/src/pages/goal/admin-ops/ActivityTable.tsx",
+    "client/src/pages/goal/admin-ops/PersonRequestHistory.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/a11y-admin-ops-scroll/**"
+  ],
+  "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/captures-20261218/results.json and PROOF.md): /admin/flow-health at 390 answers 200 but axe WCAG 2.2 AA reports serious scrollable-region-focusable on the .overflow-x-auto wrapper [data-testid=ops-table-scroll] (client/src/pages/goal/admin-ops/goalOpsParts.tsx:63) around the 520 px Verified coverage by company table; the wrapper has tabIndex -1, no role and no accessible name and the table has no focusable child. At 1280 the table fits and axe is 0. ActivityTable.tsx:40 and PersonRequestHistory.tsx:23 also have .overflow-x-auto wrappers. Fix: make every OpsTable scroll wrapper keyboard-reachable and named (tabIndex=0, role=region, an accessible label tied to the table, passed from callers as needed) and audit the other admin table scroll wrappers. Acceptance: red-first component test, axe 0 at 1280 and 390 on /admin/flow-health and affected pages, focused tests pass, captures in design/goal-ui/captures/a11y-admin-ops-scroll/, Gauge: and Agent: lines on the pull request. No admin authority, data, money, login or legal-text change."
+}

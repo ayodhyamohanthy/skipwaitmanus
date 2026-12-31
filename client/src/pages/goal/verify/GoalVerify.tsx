@@ -13,14 +13,16 @@ import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useOnlineStatus, useCodeResendCountdown } from "@/components/goal";
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
-import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
+import { checkWorkEmailCode, enrollWorkEmail, JOINED_FROM_INVITE_MESSAGE, JOINED_FROM_INVITE_PENDING_MESSAGE, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { normalizeAlertDomain } from "@shared/alerts";
-import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { companyInitialsFromDomain, companySlugFromDomain } from "@shared/companies";
+import { fetchCompanyAccess, fetchProfileHandle, fetchReferrerInboxCount, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { referDoorHref } from "@/lib/referrerSignIn";
+import { trackClarityEvent } from "@/lib/clarity";
+import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
-import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
@@ -33,6 +35,8 @@ const MAX_ATTEMPTS = 5;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const INVITE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
+/** REFER-verify-company-context (D-1012): a listed company slug carried by ?company=. */
+const COMPANY_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** Same key WorkEmailSignIn exports as coverageInviteSessionKey; kept local so this goal page reaches no unaudited module (D-241). */
 const COVERAGE_INVITE_SESSION_KEY = "skipwait:company-coverage-invite";
 
@@ -47,9 +51,19 @@ function readCoverageInviteCode(): string {
 }
 
 /** D-064: the invite link's company domain, only when it is a real domain. */
-function readCoverageCompany(): string {
+function readCoverageCompany(): { domain: string; slug: string } {
+  if (typeof window === "undefined") return { domain: "", slug: "" };
+  const raw = (new URLSearchParams(window.location.search).get("company") ?? "").trim().toLowerCase();
+  const domain = normalizeAlertDomain(raw) ?? "";
+  if (domain) return { domain, slug: "" };
+  // REFER-verify-company-context (D-1012): a listed company may also arrive by its slug.
+  return { domain: "", slug: COMPANY_SLUG.test(raw) ? raw : "" };
+}
+
+/** REFER-request-verify-return (D-1281): the safe same-origin return target carried by the verify link. */
+function readReturnTo(): string {
   if (typeof window === "undefined") return "";
-  return normalizeAlertDomain(new URLSearchParams(window.location.search).get("company") ?? "") ?? "";
+  return safeReturnTo(new URLSearchParams(window.location.search).get("returnTo"), "");
 }
 
 type Step = "company" | "email" | "code" | "done";
@@ -74,6 +88,14 @@ const serverWaitMessage = (reason: VerifyRequestError): string => {
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
 
+/** REFER-home-reverify-context (D-33000): a radio slug for the signed-in account's unlisted work domain that never collides with a listed card. */
+function ownDomainSlug(domain: string, companies: readonly PublicCompany[]): string {
+  const base = `own-${companySlugFromDomain(domain)}`.slice(0, 48);
+  let slug = base;
+  for (let n = 2; companies.some(item => item.slug === slug); n += 1) slug = `${base}-${n}`;
+  return slug;
+}
+
 /** Dot-and-text stages: /verify's four steps map onto none of GoalStatus's ask states. */
 function StageLine({ current }: { current: number }) {
   return (
@@ -91,14 +113,14 @@ function StageLine({ current }: { current: number }) {
 /** The one frame every state shares: the goal line is the only h1 on the page. */
 function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
   return (
-    <main data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
       <div className="mt-6 max-w-[760px]">{children}</div>
-    </main>
+    </div>
   );
 }
 
@@ -116,14 +138,44 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
  * a failed preference read offers a retry before choosing the next step,
  * and a failed handle read falls back to the handle field.
  */
-function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; joinedFromInvite?: boolean }) {
+function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = "" }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource; inviteOutcome?: "rewarded" | "pending" | null; returnTo?: string }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
+  // REFER-verify-candidates-entry-verdict (D-3701): the done panel asks the server whether this account can use
+  // candidate search, as the referrer home already does (BUG-3347); while the verdict is loading or failed the
+  // entry stays hidden, so an ineligible account never sees it or fires the aggregate route that answers 403.
+  const searchVerdict = useQuery({ queryKey: ["goal-verify", "referrer-search-verdict"], queryFn: () => fetchCompanyAccess(fetchToken, { referrerSearch: true }), retry: false, staleTime: 60_000 });
+  // REFER-verify-waiting-requests (D-9999): the server hands the company's waiting requests to a
+  // newly verified referrer at once. Only a real count from their own inbox is shown; a pending,
+  // zero or failed read keeps today's next step exactly as it is (never an invented zero, D-086).
+  const inboxCount = useQuery({ queryKey: ["goal-verify", "inbox-count"], queryFn: () => fetchReferrerInboxCount(fetchToken), retry: false, staleTime: 60_000 });
+  const waitingCount = inboxCount.data ?? 0;
+  const reviewLabel = waitingCount === 1 ? "Review the request" : `Review ${waitingCount} requests`;
+  // Only an empty returnTo may be redirected to the queue; an explicit safe returnTo (D-1281/D-1407)
+  // or a request target keeps today's finishHref/finishLabel.
+  const showWaitingReview = !returnTo && waitingCount > 0;
+  const waitingLine = showWaitingReview
+    ? `${waitingCount === 1 ? "1 referral request is waiting for your review" : `${waitingCount} referral requests are waiting for your review`} at ${company.name}.`
+    : undefined;
   const primaryFunction = preferences.data?.preferAreas[0];
   const hasPreferences = hasReferrerPreferences(preferences.data);
   const checkingPreferences = preferences.isPending || preferences.isFetching;
+  // REFER-request-verify-return (D-1281): a safe same-origin returnTo becomes the post-verify
+  // primary link; a waiting-request target gets its own label, everything else keeps today's.
+  // REFER-conversation-unverified-gate (D-1407): only a real /referrer?request=<n> or /queue?request=<n>
+  // target is a request target; any other safe page return keeps its href with a truthful label.
+  const requestReturnTo = returnTo ? referrerPageReturnTo(returnTo) : "/referrer-setup";
+  const targetsRequest = /^\/(?:referrer|queue)\?request=\d+$/.test(requestReturnTo);
+  const finishHref = showWaitingReview ? "/queue" : targetsRequest ? requestReturnTo : returnTo || (hasPreferences ? "/referrer-home" : "/referrer-setup");
+  const finishLabel = showWaitingReview
+    ? reviewLabel
+    : targetsRequest
+      ? "Review the request"
+      : returnTo
+        ? /^\/conversation\/[^/?#]+/.test(returnTo) ? "Open the conversation" : "Continue"
+        : hasPreferences ? "Go to referrer home" : "Set up referring";
   const reason = preferences.isSuccess && !checkingPreferences
-    ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
+    ? waitingLine ?? (hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week.")
     : undefined;
   return (
     <GoalNextStep reason={reason}>
@@ -131,8 +183,8 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { com
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-g-tile border border-g-hairline"><BadgeCheck className="size-5 text-g-ink" strokeWidth={1.75} /></span>
         <p className="text-g-heading text-g-ink">You&apos;re verified at {company.name}.</p>
       </div>
-      <p className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">People whose referral requests you review see a verified badge at {company.name}. Your name and address stay hidden until you accept one.</p>
-      {joinedFromInvite ? <p role="status" className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">{JOINED_FROM_INVITE_MESSAGE}</p> : null}
+      <p className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">People whose referral requests you review see a verified badge at {company.name}. Your work email stays hidden from seekers; they see your name and title only after you accept one.</p>
+      {inviteOutcome ? <p role="status" className="mt-3 text-g-meta leading-[1.6] text-g-ink-2">{inviteOutcome === "rewarded" ? JOINED_FROM_INVITE_MESSAGE : JOINED_FROM_INVITE_PENDING_MESSAGE}</p> : null}
       <div className="mt-4 rounded-g-tile border border-g-hairline p-4">
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">What people see</p>
         <div className="mt-3 flex items-center gap-3">
@@ -144,8 +196,9 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { com
         </div>
       </div>
       <p className="mt-3 text-g-meta text-g-ink-3">Your badge stays on your account. Verify again here if your work email changes.</p>
-      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off. */}
-      <FindCandidatesEntry className="mt-4" getToken={fetchToken} />
+      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off.
+          REFER-verify-candidates-entry-verdict (D-3701): mounted only when the server's verdict allows it. */}
+      <FindCandidatesEntry className="mt-4" getToken={fetchToken} available={searchVerdict.data?.referrerSearchAvailable === true} />
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>
@@ -158,7 +211,10 @@ function VerifiedResult({ company, fetchToken, joinedFromInvite = false }: { com
             <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
           </>
         ) : (
-          <GoalButton variant="primary" touch="large" asChild><Link href={hasPreferences ? "/referrer-home" : "/referrer-setup"}>{hasPreferences ? "Go to referrer home" : "Set up referring"}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+          <>
+            <GoalButton variant="primary" touch="large" asChild><Link href={finishHref}>{finishLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+            {showWaitingReview ? <GoalButton variant="outline" className="ml-2" asChild><Link href="/referrer-setup">Set up referring</Link></GoalButton> : null}
+          </>
         )}
       </div>
     </GoalNextStep>
@@ -176,7 +232,8 @@ export default function GoalVerify() {
   const [companyQuery, setCompanyQuery] = useState("");
   const [inviteCode] = useState(readCoverageInviteCode);
   const [companyParam] = useState(readCoverageCompany);
-  const [joinedFromInvite, setJoinedFromInvite] = useState(false);
+  const [returnTo] = useState(readReturnTo);
+  const [inviteOutcome, setInviteOutcome] = useState<"rewarded" | "pending" | null>(null);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [sending, setSending] = useState(false);
@@ -196,8 +253,40 @@ export default function GoalVerify() {
   const visibleCompanies = companyFilter
     ? companies.filter(item => item.name.toLowerCase().includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter)))
     : companies;
-  const matchedCompany = companyParam ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam)) : undefined;
-  const selected = companies.find(item => item.slug === company) ?? matchedCompany;
+  const matchedCompany = companyParam.domain
+    ? companies.find(item => item.domains.some(domain => domain.toLowerCase() === companyParam.domain))
+    : companyParam.slug
+      ? companies.find(item => item.slug === companyParam.slug)
+      : undefined;
+  // REFER-home-reverify-context (D-33000): when no listed company is selected, read the signed-in account's own
+  // known work domain from the existing access read and offer it as a selectable company, even when the directory
+  // has no card for it. Signed-out accounts and accounts with no work domain keep D-997's no-selection behavior.
+  const ownDomainRead = useQuery({
+    queryKey: ["goal-verify", "own-work-domain"],
+    queryFn: () => fetchCompanyAccess(fetchToken),
+    enabled: isLoaded && isSignedIn && Boolean(directory.data) && !matchedCompany,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const ownDomain = normalizeAlertDomain(ownDomainRead.data?.domain ?? null) ?? "";
+  const ownListedCompany = ownDomain ? findCompanyByDomain(companies, ownDomain) : undefined;
+  const ownUnlistedCompany: PublicCompany | undefined = ownDomain && !ownListedCompany
+    ? {
+        slug: ownDomainSlug(ownDomain, companies),
+        name: ownDomain,
+        initials: companyInitialsFromDomain(ownDomain),
+        industry: "",
+        location: "",
+        functions: [],
+        blurb: "",
+        domains: [ownDomain],
+      }
+    : undefined;
+  const ownCompany = ownListedCompany ?? ownUnlistedCompany;
+  const pickedCompany = companies.find(item => item.slug === company) ?? (ownUnlistedCompany && company === ownUnlistedCompany.slug ? ownUnlistedCompany : undefined);
+  const selected = pickedCompany ?? matchedCompany ?? ownCompany;
+  const visibleOwnCompany = ownUnlistedCompany && (!companyFilter || ownUnlistedCompany.name.includes(companyFilter) || ownUnlistedCompany.domains.some(domain => domain.toLowerCase().includes(companyFilter))) ? ownUnlistedCompany : undefined;
+  const visibleCompanyOptions = visibleOwnCompany ? [visibleOwnCompany, ...visibleCompanies] : visibleCompanies;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
@@ -277,7 +366,10 @@ export default function GoalVerify() {
         const enrolled = await enrollWorkEmail(email.trim(), proof, fetchToken, inviteCode || undefined);
         // D-064: the invite is redeemed once; a successful enrollment clears the stored code.
         if (inviteCode) { try { window.sessionStorage.removeItem(COVERAGE_INVITE_SESSION_KEY); } catch { /* storage is best effort */ } }
-        if (enrolled.rewarded) setJoinedFromInvite(true);
+        if (enrolled.rewarded) setInviteOutcome("rewarded");
+        else if (enrolled.pendingFirstDecision) setInviteOutcome("pending");
+        // REFER-coverage-invite-funnel-events (D-3500): the verify step of a coverage invitation, once per invite outcome, no identifier.
+        if (enrolled.rewarded || enrolled.pendingFirstDecision) trackClarityEvent("journey_coverage_invite_verified");
       }
       catch (reason) {
         // A rejected receipt is spent or expired: the next try needs a new code.
@@ -319,7 +411,7 @@ export default function GoalVerify() {
   if (step === "done" && selected) {
     return (
       <Frame screen="verify-done" stage={3}>
-        <VerifiedResult company={selected} fetchToken={fetchToken} joinedFromInvite={joinedFromInvite} />
+        <VerifiedResult company={selected} fetchToken={fetchToken} inviteOutcome={inviteOutcome} returnTo={returnTo} />
       </Frame>
     );
   }
@@ -329,7 +421,7 @@ export default function GoalVerify() {
       <Frame screen="verify-company" stage={0}>
         <GoalNextStep reason={directory.isError ? "We could not load the companies. Try again to see who you can verify at." : "Pick the company you can open a work email at today."}>
           <Stage title="Where do you work?">
-            {directory.data ? (companies.length ? (
+            {directory.data ? (companies.length || ownUnlistedCompany ? (
               <>
                 <div className="mt-4">
                   <GoalField label="Search companies" htmlFor="goal-verify-company-search">
@@ -344,9 +436,9 @@ export default function GoalVerify() {
                     />
                   </GoalField>
                 </div>
-                {visibleCompanies.length ? (
+                {visibleCompanyOptions.length ? (
                   <div className="mt-4 grid gap-2 gdesk:grid-cols-2" role="radiogroup" aria-label="Company">
-                    {visibleCompanies.map(item => (
+                    {visibleCompanyOptions.map(item => (
                       <button key={item.slug} type="button" role="radio" aria-checked={selected?.slug === item.slug} onClick={() => setCompany(item.slug)} className={`flex min-h-14 items-center gap-3 rounded-g-tile border p-3 text-left transition-colors ${selected?.slug === item.slug ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
                         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-g-tile border border-g-hairline text-g-meta font-semibold">{item.initials}</span>
                         <span className="min-w-0 flex-1"><strong className="block text-g-label text-g-ink">{item.name}</strong><small className="block text-g-meta text-g-ink-3">@{item.domains[0]}</small></span>
@@ -362,7 +454,7 @@ export default function GoalVerify() {
               : directory.isError ? (
                 <p role="alert" className="mt-4 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{directory.error.message}</p>
               ) : <GoalSkeletonRows density="company" count={4} className="mt-4 px-0" />}
-            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline">Suggest it</Link> — we add companies after review.</p>
+            <p className="mt-4 text-g-meta text-g-ink-3">Company not listed? <Link href="/suggest-company" className="underline underline-offset-2 hover:no-underline max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Suggest it</Link> — we add companies after review.</p>
             <div className="mt-5">
               {directory.isError ? (
                 <GoalButton variant="primary" touch="large" busy={directory.isFetching} busyLabel="Trying again…" onClick={() => { void directory.refetch(); }}>Try again</GoalButton>
@@ -412,7 +504,7 @@ export default function GoalVerify() {
     <Frame screen="verify-code" stage={2}>
       <GoalNextStep reason="Enter the six digits from your work email.">
         <Stage title="Enter the code">
-          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Sent to <strong className="break-all text-g-ink">{email.trim()}</strong>. <button type="button" className="g-hit underline underline-offset-2 hover:no-underline" onClick={backToEmail}>Change</button></p>
           <div className="mt-4 flex gap-2 gdesk:gap-3" role="group" aria-label="6-digit code">
             {code.map((digit, i) => (
               <input

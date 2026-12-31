@@ -45,19 +45,56 @@ on:
         required: false
         type: string
         default: ""
+      serial:
+        description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
+        required: false
+        type: string
+      stale:
+        description: "Optional: '1' doctors /api/referrer/home-bundle to an empty inbox before /referrer-home loads, then reads the waiting-count card immediately and again after a 3s settle - the proof that an unconfirmed zero shows Checking, not 0. By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
+  # QA-device-no-republish: the served build a run tested is recorded as a commit status on that build.
+  statuses: write
 
 concurrency:
   group: live-qa-devices
   cancel-in-progress: false
 
 jobs:
+
+  # QA-live-account-exclusivity (D-150000000): the fixed D-393 demo seeker and referrer have one owner at a
+  # time across the live-QA workflows. Creating the tag ref refs/tags/qa-demo-account-lease succeeds for one
+  # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
+  # so a long real-device session finishes before the next workflow signs in.
+  demo-accounts-lease:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAccountLease.mjs --account-lease acquire
+
   devices:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
+    # can be freed for work that is actually queued while the trigger is being changed. Unset means on.
+    if: |
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    needs: demo-accounts-lease
+    # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
+    # version did not.
+    timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
     env:
       TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
       # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
@@ -78,18 +115,84 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # D-482/D-065: the plan and the device list are read before any session exists, and the run is refused when the
-      # account has no free slot or too few minutes. Nothing is charged either way.
-      - name: Resolve the devices and refuse the run when the plan cannot take it for free
+      # D-482 / FINAL-open-all §4.1: missing or malformed secrets stop the run before provider contact, naming only
+      # the keys. The demo passwords are masked here too, so nothing this lane types can appear in a log. The
+      # suspended password is required only while the ladder is on (NO_SHOW_EXPECTED=on, D-1165).
+      - name: Mask the demo passwords and refuse the run before any device when one is missing
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_SUSPENDED_PASSWORD: ${{ secrets.REVIEWER_SUSPENDED_PASSWORD }}
+          NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
+        shell: bash
+        run: |
+          for value in "$REVIEWER_SEEKER_PASSWORD" "$REVIEWER_REFERRER_PASSWORD" "$REVIEWER_SUSPENDED_PASSWORD" "$BROWSERSTACK_ACCESS_KEY"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+          node --input-type=module -e '
+            import { missingDeviceSecrets } from "./scripts/browserstack-devices.mjs";
+            const missing = missingDeviceSecrets(process.env);
+            if (missing.length) {
+              console.log(`::error::Real-device run refused: missing or malformed repository secret(s): ${missing.join(", ")}. Nothing was dispatched and nothing can be charged.`);
+              process.exit(1);
+            }
+          '
+
+      # D-482/D-065: the plan and the device list are read before any session exists, and the run is refused when the
+      # account has no free slot or too few minutes. Nothing is charged either way. DEVICE_BUILD_NAME is passed so the
+      # Android SDK's browserstack.yml groups its sessions under this run's build, the same name the iOS path and the
+      # sessions summary use.
+      # QA-device-no-republish (owner, 27 Dec 2026): the web deploy republishes the API's commit, so five deploy
+      # completions in one hour can all serve the same page build - and each one bought a device run that could only
+      # read what the last one had already read, 10 to 20 plan minutes at a time. A post-deploy run now starts only
+      # when the served page build differs from the one the last successful device run tested, recorded as a commit
+      # status on that build. The nightly and a manual dispatch always run: the first is the coverage cadence, the
+      # second is a person asking for a specific build.
+      - name: Decide whether this served build needs a device run
+        id: served
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to decide what to test"
+            exit 1
+          fi
+          echo "served build: $served"
+          echo "sha=$served" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" != "workflow_run" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$EVENT run: always proceeds"
+            exit 0
+          fi
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/served-build" and .state=="success")]|length' || echo 0)
+          if [ "${tested:-0}" != "0" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve the devices and refuse the run when the plan cannot take it for free
+        if: ${{ steps.served.outputs.changed == 'true' }}
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
         run: node scripts/browserstack-devices.mjs resolve --tier "$TIER" --out e2e/devices/devices.json --android-yml browserstack.yml
 
       # A deploy landing mid-run swaps the document under the device: run 51269370127 read one build at the gate and a
       # different one at the break, and the results list never mounted. Read the served sha twice, and only measure a
       # document that is holding still.
       - name: Refuse the run while production is being redeployed
+        if: ${{ steps.served.outputs.changed == 'true' }}
         shell: bash
         run: |
           read_sha() {
@@ -110,22 +213,13 @@ jobs:
             exit 1
           fi
 
-      - name: Mask the demo passwords
-        env:
-          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
-          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-        shell: bash
-        run: |
-          for value in "$SEEKER" "$REFERRER"; do
-            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
-          done
-
       # NO-SHOW-ban (D-1141, D-1165): the ladder ships dark, and "dark" is a fact about the environment this run is
       # pointed at, not a promise in a pull request. With the switch off the endpoints do not exist, so a live
       # 404 is the proof; with it on they exist and answer 401 without a session. The shared validator requires a
       # successful state read with strict JSON and the matching unauthenticated calls status; missing or invalid
       # expectation, unavailable or malformed state, and either mismatch fail here before any device is allocated.
       - name: Prove the no-show ladder's state where this run is pointed
+        if: ${{ steps.served.outputs.changed == 'true' }}
         id: no_show_preflight
         env:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
@@ -140,6 +234,7 @@ jobs:
             pnpm exec tsx e2e/devices/noShowExpectation.ts
 
       - name: Run both journeys on the iPhone and iPad devices
+        if: ${{ steps.served.outputs.changed == 'true' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -149,7 +244,11 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
-        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts
+        # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier had never been green, and every failure was a timeout at a
+        # different step on a different device each night - the shape of sessions competing rather than five defects.
+        # `serial=1` runs the same journeys on the same devices one at a time: green means the matrix was contention, and
+        # red with one device at a time means contention is dead and the next suspect is the app on a real network.
+        run: pnpm exec playwright test -c e2e/devices/playwright.devices.config.ts ${{ inputs.serial == '1' && '--workers=1' || '' }}
 
       # Android Chrome is not served by the CDP endpoint (it answers HTTP 404 Invalid Command), so it runs through the
       # provider's Node SDK, which starts the device itself and supplies the page. Same journeys, same assertions.
@@ -159,7 +258,7 @@ jobs:
       # preflight gate keeps a failed no-show expectation at zero device allocations: an iOS failure alone still
       # permits Android, but a failed preflight skips both runners.
       - name: Run both journeys on the Android device
-        if: ${{ always() && steps.no_show_preflight.outcome == 'success' && hashFiles('browserstack.yml') != '' }}
+        if: ${{ steps.served.outputs.changed == 'true' && always() && steps.no_show_preflight.outcome == 'success' && hashFiles('browserstack.yml') != '' }}
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
@@ -169,10 +268,14 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_SERIAL: ${{ inputs.serial }}
+          DEVICE_HOME_STALE: ${{ inputs.stale }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
-        timeout-minutes: 20
+        # DEVICE-CONTENTION: a serial run works two Android devices one after another, so the 20-minute limit sized for a
+        # parallel pair would kill the second device mid-journey.
+        timeout-minutes: ${{ inputs.serial == '1' && 50 || 20 }}
         # `timeout` inside the step, not only the step limit: a cancelled job took its log with it (run 51230082899's
         # log answers 404), while a process killed by this line still leaves everything it printed in the step.
         # From this directory, with no `-c`: the SDK resolves its own config file, and passing one it cannot parse is
@@ -181,10 +284,14 @@ jobs:
         run: |
           set +e
           # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
-          timeout --signal=SIGINT --kill-after=30 900 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
-            playwright test < /dev/null
+          serial_args=()
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
+          serial_limit=900
+          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_limit=2400; fi
+          timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+            playwright test "${serial_args[@]}" < /dev/null
           code=$?
-          echo "android sdk step exit=$code (124 means the 15-minute limit killed it)"
+          echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
           exit $code
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
@@ -223,3 +330,34 @@ jobs:
           # session id and dashboard link out of the log, and the log is where a lane reads the session a UI report
           # must carry.
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # QA-device-no-republish: the record the next post-deploy run reads. Written only when this run actually read the
+      # build and every device step that was meant to run succeeded, so a failed run leaves the build untested and the
+      # next deploy retries it rather than skipping it.
+      - name: Record the build this run tested
+        if: ${{ steps.served.outputs.changed == 'true' && success() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.served.outputs.sha }}" \
+            -f state=success -f context=device/served-build \
+            -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
+          echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
+
+  demo-accounts-lease-release:
+    needs: [demo-accounts-lease, devices]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAccountLease.mjs --account-lease release

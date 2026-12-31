@@ -30,11 +30,33 @@ async function getJson(path: string, fallback: string, prefetched?: Promise<Resp
   return { status: response.status, payload };
 }
 
-export async function fetchCompanyDirectory(): Promise<CompanyDirectoryResponse> {
-  const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR, takePrefetchedExplore("companies"));
-  const parsed = companyDirectoryResponseSchema.safeParse(payload);
-  if (status === 404 || !parsed.success) throw new Error(COMPANY_DIRECTORY_ERROR);
-  return parsed.data;
+// PERF-explore-one-search (D-1232): one directory read per page load. The early answer is taken once, so a
+// second caller (the page and the lazy Ask drawer) used to open a second /api/companies read; every caller
+// in the same query client (or every direct caller) now shares the read in flight. The cache clears when the
+// read settles, so a retry or an explicit invalidation still asks again.
+const directoryReadsByClient = new WeakMap<object, Promise<CompanyDirectoryResponse>>();
+let directoryRead: Promise<CompanyDirectoryResponse> | null = null;
+
+export function fetchCompanyDirectory(context?: { client?: object }): Promise<CompanyDirectoryResponse> {
+  const client = context?.client;
+  const shared = client ? directoryReadsByClient.get(client) : directoryRead;
+  if (shared) return shared;
+  const read = (async () => {
+    const { status, payload } = await getJson("/api/companies", COMPANY_DIRECTORY_ERROR, takePrefetchedExplore("companies"));
+    const parsed = companyDirectoryResponseSchema.safeParse(payload);
+    if (status === 404 || !parsed.success) throw new Error(COMPANY_DIRECTORY_ERROR);
+    return parsed.data;
+  })();
+  if (client) {
+    directoryReadsByClient.set(client, read);
+    const clear = () => { if (directoryReadsByClient.get(client) === read) directoryReadsByClient.delete(client); };
+    read.then(clear, clear);
+  } else {
+    directoryRead = read;
+    const clear = () => { if (directoryRead === read) directoryRead = null; };
+    read.then(clear, clear);
+  }
+  return read;
 }
 
 export async function fetchCompany(slug: string): Promise<PublicCompany> {

@@ -63,7 +63,7 @@ node "$(dirname "$0")/build-deploy-secrets.mjs" "$secrets_file"
 # cold container that could serve the list slowly or not at all still passed this gate. Both routes are now required,
 # through the version override, so a 200 here is the new version answering and not the old one still at 100%.
 poll_product(){
-  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code ccode rows out
+  local base="$1" hdr="${2:-}" timeout="${PRODUCT_TIMEOUT_SECONDS:-600}" start=$SECONDS slug code ccode rows out delay=10
   while (( SECONDS - start < timeout )); do
     # The list is the slowest of the three routes and the one a cold start reaches first: it has to answer 200 with
     # rows before anything else in this probe counts, because the directory route is read from it.
@@ -73,7 +73,8 @@ poll_product(){
     slug=${out#* }
     if [[ "$ccode" != 200 || "${rows:-0}" == 0 ]]; then
       echo "product probe: /api/companies HTTP=$ccode rows=${rows:-0} (waiting)"
-      sleep 10
+      sleep "$delay"
+      delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
       continue
     fi
     code=$(curl -sS -o "$secrets_dir/dir.json" -w '%{http_code}' --max-time 25 ${hdr:+-H "$hdr"} "$base/api/company-seo/directory/$slug" 2>/dev/null || echo 000)
@@ -83,7 +84,8 @@ poll_product(){
       return 0
     fi
     echo "product probe: /api/company-seo/directory/$slug HTTP=$code (waiting)"
-    sleep 10
+    sleep "$delay"
+    delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
   done
   echo "::error::The company list and a real company-jobs route did not both answer within ${timeout}s; this is the path a health check does not cover"
   return 1
@@ -135,7 +137,25 @@ rollback_to_current(){
     echo "::notice::Rollback verified: production answers $before_sha again on version $current"
     exit 1
   fi
-  echo "::error::Rollback to $current was issued but production does not answer $before_sha; the container image may still be the new one. Re-deploy the previous release with rollback.yml"
+  # DEPLOY-rollback-outcome-truth (D-170000, incidents #6845/#6911): the poll timed out on `before_sha`, so it proved
+  # nothing about what production serves now. Read the answer before reporting: a versions rollback cannot move a
+  # container image, so production may still be answering the promoted EXPECTED_SHA, healthy - telling an operator
+  # to re-deploy the previous release then would take a healthy production backwards.
+  local live_file live_status live_sha live_state answer
+  live_file=$(mktemp)
+  live_status=$(curl -sS --max-time 20 -o "$live_file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
+  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$live_file" 2>/dev/null || echo '- -')
+  rm -f "$live_file"
+  live_sha=${answer%% *}; live_state=${answer#* }
+  if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
+    echo "::error::Rollback to $current did not take: production is still answering the promoted release $EXPECTED_SHA (state ready), not the previous $before_sha. Nothing was rolled back; check before re-deploying the previous release"
+    exit 1
+  fi
+  if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$before_sha" ]]; then
+    echo "::notice::Rollback verified: production answers $before_sha again on version $current"
+    exit 1
+  fi
+  echo "::error::Rollback to $current was issued but production does not answer $before_sha; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}; the container image may still be the new one. Re-deploy the previous release with rollback.yml"
   exit 1
 }
 
@@ -223,6 +243,24 @@ set +e
 READY_TIMEOUT_SECONDS="${READY_TIMEOUT_SECONDS:-1800}" poll_cloudflare_readiness "$READY_URL" "$EXPECTED_SHA"
 ready_status=$?
 set -e
+# DEPLOY-verdict-names-what-happened (30 Dec 2026): an identity mismatch at the acceptance gate is not a failed
+# deploy. Decide what happened before anything considers a rollback: a newer release winning is a success, not a
+# reason to roll production backwards.
+if (( ready_status == 4 )); then
+  served_now=$(curl -sS --max-time 20 "$READY_URL" | jq -r '.commitSha // empty' 2>/dev/null || true)
+  verdict=$(classify_deploy_identity "$EXPECTED_SHA" "$served_now" "${before_sha:-}")
+  case "$verdict" in
+    superseded)
+      echo "::notice::Deploy verdict: superseded by a newer release - production serves ${served_now:0:12}, which carries $EXPECTED_SHA; nothing to verify and no rollback"
+      exit 0;;
+    converged)
+      echo "::notice::Deploy verdict: converged, nothing new - production already served $EXPECTED_SHA before this run"
+      exit 0;;
+    *)
+      echo "::warning::Deploy verdict: failed to reach its own target - production serves ${served_now:0:12} and $EXPECTED_SHA is not an ancestor of it"
+      rollback_to_current "Release $EXPECTED_SHA never answered its own sha on the promoted release (readiness gate after deploy)";;
+  esac
+fi
 if (( ready_status == 0 )); then
   direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
   [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }

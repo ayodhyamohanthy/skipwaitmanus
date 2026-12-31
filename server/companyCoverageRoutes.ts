@@ -12,16 +12,31 @@ export interface CompanyCoverageRouteDeps {
   presence?: (domain: string) => Promise<"present" | "none">;
   /** Display name for a registered domain, when the directory knows it. */
   companyName?: (domain: string) => Promise<string | undefined>;
+  /** Directory slug for a registered domain, when the directory knows it. */
+  companySlug?: (domain: string) => Promise<string | undefined>;
   now?: () => number;
 }
 
-/** SELECT-only: presence and a display name. No person, email, count or request is read (D-174). */
+/** SELECT-only: presence, a display name and a slug. No person, email, count or request is read (D-174). */
 export async function readCompanyCoverage(domain: string, deps: CompanyCoverageRouteDeps = {}): Promise<CompanyCoverageResponse> {
   const presence = deps.presence ?? getDomainReferrerPresence;
-  const nameOf = deps.companyName ?? (async (value: string) => (await resolveCompanyIdentities([value])).get(value)?.name);
-  const [state, name] = await Promise.all([presence(domain), nameOf(domain).catch(() => undefined)]);
+  const identityOf = async (value: string) => {
+    try { return (await resolveCompanyIdentities([value])).get(value); } catch { return undefined; }
+  };
+  const [state, identity] = await Promise.all([
+    presence(domain),
+    deps.companyName || deps.companySlug ? Promise.resolve(undefined) : identityOf(domain),
+  ]);
+  const name = deps.companyName ? await deps.companyName(domain).catch(() => undefined) : identity?.name;
+  const slug = deps.companySlug ? await deps.companySlug(domain).catch(() => undefined) : identity?.slug;
   const companyName = typeof name === "string" && name.trim() ? name.trim() : undefined;
-  return companyCoverageResponseSchema.parse({ domain, state: state === "present" ? "covered" : "waiting", ...(companyName ? { companyName } : {}) });
+  const companySlug = typeof slug === "string" && slug.trim() ? slug.trim() : undefined;
+  return companyCoverageResponseSchema.parse({
+    domain,
+    state: state === "present" ? "covered" : "waiting",
+    ...(companyName ? { companyName } : {}),
+    ...(companySlug ? { companySlug } : {}),
+  });
 }
 
 /**

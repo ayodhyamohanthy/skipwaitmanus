@@ -10,7 +10,12 @@ import { resultJob, resultPage } from "./jobsResults.fixtures";
 import JobsResultsPage, { jobsPageRequestKey } from "./JobsResultsPage";
 
 vi.mock("wouter", async importOriginal => ({ ...(await importOriginal<typeof import("wouter")>()), useLocation: () => ["/jobs", vi.fn()] }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+const state = vi.hoisted(() => ({ signedIn: false, betsImported: false }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, openSignIn: vi.fn() }), useUser: () => ({ user: null }) }));
+vi.mock("@/components/home/BestBets", () => {
+  state.betsImported = true;
+  return { default: () => <section aria-label="Your best bets" /> };
+});
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
@@ -29,13 +34,15 @@ function seedDocument(key: string, response: unknown = page) {
   document.body.appendChild(element);
   return element;
 }
+const jobsPage = () => <QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>;
 function mount() {
-  return render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
+  return render(jobsPage());
 }
 const resultsCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
 
 beforeEach(() => {
+  state.signedIn = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: !query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
@@ -55,6 +62,34 @@ afterEach(() => {
 });
 
 describe("JOBS-page-seed: the app paints the rows the worker already fetched", () => {
+  it("reads the document seed only once across rerenders of the same page", () => {
+    const seed = seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    const read = vi.spyOn(seed, "textContent", "get");
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    const { rerender } = mount();
+    rerender(jobsPage());
+    rerender(jobsPage());
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the best bets import for visitors and keeps the search and seeded list mounted while it loads after sign-in", async () => {
+    seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    const { rerender } = mount();
+    await act(() => vi.dynamicImportSettled());
+    expect(state.betsImported).toBe(false);
+    const search = screen.getByRole("searchbox", { name: "Search jobs" });
+    const list = screen.getByRole("list", { name: "Job results" });
+    state.signedIn = true;
+    rerender(jobsPage());
+    expect(screen.queryByRole("region", { name: "Your best bets" })).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search jobs" })).toBe(search);
+    expect(screen.getByRole("list", { name: "Job results" })).toBe(list);
+    expect(await screen.findByRole("region", { name: "Your best bets" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search jobs" })).toBe(search);
+    expect(screen.getByRole("list", { name: "Job results" })).toBe(list);
+  });
+
   it("renders the seeded page and never asks the API for it again", async () => {
     seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
     const fetchMock = vi.fn(async () => json({ place: null }));
@@ -271,5 +306,99 @@ describe("D-1150: the first /jobs request uses only its own page seed", () => {
     expect(requests).toEqual([plainKey]);
     await finish();
     expect(requests).toEqual([plainKey]);
+  });
+});
+
+// PERF-jobs-lighthouse: React's first commit can render nothing (the route is a lazy chunk), so the stream's
+// cleanup script sees only the server list in #root and keeps it; the page then renders below it and the
+// visitor sees the plain list above the real one (reproduced live at 390, 1 load in 6, 25 Dec 2026).
+describe("PERF-jobs-lighthouse: the server-rendered list never stays above the page", () => {
+  it("removes a server list left in the document when the page mounts", async () => {
+    const root = document.createElement("div");
+    root.id = "sw-test-root";
+    root.innerHTML = '<main data-skipwait-snapshot="jobs"><h1>Browse roles worth a referral.</h1><ul aria-label="Job results"><li>Server row</li></ul></main>';
+    document.body.appendChild(root);
+    seedDocument(jobsPageRequestKey({ q: "", location: undefined, industry: undefined }, 1));
+    vi.stubGlobal("fetch", vi.fn(async () => json({ place: null })));
+    try {
+      mount();
+      expect((await screen.findAllByText(page.jobs[0].title)).length).toBeGreaterThan(0);
+      expect(document.querySelector('[data-skipwait-snapshot="jobs"]')).toBeNull();
+      expect(screen.queryByText("Server row")).toBeNull();
+    } finally {
+      root.remove();
+    }
+  });
+});
+
+// PERF-jobs-lighthouse: the /jobs edge already ranked this first visit by the connection's country (D-1150) and
+// names it in the head. Asking /api/locations/default again held the seeded list behind a skeleton and a round
+// trip, and the page then often read the ranked list a second time (#4818).
+describe("PERF-jobs-lighthouse: the first /jobs paint uses the edge's country", () => {
+  const countryKey = "/api/jobs/results?loc=United+States&locDefault=1&offset=0";
+  const ranked = resultPage({ locationTotal: 1, jobs: [
+    resultJob(21, { title: "Search Engineer", locations: ["Seattle, WA"], locationMatch: true }),
+    resultJob(22, { title: "Analytics Engineer", locations: ["London"], locationMatch: false }),
+  ] });
+  function countryMeta(content = "United States") {
+    const meta = document.createElement("meta");
+    meta.name = "skipwait-location-default";
+    meta.content = content;
+    document.head.appendChild(meta);
+    return meta;
+  }
+  function watchLoading() {
+    const seen = { loading: false };
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[role="status"][aria-label="Loading job results"]')) seen.loading = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return { seen, stop: () => observer.disconnect() };
+  }
+  async function renderRoute() {
+    vi.resetModules();
+    const { default: JobExplorer } = await import("../JobExplorer");
+    return render(<QueryClientProvider client={client}><JobExplorer /></QueryClientProvider>);
+  }
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { document.querySelectorAll('meta[name="skipwait-location-default"]').forEach(meta => meta.remove()); });
+
+  it("paints the ranked seed in the edge's country with no lookup, no skeleton and no second read", async () => {
+    window.history.replaceState(null, "", "/jobs");
+    countryMeta();
+    seedDocument(countryKey, ranked);
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => json({ place: { label: "United States", countryCode: "US" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const loading = watchLoading();
+    try {
+      await renderRoute();
+      expect(await screen.findByRole("button", { name: "Details for Search Engineer" })).toBeTruthy();
+      expect(screen.getByTestId("jobs-location-default").textContent).toContain("Showing jobs in United States first, from your internet connection's country.");
+      expect(window.location.search).toBe("?loc=United+States");
+      expect(localStorage.getItem("skipwait:preferred-location")).toBe("United States");
+      expect(localStorage.getItem("skipwait:preferred-location-source")).toBe("network");
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      // The list's own follow-up reads (wall markers, the selected job's description) are unchanged.
+      const reads = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(reads.filter(url => url.startsWith("/api/locations/default") || url.startsWith("/api/jobs/results"))).toEqual([]);
+      expect(loading.seen.loading).toBe(false);
+    } finally {
+      loading.stop();
+    }
+  });
+
+  it.each([
+    ["a place the seeker typed", "/jobs", () => { localStorage.setItem("skipwait:preferred-location", "Bengaluru"); localStorage.setItem("skipwait:preferred-location-source", "typed"); }, "?location=Bengaluru"],
+    ["a place the seeker cleared", "/jobs", () => localStorage.setItem("skipwait:preferred-location-source", "cleared"), ""],
+    ["a link that names a place", "/jobs?loc=India", () => {}, "?loc=India"],
+  ])("never overrides %s", async (_case, path, prepare, search) => {
+    window.history.replaceState(null, "", path);
+    prepare();
+    countryMeta();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("/api/jobs/results") ? json(resultPage()) : json({ place: null })));
+    await renderRoute();
+    await waitFor(() => expect(screen.getAllByText(page.jobs[0].title).length).toBeGreaterThan(0));
+    expect(window.location.search).toBe(search);
+    expect(localStorage.getItem("skipwait:preferred-location-source")).not.toBe("network");
   });
 });

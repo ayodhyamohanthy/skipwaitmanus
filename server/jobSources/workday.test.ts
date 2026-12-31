@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GuardedFetchOptions } from "./fetch";
 import { ADMITTED_WORKDAY_TARGETS, setAdmittedWorkdayTargetsForTests, workdayTargetAdmitted } from "./sourceAdmission";
 import {
-  WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayJobBoard, noteWorkdayThrottle, resetWorkdayThrottleForTests,
-  parseWorkdayPostingJsonLd, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl,
-  workdaySearchBody, workdaySearchUrl, workdayTargetOf,
+  WORKDAY_DETAIL_RETRY_MS, WORKDAY_MIN_HOST_INTERVAL_MS, WORKDAY_PAGE_SIZE, clearWorkdayThrottle, fetchWorkdayDetailRemoteType,
+  fetchWorkdayJobBoard, noteWorkdayThrottle, parseWorkdayDetailRemoteType, resetWorkdayDetailStateForTests,
+  resetWorkdayThrottleForTests, parseWorkdayPostingJsonLd, resolveWorkdayWorkModeInBackground, workdayDetailTargetOf,
+  workdayDetailUrl, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdayRemoteTypeMode,
+  workdaySearchBody, workdaySearchUrl, workdayTargetOf, workdayWorkModeFromLocation,
 } from "./workday";
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
@@ -15,13 +18,19 @@ const EXPEDIA = "expedia.wd108.myworkdayjobs.com/search";
 const GENPACT = "genpact.wd108.myworkdayjobs.com/External_Careers";
 const SALESFORCE = "salesforce.wd12.myworkdayjobs.com/External_Career_Site";
 const POSTMAN = "postman.wd108.myworkdayjobs.com/careers";
+const BARCLAYS = "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays";
+const BROWSERSTACK = "browserstack.wd3.myworkdayjobs.com/External";
+const NVIDIA = "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
+const CROWDSTRIKE = "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers";
+const VISA = "visa.wd5.myworkdayjobs.com/Visa";
+const SAMSUNG = "sec.wd3.myworkdayjobs.com/Samsung_Careers";
 beforeEach(() => { resetWorkdayThrottleForTests(); setAdmittedWorkdayTargetsForTests([ACCENTURE]); });
 afterEach(() => setAdmittedWorkdayTargetsForTests(null));
 
 describe("workday admission", () => {
   it("admits exactly the tenants that answer our client", () => {
     setAdmittedWorkdayTargetsForTests(null);
-    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN]);
+    expect(ADMITTED_WORKDAY_TARGETS).toEqual([EXPEDIA, GENPACT, SALESFORCE, POSTMAN, BARCLAYS, BROWSERSTACK, NVIDIA, CROWDSTRIKE, VISA, SAMSUNG]);
   });
 
   it("admits Genpact, Salesforce and Postman by exact host and site, and no neighbouring site on the same host", async () => {
@@ -50,7 +59,18 @@ describe("workday admission", () => {
     expect(result.ok && result.jobs.map(job => job.title)).toEqual(["Specialist - F&A - R2R 4A"]);
   });
 
-  it("still refuses the five tenants whose host answers our client a Cloudflare challenge, before any request", async () => {
+  // COMPANY-workday-refusals (owner, 29 Dec 2026): the old name said all five hosts answer "a Cloudflare challenge",
+  // which was false for Accenture and imprecise for the rest. All five are still refused, because none can be read to
+  // completion, and each reason below is what was measured rather than a general claim about the host:
+  //   citi      robots.txt disallows the site the token names (`Disallow: /2/`), refused before any request;
+  //   target    one 200 at 13:26:35 on 27 Dec between 429s at 13:24:14, 13:24:25, 13:26:14, 13:26:55 and 13:27:15,
+  //             against a board needing ~100 pages;
+  //   workday   200 at 13:24:14 on 27 Dec then 429 on all four attempts through 13:27:26, against ~17 pages;
+  //   ghr       genuinely challenged to the catalog client;
+  //   accenture a cold 200 with total 2000 on 27 Dec and a 429 on the first request on 29 Dec - it varies by the day,
+  //             and 2000 openings at 20 a page is 100 pages either way, so the reason is page count, not a challenge.
+  // The assertion is unchanged: refused, and refused before any request is made.
+  it("refuses each Workday tenant that cannot be read whole, before any request, for the reason recorded per tenant", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     let called = 0;
     const fetchImpl = (async () => { called += 1; return new Response("{}", { status: 200 }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
@@ -361,16 +381,24 @@ describe("Workday spacing and budget, because the limit is a short window per cl
 
   it("stops at its page budget, publishing what it read with a cursor rather than a truncated board as complete", async () => {
     let calls = 0;
-    const fetchImpl = (async () => { calls += 1; return new Response(JSON.stringify({ total: 2000, jobPostings: full() }), { status: 200, headers: { "content-type": "application/json" } }); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    // Each page serves its own twenty postings, the way a real board does. A stub that repeats one page now ends the
+    // walk on the second page, because a window that adds no new ids is the end of the board.
+    const fetchImpl = (async (_url: string, init: { body?: string }) => {
+      calls += 1;
+      const offset = JSON.parse(String(init?.body ?? "{}")).offset ?? 0;
+      const rows = Array.from({ length: WORKDAY_PAGE_SIZE }, (_, n) => posting(offset + n + 1));
+      return new Response(JSON.stringify({ total: 2000, jobPostings: rows }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
       { provider: "workday", boardToken: "accenture.wd103.myworkdayjobs.com/AccentureCareers" },
       { fetchImpl, pageBudget: 3, sleep: async () => undefined },
     );
     // Partial, not complete: the rows are published, the cursor says where the next sweep carries on, and the route
-    // labels a board that still carries a cursor "partial" (isPartialBoardCursor).
-    // The stub serves the same 20 rows each page, so the ids dedupe to 20 while the offset still advances three pages.
-    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 3}`);
+    // labels a board that still carries a cursor "partial" (isPartialBoardCursor). Each page serves its own twenty
+    // postings, so sixty distinct ids are read and the cursor stands at 60.
+    expect(result.ok && result.jobs).toHaveLength(WORKDAY_PAGE_SIZE * 3);
+    // JOBS-absence-by-pass: the cursor carries the pass it belongs to (`cursor:<offset>@pass:<iso>`).
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 3}@pass:`));
     expect(calls).toBe(3);
   });
 
@@ -418,15 +446,18 @@ describe("Workday location and completeness (measured 23 Dec 2026)", () => {
     expect(job).toMatchObject({ rawLocation: "2 Locations", locations: [] });
   });
 
-  it("publishes a read that came back short of the board's total as partial, with a cursor", async () => {
+  it("ends the pass when the board stops serving new rows short of the total it reports", async () => {
     setAdmittedWorkdayTargetsForTests(null);
     const rows = Array.from({ length: 20 }, (_, n) => posting(n));
     const short = Array.from({ length: 10 }, (_, n) => posting(100 + n));
     const result = await read([{ total: 115, jobPostings: rows }, { total: 115, jobPostings: short }]);
-    // The rows surface (the India slice is the point), and the cursor keeps the board marked partial until a sweep
-    // reaches the total the board reports.
+    // The board says 115 and then serves the same ten rows again. A window that adds nothing is the end of what it will
+    // give, so the pass completes at the 30 distinct postings it actually served rather than climbing a cursor forever
+    // towards a total the board does not honour. The rows still surface; only the label changes.
     expect(result.ok && result.jobs).toHaveLength(30);
-    expect(result.ok && result.etag).toMatch(/^cursor:\d+$/);
+    expect(result.ok && result.etag).toBeNull();
+    // The read started at the top and ended at the board's own end, so it was itself a whole pass over the board.
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("end");
   });
 
   it("reports complete when the read matches the board's total", async () => {
@@ -451,9 +482,9 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 1, sleep: async () => {} });
     expect(result.ok).toBe(true);
     expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE}@pass:`));
     // The same shape the route reads as "partial" (isPartialBoardCursor in sync.ts).
-    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+$/);
+    expect(result.ok ? result.etag : "").toMatch(/^cursor:\d+@pass:/);
   });
 
   // Measured live on Salesforce, 23 Dec 2026 18:00Z: the sixteenth window reached the end of a 1,193-posting board,
@@ -472,6 +503,57 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     // The walk is over, so the cursor clears; but the read is not whole, so nothing may be closed on it.
     expect(result.ok && result.etag).toBeNull();
     expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  // Genpact, measured 24-25 Dec 2026: published 1,185 flat across six sweeps while resumesAt climbed 4200 -> 4680. The
+  // walk could not end: Workday's total is its 2,000 cap, a capped total is never trusted as a size, and past the end
+  // the API keeps returning full pages of ids already served, so no short page ever arrives.
+  // JOBS-cap-repeat (owner, 26 Dec 2026): at the cap the repetition is the cap talking, not the board ending. This is
+  // Genpact, which closed 255 live postings on a repeated window at a 2,000 total and had 100 of them re-added by the
+  // next pass. The end must name itself `cap` so the store closes nothing on it.
+  it("ends at the cap, closing nothing, when a window repeats on a board reporting the cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const repeated = full(1);
+    const fetchImpl = (async () => page(2000, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:100" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.jobs.length).toBe(WORKDAY_PAGE_SIZE);
+    expect(result.ok && result.etag).toBeNull();
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  // The same repeated window on a board that reports a size below the cap is still the board's own end: the board told
+  // us how many postings it has and then stopped adding new ones, so the pass may close what it did not return.
+  it("ends the pass on a repeated window when the board's reported total is below the cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    const repeated = full(1);
+    const fetchImpl = (async () => page(1193, repeated)) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:100" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.notModified === false && result.passComplete).toBe(true);
+    expect(result.ok && result.notModified === false && result.whole).toBe(false);
+  });
+
+  it("ends the pass without a request once the resume point is past the API's own cap", async () => {
+    setAdmittedWorkdayTargetsForTests(null);
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return page(2000, full(1)); }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const result = await fetchWorkdayJobBoard(
+      { provider: "workday", boardToken: EXPEDIA, etag: "cursor:4680" },
+      { fetchImpl, sleep: async () => {} },
+    );
+    expect(result.ok).toBe(true);
+    expect(calls).toBe(0);
+    expect(result.ok && result.etag).toBeNull();
+    // A cap end names itself, so the store can refuse to close a posting on it.
+    expect(result.ok && result.notModified === false && result.passComplete).toBe("cap");
   });
 
   it("reports a single pass that starts at the top and reaches the end as whole", async () => {
@@ -495,7 +577,7 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     );
     expect(JSON.parse(bodies[0]).offset).toBe(WORKDAY_PAGE_SIZE);
     expect(result.ok && result.jobs[0].externalId).toBe("R0021");
-    expect(result.ok && result.etag).toBe(`cursor:${WORKDAY_PAGE_SIZE * 2}`);
+    expect(result.ok && result.etag).toMatch(new RegExp(`^cursor:${WORKDAY_PAGE_SIZE * 2}@pass:`));
   });
 
   it("clears the cursor when the read reaches the board's own total, so the board is complete", async () => {
@@ -508,5 +590,141 @@ describe("Workday partial boards and the resume cursor (23 Dec 2026)", () => {
     const result = await fetchWorkdayJobBoard({ provider: "workday", boardToken: EXPEDIA }, { fetchImpl, pageBudget: 6, sleep: async () => {} });
     expect(result.ok && result.jobs.length).toBe(30);
     expect(result.ok && result.etag).toBe(null);
+  });
+});
+
+// JOBS-workday-work-mode (#5730): the list payload carries no mode, so the posting's own location label is read
+// ("Remote, UK", "Hybrid - London", "Taiwan - Remote"); a label with no mode word stays unknown, never onsite.
+describe("Workday work mode from the posting's own location label (#5730)", () => {
+  const target = workdayTargetOf(GENPACT)!;
+
+  it.each([
+    ["Remote, UK", "remote"],
+    ["Remote, WA, US", "remote"],
+    ["Taiwan - Remote", "remote"],
+    ["Hybrid - London", "hybrid"],
+    ["Japan - Tokyo", "unknown"],
+    ["1702-HS Malaysia: Sunway Geo Tower Jalan, Selangor, Malaysia", "unknown"],
+    ["India - Gurgaon", "unknown"],
+  ])("reads %s as %s and leaves the stored location unchanged", (location, mode) => {
+    const job = workdayJobOf(target, { title: "Role", externalPath: "/job/x/y_1", locationsText: location });
+    expect(job?.workMode).toBe(mode);
+    expect(job?.locations).toEqual([location]);
+  });
+
+  it("never defaults a label with no mode word to onsite", () => {
+    expect(workdayJobOf(target, { title: "Role", externalPath: "/job/x/y_1", locationsText: "Bengaluru" })?.workMode).toBe("unknown");
+    expect(workdayWorkModeFromLocation("")).toBe("unknown");
+    expect(workdayWorkModeFromLocation(null)).toBe("unknown");
+  });
+});
+
+// Observed live on the admitted tenants 27 Dec 2026: Genpact answers remoteType "Hybrid"/"Office", Salesforce
+// "Remote Home-Based"/"Office - Flexible"; Postman and Expedia answer no remoteType at all.
+describe("Workday detail remoteType mapping (#5730)", () => {
+  it.each([
+    ["Remote Home-Based", "remote"],
+    ["remote home-based", "remote"],
+    ["Hybrid", "hybrid"],
+    ["Office", "onsite"],
+    ["On-Site", "onsite"],
+    ["Office - Flexible", "unknown"],
+    ["", "unknown"],
+    [null, "unknown"],
+    ["Something New", "unknown"],
+  ])("maps %j to %s", (value, mode) => expect(workdayRemoteTypeMode(value)).toBe(mode));
+
+  it("reads jobPostingInfo.remoteType and returns null for a payload without a detail answer", () => {
+    expect(parseWorkdayDetailRemoteType({ jobPostingInfo: { remoteType: "Remote Home-Based" } })).toEqual({ remoteType: "Remote Home-Based" });
+    expect(parseWorkdayDetailRemoteType({ jobPostingInfo: { title: "Role" } })).toEqual({ remoteType: null });
+    expect(parseWorkdayDetailRemoteType({ errorCode: "404", message: "Not found" })).toBeNull();
+    expect(parseWorkdayDetailRemoteType(null)).toBeNull();
+  });
+});
+
+describe("Workday detail endpoint from the posting's apply URL (#5730)", () => {
+  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654";
+
+  it("builds the CXS detail URL, stripping the locale segment and a trailing /apply", () => {
+    const parsed = workdayDetailTargetOf(apply)!;
+    expect(parsed.target).toEqual({ host: "genpact.wd108.myworkdayjobs.com", site: "External_Careers", tenant: "genpact" });
+    expect(parsed.externalPath).toBe("/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654");
+    expect(workdayDetailUrl(parsed.target, parsed.externalPath)).toBe(
+      "https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/1702-HS-Malaysia-Sunway-Geo-Tower-Jalan-Selangor-Malaysia/Associate---Trust---Safety-5A_JR10039654",
+    );
+    expect(workdayDetailTargetOf(`${apply}/apply`)?.externalPath).toBe(parsed.externalPath);
+    expect(workdayDetailTargetOf("https://salesforce.wd12.myworkdayjobs.com/en-US/External_Career_Site/job/Taiwan---Remote/Manager--Tableau_JR371573-1")?.target.site).toBe("External_Career_Site");
+  });
+
+  it("refuses a non-Workday, insecure or malformed URL", () => {
+    for (const bad of [
+      "https://example.com/job/x/y",
+      "http://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/y",
+      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/",
+      "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/x/../y",
+      "not a url", "",
+    ]) expect(workdayDetailTargetOf(bad), bad).toBeNull();
+  });
+});
+
+describe("Workday detail read stays bounded and never invents a mode (#5730)", () => {
+  const apply = "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1";
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  beforeEach(() => { resetWorkdayDetailStateForTests(); setAdmittedWorkdayTargetsForTests([GENPACT]); });
+
+  it("sources the mode from remoteType and persists it over unknown", async () => {
+    const persist = vi.fn(async () => true);
+    let seen = "";
+    const fetchImpl = (async (url: string) => { seen = String(url); return json({ jobPostingInfo: { remoteType: "Remote Home-Based" } }); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    await resolveWorkdayWorkModeInBackground(91, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+    expect(seen).toBe("https://genpact.wd108.myworkdayjobs.com/wday/cxs/genpact/External_Careers/job/Malaysia/Role_JR1");
+    expect(persist).toHaveBeenCalledWith(91, "remote");
+  });
+
+  it("persists nothing for Office - Flexible or a missing remoteType", async () => {
+    for (const remoteType of ["Office - Flexible", undefined]) {
+      resetWorkdayDetailStateForTests();
+      const persist = vi.fn(async () => true);
+      const fetchImpl = (async () => json({ jobPostingInfo: remoteType === undefined ? { title: "x" } : { remoteType } })) as unknown as GuardedFetchOptions["fetchImpl"];
+      await resolveWorkdayWorkModeInBackground(92, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+      expect(persist).not.toHaveBeenCalled();
+    }
+  });
+
+  it("leaves the row unknown on a malformed detail answer", async () => {
+    const persist = vi.fn(async () => true);
+    const fetchImpl = (async () => json({ unexpected: true })) as unknown as GuardedFetchOptions["fetchImpl"];
+    await resolveWorkdayWorkModeInBackground(94, apply, { fetchImpl, persist, now: () => 1_000_000, sleep: async () => {} });
+    expect(persist).not.toHaveBeenCalled();
+  });
+
+  it("records a 429 on the host, persists nothing and does not retry the same job", async () => {
+    let calls = 0;
+    const persist = vi.fn(async () => true);
+    const fetchImpl = (async () => { calls += 1; return json({ error: "rate limited" }, 429); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    const now = 1_000_000;
+    await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now, sleep: async () => {} });
+    expect(calls).toBe(1);
+    expect(persist).not.toHaveBeenCalled();
+    expect(workdayHostReadyAt("genpact.wd108.myworkdayjobs.com")).toBeGreaterThan(now);
+    await resolveWorkdayWorkModeInBackground(93, apply, { fetchImpl, persist, now: () => now + WORKDAY_DETAIL_RETRY_MS - 1, sleep: async () => {} });
+    expect(calls).toBe(1);
+  });
+
+  it("makes no request for a tenant that is not admitted", async () => {
+    setAdmittedWorkdayTargetsForTests([ACCENTURE]);
+    let calls = 0;
+    const fetchImpl = (async () => { calls += 1; return json({ jobPostingInfo: { remoteType: "Remote Home-Based" } }); }) as unknown as GuardedFetchOptions["fetchImpl"];
+    expect(await fetchWorkdayDetailRemoteType(workdayTargetOf(GENPACT)!, "/job/x/y_1", { fetchImpl })).toEqual({ ok: false, reason: "invalid_input" });
+    expect(calls).toBe(0);
+  });
+
+  it("holds the host's minimum interval before a second detail request", async () => {
+    let clock = 1_000_000; const sleeps: number[] = [];
+    const fetchImpl = (async () => json({ jobPostingInfo: { remoteType: "Hybrid" } })) as unknown as GuardedFetchOptions["fetchImpl"];
+    const target = workdayTargetOf(GENPACT)!;
+    await fetchWorkdayDetailRemoteType(target, "/job/x/y_1", { fetchImpl, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+    await fetchWorkdayDetailRemoteType(target, "/job/x/y_2", { fetchImpl, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+    expect(sleeps).toEqual([WORKDAY_MIN_HOST_INTERVAL_MS]);
   });
 });

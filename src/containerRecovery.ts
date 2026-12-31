@@ -33,6 +33,57 @@ async function isProxyDiagnostic(response: Response, diagnostic: string): Promis
 const STARTING_RETRY_DELAY_MS = 400;
 
 /**
+ * DEPLOY-validating-503 (#6295): while a deploy rolls the API container, the new instance answers product routes
+ * with a retryable 503 `{ ok: false, state: "validating", service: "skipwait-api" }` and `Retry-After: 1` until its
+ * schema validation passes (`server/schemaValidatingGate.ts`). The single 400 ms retry above is shorter than that
+ * window: on 28 Dec 2026 live QA on /approve recorded 11 of these 503s from one page load three seconds after a
+ * deploy switched the container. A safe request that gets this exact answer is retried while the container says it
+ * is validating, waiting the Retry-After it names, at most VALIDATING_RETRY_ATTEMPTS times. Every other 503 keeps
+ * the one 400 ms retry, mutations are never retried, and a container that never finishes validating returns its
+ * 503 once the attempts are spent.
+ */
+export const VALIDATING_RETRY_ATTEMPTS = 5;
+const VALIDATING_MAX_WAIT_MS = 1000;
+
+async function isSchemaValidatingResponse(response: Response): Promise<boolean> {
+  if (response.status !== 503) return false;
+  try {
+    const body = await response.clone().json() as { ok?: unknown; state?: unknown; service?: unknown };
+    return body.ok === false && body.state === "validating" && body.service === "skipwait-api";
+  } catch {
+    return false;
+  }
+}
+
+function validatingRetryDelayMs(response: Response): number {
+  const raw = response.headers.get("retry-after");
+  const seconds = raw === null ? NaN : Number(raw);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, VALIDATING_MAX_WAIT_MS);
+  return STARTING_RETRY_DELAY_MS;
+}
+
+async function retryWhileValidating(
+  container: ContainerRecoveryStub,
+  request: Request,
+  first: Response
+): Promise<Response> {
+  let last = first;
+  for (let attempt = 1; attempt <= VALIDATING_RETRY_ATTEMPTS; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, validatingRetryDelayMs(last)));
+    const retry = await container.fetch(request.clone());
+    startingRetries += 1;
+    console.warn("[container] 503 answered while the container was validating; retried", {
+      path: new URL(request.url).pathname,
+      attempt,
+      retryStatus: retry.status,
+    });
+    if (!await isSchemaValidatingResponse(retry)) return retry;
+    last = retry;
+  }
+  return last;
+}
+
+/**
  * DEPLOY-restart-503, made observable (owner, 20 Dec): a plain in-process count of the retries this process has
  * served, exposed on /api/health so a deploy or a probe can see whether the retry has ever fired. It resets when
  * the process restarts, which is honest: it describes the process that is answering.
@@ -48,6 +99,7 @@ async function retryOnceWhenStarting(
   response: Response
 ): Promise<Response> {
   if (response.status !== 503 || !isSafeMethod(request)) return response;
+  if (await isSchemaValidatingResponse(response)) return retryWhileValidating(container, request, response);
   await new Promise(resolve => setTimeout(resolve, STARTING_RETRY_DELAY_MS));
   const retry = await container.fetch(request.clone());
   startingRetries += 1;

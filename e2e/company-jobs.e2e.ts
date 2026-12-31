@@ -84,6 +84,11 @@ for (const width of [1280, 390]) {
       // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
       // writes nothing; it is expected, not unexpected.
       if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Synthetic browse must not write" }, 405);
@@ -209,6 +214,11 @@ for (const width of [320, 360, 390, 1280]) {
       // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
       // writes nothing; it is expected, not unexpected.
       if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Signed-out header check must stay read-only" }, 405);

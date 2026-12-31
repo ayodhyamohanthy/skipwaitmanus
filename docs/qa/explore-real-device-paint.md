@@ -87,3 +87,47 @@ The signed-in access-read deferral is not measurable in the signed-out local cap
 real-device BrowserStack run on the same `ios-large` profile showing the `/explore` paint inside the
 device budget, with the session id and build name recorded; the QA filer closes #4994 on that pass
 (D-409). Only that closure counts as live proof.
+
+## Instrument: naming the boot layer on the real iPhone (D-1212 (3)(c))
+
+Run 51913865581 (26 Dec, page build `b0fee6539`) read `ios-large` `/explore` LCP 136 ms with
+`lcp_element=detached 18785px², removed before the read by an unknown layer` and
+`app_mounted_ms=not reported`, while Android Chrome in the same run read `app_mounted_ms=251` and a
+named element. The init script (`page.addInitScript(installPerformanceObservers)`) can arrive after the
+app mounted on the real iPhone: the boot layer is gone and `__swMounted` is already true, so the setter
+never fires and the boot-layer observer starts after the removals.
+
+The prerendered snapshot now carries `BOOT_TIMING_SCRIPT` (`scripts/prerender-public-pages.tsx`), an
+inline script that runs while the HTML is parsed, before the app bundle. It installs the `__swMounted`
+setter and a MutationObserver on `document` that records when `#sw-static-shell` and
+`[data-skipwait-snapshot]` leave the page. `installPerformanceObservers` keeps those readings when it
+arrives late instead of resetting them. Red-first tests: `scripts/deviceLcpCutoff.test.ts` (late init
+script keeps the page's boot timing and names the buffered detached paint's layer from it) and
+`scripts/prerenderOutput.test.ts` (the `/explore` snapshot carries the script once; bare shells stay
+untouched; the script records the mount and both removals).
+
+Local engine probe (built `dist/public/explore.html` served locally, init script injected only after
+the app mounted, viewport 390×844): WebKit recorded `__appMountedAt=343`, `__bootGone={shell:548,
+snapshot:378}` with the inline script already gone with the snapshot from `#root`; the late
+`installPerformanceObservers` kept both values and read LCP 620 ms on `p "Ask a verified employee…"`.
+Chromium recorded `appMountedAt=195.7`, `bootGone={shell:379.9, snapshot:229.1}` and read LCP 424 ms.
+That proves the page-side recording and late-init preservation in a real WebKit engine; the
+`ios-large` run after deploy remains the D-1212 (3)(c) proof.
+
+### Real-device reading (28 Dec 2026, D-1212 (3)(c))
+
+Automatic nightly run [52186703604](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/52186703604)
+(27 Dec 23:15Z, build `skipwait-devices-52186703604`, BrowserStack build
+`1bc41886c00b67bf4090efa566ba354d3c39a842`), `ios-large` (iPhone 16 Pro Max, Safari, BrowserStack),
+`ask-and-accept` session `2b67fc5197ad4647cddedc5091c82d19934d837c` (passed), live page build
+`cacfe9dda51e539fd28ecc4bbd855e7ce9acfef6` (contains `238edd37c`, `80e9783cc` and `a618c43fb`):
+
+- `/explore` LCP **891 ms** (device budget 2.5 s), `cls=0`, `fcp=891`, `ttfb=798`, `lcp_cut_at_input_ms=17928`.
+- `lcp_element=detached 19175px², painted by the prerendered snapshot (removed at 899 ms)`, `app_mounted_ms=889`.
+- 156 requests (116 assets, 25 own API, 10 third-party, 1 image; 6 of 156 over 1 s), slowest
+  `/api/company-referrals/access` 2832 ms.
+
+The same named layer and mount time read on the next live page build `ec9e09781` in manual runs
+`52203045307` (846 ms / `app_mounted_ms=844`, session `c8060ff0806059b7110d46368696f900abc64051`) and
+`52200703922` (956 ms / `app_mounted_ms=954`). #4994 is closed; the reading is recorded on the issue
+and the row is `done` (D-1950).

@@ -13,7 +13,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { HOOK_MARKER, autoSetupAllowed, hookScript, planHook } from "./syncCloneCore.mjs";
+import { HOOK_MARKER, LANE_HOOK_MARKER, autoSetupAllowed, hookScript, laneHookScript, planHook, planLaneHooks } from "./syncCloneCore.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LABEL = "me.skipwait.sync-clone";
@@ -41,24 +41,66 @@ function stableScript(top) {
 function hookState(top) {
   const common = tryGit(["rev-parse", "--git-common-dir"], top);
   if (!common) return null;
-  const file = path.join(path.resolve(top, common), "hooks", "post-commit");
-  return { file, existing: existsSync(file) ? readFileSync(file, "utf8") : null, hooksPathSet: tryGit(["config", "--get", "core.hooksPath"], top) !== null };
+  const dir = path.join(path.resolve(top, common), "hooks");
+  const read = name => { const file = path.join(dir, name); return existsSync(file) ? readFileSync(file, "utf8") : null; };
+  const file = path.join(dir, "post-commit");
+  // PROCESS-lane-attribution (29 Dec 2026): the lane hooks live in the same folder, so one install covers both.
+  return {
+    file,
+    existing: read("post-commit"),
+    hooksPathSet: tryGit(["config", "--get", "core.hooksPath"], top) !== null,
+    dir,
+    laneExisting: { "pre-commit": read("pre-commit"), "commit-msg": read("commit-msg") },
+  };
 }
 
-/** --install-hook / --uninstall-hook. Exit 0 when done or nothing to do, 1 when another tool's hook is in the way. */
+/**
+ * --install-hook / --uninstall-hook. Exit 0 when done or nothing to do, 1 when another tool's hook is in the way.
+ *
+ * PROCESS-lane-attribution (29 Dec 2026): one install now covers both jobs - the auto-push post-commit hook and the
+ * two lane hooks, pre-commit and commit-msg, which live in the same folder. The lane id is recorded in the clone's
+ * own config, so a plain `git commit -m` carries the trailer with no helper and no environment at commit time. When
+ * no id is known at install time the hooks are still installed; the trailer then waits for the id, and nothing is
+ * refused.
+ */
 export function hook(top, install, say) {
   const state = hookState(top);
   if (!state) { say("cannot find this clone's git folder"); return 1; }
   const plan = planHook({ ...state, install });
-  if (plan.action === "report") { say(`auto-push hook not installed: ${plan.reason}`); return 1; }
-  if (plan.action === "remove") { rmSync(state.file, { force: true }); say(`auto-push hook removed (${state.file})`); return 0; }
-  if (plan.action === "none") { say(`auto-push hook: ${plan.reason}`); return 0; }
-  const text = hookScript({ node: process.execPath, scripts: [path.join(HERE, "sync-clone.mjs"), stableScript(top)] });
-  mkdirSync(path.dirname(state.file), { recursive: true });
-  writeFileSync(state.file, text);
-  chmodSync(state.file, 0o755);
-  say(`auto-push on: every commit in this clone is pushed to its own branch right after it is made (never main, never force); log <git dir>/skipwait-sync-clone.log; remove with --uninstall-hook`);
-  return 0;
+  const lanePlan = planLaneHooks({ existing: state.laneExisting, hooksPathSet: state.hooksPathSet, install });
+  let code = 0;
+  if (plan.action === "report") { say(`auto-push hook not installed: ${plan.reason}`); code = 1; }
+  else if (plan.action === "remove") { rmSync(state.file, { force: true }); say(`auto-push hook removed (${state.file})`); }
+  else if (plan.action === "none") say(`auto-push hook: ${plan.reason}`);
+  else {
+    const text = hookScript({ node: process.execPath, scripts: [path.join(HERE, "sync-clone.mjs"), stableScript(top)] });
+    mkdirSync(path.dirname(state.file), { recursive: true });
+    writeFileSync(state.file, text);
+    chmodSync(state.file, 0o755);
+    say(`auto-push on: every commit in this clone is pushed to its own branch right after it is made (never main, never force); log <git dir>/skipwait-sync-clone.log; remove with --uninstall-hook`);
+  }
+
+  if (lanePlan.action === "report") { say(`lane attribution hook not installed: ${lanePlan.reason}`); code = Math.max(code, 1); }
+  else if (lanePlan.action === "none") say(`lane attribution hook: ${lanePlan.reason}`);
+  else if (lanePlan.action === "remove") {
+    for (const name of ["pre-commit", "commit-msg"]) rmSync(path.join(state.dir, name), { force: true });
+    say("lane attribution hook removed (pre-commit and commit-msg)");
+  } else {
+    const guard = path.join(HERE, "laneGuard.mjs");
+    for (const name of ["pre-commit", "commit-msg"]) {
+      const file = path.join(state.dir, name);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, laneHookScript({ name, node: process.execPath, guard, marker: LANE_HOOK_MARKER }));
+      chmodSync(file, 0o755);
+    }
+    const laneId = process.env.LANE_ID || process.env.INSTINCT_AGENT_ID || process.env.AGENT_ID || "";
+    if (laneId) tryGit(["config", "--local", "lane.id", laneId], top);
+    const known = laneId || tryGit(["config", "--get", "lane.id"], top) || "";
+    say(known
+      ? `lane attribution on: every commit in this clone carries "Lane: ${known}", and a commit whose index holds a path you did not name is refused; remove with --uninstall-hook`
+      : "lane attribution hooks installed, but no lane id is known yet: set LANE_ID and re-run --install-hook, or every commit is made without a Lane trailer");
+  }
+  return code;
 }
 
 /** --install-timer / --uninstall-timer: the watcher service, plus the hook (one command turns both on or off). */
