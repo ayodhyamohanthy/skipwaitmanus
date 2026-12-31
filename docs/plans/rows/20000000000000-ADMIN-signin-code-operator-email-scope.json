@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-signin-code-operator-email-scope",
   "branch": "agent/queue/admin-signin-code-operator-email-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-20000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
