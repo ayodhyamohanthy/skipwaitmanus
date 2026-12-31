@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "dm-block-enforcement",
   "branch": "agent/queue/dm-block-enforcement",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-600000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
