@@ -5,8 +5,8 @@
   "packet": "docs/plans/ADMIN-demand-ranking-joined.md",
   "tier": 2,
   "lane": "admin-demand-ranking-joined",
-  "branch": "agent/queue/admin-demand-ranking-joined-20261231-20261231",
-  "status": "todo",
+  "branch": "agent/queue/admin-demand-ranking-joined-20261231",
+  "status": "done",
   "syncedTo": "D-50000000000",
   "dependsOn": [
     "QA-admin-demand-readback"
