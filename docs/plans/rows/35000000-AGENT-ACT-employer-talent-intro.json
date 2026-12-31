@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-employer-talent-intro",
   "branch": "agent/queue/agent-act-employer-talent-intro",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-35000000",
   "dependsOn": [],
   "epic": "ROADMAP",
