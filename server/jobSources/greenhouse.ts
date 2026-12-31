@@ -197,7 +197,14 @@ export async function fetchGreenhouseJobBoard(
 
 export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
-  opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
+  opts: {
+    fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean;
+    /**
+     * JOBS-place-repair (owner, 29 Dec 2026): forwarded to the sitemap reader only, which is the reader that rotates a
+     * long URL list and therefore the one that can leave a row unread for a week. Every other reader ignores it.
+     */
+    repairUrls?: readonly string[];
+  } = {}
 ): Promise<FetchJobBoardResult> {
   // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
   // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,

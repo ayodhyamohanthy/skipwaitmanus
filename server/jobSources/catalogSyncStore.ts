@@ -261,6 +261,12 @@ export function nextStoredEtag(
 }
 
 /** No pass is in flight for this read: a partial read closes nothing, which is what a caller without a pass means. */
+/**
+ * JOBS-place-repair (owner, 29 Dec 2026): the most URLs one pass is handed. The reader caps again at the same number -
+ * SITEMAP_REPAIR_MAX - and sitemapRepair.test.ts asserts the two agree, so neither can drift without a red.
+ */
+export const PLACE_REPAIR_LIMIT = 50;
+
 export const NO_PASS = { startedAt: null, completed: false } as const;
 
 export function planCatalogPublication(
@@ -727,6 +733,17 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         retired.push({ provider: source.provider, boardToken: source.boardToken, lastFetchedAt: source.lastFetchedAt, postings: open.length });
       }
       return { sources: retired.length, postings, retired };
+    },
+    /**
+     * JOBS-place-repair (owner, 29 Dec 2026): the open rows of one sitemap source whose stored place is null, as their
+     * posting URLs, so the reader can read them first. A row leaves this list the moment it is written with a place,
+     * so the queue drains and the cost per pass falls to nothing; the cap is the same one the reader applies.
+     */
+    async listPlacelessApplyUrls(source) {
+      const rows = await db.select({ applyUrl: catalogJobs.applyUrl }).from(catalogJobs)
+        .where(and(eq(catalogJobs.sourceId, source.id), isNull(catalogJobs.closedAt), isNull(catalogJobs.rawLocation)))
+        .limit(PLACE_REPAIR_LIMIT);
+      return rows.map(row => row.applyUrl);
     },
     async applyFetch(expected, publication, now) {
       // OPS-catalog-deadlock: the per-source transaction used to close postings owned by OTHER sources (dedupe plan

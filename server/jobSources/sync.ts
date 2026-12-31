@@ -103,6 +103,11 @@ export type CatalogFetchOutcome =
   | { applied: false; closed: 0; count: 0 };
 
 export type CatalogSyncStore = {
+  /**
+   * JOBS-place-repair (owner, 29 Dec 2026): the open rows of one sitemap source that carry no place, as posting URLs.
+   * Optional: a store that does not implement it reads exactly as before, with no repair list.
+   */
+  listPlacelessApplyUrls?(source: CatalogSourceRow): Promise<string[]>;
   /** Due boards: never fetched, then busy, then the rest, oldest first inside each; quiet boards every 3 hours (D-614). */
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
   /**
@@ -229,7 +234,12 @@ export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; h
 /** One board's HTTP read and normalization, before any store transaction. The snapshot is copied first, so a caller's later change cannot alter it. */
 export async function readOneSource(
   source: CatalogSourceRow,
-  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
+  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"],
+  /**
+   * JOBS-place-repair (owner, 29 Dec 2026): posting URLs whose stored row has no place. Only the sitemap reader uses
+   * it; the sweep builds it from the store and nothing else passes it.
+   */
+  repairUrls?: readonly string[]
 ): Promise<CatalogBoardRead> {
   const expected = { ...source };
   if (source.lastFetchedAt) expected.lastFetchedAt = new Date(source.lastFetchedAt);
@@ -248,7 +258,7 @@ export async function readOneSource(
   const result = await fetchJobBoard({
     provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined,
     etag: source.fullReadDue ? forcedEtag : expected.etag,
-  }, { fetchImpl });
+  }, { fetchImpl, ...(repairUrls && repairUrls.length > 0 ? { repairUrls } : {}) });
   return { expected, result, durationMs: Date.now() - startedAt };
 }
 
@@ -314,7 +324,13 @@ export async function syncOneSource(
   // board reads as freshly synced - the state the sweep's forcing was added to end, reachable only through the sweep
   // until this read asked the same question.
   const fullReadDue = source.fullReadDue || (store.needsFullRead ? await store.needsFullRead(source.id, now).catch(() => false) : false);
-  return publishOneRead(await readOneSource(fullReadDue ? { ...source, fullReadDue } : source, fetchImpl), store, now);
+  // JOBS-place-repair (owner, 29 Dec 2026): a sitemap board's rows that carry no place are read first this pass, so a
+  // row stored before place-reading landed is repaired now rather than after a full rotation. A store that cannot
+  // answer fails nothing: the read goes ahead with no repair list, exactly as it did before.
+  const repairUrls = source.provider === "sitemap" && store.listPlacelessApplyUrls
+    ? await store.listPlacelessApplyUrls(source).catch(() => [] as string[])
+    : [];
+  return publishOneRead(await readOneSource(fullReadDue ? { ...source, fullReadDue } : source, fetchImpl, repairUrls), store, now);
 }
 
 /** The lane a board is read in: one per provider, so one host (and both Lever regions, which share a crawl delay) is never asked twice at once. */

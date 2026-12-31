@@ -26,6 +26,11 @@ import { refusedCareerHost, sitemapHostAdmitted } from "./sourceAdmission";
 export const SITEMAP_MAX_BYTES = 6 * 1024 * 1024;
 export const SITEMAP_PAGE_MAX_BYTES = 1024 * 1024;
 /** Pages one read may fetch. A sweep is not a crawl; the rest of the list waits for the next read. */
+/**
+ * JOBS-place-repair (owner, 29 Dec 2026): the most repair reads one pass may add. Small on purpose - this is a repair
+ * queue that drains, not a second sweep, and the number is the extra requests a pass can cost a host we already read.
+ */
+export const SITEMAP_REPAIR_MAX = 50;
 export const SITEMAP_DEFAULT_BUDGET = 40;
 export const SITEMAP_MAX_BUDGET = 200;
 /** The sitemap and a posting page both change slowly, so both are cached: re-crawling 6,000 pages to find two new
@@ -482,6 +487,17 @@ export async function fetchSitemapJobBoard(
     wholeList?: boolean;
     /** Skip the India prefilter, for a host whose slugs carry no location. */
     indiaOnly?: boolean;
+    /**
+     * JOBS-place-repair (owner, 29 Dec 2026): posting URLs whose stored row carries no place yet. They are read first,
+     * outside the slice and outside the cursor, so a row stored before place-reading landed is repaired on the next
+     * pass instead of waiting for a full rotation - Capgemini holds 6,144 posting URLs at 200 a pass on a six-hour
+     * cadence, about a week for one revolution, which is why 12 of its 50 published rows still have no place.
+     *
+     * Capped by SITEMAP_REPAIR_MAX and never taken out of the slice's budget: the rotation and its nextCursor are
+     * untouched, so a board with a long repair queue still covers new postings at the same rate, and a row leaves the
+     * list by construction once it has a place. The store builds the list; the reader only bounds the work.
+     */
+    repairUrls?: readonly string[];
     now?: () => number;
   } = {},
 ): Promise<FetchJobBoardResult> {
@@ -514,10 +530,20 @@ export async function fetchSitemapJobBoard(
   const { slice, nextCursor } = opts.wholeList
     ? { slice: list, nextCursor: 0 }
     : sitemapSlice(list, cursorOfEtag(source.etag), opts.budget ?? SITEMAP_DEFAULT_BUDGET);
+  // JOBS-place-repair (owner, 29 Dec 2026): the repair reads come first and are extra. They are filtered to this host,
+  // so a stored URL on another host is never fetched through this board, and deduplicated against the slice so a URL
+  // that is both due for rotation and due for repair costs one request.
+  const repair = (opts.repairUrls ?? [])
+    .filter(url => {
+      try { return new URL(url).hostname.toLowerCase() === host; } catch { return false; }
+    })
+    .slice(0, SITEMAP_REPAIR_MAX);
   const jobs: NormalizedCatalogJob[] = [];
   const seen = new Set<string>();
   let bytes = 0;
-  for (const url of slice) {
+  // Array spread, not a Set: this project's target will not iterate a Set in a for...of (TS2802).
+  const repairOnly = repair.filter(url => !slice.includes(url));
+  for (const url of [...repairOnly, ...slice]) {
     if (!robotsAllows(robots, new URL(url).pathname)) continue;
     let facts = pageCache.get(url);
     let readFrom = url;
