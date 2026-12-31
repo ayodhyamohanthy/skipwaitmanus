@@ -367,7 +367,7 @@ describe("referrer search visibility and card privacy", () => {
 
   it("refuses a viewer whose work email is older than 30 days or bounced (D-494, D-173000000)", async () => {
     vi.stubEnv("REVERIFY_ENFORCE", "true");
-    const gate = (state: State) => ({ store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: () => true });
+    const gate = (state: State) => ({ store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: () => true, now: () => NOW });
     const stale = await visibleSetup();
     stale.profiles[0] = { ...stale.profiles[0]!, workEmailVerifiedAt: new Date(NOW.getTime() - 31 * 86_400_000) };
     await expect(searchReferrerCandidates(optionsFor(stale), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
