@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-action-freshness",
   "branch": "agent/queue/refer-action-freshness-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-12000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
