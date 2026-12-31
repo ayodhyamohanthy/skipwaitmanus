@@ -2730,3 +2730,27 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
     expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
 });
+
+// D-443 (2), AGENT-ACT-card-validation: the agent can prepare the grant owner's free-allowance
+// card-validation hosted Chargebee page (the same step /plans offers), with the `send` scope,
+// nothing charged and card details staying on Chargebee's page. Both briefs must name the route
+// and the rule.
+describe("agent card-validation route and rule in both agent briefs (D-443 (2), AGENT-ACT-card-validation)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "names /card-validation on the agent REST surface and the hosted-page rule in %s",
+    (_name, body) => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      const routes = line!.slice(at, end).split(", ").map(token => token.replace(/`/g, "").trim());
+      expect(routes).toContain("/card-validation");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person happens only"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("An agent with the `send` scope can prepare the free-allowance card-validation hosted Chargebee page for the grant owner");
+      expect(acting).toContain("the same `POST /api/chargebee/card-validation` step the person's `/plans` page offers");
+      expect(acting).toContain("nothing is charged, card details stay on Chargebee's page, and the agent never sees card data");
+    },
+  );
+});
