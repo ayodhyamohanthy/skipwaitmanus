@@ -46,6 +46,47 @@ function fake({ green, parents = {}, prRuns = {}, jobs = {}, files = {}, mergeBa
 
 const descendant = (a: string, b: string) => a === b || b !== DEPLOYED; // everything in these tests descends from DEPLOYED
 
+// RELEASE-evidence-one-function (owner, 31 Dec 2026): a squash commit has one parent, so no pull request can be
+// named by parentage - and the resolver used to refuse it for that reason alone, which made every squash merge on
+// main unreachable. On 30-31 Dec 2026 that refusal is what froze production: "no commit among main's newest 25 has
+// journey evidence", with all 25 examined. The question is the tree, and this is the case that proves it is asked.
+describe("a single-parent commit is judged by its tree, not by its parentage", () => {
+  const required = (head: string): Job[] => [
+    { name: "typecheck", status: "completed", conclusion: "success", head_sha: head },
+    { name: "unit + component + route tests", status: "completed", conclusion: "success", head_sha: head },
+    { name: "production build", status: "completed", conclusion: "success", head_sha: head },
+  ];
+
+  it("selects a squash commit whose bytes a green pull-request run tested", async () => {
+    const gh = fake({
+      green: [mainRun(30, TIP)],
+      // One parent: this is a squash merge, and its own push run carries no journey lane at all.
+      parents: { [TIP]: [ANCESTOR] },
+      trees: { [TIP]: "tree-squash", [TIP_HEAD]: "tree-squash" },
+      prRunList: [prRun(31, TIP_HEAD)],
+      jobs: { 31: [...journeyJobs(TIP_HEAD), ...required(TIP_HEAD)] },
+      recentRuns: [mainRun(30, TIP)],
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(TIP);
+    expect(got.gap).toEqual([]);
+  });
+
+  it("still refuses a squash commit no run of that tree tested, and says which bytes were never tested", async () => {
+    const gh = fake({
+      green: [mainRun(30, TIP)],
+      parents: { [TIP]: [ANCESTOR] },
+      trees: { [TIP]: "tree-squash", [TIP_HEAD]: "tree-other" },
+      prRunList: [prRun(31, TIP_HEAD)],
+      jobs: { 31: [...journeyJobs(TIP_HEAD), ...required(TIP_HEAD)] },
+      recentRuns: [mainRun(30, TIP)],
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBeNull();
+    expect(got.gap[0].why).toContain("never tested");
+  });
+});
+
 describe("the walk stops inside its own budget", () => {
   it("names the candidates it never reached instead of being killed", async () => {
     const gh = fake({ green: [mainRun(30, TIP), mainRun(20, ANCESTOR), mainRun(10, DEPLOYED)], recentRuns: [mainRun(30, TIP), mainRun(20, ANCESTOR)] });
