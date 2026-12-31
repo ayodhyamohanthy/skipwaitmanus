@@ -46,4 +46,5 @@
 
 ## Status
 
+- ADMIN-demand-ranking-real-askers: in progress — DeepSeek V4.1 Flash · 3f88 — 2026-12-31 — branch agent/queue/admin-demand-ranking-real-askers
 - ADMIN-demand-ranking-real-askers: todo — registered by CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check) — 31 Dec 2026, origin/main `8cdd42943`.
