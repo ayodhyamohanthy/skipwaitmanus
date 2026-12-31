@@ -1397,6 +1397,22 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent referrer colleague-invite route and the truthful acting sentence in both files (D-443, D-750000000000)", () => {
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/colleague-invite"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/colleague-invite`");
+      expect(line).toContain("The referrer colleague-invite route covers the grant owner's own colleague invite");
+      expect(line).toContain("`GET /api/agent/v1/referrer/colleague-invite` returns the same strict `{ companyDomain, waitingCount }` shape (`colleagueInviteResponseSchema`)");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("404 when the agent switch or `COLLEAGUE_INVITE_ENABLED` is off");
+      expect(line).toContain("403 `referrerColleagueInviteUnverified`");
+      expect(line).toContain("503 `referrerColleagueInviteUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the company domain or the count");
+      expect(line).toContain("https://skipwait.me/referrer?company=<companyDomain>");
+    }
+  });
+
   it("documents the agent referrer save route and the truthful acting sentence in both files (D-443, D-5100000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2693,6 +2709,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer candidate search routes cover",
       "The referrer home routes cover",
       "The referrer inbox routes cover",
+      "The referrer colleague-invite route covers",
       "The referrer save route covers",
       "The referrer availability route covers",
       "The referrer access routes cover",

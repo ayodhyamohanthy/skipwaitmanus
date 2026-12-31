@@ -1,7 +1,9 @@
 import express from "express";
 import request from "supertest";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canonicalPeople, companyCoverageRewards, jobs, personalReferralRewards, referralRequests, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { canonicalPeople, companies, companyCoverageRewards, companyDomains, jobs, personalReferralRewards, referralRequests, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { COLLEAGUE_INVITE_PATH, colleagueInviteResponseSchema, colleagueInviteUrl } from "../shared/colleagueInvite";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { countColleagueWaitingRequests, registerColleagueInviteRoutes } from "./colleagueInviteRoutes";
@@ -129,5 +131,79 @@ describe("GET colleague invite", () => {
     const [error] = vi.mocked(captureServerError).mock.calls[0] ?? [];
     expect(error).toBeInstanceOf(Error);
     expect(error instanceof Error && error.message).toBe("Colleague invite unavailable");
+  });
+});
+
+// REFER-colleague-invite-count-family (D-20000000000000000000000): the waiting count covers a listed
+// company's whole registered domain family (D-828), like the inbox waiting-pool count and the admin lists.
+const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
+const company = (id: number): Row => full(companies, { id, status: "listed" });
+const domain = (id: number, companyId: number, name: string, isPrimary: boolean): Row => full(companyDomains, { id, companyId, domain: name, isPrimary });
+
+/** Lumen is one listed company on two domains (lumen.example primary, lumen-labs.example sibling); other.example is another listed company; contractors.lumen.example is unlisted. */
+function familyFixture() {
+  return createInMemoryDrizzle([
+    [companies, [company(1), company(2)]],
+    [companyDomains, [domain(1, 1, "lumen.example", true), domain(2, 1, "lumen-labs.example", false), domain(3, 2, "other.example", true)]],
+    [users, [
+      user(7, { canonicalPersonId: 70 }), user(8), user(11), user(12), user(13), user(14), user(15, { suspended: true }),
+      user(16, { canonicalPersonId: 160 }), user(17, { email: SANDBOX_SEEKER_EMAIL }), user(18, { canonicalPersonId: 70 }), user(19, { role: "admin" }),
+    ]],
+    [canonicalPeople, [{ id: 70, suspended: false }, { id: 160, suspended: true }]],
+    [jobs, [
+      { id: 1, company: "lumen.example" }, { id: 2, company: "lumen-labs.example" },
+      { id: 3, company: "other.example" }, { id: 4, company: "contractors.lumen.example" },
+    ]],
+    [referralRequests, [
+      pending(1, 11), pending(2, 12, { jobId: 2 }), pending(3, 11, { jobId: 3 }), pending(4, 11, { jobId: 4 }),
+      pending(5, 7, { jobId: 2 }), pending(6, 18, { jobId: 2 }), pending(7, 19, { jobId: 2 }), pending(8, 15, { jobId: 2 }),
+      pending(9, 17, { jobId: 2 }), pending(10, 13, { jobId: 2 }), pending(11, 14, { jobId: 2 }), pending(12, 16, { jobId: 2 }),
+      pending(13, 11, { jobId: 2, waitingForCoverage: false }), pending(14, 11, { jobId: 2, referrerId: 8 }),
+      pending(15, 11, { jobId: 2, status: "withdrawn" }),
+    ]],
+    [userBlocks, [{ id: 1, blockerUserId: 7, blockedUserId: 13 }, { id: 2, blockerUserId: 14, blockedUserId: 7 }]],
+  ]);
+}
+
+describe("colleague invite waiting count across a listed company's domain family", () => {
+  it("counts both listed domains for a viewer whose verified domain is the primary", async () => {
+    const data = familyFixture();
+    expect(await countColleagueWaitingRequests(7, "lumen.example", data.db)).toBe(2);
+  });
+
+  it("counts both listed domains for a viewer whose verified domain is the sibling", async () => {
+    const data = familyFixture();
+    expect(await countColleagueWaitingRequests(7, "lumen-labs.example", data.db)).toBe(2);
+  });
+
+  it("keeps another listed company and an unknown domain isolated from the family", async () => {
+    const data = familyFixture();
+    expect(await countColleagueWaitingRequests(7, "other.example", data.db)).toBe(1);
+    expect(await countColleagueWaitingRequests(7, "absent.example", data.db)).toBe(0);
+  });
+
+  it("matches an unlisted domain only exactly, without trusting a suffix of a listed domain", async () => {
+    const data = familyFixture();
+    expect(await countColleagueWaitingRequests(7, "contractors.lumen.example", data.db)).toBe(1);
+  });
+
+  it("keeps every real-waiter exclusion on the sibling domain (viewer, canonical person, admin, suspended, sandbox seeker, blocks, non-waiting rows)", async () => {
+    const data = familyFixture();
+    // Only pending(1) and pending(2) are countable; the other 13 family rows are excluded by the real-waiter scope.
+    expect(await countColleagueWaitingRequests(7, "lumen-labs.example", data.db)).toBe(2);
+  });
+
+  it("returns the viewer's own verified domain with the family count on the route", async () => {
+    const data = familyFixture();
+    const app = express();
+    registerColleagueInviteRoutes(app, {
+      resolveIdentity: async () => ({ account: { id: 7, openId: "employee-7" }, sessionAmr: "work_email_otp" }),
+      getAccess: async () => ({ workEmailDomain: "lumen-labs.example" }),
+      loadCount: async (id, companyDomain) => countColleagueWaitingRequests(id, companyDomain, data.db),
+      enabled: () => true,
+      gate: { store: createMemoryStepUpStore(), verifySessionCookie: async () => null, getAccountByOpenId: async () => undefined, getProfile: async () => undefined },
+    });
+    const response = await request(app).get(COLLEAGUE_INVITE_PATH).expect(200);
+    expect(response.body).toEqual({ companyDomain: "lumen-labs.example", waitingCount: 2 });
   });
 });
