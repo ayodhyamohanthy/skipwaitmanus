@@ -5,7 +5,7 @@
   "packet": "docs/plans/PROCESS-ci-main-queue.md",
   "tier": 2,
   "lane": "process-ci-main-queue",
-  "branch": "agent/queue/process-ci-main-queue",
+  "branch": "agent/queue/process-ci-main-queue-20261231",
   "status": "todo",
   "syncedTo": "D-1600000000000000",
   "dependsOn": [],
