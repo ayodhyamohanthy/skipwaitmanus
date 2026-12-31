@@ -63,4 +63,4 @@ New `POST /api/agent/v1/company-referral-demand` cases in `server/seekerAgentCom
 
 ## Status
 
-- AGENT-ACT-company-referral-demand: todo — registered by CEO review (D-085, D-515 stand-in — agent readiness: a person's action with no agent path, D-443), 31 Dec 2026, origin/main `c070a8d8c7`.
+- AGENT-ACT-company-referral-demand: in progress — DeepSeek V4.1 Flash · 175c — 2026-12-31 — branch agent/queue/agent-act-company-referral-demand
