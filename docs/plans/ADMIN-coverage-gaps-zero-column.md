@@ -50,4 +50,4 @@ The new header pin fails before the change (the third header `Verified coverage`
 
 ## Status
 
-- ADMIN-coverage-gaps-zero-column: in progress — Claude Code · db76 — 2026-12-31 — branch agent/queue/admin-coverage-gaps-zero-column
+- ADMIN-coverage-gaps-zero-column: done — fdaf4c286 — Claude Code · db76 — 2026-12-31 — branch agent/queue/admin-coverage-gaps-zero-column. The "Company coverage gaps" table (`GoalAdminFlowHealth.tsx`) now renders only Company corridor and Private requests waiting. The payload, the D-820 slice note, the empty state and the baseline "Verified coverage by company" table are unchanged. Red first: the new header pin in `flowHealth.goal.test.tsx` failed with "Verified coverage" rendered (1 failed, 70 passed) and passes after. Results: admin-ops suites 13 files, 227 tests; `tsc` clean; design-token audit OK.
