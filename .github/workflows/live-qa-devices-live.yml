@@ -71,7 +71,7 @@ jobs:
   # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
   # so a long real-device session finishes before the next workflow signs in.
   demo-accounts-lease:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     timeout-minutes: 65
@@ -349,7 +349,7 @@ jobs:
   demo-accounts-lease-release:
     needs: [demo-accounts-lease, devices]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     timeout-minutes: 10
