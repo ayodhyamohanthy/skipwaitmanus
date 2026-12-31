@@ -7,7 +7,7 @@
   "lane": "money-check-agent-cap-below-spent",
   "branch": "agent/queue/money-check-agent-cap-below-spent-20270101",
   "status": "todo",
-  "syncedTo": "D-5000000000000000000000000000",
+  "syncedTo": "D-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
