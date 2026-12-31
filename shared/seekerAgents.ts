@@ -1438,6 +1438,23 @@ export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTal
  */
 export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
 export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
+/**
+ * D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/unlock` answers on success — the person route's
+ * own `{ unlocked: true, remaining }` only (201 on a new unlock, 200 when already unlocked). Never
+ * a displayRef, seeker id, snapshot field or consent id.
+ */
+export const agentEmployerTalentUnlockResultSchema = z.strictObject({
+  unlocked: z.literal(true),
+  remaining: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockResponse = z.infer<typeof agentEmployerTalentUnlockResultSchema>;
+/** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the person route's 402 body — the typed sentence and the available credit count. */
+export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
+  error: z.string(),
+  credits: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -2248,6 +2265,10 @@ export const AGENT_ERROR = {
   employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
   employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): unlocking a talent profile needs the `send` scope. */
+  employerTalentUnlockScope: "This agent cannot unlock talent profiles",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
+  employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
