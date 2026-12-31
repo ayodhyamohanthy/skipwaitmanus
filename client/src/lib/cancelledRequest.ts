@@ -11,28 +11,68 @@
  *
  * The test is evidence that the client cancelled:
  *  - the rejection is an AbortError, i.e. an AbortSignal path fired, or
- *  - a teardown happened in the same task turn as the rejection (pagehide, beforeunload, or the tab becoming
- *    hidden), which is what cancels in-flight fetches on iOS and Android.
+ *  - a teardown fired (pagehide, beforeunload, or the tab becoming hidden), which is what cancels in-flight
+ *    fetches on iOS and Android, and the rejection is delivered in that turn or the one after it.
  * Everything else still reports, including a rejection with no such evidence: that is either a real network
  * failure or a server that never answered, and both are worth knowing. Do not widen this to a list of URLs or to
  * "this endpoint is noisy" - a list would hide the one occurrence that matters.
+ *
+ * Why one turn and not the same turn (31 Dec 2026, measured rather than assumed): the same-turn rule was written
+ * first and the first post-fix events walked straight through it. Both were bare TypeErrors with no HTTP status -
+ * six account-scoped reads starting and dying in the same millisecond after a document replacement, and a single
+ * /api/jobs/results dying 2ms after it started - while the teardown flag had already cleared. A document going
+ * away kills its fetches and their rejections are delivered in the turn after the unload, by construction, so a
+ * same-turn rule rejects the very case it was written for. One turn is the browser's own boundary and not a
+ * millisecond count nobody can defend; two turns on is not the unload and still reports.
  */
-
-/** True while the current task turn is still the one a teardown started in. */
-let teardownInThisTurn = false;
 
 /**
- * Records that the page is going away. The flag lives for the rest of this task turn only: a rejection that the
- * teardown caused is delivered in the same turn, and one that arrives later is something else.
+ * Task turns left in which a rejection may still be the one a teardown caused: the turn the teardown fired in,
+ * plus the one after it. Counted in turns rather than milliseconds on purpose.
+ */
+let teardownTurnsLeft = 0;
+let turnTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleTurnTick(): void {
+  if (turnTimer !== null) return;
+  turnTimer = setTimeout(() => {
+    turnTimer = null;
+    teardownTurnsLeft -= 1;
+    if (teardownTurnsLeft > 0) scheduleTurnTick();
+  }, 0);
+}
+
+/**
+ * Records that the page is going away. The evidence lives for this turn and the next one, and no longer: a
+ * rejection the teardown caused is delivered in the turn after the unload, and one that arrives later is
+ * something else.
  */
 export function notePageTeardown(): void {
-  teardownInThisTurn = true;
-  setTimeout(() => { teardownInThisTurn = false; }, 0);
+  teardownTurnsLeft = 2;
+  scheduleTurnTick();
+}
+
+/**
+ * Records that the tab went hidden. A hidden tab is NOT an unload: the page is alive, its fetches still run, and a
+ * failure there is a real one. It keeps the same-turn rule, so it earns one turn and not two.
+ *
+ * Why this is separate rather than the same call (31 Dec 2026): the turn counter is decremented by `setTimeout(0)`,
+ * and browsers throttle a hidden tab's timers - to about a second in a background tab and to about a minute after
+ * five minutes hidden. Sharing the unload path would have made "this turn and the next" up to two minutes of wall
+ * clock in exactly the state that fires it, and suppressed every genuine failure in that window as a teardown. A
+ * rule whose comment claims more than its code does is the mistake this whole file is recovering from; it is not
+ * one to repeat one layer down.
+ */
+export function noteTabHidden(): void {
+  // Never shorten a window an unload already opened: a hide that lands during an unload is still that unload.
+  if (teardownTurnsLeft < 1) teardownTurnsLeft = 1;
+  scheduleTurnTick();
 }
 
 /** Test-only: forget a noted teardown. */
 export function resetPageTeardownForTest(): void {
-  teardownInThisTurn = false;
+  teardownTurnsLeft = 0;
+  if (turnTimer !== null) { clearTimeout(turnTimer); turnTimer = null; }
 }
 
 function isAbortError(error: unknown): boolean {
@@ -40,9 +80,21 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
+export type CancelledRequestEvidence = "abort" | "teardown";
+
+/**
+ * Which piece of evidence says the client cancelled this request, or null when there is none. Named rather than
+ * boolean so the caller can record which branch suppressed it: if the teardown path turns out to account for
+ * almost everything, that should be visible rather than inferred from a quiet dashboard.
+ */
+export function cancelledRequestEvidence(error: unknown): CancelledRequestEvidence | null {
+  if (isAbortError(error)) return "abort";
+  return teardownTurnsLeft > 0 ? "teardown" : null;
+}
+
 /** True only when the client can show it cancelled this request itself. */
 export function isCancelledRequest(error: unknown): boolean {
-  return isAbortError(error) || teardownInThisTurn;
+  return cancelledRequestEvidence(error) !== null;
 }
 
 /**
@@ -54,6 +106,6 @@ export function installTeardownWatch(): void {
   window.addEventListener("pagehide", notePageTeardown, { passive: true });
   window.addEventListener("beforeunload", notePageTeardown, { passive: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") notePageTeardown();
+    if (document.visibilityState === "hidden") noteTabHidden();
   }, { passive: true });
 }

@@ -239,6 +239,7 @@ import {
   agentEmployerOpportunityPostResponseSchema,
   type AgentEmployerOpportunityPostInput,
   type AgentEmployerOpportunityPostResponse,
+  agentEmployerSponsorResponseSchema,
   agentEmployerSpendResponseSchema,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
@@ -1416,12 +1417,15 @@ export type SeekerAgentRouteDeps = {
    * seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls. D-800000000
    * (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount` transaction the
    * person's `POST /api/employer/account` calls, and `primaryEmail`, the verified sign-in email it
-   * uses as the billing email. D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`,
-   * the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
+   * uses as the billing email. D-7000000000 (AGENT-ACT-employer-sponsor) adds `sponsorOpportunity`,
+   * the same `sponsorCompanyOpportunity` transaction the person's
+   * `POST /api/employer/opportunities/:opportunityId/sponsor` calls, and `sponsorEnabled`, the D-040
+   * paid-placement pause switch (nothing is charged while paused). D-100000000
+   * (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
+   * `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
    * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. D-2000000000
    * (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below (`employerAts`).
-   * Buying unlock credits and sponsoring a role stay person-only. Optional so an older caller
-   * answers 503 until wired.
+   * Buying unlock credits stays person-only. Optional so an older caller answers 503 until wired.
    */
   employerTools?: {
     account: (userId: number) => Promise<AgentEmployerAccountSourceRow | undefined>;
@@ -1432,6 +1436,15 @@ export type SeekerAgentRouteDeps = {
     spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
     isEmployer: (userId: number) => Promise<boolean>;
     publishOpportunity: (userId: number, input: AgentEmployerOpportunityPostInput) => Promise<AgentEmployerOpportunityPostResponse["opportunity"]>;
+    sponsorOpportunity?: (userId: number, opportunityId: number, input: { tier: "featured" | "spotlight"; idempotencyKey: string }) => Promise<{
+      opportunityId: number;
+      tier: "featured" | "spotlight";
+      sponsoredUntil: Date | string;
+      creditsSpent: number;
+      credits: number;
+      replayed: boolean;
+    }>;
+    sponsorEnabled?: () => boolean;
     talentProfile?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentProfileLookup | undefined>;
     talentIntro?: (userId: number, displayRef: string) => Promise<{ status: "created" | "existing" | "requires_unlock" | "not_found" }>;
     unlockTalent?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentUnlockResult>;
@@ -10395,15 +10408,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // (AGENT-ACT-employer-account) adds opening or updating the grant owner's own employer account
   // (`POST /api/agent/v1/employer/account`): the `send` scope, the person route's own company-name and
   // verified-email validation, the same `ensureEmployerAccount` transaction (a changed company
-  // re-opens approval and revokes active unlocks), and an outcome-only audit event. D-100000000
-  // (AGENT-ACT-employer-talent-unlock) adds unlocking an anonymized talent profile
-  // (`POST /api/agent/v1/employer/talent/:displayRef/unlock`): the `send` scope, approved employer
-  // only, the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time
-  // seeker notification the person's route calls, and the person route's own refusal mapping.
-  // D-2000000000 (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below.
-  // Buying unlock credits and sponsoring a role stay person-only. The audit detail carries only the
-  // outcome — never a company name, billing email, talent row, profile field, unlock date,
-  // opportunity title or spend amount — plus the remaining credit count on an unlock.
+  // re-opens approval and revokes active unlocks), and an outcome-only audit event. D-7000000000
+  // (AGENT-ACT-employer-sponsor) adds sponsoring the grant owner's own role
+  // (`POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor`): the `send` scope, the
+  // person route's own Idempotency-Key, tier and D-040 pause rules, the same `sponsorCompanyOpportunity`
+  // store, and an outcome-and-tier-only audit event. D-100000000 (AGENT-ACT-employer-talent-unlock)
+  // adds unlocking an anonymized talent profile (`POST /api/agent/v1/employer/talent/:displayRef/unlock`):
+  // the `send` scope, approved employer only, the same `resolveEmployerTalentRef` +
+  // `spendEmployerUnlockCredit` transaction and one-time seeker notification the person's route
+  // calls, and the person route's own refusal mapping. D-2000000000 (AGENT-ACT-employer-ats-connections)
+  // adds the employer ATS connections below. Buying unlock credits stays person-only. The audit
+  // detail carries only the outcome — never a company name, billing email, talent row, profile
+  // field, unlock date, opportunity title or spend amount — plus the remaining credit count on an
+  // unlock, the tier on a sponsorship and the provider on an ATS connect.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
     const out: { query?: string; location?: string } = {};
@@ -10804,6 +10821,96 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+  });
+
+  // D-7000000000 (AGENT-ACT-employer-sponsor): the grant owner's own urgent role sponsorship through
+  // the same `sponsorCompanyOpportunity` transaction the person's
+  // `POST /api/employer/opportunities/:opportunityId/sponsor` calls — the same Idempotency-Key
+  // replay, owner-wallet, credit-debt, allowance, expiry and D-040 labeled-placement rules.
+  // Sponsoring spends prepaid unlock credits, so it needs the `send` scope and an approved employer
+  // account; nothing is charged while the D-040 pause switch is off (503), and the person route's
+  // own validation and closed refusal sentences are kept. The audit event carries only the outcome
+  // and the tier — never the opportunity id, title, company domain, credits, owner id or
+  // idempotency key.
+  const employerSponsorRefusalSentence = /^(?:This opportunity is not active and publishable|Sponsoring costs \d+ unlock credits; you have \d+|Refunded credit debt must be resolved before further spending|Not enough unlock credits for this sponsorship|The opportunity owner wallet must fund this sponsorship|Idempotency-Key is already bound to a different sponsorship|A valid Idempotency-Key header is required|This opportunity changed while sponsorship was being purchased)$/;
+  app.post("/api/agent/v1/employer/opportunities/:opportunityId/sponsor", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_opportunity_sponsored";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerSponsorScope });
+    }
+    const employerTools = deps.employerTools;
+    if (!employerTools?.sponsorEnabled) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    if (!employerTools.sponsorEnabled()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorPaused });
+    }
+    const opportunityId = Number(req.params.opportunityId);
+    if (!Number.isInteger(opportunityId) || opportunityId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalidReference });
+    }
+    const rawTier = req.body?.tier;
+    if (rawTier !== "featured" && rawTier !== "spotlight") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalid });
+    }
+    const tier: "featured" | "spotlight" = rawTier;
+    const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+    }
+    if (!employerTools.sponsorOpportunity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    try {
+      if (!(await employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    try {
+      const result = await employerTools.sponsorOpportunity(grant.userId, opportunityId, { tier, idempotencyKey });
+      const view = agentEmployerSponsorResponseSchema.parse({
+        sponsorship: {
+          opportunityId: result.opportunityId,
+          tier: result.tier,
+          sponsoredUntil: isoOf(result.sponsoredUntil) ?? String(result.sponsoredUntil),
+          creditsSpent: result.creditsSpent,
+          credits: result.credits,
+          replayed: result.replayed,
+        },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: tier });
+      return noStore(res).status(view.sponsorship.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Database unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      }
+      if (/owner or an administrator|employer account|not currently|could not be found|tier/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      if (employerSponsorRefusalSentence.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(402).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
     }
   });
 
@@ -12061,7 +12168,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings.
-  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:124 and
+  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:128 and
   // VITE_AGENT_PAYMENT_GRANTS_ENABLED is "true" in deploy-pages.yml:184; the runtime
   // flag default false (shared/agentPaymentGrants.ts:14) is the rollback; AGENT-PAY-release
   // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend

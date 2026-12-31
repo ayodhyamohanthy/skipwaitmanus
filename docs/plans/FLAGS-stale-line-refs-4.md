@@ -70,4 +70,5 @@ No new runtime test is required; the check is a grep that each cited line holds 
 
 ## Status
 
-- FLAGS-stale-line-refs-4: todo — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `331dd0742`.
+- FLAGS-stale-line-refs-4: in progress — DeepSeek · 8ffa — 2026-12-31 — branch agent/queue/flags-stale-line-refs-4 — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `331dd0742` — corrected all 40 citations (+4 each: 24 code-comment lines in 19 files and 16 `.env.example` lines; `wrangler.jsonc` lines 119/127/128/130/131/132/133/134/135/136/137/141/142/149/151/152/160 verified to hold the named switch); comment-only, `FINAL-open-all.md` §5.44 unchanged; `node scripts/queueJsonCanonical.mjs --check`, `pnpm check`, 7 focused suites (291 tests), design-token-audit, lint-deploy-migrations and check-deploy-triggers green; PR open; landing held by main red (D-324) and live release red light 4 (D-212).
+- FLAGS-stale-line-refs-4: done — PR #7542 merged into main as `18c54ff1c4`; row marked done by RESYNC after the landed report (D-942, D-100000000000).

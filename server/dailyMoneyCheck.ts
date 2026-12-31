@@ -11,7 +11,12 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // than a day past their shelf life (a stuck ask-expiry sweep,
 // P0-allocated-ask-stuck), a D-034/D-047 delivery spend still sitting on an ask
 // that waits for coverage (its flip to visible was lost), and one spend
-// reversed by two ledger rows (the reversal unique index broken), and any
+// reversed by two ledger rows (the reversal unique index broken), the Razorpay
+// employer unlock-credit slice (a requires_review capture or refund, a pending
+// order older than a day, refund totals that disagree with the fulfillment, and
+// employer credit debt, D-64300000000), the agent paid-spend slice (a grant whose
+// lifetime paid counter differs from its spend rows or exceeds its own cap, and an
+// executed agent spend with no referral request behind it, D-30000000000), and any
 // Chargebee webhook refused for its secret in the last day (D-212) - reported as a
 // finding only when Chargebee's own delivery log shows a failed delivery in the same
 // window, so an internet scanner probing the webhook path cannot raise it. It never
@@ -22,7 +27,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
@@ -159,6 +164,10 @@ export type DailyMoneyCheckDeps = {
   listBandedFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** GROUP-recovery (D-413, §6.7): reconcile Group Plan orders, allocations, components, grant receipts, founding counts and review obligations. */
   listGroupPlanFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-agent-paid-spend (D-30000000000): reconcile agent grants' lifetime paid counters, caps and executed spends. */
+  listAgentPaidSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice. */
+  listEmployerUnlockFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
   listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
@@ -1274,6 +1283,208 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
   return findings.slice(0, limit);
 }
 
+/**
+ * MONEY-check-agent-paid-spend (D-30000000000, D-065): read-only reconciliation of the live agent
+ * paid-spend slice (AGENT_PAYMENT_GRANTS_ENABLED). Only server/agentPaymentGrants.ts moves a grant's
+ * lifetime paidReferralsSpent: +1 when a one-unit spend is admitted, +1 when a deferred units-0 spend
+ * completes at first visibility (it becomes an executed one-unit row), -1 when a one-unit admitted send
+ * fails. So the counter always equals the grant's executed spends plus its admitted one-unit spends,
+ * and anything else is drift. Reports that drift, a counter above the grant's own maxReferralsPerGrant,
+ * and an executed spend with no referral request behind it (a charge with nothing to show for it).
+ * Revoked and expired grants are reconciled too: their historical spends still count. Each page of
+ * grants and its spends is read in one repeatable-read snapshot, because an admission moves the counter
+ * and inserts its spend row in one transaction and two separate reads could straddle it. Keeps the
+ * newest `limit` findings. Never writes; ids, counts and reason codes only.
+ */
+export async function listAgentPaidSpendFindings(_nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+  type SpendKey = { grantId: number; createdAt: Date; id: number };
+  type SpendRow = SpendKey & { units: number; status: string; requestId: number | null; updatedAt: Date };
+  const keyAfter = (row: SpendKey, cursor: SpendKey) => row.grantId !== cursor.grantId ? row.grantId > cursor.grantId
+    : row.createdAt.getTime() !== cursor.createdAt.getTime() ? row.createdAt.getTime() > cursor.createdAt.getTime() : row.id > cursor.id;
+  let afterGrantId = 0;
+  for (;;) {
+    const { grants, spends } = await db.transaction(async tx => {
+      const grants = await tx.select({
+        id: seekerAgentGrants.id, paidReferralsSpent: seekerAgentGrants.paidReferralsSpent,
+        maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant, updatedAt: seekerAgentGrants.updatedAt,
+      }).from(seekerAgentGrants).where(gt(seekerAgentGrants.id, afterGrantId))
+        .orderBy(asc(seekerAgentGrants.id)).limit(MONEY_CHECK_BATCH);
+      const spends: SpendRow[] = [];
+      const grantIds = grants.map(grant => grant.id);
+      let cursor: SpendKey | null = null;
+      while (grantIds.length > 0) {
+        const after: SpendKey | null = cursor;
+        const page: SpendRow[] = await tx.select({
+          id: agentReferralSpends.id, grantId: agentReferralSpends.grantId, units: agentReferralSpends.units,
+          status: agentReferralSpends.status, requestId: agentReferralSpends.requestId,
+          createdAt: agentReferralSpends.createdAt, updatedAt: agentReferralSpends.updatedAt,
+        }).from(agentReferralSpends)
+          .where(and(inArray(agentReferralSpends.grantId, grantIds), after ? or(
+            gt(agentReferralSpends.grantId, after.grantId),
+            and(eq(agentReferralSpends.grantId, after.grantId), gt(agentReferralSpends.createdAt, after.createdAt)),
+            and(eq(agentReferralSpends.grantId, after.grantId), eq(agentReferralSpends.createdAt, after.createdAt), gt(agentReferralSpends.id, after.id)),
+          ) : undefined))
+          .orderBy(asc(agentReferralSpends.grantId), asc(agentReferralSpends.createdAt), asc(agentReferralSpends.id))
+          .limit(MONEY_CHECK_BATCH);
+        if (page.length === 0) break;
+        spends.push(...page);
+        const last = page[page.length - 1];
+        if (!last || page.length < MONEY_CHECK_BATCH) break;
+        if (after && !keyAfter(last, after)) throw new Error(`agent_paid_spends: the spend page after #${after.id} (grant #${after.grantId}) did not move past it (last #${last.id})`);
+        cursor = { grantId: last.grantId, createdAt: last.createdAt, id: last.id };
+      }
+      return { grants, spends };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+    if (grants.length === 0) break;
+    const counted = new Map<number, number>();
+    for (const spend of spends) {
+      if (spend.status === "executed" || (spend.status === "admitted" && spend.units === 1)) counted.set(spend.grantId, (counted.get(spend.grantId) ?? 0) + 1);
+    }
+    for (const grant of grants) {
+      const at = grant.updatedAt.getTime();
+      const rows = counted.get(grant.id) ?? 0;
+      if (grant.paidReferralsSpent !== rows) {
+        items.push({ at, text: `agent_spend_counter_mismatch: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} but its spend rows count ${rows} (executed, plus admitted with 1 unit)` });
+      }
+      if (grant.paidReferralsSpent > grant.maxReferralsPerGrant) {
+        items.push({ at, text: `agent_grant_over_cap: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} above its maxReferralsPerGrant ${grant.maxReferralsPerGrant}` });
+      }
+    }
+    const executed = spends.filter(spend => spend.status === "executed");
+    const requestIds = Array.from(new Set(executed.flatMap(spend => spend.requestId === null ? [] : [spend.requestId])));
+    const existing = new Set<number>();
+    for (let start = 0; start < requestIds.length; start += MONEY_CHECK_BATCH) {
+      const rows = await db.select({ id: referralRequests.id }).from(referralRequests)
+        .where(inArray(referralRequests.id, requestIds.slice(start, start + MONEY_CHECK_BATCH)));
+      for (const row of rows) existing.add(row.id);
+    }
+    for (const spend of executed) {
+      const at = spend.updatedAt.getTime();
+      if (spend.requestId === null) {
+        items.push({ at, text: `agent_spend_executed_without_request: spend #${spend.id} (grant #${spend.grantId}) is executed with no request id` });
+      } else if (!existing.has(spend.requestId)) {
+        items.push({ at, text: `agent_spend_executed_without_request: spend #${spend.id} (grant #${spend.grantId}) is executed for request #${spend.requestId}, which has no referral request row` });
+      }
+    }
+    const last = grants[grants.length - 1];
+    if (!last || grants.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterGrantId) throw new Error(`agent_paid_spend_grants: the grant page after #${afterGrantId} did not move past it (last #${last.id})`);
+    afterGrantId = last.id;
+  }
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
+/**
+ * MONEY-check-employer-unlock-payments (D-64300000000, D-065): read-only reconciliation of the
+ * live Razorpay employer unlock-credit slice. Reports a capture or refund parked in
+ * requires_review, a creating/pending order older than a day, refund totals that disagree with
+ * the applied refund rows (or an applied refund with no linked fulfillment or a mismatched
+ * payment id), and employer credit debt. Never writes and never calls the provider.
+ */
+export async function listEmployerUnlockPaymentFindings(nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+
+  const paginate = async <T extends { id: number }>(read: (afterId: number) => Promise<T[]>, what: string): Promise<T[]> => {
+    const rows: T[] = [];
+    let afterId = 0;
+    for (;;) {
+      const page = await read(afterId);
+      if (page.length === 0) break;
+      rows.push(...page);
+      const last = page[page.length - 1];
+      if (!last) break;
+      if (page.length < MONEY_CHECK_BATCH) break;
+      if (last.id <= afterId) throw new Error(`${what}: the page after #${afterId} did not move past it (last #${last.id})`);
+      afterId = last.id;
+    }
+    return rows;
+  };
+
+  const fulfillments = await paginate(
+    afterId => db.select().from(employerPaymentFulfillments).where(gt(employerPaymentFulfillments.id, afterId)).orderBy(asc(employerPaymentFulfillments.id)).limit(MONEY_CHECK_BATCH),
+    "employer_fulfillments",
+  );
+  const refunds = await paginate(
+    afterId => db.select().from(employerPaymentRefunds).where(gt(employerPaymentRefunds.id, afterId)).orderBy(asc(employerPaymentRefunds.id)).limit(MONEY_CHECK_BATCH),
+    "employer_refunds",
+  );
+  const accounts = await paginate(
+    afterId => db.select().from(employerAccounts).where(gt(employerAccounts.id, afterId)).orderBy(asc(employerAccounts.id)).limit(MONEY_CHECK_BATCH),
+    "employer_accounts",
+  );
+
+  const byId = new Map<number, typeof employerPaymentFulfillments.$inferSelect>();
+  for (const row of fulfillments) byId.set(row.id, row);
+
+  const staleCutoff = nowMs - STALE_CHECKOUT_AGE_MS;
+  for (const row of fulfillments) {
+    const updatedAt = row.updatedAt instanceof Date ? row.updatedAt : null;
+    const createdAt = row.createdAt instanceof Date ? row.createdAt : null;
+    if (row.status === "requires_review" && updatedAt) {
+      items.push({ at: updatedAt.getTime(), text: `employer_payment_requires_review: fulfillment #${row.id} (${row.pack}, ${row.amount} ${row.currency}) is parked for review (${row.lastError ?? "no reason recorded"}, since ${updatedAt.toISOString()})` });
+    }
+    if ((row.status === "creating" || row.status === "provider_create_in_progress" || row.status === "pending") && createdAt && createdAt.getTime() < staleCutoff) {
+      items.push({ at: createdAt.getTime(), text: `employer_payment_stale_pending: order #${row.id} (${row.pack}, ${row.amount} ${row.currency}) is still ${row.status} after a day (created ${createdAt.toISOString()}); no capture is recorded, so payment status at the provider is unverified` });
+    }
+  }
+
+  const appliedByFulfillment = new Map<number, Array<typeof employerPaymentRefunds.$inferSelect>>();
+  for (const row of refunds) {
+    const createdAt = row.createdAt instanceof Date ? row.createdAt : null;
+    const at = createdAt ? createdAt.getTime() : 0;
+    if (row.status === "requires_review") {
+      if (createdAt) items.push({ at, text: `employer_refund_requires_review: refund #${row.id} (${row.providerRefundId}, payment ${row.providerPaymentId}, ${row.amount} ${row.currency}) is parked for review (${row.reason ?? "no reason recorded"}, since ${createdAt.toISOString()})` });
+      continue;
+    }
+    if (row.status !== "applied") continue;
+    if (row.fulfillmentId == null) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) has no linked fulfillment` });
+      continue;
+    }
+    const linked = byId.get(row.fulfillmentId);
+    if (!linked) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) is linked to fulfillment #${row.fulfillmentId}, which does not exist` });
+      continue;
+    }
+    if ((linked.providerPaymentId ?? null) !== row.providerPaymentId) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) is linked to fulfillment #${linked.id} whose providerPaymentId ${linked.providerPaymentId ?? "none"} differs from its payment ${row.providerPaymentId}` });
+    }
+    const bucket = appliedByFulfillment.get(linked.id) ?? [];
+    bucket.push(row);
+    appliedByFulfillment.set(linked.id, bucket);
+  }
+
+  for (const fulfillment of fulfillments) {
+    if (typeof fulfillment.refundedAmount !== "number" || typeof fulfillment.refundedCredits !== "number") continue;
+    const applied = appliedByFulfillment.get(fulfillment.id) ?? [];
+    const appliedAmount = applied.reduce((sum, row) => sum + row.amount, 0);
+    const appliedCredits = applied.reduce((sum, row) => sum + row.creditsReversed, 0);
+    const at = fulfillment.updatedAt instanceof Date ? fulfillment.updatedAt.getTime() : 0;
+    if (fulfillment.refundedAmount !== appliedAmount) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: fulfillment #${fulfillment.id} records refundedAmount ${fulfillment.refundedAmount} ${fulfillment.currency} but its ${applied.length} applied refund row(s) sum to ${appliedAmount} ${fulfillment.currency}` });
+    }
+    if (fulfillment.refundedCredits !== appliedCredits) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: fulfillment #${fulfillment.id} records refundedCredits ${fulfillment.refundedCredits} but its ${applied.length} applied refund row(s) reversed ${appliedCredits}` });
+    }
+  }
+
+  for (const row of accounts) {
+    if (typeof row.creditDebt === "number" && row.creditDebt > 0) {
+      const at = row.updatedAt instanceof Date ? row.updatedAt.getTime() : 0;
+      items.push({ at, text: `employer_credit_debt: employer account #${row.id} (user #${row.userId}) holds ${row.creditDebt} credit(s) of debt` });
+    }
+  }
+
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
 export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
@@ -1305,7 +1516,7 @@ export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLed
   return found;
 }
 
-const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
+export const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   auditWallets: getFullCreditLedgerAudit,
   listCreditedPayments,
   countPaymentCreditRows,
@@ -1323,6 +1534,8 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   countWebhookUnauthorizedSince,
   listBandedFindings: listBandedMoneyCheckFindings,
   listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
+  listAgentPaidSpendFindings,
+  listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
   listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
@@ -1478,6 +1691,19 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listGroupPlanFindings) {
       const group = await deps.listGroupPlanFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...group);
+    }
+
+    // MONEY-check-agent-paid-spend (D-30000000000): reconcile each agent grant's lifetime paid counter with its
+    // spend rows and its cap, and every executed agent spend with the referral request it paid for.
+    if (deps.listAgentPaidSpendFindings) {
+      const agent = await deps.listAgentPaidSpendFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...agent);
+    }
+
+    // MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice.
+    if (deps.listEmployerUnlockFindings) {
+      const employer = await deps.listEmployerUnlockFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...employer);
     }
 
     // D-100.provider-recon: read Chargebee's recent payments and compare them with our

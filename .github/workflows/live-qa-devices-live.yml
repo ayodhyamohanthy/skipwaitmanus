@@ -61,7 +61,14 @@ permissions:
   statuses: write
 
 concurrency:
-  group: live-qa-devices
+  # QA-device-branch-slot (31 Dec 2026): a branch run is not superseding anything, so it does not belong in the deploy
+  # queue. Post-deploy runs arrive every few minutes and each replaces the previous PENDING run - GitHub keeps one
+  # running and one pending per group - so a branch run can never hold the pending slot long enough to start: run
+  # 52931643412 sat pending for 24 minutes and was cancelled by the next deploy's run, and the branch's device test has
+  # not run at all today because of it. Deploy runs keep their group and that replace-the-pending rule, which is right
+  # for them (a newer deploy's reading supersedes an older one). A branch run gets a group keyed by the ref it tests.
+  # The demo-account lease still serialises the accounts across every group; this changes only who waits for a runner.
+  group: live-qa-devices-${{ github.event_name }}-${{ inputs.ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:

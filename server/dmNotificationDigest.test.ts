@@ -15,13 +15,13 @@ const NOW = Date.parse("2026-12-17T09:00:00.000Z");
 const HOUR = 3_600_000;
 const ORIGIN = "https://skipwait.me";
 const row = (id: number, recipientId: number, overrides: Partial<DmNotificationOutboxCandidate> = {}): DmNotificationOutboxCandidate => ({
-  id, messageId: id + 100, recipientId, attemptCount: 0, readAt: null, ...overrides,
+  id, messageId: id + 100, recipientId, senderId: 99, attemptCount: 0, readAt: null, ...overrides,
 });
 const output = { processed: 0, failed: 0 };
 
 function harness(overrides: Partial<DmNotificationDigestDeps> = {}) {
   const sent: Array<{ to: string; subject: string; text: string; html: string }> = [];
-  const calls = { list: [] as Date[], sentToday: [] as number[][], claims: [] as number[][], markedSent: [] as number[][], skipped: [] as number[][], failed: [] as Array<{ ids: readonly number[]; now: Date; nextAttemptAt: Date }>, capture: [] as unknown[][] };
+  const calls = { list: [] as Date[], sentToday: [] as number[][], claims: [] as number[][], markedSent: [] as number[][], skipped: [] as number[][], failed: [] as Array<{ ids: readonly number[]; now: Date; nextAttemptAt: Date }>, capture: [] as unknown[][], blocked: [] as Array<[number, number[]]> };
   const deps: DmNotificationDigestDeps = {
     enabled: overrides.enabled ?? (() => true),
     listDue: async (now, limit) => { calls.list.push(now); return overrides.listDue ? overrides.listDue(now, limit) : []; },
@@ -32,6 +32,7 @@ function harness(overrides: Partial<DmNotificationDigestDeps> = {}) {
     markSkipped: async ids => { calls.skipped.push([...ids]); await overrides.markSkipped?.(ids); },
     markFailed: async (ids, now, nextAttemptAt) => { calls.failed.push({ ids: [...ids], now, nextAttemptAt }); await overrides.markFailed?.(ids, now, nextAttemptAt); },
     sendEmail: async input => { sent.push(input); return overrides.sendEmail ? overrides.sendEmail(input) : { sent: true, reason: "sent" }; },
+    blocked: async (recipientId, senderIds) => { calls.blocked.push([recipientId, [...senderIds]]); return overrides.blocked ? overrides.blocked(recipientId, senderIds) : new Set<number>(); },
     origin: overrides.origin ?? (() => ORIGIN),
     capture: overrides.capture ?? ((error, context) => { calls.capture.push([error, context]); }),
   };
@@ -109,6 +110,36 @@ describe("dm-notification-digest grouping and idempotency", () => {
     expect(await h.run(at(NOW))).toMatchObject({ processed: 0, failed: 0 });
     expect(h.sent).toEqual([]);
     expect(h.calls.markedSent).toEqual([]);
+  });
+});
+
+describe("dm-notification-digest block rule (DM-block-enforcement)", () => {
+  it("skips a row whose sender is blocked with the recipient and counts only the rest", async () => {
+    const h = harness({
+      listDue: async () => [row(1, 7, { senderId: 22 }), row(2, 7, { senderId: 33 }), row(3, 8, { senderId: 22 })],
+      blocked: async recipientId => recipientId === 7 ? new Set([22]) : new Set<number>(),
+    });
+    expect(await h.run(at(NOW))).toMatchObject({ processed: 2, failed: 0 });
+    expect(h.calls.blocked).toContainEqual([7, [22, 33]]);
+    expect(h.calls.skipped).toContainEqual([1]);
+    expect(h.calls.claims).toEqual([[2], [3]]);
+    expect(h.sent.map(mail => mail.subject)).toEqual(["You have 1 unread message on SkipWait", "You have 1 unread message on SkipWait"]);
+  });
+
+  it("sends no digest when every unread row for the recipient is from a blocked sender", async () => {
+    const h = harness({ listDue: async () => [row(1, 7, { senderId: 22 })], blocked: async () => new Set([22]) });
+    expect(await h.run(at(NOW))).toMatchObject({ processed: 0, failed: 0 });
+    expect(h.sent).toEqual([]);
+    expect(h.calls.skipped).toContainEqual([1]);
+    expect(h.calls.claims).toEqual([]);
+  });
+
+  it("still sends and reports when the block lookup throws (fail-open)", async () => {
+    const h = harness({ listDue: async () => [row(1, 7, { senderId: 22 })], blocked: async () => { throw new Error("userBlocks missing"); } });
+    expect(await h.run(at(NOW))).toMatchObject({ processed: 1, failed: 0 });
+    expect(h.sent.map(mail => mail.to)).toEqual(["user7@example.com"]);
+    expect(h.calls.capture).toHaveLength(1);
+    expect(h.calls.capture[0][1]).toMatchObject({ job: DM_NOTIFICATION_DIGEST_JOB, recipientId: 7 });
   });
 });
 

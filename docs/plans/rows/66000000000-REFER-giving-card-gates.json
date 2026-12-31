@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-giving-card-gates",
   "branch": "agent/queue/refer-giving-card-gates",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-66000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

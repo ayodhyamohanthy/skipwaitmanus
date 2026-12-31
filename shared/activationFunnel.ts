@@ -163,6 +163,8 @@ export type ActivationFunnelRequestRow = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** ADMIN-activation-operator-email-scope (D-40000000000): the seeker account's email, read only for the operator-domain check. */
+  email?: string | null;
 };
 export type ActivationFunnelTransitionRow = {
   referralRequestId: number;
@@ -180,6 +182,8 @@ export type ActivationFunnelAuthEventRow = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** ADMIN-activation-operator-email-scope (D-40000000000): the actor account's email, read only for the operator-domain check. */
+  email?: string | null;
 };
 /** ADMIN-funnel-ask-drafted (D-1325): one `ask_draft.saved` activity row joined to the saver's account flags. */
 export type ActivationFunnelDraftSaveRow = {
@@ -188,6 +192,8 @@ export type ActivationFunnelDraftSaveRow = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** ADMIN-activation-operator-email-scope (D-40000000000): the saver account's email, read only for the operator-domain check. */
+  email?: string | null;
 };
 /** One `funnelDaily` row: a UTC day, closed labels and a whole count. No identifier. */
 export type ActivationFunnelVisitRow = {
@@ -268,6 +274,24 @@ export function emptyActivationFunnel(windowDays: number = DEFAULT_ACTIVATION_FU
 }
 
 /**
+ * ADMIN-activation-operator-email-scope (D-40000000000): an account whose email is on an operator
+ * domain (skipwait.me, reviewer.skipwait.me, the admin mailbox domain or a subdomain of any of them)
+ * is never a market seeker, the same rule as the sibling signup-attribution (D-400000000),
+ * subscriber (D-1300000000) and wish-demand (D-300000000) account scope rules. A missing or
+ * unreadable address is never matched here.
+ */
+export function isOperatorAccountEmail(email: string | null | undefined, operatorDomains: readonly string[]): boolean {
+  const value = (email ?? "").trim().toLowerCase();
+  const at = value.lastIndexOf("@");
+  if (at <= 0 || at === value.length - 1) return false;
+  const domain = value.slice(at + 1);
+  return operatorDomains.some(entry => {
+    const operator = entry.trim().toLowerCase();
+    return operator.length > 0 && (domain === operator || domain.endsWith(`.${operator}`));
+  });
+}
+
+/**
  * Build the aggregate funnel from the existing rows and events. The request steps are one cohort:
  * requests created in the window, sandbox excluded (D-393). "Referred" uses the baseline's own
  * definition (intro_made via progress or seeker_confirmed_referred, server/flowBaseline.ts).
@@ -283,10 +307,11 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   // D-807: the request cohort is real asks only — operator domains (D-593/D-704) and admin or
   // suspended seekers (D-086/D-710) are excluded, the same rule as the coverage-gap table and the
-  // D-018 baseline.
-  const operator = new Set((input.operatorDomains ?? []).map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  // D-018 baseline. D-40000000000: the same scope applies to the seeker's account email domain.
+  const operatorDomainList = (input.operatorDomains ?? []).map(domain => domain.trim().toLowerCase()).filter(Boolean);
+  const operator = new Set(operatorDomainList);
   const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt)
-    && !operator.has((row.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(row));
+    && !operator.has((row.companyDomain ?? "").trim().toLowerCase()) && !isOperatorAccountEmail(row.email, operatorDomainList) && isDemandEligibleSeeker(row));
   const requestIds = new Set(requests.map(row => row.id));
 
   // Sign-in: distinct seeker-plane people from successful auth events in the window (D-644). An event
@@ -309,7 +334,8 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     }
     // D-1000000000: the same real-seeker account scope as the request and draft cohorts (D-807,
     // D-1325) — an admin-role, suspended user or suspended canonical person is never live demand.
-    if (event.actorUserId != null && !isDemandEligibleSeeker(event)) return;
+    // D-40000000000: an account on an operator email domain is never a market seeker either.
+    if (event.actorUserId != null && (!isDemandEligibleSeeker(event) || isOperatorAccountEmail(event.email, operatorDomainList))) return;
     const key = event.actorUserId != null
       ? `user:${event.actorUserId}`
       : meta?.emailKey
@@ -424,7 +450,7 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     for (const row of draftRows) {
       const id = row.actorUserId;
       if (id === null || !Number.isSafeInteger(id) || id <= 0 || id === input.sandboxSeekerId) continue;
-      if (!isDemandEligibleSeeker(row) || !inWindow(row.createdAt)) continue;
+      if (!isDemandEligibleSeeker(row) || isOperatorAccountEmail(row.email, operatorDomainList) || !inWindow(row.createdAt)) continue;
       // D-1530: drafters are the Signed in cohort — a save counts only when the account's first
       // observed in-window sign-in is at or before the save (the senders rule), so the share is 0-100%.
       const first = firstSignInByAccount.get(id);

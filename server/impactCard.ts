@@ -3,8 +3,10 @@
 // the public link path and aggregate stats. No seeker name, title, pitch, ask id
 // or company name of any seeker can leave this file: there is no field for one.
 // The min-3 gate (D-104 rule) lives in shared/shareImpactCard.ts.
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { companies, companyDomains, jobs, profiles, referralRequests, referralTransitionEvents, referrerFastTrackLinks } from "../drizzle/schema";
+import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { canonicalPeople, companies, companyDomains, jobs, profiles, referralRequests, referralTransitionEvents, referrerFastTrackLinks, users } from "../drizzle/schema";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
+import { isSandboxAccount } from "../shared/sandboxRequests";
 import { IMPACT_DECISION_ACTIONS, IMPACT_REFERRAL_ACTIONS, impactCardVisible, summarizeImpact, type ImpactCardPayload, type ImpactEvent } from "../shared/shareImpactCard";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { getDb, sandboxSeekerUserId } from "./db";
@@ -39,10 +41,17 @@ export async function loadImpactCard(referrerId: number, now: Date = new Date())
       accountType: profiles.accountType,
       workEmailDomain: profiles.workEmailDomain,
       workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+      workEmailBouncedAt: profiles.workEmailBouncedAt,
+      ownerEmail: users.email,
     })
     .from(referrerFastTrackLinks)
     .innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId))
-    .where(and(eq(referrerFastTrackLinks.referrerId, referrerId), eq(referrerFastTrackLinks.isActive, true)))
+    .innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .where(and(
+      eq(referrerFastTrackLinks.referrerId, referrerId), eq(referrerFastTrackLinks.isActive, true),
+      eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)),
+    ))
     .orderBy(desc(referrerFastTrackLinks.id))
     .limit(1);
   if (!link) return { state: "insufficient" };
@@ -52,6 +61,9 @@ export async function loadImpactCard(referrerId: number, now: Date = new Date())
   const linkDomain = link.companyDomain.trim().toLowerCase();
   const { domains: companyScope } = await resolveListedCompanyDomainFamily(db, linkDomain);
   if (!companyScope.includes(linkDomain) || !isVerifiedEmployeeOfCompany(link, companyScope)) return { state: "insufficient" };
+  // D-66000000000: a suspended, stale or bounced owner is not presented as a verified employee; the fixed
+  // D-393 sandbox referrer stays exempt exactly as fastTrackOwnerCurrent does.
+  if (!isReferrerReverifyCurrent(link.workEmailVerifiedAt, now.getTime(), link.workEmailBouncedAt) && !isSandboxAccount(link.ownerEmail)) return { state: "insufficient" };
 
   // The resolver also returns a singleton for unlisted domains. A public card
   // still requires the link's own domain to have a listed company.
