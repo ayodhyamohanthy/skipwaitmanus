@@ -46,4 +46,4 @@ The new pin fails before the change: the panel still renders "The D-037 supply b
 
 ## Status
 
-- ADMIN-supply-bar-copy: todo — registered 31 Dec 2026 by CEO review D-50000000000000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-supply-bar-copy: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 588a — 2026-12-31 — branch agent/queue/admin-supply-bar-copy
