@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "deploy-red-fallback-keeps-shipping",
   "branch": "agent/queue/deploy-red-fallback-keeps-shipping",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-27182818284590452353",
   "dependsOn": [],
   "epic": "ROADMAP",
