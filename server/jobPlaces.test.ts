@@ -682,6 +682,12 @@ describe("the place-word rule does not eat a place that really carries the name"
     ["Washington", ["Washington, D.C."], true],
     ["Washington", ["Washington County, Oregon"], true],
     ["York, England, United Kingdom", ["New York Metropolitan Area"], false],
+    // Homonyms: two real places share a name and both are in the gazetteer. These are false because the stored value
+    // resolves to a different place, so the bare-name widening is skipped - not because of which aliases exist.
+    ["Cambridge, England", ["Cambridge, Massachusetts, United States"], false],
+    ["Portland, Oregon", ["Portland, Maine"], false],
+    ["Birmingham, England", ["Birmingham, Alabama"], false],
+    ["Springfield, Illinois", ["Springfield, Missouri"], false],
   ] as Array<[string, string[], boolean]>)("%s against %j is %s", async (query, locations, expected) => {
     expect((await resolver()).matcher(query)(locations, "onsite")).toBe(expected);
   });
