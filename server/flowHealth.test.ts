@@ -125,6 +125,19 @@ describe("D-610 verified referrer rule", () => {
     expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
   });
 
+  it("excludes waiting asks from operator-domain seeker accounts in coverage gaps (D-900000000000)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const requests = [
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "seeker@acme.com" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "ops@skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "qa@reviewer.skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
   it("keeps the largest 12 gaps by waiting asks", () => {
     const requests = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
       .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));

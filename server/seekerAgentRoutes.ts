@@ -429,7 +429,7 @@ import { parsePreferencesPatch } from "./accountPreferences";
 import type { AccountPreferences } from "../shared/accountPreferences";
 import type { LanguageCode } from "../shared/languages";
 import { AskInviteCapReachedError, AskInviteClaimError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
-import { DocumentValidationError } from "./documentValidation";
+import { DocumentValidationError, validatePrivateDocument } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
@@ -551,6 +551,16 @@ export type SeekerAgentStore = {
   countDraftsSince: (grantId: number, since: Date) => Promise<number>;
   listEvents: (userId: number, grantId: number, limit: number) => Promise<EventRow[]>;
   recordEvent: (input: { userId: number; grantId: number | null; agentName: string; action: string; outcome: "success" | "denied" | "failure"; detail?: string | null }) => Promise<void>;
+};
+
+/** The document row the agent download route serves: the same attachment fields the person route reads. */
+export type AgentAccessibleDocument = {
+  id: number;
+  ownerId: number;
+  fileName: string;
+  mimeType: string;
+  fileKey?: string;
+  referralRequestId?: number | null;
 };
 
 export type SeekerAgentRouteDeps = {
@@ -949,6 +959,18 @@ export type SeekerAgentRouteDeps = {
   requestResumes?: {
     list: (userId: number, requestId: number) => Promise<Array<{ id: number; fileName: string; createdAt: Date }> | null>;
     remove: (userId: number, requestId: number, attachmentId: number) => Promise<{ removed: true } | undefined>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the grant owner's own readable referral document,
+   * through the same `getAccessibleReferralAttachment` access check (owner, or accepted referrer while document access
+   * is active), block rule, document validation and storage readers the person's GET /api/documents/:attachmentId
+   * route uses, always on the grant owner's own user id. Optional so an older caller answers 503.
+   */
+  documents?: {
+    getAccessible: (userId: number, attachmentId: number) => Promise<AgentAccessibleDocument | undefined>;
+    blockedRequestIds: (userId: number, requestIds: number[]) => Promise<Set<number>>;
+    storageGetBytes?: (key: string) => Promise<Buffer | Uint8Array | undefined>;
+    storageGetSignedUrl: (key: string) => Promise<string>;
   };
   /**
    * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based profile and
@@ -7362,6 +7384,92 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
       return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+  });
+
+  // ---- AGENT-ACT-document-download (D-443 (2), D-13000000000000000000): the grant owner's own readable document ----
+  // Same `getAccessibleReferralAttachment` access check, block rule, document validation and storage readers the
+  // person's GET /api/documents/:attachmentId route uses, always on the grant owner's own id. Any live grant may
+  // read (read-only, no scope): it is the exact document the person can already open. The audit detail carries only
+  // the attachment id - never the file name, file key, MIME type, company, request id or storage URL.
+  const documentDownloadLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const documentAccessIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/documents/:attachmentId", documentDownloadLimit, async (req, res) => {
+    const action = "agent.document_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const attachmentId = documentAccessIdOf(req.params.attachmentId);
+    if (attachmentId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid attachment id" });
+      return noStore(res).status(400).json({ error: "Invalid document reference" });
+    }
+    const detail = `attachment ${attachmentId}`;
+    if (!deps.documents) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+    }
+    try {
+      const attachment = await deps.documents.getAccessible(grant.userId, attachmentId);
+      if (!attachment) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+      }
+      // A referrer blocked with the seeker, either way, gets the same 404 as no access (blocks stay unenumerable);
+      // the seeker always keeps their own file - the person route's own rule.
+      const askId = attachment.ownerId === grant.userId ? null : attachment.referralRequestId ?? null;
+      if (askId !== null) {
+        const blocked = await deps.documents.blockedRequestIds(grant.userId, [askId]);
+        if (blocked.has(askId)) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+        }
+      }
+      const inline = req.query.view === "inline";
+      if (inline && attachment.mimeType !== "application/pdf") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(415).json({ error: "Only PDFs can be opened here. Use Download for this file." });
+      }
+      if (inline && !deps.documents.storageGetBytes) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+      }
+      noStore(res);
+      res.set("X-Content-Type-Options", "nosniff");
+      const safeName = String(attachment.fileName || "document").replace(/[\r\n"\\]/g, "_");
+      const disposition = `${inline ? "inline" : "attachment"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
+      if (deps.documents.storageGetBytes) {
+        const bytes = await deps.documents.storageGetBytes(attachment.fileKey || "").catch(() => undefined);
+        if (!bytes) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+        }
+        const buffer = Buffer.from(bytes);
+        if (inline) {
+          // Only a validated PDF may be opened inline; a signed storage URL is never handed out for preview.
+          try { validatePrivateDocument({ fileName: safeName, mimeType: "application/pdf", buffer }); }
+          catch {
+            event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+            return noStore(res).status(415).json({ error: "We could not open this PDF. Use Download for this file." });
+          }
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+        res.set("Content-Disposition", disposition);
+        res.set("Content-Type", attachment.mimeType || "application/octet-stream");
+        return res.send(buffer);
+      }
+      const url = await deps.documents.storageGetSignedUrl(attachment.fileKey || "");
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      res.set("Content-Disposition", disposition);
+      return res.redirect(307, url);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
     }
   });
 

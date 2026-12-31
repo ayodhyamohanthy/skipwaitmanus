@@ -236,7 +236,7 @@ export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferr
 
 /** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
 export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
-export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null; email?: string | null };
 /** D-820: counts over the full uncovered-gap list before the top-12 slice. */
 export type CoverageGapsSummary = { totalCompanies: number; shownCompanies: number };
 /** The coverage-gaps table's top-12 slice (D-610). */
@@ -303,7 +303,7 @@ export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[]
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
-    if (!isDemandEligibleSeeker(request)) continue;
+    if (!isDemandEligibleSeeker(request, operatorDomains)) continue;
     const domain = normalizeCompanyDomain(request.companyDomain);
     if (operator.has(domain)) continue;
     const company = companyKey(domain);

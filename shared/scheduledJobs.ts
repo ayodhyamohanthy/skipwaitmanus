@@ -60,6 +60,8 @@ export const jobTickResultSchema = z.strictObject({
   attempt: attemptNumber.nullable(),
   processed: count,
   failed: count,
+  /** D-707: informational lines a run asked to have recorded (never a failure or finding). */
+  notes: z.array(z.string().min(1).max(300)).max(20).optional(),
 });
 export type JobTickResult = z.infer<typeof jobTickResultSchema>;
 

@@ -1032,4 +1032,117 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
 
     expect((await readSource(fixture)).consecutiveNotFound).toBe(0);
   });
+
+  // BUG-7566 / JOBS-source-failure-state: a healthy row kept its last failure text as if it were failing now, so
+  // any health check reading lastFailure saw a recovered board as broken. lastFailure is the failure in force; the
+  // last failure ever recorded survives in lastFailureText/lastFailureAt and a successful read never touches them.
+  const recoveredJob = () => toUpsert(source, {
+    externalId: "9", title: "Back again", rawLocation: null, locations: [], workMode: "unknown",
+    department: null, applyUrl: "https://careers.example.test/jobs/9", snippet: null, publishedAt: null,
+  });
+
+  it("a successful read clears the failure in force and keeps the last one as history", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.noteFetchFailure(source, throttle, BEFORE);
+    const refused = await readSource(fixture);
+    expect(refused.status).toBe("verified");
+    expect(refused.lastFailure).toContain("429");
+    expect(refused.lastFailureText).toContain("429");
+    expect(refused.lastFailureAt).toEqual(BEFORE);
+
+    await store.applyFetch(snapshot({ status: "verified", consecutiveNotFound: 0 }), { notModified: false, jobs: [recoveredJob()], etag: '"next"' }, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.lastFetchedAt).toEqual(NOW);
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("429");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+  });
+
+  it("a 304 is a successful read too: the failure in force clears and the history stays", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.noteFetchFailure(source, throttle, BEFORE);
+
+    await store.applyFetch(snapshot({ status: "verified", consecutiveNotFound: 0 }), { notModified: true, jobs: [], etag: null }, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("429");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+  });
+
+  it("a failed read makes its failure current and the newest history, and the recovery keeps that history", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), BEFORE, outage, false);
+    const failed = await readSource(fixture);
+    expect(failed.status).toBe("failing");
+    expect(failed.lastFailure).toContain("503");
+    expect(failed.lastFailureText).toContain("503");
+    expect(failed.lastFailureAt).toEqual(BEFORE);
+
+    await store.applyFetch(snapshot({ status: "failing", consecutiveNotFound: 0 }), { notModified: false, jobs: [recoveredJob()], etag: '"next"' }, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.status).toBe("verified");
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("503");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+  });
+
+  it("a still-failing row keeps its current failure, and its history follows the newest failure", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), BEFORE, outage, false);
+    await store.noteFetchFailure(snapshot({ status: "failing", consecutiveNotFound: 0 }), throttle, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.status).toBe("failing");
+    expect(row.lastFailure).toContain("429");
+    expect(row.lastFailureText).toContain("429");
+    expect(row.lastFailureAt).toEqual(NOW);
+  });
+
+  it("a dead row that answers a probe stops carrying a failure, and its history survives", async () => {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE, status: "dead", consecutiveNotFound: 3, lastFailure: "lasting: http_error (status 404)", lastFailureText: "lasting: http_error (status 404)", lastFailureAt: BEFORE }]],
+      [catalogJobs, []],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const dead = { id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, status: "dead" as const, evidenceUrl: source.evidenceUrl, lastFetchedAt: source.lastFetchedAt, etag: source.etag, lastCount: source.lastCount, consecutiveNotFound: 3 };
+    if (!store.reprobeDead) throw new Error("reprobeDead is missing from the drizzle store");
+
+    await store.reprobeDead(dead, NOW, { alive: true });
+
+    const [row] = await fixture.db.select().from(companyJobSources).where(eq(companyJobSources.id, 7));
+    expect(row.status).toBe("verified");
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("404");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+
+    const fixture2 = createInMemoryDrizzle([
+      [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE, status: "dead", consecutiveNotFound: 3, lastFailure: "lasting: http_error (status 404)", lastFailureText: "lasting: http_error (status 404)", lastFailureAt: BEFORE }]],
+      [catalogJobs, []],
+    ]);
+    database.getDb.mockResolvedValue(fixture2.db);
+    const store2 = await createDrizzleCatalogSyncStore();
+    if (!store2.reprobeDead) throw new Error("reprobeDead is missing from the drizzle store");
+    await store2.reprobeDead(dead, NOW, { alive: false, failure: "timed out after 15000ms" });
+
+    const [row2] = await fixture2.db.select().from(companyJobSources).where(eq(companyJobSources.id, 7));
+    expect(row2.lastFailure).toContain("timed out");
+    expect(row2.lastFailureText).toContain("timed out");
+    expect(row2.lastFailureAt).toEqual(NOW);
+  });
 });

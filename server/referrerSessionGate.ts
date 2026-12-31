@@ -123,6 +123,10 @@ export const REFERRER_ACTION_FUNCTIONS: readonly string[] = [
   "getPrivateReferrerImpactSummary", "getReferrerImpactSummary", "getReferrerRecord", "getFitPacket",
   // D-089.server (§5.1 step 4): naming and resuming the referral link are referrer actions too.
   "setReferrerScreenName", "resumeReferrerFastTrackLink",
+  // REFER-gate-missing-routes (D-100000000000000): the accepted referral's actions, the private conversation,
+  // pausing the link and editing a post's rules, so the route pin can see a route that calls any of them.
+  "stepBackFromReferral", "extendReferredDeadlineTx", "listReferralConversation", "sendReferralConversationMessage",
+  "deactivateReferrerFastTrackLink", "updatePosterOpportunityAskRules",
 ];
 
 /** Every referrer action route (§4.4), pinned against the routers' source by referrerSessionGate.test.ts. */
@@ -163,6 +167,19 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   // work-email-code proof; the token itself is never that proof.
   { method: "post", path: "/api/request-shares/:token/resolve" },
   { method: "put", path: "/api/referrer-preferences" },
+  // REFER-gate-missing-routes (D-100000000000000, D-057, D-245): six referrer actions that answered a personal-login
+  // session with no fresh work-email proof. Step-back and the deadline extension belong to the ask's referrer alone
+  // (the service refuses anyone else), so they are gated for every caller like claim. The conversation is shared
+  // with the seeker, so it is gated only when the caller is the ask's referrer; the seeker's own thread and any
+  // other caller keep the route's participant check.
+  { method: "post", path: "/api/company-referrals/:requestId/step-back" },
+  { method: "post", path: "/api/company-referrals/:requestId/extend-referred-deadline" },
+  { method: "get", path: "/api/company-referrals/:requestId/conversation", when: "referrer_actor" },
+  { method: "post", path: "/api/company-referrals/:requestId/conversation", when: "referrer_actor" },
+  // Pausing the link, beside its gated siblings (GET /me, PUT /me/screen-name, POST /me/resume).
+  { method: "post", path: "/api/referrer-fast-track/me/deactivate" },
+  // The handler's own res.locals check read values only the /access verdict sets, so it never refused.
+  { method: "put", path: "/api/opportunities/:id/rules" },
 ];
 
 /** Routes that call one of those functions but stay open, each with its reason. */
