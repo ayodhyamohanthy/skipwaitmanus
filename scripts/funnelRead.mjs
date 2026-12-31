@@ -320,6 +320,29 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_E = [
+  {
+    name: "sweep.attempt_record",
+    statements: [
+      // JOBS-refusal-record (#7472, merged c460f7d52): do the two attempt columns exist on the served schema, and did
+      // the sweep write them? lastAttemptAt moves on any answer; consecutiveRefusals counts refusals in a row.
+      ["sweep.intuit_attempt", `SELECT s.id AS id, s.status AS status, s.lastFetchedAt AS lastFetchedAt,
+          s.updatedAt AS updatedAt, s.lastCount AS lastCount, s.lastAttemptAt AS lastAttemptAt,
+          s.consecutiveRefusals AS consecutiveRefusals, LEFT(COALESCE(s.lastFailure,'(null)'), 90) AS lastFailure
+        FROM companyJobSources s WHERE s.id = 787`],
+      ["sweep.attempts_written", `SELECT COUNT(*) AS boards,
+          COALESCE(SUM(s.lastAttemptAt IS NOT NULL), 0) AS withAttempt,
+          COALESCE(SUM(s.consecutiveRefusals > 0), 0) AS withRefusals,
+          MAX(s.lastAttemptAt) AS newestAttempt
+        FROM companyJobSources s WHERE s.status IN ('verified','failing')`],
+      ["sweep.attempts_by_provider", `SELECT s.provider AS provider, COUNT(*) AS boards,
+          COALESCE(SUM(s.lastAttemptAt IS NOT NULL), 0) AS withAttempt,
+          COALESCE(SUM(s.consecutiveRefusals > 0), 0) AS withRefusals
+        FROM companyJobSources s WHERE s.status IN ('verified','failing')
+        GROUP BY s.provider ORDER BY withRefusals DESC`],
+    ],
+  },
+];
 export const GROUPS_READ_31DEC_D = [
   {
     name: "sweep.short_run_shape",
@@ -630,7 +653,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D, ...GROUPS_READ_31DEC_E]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
