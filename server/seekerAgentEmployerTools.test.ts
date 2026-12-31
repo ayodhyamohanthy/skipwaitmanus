@@ -4,7 +4,7 @@
 // any live grant; talent, opportunities and spend history are employer-only (403 Employer access
 // is required for a non-employer); the audit event carries the outcome only — never a company
 // name, billing email, talent row, opportunity title or spend amount — and every other write
-// (unlock, purchase, sponsor, intro, account creation, ATS connections) stays person-only;
+// (unlock, purchase, sponsor, intro, account creation) stays person-only;
 // AGENT-ACT-employer-post-role adds POST /api/agent/v1/employer/opportunities (tested in
 // server/seekerAgentEmployerPostRole.test.ts).
 import express from "express";
@@ -460,7 +460,7 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
     expect(app.talent).not.toHaveBeenCalled();
   });
 
-  it("has no agent write route for unlocking, buying, sponsoring, account creation or ATS connections", async () => {
+  it("has no agent write route for unlocking, buying, sponsoring or account creation", async () => {
     const app = makeApp();
     const call = (method: "post" | "put" | "patch" | "delete" | "get", path: string) => {
       const req = request(app.app);
@@ -478,8 +478,6 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
       ["put", "/api/agent/v1/employer/account"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
-      ["get", "/api/agent/v1/employer/ats/connections"],
-      ["post", "/api/agent/v1/employer/ats/connections"],
     ];
     for (const [method, path] of writes) {
       const res = await call(method, path);

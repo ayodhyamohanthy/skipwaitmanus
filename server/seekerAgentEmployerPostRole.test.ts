@@ -376,8 +376,6 @@ describe("person employer writes stay unchanged (D-45000, D-443 (2))", () => {
       ["put", "/api/agent/v1/employer/account"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
-      ["get", "/api/agent/v1/employer/ats/connections"],
-      ["post", "/api/agent/v1/employer/ats/connections"],
     ];
     for (const [method, path] of writes) {
       const res = await call(method, path);
