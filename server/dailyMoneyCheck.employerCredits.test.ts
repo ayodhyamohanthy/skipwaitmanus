@@ -72,12 +72,89 @@ beforeEach(() => {
   mocks.drizzle.mockReturnValue(store.db);
   store.reset(cleanSeed());
 });
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 const balanceLine = (id: number, userId: number, credits: number, debt: number, net: number, expected: number, credited: [number, number], refunded: [number, number], unlocks: [number, number], sponsors: [number, number]) =>
   `employer_credit_balance_mismatch: employer account #${id} (user #${userId}) holds ${credits} credit(s) and ${debt} credit(s) of debt (net ${net}) but its ledger expects ${expected} (${credited[0]} credited fulfillment(s) adding ${credited[1]}, ${refunded[0]} applied refund(s) reversing ${refunded[1]}, ${unlocks[0]} unlock(s) spending ${unlocks[1]}, ${sponsors[0]} sponsorship(s) spending ${sponsors[1]})`;
 
 describe("listEmployerCreditSpendFindings (MONEY-check-employer-credit-spend, D-9000000000000001)", () => {
+  it.each(["purchase", "refund", "unlock", "sponsorship"] as const)("does not report false drift when a concurrent %s commits between scans", async operation => {
+    const seed: Array<[MySqlTable, Row[]]> = operation === "purchase"
+      ? [[employerAccounts, [account()]]]
+      : [[employerPaymentFulfillments, [fulfillment()]], [employerAccounts, [account({ credits: 10 })]]];
+    store.reset(seed);
+    const commit = () => {
+      const accounts = store.rows(employerAccounts);
+      const fulfillments = store.rows(employerPaymentFulfillments);
+      const refunds = store.rows(employerPaymentRefunds);
+      const unlocks = store.rows(profileUnlocks);
+      const sponsorships = store.rows(opportunitySponsorshipPurchases);
+      const balance = accounts[0]!;
+      if (operation === "purchase") {
+        fulfillments.push(fulfillment());
+        balance.credits = 10;
+      } else if (operation === "refund") {
+        refunds.push(refund());
+        balance.credits = 5;
+      } else if (operation === "unlock") {
+        unlocks.push(unlock());
+        balance.credits = 5;
+      } else {
+        sponsorships.push(sponsorship());
+        balance.credits = 0;
+      }
+      store.reset([[employerAccounts, accounts], [employerPaymentFulfillments, fulfillments], [employerPaymentRefunds, refunds], [profileUnlocks, unlocks], [opportunitySponsorshipPurchases, sponsorships]]);
+    };
+    // The pool sees a commit between scans. A repeatable-read transaction keeps
+    // the coherent pre-commit snapshot on its own connection.
+    const select = store.db.select;
+    let reads = 0;
+    const commitBeforeRead = operation === "purchase" || operation === "refund" ? 3 : operation === "unlock" ? 4 : 5;
+    vi.spyOn(store.db, "select").mockImplementation(projection => {
+      if (++reads === commitBeforeRead) commit();
+      return select(projection);
+    });
+    const transaction = vi.spyOn(store.db, "transaction").mockImplementation(async run => {
+      const snapshotDb = createInMemoryDrizzle(seed.map(([table, rows]) => [table, structuredClone(rows)])).db;
+      commit();
+      return run(snapshotDb);
+    });
+    expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([]);
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "repeatable read", accessMode: "read only" });
+    expect(store.rows(employerAccounts)[0]!.credits).toBe(operation === "purchase" ? 10 : operation === "sponsorship" ? 0 : 5);
+  });
+
+  it("counts all credited pack sizes and ignores every uncredited status", async () => {
+    const uncredited = ["creating", "provider_create_in_progress", "pending", "processing", "requires_review", "expired", "canceled"];
+    store.reset([
+      [employerPaymentFulfillments, [fulfillment(), fulfillment({ id: 2, pack: "growth" }), fulfillment({ id: 3, pack: "scale" }), ...uncredited.map((status, i) => fulfillment({ id: i + 4, status, pack: "scale" }))]],
+      [employerAccounts, [account({ credits: 260 })]],
+    ]);
+    expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([]);
+    store.reset([[employerPaymentFulfillments, store.rows(employerPaymentFulfillments)], [employerAccounts, [account({ credits: 261 })]]]);
+    expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([balanceLine(1, 10, 261, 0, 261, 260, [3, 260], [0, 0], [0, 0], [0, 0])]);
+  });
+
+  it("reconciles a negative net balance after spent credits are refunded", async () => {
+    store.reset([
+      [employerPaymentFulfillments, [fulfillment()]],
+      [employerPaymentRefunds, [refund({ creditsReversed: 10 })]],
+      [profileUnlocks, [unlock()]],
+      [employerAccounts, [account({ creditDebt: 5 })]],
+    ]);
+    expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([]);
+  });
+
+  it("counts historical spend against the charged employer even after access or sponsorship ends", async () => {
+    store.reset([
+      [employerPaymentFulfillments, [fulfillment({ pack: "growth" })]],
+      [profileUnlocks, [unlock({ expiresAt: new Date(NOW - DAY_MS), revokedAt: new Date(NOW - DAY_MS) })]],
+      [opportunitySponsorshipPurchases, [sponsorship({ opportunityOwnerId: 11, actorUserId: 12, endsAt: new Date(NOW - DAY_MS) })]],
+      [employerAccounts, [account({ credits: 35 }), account({ id: 2, userId: 11 }), account({ id: 3, userId: 12 })]],
+    ]);
+    expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([]);
+  });
+
   it("returns no finding on a clean slice including a credited pack, applied refund, unlock and sponsorship", async () => {
     expect(await listEmployerCreditSpendFindings(NOW, 50)).toEqual([]);
   });

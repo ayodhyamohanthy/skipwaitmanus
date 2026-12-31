@@ -1521,26 +1521,31 @@ export async function listEmployerCreditSpendFindings(_nowMs: number, limit: num
     return rows;
   };
 
-  const fulfillments = await paginate(
-    afterId => db.select().from(employerPaymentFulfillments).where(gt(employerPaymentFulfillments.id, afterId)).orderBy(asc(employerPaymentFulfillments.id)).limit(MONEY_CHECK_BATCH),
-    "employer_credit_fulfillments",
-  );
-  const refunds = await paginate(
-    afterId => db.select().from(employerPaymentRefunds).where(gt(employerPaymentRefunds.id, afterId)).orderBy(asc(employerPaymentRefunds.id)).limit(MONEY_CHECK_BATCH),
-    "employer_credit_refunds",
-  );
-  const accounts = await paginate(
-    afterId => db.select().from(employerAccounts).where(gt(employerAccounts.id, afterId)).orderBy(asc(employerAccounts.id)).limit(MONEY_CHECK_BATCH),
-    "employer_credit_accounts",
-  );
-  const unlocks = await paginate(
-    afterId => db.select().from(profileUnlocks).where(gt(profileUnlocks.id, afterId)).orderBy(asc(profileUnlocks.id)).limit(MONEY_CHECK_BATCH),
-    "employer_credit_unlocks",
-  );
-  const sponsorships = await paginate(
-    afterId => db.select().from(opportunitySponsorshipPurchases).where(gt(opportunitySponsorshipPurchases.id, afterId)).orderBy(asc(opportunitySponsorshipPurchases.id)).limit(MONEY_CHECK_BATCH),
-    "employer_credit_sponsorships",
-  );
+  // Each writer changes the balance and its source row atomically. Read all
+  // pages on one snapshot so a concurrent commit cannot look like balance drift.
+  const { fulfillments, refunds, accounts, unlocks, sponsorships } = await db.transaction(async tx => {
+    const fulfillments = await paginate(
+      afterId => tx.select().from(employerPaymentFulfillments).where(gt(employerPaymentFulfillments.id, afterId)).orderBy(asc(employerPaymentFulfillments.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_fulfillments",
+    );
+    const refunds = await paginate(
+      afterId => tx.select().from(employerPaymentRefunds).where(gt(employerPaymentRefunds.id, afterId)).orderBy(asc(employerPaymentRefunds.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_refunds",
+    );
+    const accounts = await paginate(
+      afterId => tx.select().from(employerAccounts).where(gt(employerAccounts.id, afterId)).orderBy(asc(employerAccounts.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_accounts",
+    );
+    const unlocks = await paginate(
+      afterId => tx.select().from(profileUnlocks).where(gt(profileUnlocks.id, afterId)).orderBy(asc(profileUnlocks.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_unlocks",
+    );
+    const sponsorships = await paginate(
+      afterId => tx.select().from(opportunitySponsorshipPurchases).where(gt(opportunitySponsorshipPurchases.id, afterId)).orderBy(asc(opportunitySponsorshipPurchases.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_sponsorships",
+    );
+    return { fulfillments, refunds, accounts, unlocks, sponsorships };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 
   type Tally = { count: number; credits: number };
   const add = (map: Map<number, Tally>, userId: number, credits: number) => {
