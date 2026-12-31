@@ -51,4 +51,4 @@ The new `shared/activationFunnel.test.ts` operator-email case fails before the c
 
 ## Status
 
-- ADMIN-activation-operator-email-scope: todo — registered 31 Dec 2026 by CEO review D-40000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-activation-operator-email-scope: in progress — DeepSeek · 5bbd — 2026-12-31 — branch agent/queue/admin-activation-operator-email-scope.
