@@ -127,7 +127,7 @@ export default function GoalInbox() {
   const prefetchedInbox = useRef(earlyReferring || hasPrefetchedQueue("access")).current;
   const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && (isReferrer || (access.status === "checking" && startReferringWithAccess)), retry: 1, refetchOnWindowFocus: false });
 
-  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
+  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed, ...(referring.data.saved ?? [])] : []), [asking.data, isReferrer, referring.data]);
   const activeThreads = useMemo(() => threads.filter(isActiveInboxThread), [threads]);
   const visible = useMemo(() => filterInboxThreads(activeThreads, side, query), [activeThreads, side, query]);
 

@@ -23,7 +23,7 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
     });
     expect(buildTitleFulltext("software engineer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+software* +(engineer* developer* dev devops* "dev ops")) (+(sde "software development engineer" "software engineer"))',
+      booleanQuery: '(+software* +(engineer* developer* dev devops* "dev ops")) (+(sde "software development engineer" "software engineer" swe))',
       phraseQuery: '"software engineer"',
     });
     expect(buildTitleFulltext("product manager")).toEqual({
@@ -49,6 +49,43 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
       booleanQuery: '+(design designer*)',
       phraseQuery: '"design"',
     });
+    // BUG-7438: intern and interns end where a word ends ("Internal", "International" are not interns).
+    expect(buildTitleFulltext("intern")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(intern interns internship*)",
+      phraseQuery: '"intern"',
+    });
+    expect(buildTitleFulltext("internship")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(internship* intern interns)",
+      phraseQuery: '"internship"',
+    });
+    // BUG-7477: mechanic, office, care and bar end where a word ends (not Mechanical, Officer, Career, Barcelona).
+    for (const [query, prefix] of [["mechanic", "mechanic*"], ["office", "office*"], ["care", "care*"], ["bar", "bar*"]] as const) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode === "fulltext" ? plan.booleanQuery.split(/[\s()+]+/) : [], query).not.toContain(prefix);
+    }
+    expect(buildTitleFulltext("mechanic")).toEqual({ mode: "fulltext", booleanQuery: "+(mechanic mechanics*)", phraseQuery: '"mechanic"' });
+    expect(buildTitleFulltext("office")).toEqual({ mode: "fulltext", booleanQuery: "+(office offices*)", phraseQuery: '"office"' });
+    // BUG-7490: car, art, pet, law, fire, web and tax end where a word ends (not Care, Artificial, Petaling, Lawrence, Firefly, Webex, Taxonomy).
+    for (const [query, prefix] of [["car", "car*"], ["art", "art*"], ["pet", "pet*"], ["law", "law*"], ["fire", "fire*"], ["web", "web*"], ["tax", "tax*"], ["swe", "swe*"]] as const) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode === "fulltext" ? plan.booleanQuery.split(/[\s()+]+/) : [], query).not.toContain(prefix);
+    }
+    // SEARCH-swe-prefix-match (D-600000000001): "swe" is a software-engineer synonym read as its own word,
+    // never the start of Swedish or Sweden.
+    expect(buildTitleFulltext("swe")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(swe sde "software development engineer" "software engineer")',
+      phraseQuery: '"swe"',
+    });
+    expect(buildTitleFulltext("car")).toEqual({ mode: "fulltext", booleanQuery: "+(car cars*)", phraseQuery: '"car"' });
+    expect(buildTitleFulltext("art")).toEqual({ mode: "fulltext", booleanQuery: "+(art arts* artist*)", phraseQuery: '"art"' });
+    expect(buildTitleFulltext("pet")).toEqual({ mode: "fulltext", booleanQuery: "+(pet pets*)", phraseQuery: '"pet"' });
+    expect(buildTitleFulltext("law")).toEqual({ mode: "fulltext", booleanQuery: "+(law lawyer*)", phraseQuery: '"law"' });
+    expect(buildTitleFulltext("fire")).toEqual({ mode: "fulltext", booleanQuery: "+(fire firefighter*)", phraseQuery: '"fire"' });
+    expect(buildTitleFulltext("web")).toEqual({ mode: "fulltext", booleanQuery: "+(web website*)", phraseQuery: '"web"' });
+    expect(buildTitleFulltext("tax")).toEqual({ mode: "fulltext", booleanQuery: "+(tax taxation*)", phraseQuery: '"tax"' });
     expect(buildTitleFulltext("product design")).toEqual({
       mode: "fulltext",
       booleanQuery: '+product* +(design designer*)',

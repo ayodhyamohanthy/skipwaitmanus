@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
 import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -61,6 +62,12 @@ describe("the owed-deploy decision", () => {
   });
   it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
     expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
+  });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): live run 53010093764 shipped and verified 8d3245d67 but
+  // concluded failure on the deliberately non-blocking red-fallback-check job; the catch-up must not read that as
+  // a person-only failure.
+  it("deploys after a shipped run whose only failure was the red-fallback-check warning", () => {
+    expect(decideApiCatchUp({ ...base, newestFinished: "shipped-with-warning" })).toMatchObject({ deploy: true, notice: false });
   });
   // DEPLOY-throttle was removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys, so a deploy
   // that finished three minutes ago no longer holds the next one back.
@@ -136,7 +143,7 @@ describe("the owed-deploy decision", () => {
     expect(decideApiCatchUp({ ...base, activeDeploy: true })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/already queued or running/) });
   });
   it("skips with a warning when the newest Deploy API run failed after its release gate passed", () => {
-    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/failed after its release gate/) });
+    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, waiting: true, reason: expect.stringMatching(/failed after its release gate/) });
   });
   it("checks in the packet's order: the first failing check names the skip", () => {
     const all = { ...base, ciConclusion: "failure", liveSha: null, rollback: "in-force", activeDeploy: true, newestFinished: "failed-after-gate" };
@@ -229,6 +236,29 @@ describe("classifyNewestFinished", () => {
   it("is failed-after-gate when the gate passed and the run then failed or was cancelled", () => {
     expect(classifyNewestFinished({ conclusion: "failure", jobs: jobs("success", "failure") })).toBe("failed-after-gate");
     expect(classifyNewestFinished({ conclusion: "cancelled", jobs: jobs("success", "cancelled") })).toBe("failed-after-gate");
+  });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): run 53010093764 shipped and verified 8d3245d67 (release-gate,
+  // reviewer-reset-preflight, source-retirement, migrate-db and deploy all success) and concluded failure only on
+  // the deliberately non-blocking red-fallback-check alarm. That is a shipped run, not failed-after-gate.
+  it("is shipped-with-warning when the gate and deploy succeeded and only red-fallback-check failed", () => {
+    const shipped = [
+      { name: "resolve-target", conclusion: "success" },
+      { name: "red-fallback-check", conclusion: "failure" },
+      { name: "release-gate", conclusion: "success" },
+      { name: "reviewer-reset-preflight", conclusion: "success" },
+      { name: "source-retirement", conclusion: "success" },
+      { name: "migrate-db", conclusion: "success" },
+      { name: "deploy", conclusion: "success" },
+      { name: "behind-check / behind", conclusion: "success" },
+    ];
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: shipped })).toBe("shipped-with-warning");
+  });
+  it("stays failed-after-gate when a blocking job after the gate failed or was cancelled beside the warning", () => {
+    const warning = { name: "red-fallback-check", conclusion: "failure" };
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "migrate-db", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "source-retirement", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "reviewer-reset-preflight", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: [...jobs("success", "success"), { name: "deploy", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
   });
 });
 
@@ -338,5 +368,28 @@ describe("the API paths the catch-up watches", () => {
 
   it("fails loudly if the classifier's runtime pattern disappears", () => {
     expect(() => apiPathsOf("no pattern here")).toThrow(/no runtime pattern/);
+  });
+});
+
+// DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): the refusal that only a person can clear used to be a line in
+// a log nobody reads, so a post-gate failure left production frozen behind a green catch-up. These pin the flag that
+// makes the workflow say so, and pin that ordinary skips do NOT set it - a summary on every quiet run would be the same
+// noise in a different place.
+describe("a refusal only a person can clear is marked, and quiet skips are not", () => {
+  it("marks the failed-after-gate refusal as waiting for a person", () => {
+    const decision = decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" });
+    expect(decision.waiting).toBe(true);
+  });
+
+  it("does not mark an ordinary skip, so the summary stays meaningful", () => {
+    const decision = decideApiCatchUp({ ...base, liveSha: base.target ?? "a".repeat(40) });
+    expect(decision.waiting === true).toBe(false);
+  });
+
+  it("writes the state and the recovery into the run summary, not only the annotation", () => {
+    const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-api-catch-up.yml"), "utf8");
+    expect(workflow).toContain('if [ "$WAITING" = true ]');
+    expect(workflow).toContain("### Deploy API is waiting for a person");
+    expect(workflow).toContain("Run workflow, ref");
   });
 });

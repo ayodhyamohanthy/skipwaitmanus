@@ -33,16 +33,19 @@ function memoryStore(seed: JobRunRecord[] = []): JobRunStore & { rows: JobRunRec
   };
 }
 
+type RecordedActivity = Parameters<NonNullable<ScheduledJobsRouteDeps["recordActivity"]>>[0];
+
 function appWith(deps: Partial<ScheduledJobsRouteDeps> = {}) {
   const app = express();
   app.use(express.json());
   const activity: string[] = [];
+  const activityInputs: RecordedActivity[] = [];
   const capture = vi.fn();
   const run = vi.fn(async () => ({ processed: 2, failed: 0 }));
   const jobs: ScheduledJobDefinition[] = [{ name: "ask-expiry-sweep", description: "Closes stale asks", windowMs: 15 * MINUTE, leaseMs: 5 * MINUTE, run }];
   const store = memoryStore();
-  registerScheduledJobsRoutes(app, { resolveIdentity: async req => identities[String(req.header("x-test-user"))], recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); }, tickSecret: () => SECRET, now: () => NOW, processStartMs: NOW - 48 * 60 * MINUTE, store, jobs, capture, ...deps });
-  return { app, activity, capture, run, store };
+  registerScheduledJobsRoutes(app, { resolveIdentity: async req => identities[String(req.header("x-test-user"))], recordActivity: input => { activity.push(`${input.action}:${input.outcome}`); activityInputs.push(input); }, tickSecret: () => SECRET, now: () => NOW, processStartMs: NOW - 48 * 60 * MINUTE, store, jobs, capture, ...deps });
+  return { app, activity, activityInputs, capture, run, store };
 }
 
 describe("POST /api/internal/jobs/tick", () => {
@@ -54,6 +57,37 @@ describe("POST /api/internal/jobs/tick", () => {
     expect(jobsTickResponseSchema.parse(response.body)).toEqual({ tickedAt: new Date(NOW).toISOString(), results: [{ job: "ask-expiry-sweep", windowKey: "2026-10-14T10:15Z", outcome: "ran", attempt: 1, processed: 2, failed: 0 }] });
     expect(run).toHaveBeenCalledTimes(1);
     expect(store.rows[0]).toMatchObject({ status: "succeeded", processedCount: 2 });
+  });
+
+  // OPS-run-record-honest (D-707): a job's notes are returned on the tick and recorded once as operational activity.
+  it("returns a job's notes and records one scheduled_job.run_notes row for it, and none for a job without notes", async () => {
+    const notes = ["publish: 2 read, 2 published, 0 unchanged (304), 0 superseded, 0 failed, 0 closed", "per-org cadence: 1 board not read this sweep"];
+    const jobs: ScheduledJobDefinition[] = [
+      { name: "ask-expiry-sweep", description: "With notes", windowMs: 15 * MINUTE, leaseMs: 5 * MINUTE, run: vi.fn(async () => ({ processed: 2, failed: 0, notes })) },
+      { name: "ask-invite-expiry", description: "Without notes", windowMs: 15 * MINUTE, leaseMs: 5 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0 })) },
+    ];
+    const { app, activityInputs } = appWith({ jobs });
+    const response = await request(app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(200);
+    const body = jobsTickResponseSchema.parse(response.body);
+    expect(body.results[0]).toMatchObject({ job: "ask-expiry-sweep", outcome: "ran", notes });
+    expect(body.results[1].notes).toBeUndefined();
+    expect(activityInputs.filter(input => input.action === "scheduled_job.run_notes")).toEqual([{
+      action: "scheduled_job.run_notes", outcome: "success", resourceType: "scheduled_job", resourceId: "ask-expiry-sweep",
+      metadata: { windowKey: "2026-10-14T10:15Z", notes: notes.join(" | ") },
+    }]);
+  });
+
+  it("caps the recorded run notes at 1500 characters", async () => {
+    const jobs: ScheduledJobDefinition[] = [
+      { name: "ask-expiry-sweep", description: "Long notes", windowMs: 15 * MINUTE, leaseMs: 5 * MINUTE, run: vi.fn(async () => ({ processed: 1, failed: 0, notes: Array.from({ length: 20 }, () => "x".repeat(300)) })) },
+    ];
+    const { app, activityInputs } = appWith({ jobs });
+    const response = await request(app).post(JOBS_TICK_PATH).set(JOBS_TICK_HEADER, token());
+    expect(response.status).toBe(200);
+    const recorded = activityInputs.filter(input => input.action === "scheduled_job.run_notes");
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0].metadata?.notes).toHaveLength(1500);
   });
 
   it("is idempotent within a window: a replayed tick reports already_ran and does not rerun", async () => {

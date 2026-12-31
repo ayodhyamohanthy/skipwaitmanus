@@ -195,4 +195,15 @@ describe("flow health referral funnel real-ask scope (D-807)", () => {
       .toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
     expect(buildFlowHealthFunnel([ask(2)], [])).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
   });
+
+  it("excludes operator-domain account emails from the real-ask scope (D-900000000000)", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1, { email: "seeker@acme.com" }),
+      ask(2, { email: "ops@skipwait.me" }),
+      ask(3, { email: "qa@reviewer.skipwait.me" }),
+      ask(4, { email: "sub@careers.skipwait.me" }),
+      ask(5),
+    ], [], operator);
+    expect(funnel).toEqual({ requestsCreated: 2, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 2 });
+  });
 });

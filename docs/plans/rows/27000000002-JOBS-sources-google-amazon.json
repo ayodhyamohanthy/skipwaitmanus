@@ -1,0 +1,21 @@
+{
+  "id": "JOBS-sources-google-amazon",
+  "title": "Google and Amazon have company pages but no job list: GET /api/companies/{google,amazon}/jobs answers 0 jobs, completeness unavailable, and q=google lists 18 other companies' jobs; no source review ever covered Google Careers or amazon.jobs. Review both under D-452 (4) and build a reader only on a yes",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-sources-google-amazon.md",
+  "tier": 2,
+  "lane": "jobs-sources-google-amazon",
+  "branch": "agent/queue/jobs-sources-google-amazon",
+  "status": "done",
+  "syncedTo": "D-27000000002",
+  "dependsOn": [],
+  "epic": "JOBS-engine",
+  "owns": [
+    "docs/plans/JOBS-sources-google-amazon.md",
+    "docs/plans/SEARCH-job-sources.md",
+    "docs/plans/rows/27000000002-JOBS-sources-google-amazon.json",
+    "server/jobSources/**",
+    "shared/boardDiscovery.ts"
+  ],
+  "note": "Registered by CEO review (D-085, D-515 stand-in, company search coverage, D-501/D-503), 31 Dec 2026, live API a44293fc1. D-27000000002. Review first (dispositions 18 Google Careers, 19 amazon.jobs in SEARCH-job-sources.md, robots + published terms + interface quoted and dated); a reader under server/jobSources/ only on a YES, behind the existing permitted-source admission and fallback; on a NO nothing changes at runtime (careers link + D-439 Request now stay). Microsoft (Eightfold, disposition 13), Workday (D-469) and D-1211 hosts out of scope."
+}

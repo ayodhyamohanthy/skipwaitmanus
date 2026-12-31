@@ -8,7 +8,7 @@ import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
-import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { atsEmployerCapabilitySchema, atsEmployerConnectionStatusSchema, atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
 import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
@@ -1438,6 +1438,74 @@ export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTal
  */
 export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
 export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
+/**
+ * D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/unlock` answers on success — the person route's
+ * own `{ unlocked: true, remaining }` only (201 on a new unlock, 200 when already unlocked). Never
+ * a displayRef, seeker id, snapshot field or consent id.
+ */
+export const agentEmployerTalentUnlockResultSchema = z.strictObject({
+  unlocked: z.literal(true),
+  remaining: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockResponse = z.infer<typeof agentEmployerTalentUnlockResultSchema>;
+/** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the person route's 402 body — the typed sentence and the available credit count. */
+export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
+  error: z.string(),
+  credits: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
+/**
+ * D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): what
+ * `POST /api/agent/v1/employer/unlock-credits/purchase` answers on success — the person route's own
+ * Razorpay order body (`orderId`, `amount` in paise, `currency: "INR"`, optional `keyId`, `pack`,
+ * `credits`), plus `replayed: true` for an already-bound intent and `reconciled: true` for one bound
+ * from a single provider order. Never a user id, email, card or intent field.
+ */
+export const agentEmployerUnlockCreditsPurchaseResponseSchema = z.strictObject({
+  orderId: z.string().min(1),
+  amount: z.number().int().positive(),
+  currency: z.literal("INR"),
+  keyId: z.string().optional(),
+  pack: z.enum(["starter", "growth", "scale"]),
+  credits: z.number().int().positive(),
+  replayed: z.boolean().optional(),
+  reconciled: z.boolean().optional(),
+});
+export type AgentEmployerUnlockCreditsPurchaseResponse = z.infer<typeof agentEmployerUnlockCreditsPurchaseResponseSchema>;
+
+/**
+ * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
+ * connection as the agent routes return it — the public connection view the person's
+ * `/api/employer/ats/connections` routes answer (id, provider, workspaceId, companyDomain, scopes,
+ * consent, status, lastVerifiedAt, createdAt, updatedAt, capability and missingScopes), never
+ * `credentialRef`, `companyId` or the credential itself.
+ */
+export const agentEmployerAtsConnectionSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  provider: atsEmployerProviderSchema,
+  workspaceId: z.string().min(1).max(200),
+  companyDomain: z.string().min(1).max(253),
+  scopes: z.array(z.string().min(1).max(80)).max(20),
+  consent: z.strictObject({
+    connectedByEmail: z.string().min(1).max(254),
+    agreedAt: z.iso.datetime({ offset: false }),
+    agreementVersion: z.string().min(1).max(80),
+  }),
+  status: atsEmployerConnectionStatusSchema,
+  lastVerifiedAt: z.iso.datetime({ offset: false }),
+  createdAt: z.iso.datetime({ offset: false }),
+  updatedAt: z.iso.datetime({ offset: false }),
+  capability: atsEmployerCapabilitySchema,
+  missingScopes: z.array(z.string().min(1).max(80)).max(20),
+});
+export type AgentEmployerAtsConnection = z.infer<typeof agentEmployerAtsConnectionSchema>;
+export const agentEmployerAtsConnectionPublicSchema = agentEmployerAtsConnectionSchema;
+export type AgentEmployerAtsConnectionPublic = AgentEmployerAtsConnection;
+export const agentEmployerAtsConnectionsResponseSchema = z.strictObject({ connections: z.array(agentEmployerAtsConnectionPublicSchema) });
+export type AgentEmployerAtsConnectionsResponse = z.infer<typeof agentEmployerAtsConnectionsResponseSchema>;
+export const agentEmployerAtsConnectionResponseSchema = z.strictObject({ connection: agentEmployerAtsConnectionPublicSchema });
+export type AgentEmployerAtsConnectionResponse = z.infer<typeof agentEmployerAtsConnectionResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -1492,6 +1560,23 @@ export const agentEmployerOpportunityPostResponseSchema = z.strictObject({
   }),
 });
 export type AgentEmployerOpportunityPostResponse = z.infer<typeof agentEmployerOpportunityPostResponseSchema>;
+
+/**
+ * D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the sponsorship the agent route answers —
+ * the same `{ sponsorship }` shape the person's `POST /api/employer/opportunities/:opportunityId/sponsor`
+ * returns (public fields only, never a company domain, owner id, role title or link).
+ */
+export const agentEmployerSponsorResponseSchema = z.strictObject({
+  sponsorship: z.strictObject({
+    opportunityId: z.number().int().positive(),
+    tier: z.enum(["featured", "spotlight"]),
+    sponsoredUntil: z.string(),
+    creditsSpent: z.number().int().nonnegative(),
+    credits: z.number().int().nonnegative(),
+    replayed: z.boolean(),
+  }),
+});
+export type AgentEmployerSponsorResponse = z.infer<typeof agentEmployerSponsorResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
@@ -1898,6 +1983,10 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-1321 (AGENT-ACT-resume-remove): removing a resume attached to a referral request needs the `send` scope. */
   resumeRemoveScope: "This agent cannot remove a resume from a request",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the neutral 404 the person route answers for an unknown, foreign, passed or blocked document. */
+  documentNotAvailable: "Document not found",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the document could not be retrieved right now. */
+  documentUnavailable: "We could not retrieve that document. Please try again.",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */
@@ -2142,6 +2231,10 @@ export const AGENT_ERROR = {
   referrerInboxScope: "Choose new, saved or completed.",
   /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
   referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the person has no verified work email, so there is no colleague invite to read. */
+  referrerColleagueInviteUnverified: "Verify your work email to see your colleague invite.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the colleague invite is unavailable right now. */
+  referrerColleagueInviteUnavailable: "We could not load the colleague invite right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening referral capacity needs the `send` scope. */
   referrerAvailabilityScope: "This agent cannot open referral capacity",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the grant owner has no verified work email. */
@@ -2242,12 +2335,36 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): sponsoring the grant owner's own role needs the `send` scope. */
+  employerSponsorScope: "Sponsoring a role needs the send scope.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 503 sentence while paid placement is paused (nothing charged). */
+  employerSponsorPaused: "Paid placement is paused right now. Nothing was charged — please try again later.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a tier other than featured or spotlight. */
+  employerSponsorInvalid: "Choose a featured or spotlight sponsorship tier",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a malformed opportunity reference. */
+  employerSponsorInvalidReference: "Invalid opportunity reference",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the employer sponsorship store is unavailable right now. */
+  employerSponsorUnavailable: "Sponsoring this role is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): connecting or disconnecting the grant owner's own employer ATS connections needs the `send` scope. */
+  employerAtsScope: "Managing ATS connections needs the send scope.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the connection id in the path is not a positive integer. */
+  employerAtsInvalid: "Check the ATS connection and try again.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the employer ATS connection service is unavailable right now. */
+  employerAtsUnavailable: "The ATS connections are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
   employerIntroScope: "Requesting an intro needs the send scope.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */
   employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
   employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): unlocking a talent profile needs the `send` scope. */
+  employerTalentUnlockScope: "This agent cannot unlock talent profiles",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
+  employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): buying unlock-credit packs needs the `send` scope. */
+  employerUnlockCreditsScope: "Buying unlock credits needs the send scope.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): the unlock-credit checkout is unavailable right now. */
+  employerUnlockCreditsUnavailable: "Buying unlock credits is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
@@ -2282,6 +2399,10 @@ export const AGENT_ERROR = {
   appealSubmitted: "Your appeal was already submitted.",
   /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the appeal store or dependency is unavailable right now. */
   appealUnavailable: "We could not submit this appeal right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link is missing, malformed or too long. */
+  jobLinkPreviewInvalid: "Paste a complete public HTTP(S) job link.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the preview pipeline is unavailable right now. */
+  jobLinkPreviewUnavailable: "We could not preview this job link right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2935,3 +3056,28 @@ export const agentReferrerSearchInterestsResponseSchema = z.strictObject({
 });
 export type AgentReferrerSearchInterestsResponse = z.infer<typeof agentReferrerSearchInterestsResponseSchema>;
 export type AgentReferrerSearchSenderInterest = z.infer<typeof referrerSearchSenderInterestSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link's preview as the
+ * agent route answers it — the same strict public preview fields the person's
+ * POST /api/job-link/preview route returns (canonical URL, status, employer confidence, optional
+ * company domain/name, role title, fetched, catalog-listed flag, employer suggestion, reason and
+ * recovery action), never a URL token, user id or other account data.
+ */
+export const agentJobLinkPreviewResponseSchema = z.strictObject({
+  canonicalUrl: z.string().min(1),
+  status: z.enum(["fresh", "unreachable"]),
+  employerConfidence: z.enum(["verified", "direct-domain", "ambiguous", "unreachable"]),
+  companyDomain: z.string().min(1).optional(),
+  companyName: z.string().min(1).optional(),
+  roleTitle: z.string().min(1).optional(),
+  fetched: z.boolean().optional(),
+  catalogListed: z.boolean().optional(),
+  companySuggestion: z.strictObject({
+    name: z.string().min(1),
+    domain: z.string().min(1),
+  }).optional(),
+  reason: z.string().min(1),
+  recoveryAction: z.string().min(1),
+});
+export type AgentJobLinkPreviewResponse = z.infer<typeof agentJobLinkPreviewResponseSchema>;

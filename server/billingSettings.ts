@@ -47,7 +47,7 @@ export function employerSponsorshipEnabled(env: BillingEnv = process.env): boole
 
 /**
  * D-219 (3) rule, restored live by D-1259: Free monthly credits require a
- * verified card. FREE_CREDITS_REQUIRE_CARD_VALIDATION is declared at wrangler.jsonc:130 and
+ * verified card. FREE_CREDITS_REQUIRE_CARD_VALIDATION is declared at wrangler.jsonc:134 and
  * passed through src/worker.ts; its default and the wrangler value stay true.
  * On: a Free job_seeker cycle without cardValidatedAt opens locked (allowance
  * 0, no plan_grant row) until grantFreeCycleOnValidationTx grants the same

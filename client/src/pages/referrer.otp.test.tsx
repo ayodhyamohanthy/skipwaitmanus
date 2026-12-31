@@ -377,7 +377,7 @@ describe("Referrer work-email OTP verification", () => {
     vi.stubGlobal("fetch", fetchSpy);
     render(<ReferralCoverageInviteBanner companyDomain="google.com" />);
     const banner = screen.getByRole("region", { name: "Strengthen private coverage at google.com" });
-    expect(banner.textContent).toContain("A colleague at google.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).toContain("A colleague at google.com invited you to verify your work email and choose whether to help. Your work email never appears to job seekers; they see your name and title only after you accept.");
     expect(banner.textContent).not.toMatch(/has a waiting private referral request/i);
     expect(banner.textContent).not.toMatch(/A private referral request is waiting/i);
     const emailBody = decodeURIComponent(screen.getByRole("link", { name: "Share by email" }).getAttribute("href") ?? "");

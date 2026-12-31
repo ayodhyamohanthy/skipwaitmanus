@@ -1,5 +1,6 @@
 // Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
 // company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
+import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
@@ -64,12 +65,20 @@ export interface JobSitemapPage {
   jobs: Array<{ id: number; lastmod: string | null }>;
 }
 
+/** JOBS-sitemap-latency: one bounded read of a child slice with titles joined in the same query. */
+export interface JobSitemapSlice {
+  total: number;
+  jobs: Array<{ id: number; title: string | null; lastmod: string | null }>;
+}
+
 export interface JobExplorerStore {
   results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
   /** One eligible open job by id, or null when it is closed, unlisted or unverified. */
   job(id: number): Promise<JobsResultsJob | null>;
   /** A slice of every eligible open job id, newest first, for the sitemap. */
   sitemapPage(page: number): Promise<JobSitemapPage>;
+  /** JOBS-sitemap-latency: total and one bounded slice (offset/limit) with the title, newest first. */
+  sitemapSlice?(offset: number, limit: number): Promise<JobSitemapSlice>;
 }
 export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
@@ -91,6 +100,45 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
  */
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
+/**
+ * JOBS-cache-instrument (31 Dec 2026): a switch for one line per results read, off unless JOBS_CACHE_LOG is
+ * "1"/"true" in the container's environment. Off by default because every search would print, and search is
+ * the traffic. Read per call, not at module load, so flipping the Worker var and restarting the container is
+ * enough - no code change and no deploy of this file.
+ */
+function facetCacheLoggingOn(): boolean {
+  const value = process.env.JOBS_CACHE_LOG;
+  return value === "1" || value === "true";
+}
+/**
+ * The three states a read can be in, which are three different bugs when they are wrong: `miss_absent` means the
+ * key was never written, `miss_stale` means it was written and has aged past the TTL, `hit` means the cache
+ * answered. pid and uptime are on the line on purpose: the same key missing twice inside one process is a cache
+ * bug, and missing across two processes is a process-lifetime one, and the line has to say which by itself.
+ */
+function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: string, sizeBefore: number, size: number, ageMs: number | null): void {
+  if (!facetCacheLoggingOn()) return;
+  const line = {
+    state,
+    // JOBS-cache-log-key-privacy (D-160000000000): a short stable fingerprint of the full cache key, so the same
+    // query still matches across reads without writing any search word, location or company filter to the logs.
+    key: createHash("sha256").update(key, "utf8").digest("hex").slice(0, 12),
+    // sizeBefore is the map as this read found it, size as this read leaves it. Both, because the map is
+    // shared: with awaits between the lookup and the write another request can insert the same key, and a
+    // miss_absent that reports size 1 would otherwise read as "two Maps in play" when it was one request
+    // overtaking another. sizeBefore 0 with size 1 is one process writing; sizeBefore 1 with state
+    // miss_absent is the same key written by someone else between the two reads.
+    sizeBefore,
+    size,
+    ageMs,
+    ttlMs: JOB_EXPLORER_FACET_CACHE_TTL_MS,
+    pid: process.pid,
+    uptimeMs: Math.round(process.uptime() * 1000),
+  };
+  // One structured line, a fingerprint in place of the cache key (it carries no query words, location or
+  // company filter), and nothing per row.
+  console.log(`[jobs-cache] ${JSON.stringify(line)}`);
+}
 
 type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number>; resolvedQ: string };
 
@@ -613,6 +661,7 @@ const sitemapRow = z.strictObject({
     z.null(),
   ]).transform(value => (value === null ? null : value.slice(0, 10))),
 });
+const sitemapSliceRow = sitemapRow.extend({ title: z.string().nullable() });
 
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
   return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
@@ -753,28 +802,30 @@ function correctedCompanyNameFrom(companies: readonly { slug: string; name: stri
 }
 
 /**
- * D-773/D-835/SEARCH-role-typos: the words to search instead when the literal query finds no jobs.
- * A bare company-name typo ("stirpe" -> "Stripe"), a mixed company-and-role typo ("stirpe software
- * engineer" -> "Stripe software engineer") and a clearly misspelled role word ("sofware engineer"
- * -> "software engineer", "enginer" -> "engineer") are forgiven in that order; a role-corrected
- * query may still carry a company typo ("stirpe enginer" -> "Stripe engineer"). Null when nothing
- * is clearly meant or the query already names a listed company.
+ * D-773/D-835/SEARCH-role-typos/SEARCH-role-typo-company-match: the words to search instead when
+ * the literal query finds no jobs. A clearly misspelled role word ("sofware engineer" -> "software
+ * engineer", "desiner" -> "designer") is forgiven before a bare company-name typo ("stirpe" ->
+ * "Stripe"), so a company prefix match ("desiner" -> Deliveroo) never beats the role word; a mixed
+ * company-and-role typo ("stirpe software engineer" -> "Stripe software engineer") and a
+ * role-corrected query that still carries a company typo ("stirpe enginer" -> "Stripe engineer")
+ * are forgiven too. Null when nothing is clearly meant or the query already names a listed company.
  */
 async function correctedTypoQuery(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
   let companies: { slug: string; name: string }[] | null = null;
   const listed = async () => companies ??= await listedCompanyNames(snapshot);
+  const roleTypo = correctedRoleTypoQuery(q) !== null;
   if (queryHasJobTitleWords(q)) {
     // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
     if (mixedQueryWords(q) !== null) {
       const mixed = correctedMixedCompanyQuery(await listed(), q)?.correctedQuery ?? null;
       if (mixed) return mixed;
     }
-  } else {
+  } else if (!roleTypo) {
     const company = correctedCompanyNameFrom(await listed(), q);
     if (company) return company;
   }
   // SEARCH-role-typos: a clearly misspelled role word ("sofware engineer" -> "software engineer").
-  if (correctedRoleTypoQuery(q) === null) return null;
+  if (!roleTypo) return null;
   const roleCorrected = correctedRoleQuery(await listed(), q);
   if (!roleCorrected) return null;
   // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").
@@ -882,6 +933,10 @@ async function readJobResults(
   const cached = facetCache.get(cacheKey);
   const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
   const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
+  // Taken with the lookup, so the line can say whether the key was there when this read asked and whether it is
+  // there when the read finishes - the two together separate "not written" from "written by an overtaking request".
+  const sizeAtLookup = facetCache.size;
+  const cacheState: "hit" | "miss_stale" | "miss_absent" = cachedFresh ? "hit" : cached === undefined ? "miss_absent" : "miss_stale";
   let aggregates: CachedFacets;
   let effectiveQuery: JobsResultsQuery;
   if (cachedFresh && cached) {
@@ -1042,6 +1097,9 @@ async function readJobResults(
       facetCache.delete(oldest);
     }
   }
+  // JOBS-cache-instrument: one line per read, after the write above, so `size` reflects the map the next
+  // request will look in. Silent unless the switch is on.
+  logFacetCacheRead(cacheState, cacheKey, sizeAtLookup, facetCache.size, cached === undefined ? null : Math.round(cachedAge));
   return response;
 }
 
@@ -1517,6 +1575,27 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           WHERE ${predicates(query, now)}
           ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
           LIMIT ${JOB_SITEMAP_PAGE_SIZE} OFFSET ${offset}`));
+        if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
+        return { total, jobs };
+      });
+    },
+
+    async sitemapSlice(inputOffset, inputLimit) {
+      const offset = z.number().int().nonnegative().parse(inputOffset);
+      const limit = z.number().int().positive().max(JOB_SITEMAP_MAX_URLS).parse(inputLimit);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
+        const total = totals[0].total;
+        if (offset >= total) return { total, jobs: [] };
+        const jobs = rows(sitemapSliceRow, await snapshot.execute(sql`SELECT j.id AS id, j.title AS title, j.publishedAt AS lastmod ${source}
+          WHERE ${predicates(query, now)}
+          ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
+          LIMIT ${limit} OFFSET ${offset}`));
         if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
         return { total, jobs };
       });

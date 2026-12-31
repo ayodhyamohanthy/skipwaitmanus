@@ -270,7 +270,7 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.coverage[0].companyDomain).toBe("acme.com");
   });
 
-  it("counts every verified company and the D-037 three-available bar across the full list before the top-12 slice (D-729)", async () => {
+  it("counts every verified company and the D-064 3×3 supply count across the full list before the top-12 slice (D-729)", async () => {
     // 12 companies with one waiting ask and one available referrer, plus 3 companies with three
     // available referrers and no waiting ask. Sorting by waiting asks puts all 12 waiting companies
     // first, so the 3-referrer companies fall below MAX_COMPANY_ROWS = 12.
@@ -284,7 +284,7 @@ describe("D-018 baseline aggregation", () => {
     }), { nowMs: NOW, operatorDomains: [] });
 
     // The table stays the same top 12 waiting companies; no 3-referrer company is visible in it,
-    // so counting only those rows reads 0 while the D-037 supply bar is met by 3 companies.
+    // so counting only those rows reads 0 while the D-064 3×3 supply count is met by 3 companies.
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
     expect(baseline.coverage.filter(row => row.availableReferrers >= 3)).toHaveLength(0);
     expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveOneAvailable: 15, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 3, totalVerifiedReferrers: 21, totalAvailableReferrers: 21, totalPausedOrFull: 0 });
@@ -469,6 +469,26 @@ describe("D-018 baseline aggregation", () => {
     // D-800: weekly history counts only real asks; admin and suspended seekers' asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
     expect(current.asks).toBe(1);
+    expect(current.uncovered).toBe(0);
+  });
+
+  it("excludes operator-domain seeker accounts from demand, coverage waitingAsks and weekly asks (D-900000000000)", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "seeker@acme.com" },
+        { ...request(2, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "ops@skipwait.me" },
+        { ...request(3, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "qa@reviewer.skipwait.me" },
+        { ...request(4, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "sub@careers.skipwait.me" },
+        { ...request(5, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false },
+      ],
+      loadReferrerProfiles: async () => [referrer(20, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 2 });
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current.asks).toBe(2);
     expect(current.uncovered).toBe(0);
   });
 

@@ -1,5 +1,6 @@
 import type * as SentryTypes from "@sentry/react";
 import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
+import { cancelledRequestEvidence } from "@/lib/cancelledRequest";
 import {
   scrubTelemetryBreadcrumb,
   scrubTelemetryEvent,
@@ -315,6 +316,15 @@ function scrubEvent(event: SentryTypes.ErrorEvent, origin: string): SentryTypes.
 }
 
 export function captureClientError(error: unknown, context?: Record<string, unknown>): void {
+  // SENTRY-8X/68: a request the page itself cancelled is not a failure. The rule, and why the URL cannot be the
+  // test, live in lib/cancelledRequest.ts - read it before widening this.
+  const cancelledBy = cancelledRequestEvidence(error);
+  if (cancelledBy) {
+    // Not a silent drop: a debug breadcrumb rides along with the next event this session sends, so the branch
+    // that suppressed it is visible there. Nothing new is sent for a cancellation itself.
+    sdk?.addBreadcrumb({ category: "cancelled-request", level: "debug", message: cancelledBy });
+    return;
+  }
   if (!initialized) {
     if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
     return;

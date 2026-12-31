@@ -4,7 +4,7 @@
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
 import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
-import { JOB_TITLE_VOCABULARY, correctedRoleTypoQuery, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { JOB_TITLE_VOCABULARY, correctedRoleTypoQuery, correctedRoleWord, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { foldLocation } from "../shared/jobLocation";
 import { captureServerError } from "./sentry";
 
@@ -288,6 +288,10 @@ export function correctedMixedCompanyQuery<C extends NamedCompany>(
 ): MixedQueryCorrection | null {
   const words = mixedQueryWords(query);
   if (!words) return null;
+  // SEARCH-role-typo-company-match: a company-position word that is itself a clear role-word typo
+  // ("desiner" in "ux desiner") is the role word, never a company to forgive ("Deliveroo ux"); the
+  // role-word correction owns it and keeps the typed order.
+  if (words.companyWords.some(word => correctedRoleWord(word) !== null)) return null;
   const forgiven = searchCompaniesForgiving(companies, words.companyWords.join(" "), options);
   if (!forgiven.correctedQuery || !forgiven.correctedSlug) return null;
   return { correctedSlug: forgiven.correctedSlug, correctedQuery: `${forgiven.correctedQuery} ${words.titleWords.join(" ")}` };

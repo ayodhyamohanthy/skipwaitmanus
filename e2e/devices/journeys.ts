@@ -1314,17 +1314,29 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // The cookie bar is one overlay on every page; a sheet on top of it makes two. So "the sheet opened" is measured as
       // an overlay count above the cookie bar, not by a button label - run 51279887328 proved the sheet opens on the first
       // tap and stays open, while the label we were looking for never matched.
+      // ASK-assertion-method (31 Dec 2026): the overlay count is read before the tap, and the sheet has to be what this
+      // tap added. Reading "more than one overlay" after the tap alone passes on a sheet an earlier attempt already
+      // opened, so the count is compared across the tap instead of being read once. A sheet already up before a tap is
+      // recorded as such and not credited to that tap; the journey needs the sheet open, not this particular click to
+      // have opened it.
       const sheetUp = async () => (await drawerState(page)).overlaysVisible > 1;
       const taps: string[] = [];
-      for (let attempt = 1; attempt <= 2; attempt += 1) {
+      let sheetOpened = false;
+      for (let attempt = 1; attempt <= 2 && !sheetOpened; attempt += 1) {
         const before = await drawerState(page);
+        if (before.overlaysVisible > 1) {
+          taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: before.overlaysVisible, added: 0, sheet: before.sheetText, path: before.path, note: "already open before the tap" }));
+          sheetOpened = true;
+          break;
+        }
         await companyLink.click({ timeout: STEP_TIMEOUT }).catch(() => {});
         await page.waitForTimeout(2_000);
         const after = await drawerState(page);
-        taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: after.overlaysVisible, sheet: after.sheetText, path: after.path }));
-        if (await sheetUp()) break;
+        const added = after.overlaysVisible - before.overlaysVisible;
+        taps.push(JSON.stringify({ attempt, before: before.overlaysVisible, after: after.overlaysVisible, added, sheet: after.sheetText, path: after.path }));
+        sheetOpened = added === 1;
       }
-      if (!(await sheetUp())) throw new Error(`the row did not open its sheet: ${taps.join(" | ")}`);
+      if (!sheetOpened || !(await sheetUp())) throw new Error(`the row did not open its sheet: ${taps.join(" | ")}`);
       // Inside the sheet, the action is the product's own words; take it by text, then by role, whichever the sheet uses.
       const action = page.getByRole("dialog").getByText(/^Request a referral$/i).first()
         .or(page.getByText(/^Request a referral$/i).first())

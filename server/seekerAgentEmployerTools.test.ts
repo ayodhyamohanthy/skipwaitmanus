@@ -3,10 +3,15 @@
 // the same owner-scoped store functions the person's /api/employer/* read routes call. Read-only,
 // any live grant; talent, opportunities and spend history are employer-only (403 Employer access
 // is required for a non-employer); the audit event carries the outcome only — never a company
-// name, billing email, talent row, opportunity title or spend amount — and every other write
-// (unlock, purchase, sponsor, intro, account creation, ATS connections) stays person-only;
+// name, billing email, talent row, opportunity title or spend amount — and no employer write
+// stays person-only;
 // AGENT-ACT-employer-post-role adds POST /api/agent/v1/employer/opportunities (tested in
-// server/seekerAgentEmployerPostRole.test.ts).
+// server/seekerAgentEmployerPostRole.test.ts), AGENT-ACT-employer-talent-unlock adds
+// POST /api/agent/v1/employer/talent/:displayRef/unlock, AGENT-ACT-employer-ats-connections adds
+// the ATS connection routes, AGENT-ACT-employer-sponsor adds
+// POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor and
+// AGENT-ACT-employer-unlock-credits adds POST /api/agent/v1/employer/unlock-credits/purchase (each
+// tested in its own file).
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -460,7 +465,7 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
     expect(app.talent).not.toHaveBeenCalled();
   });
 
-  it("has no agent write route for unlocking, buying, sponsoring or ATS connections", async () => {
+  it("has no agent write route for editing an opportunity", async () => {
     const app = makeApp();
     const call = (method: "post" | "put" | "patch" | "delete" | "get", path: string) => {
       const req = request(app.app);
@@ -471,13 +476,8 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
       return auth(req.get(path));
     };
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
-      ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/unlock"],
-      ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
-      ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
-      ["get", "/api/agent/v1/employer/ats/connections"],
-      ["post", "/api/agent/v1/employer/ats/connections"],
     ];
     for (const [method, path] of writes) {
       const res = await call(method, path);

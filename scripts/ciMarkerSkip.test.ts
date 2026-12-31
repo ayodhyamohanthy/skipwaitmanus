@@ -63,7 +63,14 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 /** GATE-e2e-shard: the matrix job that runs the journey suite in six measured shards (job key `e2e-shard`). */
-const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/4)";
+// CI-pr-one-journey-shard (31 Dec 2026): the job name renders the shard TOTAL from the event, because a pull
+// request runs one shard of one and main runs one of four. The pins below still name the job by its source
+// expression, so the inventory stays exact.
+// CI-main-journeys (31 Dec 2026): a push to main runs the whole suite in one shard too, so the total is 1 for a
+// pull request and for a push, and 4 for the schedule and a dispatch.
+// CI-main-journeys (owner, 31 Dec 2026): the one-shard collapse is for a push to main only. A pull request keeps
+// four shards, because one shard of one means the whole suite inside a 20-minute job that needs about thirty.
+const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/${{ github.event_name == 'push' && 1 || 4 }})";
 /** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
 const E2E_JOB = "e2e journeys";
 // PROCESS-queue-checks-split (owner, 25 Dec 2026): the four queue checks are four jobs, so a red check names its
@@ -282,12 +289,13 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    // Issue #2804 and CI-queue-concurrency-reverted (21 Dec 2026): a pull-request ref and a push to its branch share one
-    // group per branch, and each push to main gets its own group per commit. A shared `ci-main` group was tried for a few
-    // hours and reverted: a newer pending run replaces the older pending one and GitHub records the replaced run as
-    // `cancelled`, which the release gate cannot tell from a deliberate cancel, so serialising main made commits
-    // permanently undeployable instead of merely late. Superseded runs are cancelled on pull-request refs only.
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
+    // Issue #2804: a pull-request ref and a push to its branch share one group per branch. PROCESS-ci-main-queue
+    // (31 Dec 2026): every push to main shares one `ci-main` group with cancel-in-progress false, so GitHub keeps
+    // one main run in flight and one pending (a newer pending replaces the older pending, recorded as cancelled).
+    // The resolver steps over those superseded pushes to the newest completed green main run, whose own push run
+    // ran the full suite and the journeys, instead of refusing them as the 21 Dec change did. A scheduled or
+    // dispatched run on main keeps its own group per commit so it never cancels a push run's pending slot.
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
@@ -335,8 +343,11 @@ describe("D-351: three unit-test shards under the one required check", () => {
   it("the shard job is a 3-way matrix that keeps running when one shard fails", () => {
     const block = jobBlock(SHARD_JOB);
     expect(block).toMatch(/^test-shard:\n/);
-    // CI-main-one-shard (23 Dec 2026): a push to main runs one whole-suite job, pull requests keep three.
-    expect(block).toContain('include: ${{ github.event_name == \'push\' && fromJSON(\'[{"shard":1,"total":1}]\') || fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    // CI-main-unit-three-shards (owner, 31 Dec 2026): push and pull request both run three unit shards. The
+    // single push shard took over 24 minutes and was the job holding a tip's run open, so the commit qualified
+    // nothing and the deploy walked back eight commits. Three on both paths, which is what this pins.
+    expect(block).toContain('include: ${{ fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    expect(block).not.toContain('"total":1');
     expect(SHARD_JOB).toContain(`/\${{ matrix.total }})`);
   });
 
@@ -580,8 +591,8 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, fifteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture, QA-admin-ops-mode and QA-admin-flow-health added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(19);
+    // ci.yml e2e + capture, sixteen Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof, PUSH-qa push proof, QA-referrer-prefs-fixture, QA-admin-ops-mode, QA-admin-flow-health and QA-admin-jobs-readback added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(20);
   });
 });
 

@@ -250,7 +250,8 @@ describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () =>
     expect(script).toContain("const autoPage = revokePage;");
     expect(script).not.toContain("const autoPage = await seekerCtx.newPage();");
     expect(script).not.toContain("await revokePage.close();");
-    expect(script).toContain("auto-send response body");
+    expect(script).toContain('requireStep("auto-send-enable", autoToggle.status() === 200');
+    expect(script).not.toContain("safeJson(autoToggle)");
   });
 
   it("wires the resume-autofill steps into the live agent journey", () => {

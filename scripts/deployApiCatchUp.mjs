@@ -77,20 +77,38 @@ export function rollbackState({ rollbackRuns, liveDeployedAt }) {
 }
 
 /**
+ * DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): `red-fallback-check` is a deliberately non-blocking alarm job
+ * (deploy-api.yml:204-208), so a run that shipped and verified its commit still concludes `failure` when that
+ * alarm fires (run 53010093764: release-gate, reviewer-reset-preflight, source-retirement, migrate-db and deploy
+ * all success, red-fallback-check failure). Classify the run by what it did: a passed gate with a successful
+ * deploy and no other job failed or cancelled is a shipped run with a warning, not a failure for a person to look
+ * at. A real post-gate failure (deploy, migrate-db, source-retirement, reviewer-reset-preflight) stays
+ * failed-after-gate, and the alarm job itself stays red in its own run and summary.
+ */
+const WARNING_ONLY_JOBS = new Set(["red-fallback-check"]);
+
+/**
  * What the newest finished Deploy API run was: `run` is { conclusion, jobs: [{ name, conclusion }] } or null.
- * @returns {"none" | "success" | "refused" | "replaced" | "failed-after-gate"}
+ * @returns {"none" | "success" | "shipped-with-warning" | "refused" | "replaced" | "failed-after-gate"}
  */
 export function classifyNewestFinished(run) {
   if (!run) return "none";
   if (run.conclusion === "success") return "success";
   if (!run.jobs.length) return "replaced";
   const gate = run.jobs.find(j => j.name === "release-gate");
-  return gate?.conclusion === "success" ? "failed-after-gate" : "refused";
+  if (gate?.conclusion !== "success") return "refused";
+  const deploy = run.jobs.find(j => j.name === "deploy");
+  const failed = run.jobs.filter(j => j.conclusion !== "success" && j.conclusion !== "skipped");
+  if (deploy?.conclusion === "success" && failed.every(j => WARNING_ONLY_JOBS.has(j.name))) return "shipped-with-warning";
+  return "failed-after-gate";
 }
 
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideApiCatchUp(c) {
-  const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
+  // DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): a refusal that only a person can clear has to say so in a
+  // place a person reads. `waiting` marks those, so the workflow writes a run summary naming the state and the one
+  // command that ends it - a silent skip left production frozen behind a green-looking catch-up.
+  const skip = (reason, notice = false, waiting = false) => ({ deploy: false, notice, reason, waiting });
   // DEPLOY-red-tip-still-deploys (D-1106): a red head is not a reason to leave an earlier green commit
   // undeployed. The dispatch builds the newest green main commit, so that is what decides; only a red head with
   // no green commit under it skips. This is the half the target resolver left open on 22 Dec 2026: the resolver
@@ -130,7 +148,7 @@ export function decideApiCatchUp(c) {
   if (c.rollback === "under-way") return skip(`a rollback is queued or running; its outcome decides`, true);
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running (${c.activeDeployReason}); its outcome decides and the next green main CI checks again`);
-  if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
+  if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry, and one successful dispatch is the look that clears it`, true, true);
   // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
   // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
   if (!api.length) {
@@ -170,8 +188,18 @@ async function readRunState(get, liveSha) {
   const gatePassed = finishedJobs.some(j => j.name === "release-gate" && j.conclusion === "success");
   const lastDeployCompletedAt = finished && gatePassed ? finished.created_at : null;
 
-  const shipped = (await get(`/actions/workflows/deploy-api.yml/runs?head_sha=${liveSha}&status=success&per_page=1`)).workflow_runs ?? [];
-  const liveDeployedAt = shipped[0]?.created_at ?? null;
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): a run that shipped the live commit can still conclude
+  // failure on the warning-only red-fallback-check job, so the status=success filter alone missed that deploy
+  // and a rollback older than it looked in force. Read the newest completed runs for this head and accept a
+  // success or a shipped-with-warning run.
+  const headRuns = (await get(`/actions/workflows/deploy-api.yml/runs?head_sha=${liveSha}&per_page=10`)).workflow_runs ?? [];
+  let liveDeployedAt = null;
+  for (const r of headRuns) {
+    if (r.status !== "completed") continue;
+    if (r.conclusion === "success") { liveDeployedAt = r.created_at; break; }
+    const rJobs = await jobsOf(get, r.id);
+    if (classifyNewestFinished({ conclusion: r.conclusion, jobs: rJobs }) === "shipped-with-warning") { liveDeployedAt = r.created_at; break; }
+  }
   const since = liveDeployedAt ? Date.parse(liveDeployedAt) : null;
   const rollbacks = (await get(`/actions/workflows/rollback.yml/runs?per_page=30`)).workflow_runs ?? [];
   const rollbackRuns = [];
@@ -241,7 +269,7 @@ async function main(env = process.env) {
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.
   console.error(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${line}\n`);
-  process.stdout.write(`deploy=${decision.deploy}\nnotice=${decision.notice}\nreason=${reason}\n`);
+  process.stdout.write(`deploy=${decision.deploy}\nnotice=${decision.notice}\nwaiting=${decision.waiting === true}\nreason=${reason}\n`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

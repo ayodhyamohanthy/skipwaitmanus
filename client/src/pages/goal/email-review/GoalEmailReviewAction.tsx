@@ -432,6 +432,61 @@ export default function GoalEmailReviewAction() {
         <h1 className="mt-3 text-g-display">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Each button records the named action immediately.</p>
         {decisionDue ? <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{decisionDue}</p> : null}
+        {/* REFER-email-review-phone-decision (D-700000000000, D-585, D-1027): the unchanged decision
+            block sits directly under the goal heading and deadline, before the request summary,
+            rules and evidence, so a phone shows Accept & connect in the first screen. */}
+        {/* REFER-email-review-consent-band (D-100000000000000000000000000000000000000000, D-1331, D-1304): the
+            decision block pays the consent band — the block holds the bottom band and every control carries the
+            band's scroll margin, so a first-visit phone's pinned CookieConsent card never covers the vouch
+            choice, the ethics tick, Accept & connect or a decline. */}
+        <div data-testid="email-review-decision" className="pb-[var(--sw-consent-height,0px)]">
+        <VouchChoice name="email-review-vouch" value={vouch} onChange={setVouch} className="mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] [&_input]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
+        <label className="mt-4 flex max-gdesk:min-h-11 items-start gap-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] text-g-small text-g-ink">
+          <input
+            type="checkbox"
+            checked={ethicsConfirmed}
+            onChange={event => setEthicsConfirmed(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-g-ink scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
+          />
+          I’ll refer only through my company’s official process and won’t accept anything in return.
+        </label>
+        {/* REFER-email-review-no-show (D-1344, D-1141 (5)): the same consequence a seeker reads, said before a referrer accepts from the private review link. */}
+        <NoShowConsequence role="referrer" className="mt-4 text-g-meta text-g-ink-2" />
+        <div className="mt-5">
+          <GoalNextStep reason="Answer how you know this person and confirm the official process line before accepting.">
+            <div className="mt-3">
+              <GoalButton
+                variant="primary"
+                className="w-full scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
+                disabledReason={!vouch ? VOUCH_CHOICE_REQUIRED : ethicsConfirmed ? undefined : "Confirm the referral ethics line first"}
+                onClick={() => { if (!vouch) return; hapticTick(); void decide("approved", undefined, vouch); }}
+              >
+                Accept &amp; connect
+              </GoalButton>
+            </div>
+          </GoalNextStep>
+        </div>
+        {/* REFER-email-review-rules (D-893, D-517 (4)): decline naming the rule the seeker did not follow. */}
+        <div className="[&_button]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
+          <PostRulesDeclineChoices rules={rules?.rules ?? null} working={false} onDecline={index => { void decide("declined", "role_not_a_fit", undefined, index); }} />
+        </div>
+        <div className="mt-3 grid gap-2">
+          <GoalButton variant="outline" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={() => void decide("declined", "role_not_a_fit")}>
+            Decline - role not a fit
+          </GoalButton>
+          <GoalButton variant="outline" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={() => void decide("declined", "cannot_support")}>
+            Decline - can’t support
+          </GoalButton>
+          <GoalButton variant="outline" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={() => void decide("declined", "timing")}>
+            Decline - not now
+          </GoalButton>
+        </div>
+        </div>
+        {/* D-700000000000: the acceptance sentence stays unchanged at the end of the decision block,
+            so the decision controls and the first decline stay in the first screen. */}
+        <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
+          Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
+        </p>
         {ask ? (
           <section aria-label="Referral request summary" className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6]">
             <dl className="grid gap-2">
@@ -466,48 +521,6 @@ export default function GoalEmailReviewAction() {
         <PostRulesReview rules={rules?.rules ?? null} answers={rules?.ruleAnswers ?? null} rulesStillMatch={rules?.rulesStillMatch !== false} />
         {/* REFER-email-review-evidence (D-908, D-572): the same shared evidence section as the queue detail. */}
         {requestId ? <VouchEvidence requestId={requestId} /> : null}
-        <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
-          Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
-        </p>
-        <VouchChoice name="email-review-vouch" value={vouch} onChange={setVouch} className="mt-4" />
-        <label className="mt-4 flex max-gdesk:min-h-11 items-start gap-3 text-g-small text-g-ink">
-          <input
-            type="checkbox"
-            checked={ethicsConfirmed}
-            onChange={event => setEthicsConfirmed(event.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-g-ink"
-          />
-          I’ll refer only through my company’s official process and won’t accept anything in return.
-        </label>
-        {/* REFER-email-review-no-show (D-1344, D-1141 (5)): the same consequence a seeker reads, said before a referrer accepts from the private review link. */}
-        <NoShowConsequence role="referrer" className="mt-4 text-g-meta text-g-ink-2" />
-        <div className="mt-5">
-          <GoalNextStep reason="Answer how you know this person and confirm the official process line before accepting.">
-            <div className="mt-3">
-              <GoalButton
-                variant="primary"
-                className="w-full"
-                disabledReason={!vouch ? VOUCH_CHOICE_REQUIRED : ethicsConfirmed ? undefined : "Confirm the referral ethics line first"}
-                onClick={() => { if (!vouch) return; hapticTick(); void decide("approved", undefined, vouch); }}
-              >
-                Accept &amp; connect
-              </GoalButton>
-            </div>
-          </GoalNextStep>
-        </div>
-        {/* REFER-email-review-rules (D-893, D-517 (4)): decline naming the rule the seeker did not follow. */}
-        <PostRulesDeclineChoices rules={rules?.rules ?? null} working={false} onDecline={index => { void decide("declined", "role_not_a_fit", undefined, index); }} />
-        <div className="mt-3 grid gap-2">
-          <GoalButton variant="outline" onClick={() => void decide("declined", "role_not_a_fit")}>
-            Decline - role not a fit
-          </GoalButton>
-          <GoalButton variant="outline" onClick={() => void decide("declined", "cannot_support")}>
-            Decline - can’t support
-          </GoalButton>
-          <GoalButton variant="outline" onClick={() => void decide("declined", "timing")}>
-            Decline - not now
-          </GoalButton>
-        </div>
       </GoalFrame>
     );
   }

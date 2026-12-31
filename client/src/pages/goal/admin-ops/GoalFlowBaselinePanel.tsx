@@ -72,7 +72,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
           ) : (
             <>
               <OpsTable label="Verified coverage by company" head={["Company", "Verified", "Available now", "Paused or full", "Waiting asks"]} rows={fullCoverage.map(row => [row.companyDomain, number(row.verifiedReferrers), number(row.availableReferrers), number(row.pausedOrFull), number(row.waitingAsks)])} />
-              <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The D-037 supply bar for turning passes on is 3 such companies. This panel measures it; whether checkout is open is decided in the pricing path.</p>
+              <p className="mt-2 text-g-meta text-g-ink-2">Companies at or above 3 available referrers: {number(corridorReady)}.{pipelineCounts} The 3×3 bar is the D-064 supply sprint target: three outside companies with at least three available verified referrers each. It does not gate checkout; what is on sale is decided in the pricing path.</p>
               <p className="mt-2 text-g-meta text-g-ink-2">{referrerTotals}</p>
               {coverageSummary && coverageSummary.totalCompanies > fullCoverage.length ? (
                 <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {number(fullCoverage.length)} of {number(coverageSummary.totalCompanies)} verified companies by waiting demand. The supply-bar count above covers all {number(coverageSummary.totalCompanies)}.</p>
@@ -92,6 +92,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
                 {baseline.subscribers.byPlan.map(row => <li key={row.plan} className="border border-g-hairline px-2.5 py-1"><span className="text-g-meta text-g-ink-2">{billingPlanLabel(row.plan)}</span> <GoalNum>{number(row.count)}</GoalNum></li>)}
               </ul>
             ) : <p className="mt-4 text-g-meta text-g-ink-2">No paid plan is active yet.</p>}
+            <p className="mt-2 text-g-meta text-g-ink-2">Sandbox, operator, admin and suspended accounts are excluded.</p>
           </OpsPanel>
           <OpsPanel title="External referrer rule" subtitle="Operator activity never counts as marketplace supply, so these domains are excluded.">
             <ul className="mt-4 flex flex-wrap gap-2">

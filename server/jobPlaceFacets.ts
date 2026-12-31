@@ -56,7 +56,9 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
         const postings = term.split(" ").map(word => byWord.get(word) ?? []);
         const rarest = postings.reduce((best, list) => list.length < best.length ? list : best);
         for (const at of rarest) {
-          if (!hits.has(at) && indexed[at]?.locations.some(location => resolver.textMatches(query, location))) hits.add(at);
+          if (hits.has(at)) continue;
+          const entryLocations = indexed[at]?.locations ?? [];
+          if (entryLocations.some((location, index) => resolver.textMatches(query, location, entryLocations.filter((_, other) => other !== index)))) hits.add(at);
         }
       }
       if (query.requireRemote) for (const at of Array.from(hits)) if (!indexed[at]?.remote) hits.delete(at);

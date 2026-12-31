@@ -118,7 +118,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
-  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
+  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request, operator);
   const createdById = new Map<number, number>();
   for (const request of requests) {
     const domain = request.companyDomain.trim().toLowerCase();
@@ -127,7 +127,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     // request counts regardless of the week it was created (D-174/D-624), except
     // operator domains, which are not external market demand (D-704), and an admin
     // or suspended seeker, which is never live demand (D-086/D-710).
-    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && !operatorSet.has(company) && isDemandEligibleSeeker(request)) {
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && !operatorSet.has(company) && isDemandEligibleSeeker(request, operator)) {
       const demand = waitingByDomain.get(company) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
@@ -225,7 +225,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverageRows = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
-  // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  // D-729: the D-064 3×3 supply count (three outside companies with at least three available referrers each; the old pass bar is superseded by D-046) covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
   // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {

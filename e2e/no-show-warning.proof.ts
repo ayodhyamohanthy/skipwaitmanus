@@ -41,8 +41,12 @@ test("the no-show consequence is on the screen where a seeker commits, at 390 an
     // Send scrolled into view - and the assertion is that the warning is in that same viewport, above the
     // button, at both widths.
     const send = page.getByRole("button", { name: "Send referral request", exact: true });
+    // ASK-assertion-method (31 Dec 2026): `expect(send).toBeVisible()` on the line after scrollIntoViewIfNeeded was
+    // satisfied by that scroll - it proved the harness could bring the button into view, not that the page put it
+    // anywhere a person would see. The scroll stays because the capture is taken from there, and the scroll call itself
+    // still enforces that the button exists; the claim this test makes is where the warning sits relative to Send, and
+    // the rect comparison below is what carries it.
     await send.scrollIntoViewIfNeeded();
-    await expect(send).toBeVisible({ timeout: 20_000 });
     const placement = await page.evaluate(() => {
       const line = document.querySelector('[data-testid="no-show-consequence-seeker"]');
       const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Send referral request");

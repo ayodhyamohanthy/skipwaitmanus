@@ -73,7 +73,7 @@ function makeApp(options: {
   noBlock?: boolean;
   noReview?: boolean;
   noOneClick?: boolean;
-  access?: { workEmailDomain: string } | null;
+  access?: { workEmailDomain: string; reverifyRequired?: boolean } | null;
   accessError?: unknown;
   blocked?: number[];
   blockError?: unknown;
@@ -227,6 +227,24 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
       (app: express.Express) => postOneClick(app, DECLINE_BODY),
     ]) {
       const app = makeApp({ access: null });
+      const res = await send(app.app);
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: UNVERIFIED });
+      expect(res.headers["cache-control"]).toBe("private, no-store");
+      expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
+      expect(app.isBlocked).not.toHaveBeenCalled();
+      expect(app.review).not.toHaveBeenCalled();
+      expect(app.oneClickReview).not.toHaveBeenCalled();
+      expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
+    }
+  });
+
+  it("answers 403 when the work email needs re-verifying, before the block check or the service", async () => {
+    for (const send of [
+      (app: express.Express) => postReview(app, APPROVE_BODY),
+      (app: express.Express) => postOneClick(app, DECLINE_BODY),
+    ]) {
+      const app = makeApp({ access: { workEmailDomain: "acme.com", reverifyRequired: true } });
       const res = await send(app.app);
       expect(res.status).toBe(403);
       expect(res.body).toEqual({ error: UNVERIFIED });

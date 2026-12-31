@@ -125,6 +125,19 @@ describe("D-610 verified referrer rule", () => {
     expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
   });
 
+  it("excludes waiting asks from operator-domain seeker accounts in coverage gaps (D-900000000000)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const requests = [
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "seeker@acme.com" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "ops@skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "qa@reviewer.skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
   it("keeps the largest 12 gaps by waiting asks", () => {
     const requests = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
       .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
@@ -262,6 +275,23 @@ describe("flow-health drafted step read (ADMIN-funnel-ask-drafted, D-1325)", () 
       const drafted = health.activationFunnel.steps.find(step => step.key === "ask_drafted");
       expect(drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
       expect(health.activationFunnel.requestConversion).toEqual({ signedInAccounts: 0, sendingAccounts: 0, conversionPct: null });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
+  });
+});
+
+// ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list travels beside the
+// top-12 slice; with no database both are empty rather than missing.
+describe("flow-health full coverage-gap list (ADMIN-coverage-gaps-full-list, D-11000000001)", () => {
+  it("carries an empty full list beside the empty slice when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      expect(health.coverageGaps).toEqual([]);
+      expect(health.coverageGapsAll).toEqual([]);
+      expect(health.coverageGapsSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
     } finally {
       if (saved !== undefined) process.env.DATABASE_URL = saved;
     }

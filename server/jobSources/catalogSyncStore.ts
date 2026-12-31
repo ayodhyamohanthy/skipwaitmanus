@@ -767,7 +767,10 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }
         await tx.update(companyJobSources).set({
           consecutiveNotFound: (locked.consecutiveNotFound ?? 0) + 1,
-          lastFailure: probe.failure?.slice(0, 500) ?? null, updatedAt: now,
+          lastFailure: probe.failure?.slice(0, 500) ?? null,
+          // BUG-7566: a probe that failed is the most recent failure recorded, so the history keeps it too.
+          ...(probe.failure ? { lastFailureText: probe.failure.slice(0, 500), lastFailureAt: now } : {}),
+          updatedAt: now,
         }).where(eq(companyJobSources.id, locked.id));
       });
     },
@@ -824,6 +827,11 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           status: statusAfterSuccessfulFetch(locked.status),
           // JOBS-not-found-streak: a board that answered is not on a streak, whatever it answered before.
           consecutiveNotFound: 0,
+          // JOBS-refusal-record: nor is a board that answered on a refusal streak - this is the read that resets it.
+          lastAttemptAt: now, consecutiveRefusals: 0,
+          // BUG-7566: the read that published is that board answering, so no failure is in force any more. The last
+          // failure ever recorded stays in lastFailureText/lastFailureAt, which this success never touches.
+          lastFailure: null,
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
@@ -855,26 +863,42 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
               .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt),
                 inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
           }
+          // BUG-7566: failure in force and the most recent failure ever recorded, written together.
           await tx.update(companyJobSources).set({
-            status: "dead", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+            status: "dead", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null,
+            ...(failure ? { lastFailureText: failure.slice(0, 500), lastFailureAt: now } : {}), updatedAt: now,
           }).where(eq(companyJobSources.id, locked.id));
           return;
         }
         // Failure never changes successful freshness, jobs, count or validator.
         // OPS-source-failure-record: it does record what the read said, so "failing" is a fact with a reason.
         await tx.update(companyJobSources).set({
-          status: "failing", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null, updatedAt: now,
+          status: "failing", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null,
+          ...(failure ? { lastFailureText: failure.slice(0, 500), lastFailureAt: now } : {}), updatedAt: now,
         }).where(eq(companyJobSources.id, locked.id));
       });
     },
     async noteFetchFailure(expected, failure, now = new Date()) {
       // A throttle or a refusal is the host's answer to us, not the board's state: the row keeps its status and
       // records only what was said, so a source being turned away is visible without looking broken.
+      //
+      // JOBS-refusal-record (31 Dec 2026): the attempt itself is recorded too - when we last asked, and how many times in
+      // a row we were turned away - because a refused board used to be left byte-identical to a healthy one and nothing
+      // anywhere said "we tried". These are attempt facts, not board state: status, lastCount, lastFetchedAt and the
+      // not-found streak are untouched.
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         if (!locked || locked.status === "unverified" || locked.status === "dead") return;
-        await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
-          .where(eq(companyJobSources.id, locked.id));
+        await tx.update(companyJobSources).set({
+          lastFailure: failure.slice(0, 500),
+          // BUG-7566: a refusal is the failure in force until a read publishes, and the last one ever recorded.
+          lastFailureText: failure.slice(0, 500),
+          lastFailureAt: now,
+          lastAttemptAt: now,
+          // The row is locked above, so the increment is read-then-write on a row nobody else can change meanwhile.
+          consecutiveRefusals: (locked.consecutiveRefusals ?? 0) + 1,
+          updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
       });
     },
   };

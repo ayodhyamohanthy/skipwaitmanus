@@ -147,7 +147,7 @@ export type PrivateReferralRouteDeps = {
   revokeReferralShareCard?: (userId: number, requestId: number) => Promise<{ revoked: boolean }>;
   getPublicReferralShareCard?: (shareToken: string) => Promise<{ companyDomain: string; status: ReferralStatus; inviteCode?: string | null } | undefined>;
   getCompanyDirectoryEntry?: (slug: string) => Promise<{ name: string; domains: string[] } | undefined>;
-  createCompanyReferralRequest: (userId: number, input: CreateCompanyReferralInput) => Promise<{ requestId: number; companyDomain: string; jobFunction?: string | null; notifiedEmployees: number; coverageStatus?: "covered" | "waiting_for_company_coverage"; remainingTokens?: number; coverageInviteCode?: string; creditSummary?: unknown; slots?: OpenAskSlots; fastTrack?: boolean; fromPost?: boolean; firstLook?: boolean; sandbox?: boolean; chargedCost?: AcceptedAskCost; replayed?: boolean }>;
+  createCompanyReferralRequest: (userId: number, input: CreateCompanyReferralInput) => Promise<{ requestId: number; companyDomain: string; jobFunction?: string | null; notifiedEmployees: number; coverageStatus?: "covered" | "waiting_for_company_coverage"; remainingTokens?: number; coverageInviteCode?: string; creditSummary?: unknown; slots?: OpenAskSlots; fastTrack?: boolean; fromPost?: boolean; firstLook?: boolean; sandbox?: boolean; chargedCost?: AcceptedAskCost; replayed?: boolean; lifetimeRequestCount?: number }>;
   discoveredRequestEnabled?: () => boolean;
   addDiscoveredCompany?: typeof addDiscoveredCompany;
   getOrCreateReferrerFastTrackLink?: (userId: number) => Promise<{ linkCode: string; vanityAlias: string; companyDomain: string; isActive: boolean }>;
@@ -208,7 +208,7 @@ export type PrivateReferralRouteDeps = {
   getClaimedCompanyReferralDetail: (userId: number, requestId: number) => Promise<({ attachments: Attachment[] } & Record<string, unknown>) | undefined>;
   /** REFER-claimed-review-passed-state (D-4250): this account's own pass row on a request; only whether it is still open. */
   getReferrerPassedRequestState?: (userId: number, requestId: number) => Promise<{ stillOpen: boolean } | undefined>;
-  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string }>;
+  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; revision?: number; replayed?: boolean; vouchBasis?: VouchBasis | null; jobSeekerId?: number; companyDomain?: string; declineMessage?: string; reopened?: boolean }>;
   oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; declineMessage?: string; revision?: number; replayed?: boolean; reopened?: boolean; vouchBasis?: VouchBasis | null }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
   listReferralLedger?: () => Promise<Array<{ id: number; ref: string; status: string; company: string; jobTitle: string; jobLocation: string | null; seekerEmail: string | null; referrerEmail: string | null; createdAt: Date | string; updatedAt: Date | string }>>;
@@ -291,7 +291,7 @@ export type PrivateReferralRouteDeps = {
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
   reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
-  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:117; runtime default false) and the database-backed run. */
+  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:127; runtime default false) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
   /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
@@ -1306,13 +1306,19 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // outcome (with elapsedMs) goes to the audit log, so a slow or dead send never holds
       // the seeker on "Sending your ask...".
       dispatchReferralReviewDeliveries({ deps, record, origin: publicOutboundOrigin(req), result, actorUserId: identity.account.id });
-      const requests = await deps.listJobSeekerCompanyReferrals?.(identity.account.id);
-      const lifetimeRequestCount = Array.isArray(requests) ? requests.length : undefined;
+      // ASK-response-after-commit (owner, 31 Dec 2026): the request is committed at this point, so nothing after it may
+      // turn the answer into a failure. A `await deps.listJobSeekerCompanyReferrals(...)` stood here to count the
+      // seeker's requests for the "Your Nth referral request is now active" line; it is a full inbox read (db.ts:4506,
+      // an inner join to jobs with a grouped attachment count) running after the write, and when it threw, the catch
+      // below answered 500 for a request that existed and was already visible to referrers - which is how 832 of 856
+      // requests ever created came to be withdrawn by their own seekers. The response is the created row itself, which
+      // this handler already holds. The milestone line needs that number back from inside the create transaction if it
+      // is wanted again; it must never be read here.
       record({ actorUserId: identity.account.id, action: "company_referral.created", outcome: "success", resourceType: "referral_request", resourceId: result.requestId, companyDomain: result.companyDomain, metadata: { attachmentCount: attachmentIds.length, pinnedWorkCount: pinnedWorkIds.length, notifiedEmployees: result.notifiedEmployees, creditReserved: result.coverageStatus !== "waiting_for_company_coverage", coverageStatus: result.coverageStatus ?? "covered", fastTrack: Boolean(result.fastTrack), fromPost: Boolean(result.fromPost), firstLook: Boolean(result.firstLook), jobFunctionChosen: Boolean(body.jobFunction) } });
       if (result.coverageStatus === "waiting_for_company_coverage") {
         record({ actorUserId: identity.account.id, action: "company_referral.manual_follow_up_queued", outcome: "success", resourceType: "referral_request", resourceId: result.requestId, companyDomain: result.companyDomain, metadata: { notifiedEmployees: 0, creditReserved: false } });
       }
-      res.status(result.replayed ? 200 : 201).json({ ...withParsedJobFunction(result), ...(lifetimeRequestCount ? { lifetimeRequestCount } : {}) });
+      res.status(result.replayed ? 200 : 201).json(withParsedJobFunction(result));
     } catch (error) {
       // VOUCH-backend (D-572 §3.7): foreign/duplicate evidence refused inside the creation transaction
       // rolls that transaction back, so nothing was created, charged or snapshotted.
@@ -2044,7 +2050,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!deps.reviewReferralRequest) return res.status(501).json({ error: "Reviewing requests is not available yet" });
       const result = await deps.reviewReferralRequest(identity.account.id, { requestId, decision, message, ...(vouchBasis ? { vouchBasis } : {}), ...(decision === "declined" && req.body?.declineRuleIndex !== undefined ? { declineRuleIndex: req.body.declineRuleIndex } : {}) });
       record({ actorUserId: identity.account.id, action: `company_referral.${decision}`, outcome: "success", resourceType: "referral_request", resourceId: requestId });
-      res.json(result);
+      // REFER-claimed-review-seeker-email: the claimed-review page (/referrer?request=<id>) sends the seeker the
+      // same notice the one-click and email-link paths send (D-060). The facts the notice needs stay internal and
+      // are stripped from the response below, so the client contract and D-019(e) are unchanged.
+      const companyDomain = result.companyDomain ?? "";
+      const rulesDeclined = decision === "declined" && result.declineMessage !== undefined;
+      if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${companyDomain}` : `Update on your referral request — ${companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : rulesDeclined ? `The poster declined your request. ${result.declineMessage}` : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
+      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${companyDomain}` : `Update on your referral request — ${companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(companyDomain)}</strong> accepted your private referral request.</p>` : rulesDeclined ? `<p>The poster declined your request at <strong>${escapeHtml(companyDomain)}</strong>. ${escapeHtml(result.declineMessage ?? "")}</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(companyDomain)}</strong> remains visible to other verified employees.</p>`);
+      const { jobSeekerId: _jobSeekerId, companyDomain: _companyDomain, declineMessage: _declineMessage, reopened: _reopened, ...publicResult } = result;
+      res.json(publicResult);
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(409).json({ error: error instanceof Error ? error.message : "This referral request can no longer be reviewed", currentState }); }
   });
   app.post("/api/company-referrals/:requestId/one-click-review", async (req, res) => {
@@ -2604,7 +2618,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const identity = await deps.resolveIdentity(req);
       if (!identity || identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
       // The baseline block is deliberately separate from the live funnel: it is the
-      // measurement D-018 asks for (D-034/D-037 need it), and null when unwired so the
+      // measurement D-018 asks for (D-064 counts need it), and null when unwired so the
       // panel shows nothing rather than invented numbers.
       const [health, baseline] = await Promise.all([
         deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, activationFunnel: null },

@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), request-sharing (D-507 dark pre-release probe; reads only), admin-ops (QA admin demo on /admin/flow-health first-answers section at 1280/390/320; reads only), or admin-flow-health (QA admin demo on the /admin/flow-health panel sections at 1280/390/320; reads only)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), request-sharing (D-507 dark pre-release probe; reads only), admin-ops (QA admin demo on /admin/flow-health first-answers section at 1280/390/320; reads only), admin-flow-health (QA admin demo on the /admin/flow-health panel sections at 1280/390/320; reads only), or admin-jobs-readback (QA admin demo; bounded job-source refusal, registry import preview, jobs coverage API and /admin panel at 1280/390/320, JobTech readback, and admin demand ranking readback: GET /api/admin/company-referral-demand, /admin/flow-health demand panel at 1280/390/320 and the D-36000000 exclusion check)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push, admin-ops, admin-flow-health]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push, admin-ops, admin-flow-health, admin-jobs-readback]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -56,7 +56,7 @@ jobs:
         run: node scripts/liveQaAccountLease.mjs --account-lease acquire
 
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health' && inputs.mode != 'admin-jobs-readback') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     needs: demo-accounts-lease
@@ -946,6 +946,55 @@ jobs:
           path: live-qa/admin-flow-health/
           retention-days: 14
 
+  # QA-admin-jobs-readback (D-1200000000): manual dispatch only. The QA admin demo (D-542; never the founder, D-400)
+  # proves the four remaining admin-gated jobs legs: the bounded job-source refusal, the registry import preview,
+  # the jobs coverage API and the signed-in /admin Jobs coverage panel at 1280/390/320 (ready, simulated empty,
+  # simulated error, retry), and the JobTech live readback (real production directory rows, left in place).
+  admin-jobs-readback:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-jobs-readback'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the admin demo password
+        env:
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the admin jobs readback legs and the Jobs coverage panel
+        id: admin_jobs_readback
+        env:
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-admin-jobs.mjs
+      - name: Upload redacted admin-jobs-readback evidence
+        if: ${{ always() && hashFiles('live-qa/admin-jobs-readback/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-admin-jobs-readback-${{ steps.admin_jobs_readback.outputs.web_sha || github.run_id }}
+          path: live-qa/admin-jobs-readback/
+          retention-days: 14
+
   # QA-final-employer (D-481, packet §2.3): manual dispatch only. The fixed D-393 demo employer opens
   # /employer, /employer/talent, /employer/billing (view only: no checkout or payment, D-065) and
   # /employer/opportunities with every shown number compared with the API; the demo referrer publishes a
@@ -1088,7 +1137,7 @@ jobs:
           retention-days: 14
 
   demo-accounts-lease-release:
-    needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, employer, ai, request-sharing]
+    needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing]
     if: always()
     runs-on: ubuntu-latest
     permissions:

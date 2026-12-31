@@ -12,6 +12,7 @@
 // Every row carries the same title twice (a desktop `hidden-phone` copy and a mobile `visible-phone` copy), so
 // the reader takes the first of each field inside a row and never concatenates them.
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
+import { boardCursorOffset, boardCursorValue, boardPassStartedAt } from "./boardCursor";
 import { fetchGuardedText } from "./fetch";
 import { isSourceAdmitted, successFactorsHostAdmitted } from "./sourceAdmission";
 
@@ -134,12 +135,21 @@ export function parseSuccessFactorsJobs(html: string, origin: string): Normalize
 }
 
 /**
- * The absolute ceiling one read may walk, 25 rows a page: 400 pages is 10,000 postings. It is a guard against a portal
- * that never stops paginating, not a truncation point (page-cap row, 22 Dec 2026): the read stops on the portal's own
- * total, and the old cap of 60 silently truncated Deloitte at 1,500 of its 2,487 India roles while the endpoint
- * reported `complete`, so 987 postings were missing and nothing said so.
+ * The absolute ceiling one read may walk, 25 rows a page: 1,200 pages is 30,000 postings. It is a guard against a portal
+ * that never stops paginating, not a truncation point (page-cap row, 22 Dec 2026; JOBS-successfactors-page-cap,
+ * D-33000000000000, issue #7586): the read stops on the portal's own total, and the old cap of 60 silently truncated
+ * Deloitte at 1,500 of its 2,487 India roles while the endpoint reported `complete`, so 987 postings were missing and
+ * nothing said so. The largest SuccessFactors board we carry, EY at 9,842 postings (394 pages), sits far below it, so a
+ * board growing past 10,000 postings no longer fails every sweep. A read that reaches the ceiling before the total still
+ * fails closed (D-175).
  */
-export const SUCCESS_FACTORS_MAX_PAGES = 400;
+export const SUCCESS_FACTORS_MAX_PAGES = 1200;
+
+/**
+ * Pages one sweep may spend on a board, 25 rows a page: 120 pages is 3,000 postings, so EY's 394-page board drains
+ * across four sweeps the way Workday's does, and the 2,487-posting Deloitte board (100 pages) still lands in one sweep.
+ */
+export const SUCCESS_FACTORS_SWEEP_PAGE_BUDGET = 120;
 
 /**
  * The host a SuccessFactors source names. Its token is the tenant host itself, the same shape Teamtailor uses for a
@@ -153,19 +163,30 @@ export function successFactorsHostOf(token: string): string | null {
 
 /**
  * Reads a SuccessFactors career site: page after page by `startrow` until the portal's own total is reached or the
- * portal repeats a byte-identical page. A failed page, the page cap or the two-changed-page stop before the total is a
- * failed read, never a shorter board (D-175). An unadmitted host is refused before any request, and only the admitted
- * host can be requested at all.
+ * portal repeats a byte-identical page. A sweep that spends its page budget before the total keeps its place in the
+ * row's `etag` (`cursor:<rows>@pass:<iso>`) and the next sweep resumes there, publishing nothing as whole until a pass
+ * reaches the total (JOBS-successfactors-page-cap, D-33000000000000, issue #7586). A failed page, a two-changed-page
+ * stop or a board bigger than the ceiling before the total is a failed read, never a shorter board (D-175). An
+ * unadmitted host is refused before any request, and only the admitted host can be requested at all.
  */
 export async function fetchSuccessFactorsJobBoard(
-  source: { provider: string; boardToken: string; evidenceUrl?: string },
-  opts: { fetchImpl?: Parameters<typeof fetchGuardedText>[1]["fetchImpl"]; maxPages?: number } = {}
+  source: { provider: string; boardToken: string; evidenceUrl?: string; etag?: string | null },
+  opts: { fetchImpl?: Parameters<typeof fetchGuardedText>[1]["fetchImpl"]; maxPages?: number; pageBudget?: number; now?: () => number } = {}
 ): Promise<FetchJobBoardResult> {
   const host = successFactorsHostOf(source.boardToken);
   if (!host) return { ok: false, reason: "invalid_input" };
   if (!successFactorsHostAdmitted(host) || !isSourceAdmitted("successfactors", host)) return { ok: false, reason: "invalid_input" };
   const origin = `https://${host}`;
   const pages = Math.max(1, Math.min(opts.maxPages ?? SUCCESS_FACTORS_MAX_PAGES, SUCCESS_FACTORS_MAX_PAGES));
+  const budget = Math.max(1, Math.min(opts.pageBudget ?? SUCCESS_FACTORS_SWEEP_PAGE_BUDGET, pages));
+  // Where this read starts: at the top, or where the last sweep stopped (the row's etag carries the cursor). The pass
+  // that cursor belongs to keeps its stamp across slices, so a pass that began before a posting was last seen can prove
+  // it (JOBS-absence-by-pass).
+  const resumeOffset = boardCursorOffset(source.etag) ?? 0;
+  const firstPage = resumeOffset > 0 ? Math.floor(resumeOffset / SUCCESS_FACTORS_PAGE_SIZE) : 0;
+  const resumed = firstPage > 0;
+  const priorRows = firstPage * SUCCESS_FACTORS_PAGE_SIZE;
+  const passStartedAt = boardPassStartedAt(source.etag) ?? new Date(opts.now?.() ?? Date.now());
   const jobs: NormalizedCatalogJob[] = [];
   const seen = new Set<string>();
   let bytes = 0;
@@ -177,7 +198,12 @@ export async function fetchSuccessFactorsJobBoard(
   let repeatedPage = "";
   let stalePages = 0;
   let complete = false;
-  for (let page = 0; page < pages; page += 1) {
+  let stoppedForShift = false;
+  let lastPage = firstPage - 1;
+  for (let spent = 0; spent < budget; spent += 1) {
+    const page = firstPage + spent;
+    if (page >= pages) break;
+    lastPage = page;
     const read = await fetchGuardedText(successFactorsPageUrl(origin, page * SUCCESS_FACTORS_PAGE_SIZE), {
       allowedHost: [host], maxBytes: 2 * 1024 * 1024, fetchImpl: opts.fetchImpl,
     });
@@ -191,14 +217,30 @@ export async function fetchSuccessFactorsJobBoard(
       // A portal that ignores startrow repeats the same bytes: that natural end is a complete read.
       if (read.text === repeatedPage) { complete = true; break; }
       stalePages += 1;
-      if (stalePages >= 2) break;
+      if (stalePages >= 2) { stoppedForShift = true; break; }
     } else {
       stalePages = 0;
     }
     repeatedPage = read.text;
-    if (total !== null && jobs.length >= total) { complete = true; break; }
+    // The rows collected across this pass are this slice's plus the rows the earlier slices covered (resumeOffset is
+    // always a page boundary the reader wrote itself): a fresh read compares its own count, exactly as before, and a
+    // resumed slice adds what the cursor already covered.
+    if (total !== null && priorRows + jobs.length >= total) { complete = true; break; }
   }
-  // The page cap or the two-changed-page stop before the portal's total is not a complete board (D-175).
-  if (!complete) return { ok: false, reason: "invalid_payload" };
-  return { ok: true, notModified: false, jobs, bytes, etag: null };
+  if (complete) {
+    // A resumed read that reaches the end is the last slice of a pass: the pass completes, but the slice never closes
+    // a posting it could not have seen (JOBS-accumulate); only a fresh read that reached the end in one pass is whole.
+    return { ok: true, notModified: false, jobs, bytes, etag: null, whole: !resumed, passComplete: true, ...(total === null ? {} : { total }) };
+  }
+  // A two-changed-page stop or a read with no portal total before the end cannot say where it is: a failed read (D-175).
+  if (stoppedForShift || total === null) return { ok: false, reason: "invalid_payload" };
+  const nextPage = lastPage + 1;
+  // The ceiling itself was reached before the portal's total: a board bigger than the ceiling is not carried shorter.
+  if (nextPage >= pages) return { ok: false, reason: "invalid_payload" };
+  // The sweep's page budget ran out before the total: keep the place in the row's etag and let the next sweep carry on.
+  return {
+    ok: true, notModified: false, jobs, bytes,
+    etag: boardCursorValue(nextPage * SUCCESS_FACTORS_PAGE_SIZE, passStartedAt),
+    whole: false, total,
+  };
 }

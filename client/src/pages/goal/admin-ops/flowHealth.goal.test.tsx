@@ -237,7 +237,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText("Signal quality behind the numbers above.")).toBeTruthy();
   });
 
-  it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
+  it("counts the 3+ supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
     // 12 waiting companies in the table, none with 3 available referrers; the summary counts
     // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.
     const truncated = {
@@ -252,6 +252,18 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
     expect(screen.getByText(/top 12 of 15 verified companies/)).toBeTruthy();
+  });
+
+  // D-50000000000000000000 / ADMIN-supply-bar-copy: the supply line states the current rule - the
+  // 3x3 bar is the D-064 supply sprint target, not a pass gate (D-046 removed the supply gate);
+  // the superseded D-037 "turning passes on" sentence must not come back.
+  it("states the D-064 3x3 supply sprint target instead of the superseded D-037 pass bar", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.getByText(/The 3×3 bar is the D-064 supply sprint target: three outside companies with at least three available verified referrers each\. It does not gate checkout; what is on sale is decided in the pricing path\./)).toBeTruthy();
+    expect(screen.queryByText(/D-037 supply bar/i)).toBeNull();
+    expect(screen.queryByText(/turning passes on/i)).toBeNull();
   });
 
   it("shows the D-064 1+ and 2+ available counts beside the 3+ supply bar when the API provides them (D-805)", async () => {
@@ -443,6 +455,21 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText(/Showing the top 12 of 15 uncovered companies by waiting requests\./)).toBeTruthy();
   });
 
+  // ADMIN-coverage-gaps-full-list (D-11000000001): an answer carrying the full uncovered list shows every
+  // company, rows 13-15 included, and no top-12 note; the 12-row slice stays for older readers.
+  it("lists every uncovered company when the answer carries the full list", async () => {
+    const all = Array.from({ length: 15 }, (_, index) => ({ companyDomain: `gap${String(index + 1).padStart(2, "0")}.example`, waitingRequests: 15 - index, verifiedCoverage: 0 }));
+    const full = { ...HEALTH, coverageGapsSummary: { totalCompanies: 15, shownCompanies: 12 }, coverageGaps: all.slice(0, 12), coverageGapsAll: all };
+    stub({ health: reply({ health: full, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Company coverage gaps" });
+    const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual(all.map(gap => [gap.companyDomain, String(gap.waitingRequests)]));
+    expect(within(table).getByText("gap15.example")).toBeTruthy();
+    expect(table.textContent).not.toMatch(/@/);
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
   it("shows no coverage-gaps slice note when every uncovered company fits", async () => {
     stub({ health: reply({ health: { ...HEALTH, coverageGapsSummary: { totalCompanies: 2, shownCompanies: 2 } }, baseline: BASELINE }) });
     renderPage(<GoalAdminFlowHealth />);
@@ -455,6 +482,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText("Requests created")).toBeTruthy();
     expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
+  // ADMIN-coverage-gaps-zero-column (D-11000000000): every gap row is zero-coverage by construction
+  // (listCoverageGaps keeps only verifiedCoverage === 0), so the table shows only the columns that vary.
+  it("shows the coverage-gaps table with only the company corridor and waiting requests columns", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Company coverage gaps" });
+    const headers = within(table).getAllByRole("columnheader").map(header => header.textContent?.trim());
+    expect(headers).toEqual(["Company corridor", "Private requests waiting"]);
+    expect(within(table).queryByRole("columnheader", { name: "Verified coverage" })).toBeNull();
+    const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual([["acme.example", "11"], ["wipro.example", "6"]]);
   });
 
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
@@ -500,6 +540,26 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(panel.getByText("Early to Mid")).toBeTruthy();
     expect(panel.queryByText("momentum")).toBeNull();
     expect(panel.queryByText("early to mid")).toBeNull();
+  });
+
+  // D-11000000000000000000 (ADMIN-baseline-subscribers-excluded-note): the Paying
+  // subscribers figures count market wallets only (D-1300000000), so the panel names
+  // the accounts it excludes, with the plan mix and with the empty plan-mix line.
+  it("says on the Paying subscribers panel which accounts are excluded (D-11000000000000000000)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("Sandbox, operator, admin and suspended accounts are excluded.")).toBeTruthy();
+  });
+
+  it("keeps the Paying subscribers exclusion note over the empty plan-mix line", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, subscribers: { paid: 0, trialing: 0, byPlan: [] } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("No paid plan is active yet.")).toBeTruthy();
+    expect(panel.getByText("Sandbox, operator, admin and suspended accounts are excluded.")).toBeTruthy();
   });
 
   // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
