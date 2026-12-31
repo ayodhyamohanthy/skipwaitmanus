@@ -5,7 +5,7 @@
 // rollback/replay proof lives in server/db.opportunityFirstLook.test.ts.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalPeople, catalogJobs, companies, companyDomains, openReferralConsents,
   openReferralInterests, openReferralOutbox, openReferralTargets, profiles,
@@ -60,7 +60,7 @@ function seed(overrides: { interest?: Row; referrerProfile?: Row; consent?: Row;
       { id: 4, canonicalPersonId: 30, suspended: false, email: "someone@example.com" },
     ]],
     [profiles, [
-      { id: 1, userId: 2, accountType: "referrer", workEmailDomain: "acme.example", workEmailVerifiedAt: NOW, paused: false, referralCapacity: 3, ...overrides.referrerProfile },
+      { id: 1, userId: 2, accountType: "referrer", workEmailDomain: "acme.example", workEmailVerifiedAt: NOW, workEmailBouncedAt: null, paused: false, referralCapacity: 3, ...overrides.referrerProfile },
       ...(overrides.seekerProfile ? [{ id: 2, userId: 1, accountType: "job_seeker", workEmailDomain: null, workEmailVerifiedAt: null, ...overrides.seekerProfile }] : []),
     ]],
     [companies, [{ id: 100, slug: "acme", name: "Acme", status: "listed" }]],
@@ -105,7 +105,8 @@ async function refusal(run: () => Promise<unknown>): Promise<OpenReferralInteres
   throw new Error("Expected an OpenReferralInterestError");
 }
 
-afterEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.stubEnv("REVERIFY_ENFORCE", "true"); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 describe("OPEN interest inbox", () => {
   it("lists only this seeker's interests with strict fields and only unattached owned resumes", async () => {
@@ -193,6 +194,8 @@ describe("OPEN interest decisions", () => {
     { name: "stale policy", overrides: { consent: { policyVersion: "open-referrals-v0" } }, code: "consent_revoked", reason: "revoked" },
     { name: "closed role", overrides: { job: { closedAt: NOW } }, code: "role_closed", reason: "role_closed" },
     { name: "unverified referrer", overrides: { referrerProfile: { workEmailVerifiedAt: null } }, code: "access_lost", reason: "access_lost" },
+    { name: "stale referrer", overrides: { referrerProfile: { workEmailVerifiedAt: new Date(NOW.getTime() - 31 * DAY) } }, code: "access_lost", reason: "access_lost" },
+    { name: "bounced referrer", overrides: { referrerProfile: { workEmailBouncedAt: new Date(NOW.getTime() - DAY) } }, code: "access_lost", reason: "access_lost" },
   ])("closes the interest for $name and refuses accept", async ({ overrides, code, reason }) => {
     const { data, store, creator } = setup({ overrides: overrides as Parameters<typeof seed>[0] });
     const error = await refusal(() => store.decide(1, REF, ACCEPT));

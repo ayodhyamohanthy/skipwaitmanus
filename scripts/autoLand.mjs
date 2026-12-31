@@ -4,7 +4,7 @@
  * The status board already decides what may land. A row is a candidate only when its state is `pr-green` and its
  * health is `green`: in sync with the register, not parked, every dependency done, no standing red or blocked
  * report, and green CI on the PR's tip. For each candidate the runner marks a draft ready, merges main into a branch
- * that is behind (a merge, never a rebase) and turns auto-merge on with a merge commit, so GitHub merges it once
+ * that is behind (a merge, never a rebase) and turns auto-merge on with a squash, so GitHub merges it once
  * every required check passes on the merge result. It runs with the session's own GitHub credentials: a merge made
  * with the Actions token would not trigger the deploy workflows.
  *
@@ -12,7 +12,7 @@
  *
  * PICKER-auto-land-cloud (D-373 (4), D-376): where the session's proxy refuses GraphQL (HTTP 403, as in Claude Code
  * cloud sessions), marking ready and turning auto-merge on use the proxy's REST routes instead (`graphqlOrRest`,
- * `CLOUD_ROUTES`), always with a merge commit. While the live release is red, only a registered release fix and a
+ * `CLOUD_ROUTES`), always as a squash. While the live release is red, only a registered release fix and a
  * documentation-only pull request land (D-376, D-520 (5)).
  */
 import { execFileSync } from "node:child_process";
@@ -192,10 +192,10 @@ export function releaseHoldLine(release) {
   return hold ? `live release ${hold.sha.slice(0, 8)} is red on light${hold.lights.length > 1 ? "s" : ""} ${hold.lights.join(", ")}; only a registered release fix or a documentation-only pull request lands (D-212, D-376, D-520 (5))` : null;
 }
 
-/** The proxy's REST routes for the two GraphQL-only steps (D-373 (4)); auto-merge always uses a merge commit. */
+/** The proxy's REST routes for the two GraphQL-only steps (D-373 (4)); auto-merge always squashes. */
 export const CLOUD_ROUTES = Object.freeze({
   ready: number => ({ method: "POST", path: `/pulls/${number}/ccr/ready_for_review`, body: {} }),
-  autoMerge: number => ({ method: "PUT", path: `/pulls/${number}/ccr/auto_merge`, body: { merge_method: "merge" } }),
+  autoMerge: number => ({ method: "PUT", path: `/pulls/${number}/ccr/auto_merge`, body: { merge_method: "squash" } }),
 });
 
 /**

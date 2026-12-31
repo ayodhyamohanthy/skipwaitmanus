@@ -778,13 +778,16 @@ describe("seeker acceptance through the existing creator", () => {
 });
 
 describe("referrer search weekly note and one-click off", () => {
+  const weeklyRecipient = (overrides: Partial<ReferrerSearchWeeklyRecipient> = {}): ReferrerSearchWeeklyRecipient => ({
+    userId: 101, canonicalPersonId: 1, email: "viewer@acme.test", companyId: 7, companyName: "Acme",
+    domains: ["acme.test"], notifyDigest: true, paused: false, accountType: "referrer",
+    workEmailDomain: "acme.test", workEmailVerifiedAt: VERIFIED_AT, workEmailBouncedAt: null,
+    userSuspended: false, personSuspended: false, ...overrides,
+  });
+
   it("sends counts only at k >= 3, once per week, only to opted-in verified referrers", async () => {
     const state = baseState();
-    state.weeklyRecipients = [{
-      userId: 101, canonicalPersonId: 1, email: "viewer@acme.test", companyId: 7, companyName: "Acme",
-      domains: ["acme.test"], notifyDigest: true, paused: false, accountType: "referrer",
-      workEmailDomain: "acme.test", workEmailVerifiedAt: VERIFIED_AT, userSuspended: false, personSuspended: false,
-    }];
+    state.weeklyRecipients = [weeklyRecipient()];
     state.weeklyMatchingCount = 2;
     const sent: Array<{ to: string; subject: string; text: string }> = [];
     const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
@@ -805,6 +808,42 @@ describe("referrer search weekly note and one-click off", () => {
     const nextWeek = optionsFor(state, { now: () => new Date(NOW.getTime() + 7 * 86_400_000), sendEmail: async input => { sent.push(input); return { sent: true }; } });
     expect(await runReferrerSearchWeeklyNote(nextWeek, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  it("skips a stale work email under REVERIFY_ENFORCE: no claim and no email", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient({ workEmailVerifiedAt: new Date(NOW.getTime() - 31 * 86_400_000) })];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(state.notifications).toHaveLength(0);
+  });
+
+  it("skips a bounced work email even when verified recently: no claim and no email", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient({ workEmailBouncedAt: new Date(NOW.getTime() - 86_400_000) })];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(state.notifications).toHaveLength(0);
+  });
+
+  it("still sends once to a fresh opted-in recipient with REVERIFY_ENFORCE=true", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient()];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(state.notifications).toHaveLength(1);
   });
 
   it("writes the weekly note as a referral alert so a referrer's alert opens Find candidates", async () => {

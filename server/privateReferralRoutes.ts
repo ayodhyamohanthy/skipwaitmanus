@@ -218,7 +218,7 @@ export type PrivateReferralRouteDeps = {
   prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string }>>;
   claimReferralReviewDelivery?: (requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string)=>Promise<{id:number}|undefined>;
   completeReferralReviewDelivery?: (id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown"|"suppressed";providerMessageId?:string;error?:string})=>Promise<{recorded:boolean}>;
-  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; ask?: ReferrerReviewAskSummary; rules?: ReferrerReviewRules }>;
+  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; decisionDueAt?: string | null; ask?: ReferrerReviewAskSummary; rules?: ReferrerReviewRules }>;
   /** FIRSTVISIT-seeker-email-steps (packet §2.4): default reads the one shared switch from the environment. */
   emailStepsEnabled?: () => boolean;
   consumeReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<void>;
@@ -1497,7 +1497,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
   const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
-    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain || access.reverifyRequired === true) return false;
     try { return await (deps.openReferralsViewerAvailable ?? defaultOpenReferralsViewerAvailable)(access.workEmailDomain); }
     catch { return false; }
   };
@@ -2085,7 +2085,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store");
       // REFER-email-review-evidence (D-908, D-572): the numeric request id lets the review page mount
       // the shared VouchEvidence section; it is never displayed and only reaches the authorized link holder.
-      res.json({ review: { ready: true, requestId: link.requestId, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}), ...(rules?.success ? { rules: rules.data } : {}) } });
+      res.json({ review: { ready: true, requestId: link.requestId, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(link.decisionDueAt ? { decisionDueAt: link.decisionDueAt } : {}), ...(ask?.success ? { ask: ask.data } : {}), ...(rules?.success ? { rules: rules.data } : {}) } });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "This private review link is unavailable";

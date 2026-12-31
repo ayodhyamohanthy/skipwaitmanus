@@ -188,6 +188,28 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText("Approved or declined, factually recorded.")).toBeNull();
   });
 
+  it("shows repeat decisions as activity while first-decision latency is empty (D-50000001)", async () => {
+    const repeatOnly = {
+      ...BASELINE,
+      weeks: [],
+      decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
+      externalReferrers: { ...BASELINE.externalReferrers, activeLast7Days: 1, activeInWindow: 1 },
+    };
+    stub({ health: reply({ health: HEALTH, baseline: repeatOnly }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const metric = async (label: string) => {
+      const card = (await screen.findByText(label)).parentElement;
+      if (!card) throw new Error("Missing metric card: " + label);
+      return within(card);
+    };
+    const median = await metric("Median time to first decision");
+    expect(median.getByText("—")).toBeTruthy();
+    expect(median.getByText("No first decisions in the window yet.")).toBeTruthy();
+    const activity = await metric("External referrers active, 7 days");
+    expect(activity.getByText("1")).toBeTruthy();
+    expect(activity.getByText("1 in the whole window. Operator domains excluded.")).toBeTruthy();
+  });
+
   // D-2100 (ADMIN-waiting-coverage-copy): the Waiting for coverage count includes both asks waiting
   // for an available employee and held asks (an employee was found, the seeker had no credit).
   it("states what the Waiting for coverage count covers (D-2100)", async () => {
@@ -433,6 +455,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText("Requests created")).toBeTruthy();
     expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
+  // ADMIN-coverage-gaps-zero-column (D-11000000000): every gap row is zero-coverage by construction
+  // (listCoverageGaps keeps only verifiedCoverage === 0), so the table shows only the columns that vary.
+  it("shows the coverage-gaps table with only the company corridor and waiting requests columns", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Company coverage gaps" });
+    const headers = within(table).getAllByRole("columnheader").map(header => header.textContent?.trim());
+    expect(headers).toEqual(["Company corridor", "Private requests waiting"]);
+    expect(within(table).queryByRole("columnheader", { name: "Verified coverage" })).toBeNull();
+    const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual([["acme.example", "11"], ["wipro.example", "6"]]);
   });
 
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {

@@ -28,6 +28,7 @@ import { ReferralIdempotencyConflictError, createCompanyReferralRequestInTx } fr
 import { isDuplicateKeyError } from "./dbErrors";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import { captureServerError } from "./sentry";
 
@@ -339,9 +340,13 @@ export function createOpenReferralInterestStore(
             return fail("access_lost", REFERRER_LOST_MESSAGE, "access_lost");
           }
           const referrerProfiles = await tx.select({
-            userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+            userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
+            workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt,
           }).from(profiles).where(inArray(profiles.userId, activeReferrerIds)).for("share");
-          const verified = referrerProfiles.filter(profile => isVerifiedEmployeeOfCompany(profile, domains)).sort((a, b) => a.userId - b.userId);
+          const verified = referrerProfiles.filter(profile =>
+            isVerifiedEmployeeOfCompany(profile, domains)
+            && isReferrerReverifyCurrent(profile.workEmailVerifiedAt, at.getTime(), profile.workEmailBouncedAt),
+          ).sort((a, b) => a.userId - b.userId);
           const referrer = verified[0];
           if (!referrer) return fail("access_lost", REFERRER_LOST_MESSAGE, "access_lost");
 
