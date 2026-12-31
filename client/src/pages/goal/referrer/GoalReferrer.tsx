@@ -211,7 +211,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
               <div className="mt-5">
                 <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
                 <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
-                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see your name and title only after you accept; your work email never appears to them.</p>
                 <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
               </div>
             ) : null}
@@ -509,7 +509,18 @@ export default function GoalReferrer() {
     if (claimAttempted.current.has(requestId)) return;
     claimAttempted.current.add(requestId);
     void companyFetch(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
-      .then(() => { setClaimState("claimed"); })
+      .then(async () => {
+        setClaimState("claimed");
+        // REFER-claim-deadline-refresh (D-200000000000000000000): the claim starts the 48-hour decision
+        // clock (D-038-A), so re-read the request once it resolves and show the server's own deadline.
+        // A failed or empty re-read invents no deadline and never blocks deciding.
+        try {
+          const payload = await companyFetch(`/api/company-referrals/${requestId}`);
+          if (payload.request) setClaimedRequest(payload.request);
+        } catch {
+          /* the claim stands; without a re-read no deadline is shown */
+        }
+      })
       .catch((reason: unknown) => {
         setClaimState("refused");
         setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
