@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-qa
+  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -482,8 +482,8 @@ jobs:
           retention-days: 14
 
   # QA-test-inbox-signin (D-516, packet §4.2.2): focused proof for both fixed D-393 reviewer accounts.
-  # Manual dispatch only; the shared live-qa concurrency group serializes sends across all modes. Secrets are
-  # masked before the runner starts, and only the redacted summary and captures are uploaded.
+  # Manual dispatch only; the concurrency group is keyed by trigger and mode (D-70000000), with cancel-in-progress
+  # false. Secrets are masked before the runner starts, and only the redacted summary and captures are uploaded.
   inbox-signin:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox-signin'
     # Browser proof at 1280 and 390; bounded server rate-limit waits need a longer timeout than navigation.
