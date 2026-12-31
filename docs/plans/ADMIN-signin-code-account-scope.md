@@ -53,3 +53,4 @@ Before the change the new builder test fails: the admin-role and suspended accou
 ## Status
 
 - ADMIN-signin-code-account-scope: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `699d81f35d9bcb4a9292d6e1fabb18a065ca42d4`.
+- ADMIN-signin-code-account-scope: in progress — ZCode · 5446 — 2026-12-31 — branch agent/queue/admin-signin-code-account-scope
