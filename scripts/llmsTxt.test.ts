@@ -881,6 +881,32 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent moderation appeal routes and the truthful acting sentence in both files (D-443, D-18000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("submitting the grant owner's own appeal to a moderation decision with the notice token they received (`/appeal/:token`) through the grant surface (the `send` scope is required; the strict `{ token, statement }` body; the same 14-day window, one-appeal-per-decision and decision-person rules the person's `/appeal/:token` page uses)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/appeals/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/appeals`, `/appeals/preview`");
+      expect(line).toContain("The moderation appeal route covers the grant owner's own appeal to a moderation decision with the notice token they received");
+      expect(line).toContain("`POST /api/agent/v1/appeals/preview` takes a strict `{ token }` body");
+      expect(line).toContain("`POST /api/agent/v1/appeals` takes a strict `{ token, statement }` body");
+      expect(line).toContain("the same `resolveAppealToken`, `viewerIsDecisionPerson` and `submitModerationAppeal` store functions the person's `/appeal/<token>` routes use");
+      expect(line).toContain("403 `appealScope`");
+      expect(line).toContain("404 when off");
+      expect(line).toContain("400 `appealStatement`");
+      expect(line).toContain("404 `appealInvalid`");
+      expect(line).toContain("409 `appealExpired`");
+      expect(line).toContain("409 `appealSubmitted`");
+      expect(line).toContain("503 `appealUnavailable`");
+      expect(line).toContain("`201 { appeal: { status: \"submitted\", submittedAt } }`");
+      expect(line).toContain("`Cache-Control: private, no-store`");
+      expect(line).toContain("the audit log records only the outcome, never the token, its hash, the statement, the decision kind or id, the appeal id or the reason");
+    }
+  });
+
   it("documents the agent referrer decision routes and the truthful acting sentence in both files (D-443, D-750000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2408,6 +2434,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request readiness-tag route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The moderation appeal route covers",
       "The request prep-note route covers",
       "The request review decision routes cover",
       "The request preview route covers",
