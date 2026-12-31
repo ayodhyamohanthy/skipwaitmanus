@@ -41,6 +41,13 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = 
   // postings' own company record reads name SWIGGY, identifier SWIGGY. That is strong evidence the board belongs to
   // Swiggy and it is not proof the employer controls the token; the D-424 (3) proof at check time is what decides.
   { name: "Swiggy", domain: "swiggy.com", country: "IN", board: { provider: "smartrecruiters", token: "swiggy" } },
+  // JOBS-canva-wise-seed (owner, 31 Dec 2026): same evidence class as Swiggy and read the same way before seeding -
+  // Canva 31 postings over one page (31 distinct ids, every row named and placed, 13 AU / 6 GB / 6 US / 2 SG / 1 each
+  // DE, JP, KR, NZ), Wise 260 over three pages (260 distinct, every row named and placed, 66 GB / 43 EE / 33 BR / 32 SG
+  // / 27 IN / 23 US / 20 HU). Both footprints match the company. Neither careers page names the board in its HTML, so
+  // the token is the employer's own ATS account and not a link seen on their site; the D-424 (3) proof decides.
+  { name: "Canva", domain: "canva.com", country: "AU", board: { provider: "smartrecruiters", token: "canva" } },
+  { name: "Wise", domain: "wise.com", country: "GB", board: { provider: "smartrecruiters", token: "wise" } },
 ];
 
 const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
