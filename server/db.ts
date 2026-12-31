@@ -5995,19 +5995,22 @@ export async function reviewReferralRequest(userId: number, input: { requestId: 
     if (!sandboxAllowsReferrerAction(reviewerEmail, seekerEmail)) throw new Error("Referral Request not found");
     const { domains } = await resolveListedCompanyDomainFamily(tx, rows[0]?.companyDomain ?? "");
     if (!sandboxRequest && !referrerEmploymentAllowsDomains(employment, domains)) throw new ReferrerEmploymentAuthorityError("stale_employment");
+    const companyDomain = rows[0]?.companyDomain ?? "";
     if (input.decision === "declined" && hasRules) {
       // D-517 (4): a rules request is the poster's to decide; a decline ends it for the seeker with the named line.
-      const declined = await declineRulesRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: rows[0]?.companyDomain ?? "", jobSeekerId: current.jobSeekerId, operationKey, declineRuleIndex: input.declineRuleIndex });
-      return { ...declined, status: "declined" as const };
+      const declined = await declineRulesRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain, jobSeekerId: current.jobSeekerId, operationKey, declineRuleIndex: input.declineRuleIndex });
+      // REFER-claimed-review-seeker-email: the route sends the seeker the sibling notice from these facts.
+      return { ...declined, status: "declined" as const, jobSeekerId: current.jobSeekerId, companyDomain, declineMessage: declined.line };
     }
     // D-021: a claimed decline reopens the ask for the rest of the company; it
     // never ends it. Only expiry or withdrawal end an ask without acceptance.
     if (input.decision === "declined") {
       const note = input.message?.trim();
-      const result = await passReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: rows[0]?.companyDomain ?? "", jobSeekerId: current.jobSeekerId, reason: note || oneClickDeclineMessages.cannot_support, reasonCode: null, operationKey, releasedClaim: true });
-      return { ...result, status: "passed" as const };
+      const result = await passReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain, jobSeekerId: current.jobSeekerId, reason: note || oneClickDeclineMessages.cannot_support, reasonCode: null, operationKey, releasedClaim: true });
+      return { ...result, status: "passed" as const, jobSeekerId: current.jobSeekerId, companyDomain };
     }
-    return transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "review", operationKey, toStatus: "approved", allowedFrom: ["pending"], vouchBasis: vouchBasis ?? undefined, authorize: row => { if (row.referrerId !== userId) throw new Error("Referral Request not found"); }, patch: { referrerMessage: input.message ?? null }, notification: { userId: current.jobSeekerId, title: "Referral Request approved", body: input.message || "Your Referrer has reviewed your Referral Request." } });
+    const approved = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "review", operationKey, toStatus: "approved", allowedFrom: ["pending"], vouchBasis: vouchBasis ?? undefined, authorize: row => { if (row.referrerId !== userId) throw new Error("Referral Request not found"); }, patch: { referrerMessage: input.message ?? null }, notification: { userId: current.jobSeekerId, title: "Referral Request approved", body: input.message || "Your Referrer has reviewed your Referral Request." } });
+    return { ...approved, jobSeekerId: current.jobSeekerId, companyDomain };
   });
 }
 
