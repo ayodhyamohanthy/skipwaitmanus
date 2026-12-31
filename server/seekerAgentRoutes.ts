@@ -397,6 +397,7 @@ import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectio
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
+import { COLLEAGUE_INVITE_ENABLED, colleagueInviteResponseSchema, type ColleagueInvite } from "../shared/colleagueInvite";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchEvidenceResponseSchema, vouchWorkEmailSchema, type VouchEvidenceResponse } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
 import {
@@ -1740,6 +1741,20 @@ export type SeekerAgentRouteDeps = {
   referrerInbox?: {
     access: (userId: number) => Promise<unknown>;
     load: (userId: number, scope: "new" | "saved" | "completed") => Promise<AgentReferrerInboxResponse>;
+  };
+  /**
+   * D-443 (2), D-750000000000 (AGENT-ACT-referrer-colleague-invite): the grant owner's own colleague
+   * invite (the verified company domain and the count of waiting referral requests) the person's
+   * GET /api/referrer/colleague-invite route and the `/referrer-home` "Bring a colleague" card read,
+   * through the same verified-work-email access check and `countColleagueWaitingRequests` aggregate,
+   * always on the grant owner's own user id; `load` answers the shared strict
+   * `colleagueInviteResponseSchema` shape. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to COLLEAGUE_INVITE_ENABLED.
+   */
+  referrerColleagueInvite?: {
+    enabled?: () => boolean;
+    access: (userId: number) => Promise<unknown>;
+    load: (userId: number) => Promise<ColleagueInvite>;
   };
   /**
    * D-443 (2), AGENT-ACT-referrer-save (D-5100000): the grant owner's own save or unsave on a
@@ -4490,6 +4505,40 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.referrerInboxUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-referrer-colleague-invite (D-443 (2), D-750000000000): the grant owner's own colleague invite ----
+  // The same verified-work-email check and `countColleagueWaitingRequests` aggregate the person's
+  // GET /api/referrer/colleague-invite route and the `/referrer-home` "Bring a colleague" card use,
+  // always on the grant owner's own id and through the shared strict `colleagueInviteResponseSchema`
+  // `{ companyDomain, waitingCount }`. Read-only: any live grant reads; no scope is needed. Off
+  // (either switch) answers 404 before identity or store work. The audit event carries only the
+  // outcome — never the company domain or the count.
+  const referrerColleagueInviteLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const referrerColleagueInviteOn = () => (deps.referrerColleagueInvite?.enabled ? deps.referrerColleagueInvite.enabled() : COLLEAGUE_INVITE_ENABLED);
+
+  app.get("/api/agent/v1/referrer/colleague-invite", referrerColleagueInviteLimit, async (req, res) => {
+    const action = "agent.referrer_colleague_invite_read";
+    if (!deps.enabled() || !referrerColleagueInviteOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.referrerColleagueInvite) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerColleagueInviteUnavailable });
+    }
+    try {
+      const access = await deps.referrerColleagueInvite.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerColleagueInviteUnverified });
+      }
+      const invite = colleagueInviteResponseSchema.parse(await deps.referrerColleagueInvite.load(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(invite);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerColleagueInviteUnavailable });
     }
   });
 
