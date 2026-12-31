@@ -17,8 +17,9 @@ import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { reconcileSeededJobSources } from "./jobSources/seed";
 import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
-import { createDrizzleCatalogSyncStore, boardCursorOffset, boardEndedAtCap, boardReadWholeEver, isPartialBoardCursor, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
+import { createDrizzleCatalogSyncStore, boardCursorOffset, boardEndedAtCap, boardReadWholeEver, isPartialBoardCursor, syncOneSource, type CatalogSourceRow, type CatalogSyncOutcome } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { createMysqlJobRunStore, type JobRunStore } from "./jobRunStore";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { readOneSource } from "./jobSources/sync";
@@ -964,11 +965,59 @@ function toStoredSource(row: typeof companyJobSources.$inferSelect): StoredJobSo
 }
 
 /** Default refresher: run one source through the sync pipeline, errors swallowed. */
-export function createJobCatalogRefresher(): (source: CatalogSourceRow) => void {
+/**
+ * PAGE-REFRESH-observable (31 Dec 2026): the page-open refresh used to be fire-and-forget with its errors caught
+ * into Sentry and nothing written to the row, so a refresh that failed, was dropped when the response ended, or
+ * never ran at all left exactly the same evidence as one that never triggered. Intuit sat 26 hours stale, verified,
+ * while three page opens produced no way to tell which of those had happened.
+ *
+ * Every trigger now claims a durable jobRuns row before it reads anything and completes it after, so:
+ *   - a claimed row that never completes IS the record of a dropped refresh (its lease expires two minutes later);
+ *   - a completed row names the outcome - read, throttled, refused or failed - in its own error column;
+ *   - a duplicate claim means another instance owns this source-minute, so the read happens once.
+ * The row is the same mechanism scheduled jobs already use, not a second one.
+ */
+export const PAGE_REFRESH_JOB_NAME = "job-catalog-page-refresh";
+const PAGE_REFRESH_LEASE_MS = 2 * 60 * 1000;
+
+/** The durable outcome line for one page-open read, in the words a person or a monitor can act on. */
+export function pageRefreshOutcome(outcome: CatalogSyncOutcome): { status: "succeeded" | "failed"; error: string | null } {
+  if (outcome.ok) return { status: "succeeded", error: null };
+  const kind = outcome.held ?? "failed";
+  return { status: "failed", error: `page-open refresh ${kind}`.slice(0, 500) };
+}
+
+export function createJobCatalogRefresher(
+  runStore: JobRunStore = createMysqlJobRunStore(),
+  clock: () => Date = () => new Date(),
+  syncStoreFactory: () => Promise<Awaited<ReturnType<typeof createDrizzleCatalogSyncStore>>> = createDrizzleCatalogSyncStore,
+): (source: CatalogSourceRow) => void {
   return (source) => {
+    const startedAt = clock();
+    const windowKey = `source-${source.id}-${Math.floor(startedAt.getTime() / 60_000)}`;
+    const leaseOwner = `page-open-${windowKey}`;
     void (async () => {
-      const store = await createDrizzleCatalogSyncStore();
-      await syncOneSource(source, store, new Date());
+      const claim = await runStore.insertRunning({
+        jobName: PAGE_REFRESH_JOB_NAME,
+        windowKey,
+        leaseOwner,
+        startedAt,
+        leaseExpiresAt: new Date(startedAt.getTime() + PAGE_REFRESH_LEASE_MS),
+      });
+      if (claim === "duplicate") return;
+      const store = await syncStoreFactory();
+      const outcome = await syncOneSource(source, store, startedAt);
+      const record = pageRefreshOutcome(outcome);
+      await runStore.complete({
+        jobName: PAGE_REFRESH_JOB_NAME,
+        windowKey,
+        leaseOwner,
+        status: record.status,
+        finishedAt: clock(),
+        processedCount: 1,
+        failedCount: record.status === "failed" ? 1 : 0,
+        error: record.error,
+      });
     })().catch((error) => captureServerError(error, { lane: "job-catalog-refresh", sourceId: source.id }));
   };
 }
