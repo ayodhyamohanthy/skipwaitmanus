@@ -62,3 +62,7 @@
 - Decision: [D-21000000](../decisions/D-21000000.md) (CEO review, D-085, D-515 stand-in, agent readiness, D-443).
 - D-443 (`docs/AGENT_READY.md`), D-178, D-141, D-153, D-437, D-434, D-200.
 - Sibling agent-readiness rows: `AGENT-ACT-agent-payment-grant` (D-770000), `AGENT-ACT-extend-referred-deadline` (D-2600000), `AGENT-ACT-referrer-decision` (D-750000), `AGENT-ACT-connected-assistants` (D-2311).
+
+## Status
+
+- AGENT-ACT-agent-events: in progress — DeepSeek V4.1 Flash 1214 · d9d1 — 2026-12-31 — branch agent/queue/agent-act-agent-events
