@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
+import { REVERIFY_DAYS } from "../shared/reverify";
 
 /**
  * D-814 (SUPPLY-kit-truth): docs/SUPPLY_SPRINT.md is the D-064 supply sprint kit the founder copies
@@ -121,5 +122,46 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toContain("A company page says \"Verified referrers have joined\"");
     expect(text).not.toContain("A company page says \"Referrers here\"");
     expect(text).toContain("Search and job rows beside a company say \"Referrers here\"");
+  });
+
+  // SUPPLY-kit-reverify-30d (D-71000000, D-494, D-724): the kit's four availability definitions and the
+  // new-referrer script carry the live 30-day work-email freshness rule tied to shared/reverify.ts.
+  it("states the 30-day work-email freshness rule in every availability definition", () => {
+    const text = kit();
+    expect(REVERIFY_DAYS).toBe(30);
+    const lines = text.split("\n");
+    const definitionLines = [
+      lines.find((line) => line.startsWith("- **Verified / available:**")),
+      lines.find((line) => line.startsWith("| What the public sees |")),
+      lines.find((line) => line.startsWith("- **Verified:**")),
+      lines.find((line) => line.startsWith("- **Available now:**")),
+    ];
+    for (const line of definitionLines) {
+      expect(line, "availability definition line missing").toBeDefined();
+      expect(line).toContain("verified within the last 30 days");
+      expect(line).toContain("not bounced");
+    }
+  });
+
+  it("tells a newly verified referrer about the day-25 confirm email and the Re-verify notice", () => {
+    const text = kit();
+    const start = text.indexOf("**After they verify**");
+    const end = text.indexOf("**Optional demand line.**");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const afterVerify = text.slice(start, end);
+    expect(afterVerify).toContain("SkipWait emails you a one-click confirm around day 25");
+    expect(afterVerify).toContain("Still at {Company}? Tap to confirm.");
+    expect(afterVerify).toContain("Re-verify your {Company} email within N days to keep receiving referral requests.");
+    expect(afterVerify).toContain("/referrer-home");
+    expect(afterVerify).toContain("https://skipwait.me/verify");
+  });
+
+  it("adds the fresh-work-email row to section 7 and the verify-again answer to If they ask", () => {
+    const text = kit();
+    expect(text).toContain("| Keeping your work email fresh (D-494, D-724) | https://skipwait.me/verify, https://skipwait.me/referrer-home |");
+    expect(text).toMatch(/\| Keeping your work email fresh \(D-494, D-724\) \|[^\n]*verified within the last 30 days and not bounced[^\n]*day 25[^\n]*Re-verify your \{Company\} email/);
+    expect(text).toContain("*Do I have to verify again?*");
+    expect(text).toMatch(/\*Do I have to verify again\?\* "Yes, every 30 days to stay available\./);
   });
 });
