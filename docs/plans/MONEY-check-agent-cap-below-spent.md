@@ -46,4 +46,4 @@
 
 ## Status
 
-- MONEY-check-agent-cap-below-spent: in progress — DeepSeek V4 Flash · c8ee — 2027-01-01 — branch agent/queue/money-check-agent-cap-below-spent
+- MONEY-check-agent-cap-below-spent: in progress — DeepSeek V4 Flash · c8ee — 2027-01-01 — branch agent/queue/money-check-agent-cap-below-spent. Red first on the packet's own reasons: the off-state case returned `agent_grant_over_cap: grant #2 has paidReferralsSpent 2 above its maxReferralsPerGrant 0`, the cap-below-spent POST answered 200 where it must answer 400, and the panel rendered `min="1"` and sent the POST. Green after: `server/dailyMoneyCheck.agent.test.ts` 13/13 plus every other `dailyMoneyCheck` suite (205 tests, 9 files), `server/agentPaymentGrants.test.ts` 40/40, `agentSpendGrantControls.test.tsx` 9/9; `pnpm check`, design-token audit, migrations lint and deploy-trigger check clean; full `pnpm vitest run` and `pnpm build` running before the pull request.
