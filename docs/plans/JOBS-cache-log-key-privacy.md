@@ -45,3 +45,4 @@
 ## Status
 
 - JOBS-cache-log-key-privacy: todo — registered by CEO review (D-085, D-515 stand-in), 31 Dec 2026, origin/main `bc13018a6`, session DeepSeek V4.1 Flash · c798.
+- JOBS-cache-log-key-privacy: in progress — DeepSeek · 5201 — 2026-12-31 — branch agent/queue/jobs-cache-log-key-privacy
