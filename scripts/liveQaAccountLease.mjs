@@ -11,6 +11,9 @@ import { pathToFileURL } from "node:url";
 
 export const DEMO_ACCOUNT_LEASE_REF = "tags/qa-demo-account-lease";
 export const DEMO_ACCOUNT_LEASE_TAG = "qa-demo-account-lease";
+// QA-live-account-lease-release (D-10000000000000000000000): the workflow job that releases the lease after every
+// demo-account job has finished; while it is only queued or waiting the holder's accounts are already free.
+export const DEMO_ACCOUNT_LEASE_RELEASE_JOB = "demo-accounts-lease-release";
 export const DEMO_ACCOUNT_LEASE_TTL_MS = 180 * 60_000;
 export const DEMO_ACCOUNT_LEASE_WAIT_MS = 60 * 60_000;
 // QA-live-account-exclusivity (31 Dec 2026): the free window between one run releasing and the next taking the lease is
@@ -55,6 +58,29 @@ export function holderRunConcluded(run) {
   if (run === null || typeof run !== "object" || Array.isArray(run)) return false;
   if (run.missing === true) return true;
   return run.status === "completed";
+}
+
+/**
+ * QA-live-account-lease-release (D-10000000000000000000000, 31 Dec 2026): a holder run whose demo-account jobs have all
+ * finished is not a holder even while the run still reads `queued` because its separate release job waits for a runner.
+ *
+ * A queued or waiting release job has not run yet, so it cannot have read or deleted the holder's tag; a release job
+ * already `in_progress` might, so that case keeps waiting. A skipped job reads `completed` from GitHub, and any
+ * unreadable jobs answer is not a licence to steal a live holder's lease - the same rule holderRunConcluded keeps.
+ */
+export function holderUsageConcluded(run, jobs) {
+  if (holderRunConcluded(run)) return true;
+  if (!object(run) || run.status !== "queued" || !Array.isArray(jobs) || jobs.length === 0) return false;
+  let releaseJob = null;
+  for (const job of jobs) {
+    if (!object(job) || typeof job.name !== "string" || typeof job.status !== "string") return false;
+    const done = job.status === "completed" || job.status === "skipped";
+    if (job.name === DEMO_ACCOUNT_LEASE_RELEASE_JOB) {
+      if (releaseJob !== null) return false;
+      releaseJob = job;
+    } else if (!done) return false;
+  }
+  return releaseJob !== null && (releaseJob.status === "queued" || releaseJob.status === "waiting");
 }
 
 async function leaseGitHubRequest(origin, token, method, path, body) {
@@ -112,14 +138,21 @@ async function readDemoAccountLease(origin, token, nowMs) {
   return { exists: true, holder: message === null ? null : leaseHolderFromMessage(message, nowMs) };
 }
 
-/** The holder run's own record: {status, conclusion} or {missing:true} for a deleted run; null when unreadable. */
+/** The holder run's own record: {status, conclusion, jobs?} or {missing:true} for a deleted run; null when unreadable. */
 async function readRunState(origin, token, runId) {
   const run = await leaseGitHubRequest(origin, token, "GET", `/actions/runs/${encodeURIComponent(runId)}`);
   if (run.status === 404) return { missing: true };
   if (run.status !== 200 || !object(run.body)) return null;
+  const status = typeof run.body.status === "string" ? run.body.status : "";
+  const conclusion = typeof run.body.conclusion === "string" ? run.body.conclusion : "";
+  if (status !== "queued") return { status, conclusion };
+  // QA-live-account-lease-release (D-10000000000000000000000): a queued run can have finished every demo-account job
+  // and only wait for its release job, so one more read decides whether its accounts are free; unreadable is null.
+  const jobs = await leaseGitHubRequest(origin, token, "GET", `/actions/runs/${encodeURIComponent(runId)}/jobs`);
   return {
-    status: typeof run.body.status === "string" ? run.body.status : "",
-    conclusion: typeof run.body.conclusion === "string" ? run.body.conclusion : "",
+    status,
+    conclusion,
+    jobs: jobs.status === 200 && object(jobs.body) && Array.isArray(jobs.body.jobs) ? jobs.body.jobs : null,
   };
 }
 
@@ -201,9 +234,12 @@ async function acquireDemoAccountLease() {
           checkedHolder = held.holder.runId;
           checkedAt = nowMs;
         }
-        if (holderRunConcluded(holderRun)) {
+        if (holderRunConcluded(holderRun) || holderUsageConcluded(holderRun, holderRun?.jobs)) {
+          const releaseJob = holderRunConcluded(holderRun) ? null : holderRun.jobs.find(job => job.name === DEMO_ACCOUNT_LEASE_RELEASE_JOB);
           console.log(`::notice::taking over the demo-account lease from run ${held.holder.runId}, which `
-            + `${holderRun.missing === true ? "no longer exists" : `concluded ${holderRun.conclusion || "without a conclusion"}`} without releasing it`);
+            + `${holderRun.missing === true ? "no longer exists"
+              : releaseJob !== null ? `finished its demo-account jobs while its ${DEMO_ACCOUNT_LEASE_RELEASE_JOB} job is only ${releaseJob.status}`
+              : `concluded ${holderRun.conclusion || "without a conclusion"}`} without releasing it`);
           await leaseGitHubRequest(origin, token, "DELETE", `/git/refs/${DEMO_ACCOUNT_LEASE_REF}`);
           knownSha = "";
           knownLease = null;
