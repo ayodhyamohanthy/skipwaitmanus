@@ -55,8 +55,14 @@ export type StoredJobSource = {
   lastFetchedAt: Date | null;
   etag?: string | null;
   lastCount?: number | null;
-  /** OPS-source-failure-record: what the last failed read said, so a row that never worked is not silent. */
+  /** OPS-source-failure-record: the failure in force now, cleared by the next read that publishes. */
   lastFailure?: string | null;
+  /**
+   * JOBS-source-failure-state: the most recent failure ever recorded and when it happened. Additive and optional so
+   * a row with no recorded failure history carries neither field, and a successful read never clears them.
+   */
+  lastFailureText?: string | null;
+  lastFailureAt?: Date | null;
 };
 
 export type JobCatalogStore = {
@@ -77,6 +83,10 @@ export type JobCatalogStore = {
    * OPS-dead-source-reason (owner, 25 Dec 2026): the first rows marked dead carried no record of why, so the reason
    * now lands in `lastFailure` - the column the reader's own failure strings use - and a dead row is never swept, so
    * nothing overwrites it afterwards.
+   *
+   * JOBS-source-failure-state: a reason is a failure record like a reader's, so it also becomes the last failure ever
+   * recorded (lastFailureText/lastFailureAt). A call with no reason writes `status` and leaves the failure fields,
+   * current and history alike, exactly as they were.
    */
   setSourceStatus(id: number, status: "dead" | "verified", reason?: string | null): Promise<StoredJobSource | null>;
   /**
@@ -562,8 +572,10 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
    * verified) or writes the failure and its reason onto the row (markFetchFailed sets failing and lastFailure). The
    * operator's mark is a decision to re-test, never a claim that the board answers.
    *
-   * It writes status and nothing else - not lastFailure, not lastCount, not etag, not lastFetchedAt - and setting the
-   * status a source already has is a no-op: no write, no second activity line, no error.
+   * It writes status and, without a reason, nothing else - not lastFailure, not lastCount, not etag, not lastFetchedAt.
+   * JOBS-source-failure-state: with a reason it also records that reason as the failure in force and as the last
+   * failure ever recorded, with its time. Setting the status a source already has is a no-op: no write, no second
+   * activity line, no error.
    */
   app.post("/api/admin/job-sources/:id/status", async (req: Request, res: ExpressResponse) => {
     const identity = await deps.resolveIdentity(req);
@@ -903,9 +915,15 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       // Status, and the operator's reason when there is one. lastCount and etag keep describing the last board that
       // answered, and lastFetchedAt keeps being the sync's own record - an operator deciding a board is gone (or worth
       // retrying) is not a read, and must not look like one. The reason goes where a reader's own failure goes, capped
-      // at the column's 500 characters.
-      const patch: { status: "dead" | "verified"; lastFailure?: string } = { status };
-      if (reason) patch.lastFailure = reason.slice(0, 500);
+      // at the column's 500 characters. JOBS-source-failure-state: it is also the last failure ever recorded, with its
+      // time; a call with no reason writes status and leaves the failure fields, current and history, alone.
+      const patch: { status: "dead" | "verified"; lastFailure?: string; lastFailureText?: string; lastFailureAt?: Date } = { status };
+      if (reason) {
+        const capped = reason.slice(0, 500);
+        patch.lastFailure = capped;
+        patch.lastFailureText = capped;
+        patch.lastFailureAt = new Date();
+      }
       await db.update(companyJobSources).set(patch).where(eq(companyJobSources.id, id));
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.id, id)).limit(1);
       const row = rows[0];
@@ -972,9 +990,16 @@ function sourceWhere(filter: { companyId?: number; status?: JobSourceStatus }) {
   return clauses.length === 0 ? undefined : clauses.length === 1 ? clauses[0] : and(...clauses);
 }
 
-/** The row every single-row read returns: the source itself, plus what its last failed read said. */
+/** The row every single-row read returns: the source itself, the failure in force and, when recorded, its history. */
 function toStoredSource(row: typeof companyJobSources.$inferSelect): StoredJobSource {
-  return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount, lastFailure: row.lastFailure ?? null };
+  return {
+    id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl,
+    status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount,
+    lastFailure: row.lastFailure ?? null,
+    // JOBS-source-failure-state: additive, and only when a failure history was ever recorded.
+    ...(row.lastFailureText == null ? {} : { lastFailureText: row.lastFailureText }),
+    ...(row.lastFailureAt == null ? {} : { lastFailureAt: row.lastFailureAt }),
+  };
 }
 
 /** Default refresher: run one source through the sync pipeline, errors swallowed. */
