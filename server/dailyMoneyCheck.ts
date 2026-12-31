@@ -14,7 +14,10 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // reversed by two ledger rows (the reversal unique index broken), the Razorpay
 // employer unlock-credit slice (a requires_review capture or refund, a pending
 // order older than a day, refund totals that disagree with the fulfillment, and
-// employer credit debt, D-64300000000), the agent paid-spend slice (a grant whose
+// employer credit debt, D-64300000000), the employer unlock-credit spend slice (each
+// employer account's credits less creditDebt against credited packs, applied refunds,
+// profile unlocks and sponsored roles, plus an unlock or sponsorship recorded at a cost
+// other than its fixed price, D-9000000000000001), the agent paid-spend slice (a grant whose
 // lifetime paid counter differs from its spend rows or exceeds its own cap, and an
 // executed agent spend with no referral request behind it, D-30000000000), and any
 // Chargebee webhook refused for its secret in the last day (D-212) - reported as a
@@ -27,10 +30,10 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
-import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
+import { EMPLOYER_UNLOCK_CREDIT_COST, SPONSOR_TIERS, UNLOCK_CREDIT_PACKS, getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
 import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER } from "./demoTestBilling";
 import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
 import { listFailedWebhookDeliveries, listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
@@ -168,6 +171,8 @@ export type DailyMoneyCheckDeps = {
   listAgentPaidSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice. */
   listEmployerUnlockFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-employer-credit-spend (D-9000000000000001): reconcile each employer account's credits against credited packs, applied refunds, unlocks and sponsorships. */
+  listEmployerCreditSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
   listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
@@ -1289,7 +1294,8 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
  * lifetime paidReferralsSpent: +1 when a one-unit spend is admitted, +1 when a deferred units-0 spend
  * completes at first visibility (it becomes an executed one-unit row), -1 when a one-unit admitted send
  * fails. So the counter always equals the grant's executed spends plus its admitted one-unit spends,
- * and anything else is drift. Reports that drift, a counter above the grant's own maxReferralsPerGrant,
+ * and anything else is drift. Reports that drift, a counter above the grant's own maxReferralsPerGrant
+ * while paid spending is on (turning spending off keeps the lifetime count and legally sets the cap to 0),
  * and an executed spend with no referral request behind it (a charge with nothing to show for it).
  * Revoked and expired grants are reconciled too: their historical spends still count. Each page of
  * grants and its spends is read in one repeatable-read snapshot, because an admission moves the counter
@@ -1309,7 +1315,8 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
     const { grants, spends } = await db.transaction(async tx => {
       const grants = await tx.select({
         id: seekerAgentGrants.id, paidReferralsSpent: seekerAgentGrants.paidReferralsSpent,
-        maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant, updatedAt: seekerAgentGrants.updatedAt,
+        maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant,
+        allowPaidBalanceSpend: seekerAgentGrants.allowPaidBalanceSpend, updatedAt: seekerAgentGrants.updatedAt,
       }).from(seekerAgentGrants).where(gt(seekerAgentGrants.id, afterGrantId))
         .orderBy(asc(seekerAgentGrants.id)).limit(MONEY_CHECK_BATCH);
       const spends: SpendRow[] = [];
@@ -1349,7 +1356,7 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
       if (grant.paidReferralsSpent !== rows) {
         items.push({ at, text: `agent_spend_counter_mismatch: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} but its spend rows count ${rows} (executed, plus admitted with 1 unit)` });
       }
-      if (grant.paidReferralsSpent > grant.maxReferralsPerGrant) {
+      if (grant.allowPaidBalanceSpend && grant.paidReferralsSpent > grant.maxReferralsPerGrant) {
         items.push({ at, text: `agent_grant_over_cap: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} above its maxReferralsPerGrant ${grant.maxReferralsPerGrant}` });
       }
     }
@@ -1485,6 +1492,125 @@ export async function listEmployerUnlockPaymentFindings(nowMs: number, limit: nu
   return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
 }
 
+/**
+ * MONEY-check-employer-credit-spend (D-9000000000000001, D-065): read-only reconciliation of
+ * the live employer unlock-credit spend slice. Each employer account keeps
+ * `credits - creditDebt = credited pack credits - applied refund creditsReversed - profile
+ * unlock spend - sponsorship spend`, the arithmetic the four writers (fulfillUnlockCreditPurchase,
+ * applyEmployerUnlockRefund, spendEmployerUnlockCredit and sponsorCompanyOpportunity) maintain.
+ * Reports a balance that disagrees with that arithmetic, a profile unlock whose creditsSpent is
+ * not EMPLOYER_UNLOCK_CREDIT_COST, and a sponsorship whose creditsSpent is not its tier cost.
+ * Never writes and never calls the provider.
+ */
+export async function listEmployerCreditSpendFindings(_nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+
+  const paginate = async <T extends { id: number }>(read: (afterId: number) => Promise<T[]>, what: string): Promise<T[]> => {
+    const rows: T[] = [];
+    let afterId = 0;
+    for (;;) {
+      const page = await read(afterId);
+      if (page.length === 0) break;
+      rows.push(...page);
+      const last = page[page.length - 1];
+      if (!last) break;
+      if (page.length < MONEY_CHECK_BATCH) break;
+      if (last.id <= afterId) throw new Error(`${what}: the page after #${afterId} did not move past it (last #${last.id})`);
+      afterId = last.id;
+    }
+    return rows;
+  };
+
+  // Each writer changes the balance and its source row atomically. Read all
+  // pages on one snapshot so a concurrent commit cannot look like balance drift.
+  const { fulfillments, refunds, accounts, unlocks, sponsorships } = await db.transaction(async tx => {
+    const fulfillments = await paginate(
+      afterId => tx.select().from(employerPaymentFulfillments).where(gt(employerPaymentFulfillments.id, afterId)).orderBy(asc(employerPaymentFulfillments.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_fulfillments",
+    );
+    const refunds = await paginate(
+      afterId => tx.select().from(employerPaymentRefunds).where(gt(employerPaymentRefunds.id, afterId)).orderBy(asc(employerPaymentRefunds.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_refunds",
+    );
+    const accounts = await paginate(
+      afterId => tx.select().from(employerAccounts).where(gt(employerAccounts.id, afterId)).orderBy(asc(employerAccounts.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_accounts",
+    );
+    const unlocks = await paginate(
+      afterId => tx.select().from(profileUnlocks).where(gt(profileUnlocks.id, afterId)).orderBy(asc(profileUnlocks.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_unlocks",
+    );
+    const sponsorships = await paginate(
+      afterId => tx.select().from(opportunitySponsorshipPurchases).where(gt(opportunitySponsorshipPurchases.id, afterId)).orderBy(asc(opportunitySponsorshipPurchases.id)).limit(MONEY_CHECK_BATCH),
+      "employer_credit_sponsorships",
+    );
+    return { fulfillments, refunds, accounts, unlocks, sponsorships };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+
+  type Tally = { count: number; credits: number };
+  const add = (map: Map<number, Tally>, userId: number, credits: number) => {
+    const tally = map.get(userId) ?? { count: 0, credits: 0 };
+    tally.count += 1;
+    tally.credits += credits;
+    map.set(userId, tally);
+  };
+
+  const fulfillmentUserId = new Map<number, number>();
+  const creditedByUser = new Map<number, Tally>();
+  for (const row of fulfillments) {
+    fulfillmentUserId.set(row.id, row.userId);
+    if (row.status !== "credited") continue;
+    add(creditedByUser, row.userId, UNLOCK_CREDIT_PACKS[row.pack].credits);
+  }
+
+  const refundedByUser = new Map<number, Tally>();
+  for (const row of refunds) {
+    if (row.status !== "applied" || row.fulfillmentId == null) continue;
+    const userId = fulfillmentUserId.get(row.fulfillmentId);
+    if (userId === undefined) continue;
+    add(refundedByUser, userId, row.creditsReversed);
+  }
+
+  const unlockedByUser = new Map<number, Tally>();
+  for (const row of unlocks) add(unlockedByUser, row.employerUserId, row.creditsSpent);
+
+  const sponsoredByUser = new Map<number, Tally>();
+  for (const row of sponsorships) add(sponsoredByUser, row.chargedUserId, row.creditsSpent);
+
+  const accountByUser = new Map<number, typeof employerAccounts.$inferSelect>();
+  for (const row of accounts) {
+    accountByUser.set(row.userId, row);
+    const credited = creditedByUser.get(row.userId) ?? { count: 0, credits: 0 };
+    const refunded = refundedByUser.get(row.userId) ?? { count: 0, credits: 0 };
+    const unlocked = unlockedByUser.get(row.userId) ?? { count: 0, credits: 0 };
+    const sponsored = sponsoredByUser.get(row.userId) ?? { count: 0, credits: 0 };
+    const stored = row.credits - row.creditDebt;
+    const expected = credited.credits - refunded.credits - unlocked.credits - sponsored.credits;
+    if (stored === expected) continue;
+    const at = row.updatedAt instanceof Date ? row.updatedAt.getTime() : 0;
+    items.push({ at, text: `employer_credit_balance_mismatch: employer account #${row.id} (user #${row.userId}) holds ${row.credits} credit(s) and ${row.creditDebt} credit(s) of debt (net ${stored}) but its ledger expects ${expected} (${credited.count} credited fulfillment(s) adding ${credited.credits}, ${refunded.count} applied refund(s) reversing ${refunded.credits}, ${unlocked.count} unlock(s) spending ${unlocked.credits}, ${sponsored.count} sponsorship(s) spending ${sponsored.credits})` });
+  }
+
+  for (const row of unlocks) {
+    if (row.creditsSpent === EMPLOYER_UNLOCK_CREDIT_COST) continue;
+    const account = accountByUser.get(row.employerUserId);
+    const at = row.unlockedAt instanceof Date ? row.unlockedAt.getTime() : 0;
+    items.push({ at, text: `employer_unlock_cost_mismatch: unlock #${row.id} (employer user #${row.employerUserId}${account ? `, employer account #${account.id}` : ""}) recorded creditsSpent ${row.creditsSpent}, expected ${EMPLOYER_UNLOCK_CREDIT_COST}` });
+  }
+
+  for (const row of sponsorships) {
+    const expectedCost = SPONSOR_TIERS[row.tier].cost;
+    if (row.creditsSpent === expectedCost) continue;
+    const at = row.createdAt instanceof Date ? row.createdAt.getTime() : 0;
+    items.push({ at, text: `employer_sponsorship_cost_mismatch: sponsorship purchase #${row.id} (tier ${row.tier}) recorded creditsSpent ${row.creditsSpent}, expected ${expectedCost}` });
+  }
+
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
 export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
@@ -1536,6 +1662,7 @@ export const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
   listAgentPaidSpendFindings,
   listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
+  listEmployerCreditSpendFindings,
   listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
@@ -1704,6 +1831,13 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listEmployerUnlockFindings) {
       const employer = await deps.listEmployerUnlockFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...employer);
+    }
+
+    // MONEY-check-employer-credit-spend (D-9000000000000001): reconcile each employer account's credits
+    // against credited packs, applied refunds, profile unlocks and sponsorships, and their fixed costs.
+    if (deps.listEmployerCreditSpendFindings) {
+      const employerCredits = await deps.listEmployerCreditSpendFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...employerCredits);
     }
 
     // D-100.provider-recon: read Chargebee's recent payments and compare them with our

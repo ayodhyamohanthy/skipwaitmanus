@@ -128,7 +128,7 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
 
 const row = (id: number) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", unreadMessageCount: 0, updatedAt: "2026-12-04T03:30:00.000Z" });
 const verified = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
-const bundle = (ids: number[]) => ({ access: verified, inboxNew: { requests: ids.map(row) }, inboxCompleted: { requests: [] }, failed: [] });
+const bundle = (ids: number[]) => ({ access: verified, inboxNew: { requests: ids.map(row) }, inboxSaved: { requests: [] }, inboxCompleted: { requests: [] }, failed: [] });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const cookieOnly = async () => null;
 const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };

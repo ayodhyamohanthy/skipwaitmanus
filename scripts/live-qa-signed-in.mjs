@@ -162,12 +162,22 @@ export function markdownOf(summary) {
  * records the live release before and after and retries the whole capture when it changed, like the a11y, network
  * and seeker-journey live QA runs; after the last attempt an unstable release is inconclusive and files no bugs. */
 export const SIGNED_IN_RELEASE_ATTEMPTS = 3;
+/** #7693: the walk's share of the live-qa job's 30-minute timeout (.github/workflows/live-qa.yml): about 4 minutes of
+ * checkout, install and settle run before it and about 2 to write and upload after it. A full pass took 15 minutes on
+ * 31 Dec, so a retry after a mid-run deploy ran the job out (run 53009236047, cancelled with no verdict). A retry now
+ * starts only when another pass as long as the last one fits; otherwise the run records its inconclusive verdict, and
+ * the deploy that changed the release starts its own Live QA run against the new release. */
+export const SIGNED_IN_RUN_BUDGET_MS = 24 * 60_000;
 export function releaseStable(start, after) {
   return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
 }
-export function shouldRetrySignedIn({ start, after, attempt } = {}) {
+function passFits(elapsedMs, lastAttemptMs) {
+  if (!Number.isFinite(elapsedMs) || !Number.isFinite(lastAttemptMs)) return true;
+  return elapsedMs + lastAttemptMs <= SIGNED_IN_RUN_BUDGET_MS;
+}
+export function shouldRetrySignedIn({ start, after, attempt, elapsedMs, lastAttemptMs } = {}) {
   if (releaseStable(start, after)) return false;
-  return Number.isSafeInteger(attempt) && attempt < SIGNED_IN_RELEASE_ATTEMPTS;
+  return Number.isSafeInteger(attempt) && attempt < SIGNED_IN_RELEASE_ATTEMPTS && passFits(elapsedMs, lastAttemptMs);
 }
 
 async function releaseOf(fetchText) {
@@ -275,7 +285,7 @@ async function captureSavedAlerts(page, viewport, current, io) {
  * The whole run with its I/O injected: launch() -> a Playwright-like browser, fetchText(url), mkdir, writeFile,
  * appendSummary, setOutput, log and outDir. Returns { code, summary } (summary is null when nothing ran).
  */
-export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, mkdir: makeDir, writeFile: write, appendSummary, setOutput, log, outDir }) {
+export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, mkdir: makeDir, writeFile: write, appendSummary, setOutput, log, outDir, now = Date.now }) {
   const io = { outDir };
   const redact = redactor(Object.values(passwords));
   const say = line => log(redact(line));
@@ -300,7 +310,9 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   };
   let summary = null;
   let stable = false;
+  const runStart = now();
   for (let attempt = 1; attempt <= SIGNED_IN_RELEASE_ATTEMPTS; attempt += 1) {
+  const attemptStart = now();
   const start = await releaseOf(fetchText);
   summary = { origin: ORIGIN, release: start, roles: [] };
   say(`release: API ${short(start.api)}, web ${short(start.web)}${attempt > 1 ? ` (attempt ${attempt})` : ""}`);
@@ -397,7 +409,13 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   }
   const after = await releaseOf(fetchText);
   if (releaseStable(start, after)) { stable = true; break; }
-  if (!shouldRetrySignedIn({ start, after, attempt })) break;
+  const timing = { elapsedMs: now() - runStart, lastAttemptMs: now() - attemptStart };
+  if (!shouldRetrySignedIn({ start, after, attempt, ...timing })) {
+    if (attempt < SIGNED_IN_RELEASE_ATTEMPTS && !passFits(timing.elapsedMs, timing.lastAttemptMs)) {
+      say(`live QA: live release changed during the run (API ${short(start.api)} -> ${short(after.api)}, web ${short(start.web)} -> ${short(after.web)}); another full pass (${Math.round(timing.lastAttemptMs / 60_000)} min) would not fit the run's time budget, so the new release is left to its own Live QA run`);
+    }
+    break;
+  }
   say(`live QA: live release changed during the run (API ${short(start.api)} -> ${short(after.api)}, web ${short(start.web)} -> ${short(after.web)}); retrying (${attempt + 1}/${SIGNED_IN_RELEASE_ATTEMPTS})`);
   }
   if (!stable) {
