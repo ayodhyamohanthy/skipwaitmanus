@@ -32,7 +32,8 @@ CREATE TABLE referralRequests (id INT NOT NULL PRIMARY KEY, jobId INT NOT NULL, 
   firstLookReferrerId INT NULL, firstLookUntil DATETIME(3) NULL, askRulesVersion VARCHAR(64) NULL,
   idempotencyKey VARCHAR(64) NULL) ENGINE=InnoDB;
 CREATE TABLE profiles (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, userId INT NOT NULL,
-  accountType VARCHAR(32) NULL, workEmailDomain VARCHAR(255) NULL, workEmailVerifiedAt DATETIME(3) NULL) ENGINE=InnoDB;
+  accountType VARCHAR(32) NULL, workEmailDomain VARCHAR(255) NULL, workEmailVerifiedAt DATETIME(3) NULL,
+  workEmailBouncedAt DATETIME(3) NULL) ENGINE=InnoDB;
 CREATE TABLE userBlocks (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, blockerUserId INT NOT NULL, blockedUserId INT NOT NULL) ENGINE=InnoDB;
 CREATE TABLE referralTransitionEvents (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, referralRequestId INT NOT NULL,
   action VARCHAR(40) NOT NULL) ENGINE=InnoDB;
