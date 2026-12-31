@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-stale-fixed-issues",
+  "title": "Four open issues whose fixes are already on main/live remain open (#3464 create-account door, #3465 money-check notes housekeeping, #3466 flow no-transition window/sandbox, #5029 phone consent notice): verify each on live/main and close it with the evidence, or report what is not actually fixed (D-25000000, D-409, D-707, D-9000, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-stale-fixed-issues.md",
+  "tier": 2,
+  "lane": "qa-close-stale-fixed-issues",
+  "branch": "agent/queue/qa-close-stale-fixed-issues",
+  "status": "done",
+  "syncedTo": "D-25000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/stale-fixed-issues-verification.md",
+    "docs/plans/QA-close-stale-fixed-issues.md",
+    "docs/plans/rows/25000000-QA-close-stale-fixed-issues.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 31 Dec 2026, origin/main eecce05d7f; live web/API f4a874f03c. Evidence: gh issue list --state open --label bug returns five issues (#6791/#6790 bug,automated 29 Dec - fixed by merged PRs #6872 2d2317cc28 and #6868 0198206853, D-409 auto-closes on the next passing live-QA run; #5774 bug 26 Dec - covered by DEPLOY-web-own-target row 1605 done, DEPLOY-web-cache-headers row 1602 done, QA-verify-open-bug-issues row 1688 done; #2935/#2914 bug,automated 17 Dec - covered by QA-verify-fixed-bug-issues row 1113 status owner and BOARD-owner-batch-verify-issues row 9000000 todo); --label incident returns none. Four other open issues are fixed on main/live yet still open with no row, packet, decision or open PR: #3464 REGISTRATION-door (live web f4a874f03c at 390 hydrated https://skipwait.me/ renders <a href='/sign-in'>New here? Create a free account</a>; shared/landingContent.ts:312, client/src/pages/goal/home/GlobalLandingHero.tsx:103 on main eecce05d7f; stale branch landing-signup-door 75b909ee0c); #3465 MONEY-check housekeeping (server/dailyMoneyCheck.ts:1296,1352 skip DEMO_TEST_BILLING_EMAIL; :1542 notes only, :1554 informational coverage line; server/scheduledJobRunner.ts:21-22 notes?: string[] D-707; stale branch money-check-housekeeping aa43bad6e5); #3466 FLOW data quality (server/flowBaselineSource.ts:35-38 sandbox seeker exclusion, :46-47 loadTransitionsSince(sinceMs) window; ADMIN-baseline-no-transition-buckets PR #6699 D-9000; stale branch baseline-no-transition-window 6acd22d954); #5029 Consent bar at 390 (live web f4a874f03c at 390x844 with skipwait:cookie-consent cleared: Essential only/Accept all buttons top 788 inside 844; 1280x800 top 715 inside 800; CONSENT-first-step-band row 12002 done bbf85f0f5; PR #5189 3b08313411; old open PR #5196 agent/ui/consent-one-shape left untouched). Fix per packet docs/plans/QA-close-stale-fixed-issues.md: record each live/main check in docs/qa/stale-fixed-issues-verification.md, close each verified issue with one evidence comment, leave any still-reproducing issue open and report blocked; docs-only, no code, runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking change. Packet docs/plans/QA-close-stale-fixed-issues.md."
+}

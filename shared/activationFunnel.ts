@@ -19,8 +19,9 @@ export const FUNNEL_COUNTER_STEPS = [
   // finally see the person who signs up, opens the drawer and leaves. Closed labels only: no query
   // text, no person, nothing that depends on a consent decision. `search_executed` is counted
   // server-side in the jobs-results route; the other two come from the drawer through
-  // POST /api/funnel/step (server/funnelStepRoutes.ts).
-  "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+  // POST /api/funnel/step (server/funnelStepRoutes.ts). KEYWORD-demand-funnel-step: `demand_saved`
+  // comes from the "Refer me here" control through the same route, on a first save only.
+  "search_executed", "ask_drawer_opened", "ask_drafted_from_search", "demand_saved",
 ] as const;
 /**
  * FUNNEL-drawer-open: the subset of counter steps that mean "a valid job-link preview was counted
@@ -29,11 +30,11 @@ export const FUNNEL_COUNTER_STEPS = [
  */
 export const VISIT_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
 /**
- * ADMIN-funnel-drawer-counters (D-1365): the three self-reported counter steps the app writes on
+ * ADMIN-funnel-drawer-counters (D-1365): the four self-reported counter steps the app writes on
  * its own path. They are rows in the same `funnelDaily` read as the visit counters but are not
  * visits, so their counts live in `drawerCounts` and never change the visit total.
  */
-export const DRAWER_COUNTER_STEPS = ["search_executed", "ask_drawer_opened", "ask_drafted_from_search"] as const;
+export const DRAWER_COUNTER_STEPS = ["search_executed", "ask_drawer_opened", "ask_drafted_from_search", "demand_saved"] as const;
 export type DrawerCounterStep = (typeof DRAWER_COUNTER_STEPS)[number];
 export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
 export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
@@ -112,7 +113,7 @@ export const activationFunnelDrawerStepSchema = z.object({
   byDevice: z.array(z.object({ device: journeyDeviceSchema, count: z.number().int().nonnegative() })),
 });
 export type ActivationFunnelDrawerStep = z.infer<typeof activationFunnelDrawerStepSchema>;
-/** D-1365: the three drawer counter steps; `measured: true` means the `funnelDaily` read succeeded. */
+/** D-1365: the four drawer counter steps; `measured: true` means the `funnelDaily` read succeeded. */
 export const activationFunnelDrawerCountsSchema = z.object({
   measured: z.literal(true),
   steps: z.array(activationFunnelDrawerStepSchema),
