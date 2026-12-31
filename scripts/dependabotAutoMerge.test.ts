@@ -82,7 +82,30 @@ describe("Dependabot auto-merge workflow (SEC-deps-nov24)", () => {
     expect(source).toContain("gh pr edit --add-label dependabot-automerge");
     expect(source).toMatch(/^on:\n {2}pull_request:/m);
     expect(source).toMatch(/^ {2}check_suite:\n {4}types: \[completed\]/m);
-    expect(source).toContain("github.event.check_suite.app.slug == 'github-actions'");
+    expect(source).toContain("github.event.check_suite.pull_requests[0] != null");
+  });
+
+  // 31 Dec 2026: the merge job was filtered out of five consecutive check-suite runs - both jobs skipped,
+  // zero steps - while GET /check-suites/<id> for those suites reported app.slug = github-actions. The
+  // condition on the payload field was removed rather than corrected, and this test keeps it out. A skipped
+  // job writes no log, so a condition that is quietly false is invisible until someone goes looking.
+  it("never filters the merge job on a payload field the runner does not receive", () => {
+    const source = text();
+    // app.slug survives in one place only: the echo step that records the payload. Anywhere else - above all
+    // in an `if:` - it is a filter that can silently drop the job.
+    const slugLines = source
+      .split("\n")
+      .filter(line => line.includes("app.slug"))
+      .filter(line => !line.trim().startsWith("#"));
+    expect(slugLines).toHaveLength(1);
+    expect(slugLines[0]).toMatch(/^\s+echo "app=/);
+    expect(source).not.toMatch(/^ {4}if:.*github\.event\.check_suite\.[a-z_]+\.[a-z_]+\.[a-z_]+/m);
+  });
+
+  it("echoes the check-suite payload so a skip is never silent again", () => {
+    const source = text();
+    expect(source).toContain('echo "app=${{ github.event.check_suite.app.slug }}"');
+    expect(source).toContain('echo "pull_requests=${{ toJSON(github.event.check_suite.pull_requests) }}"');
   });
 
   it("allows semver-patch updates of any dependency", () => {

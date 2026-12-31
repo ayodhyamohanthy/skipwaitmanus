@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { NO_LABEL } from "../shared/journeyDimensions";
-import { getSignupAttributionSplit, recordSignupAttribution, type SignupAttributionGateway } from "./signupAttribution";
+import {
+  aggregateMarketSignups,
+  getSignupAttributionSplit,
+  isMarketSignupAccount,
+  recordSignupAttribution,
+  type SignupAttributionGateway,
+  type SignupAttributionMarketRow,
+} from "./signupAttribution";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -117,6 +124,85 @@ describe("getSignupAttributionSplit", () => {
     const split = await getSignupAttributionSplit(range, gateway);
     expect(split.experiments).toContainEqual({ label: "guide", signups: 1 });
     expect(split.channels).toContainEqual({ label: "linkedin", signups: 1 });
+  });
+});
+
+describe("market signup exclusions (D-400000000)", () => {
+  const range = { from: new Date("2026-11-26T00:00:00.000Z"), to: new Date("2026-12-26T00:00:00.000Z") };
+  const operatorDomains = ["skipwait.me", "reviewer.skipwait.me", "ops-mailbox.test"];
+  const marketRow = (overrides: Partial<SignupAttributionMarketRow> = {}): SignupAttributionMarketRow => ({
+    experiment: null,
+    channel: null,
+    email: "user@acme.test",
+    role: "user",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("drops sandbox, operator-domain, admin and suspended accounts and keeps ordinary accounts", () => {
+    for (const dropped of [
+      marketRow({ email: "seeker@reviewer.skipwait.me" }),
+      marketRow({ email: "referrer@reviewer.skipwait.me" }),
+      marketRow({ email: "someone@reviewer.skipwait.me" }),
+      marketRow({ email: "someone@skipwait.me" }),
+      marketRow({ email: "someone@careers.skipwait.me" }),
+      marketRow({ email: "founder@ops-mailbox.test" }),
+      marketRow({ role: "admin" }),
+      marketRow({ userSuspended: true }),
+      marketRow({ personSuspended: true }),
+      marketRow({ email: null }),
+      marketRow({ email: "not-an-email" }),
+      marketRow({ email: "" }),
+    ]) {
+      expect(isMarketSignupAccount(dropped, operatorDomains)).toBe(false);
+    }
+    expect(isMarketSignupAccount(marketRow({ email: "user@acme.test" }), operatorDomains)).toBe(true);
+    expect(isMarketSignupAccount(marketRow({ email: "user@example.com" }), operatorDomains)).toBe(true);
+  });
+
+  it("drops the SKIPWAIT_ADMIN_EMAIL mailbox domain under the default operator domains", () => {
+    vi.stubEnv("SKIPWAIT_ADMIN_EMAIL", "founder@admin-mailbox.test");
+    try {
+      expect(isMarketSignupAccount(marketRow({ email: "ops@admin-mailbox.test" }))).toBe(false);
+      expect(isMarketSignupAccount(marketRow({ email: "someone@sub.admin-mailbox.test" }))).toBe(false);
+      expect(isMarketSignupAccount(marketRow({ email: "user@example.com" }))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("groups kept accounts by experiment and channel, preserves null labels and counts one per account", () => {
+    const rows = [
+      marketRow({ experiment: "referral-guide", channel: "linkedin" }),
+      marketRow({ experiment: "referral-guide", channel: "linkedin", email: "second@example.com" }),
+      marketRow({ experiment: null, channel: "hn" }),
+      marketRow({ experiment: null, channel: null }),
+      marketRow({ experiment: "referral-guide", channel: "linkedin", role: "admin" }),
+      marketRow({ experiment: "referral-guide", channel: "linkedin", email: "seeker@reviewer.skipwait.me" }),
+    ];
+    const aggregate = aggregateMarketSignups(rows, operatorDomains);
+    expect(aggregate).toHaveLength(3);
+    expect(aggregate).toContainEqual({ experiment: "referral-guide", channel: "linkedin", signups: 2 });
+    expect(aggregate).toContainEqual({ experiment: null, channel: "hn", signups: 1 });
+    expect(aggregate).toContainEqual({ experiment: null, channel: null, signups: 1 });
+    expect(aggregate.reduce((sum, row) => sum + row.signups, 0)).toBe(4);
+  });
+
+  it("reports zero signups when a range holds only excluded accounts", async () => {
+    const rows = [
+      marketRow({ experiment: "guide", channel: "hn", email: "seeker@reviewer.skipwait.me" }),
+      marketRow({ experiment: "guide", channel: "hn", role: "admin" }),
+      marketRow({ experiment: "guide", channel: "hn", userSuspended: true }),
+      marketRow({ experiment: "guide", channel: "hn", personSuspended: true }),
+    ];
+    const aggregate = vi.fn(async () => aggregateMarketSignups(rows, operatorDomains));
+    const { gateway } = fakeGateway({ aggregate });
+    const split = await getSignupAttributionSplit(range, gateway);
+    expect(aggregate).toHaveBeenCalledTimes(1);
+    expect(split.total).toBe(0);
+    expect(split.experiments).toEqual([{ label: NO_LABEL, signups: 0 }]);
+    expect(split.channels).toEqual([{ label: NO_LABEL, signups: 0 }]);
   });
 });
 
