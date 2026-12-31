@@ -1,6 +1,6 @@
 # REFER-new-request-email-preferences: the new-request email ignores the referrer's "Email when a new referral request arrives" off switch and paused state
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9000000000000001.md) · `agent/queue/refer-new-request-email-preferences` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1000000000000000000.md) · `agent/queue/refer-new-request-email-preferences` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a verified referrer can switch off "Email when a new referral request arrives" in settings or on the setup wizard, or pause referral requests from the referrer home. Both say plainly that new referral-request emails stop: "Turn this off to stop referral-request emails while you stay verified." (`GoalReferrerSetup.tsx:162`); "When paused, you will not receive new referral-request emails." (`:150`); "Off means no review emails while you stay verified." (`NotificationsSection.tsx:31`). The hourly `referrer-request-email` job (D-1115) still sends "A referral request is waiting for you" for a request delivered from the waiting pool: `server/referrerRequestEmail.ts:97-116` reads only `users` (plus the canonical person's suspension) and hardcodes `paused: false` at `:112`, and never reads `profiles.paused` or `profiles.notifyNewAsk`. The sibling review-email path already honours both (`server/db.ts:3748-3753`). Per D-060 and D-153 the promise the referrer set must hold.
 
@@ -41,7 +41,7 @@
 ## Sources
 
 - Code on origin/main `5c05d52a10`: `server/referrerRequestEmail.ts:88-116`; `shared/referrerRequestEmail.ts:93-128`; `server/db.ts:760-804,3748-3753,4676-4690,4834`; `server/referrerAvailability.ts:81-86`; `server/profileRoutes.ts:149-151`; `server/scheduledJobRegistry.ts:346-353`; `shared/scheduledJobs.ts:11`; `drizzle/schema.ts:376,378,1642`; `client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx:150,162,180`; `client/src/pages/goal/settings/NotificationsSection.tsx:31-32`; `client/src/pages/MyCompanyInbox.tsx:581`; `server/referrerRequestEmail.test.ts:16-22`; `shared/referrerRequestEmail.test.ts:35`.
-- Decisions: D-9000000000000001, D-1115, D-060, D-9998, D-111, D-153, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-1000000000000000000, D-1115, D-060, D-9998, D-111, D-153, D-437, D-434, D-200, D-085, D-515.
 - Live read at ~12:45 UTC, 31 Dec 2026: `GET https://skipwait.me/api/health/jobs`.
 
 ## Status
