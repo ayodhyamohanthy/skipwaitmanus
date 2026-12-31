@@ -420,15 +420,18 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
         && (!byTerm.has(part) || (byTerm.get(part) ?? []).some(place => idsOf(place).some(id => named.has(id))))));
   };
   const textMatches = (query: CompiledPlaceQuery, location: string): boolean => {
-    // A stored value that resolves to a place is judged by its places and never by sharing a name with the query:
-    // "North York, Ontario, Canada" is Toronto, so it is not York, England, however the words read. The place match
-    // itself already happened in `matcher` before this is reached.
-    if (resolve([location]).placeIds.length > 0) return false;
-    if (query.rawTerms.some(term => termIn(term, location))) return true;
+    // A stored value that resolves to a place is judged by that place's own names, not by whatever word it happens to
+    // contain: "North York, Ontario, Canada" resolves to Toronto, whose names carry no "york", so it is not York - but
+    // "Washington, D.C." resolves to a place whose own name is Washington, so "Washington" still finds it. The place
+    // match itself already happened in `matcher` before this is reached.
+    const resolvedIds = resolve([location]).placeIds;
+    const carried = (term: string): boolean =>
+      resolvedIds.length === 0 || resolvedIds.some(id => contexts.get(id)?.terms.has(term) === true);
+    if (query.rawTerms.some(term => carried(term) && termIn(term, location))) return true;
     // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
     // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
-    return query.bareNameTerms.length > 0 && query.bareNameTerms.some(term => termIn(term, location))
-      && resolve([location]).placeIds.length === 0;
+    return query.bareNameTerms.length > 0 && resolvedIds.length === 0
+      && query.bareNameTerms.some(term => termIn(term, location));
   };
   const matcher = (query: string) => {
     const compiled = compile(query);

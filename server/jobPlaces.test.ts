@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGazetteer, gazetteerSchema } from "./gazetteer";
-import { createJobPlaceResolver } from "./jobPlaces";
+import { createJobPlaceResolver, loadJobPlaceResolver } from "./jobPlaces";
 import { parseGreenhouseLocation } from "./jobSources/greenhouse";
 
 const source = { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "a".repeat(64) };
@@ -663,6 +663,27 @@ describe("SEARCH-place-space-qualifier (D-856): a space-separated state or count
     expect(places.matcher("India - Bengaluru")(["Bengaluru, India"])).toBe(true);
     expect(places.matcher("Paris Brazil")(["Paris, France"])).toBe(false);
     expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
+  });
+});
+
+// The neighbour rule narrows a matcher, and narrowing a matcher is how one wrong answer is traded for another. These
+// run against the shipped resolver and its real gazetteer rather than a fixture, because the shapes that break are
+// names the fixture does not carry: a metro label that IS the query, a multi-word name where the term is a suffix,
+// and a place whose own name contains another place's.
+describe("the place-word rule does not eat a place that really carries the name", () => {
+  const resolver = () => loadJobPlaceResolver();
+  it.each([
+    ["London, England", ["London, Ontario, Canada"], false],
+    ["New York", ["New York Metropolitan Area"], true],
+    ["San Francisco Bay Area", ["San Francisco Bay Area"], true],
+    ["Kansas City", ["Kansas City Metropolitan Area"], true],
+    ["The Hague", ["The Hague, Netherlands"], true],
+    ["York, Pennsylvania", ["York, PA"], true],
+    ["Washington", ["Washington, D.C."], true],
+    ["Washington", ["Washington County, Oregon"], true],
+    ["York, England, United Kingdom", ["New York Metropolitan Area"], false],
+  ] as Array<[string, string[], boolean]>)("%s against %j is %s", async (query, locations, expected) => {
+    expect((await resolver()).matcher(query)(locations, "onsite")).toBe(expected);
   });
 });
 
