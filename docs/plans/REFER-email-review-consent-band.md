@@ -45,4 +45,4 @@ The full evidence is in the decision, recorded on origin/main `664ea45927` (31 D
 
 ## Status
 
-- REFER-email-review-consent-band: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-email-review-consent-band-20261231`. `todo`, no claim or build yet.
+- REFER-email-review-consent-band: in progress — DeepSeek · fbc5 — 2027-01-01 — branch agent/queue/refer-email-review-consent-band
