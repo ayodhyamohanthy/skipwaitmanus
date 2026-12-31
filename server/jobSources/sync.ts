@@ -76,6 +76,14 @@ export type CatalogSourceRow = {
   lastFetchedAt?: Date | null;
   etag?: string | null;
   /**
+   * JOBS-refusal-record (31 Dec 2026): attempt metadata, not board state. `lastAttemptAt` is when the sweep last asked
+   * this board whatever the answer was, and `consecutiveRefusals` counts throttles and refusals in a row, reset by any
+   * read that publishes. Optional because a harness written before the columns still satisfies the type; the store
+   * reads them off the locked row.
+   */
+  lastAttemptAt?: Date | null;
+  consecutiveRefusals?: number;
+  /**
    * JOBS-full-read (owner, 25 Dec 2026): this board has postings whose last full read is older than the window, or has
    * never had one. The sweep then reads it without the conditional request, so the board answers with its real listing
    * and the full-read stamp is written. Without this a stable board answers 304 for ever, never writes the stamp, and
@@ -543,7 +551,10 @@ export function createJobCatalogSync(
         if (isPerOrgCatalogProvider(source.provider)) {
           readNotes.push(`per-org read: ${source.provider} ${source.boardToken} took ${((board.durationMs ?? 0) / 1000).toFixed(1)} s`);
         }
-        const kind = board.result.ok ? undefined : catalogFailureKind(board.result);
+        // The failed result is captured once, so the same narrowed value is used for its kind and its description
+        // rather than passing the union where a failed read is expected.
+        const failedRead = board.result.ok ? undefined : board.result;
+        const kind = failedRead ? catalogFailureKind(failedRead) : undefined;
         if (kind === "throttled" || kind === "refused") {
           // JOBS-refusal-record (31 Dec 2026): the host's answer to us is not the board's state, so the row keeps its
           // status, lastCount and lastFetchedAt - but the attempt is recorded. Before this, a refused board was left
@@ -552,7 +563,7 @@ export function createJobCatalogSync(
           failed += 1;
           refusals += 1;
           if (resolved.noteFetchFailure) {
-            try { await resolved.noteFetchFailure(source, describeCatalogFailure(kind, board.result), now); }
+            try { await resolved.noteFetchFailure(source, describeCatalogFailure(kind, failedRead!), now); }
             catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: source.id }); }
           }
           // JOBS-refusal-record: both kinds are one board's HTTP answer, so both are host-scoped. A throttle and a 403
