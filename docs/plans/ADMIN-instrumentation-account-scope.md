@@ -50,3 +50,4 @@ The new `server/flowHealthInstrumentation.test.ts` market-account case fails bef
 ## Status
 
 - ADMIN-instrumentation-account-scope: todo — registered 31 Dec 2026 by CEO review D-3000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-instrumentation-account-scope: in progress — DeepSeek V4.1 Flash 1214 · d3ec — 2026-12-31 — branch agent/queue/admin-instrumentation-account-scope
