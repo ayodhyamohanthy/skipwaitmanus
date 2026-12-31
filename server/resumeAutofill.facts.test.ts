@@ -122,12 +122,33 @@ describe("deriveResumeAutofill factual suggestions", () => {
   it("keeps a stated total when another line mentions years of experience in a shape it must not read", () => {
     // RESUME-years-mention: the loose mention is not evidence and must not discard the exact statement.
     for (const text of [
-      "Product Designer\n8 years of experience\n5 years of experience in Figma",
-      "8 years of experience\n3 years of experience with design systems",
-      "Design lead with 8 years of experience.\n5 years of experience in motion design",
+      "Product Designer\n8 years of experience\nSkills: Figma, research",
+      "8 years of experience\nExperience\nSenior Designer, Acme 2019 - Present\nTotal experience: 5 years",
+      "Design lead with 8 years of experience.\nExperience\nSenior Designer, Acme 2019 - Present\n5 years of experience in motion design",
     ]) {
       expect(deriveResumeAutofill(text).yearsExperience).toBe(8);
     }
+  });
+
+  it("reads a stated total inside a summary sentence and refuses one that belongs to somebody else", () => {
+    const summary = "Product designer with 8 years of experience across fintech and SaaS. Leads end-to-end design for B2B onboarding and payments flows, runs usability research, and partners closely with design systems.";
+    expect(deriveResumeAutofill(summary).yearsExperience).toBe(8);
+    expect(deriveResumeAutofill("Design\n" + summary).yearsExperience).toBe(8);
+    for (const text of [
+      "Worked alongside a team with 20 years of experience",
+      "Mentored 5 designers with 8 years of experience",
+      "The agency has 20 years of experience in payments",
+      "Over 8 years of experience across fintech and SaaS",
+      "Around 8 years of experience across fintech",
+      "8+ years of experience across fintech",
+    ]) {
+      expect(deriveResumeAutofill(text).yearsExperience, text).toBeNull();
+    }
+  });
+
+  it("prefers a total stated in the summary over one stated in body prose", () => {
+    const result = deriveResumeAutofill("Design lead with 8 years of experience.\nExperience\nSenior Designer, Acme 2019 - Present\nTotal experience: 5 years");
+    expect(result.yearsExperience).toBe(8);
   });
 
   it("keeps an explicit overall total separate from skill-specific tenure without guessing seniority", () => {
