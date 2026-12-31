@@ -11,7 +11,10 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // than a day past their shelf life (a stuck ask-expiry sweep,
 // P0-allocated-ask-stuck), a D-034/D-047 delivery spend still sitting on an ask
 // that waits for coverage (its flip to visible was lost), and one spend
-// reversed by two ledger rows (the reversal unique index broken), and any
+// reversed by two ledger rows (the reversal unique index broken), the Razorpay
+// employer unlock-credit slice (a requires_review capture or refund, a pending
+// order older than a day, refund totals that disagree with the fulfillment, and
+// employer credit debt, D-64300000000), and any
 // Chargebee webhook refused for its secret in the last day (D-212) - reported as a
 // finding only when Chargebee's own delivery log shows a failed delivery in the same
 // window, so an internet scanner probing the webhook path cannot raise it. It never
@@ -22,7 +25,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
@@ -159,6 +162,8 @@ export type DailyMoneyCheckDeps = {
   listBandedFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** GROUP-recovery (D-413, §6.7): reconcile Group Plan orders, allocations, components, grant receipts, founding counts and review obligations. */
   listGroupPlanFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice. */
+  listEmployerUnlockFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
   listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
@@ -1274,6 +1279,113 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
   return findings.slice(0, limit);
 }
 
+/**
+ * MONEY-check-employer-unlock-payments (D-64300000000, D-065): read-only reconciliation of the
+ * live Razorpay employer unlock-credit slice. Reports a capture or refund parked in
+ * requires_review, a creating/pending order older than a day, refund totals that disagree with
+ * the applied refund rows (or an applied refund with no linked fulfillment or a mismatched
+ * payment id), and employer credit debt. Never writes and never calls the provider.
+ */
+export async function listEmployerUnlockPaymentFindings(nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+
+  const paginate = async <T extends { id: number }>(read: (afterId: number) => Promise<T[]>, what: string): Promise<T[]> => {
+    const rows: T[] = [];
+    let afterId = 0;
+    for (;;) {
+      const page = await read(afterId);
+      if (page.length === 0) break;
+      rows.push(...page);
+      const last = page[page.length - 1];
+      if (!last) break;
+      if (page.length < MONEY_CHECK_BATCH) break;
+      if (last.id <= afterId) throw new Error(`${what}: the page after #${afterId} did not move past it (last #${last.id})`);
+      afterId = last.id;
+    }
+    return rows;
+  };
+
+  const fulfillments = await paginate(
+    afterId => db.select().from(employerPaymentFulfillments).where(gt(employerPaymentFulfillments.id, afterId)).orderBy(asc(employerPaymentFulfillments.id)).limit(MONEY_CHECK_BATCH),
+    "employer_fulfillments",
+  );
+  const refunds = await paginate(
+    afterId => db.select().from(employerPaymentRefunds).where(gt(employerPaymentRefunds.id, afterId)).orderBy(asc(employerPaymentRefunds.id)).limit(MONEY_CHECK_BATCH),
+    "employer_refunds",
+  );
+  const accounts = await paginate(
+    afterId => db.select().from(employerAccounts).where(gt(employerAccounts.id, afterId)).orderBy(asc(employerAccounts.id)).limit(MONEY_CHECK_BATCH),
+    "employer_accounts",
+  );
+
+  const byId = new Map<number, typeof employerPaymentFulfillments.$inferSelect>();
+  for (const row of fulfillments) byId.set(row.id, row);
+
+  const staleCutoff = nowMs - STALE_CHECKOUT_AGE_MS;
+  for (const row of fulfillments) {
+    const updatedAt = row.updatedAt instanceof Date ? row.updatedAt : null;
+    const createdAt = row.createdAt instanceof Date ? row.createdAt : null;
+    if (row.status === "requires_review" && updatedAt) {
+      items.push({ at: updatedAt.getTime(), text: `employer_payment_requires_review: fulfillment #${row.id} (${row.pack}, ${row.amount} ${row.currency}) is parked for review (${row.lastError ?? "no reason recorded"}, since ${updatedAt.toISOString()})` });
+    }
+    if ((row.status === "creating" || row.status === "provider_create_in_progress" || row.status === "pending") && createdAt && createdAt.getTime() < staleCutoff) {
+      items.push({ at: createdAt.getTime(), text: `employer_payment_stale_pending: order #${row.id} (${row.pack}, ${row.amount} ${row.currency}) is still ${row.status} after a day (created ${createdAt.toISOString()}); no capture is recorded, so payment status at the provider is unverified` });
+    }
+  }
+
+  const appliedByFulfillment = new Map<number, Array<typeof employerPaymentRefunds.$inferSelect>>();
+  for (const row of refunds) {
+    const createdAt = row.createdAt instanceof Date ? row.createdAt : null;
+    const at = createdAt ? createdAt.getTime() : 0;
+    if (row.status === "requires_review") {
+      if (createdAt) items.push({ at, text: `employer_refund_requires_review: refund #${row.id} (${row.providerRefundId}, payment ${row.providerPaymentId}, ${row.amount} ${row.currency}) is parked for review (${row.reason ?? "no reason recorded"}, since ${createdAt.toISOString()})` });
+      continue;
+    }
+    if (row.status !== "applied") continue;
+    if (row.fulfillmentId == null) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) has no linked fulfillment` });
+      continue;
+    }
+    const linked = byId.get(row.fulfillmentId);
+    if (!linked) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) is linked to fulfillment #${row.fulfillmentId}, which does not exist` });
+      continue;
+    }
+    if ((linked.providerPaymentId ?? null) !== row.providerPaymentId) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: applied refund #${row.id} (${row.providerRefundId}) is linked to fulfillment #${linked.id} whose providerPaymentId ${linked.providerPaymentId ?? "none"} differs from its payment ${row.providerPaymentId}` });
+    }
+    const bucket = appliedByFulfillment.get(linked.id) ?? [];
+    bucket.push(row);
+    appliedByFulfillment.set(linked.id, bucket);
+  }
+
+  for (const fulfillment of fulfillments) {
+    if (typeof fulfillment.refundedAmount !== "number" || typeof fulfillment.refundedCredits !== "number") continue;
+    const applied = appliedByFulfillment.get(fulfillment.id) ?? [];
+    const appliedAmount = applied.reduce((sum, row) => sum + row.amount, 0);
+    const appliedCredits = applied.reduce((sum, row) => sum + row.creditsReversed, 0);
+    const at = fulfillment.updatedAt instanceof Date ? fulfillment.updatedAt.getTime() : 0;
+    if (fulfillment.refundedAmount !== appliedAmount) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: fulfillment #${fulfillment.id} records refundedAmount ${fulfillment.refundedAmount} ${fulfillment.currency} but its ${applied.length} applied refund row(s) sum to ${appliedAmount} ${fulfillment.currency}` });
+    }
+    if (fulfillment.refundedCredits !== appliedCredits) {
+      items.push({ at, text: `employer_refund_accounting_mismatch: fulfillment #${fulfillment.id} records refundedCredits ${fulfillment.refundedCredits} but its ${applied.length} applied refund row(s) reversed ${appliedCredits}` });
+    }
+  }
+
+  for (const row of accounts) {
+    if (typeof row.creditDebt === "number" && row.creditDebt > 0) {
+      const at = row.updatedAt instanceof Date ? row.updatedAt.getTime() : 0;
+      items.push({ at, text: `employer_credit_debt: employer account #${row.id} (user #${row.userId}) holds ${row.creditDebt} credit(s) of debt` });
+    }
+  }
+
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
 export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
@@ -1323,6 +1435,7 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   countWebhookUnauthorizedSince,
   listBandedFindings: listBandedMoneyCheckFindings,
   listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
+  listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
   listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
@@ -1478,6 +1591,12 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listGroupPlanFindings) {
       const group = await deps.listGroupPlanFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...group);
+    }
+
+    // MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice.
+    if (deps.listEmployerUnlockFindings) {
+      const employer = await deps.listEmployerUnlockFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...employer);
     }
 
     // D-100.provider-recon: read Chargebee's recent payments and compare them with our
