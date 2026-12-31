@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-waiting-count-scope",
   "branch": "agent/queue/refer-waiting-count-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-600000000",
   "dependsOn": [],
   "epic": "ROADMAP",
