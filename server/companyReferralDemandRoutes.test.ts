@@ -142,6 +142,36 @@ describe("GET /api/admin/company-referral-demand", () => {
     const { app } = appWith({ identity: null, enabled: true });
     expect((await request(app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH)).status).toBe(401);
   });
+
+  it("keeps the switch 404, store 503, limit clamp, private no-store and strict schema unchanged (D-300000000)", async () => {
+    const limits: number[] = [];
+    const store: CompanyReferralDemandStore = {
+      record: async () => ({ alreadySaved: true }),
+      ranked: async limit => {
+        limits.push(limit);
+        return [{ companySlug: "act", seekers: 1, firstAskedAt: "2026-12-23T00:00:00.000Z", lastAskedAt: "2026-12-23T00:00:00.000Z" }];
+      },
+    };
+    const admin = appWith({ store: store as CompanyReferralDemandStore & { rows: Recorded[] }, identity: { account: { id: 1, role: "admin" } } });
+    expect((await request(admin.app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH)).status).toBe(200);
+    expect((await request(admin.app).get(`${ADMIN_COMPANY_REFERRAL_DEMAND_PATH}?limit=999`)).status).toBe(200);
+    expect((await request(admin.app).get(`${ADMIN_COMPANY_REFERRAL_DEMAND_PATH}?limit=0`)).status).toBe(200);
+    expect(limits).toEqual([50, 200, 1]);
+    expect((await request(admin.app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH)).headers["cache-control"]).toBe("private, no-store");
+    const off = appWith({ store: store as CompanyReferralDemandStore & { rows: Recorded[] }, identity: { account: { id: 1, role: "admin" } }, enabled: false });
+    expect((await request(off.app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH)).status).toBe(404);
+    const broken: CompanyReferralDemandStore = { record: async () => ({ alreadySaved: true }), ranked: async () => { throw new Error("down"); } };
+    const down = appWith({ store: broken as CompanyReferralDemandStore & { rows: Recorded[] }, identity: { account: { id: 1, role: "admin" } } });
+    expect((await request(down.app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH)).status).toBe(503);
+    const bad: CompanyReferralDemandStore = {
+      record: async () => ({ alreadySaved: true }),
+      ranked: async () => [{ companySlug: "act", seekers: 1, firstAskedAt: "x", lastAskedAt: "y", email: "person@example.com" } as never],
+    };
+    const badApp = appWith({ store: bad as CompanyReferralDemandStore & { rows: Recorded[] }, identity: { account: { id: 1, role: "admin" } } });
+    const response = await request(badApp.app).get(ADMIN_COMPANY_REFERRAL_DEMAND_PATH);
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(response.body)).not.toContain("person@example.com");
+  });
 });
 
 describe("the wish-demand ranking counts real people only (D-300000000)", () => {
