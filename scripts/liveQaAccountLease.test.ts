@@ -2,7 +2,7 @@
 // device lane an hour on 31 Dec 2026 - a concluded holder is not a holder, and an answer that could not be read is not
 // a licence to steal a live holder's lease.
 import { describe, expect, it } from "vitest";
-import { holderRunConcluded, leaseHolderFromMessage, parseLeaseRefSha } from "./liveQaAccountLease.mjs";
+import { DEMO_ACCOUNT_LEASE_RELEASE_JOB, holderRunConcluded, holderUsageConcluded, leaseHolderFromMessage, parseLeaseRefSha } from "./liveQaAccountLease.mjs";
 
 const NOW = Date.UTC(2026, 11, 31, 6, 30);
 
@@ -30,6 +30,48 @@ describe("holderRunConcluded", () => {
     expect(holderRunConcluded("completed")).toBe(false);
     expect(holderRunConcluded([])).toBe(false);
     expect(holderRunConcluded({})).toBe(false);
+  });
+});
+
+describe("holderUsageConcluded", () => {
+  const usageJob = { name: "live-qa", status: "completed" };
+  const releaseJob = { name: DEMO_ACCOUNT_LEASE_RELEASE_JOB, status: "queued" };
+
+  it("treats a completed or missing run as gone whatever its jobs say", () => {
+    expect(holderUsageConcluded({ status: "completed", conclusion: "success" }, [{ name: "live-qa", status: "in_progress" }])).toBe(true);
+    expect(holderUsageConcluded({ missing: true }, null)).toBe(true);
+  });
+
+  it("takes over a queued run whose demo-account jobs finished while its release job waits", () => {
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: "unit", status: "completed", conclusion: "skipped" }, releaseJob])).toBe(true);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: "lint", status: "skipped" }, releaseJob])).toBe(true);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: DEMO_ACCOUNT_LEASE_RELEASE_JOB, status: "waiting" }])).toBe(true);
+  });
+
+  it("keeps waiting while a demo-account job is queued or running", () => {
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [{ name: "live-qa", status: "queued" }, releaseJob])).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [{ name: "live-qa", status: "in_progress" }, releaseJob])).toBe(false);
+  });
+
+  it("never races a release job that is already running", () => {
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: DEMO_ACCOUNT_LEASE_RELEASE_JOB, status: "in_progress" }])).toBe(false);
+  });
+
+  it("leaves a live holder alone", () => {
+    expect(holderUsageConcluded({ status: "in_progress", conclusion: "" }, [usageJob, releaseJob])).toBe(false);
+    expect(holderUsageConcluded({ status: "waiting", conclusion: "" }, [usageJob, releaseJob])).toBe(false);
+  });
+
+  it("never turns an unreadable jobs answer into a takeover", () => {
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, null)).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, undefined)).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [])).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, "jobs")).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [null, releaseJob])).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob])).toBe(false);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { status: "completed" }, releaseJob])).toBe(false);
+    expect(holderUsageConcluded(null, [usageJob, releaseJob])).toBe(false);
+    expect(holderUsageConcluded(undefined, [usageJob, releaseJob])).toBe(false);
   });
 });
 
