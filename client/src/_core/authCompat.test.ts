@@ -8,7 +8,7 @@ import { PUSH_DEVICE_KEY } from "@/lib/webPush";
 
 const mocks = vi.hoisted(() => ({
   sdk: { isLoading: false, user: null as null | { id: string; email: string; emailVerified: boolean }, getAccessToken: vi.fn(), signOut: vi.fn(), signIn: vi.fn() },
-  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false },
+  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false, error: null as unknown, refetch: vi.fn() } as { data: null | { id: number; openId: string; name: string; email: string }; isLoading: boolean; error?: unknown; refetch?: () => Promise<unknown> },
   invalidate: vi.fn(),
   setData: vi.fn(),
   cancel: vi.fn(),
@@ -50,6 +50,8 @@ beforeEach(() => {
   mocks.sdk.signOut.mockReset().mockResolvedValue(undefined);
   mocks.me.data = { id: 1, openId: "workemail_test@example.com", name: "Employee", email: "test@example.com" };
   mocks.me.isLoading = false;
+  mocks.me.error = null;
+  mocks.me.refetch = vi.fn().mockResolvedValue(undefined);
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
   mocks.cancel.mockReset().mockResolvedValue(undefined);
   mocks.setData.mockReset();
@@ -178,5 +180,37 @@ describe("WorkOS client and server-session compatibility", () => {
     mount();
     await act(async () => { await auth.signOut(); });
     expect(fetch).toHaveBeenCalledWith("/api/dev-auth/logout", { method: "POST", credentials: "include" });
+  });
+});
+
+describe("AUTH-session-transient-503: auth.me failure is a retryable session check, not signed out", () => {
+  it("does not show the signed-out UI when auth.me fails and recovers on a later successful read", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.me.data = null;
+      mocks.me.error = Object.assign(new Error("We could not check your session right now. Please try again."), { data: { code: "SERVICE_UNAVAILABLE" } });
+      const view = mount();
+      expect(auth.isSignedIn).toBe(false);
+      expect(auth.isLoaded).toBe(false);
+      expect(auth.user).toBeNull();
+      expect(view.queryByText("loaded")).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(2000); });
+      expect(mocks.me.refetch).toHaveBeenCalled();
+      mocks.me.error = null;
+      mocks.me.data = { id: 1, openId: "workemail_test@example.com", name: "Employee", email: "test@example.com" };
+      view.rerender(React.createElement(AuthProvider, null, React.createElement(Probe)));
+      expect(auth.isLoaded).toBe(true);
+      expect(auth.isSignedIn).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the signed-out view when auth.me answers null", () => {
+    mocks.me.data = null;
+    mocks.me.error = null;
+    mount();
+    expect(auth.isLoaded).toBe(true);
+    expect(auth.isSignedIn).toBe(false);
   });
 });

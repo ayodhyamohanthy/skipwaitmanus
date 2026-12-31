@@ -9,7 +9,7 @@ const mocks=vi.hoisted(()=>({getUserByOpenId:vi.fn(),revokeUserSessions:vi.fn()}
 const {getUserByOpenId,revokeUserSessions}=mocks;
 vi.mock('../db',()=>mocks);
 vi.mock('./env',()=>({ENV:{cookieSecret:'test-secret-at-least-32-characters-long',appId:'skipwait-app'}}));
-import {sdk} from './sdk';
+import {sdk, SessionStoreUnavailableError} from './sdk';
 import {SignJWT} from 'jose';
 const key=new TextEncoder().encode('test-secret-at-least-32-characters-long');
 beforeEach(() => {
@@ -114,18 +114,32 @@ describe('legacy chains and recoverable logout', () => {
   expect(revocations.revokeSessionChain).not.toHaveBeenCalled();
  });
 
- it('does not swallow an account read failure as completed logout or expose provider details', async () => {
+ it('classifies an account read failure as an unavailable session store, never as signed out or a completed logout, and exposes no provider details', async () => {
   const token = await legacyCookie();
   getUserByOpenId.mockRejectedValue(new Error('query secret-token person@example.test'));
-  expect(await sdk.verifySession(token)).toBeNull();
+  const rejected = await sdk.verifySession(token).catch(error => error);
+  expect(rejected).toBeInstanceOf(SessionStoreUnavailableError);
+  expect(rejected).toMatchObject({ name: 'SessionStoreUnavailableError', message: 'SESSION_STORE_UNAVAILABLE', storeCode: 'SESSION_ACCOUNT_UNAVAILABLE' });
+  expect(JSON.stringify({ message: rejected.message, storeCode: rejected.storeCode })).not.toMatch(/secret-token|example\.test/);
   await expect(sdk.revokeSession(token)).rejects.toThrow(/^SESSION_ACCOUNT_UNAVAILABLE$/);
  });
 
- it('fails verification and renewal closed during a durable read failure', async () => {
+ it('fails renewal closed during a durable read failure without classifying it as signed out', async () => {
   const token = await legacyCookie();
   revocations.isSessionChainRevoked.mockRejectedValue(new Error('SESSION_REVOCATION_READ_FAILED'));
-  expect(await sdk.verifySession(token)).toBeNull();
+  await expect(sdk.verifySession(token)).rejects.toMatchObject({ name: 'SessionStoreUnavailableError', message: 'SESSION_STORE_UNAVAILABLE', storeCode: 'SESSION_REVOCATION_READ_FAILED' });
   expect(await sdk.renewSessionIfDue(token)).toBeNull();
+ });
+
+ it('classifies an unavailable revocation store separately while revoked and malformed sessions still return null', async () => {
+  const chain = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+  const token = await legacyCookie('user-1', 'legacy-cookie', chain);
+  revocations.isSessionChainRevoked.mockRejectedValueOnce(new Error('SESSION_REVOCATION_UNAVAILABLE'));
+  await expect(sdk.verifySession(token)).rejects.toMatchObject({ name: 'SessionStoreUnavailableError', message: 'SESSION_STORE_UNAVAILABLE', storeCode: 'SESSION_REVOCATION_UNAVAILABLE' });
+  revocations.chains.add(chain);
+  expect(await sdk.verifySession(token)).toBeNull();
+  expect(await sdk.verifySession('not-a-session')).toBeNull();
+  expect(await sdk.verifySession(undefined)).toBeNull();
  });
 
  it('refuses a failed durable logout write, then permits retry with the retained cookie', async () => {

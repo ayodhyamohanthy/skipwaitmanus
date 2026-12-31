@@ -1,6 +1,6 @@
 // P1-client-error-boundary: what the tRPC adapter sends to the browser when a
 // procedure fails. Synthetic fixtures only; no production probe, no real data.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import superjson from "superjson";
@@ -146,5 +146,71 @@ describe("tRPC error boundary: intentional safe responses are kept (explicit cla
       router: appRouter, createContext: () => ({ user: null, req: {}, res: {} }) as never,
     });
     expect(res.status).toBe(200);
+  });
+});
+
+// AUTH-session-transient-503: a cookie session whose account or revocation store read fails is
+// not an invalid session. auth.me answers 503 (retryable, neutral), while no cookie or an invalid
+// cookie still answers null. The store failure is injected on db.getUserByOpenId, which
+// sdk.readAccount turns into SESSION_ACCOUNT_UNAVAILABLE.
+describe("AUTH-session-transient-503: auth.me answers 503 when the session store read fails", () => {
+  const SECRET = "test-secret-at-least-32-characters-long";
+  async function authMeSetup() {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("JWT_SECRET", SECRET);
+    vi.stubEnv("VITE_APP_ID", "skipwait-app");
+    vi.stubEnv("WORKOS_CLIENT_ID", "");
+    vi.stubEnv("WORKOS_API_KEY", "");
+    vi.stubEnv("WORKOS_COOKIE_PASSWORD", "");
+    vi.resetModules();
+    const db = await import("./db");
+    const getUserByOpenId = vi.spyOn(db, "getUserByOpenId");
+    const { sdk } = await import("./_core/sdk");
+    const { appRouter: realRouter } = await import("./routers");
+    const { createContext: realCreateContext } = await import("./_core/context");
+    return { getUserByOpenId, sdk, realRouter, realCreateContext };
+  }
+  async function callAuthMe(deps: Awaited<ReturnType<typeof authMeSetup>>, cookieToken?: string) {
+    const req = { headers: cookieToken ? { cookie: `app_session_id=${cookieToken}` } : {} } as never;
+    const res = await fetchRequestHandler({
+      endpoint: "/api/trpc",
+      req: new Request("http://localhost/api/trpc/auth.me"),
+      router: deps.realRouter,
+      createContext: () => deps.realCreateContext({ req, res: {} } as never),
+      onError: () => undefined,
+    });
+    const body = JSON.parse(await res.text());
+    return { status: res.status, body, error: body.error?.json ?? body.error, text: JSON.stringify(body) };
+  }
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.stubEnv("NODE_ENV", "production"); });
+
+  it("a valid session cookie whose account read fails answers HTTP 503 with a neutral retryable message, never null", async () => {
+    const deps = await authMeSetup();
+    deps.getUserByOpenId.mockRejectedValue(new Error("connection lost secret-detail"));
+    const token = await deps.sdk.signSession({ openId: "user-1", appId: "skipwait-app", name: "User" });
+    const r = await callAuthMe(deps, token);
+    expect(r.status).toBe(503);
+    expect(r.error.data.code).toBe("SERVICE_UNAVAILABLE");
+    expect(r.error.message).toBe("We could not check your session right now. Please try again.");
+    expect(r.text).not.toContain("secret-detail");
+    expect(r.body.result).toBeUndefined();
+  });
+
+  it("a request with no cookie still answers null while the store is failing", async () => {
+    const deps = await authMeSetup();
+    deps.getUserByOpenId.mockRejectedValue(new Error("connection lost"));
+    const r = await callAuthMe(deps);
+    expect(r.status).toBe(200);
+    expect(r.body.result.data.json).toBeNull();
+    expect(deps.getUserByOpenId).not.toHaveBeenCalled();
+  });
+
+  it("an invalid session cookie still answers null, not 503", async () => {
+    const deps = await authMeSetup();
+    deps.getUserByOpenId.mockRejectedValue(new Error("connection lost"));
+    const r = await callAuthMe(deps, "not-a-valid-session");
+    expect(r.status).toBe(200);
+    expect(r.body.result.data.json).toBeNull();
+    expect(deps.getUserByOpenId).not.toHaveBeenCalled();
   });
 });
