@@ -338,6 +338,35 @@ describe("daily ops invariants", () => {
     expect((await runOps()).emails).toEqual([]);
   });
 
+  // OPS-run-record-honest: a run that died mid-window is settled as failed with an `abandoned:` error at attempt 1.
+  it("reports an abandoned failed row at attempt 1 within the day as job_exhausted", async () => {
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 900, jobName: "ask-expiry-sweep", windowKey: "2026-11-24T10:00Z", status: "failed", attempt: 1, leaseOwner: "dead-runner",
+      startedAt: new Date(NOW - 2 * HOUR), leaseExpiresAt: new Date(NOW - HOUR - 30 * 60_000), finishedAt: new Date(NOW - HOUR),
+      processedCount: 0, failedCount: 0, error: "abandoned: lease expired at 2026-11-24T10:30:00.000Z before the run recorded an outcome",
+    }));
+    vi.setSystemTime(NOW);
+    const { emails } = await runOps();
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain("job_exhausted");
+    expect(emails[0].text).toContain("#900");
+  });
+
+  it("does not report a plain attempt-1 failed row or an abandoned row older than a day", async () => {
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 901, jobName: "ask-expiry-sweep", windowKey: "2026-11-24T10:00Z", status: "failed", attempt: 1, leaseOwner: "owner-1",
+      startedAt: new Date(NOW - 2 * HOUR), leaseExpiresAt: new Date(NOW - 90 * 60_000), finishedAt: new Date(NOW - HOUR),
+      processedCount: 0, failedCount: 1, error: "1 item(s) failed",
+    }));
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 902, jobName: "ask-invite-expiry", windowKey: "2026-11-22T10:00Z", status: "failed", attempt: 1, leaseOwner: "dead-runner",
+      startedAt: new Date(NOW - 50 * HOUR), leaseExpiresAt: new Date(NOW - 49 * HOUR), finishedAt: new Date(NOW - 25 * HOUR),
+      processedCount: 0, failedCount: 0, error: "abandoned: lease expired at 2026-11-23T10:30:00.000Z before the run recorded an outcome",
+    }));
+    vi.setSystemTime(NOW);
+    expect((await runOps()).emails).toEqual([]);
+  });
+
   it.each([[5, 0, true], [4, 0, false], [5, 1, false]] as const)("checks unused work-email codes: %i unused, %i consumed, alert %s", async (unused, consumed, alerts) => {
     await purgeCodes(unused, consumed);
     const activity = store.rows(operationalActivityLogs);

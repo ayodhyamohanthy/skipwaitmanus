@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { JOB_RUN_MAX_ATTEMPTS } from "../shared/scheduledJobs";
-import type { JobRunClaim, JobRunCompletion, JobRunRecord, JobRunStore } from "./jobRunStore";
+import type { AbandonedJobRun, JobRunClaim, JobRunCompletion, JobRunRecord, JobRunStore } from "./jobRunStore";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import { runScheduledJob, runScheduledJobs, type ScheduledJobDefinition } from "./scheduledJobRunner";
 
@@ -33,6 +33,17 @@ function memoryStore() {
     },
     async latest(jobName, status) {
       return rows.filter(row => row.jobName === jobName && (!status || row.status === status)).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || b.id - a.id)[0];
+    },
+    async abandonExpired(now) {
+      const settled: AbandonedJobRun[] = [];
+      for (const row of rows) {
+        if (row.status !== "running" || row.leaseExpiresAt.getTime() >= now.getTime()) continue;
+        row.status = "failed";
+        row.finishedAt = now;
+        row.error = `abandoned: lease expired at ${row.leaseExpiresAt.toISOString()} before the run recorded an outcome`;
+        settled.push({ id: row.id, jobName: row.jobName, windowKey: row.windowKey, attempt: row.attempt, processedCount: row.processedCount, failedCount: row.failedCount, leaseOwner: row.leaseOwner, leaseExpiresAt: row.leaseExpiresAt });
+      }
+      return settled;
     },
   };
   return { store, rows };
@@ -178,5 +189,89 @@ describe("scheduled job runner: failures", () => {
     expect(capture).toHaveBeenCalledWith(expect.objectContaining({ message: "deadlock" }), expect.objectContaining({ stage: "bookkeeping" }));
     const unavailable: JobRunStore = { ...store, insertRunning: async () => { throw new JobRunStoreUnavailableError(); } };
     await expect(runScheduledJobs([job(run)], deps(unavailable, T0 + 30 * MINUTE))).rejects.toBeInstanceOf(JobRunStoreUnavailableError);
+  });
+});
+
+describe("scheduled job runner: abandoned runs and recorded notes (OPS-run-record-honest)", () => {
+  it("settles an expired running row and captures it before the tick's jobs run", async () => {
+    const { store, rows } = memoryStore();
+    const expiredAt = new Date(T0 - 30 * MINUTE);
+    await store.insertRunning({ jobName: "daily-money-check", windowKey: "2026-10-14T09:00Z", leaseOwner: "dead-runner", startedAt: new Date(T0 - 45 * MINUTE), leaseExpiresAt: expiredAt });
+    const order: string[] = [];
+    const capture = vi.fn((_error: unknown, context: Record<string, unknown>) => { order.push(`capture:${String(context.stage)}`); });
+    const run = vi.fn(async () => { order.push("ran"); return { processed: 1, failed: 0 }; });
+    const results = await runScheduledJobs([job(run)], deps(store, T0, capture));
+    expect(results.map(item => item.outcome)).toEqual(["ran"]);
+    expect(rows[0]).toMatchObject({
+      status: "failed",
+      finishedAt: new Date(T0),
+      error: `abandoned: lease expired at ${expiredAt.toISOString()} before the run recorded an outcome`,
+    });
+    expect(order).toEqual(["capture:abandoned", "ran"]);
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({ message: `Scheduled job daily-money-check abandoned window 2026-10-14T09:00Z: lease expired before an outcome was recorded` }),
+      { job: "daily-money-check", windowKey: "2026-10-14T09:00Z", stage: "abandoned", attempt: 1, processed: 0 },
+    );
+  });
+
+  it("leaves a live-lease running row, a succeeded row and a failed row untouched", async () => {
+    const { store, rows } = memoryStore();
+    await store.insertRunning({ jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:30Z", leaseOwner: "live", startedAt: new Date(T0 - 2 * MINUTE), leaseExpiresAt: new Date(T0 + 3 * MINUTE) });
+    const live = rows[0];
+    const succeeded: JobRunRecord = { id: 50, jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:15Z", status: "succeeded", attempt: 1, leaseOwner: "done", startedAt: new Date(T0 - 15 * MINUTE), leaseExpiresAt: new Date(T0 - 10 * MINUTE), finishedAt: new Date(T0 - 14 * MINUTE), processedCount: 3, failedCount: 0, error: null };
+    const failed: JobRunRecord = { id: 51, jobName: "ask-expiry-sweep", windowKey: "2026-10-14T09:00Z", status: "failed", attempt: 2, leaseOwner: "bad", startedAt: new Date(T0 - 30 * MINUTE), leaseExpiresAt: new Date(T0 - 25 * MINUTE), finishedAt: new Date(T0 - 29 * MINUTE), processedCount: 0, failedCount: 1, error: "1 item(s) failed" };
+    rows.push(succeeded, failed);
+    const capture = vi.fn();
+    const results = await runScheduledJobs([job(async () => ({ processed: 1, failed: 0 }))], deps(store, T0, capture));
+    expect(results[0].outcome).toBe("ran");
+    expect(live).toMatchObject({ status: "running", finishedAt: null, error: null });
+    expect(rows.find(row => row.id === 50)).toMatchObject({ status: "succeeded", finishedAt: succeeded.finishedAt, error: null });
+    expect(rows.find(row => row.id === 51)).toMatchObject({ status: "failed", finishedAt: failed.finishedAt, error: "1 item(s) failed" });
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("runs the tick as today when the store has no abandonExpired", async () => {
+    const { store } = memoryStore();
+    const legacy: JobRunStore = { insertRunning: store.insertRunning, find: store.find, takeOver: store.takeOver, complete: store.complete, latest: store.latest };
+    const run = vi.fn(async () => ({ processed: 2, failed: 0 }));
+    const results = await runScheduledJobs([job(run)], deps(legacy, T0));
+    expect(results.map(item => item.outcome)).toEqual(["ran"]);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("captures a throwing abandonExpired as bookkeeping and still runs the jobs, but surfaces a missing database", async () => {
+    const { store } = memoryStore();
+    const capture = vi.fn();
+    const run = vi.fn(async () => ({ processed: 1, failed: 0 }));
+    const throwing: JobRunStore = { ...store, abandonExpired: async () => { throw new Error("lock timeout"); } };
+    const results = await runScheduledJobs([job(run)], deps(throwing, T0, capture));
+    expect(results.map(item => item.outcome)).toEqual(["ran"]);
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining({ message: "lock timeout" }), { stage: "bookkeeping" });
+    const unavailable: JobRunStore = { ...store, abandonExpired: async () => { throw new JobRunStoreUnavailableError(); } };
+    await expect(runScheduledJobs([job(run)], deps(unavailable, T0 + 30 * MINUTE))).rejects.toBeInstanceOf(JobRunStoreUnavailableError);
+  });
+
+  it("returns trimmed, bounded notes on the tick result without changing the outcome", async () => {
+    const { store, rows } = memoryStore();
+    const result = await runScheduledJob(job(async () => ({
+      processed: 2, failed: 0,
+      notes: ["  ", "  publish: 2 read, 2 published  ", "n".repeat(400), ...Array.from({ length: 25 }, (_, index) => `line ${index}`)],
+    })), deps(store, T0));
+    expect(result.notes).toHaveLength(20);
+    expect(result.notes?.[0]).toBe("publish: 2 read, 2 published");
+    expect(result.notes?.[1]).toBe("n".repeat(300));
+    expect(result.notes?.[2]).toBe("line 0");
+    expect(result.notes?.every(note => note.length <= 300)).toBe(true);
+    expect(result).toMatchObject({ outcome: "ran", processed: 2, failed: 0 });
+    expect(rows[0]).toMatchObject({ status: "succeeded", error: null, failedCount: 0 });
+  });
+
+  it("keeps a failed run failed with its notes, and omits empty notes", async () => {
+    const { store, rows } = memoryStore();
+    const failed = await runScheduledJob(job(async () => ({ processed: 1, failed: 1, notes: ["publish: 1 read, 0 published, 0 unchanged (304), 0 superseded, 1 failed, 0 closed"] })), deps(store, T0));
+    expect(failed).toMatchObject({ outcome: "failed", processed: 1, failed: 1, notes: ["publish: 1 read, 0 published, 0 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+    expect(rows[0]).toMatchObject({ status: "failed", failedCount: 1, error: "1 item(s) failed" });
+    const blank = await runScheduledJob(job(async () => ({ processed: 0, failed: 0, notes: ["   "] })), deps(store, T0 + 15 * MINUTE));
+    expect(blank).not.toHaveProperty("notes");
   });
 });
