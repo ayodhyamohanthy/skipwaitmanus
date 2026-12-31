@@ -10,15 +10,17 @@ When two employees answer the same request, the second answer counts as activity
 
 31 Dec 2026, `fe4372e581`. Three runs of `buildFlowBaseline` with six synthetic request histories, fixed at 00:00 UTC on Dec 31. The fixture supplied all requests and returned transitions at or after the requested cutoff, as `server/flowBaselineSource.ts` does. The default cutoff was Dec 3 at 00:00. All three runs agreed. Values are **sample size / median hours / p90 hours**. A dash means null.
 
-| Case | Created before now | History relative to now | Observed | Required |
-| --- | ---: | --- | --- | --- |
-| A | 40 days | pass −39 days, colleague approves −1 day | 1 / 936 / 936 | 0 / — / — |
-| B | 40 days | first approval −1 day | 1 / 936 / 936 | 1 / 936 / 936 |
-| C | 1 day | pass −22 hours, approval −21 hours | 1 / 2 / 2 | 1 / 2 / 2 |
-| D | 29 days | pass exactly at cutoff | 1 / 24 / 24 | 1 / 24 / 24 |
-| E | 1 day | admin request, approval −1 hour | 0 / — / — | 0 / — / — |
-| F | 42 days | claim −41 days, approval −2 days | 1 / 960 / 960 | 1 / 960 / 960 |
-| A + C | as above | same histories together | 2 / 469 / 936 | 1 / 2 / 2 |
+| Case | Created before now | History relative to now | Observed | Required | After |
+| --- | ---: | --- | --- | --- | --- |
+| A | 40 days | pass −39 days, colleague approves −1 day | 1 / 936 / 936 | 0 / — / — | 0 / — / — |
+| B | 40 days | first approval −1 day | 1 / 936 / 936 | 1 / 936 / 936 | 1 / 936 / 936 |
+| C | 1 day | pass −22 hours, approval −21 hours | 1 / 2 / 2 | 1 / 2 / 2 | 1 / 2 / 2 |
+| D | 29 days | pass exactly at cutoff | 1 / 24 / 24 | 1 / 24 / 24 | 1 / 24 / 24 |
+| E | 1 day | admin request, approval −1 hour | 0 / — / — | 0 / — / — | 0 / — / — |
+| F | 42 days | claim −41 days, approval −2 days | 1 / 960 / 960 | 1 / 960 / 960 | 1 / 960 / 960 |
+| A + C | as above | same histories together | 2 / 469 / 936 | 1 / 2 / 2 | 1 / 2 / 2 |
+
+31 Dec 2026 rerun: the same six histories and C-only control at the same fixed clock gave the observed values at `17a52ec488` and the after values at `c2df36fb75` on all three runs per revision. No repeat samples or lost first decisions in this fixture. Production incidence is unknown.
 
 C alone is the measured control for A + C. The target is zero repeat samples and zero lost genuine first answers. These are correctness checks against the event history, not production counts or a comparison with another service.
 
@@ -38,4 +40,5 @@ The public web and API both reported `31cfc0fdb0` at review; the aggregate and s
 
 ## Status
 
-- ADMIN-baseline-first-decision-window: todo — registration only; implementation and live proof pending.
+- ADMIN-baseline-first-decision-window: done — 3293279d23 — GPT-6 · 336e — 2026-12-31 — branch agent/queue/admin-baseline-first-decision-window, merged with main 2054ef387e. Red first: 15 failures in 4 of 5 suites (aggregate, source, email, panel). Focused: 225/225 across 11 suites. Gate: check 0, token audit, migration lint and deploy triggers passed, build 0. Vitest: 1,999 files passed, 7 skipped; 36,987 tests passed, 71 skipped, 0 failed across 24 shards after rerunning 3 shards for unrelated HTTP assertions and one timeout. Local Chromium 151 at a1aa39329d: repeat-only /admin/flow-health at 1280 and 390, 3 runs each, 6/6 showed no first decisions and 1 active referrer, 0 px overflow in the metric or page. Real devices unverified: BrowserStack journeys exclude admin. Live deployment and panel evidence follow in the landing report.
+- ADMIN-baseline-first-decision-window: takeover — DeepSeek · 7f83 — 2026-12-31 — branch agent/queue/admin-baseline-first-decision-window — taking over the completed build at e052a6ff5d (GPT-6 · 336e, close-out record above) to verify, run the gate and land the pull request.

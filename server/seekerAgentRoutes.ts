@@ -222,6 +222,7 @@ import {
   agentBillingReceiptsResponseSchema,
   type AgentBillingReceipt,
   agentEmployerAccountResponseSchema,
+  agentEmployerAccountOpenBodySchema,
   type AgentEmployerAccount,
   agentEmployerTalentResponseSchema,
   agentEmployerTalentProfileResponseSchema,
@@ -1391,12 +1392,16 @@ export type SeekerAgentRouteDeps = {
    * `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls; reading an
    * already-unlocked profile spends nothing. D-35000000 (AGENT-ACT-employer-talent-intro) adds
    * `talentIntro`, the same `resolveEmployerTalentRef` + `requestEmployerTalentIntro` store and
-   * seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls. Unlocking
-   * a profile, buying unlock credits, sponsoring a role, opening an employer account and ATS
+   * seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls. D-800000000
+   * (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount` transaction the
+   * person's `POST /api/employer/account` calls, and `primaryEmail`, the verified sign-in email it
+   * uses as the billing email. Unlocking a profile, buying unlock credits, sponsoring a role and ATS
    * connections stay person-only. Optional so an older caller answers 503 until wired.
    */
   employerTools?: {
     account: (userId: number) => Promise<AgentEmployerAccountSourceRow | undefined>;
+    openAccount?: (userId: number, companyName: string, billingEmail: string) => Promise<AgentEmployerAccountSourceRow | undefined>;
+    primaryEmail?: (userId: number) => Promise<string | null>;
     talent: (userId: number, input: { query?: string; location?: string }) => Promise<AgentEmployerTalentSourceRow[]>;
     opportunities: (userId: number) => Promise<AgentEmployerOpportunitySourceRow[]>;
     spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
@@ -10297,10 +10302,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // before viewing it when no active consented unlock exists. D-35000000 adds the grant owner's own
   // intro request to an unlocked talent profile (`POST /api/agent/v1/employer/talent/:displayRef/intro`):
   // the `send` scope, approved employer only, the same resolveEmployerTalentRef + requestEmployerTalentIntro
-  // store and seeker notification the person's button calls, debiting no credits. Unlocking a profile,
-  // buying unlock credits, sponsoring a role, opening an employer account and ATS connections stay
-  // person-only. The audit detail carries only the outcome — never a company name, billing email, talent
-  // row, profile field, unlock date, opportunity title or spend amount.
+  // store and seeker notification the person's button calls, debiting no credits. D-800000000
+  // (AGENT-ACT-employer-account) adds opening or updating the grant owner's own employer account
+  // (`POST /api/agent/v1/employer/account`): the `send` scope, the person route's own company-name and
+  // verified-email validation, the same `ensureEmployerAccount` transaction (a changed company
+  // re-opens approval and revokes active unlocks), and an outcome-only audit event. Unlocking a
+  // profile, buying unlock credits, sponsoring a role and ATS connections stay person-only. The
+  // audit detail carries only the outcome — never a company name, billing email, talent row, profile
+  // field, unlock date, opportunity title or spend amount.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
     const out: { query?: string; location?: string } = {};
@@ -10382,6 +10391,64 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  // D-800000000 (AGENT-ACT-employer-account): open or update the grant owner's own employer account
+  // through the same `ensureEmployerAccount` transaction and validation the person's
+  // `POST /api/employer/account` route calls, always on the grant's own user id and verified sign-in
+  // email. Needs the `send` scope; the body is `{ companyName, billingEmail? }` (a supplied billing
+  // email must equal the verified sign-in email). A new account starts pending admin approval and a
+  // changed company name or billing email re-opens approval and revokes active unlocks through the
+  // same transaction. The audit detail carries only the outcome — never a company name, billing
+  // email, account id, application version or unlock row.
+  app.post("/api/agent/v1/employer/account", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_account_opened";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAccountScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccountScope });
+    }
+    const parsed = agentEmployerAccountOpenBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerAccountInvalid });
+    }
+    const companyName = parsed.data.companyName.trim();
+    if (companyName.length < 2) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid company name" });
+      return noStore(res).status(400).json({ error: "Add your company name for employer review" });
+    }
+    if (!deps.employerTools?.openAccount || !deps.employerTools.primaryEmail) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
+    }
+    try {
+      const rawEmail = await deps.employerTools.primaryEmail(grant.userId);
+      const verifiedEmail = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+      const billingEmail = parsed.data.billingEmail === undefined ? verifiedEmail : parsed.data.billingEmail.trim().toLowerCase();
+      if (!verifiedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(verifiedEmail) || billingEmail !== verifiedEmail) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid billing email" });
+        return noStore(res).status(400).json({ error: "Use your verified sign-in email for employer review" });
+      }
+      const row = await deps.employerTools.openAccount(grant.userId, companyName, billingEmail);
+      if (!row) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
+      }
+      const view = agentEmployerAccountResponseSchema.parse({ account: employerAccountView(row) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Add your company name to open an employer account" || message === "Add a billing email for your employer account") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: message });
+        return noStore(res).status(400).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAccountUnavailable });
     }
   });
 

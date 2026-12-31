@@ -119,4 +119,4 @@ jobs:
         run: |
           # --match-head-commit is load-bearing, not a tidiness flag: if the head moved between the gate's read
           # and this merge, the merge fails instead of landing a tree nobody checked. Do not remove it.
-          gh pr merge --merge --match-head-commit "$HEAD" "$PR"
+          gh pr merge --squash --match-head-commit "$HEAD" "$PR"
