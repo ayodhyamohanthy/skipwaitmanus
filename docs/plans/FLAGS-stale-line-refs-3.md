@@ -54,4 +54,4 @@ No new runtime test is required; the check is a grep that the three cited lines 
 
 ## Status
 
-- FLAGS-stale-line-refs-3: todo — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `5a23fc5cac`.
+- FLAGS-stale-line-refs-3: in progress — DeepSeek · 6799 — 2026-12-31 — branch agent/queue/flags-stale-line-refs-3 — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `5a23fc5cac`.
