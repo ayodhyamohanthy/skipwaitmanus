@@ -50,3 +50,4 @@ New cases in `server/referrerSearch.test.ts` fail on main `8cdd429431` (the stal
 ## Status
 
 - RSEARCH-viewer-freshness: todo — registered by CEO review (D-085, D-515 stand-in — referrer candidate search and the D-494 work-email freshness rule), 31 Dec 2026, origin/main `8cdd4294319f9dc07530ae26153c635d75cd1fd3`.
+- RSEARCH-viewer-freshness: in progress — DeepSeek · f456 — 2026-12-31 — branch agent/queue/rsearch-viewer-freshness
