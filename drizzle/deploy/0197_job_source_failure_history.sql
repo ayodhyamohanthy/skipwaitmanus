@@ -1,4 +1,4 @@
--- 0197: JOBS-source-failure-state (BUG-7566, 31 Dec 2026). Storage only: no row changes, no backfill.
+-- 0197: BUG-7566 (31 Dec 2026). Storage only: no row changes, no backfill.
 --
 -- The defect: `companyJobSources.lastFailure` was written when a read failed and never cleared when a read succeeded,
 -- so a healthy row kept carrying its last failure as if it were current. Read from production at 17:55 IST on served

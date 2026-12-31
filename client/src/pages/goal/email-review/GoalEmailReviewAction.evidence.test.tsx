@@ -63,10 +63,10 @@ describe("REFER-email-review-evidence (D-908): the shared evidence section on th
     expect(screen.getByText("Payments API experience")).toBeTruthy();
     expect(screen.getByText("Built a reconciliation service in the last role")).toBeTruthy();
     expect(screen.getByText("No Kubernetes evidence")).toBeTruthy();
-    // The evidence sits before the Accept & connect commit.
+    // D-700000000000 (REFER-email-review-phone-decision): the decision block comes first; the evidence sits below it.
     const accept = screen.getByRole("button", { name: "Accept & connect" });
     const evidence = screen.getByRole("region", { name: "Evidence" });
-    expect(evidence.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(accept.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders no evidence block and makes no /evidence request when the payload has no requestId", async () => {

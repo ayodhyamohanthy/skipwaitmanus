@@ -768,7 +768,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         await tx.update(companyJobSources).set({
           consecutiveNotFound: (locked.consecutiveNotFound ?? 0) + 1,
           lastFailure: probe.failure?.slice(0, 500) ?? null,
-          // JOBS-source-failure-state: a probe that failed is the most recent failure recorded, so history keeps it.
+          // BUG-7566: a probe that failed is the most recent failure recorded, so the history keeps it too.
           ...(probe.failure ? { lastFailureText: probe.failure.slice(0, 500), lastFailureAt: now } : {}),
           updatedAt: now,
         }).where(eq(companyJobSources.id, locked.id));
@@ -829,8 +829,8 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           consecutiveNotFound: 0,
           // JOBS-refusal-record: nor is a board that answered on a refusal streak - this is the read that resets it.
           lastAttemptAt: now, consecutiveRefusals: 0,
-          // JOBS-source-failure-state: the read that published is that board answering, so no failure is in force
-          // any more. The last failure ever recorded stays in lastFailureText/lastFailureAt, which this never touches.
+          // BUG-7566: the read that published is that board answering, so no failure is in force any more. The last
+          // failure ever recorded stays in lastFailureText/lastFailureAt, which this success never touches.
           lastFailure: null,
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
@@ -863,9 +863,9 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
               .where(and(eq(catalogJobs.sourceId, locked.id), isNull(catalogJobs.closedAt),
                 inArray(catalogJobs.id, open.slice(start, start + JOB_CATALOG_CLOSE_CHUNK).map(row => row.id))));
           }
+          // BUG-7566: failure in force and the most recent failure ever recorded, written together.
           await tx.update(companyJobSources).set({
             status: "dead", consecutiveNotFound: streak, lastFailure: failure?.slice(0, 500) ?? null,
-            // JOBS-source-failure-state: the failure in force and the most recent failure ever recorded, together.
             ...(failure ? { lastFailureText: failure.slice(0, 500), lastFailureAt: now } : {}), updatedAt: now,
           }).where(eq(companyJobSources.id, locked.id));
           return;
@@ -891,8 +891,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         if (!locked || locked.status === "unverified" || locked.status === "dead") return;
         await tx.update(companyJobSources).set({
           lastFailure: failure.slice(0, 500),
-          // JOBS-source-failure-state: a refusal is the failure in force until a read publishes, and the last one
-          // ever recorded.
+          // BUG-7566: a refusal is the failure in force until a read publishes, and the last one ever recorded.
           lastFailureText: failure.slice(0, 500),
           lastFailureAt: now,
           lastAttemptAt: now,

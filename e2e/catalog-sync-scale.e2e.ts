@@ -33,13 +33,12 @@ const lastFullReadMigration = readFileSync(new URL("../drizzle/deploy/0191_catal
 // "Unknown column" on every test here - which is what 0195 did on the pull request before this line existed.
 const notFoundStreakMigration = readFileSync(new URL("../drizzle/deploy/0195_job_source_not_found_streak.sql", import.meta.url), "utf8");
 // JOBS-refusal-record (31 Dec 2026): the sync selects and writes companyJobSources.lastAttemptAt and
-// consecutiveRefusals, so this isolated database replays 0196 too. The guard below fails loudly when the list
-// falls behind the schema, which is how the pull request before this line found the missing replay.
-const attemptRecordMigration = readFileSync(new URL("../drizzle/deploy/0196_job_source_attempt_record.sql", import.meta.url), "utf8");
-// JOBS-source-failure-state (31 Dec 2026): the sync selects and writes companyJobSources.lastFailureText and
-// lastFailureAt, so this isolated database replays 0197 too. The guard below fails loudly when the list falls behind
-// the schema.
-const failureStateMigration = readFileSync(new URL("../drizzle/deploy/0197_job_source_failure_state.sql", import.meta.url), "utf8");
+// consecutiveRefusals, and BUG-7566 (31 Dec 2026) adds lastFailureText and lastFailureAt, so this isolated
+// database replays 0196 and 0197 too. The guard below fails loudly when the list falls behind the schema.
+const attemptRecordMigration = [
+  readFileSync(new URL("../drizzle/deploy/0196_job_source_attempt_record.sql", import.meta.url), "utf8"),
+  readFileSync(new URL("../drizzle/deploy/0197_job_source_failure_history.sql", import.meta.url), "utf8"),
+].join("");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -84,7 +83,6 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(lastFullReadMigration);
       await pool.query(notFoundStreakMigration);
       await pool.query(attemptRecordMigration);
-      await pool.query(failureStateMigration);
       // The replay list above is hand-kept, so check it against the schema drizzle actually selects. Without this a
       // column the sync reads but this fixture never creates surfaces as "Unknown column" on every test in the file
       // rather than as a named failure - which is what 0195 did on 29 Dec 2026. Same guard as job-catalog-sync.e2e.ts.
