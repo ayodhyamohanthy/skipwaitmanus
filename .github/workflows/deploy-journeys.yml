@@ -55,6 +55,11 @@ on:
       reference:
         description: The digest-pinned registry reference of the image the journeys ran against.
         value: ${{ jobs.image.outputs.reference }}
+      # What the gate found, for the caller's decision (scripts/journeyGateDeployDecision.mjs): passed, journeys-failed,
+      # gate-could-not-run, gate-ran-nothing. Empty when the gate never reached its evidence step.
+      kind:
+        description: The gate's verdict kind.
+        value: ${{ jobs.evidence.outputs.kind }}
 
 permissions:
   contents: read
@@ -129,6 +134,7 @@ jobs:
           MYSQL_IMAGE: mysql:8.0
         run: |
           set -euo pipefail
+          echo "infra-database" > "$RUNNER_TEMP/gate-stage"
           pulled=0
           for attempt in 1 2 3 4 5; do
             if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
@@ -192,6 +198,7 @@ jobs:
           REFERENCE: ${{ needs.image.outputs.reference }}
         run: |
           set -euo pipefail
+          echo "infra-image" > "$RUNNER_TEMP/gate-stage"
           # --network host so 127.0.0.1 inside the container is the runner: the MySQL above and the port the journeys
           # dial are both on the host. The env file is the harness's own environment, so the container is configured
           # exactly as the local server would be rather than by a second list that can drift.
@@ -215,6 +222,7 @@ jobs:
           EXPECTED_SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
+          echo "infra-image-identity" > "$RUNNER_TEMP/gate-stage"
           # The image bakes commit-sha.txt at build time; if that disagrees with the resolved target, the journeys
           # below would be evidence about a different commit than the one that ships.
           if [ -z "$SERVED" ]; then
@@ -231,7 +239,9 @@ jobs:
         env:
           E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
           E2E_PORT: "3100"
-        run: node scripts/e2e-server.mjs seed
+        run: |
+          echo "infra-seed" > "$RUNNER_TEMP/gate-stage"
+          node scripts/e2e-server.mjs seed
 
       - name: Journeys against the image
         id: journeys
@@ -242,6 +252,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/journeys.json
         run: |
           set -uo pipefail
+          echo "journeys" > "$RUNNER_TEMP/gate-stage"
           node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json --reporter=list
           status=$?
           # How many journeys actually ran. A shard that concludes green having started no browser is the failure this
@@ -259,6 +270,33 @@ jobs:
           echo "journeys ran: $RAN"
           echo "ran=$RAN" >> "$GITHUB_OUTPUT"
           exit $status
+
+      - name: Record what this shard actually did
+        if: always()
+        env:
+          SHARD: ${{ matrix.shard }}
+          TARGET_SHA: ${{ inputs.sha }}
+          IMAGE_REFERENCE: ${{ needs.image.outputs.reference }}
+          JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
+        run: |
+          set -uo pipefail
+          # The stage file is written before each step that can fail, so it names what was being attempted even when the
+          # step died without printing anything. That is the difference between "the journeys ran and failed" and "the
+          # gate could not run": one is a broken site, the other a broken pipeline.
+          stage=$(cat "$RUNNER_TEMP/gate-stage" 2>/dev/null || echo "not-started")
+          cat > "$RUNNER_TEMP/gate-outcome.json" <<JSON
+          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}}
+          JSON
+          cat "$RUNNER_TEMP/gate-outcome.json"
+
+      - name: Publish this shard's outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-outcome-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-outcome.json
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Upload the Playwright trace and screenshots
         if: failure()
@@ -278,30 +316,38 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.verdict.outputs.kind }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 1
+
+      - name: Collect what each shard did
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gate-outcome-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/gate-outcomes
+
       - name: Say what ran, and refuse when nothing did
+        id: verdict
         env:
           TARGET: ${{ inputs.target }}
           EXPECTED_SHA: ${{ inputs.sha }}
           IMAGE: ${{ needs.image.outputs.reference }}
           JOURNEYS_RESULT: ${{ needs.journeys.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+          OUTCOMES: ${{ runner.temp }}/gate-outcomes
         run: |
           set -uo pipefail
-          echo "target: ${TARGET}"
-          echo "commit: ${EXPECTED_SHA}"
-          echo "image:  ${IMAGE:-none}"
-          echo "shards: ${JOURNEYS_RESULT}"
-          {
-            echo "### Deploy journeys gate"
-            echo ""
-            echo "- target: \`${TARGET}\`"
-            echo "- commit: \`${EXPECTED_SHA}\`"
-            echo "- image: \`${IMAGE:-none}\`"
-            echo "- shards: **${JOURNEYS_RESULT}**"
-          } >> "$GITHUB_STEP_SUMMARY"
-          # A cancelled or failed gate is a refusal with its own reason, never a pass. The caller asserts this job's
-          # result as well; this is the second lock on the same door, and it is the one that writes the reason down.
-          if [ "${JOURNEYS_RESULT}" != "success" ]; then
-            echo "::error::the deploy journeys gate did not run to success (shards: ${JOURNEYS_RESULT}); nothing ships"
-            exit 1
-          fi
+          # Two different incidents, named apart by scripts/journeyGateVerdict.mjs (pinned by its tests): "the journeys
+          # ran and failed" is a broken site, "the gate could not run" is a broken pipeline. The step exits non-zero on
+          # either and the annotation says which, because a refusal that does not say which reads like the other one.
+          verdict=$(node scripts/journeyGateVerdict.mjs --summary "$GITHUB_STEP_SUMMARY")
+          status=$?
+          # The kind goes to the caller even when this step exits non-zero: the deploy decides what to ship from it.
+          kind=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).kind||""))}catch{process.stdout.write("")}})' || true)
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          exit $status
