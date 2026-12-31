@@ -1,12 +1,12 @@
-import { and, asc, count, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
+import { canonicalPeople, jobs, jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
 import { JOB_RUN_MAX_ATTEMPTS, jobWindowKeySchema } from "../shared/scheduledJobs";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import type { JobsCoverageReport } from "../shared/jobsCoverage";
 import type { FlowBaseline } from "../shared/flowBaseline";
 import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
-import { getReferralFlowBaseline } from "./flowBaseline";
+import { getReferralFlowBaseline, operatorDomains } from "./flowBaseline";
 import { formatSupplyReadingEmail } from "./flowBaselineEmail";
 import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
@@ -70,14 +70,27 @@ async function readRequests(): Promise<{ last24Hours: number; last7Days: number 
   }
   const dayAgo = new Date(databaseNow.getTime() - DAY_MS);
   const weekAgo = new Date(databaseNow.getTime() - 7 * DAY_MS);
+  // D-807/D-086/D-704/D-593/D-710: only market asks count, like the flow-health funnel,
+  // activation funnel and D-018 baseline. Operator domains, admin accounts and suspended
+  // people are never demand; the fixed sandbox seeker stays excluded.
+  const operator = operatorDomains().map(domain => domain.trim().toLowerCase()).filter(Boolean);
+  const operatorCompany = sql<string>`LOWER(${jobs.company})`;
+  const operatorFilter = operator.length > 0 ? notInArray(operatorCompany, operator) : undefined;
   try {
     return requestCountsSchema.parse(await db.execute(sql`
       SELECT COUNT(CASE WHEN ${referralRequests.createdAt} >= ${dayAgo} THEN 1 END) AS last24Hours,
              COUNT(*) AS last7Days
       FROM ${referralRequests}
+      INNER JOIN ${jobs} ON ${jobs.id} = ${referralRequests.jobId}
+      LEFT JOIN ${users} ON ${users.id} = ${referralRequests.jobSeekerId}
+      LEFT JOIN ${canonicalPeople} ON ${canonicalPeople.id} = ${users.canonicalPersonId}
       WHERE ${referralRequests.createdAt} >= ${weekAgo}
         AND ${referralRequests.createdAt} <= ${databaseNow}
         AND ${referralRequests.jobSeekerId} NOT IN (SELECT ${users.id} FROM ${users} WHERE ${users.email} = ${SANDBOX_SEEKER_EMAIL})
+        ${operatorFilter ? sql`AND ${operatorFilter}` : sql``}
+        AND (${users.role} IS NULL OR ${users.role} <> 'admin')
+        AND (${users.suspended} IS NULL OR ${users.suspended} = FALSE)
+        AND (${canonicalPeople.suspended} IS NULL OR ${canonicalPeople.suspended} = FALSE)
     `))[0][0];
   } catch {
     throw new Error("The request counts could not be read");
