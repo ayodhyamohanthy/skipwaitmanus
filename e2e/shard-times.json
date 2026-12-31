@@ -131,6 +131,7 @@
     "e2e/device-send-clearance.e2e.ts": 0.9,
     "e2e/typed-field-pending-work.e2e.ts": 1.2,
     "e2e/front-door.e2e.ts": 1.17,
+    "e2e/outcome-capture-wire.e2e.ts": 13,
     "e2e/refer-inbox-home-stepup.e2e.ts": 6
   },
   "_unmeasured": [
