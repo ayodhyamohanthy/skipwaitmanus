@@ -5,7 +5,7 @@
   "packet": "docs/plans/ADMIN-demand-operator-email-scope.md",
   "tier": 2,
   "lane": "admin-demand-operator-email-scope",
-  "branch": "agent/queue/admin-demand-operator-email-scope",
+  "branch": "agent/queue/admin-demand-operator-email-scope-20261231",
   "status": "todo",
   "syncedTo": "D-900000000000",
   "dependsOn": [],
