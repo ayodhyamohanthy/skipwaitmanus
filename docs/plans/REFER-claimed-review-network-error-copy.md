@@ -46,3 +46,4 @@ The full evidence is in the decision, recorded on origin/main `e3b6e0a7c2` (1 Ja
 ## Status
 
 - REFER-claimed-review-network-error-copy: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-claimed-review-network-error-20270101`. `todo`, no claim or build yet.
+- REFER-claimed-review-network-error-copy: in progress — DeepSeek V4.1 Flash · 3e16 — 2027-01-01 — branch agent/queue/refer-claimed-review-network-error-copy
