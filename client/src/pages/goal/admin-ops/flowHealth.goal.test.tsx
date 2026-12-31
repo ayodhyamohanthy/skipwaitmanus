@@ -12,10 +12,13 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { activationFunnelSchema as adminFunnel } from "@/components/admin/adminApi";
 import { activationFunnelSchema as opsFunnel } from "./adminOpsApi";
 import GoalAdminFlowHealth, { GOAL_PAGE } from "./GoalAdminFlowHealth";
+import GoalAdminActivity from "./GoalAdminActivity";
+import GoalAdminPartners from "./GoalAdminPartners";
+import GoalAdminSchema from "./GoalAdminSchema";
 import type * as ReachModule from "@shared/reach";
 
 const { authState, reachSwitch } = vi.hoisted(() => ({
-  authState: { isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
+  authState: { isLoaded: true, isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
   reachSwitch: { enabled: false },
 }));
 vi.mock("@shared/reach", async importOriginal => ({
@@ -40,7 +43,7 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 
-beforeEach(() => { reachSwitch.enabled = false; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
+beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
@@ -1208,5 +1211,40 @@ describe("goal /admin/flow-health Signup attribution re-check (D-4000)", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Unmatched work domains" }).textContent).toContain("4 verified referrers"));
     expect(screen.queryAllByRole("region", { name: "Unmatched work domains" })).toHaveLength(1);
     expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
+  });
+});
+
+// ADMIN-auth-loading-gate: while trpc.auth.me is in flight `useAuth()` has isLoaded false and
+// isSignedIn false, so the four admin ops pages must wait with a neutral loading frame — never
+// the sign-in prompt (the admin-flow-health Live QA reads that sentence as signed_out).
+describe("admin ops auth loading gate (ADMIN-auth-loading-gate)", () => {
+  const pages = [
+    { path: "/admin/flow-health", Page: GoalAdminFlowHealth, screen: "admin-flow-health-loading", prompt: /Sign in with the designated administrator account/i },
+    { path: "/admin/activity", Page: GoalAdminActivity, screen: "admin-activity-loading", prompt: /Sign in with an administrator account/i },
+    { path: "/admin/partners", Page: GoalAdminPartners, screen: "admin-partners-loading", prompt: /Sign in with an administrator account/i },
+    { path: "/admin/schema", Page: GoalAdminSchema, screen: "admin-schema-loading", prompt: /Sign in with the designated administrator account/i },
+  ] as const;
+
+  it.each(pages)("$path waits with a neutral loading frame, no sign-in prompt and no admin GET while auth loads", ({ Page, screen: screenName, prompt }) => {
+    authState.isLoaded = false;
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    const { container } = renderPage(<Page />);
+    expect(container.querySelector(`[data-skipwait-screen="${screenName}"]`)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Checking your sign-in");
+    expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
+    expect(screen.queryByText(prompt)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(pages)("$path still asks a signed-out visitor to sign in once auth has loaded", ({ Page, prompt }) => {
+    authState.isLoaded = true;
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    renderPage(<Page />);
+    expect(screen.getByText(prompt)).toBeTruthy();
+    const signIn = screen.getByRole("button", { name: /Sign in/ });
+    expect(signIn.closest("button")).toBe(signIn);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
