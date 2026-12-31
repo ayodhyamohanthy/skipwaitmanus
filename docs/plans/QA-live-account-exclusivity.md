@@ -48,3 +48,5 @@
 ## Status
 
 - QA-live-account-exclusivity: todo — registered by CEO review (D-085, D-515 stand-in — live QA on the shared D-393 demo accounts), 31 Dec 2026, origin/main `dcad79f2aa`; registration only, fix not implemented.
+- QA-live-account-exclusivity: in progress — DeepSeek · a895 — 2026-12-31 — branch agent/queue/qa-live-account-exclusivity
+- QA-live-account-exclusivity: done — 19effcc234 — DeepSeek · a895 — 2026-12-31 — demo-account lease job in live-qa.yml and live-qa-devices-live.yml (tag ref refs/tags/qa-demo-account-lease, bounded wait, expiry, release always; every demo job needs it; script scripts/liveQaAgent.mjs --account-lease acquire|release), revoke-no-side-effect and approval-retry-single-debit scoped to the run's own request, note and ledger slice; focused liveQa suite 35 files / 1202 tests and pnpm check pass; live run proof pending deploy.
