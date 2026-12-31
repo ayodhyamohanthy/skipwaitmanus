@@ -4,11 +4,15 @@ import { useEffect } from "react";
 import { useAuth } from "@/_core/auth";
 import { setDisplayPrefs, validZone } from "@/lib/displayPrefs";
 import { fetchAccountPreferences } from "@/lib/accountPreferences";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 export function DisplayPrefsSync() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  // EXPLORE-first-paint-wave (31 Dec 2026): the saved time zone and date format are applied after the first
+  // paint, so the preferences read does not compete with the page's own first-paint assets.
+  const afterFirstPaint = useAfterFirstPaint();
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded || !isSignedIn || !afterFirstPaint) return;
     let cancelled = false;
     void (async () => {
       const body = await fetchAccountPreferences(getToken);
@@ -18,6 +22,6 @@ export function DisplayPrefsSync() {
       if (!cancelled) setDisplayPrefs({ timeZone: zone, dateFormat: format === "dmy" || format === "mdy" || format === "iso" ? format : null });
     })();
     return () => { cancelled = true; };
-  }, [isLoaded, isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, getToken, afterFirstPaint]);
   return null;
 }
