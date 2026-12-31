@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-employer-talent-unlock",
   "branch": "agent/queue/agent-act-employer-talent-unlock-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-100000000",
   "dependsOn": [],
   "epic": "ROADMAP",
