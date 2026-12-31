@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `ac22291fd` (1 Jan
 
 ## Status
 
-- REFER-signedout-gates-consent-band: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-signedout-gates-20270101`. `todo`, no claim or build yet.
+- REFER-signedout-gates-consent-band: in progress — DeepSeek V4.1 Flash · c2cc — 2027-01-01 — branch agent/queue/refer-signedout-gates-consent-band
