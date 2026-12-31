@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-ACT-employer-talent-unlock.md",
   "tier": 2,
   "lane": "agent-act-employer-talent-unlock",
-  "branch": "agent/queue/agent-act-employer-talent-unlock",
+  "branch": "agent/queue/agent-act-employer-talent-unlock-20261231",
   "status": "todo",
   "syncedTo": "D-100000000",
   "dependsOn": [],
