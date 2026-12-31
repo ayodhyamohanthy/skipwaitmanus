@@ -51,4 +51,4 @@ New cases fail on main `b029f94a6` (a bounced or >30-day same-domain referrer is
 
 ## Status
 
-- BYOR-invite-freshness: todo — registered by CEO review (D-085, D-515 stand-in — referrer journey and the D-494 work-email freshness rule), 31 Dec 2026, origin/main `b029f94a6efb71de7c2ffc1cc714caad5625bdc9`.
+- BYOR-invite-freshness: in progress — DeepSeek V4.1 Flash · d08d — 2026-12-31 — branch agent/queue/byor-invite-freshness — registered by CEO review (D-085, D-515 stand-in — referrer journey and the D-494 work-email freshness rule), 31 Dec 2026, origin/main `b029f94a6efb71de7c2ffc1cc714caad5625bdc9`.
