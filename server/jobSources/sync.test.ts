@@ -493,16 +493,38 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     ]);
   });
 
-  it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
+  // JOBS-refusal-record (31 Dec 2026): a 429 used to end the whole provider lane, so every board behind the throttled
+  // one was never read that hour. That is what starved Intuit's radancy board for 21h48m while 753 other boards were
+  // written: one host answering 429 stopped its whole lane. The throttle now backs off that host alone.
+  it("a 429 backs off that host only, marks nothing, and leaves the rest of the lane and the other providers running", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "ashby"), row(5, "ashby")];
     const asked: number[] = [];
     const read = async (source: CatalogSourceRow) => { asked.push(source.id); return source.id === 2 ? failedWith(source, 429) : notModified(source); };
     const { store, applied, marked } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(asked).not.toContain(3);
-    expect([...applied].sort()).toEqual([1, 4, 5]);
+    // Before: expect(asked).not.toContain(3) and applied [1, 4, 5] - the lane stopped at board 2.
+    // After: board 3 sits behind a throttled host on a different host and is still read.
+    // Lanes run in parallel, so the order across providers is not fixed; what matters is that board 3 was asked.
+    expect([...asked].sort()).toEqual([1, 2, 3, 4, 5]);
+    expect([...applied].sort()).toEqual([1, 3, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 4, failed: 0, itemFailures: 1 });
+    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
+  });
+
+  // The assertion that would have caught the Intuit row: a throttled board must not stop the next one, and the attempt
+  // must be recorded on the row that was turned away.
+  it("reads the board behind a throttled one and records the attempt on the throttled row", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse")];
+    const { store, applied } = storeOf(rows);
+    const noted: Array<Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>> = [];
+    const out = await createJobCatalogSync({ ...store, async noteFetchFailure(...args: Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>) { noted.push(args); } }, () => true,
+      { read: async source => (source.id === 1 ? failedWith(source, 429) : notModified(source)), gapMs: 0 })(context);
+    expect(applied).toEqual([2]);
+    expect(noted).toHaveLength(1);
+    expect(noted[0][0].id).toBe(1);
+    expect(noted[0][1]).toContain("throttled");
+    expect(out.failed).toBe(0);
+    expect(out.itemFailures).toBe(1);
   });
 
   // P0-catalog-sync-overdue (docs/plans/JOBS-engine.md §3.4): since the jobs-index release the hourly refresh reads
@@ -533,7 +555,10 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const read = async (source: CatalogSourceRow) => failedWith(source, 429);
     const { store } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(out).toMatchObject({ processed: 2, failed: 2 });
+    // Before: { processed: 2, failed: 2 } - the lane stopped at the first 429, so the third board was never asked.
+    // After: every board is asked (a throttle backs off one host, not the lane), so all three are counted and the run
+    // still fails, which is the property this control exists to protect.
+    expect(out).toMatchObject({ processed: 3, failed: 3 });
   });
 
   it("P0 control: a store that throws on loadSources still fails the run", async () => {
@@ -541,7 +566,11 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     await expect(createJobCatalogSync(store, () => true, { gapMs: 0 })(context)).rejects.toThrow("database unavailable");
   });
 
-  it("one refused board (403) is skipped; two in a row end that provider's reads", async () => {
+  // JOBS-refusal-record (31 Dec 2026): a 403 is one board's HTTP answer, so it is host-scoped like a 429. Radancy is a
+  // per-org provider: two of its boards refusing us is two employers' sites refusing, not radancy turning us away, and
+  // stopping the lane on that starves every employer behind them. Only refusals from three distinct hosts in a row - an
+  // auth wall or a revoked key, which answer the same way whatever host they sit on - stop the lane.
+  it("a refused board is skipped; the lane stops only when three distinct hosts refuse in a row", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "greenhouse"), row(5, "greenhouse")];
     const single = storeOf(rows);
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
@@ -549,12 +578,23 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect(single.marked).toEqual([]);
     expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
 
+    // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
+    // carries on, because each of those hosts is a different employer.
     const double = storeOf(rows);
     const asked: number[] = [];
     await createJobCatalogSync(double.store, () => true, { gapMs: 0, read: async source => { asked.push(source.id); return source.id === 2 || source.id === 3 ? failedWith(source, 403) : notModified(source); } })(context);
-    expect(asked).toEqual([1, 2, 3]);
-    expect(double.applied).toEqual([1]);
+    expect(asked).toEqual([1, 2, 3, 4, 5]);
+    expect(double.applied).toEqual([1, 4, 5]);
     expect(double.marked).toEqual([]);
+
+    // Three distinct hosts refusing in a row is the provider-wide signal: the lane stops and the boards behind it stay
+    // due, which is what the run's notes report.
+    const triple = storeOf(rows);
+    const askedTriple: number[] = [];
+    const out = await createJobCatalogSync(triple.store, () => true, { gapMs: 0, read: async source => { askedTriple.push(source.id); return source.id >= 2 && source.id <= 4 ? failedWith(source, 403) : notModified(source); } })(context);
+    expect(askedTriple).toEqual([1, 2, 3, 4]);
+    expect(triple.applied).toEqual([1]);
+    expect(out.notes?.join(" ")).toContain("lane stopped at greenhouse board-4");
   });
 
   it("holds at most the writer limit of publications open, while the lane's next read is already in flight", async () => {

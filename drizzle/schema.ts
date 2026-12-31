@@ -614,6 +614,14 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   // postings and marks it dead, which is the case the quiet-source rule cannot reach: that one only closes rows whose
   // source is still "verified", and a board that 404s is failing.
   consecutiveNotFound: int("consecutiveNotFound").notNull().default(0),
+  // JOBS-refusal-record (31 Dec 2026): attempt metadata, never board state. `lastAttemptAt` is when we last asked the
+  // board whatever the answer was; `consecutiveRefusals` counts throttles and refusals in a row and any publishing read
+  // resets it. The sweep used to leave a refused board untouched - status verified, lastFailure null, timestamps frozen -
+  // so a board turned away every hour was indistinguishable from a healthy one, and one throttling host also stopped
+  // every board behind it in its provider lane. Neither column touches status, lastFailure, lastCount or lastFetchedAt:
+  // D-1099 still holds, but "we were refused" and "nothing happened" must not be the same record.
+  lastAttemptAt: timestamp("lastAttemptAt"),
+  consecutiveRefusals: int("consecutiveRefusals").notNull().default(0),
   status: mysqlEnum("status", ["verified", "unverified", "failing", "dead"]).default("unverified").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
