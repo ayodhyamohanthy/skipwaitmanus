@@ -75,4 +75,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-talent-intro: registered by D-35000000 (CEO review, D-085, D-515 stand-in, agent readiness — a person's action with no agent path, D-443), 31 Dec 2026 — `todo`.
+- AGENT-ACT-employer-talent-intro: in progress — DeepSeek V4.1 Flash · 075b — 2026-12-31 — branch agent/queue/agent-act-employer-talent-intro

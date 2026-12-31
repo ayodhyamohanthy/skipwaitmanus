@@ -55,7 +55,7 @@ export function GoalOtpSignIn({ onSignedIn, inviteCode = "", passwordEveryoneEna
   const { resendIn, setResendIn } = useCodeResendCountdown();
   const normalizedEmail = email.trim().toLowerCase();
   const finish = () => { if (onSignedIn) onSignedIn(); else window.location.reload(); };
-  const passkeySignedIn = () => { rememberGoalWorkEmail(email, inviteCode); finish(); };
+  const passkeySignedIn = () => { rememberGoalWorkEmail(email, inviteCode); recordReferDoorSignInFinish(); finish(); };
 
   const send = async () => {
     if (busy) return;
@@ -110,7 +110,7 @@ export function GoalOtpSignIn({ onSignedIn, inviteCode = "", passwordEveryoneEna
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    const passwordSignedIn = () => { rememberGoalWorkEmail(email, inviteCode); finish(); };
+    const passwordSignedIn = () => { rememberGoalWorkEmail(email, inviteCode); recordReferDoorSignInFinish(); finish(); };
     return (
       <div
         className="w-full"

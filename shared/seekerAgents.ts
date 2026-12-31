@@ -1398,6 +1398,13 @@ export const agentEmployerTalentProfileSchema = z.strictObject({
 export type AgentEmployerTalentProfile = z.infer<typeof agentEmployerTalentProfileSchema>;
 export const agentEmployerTalentProfileResponseSchema = z.strictObject({ profile: agentEmployerTalentProfileSchema });
 export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTalentProfileResponseSchema>;
+/**
+ * D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/intro` answers — the person route's own
+ * `{ requested: true }` only (201 on a new intro request, 200 when already on record).
+ */
+export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
+export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -2188,6 +2195,12 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
+  employerIntroScope: "Requesting an intro needs the send scope.",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */
+  employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
+  employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
