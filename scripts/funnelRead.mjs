@@ -320,6 +320,22 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_F = [
+  {
+    name: "workday.throttle_detail",
+    statements: [
+      // The Workday boards and whether a throttle is current or historical: lastAttemptAt/lastCount say what the
+      // sweep last got, consecutiveRefusals says whether it is still being turned away.
+      ["workday.boards_now", `SELECT s.id AS id, s.boardToken AS boardToken, s.status AS status,
+          s.lastFetchedAt AS lastFetchedAt, s.lastAttemptAt AS lastAttemptAt, s.lastCount AS lastCount,
+          s.consecutiveRefusals AS consecutiveRefusals, LEFT(COALESCE(s.lastFailure,'(null)'), 60) AS lastFailure
+        FROM companyJobSources s WHERE s.provider = 'workday' ORDER BY s.id`],
+      ["workday.jobs_in_catalog", `SELECT COUNT(*) AS postings, COUNT(DISTINCT c.id) AS companies
+        FROM catalogJobs j JOIN companyJobSources s ON s.companyId = j.companyId
+        WHERE s.provider = 'workday' AND j.closedAt IS NULL`],
+    ],
+  },
+];
 export const GROUPS_READ_31DEC_E = [
   {
     name: "sweep.attempt_record",
@@ -653,7 +669,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D, ...GROUPS_READ_31DEC_E]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D, ...GROUPS_READ_31DEC_E, ...GROUPS_READ_31DEC_F]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
