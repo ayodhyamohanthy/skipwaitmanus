@@ -2170,6 +2170,43 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never another person's openings and no new scope");
   });
 
+  it("documents the agent wall careers-picks routes and the truthful acting sentence (D-443, AGENT-ACT-wall-careers-picks)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting).toContain("reading the grant owner's verified employer's open careers roles and ticking or unticking one for the opportunity wall through the grant surface");
+      expect(acting).toContain("ticking or unticking needs the `send` scope");
+      expect(acting).toContain("a verified work email is required");
+      expect(acting).toContain("same employer-policy answer, one live post per job, 25-open-post cap, closed-job handling and 30-day expiry as `/referrer-home`");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/wall/careers-jobs"));
+      expect(line, name).toBeDefined();
+      expect(line).toContain("`/wall/careers-jobs`");
+      expect(line).toContain("`/wall/careers-jobs/<jobId>/tick`");
+      expect(line).toContain("`/wall/careers-jobs/<jobId>/untick`");
+      expect(line).toContain("`GET /api/agent/v1/wall/careers-jobs` returns the grant owner's own verified employer's open careers roles");
+      expect(line).toContain("wallCareersPicksResponseSchema");
+      expect(line).toContain("`POST /api/agent/v1/wall/careers-jobs/<jobId>/tick` needs the `send` scope");
+      expect(line).toContain("wallCareersPicksTickRequestSchema");
+      expect(line).toContain("wallCareersPicksTickResponseSchema");
+      expect(line).toContain("`POST /api/agent/v1/wall/careers-jobs/<jobId>/untick` needs the `send` scope");
+      expect(line).toContain("wallCareersPicksUntickResponseSchema");
+      expect(line).toContain("403 `employer_policy_no`");
+      expect(line).toContain("403 `not_your_company_job`");
+      expect(line).toContain("409 `job_closed`");
+      expect(line).toContain("409 `job_unavailable`");
+      expect(line).toContain("404 `job_not_found`");
+      expect(line).toContain("409 `open_post_cap`");
+      expect(line).toContain("403 `wallCareersPicksVerifiedOnly`");
+      expect(line).toContain("400 `wallCareersPicksInvalid`");
+      expect(line).toContain("400 `invalid_job`");
+      expect(line).toContain("403 `wallCareersPicksScope`");
+      expect(line).toContain("503 `wallCareersPicksUnavailable`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("never the role title, job id, company or count");
+      expect(line).toContain("never another account's company, role or post and no new scope");
+    }
+  });
+
   it("documents the agent supply-rewards route and the truthful acting sentence (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();

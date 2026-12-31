@@ -347,6 +347,19 @@ import {
   type AgentReferrerDecisionServiceResult,
 } from "../shared/seekerAgents";
 import {
+  WALL_CAREERS_PICKS_ERROR_CODES as WALL_PICKS_CODE,
+  WALL_CAREERS_PICKS_ERROR_MESSAGES as WALL_PICKS_MESSAGE,
+  wallCareersPicksQuerySchema,
+  wallCareersPicksResponseSchema,
+  wallCareersPicksTickRequestSchema,
+  wallCareersPicksTickResponseSchema,
+  wallCareersPicksUntickResponseSchema,
+  type WallCareersPicksQuery,
+  type WallCareersPicksResponse,
+  type WallCareersPicksTickRequest,
+} from "../shared/wallCareersPicks";
+import type { WallCareersPicksTickOutcome, WallCareersPicksUntickOutcome } from "./wallCareersPicksRoutes";
+import {
   companyReferralDemandDisplayName,
   companyReferralDemandMessage,
   companyReferralDemandResponseSchema,
@@ -1934,6 +1947,21 @@ export type SeekerAgentRouteDeps = {
     updateRules: (userId: number, opportunityId: number, input: unknown) => Promise<UpdatePosterAskRulesResult>;
     renew: (userId: number, opportunityId: number, nowMs: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
     close: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-wall-careers-picks (D-5000000000000000000000000000000000000000000000000):
+   * the grant owner's own verified employer's open careers roles and ticking or unticking one
+   * for the Opportunity Wall through the same shared `createWallCareersPicksSurface` the
+   * person's `/api/wall/careers-jobs*` routes call, always on the grant owner's user id; the
+   * employer-policy answer, one live post per job, 25-open-post cap, closed-job handling,
+   * 30-day posts and verified work-email check stay single-sourced. Optional so an older
+   * caller answers 503 until wired.
+   */
+  wallCareersPicks?: {
+    verified: (userId: number) => Promise<{ workEmailDomain?: string | null } | undefined>;
+    listOf: (userId: number, workEmailDomain: string, query: WallCareersPicksQuery) => Promise<WallCareersPicksResponse>;
+    tickOf: (userId: number, workEmailDomain: string, jobId: number, input: WallCareersPicksTickRequest) => Promise<WallCareersPicksTickOutcome>;
+    untickOf: (userId: number, workEmailDomain: string, jobId: number) => Promise<WallCareersPicksUntickOutcome>;
   };
   /**
    * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): a pasted job link's preview through the
@@ -9698,6 +9726,158 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
       return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-wall-careers-picks (D-443 (2), D-5000000000000000000000000000000000000000000000000):
+  // the grant owner's own verified employer's open careers roles and ticking one for the wall ----
+  // Same shared surface (`createWallCareersPicksSurface`) the person's /api/wall/careers-jobs* routes
+  // call, always on the grant owner's user id: the verified work-email check, employer-policy
+  // answer, one live post per job, 25-open-post cap, closed-job handling, 30-day posts and strict
+  // contracts stay single-sourced. Any live grant reads; ticking or unticking needs the `send`
+  // scope. Audit events carry the outcome only — never the role title, job id, company or count.
+  const wallCareersPicksLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const wallCareersPicksFail = (res: Response, status: number, code: string, error: string) => noStore(res).status(status).json({ code, error });
+  const wallCareersPicksAccess = async (
+    res: Response, grant: GrantRow, action: string, needSend: boolean,
+  ): Promise<{ dep: NonNullable<SeekerAgentRouteDeps["wallCareersPicks"]>; workEmailDomain: string } | null> => {
+    if (needSend && !grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksScope });
+      noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksScope });
+      return null;
+    }
+    const dep = deps.wallCareersPicks;
+    if (!dep) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return null;
+    }
+    try {
+      const access = await dep.verified(grant.userId);
+      if (!access?.workEmailDomain) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksVerifiedOnly });
+        noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksVerifiedOnly });
+        return null;
+      }
+      return { dep, workEmailDomain: access.workEmailDomain.trim().toLowerCase() };
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return null;
+    }
+  };
+
+  app.get("/api/agent/v1/wall/careers-jobs", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, false);
+    if (!ctx) return;
+    const parsedQuery = wallCareersPicksQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidRequest, WALL_PICKS_MESSAGE.invalidRequest);
+    }
+    try {
+      const view = wallCareersPicksResponseSchema.parse(await ctx.dep.listOf(grant.userId, ctx.workEmailDomain, parsedQuery.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/wall/careers-jobs/:jobId/tick", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_tick";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, true);
+    if (!ctx) return;
+    const jobId = opportunityIdOf(req.params.jobId);
+    if (jobId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidJob, WALL_PICKS_MESSAGE.invalidJob);
+    }
+    const parsed = wallCareersPicksTickRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.wallCareersPicksInvalid });
+    }
+    try {
+      const outcome = await ctx.dep.tickOf(grant.userId, ctx.workEmailDomain, jobId, parsed.data);
+      if (outcome.kind === "employer_policy_no") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.employerPolicyNo });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.employerPolicyNo, WALL_PICKS_MESSAGE.employerPolicyNo);
+      }
+      if (outcome.kind === "invalid_rules") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
+        return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidRequest, outcome.message);
+      }
+      if (outcome.kind === "job_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobNotFound });
+        return wallCareersPicksFail(res, 404, WALL_PICKS_CODE.jobNotFound, WALL_PICKS_MESSAGE.jobNotFound);
+      }
+      if (outcome.kind === "not_your_company_job") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.notYourCompanyJob });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.notYourCompanyJob, WALL_PICKS_MESSAGE.notYourCompanyJob);
+      }
+      if (outcome.kind === "job_closed") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobClosed });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.jobClosed, WALL_PICKS_MESSAGE.jobClosed);
+      }
+      if (outcome.kind === "job_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobUnavailable });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.jobUnavailable, WALL_PICKS_MESSAGE.jobUnavailable);
+      }
+      if (outcome.kind === "cap_reached") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.openPostCap });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.openPostCap, WALL_PICKS_MESSAGE.openPostCap);
+      }
+      const view = wallCareersPicksTickResponseSchema.parse(outcome.body);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(outcome.created ? 201 : 200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/wall/careers-jobs/:jobId/untick", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_untick";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, true);
+    if (!ctx) return;
+    const jobId = opportunityIdOf(req.params.jobId);
+    if (jobId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidJob, WALL_PICKS_MESSAGE.invalidJob);
+    }
+    try {
+      const outcome = await ctx.dep.untickOf(grant.userId, ctx.workEmailDomain, jobId);
+      if (outcome.kind === "job_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobNotFound });
+        return wallCareersPicksFail(res, 404, WALL_PICKS_CODE.jobNotFound, WALL_PICKS_MESSAGE.jobNotFound);
+      }
+      if (outcome.kind === "not_your_company_job") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.notYourCompanyJob });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.notYourCompanyJob, WALL_PICKS_MESSAGE.notYourCompanyJobUntick);
+      }
+      const view = wallCareersPicksUntickResponseSchema.parse(outcome.body);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
     }
   });
 
