@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "flags-stale-d037-comments",
   "branch": "agent/queue/flags-stale-d037-comments",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-900000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
