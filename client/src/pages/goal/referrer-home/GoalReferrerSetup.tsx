@@ -11,6 +11,7 @@ import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referDoorHref } from "@/lib/referrerSignIn";
+import { CONSENT_BAND_DOCK_STUCK, CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL, useConsentBand } from "../useConsentBand";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerInboxCount, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
@@ -210,6 +211,7 @@ export default function GoalReferrerSetup() {
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
+  const consentBanded = useConsentBand();
   const referrerAccess = useReferrerAccess();
   const verified = referrerAccess.status === "verified";
   const setup = useQuery({ queryKey: ["referrer-setup", userId ?? null], queryFn: () => fetchSetup(fetchToken), enabled: Boolean(isSignedIn) && verified, retry: 1, refetchOnWindowFocus: false, staleTime: Infinity });
@@ -221,12 +223,20 @@ export default function GoalReferrerSetup() {
   const companyName = verified && data?.access.verified ? (data.access.domain ? companyIdentity(data.access).name : "your company") : null;
 
   if (!isSignedIn) {
+    // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+    // on a first-visit phone the pinned cookie notice covers the sign-in commit at 320x568. The gate pays
+    // the published band (reserve + scroll margin) and pins the commit block above the notice only while
+    // one is present; with no notice the classes resolve to today's layout.
     return (
-      <div data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className={`g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 ${CONSENT_BAND_RESERVE}`}>
         <GoalIntro />
-        <div className="mt-6 max-w-[760px]">
+        <div
+          data-consent-commit-dock=""
+          data-consent-banded={consentBanded ? "true" : undefined}
+          className={`mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-w-[760px] ${CONSENT_BAND_SCROLL}${consentBanded ? ` ${CONSENT_BAND_DOCK_STUCK}` : ""}`}
+        >
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-setup")} className={CONSENT_BAND_SCROLL}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
       </div>

@@ -24,6 +24,7 @@ import { referDoorHref, referrerPageReturnTo, safeReturnTo } from "@/lib/referre
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { CONSENT_BAND_DOCK_STUCK, CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL, useConsentBand } from "../useConsentBand";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
 
@@ -111,15 +112,22 @@ function StageLine({ current }: { current: number }) {
 }
 
 /** The one frame every state shares: the goal line is the only h1 on the page. */
-function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
+function Frame({ screen, stage, children, consentDock = false, consentBanded = false }: { screen: string; stage: number; children: ReactNode; consentDock?: boolean; consentBanded?: boolean }) {
+  // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+  // the signed-out gate's commit block pays the published consent band (reserve + scroll margin) and, only
+  // while a notice is present, pins above it; with no notice the classes resolve to today's layout.
   return (
-    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="verify" className={`g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8${consentDock ? ` ${CONSENT_BAND_RESERVE}` : ""}`}>
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
-      <div className="mt-6 max-w-[760px]">{children}</div>
+      <div
+        data-consent-commit-dock={consentDock ? "" : undefined}
+        data-consent-banded={consentDock && consentBanded ? "true" : undefined}
+        className={`mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-w-[760px]${consentDock ? ` ${CONSENT_BAND_SCROLL}` : ""}${consentDock && consentBanded ? ` ${CONSENT_BAND_DOCK_STUCK}` : ""}`}
+      >{children}</div>
     </div>
   );
 }
@@ -233,6 +241,7 @@ export default function GoalVerify() {
   const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
+  const consentBanded = useConsentBand();
   const [step, setStep] = useState<Step>("company");
   const [company, setCompany] = useState("");
   const [companyQuery, setCompanyQuery] = useState("");
@@ -398,13 +407,13 @@ export default function GoalVerify() {
 
   if (!isSignedIn) {
     return (
-      <Frame screen="verify-signed-out" stage={0}>
+      <Frame screen="verify-signed-out" stage={0} consentDock consentBanded={consentBanded}>
         <GoalNextStep reason="A work-email sign-in comes first, then the one-time code that proves where you work today.">
           <Stage title="Sign in to verify">
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
-                <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
+                <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")} className={CONSENT_BAND_SCROLL}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
             </div>
