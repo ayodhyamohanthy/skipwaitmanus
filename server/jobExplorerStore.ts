@@ -91,6 +91,42 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
  */
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
+/**
+ * JOBS-cache-instrument (31 Dec 2026): a switch for one line per results read, off unless JOBS_CACHE_LOG is
+ * "1"/"true" in the container's environment. Off by default because every search would print, and search is
+ * the traffic. Read per call, not at module load, so flipping the Worker var and restarting the container is
+ * enough - no code change and no deploy of this file.
+ */
+function facetCacheLoggingOn(): boolean {
+  const value = process.env.JOBS_CACHE_LOG;
+  return value === "1" || value === "true";
+}
+/**
+ * The three states a read can be in, which are three different bugs when they are wrong: `miss_absent` means the
+ * key was never written, `miss_stale` means it was written and has aged past the TTL, `hit` means the cache
+ * answered. pid and uptime are on the line on purpose: the same key missing twice inside one process is a cache
+ * bug, and missing across two processes is a process-lifetime one, and the line has to say which by itself.
+ */
+function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: string, sizeBefore: number, size: number, ageMs: number | null): void {
+  if (!facetCacheLoggingOn()) return;
+  const line = {
+    state,
+    key: key.length > 240 ? `${key.slice(0, 240)}...` : key,
+    // sizeBefore is the map as this read found it, size as this read leaves it. Both, because the map is
+    // shared: with awaits between the lookup and the write another request can insert the same key, and a
+    // miss_absent that reports size 1 would otherwise read as "two Maps in play" when it was one request
+    // overtaking another. sizeBefore 0 with size 1 is one process writing; sizeBefore 1 with state
+    // miss_absent is the same key written by someone else between the two reads.
+    sizeBefore,
+    size,
+    ageMs,
+    ttlMs: JOB_EXPLORER_FACET_CACHE_TTL_MS,
+    pid: process.pid,
+    uptimeMs: Math.round(process.uptime() * 1000),
+  };
+  // One structured line, no query words beyond the cache key that was already computed, and nothing per row.
+  console.log(`[jobs-cache] ${JSON.stringify(line)}`);
+}
 
 type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number>; resolvedQ: string };
 
@@ -882,6 +918,10 @@ async function readJobResults(
   const cached = facetCache.get(cacheKey);
   const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
   const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
+  // Taken with the lookup, so the line can say whether the key was there when this read asked and whether it is
+  // there when the read finishes - the two together separate "not written" from "written by an overtaking request".
+  const sizeAtLookup = facetCache.size;
+  const cacheState: "hit" | "miss_stale" | "miss_absent" = cachedFresh ? "hit" : cached === undefined ? "miss_absent" : "miss_stale";
   let aggregates: CachedFacets;
   let effectiveQuery: JobsResultsQuery;
   if (cachedFresh && cached) {
@@ -1042,6 +1082,9 @@ async function readJobResults(
       facetCache.delete(oldest);
     }
   }
+  // JOBS-cache-instrument: one line per read, after the write above, so `size` reflects the map the next
+  // request will look in. Silent unless the switch is on.
+  logFacetCacheRead(cacheState, cacheKey, sizeAtLookup, facetCache.size, cached === undefined ? null : Math.round(cachedAge));
   return response;
 }
 

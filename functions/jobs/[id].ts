@@ -240,6 +240,13 @@ const JOB_PAGE_CRITICAL_CSS = [
   'h1,h2{font-family:var(--g-font-sans);font-weight:600}',
   'h1,h2,h3,h4,h5,p,ol,ul{margin:0;padding:0}',
   'a{color:inherit;text-decoration:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+  // CLS-job-skip-link (31 Dec 2026): the shell emits <a id="sw-skip-link" class="sw-skip-link"> before #root, and
+  // with no rule here it stays in flow until the app stylesheet lands, pushing #root from y=0 to y=24 and back -
+  // the div#root 799px -> 823px shift measured 45-50ms after the sheet's responseEnd in 4 of 4 runs on build
+  // a44293fc. Copied verbatim from the app stylesheet, like every rule above; the :focus companion is what keeps
+  // the off-screen link visible when a keyboard user tabs to it.
+  '.sw-skip-link{z-index:1000;background:var(--g-ink);color:var(--g-ink-inverse);font:600 14px/20px var(--g-font-sans);border-radius:0 0 6px;padding:12px 16px;text-decoration:none;position:fixed;top:0;left:0;transform:translateY(-120%)}',
+  '.sw-skip-link:focus,.sw-skip-link:focus-visible{outline:2px solid var(--g-ink);outline-offset:2px;transform:translateY(0)}',
   'ol,ul{list-style:none}',
   '.mt-2{margin-top:calc(var(--spacing)*2)}',
   '.mt-3{margin-top:calc(var(--spacing)*3)}',

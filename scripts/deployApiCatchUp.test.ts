@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
 import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -136,7 +137,7 @@ describe("the owed-deploy decision", () => {
     expect(decideApiCatchUp({ ...base, activeDeploy: true })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/already queued or running/) });
   });
   it("skips with a warning when the newest Deploy API run failed after its release gate passed", () => {
-    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/failed after its release gate/) });
+    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, waiting: true, reason: expect.stringMatching(/failed after its release gate/) });
   });
   it("checks in the packet's order: the first failing check names the skip", () => {
     const all = { ...base, ciConclusion: "failure", liveSha: null, rollback: "in-force", activeDeploy: true, newestFinished: "failed-after-gate" };
@@ -338,5 +339,28 @@ describe("the API paths the catch-up watches", () => {
 
   it("fails loudly if the classifier's runtime pattern disappears", () => {
     expect(() => apiPathsOf("no pattern here")).toThrow(/no runtime pattern/);
+  });
+});
+
+// DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): the refusal that only a person can clear used to be a line in
+// a log nobody reads, so a post-gate failure left production frozen behind a green catch-up. These pin the flag that
+// makes the workflow say so, and pin that ordinary skips do NOT set it - a summary on every quiet run would be the same
+// noise in a different place.
+describe("a refusal only a person can clear is marked, and quiet skips are not", () => {
+  it("marks the failed-after-gate refusal as waiting for a person", () => {
+    const decision = decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" });
+    expect(decision.waiting).toBe(true);
+  });
+
+  it("does not mark an ordinary skip, so the summary stays meaningful", () => {
+    const decision = decideApiCatchUp({ ...base, liveSha: base.target ?? "a".repeat(40) });
+    expect(decision.waiting === true).toBe(false);
+  });
+
+  it("writes the state and the recovery into the run summary, not only the annotation", () => {
+    const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-api-catch-up.yml"), "utf8");
+    expect(workflow).toContain('if [ "$WAITING" = true ]');
+    expect(workflow).toContain("### Deploy API is waiting for a person");
+    expect(workflow).toContain("Run workflow, ref");
   });
 });

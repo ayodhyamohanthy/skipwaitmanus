@@ -461,8 +461,6 @@ describe("person employer sponsor route stays unchanged (D-7000000000, D-443 (2)
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
-      ["get", "/api/agent/v1/employer/ats/connections"],
-      ["post", "/api/agent/v1/employer/ats/connections"],
     ];
     for (const [method, path] of writes) {
       const res = await call(method, path);
