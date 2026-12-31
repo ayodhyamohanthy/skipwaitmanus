@@ -345,6 +345,22 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "ask.window_class",
+    statements: [
+      ["ask.window_class", `SELECT r.id AS requestId, r.status AS status,
+          (r.coverageVisibleAt IS NOT NULL) AS coverageVisible,
+          CASE
+            WHEN u.email IS NULL OR u.email = '' THEN 'no-email'
+            WHEN SUBSTRING_INDEX(u.email, '@', -1) = 'reviewer.skipwait.me' THEN 'reviewer-identity'
+            WHEN SUBSTRING_INDEX(u.email, '@', -1) = 'skipwait.me' THEN 'our-domain'
+            ELSE 'external'
+          END AS seekerClass,
+          u.loginMethod AS loginMethod
+        FROM referralRequests r LEFT JOIN users u ON u.id = r.jobSeekerId
+        WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'`],
+    ],
+  },
+  {
     name: "sweep.firing",
     statements: [
       ["sweep.runs", `SELECT r.jobName AS jobName, r.status AS status, r.startedAt AS startedAt,
