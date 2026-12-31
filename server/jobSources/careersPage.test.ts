@@ -174,9 +174,9 @@ describe("hosts whose own terms or bot protection rule out reading them", () => 
       expect(entry.measured).toMatch(/^2026-\d{2}-\d{2}$/);
       expect(entry.reason.length).toBeGreaterThan(40);
     }
-    // The set is asserted exactly on purpose: a refusal list that grows should fail here loudly rather than drift.
-    // myworkdaysite.com joined it on 29 Dec 2026 - Workday's site-builder hostname, the same vendor under a second
-    // domain, found on Snap's posting record while nothing reads it. See JOBS-terms-withdrawal in sourceAdmission.ts.
-    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["hcltech.com", "jobs.sap.com", "myworkdaysite.com", "wipro.com"]);
+    // The set is asserted exactly on purpose: a refusal list that grows or shrinks should fail here loudly rather than
+    // drift. myworkdaysite.com left it on 31 Dec 2026 when the owner ruled Workday read: "Read the boards we need jobs"
+    // (JOBS-workday-read in sourceAdmission.ts, D-7414000000). The three remaining entries are unchanged.
+    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["hcltech.com", "jobs.sap.com", "wipro.com"]);
   });
 });

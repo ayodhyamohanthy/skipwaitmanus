@@ -376,17 +376,11 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
-  // JOBS-terms-withdrawal (owner, 29 Dec 2026): myworkdaysite.com is the same vendor under a second hostname, and the
-  // reasoning that withdrew the class - Workday's terms on extraction, copying and public display - reads identically
-  // here. Found on Snap's posting record, whose apply target is wd1.myworkdaysite.com: nothing reads it today, but a
-  // refusal list that stops at the hostname someone happened to notice is a habit rather than a policy.
-  {
-    host: "myworkdaysite.com",
-    kind: "terms",
-    reason: "Workday's site-builder hostname: the same terms on extraction, copying and public display that withdrew myworkdayjobs.com, under a second domain",
-    evidenceUrl: "https://www.workday.com/en-us/legal/terms.html",
-    measured: "2026-12-29",
-  },
+  // JOBS-workday-read (owner, 31 Dec 2026): the myworkdaysite.com entry that stood here from 29 Dec 2026 is withdrawn.
+  // The owner was asked directly whether SkipWait reads Workday boards at all - the class had been retired under D-469
+  // since 5 Dec while four tenants were already producing - and answered "Read the boards we need jobs". Workday is a
+  // permitted source again, per tenant and per host, exactly as ADMITTED_WORKDAY_TARGETS and workdayTargetAdmitted
+  // describe; a host is refused only for its own measured reason. See D-7414000000.
   {
     host: "hcltech.com",
     kind: "terms",
