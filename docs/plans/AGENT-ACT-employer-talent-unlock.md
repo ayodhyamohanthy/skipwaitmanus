@@ -65,4 +65,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-talent-unlock: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `dcad79f2aa41fee0b81e7781028562dfcc8b6ecd`.
+- AGENT-ACT-employer-talent-unlock: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/agent-act-employer-talent-unlock
