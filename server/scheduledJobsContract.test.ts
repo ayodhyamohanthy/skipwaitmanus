@@ -78,7 +78,7 @@ describe("scheduled jobs contract", () => {
     // RSEARCH-api (D-460/D-475) adds referrer-search-weekly-note and referrer-search-expiry (inert while off).
     // ALERTS-backend (D-455/D-475) adds seeker-alerts-digest before the push sweep and the last two search sweeps.
     // PRIVACY-erasure-recovery (D-436/D-481) adds privacy-erasure-recovery-tick before the last two search sweeps.
-    // FIRSTVISIT-seeker-email-steps adds dm-notification-digest (one daily digest per recipient; on: wrangler.jsonc:148).
+    // FIRSTVISIT-seeker-email-steps adds dm-notification-digest (one daily digest per recipient; on: wrangler.jsonc:152).
     // OPEN-release (D-425) adds open-referrals-sweep before the last two search sweeps.
     // WAIT-reconfirm-email (D-060, D-061, D-631) adds ask-reconfirm-email before the last two search sweeps.
     // OUTCOME-referrer-notify-wire (D-556) adds outcome-referrer-notify-reconcile before the last two search sweeps.
