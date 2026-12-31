@@ -41,6 +41,8 @@ const jobsStub = vi.hoisted(() => ({
   ids: [] as number[],
   dbDown: false,
   pagesRead: [] as number[],
+  slicesRead: [] as Array<{ offset: number; limit: number }>,
+  titleReads: 0,
 }));
 vi.mock("./jobExplorerStore", async importOriginal => {
   const actual = await importOriginal<typeof import("./jobExplorerStore")>();
@@ -55,6 +57,14 @@ vi.mock("./jobExplorerStore", async importOriginal => {
           jobs: jobsStub.ids.slice(start, start + actual.JOB_SITEMAP_PAGE_SIZE).map(id => ({ id, lastmod: "2026-12-11" })),
         };
       },
+      sitemapSlice: async (offset: number, limit: number) => {
+        if (jobsStub.dbDown) throw new Error("Database unavailable");
+        jobsStub.slicesRead.push({ offset, limit });
+        return {
+          total: jobsStub.ids.length,
+          jobs: jobsStub.ids.slice(offset, offset + limit).map(id => ({ id, title: `Role ${id}`, lastmod: "2026-12-11" })),
+        };
+      },
     }),
   };
 });
@@ -65,6 +75,7 @@ vi.mock("./db", () => ({
       select: () => ({
         from: () => ({
           where: async (condition: unknown) => {
+            jobsStub.titleReads += 1;
             const ids: number[] = [];
             for (const chunk of ((condition as { queryChunks?: unknown[] }).queryChunks ?? [])) {
               if (!Array.isArray(chunk)) continue;
@@ -436,7 +447,19 @@ describe("sitemap index and job child sitemap (D-545)", () => {
 describe("jobs sitemap splits across child files above the per-file cap (JOBS-sitemap-split, D-60000)", () => {
   const idsIn = (text: string) => Array.from(text.matchAll(/<loc>https:\/\/skipwait\.me\/jobs\/(\d+)-[^<]+<\/loc>/g)).map(match => Number(match[1]));
   const eligibleIds = (count: number) => Array.from({ length: count }, (_, index) => 900_000 - index);
-  afterEach(() => { jobsStub.ids = []; jobsStub.dbDown = false; jobsStub.pagesRead = []; });
+  afterEach(() => { jobsStub.ids = []; jobsStub.dbDown = false; jobsStub.pagesRead = []; jobsStub.slicesRead = []; jobsStub.titleReads = 0; });
+
+  it("JOBS-sitemap-latency: reads a 50,000-URL child in one bounded slice with joined titles, not five pages and 100 title reads", async () => {
+    jobsStub.ids = eligibleIds(JOB_SITEMAP_MAX_URLS);
+    const app = appFor({ listCompanySlugs: async () => [], enabled: false });
+    const res = await request(app).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(jobsStub.slicesRead).toEqual([{ offset: 0, limit: JOB_SITEMAP_MAX_URLS }]);
+    expect(jobsStub.pagesRead).toEqual([]);
+    expect(jobsStub.titleReads).toBe(0);
+    expect(idsIn(res.text)).toEqual(jobsStub.ids);
+    expect(res.text).toContain(`<!-- live: jobs=${JOB_SITEMAP_MAX_URLS} (ok), source=api-container -->`);
+  });
 
   it("splits more than 50,000 eligible jobs across the job child files with every job exactly once", async () => {
     jobsStub.ids = eligibleIds(51_778);
@@ -477,12 +500,14 @@ describe("jobs sitemap splits across child files above the per-file cap (JOBS-si
     expect(new Set([...idsIn(first.text), ...idsIn(second.text)]).size).toBe(capacity);
   });
 
-  it("reads only the store pages of the child file it serves", async () => {
+  it("reads only the store slice of the child file it serves", async () => {
     jobsStub.ids = eligibleIds(51_778);
     const app = appFor({ listCompanySlugs: async () => [], enabled: false });
     const second = await request(app).get("/sitemap-jobs-2.xml").set("Host", "skipwait.me");
     expect(second.status).toBe(200);
-    expect(jobsStub.pagesRead).toEqual([Math.floor(JOB_SITEMAP_MAX_URLS / JOB_SITEMAP_PAGE_SIZE)]);
+    expect(jobsStub.slicesRead).toEqual([{ offset: JOB_SITEMAP_MAX_URLS, limit: 51_778 - JOB_SITEMAP_MAX_URLS }]);
+    expect(jobsStub.pagesRead).toEqual([]);
+    expect(jobsStub.titleReads).toBe(0);
   });
 
   it("keeps the degraded read loud when the database or title lookup is unavailable", async () => {
