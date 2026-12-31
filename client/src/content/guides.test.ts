@@ -89,3 +89,17 @@ describe("REFERRAL_REFUND_RULES states the live no-expiry rule (D-31000000)", ()
     }
   });
 });
+
+// GUIDES-no-expiry-ambiguity (D-174, D-31000000): two guides described a referral request that expires - one in the
+// market-comparison bullet for a per-request charge, one in the silence paragraph - and a skimming reader takes
+// either as skipwait.me's own rule, which the live product no longer has. The copy states no expiry anywhere; the
+// off-state refund answer above is the only place the expiring wording survives, and it is built behind the switch.
+describe("no guide tells a reader a referral request expires", () => {
+  it("keeps the per-request charge bullet and the silence paragraph free of the expiring claim", () => {
+    const text = JSON.stringify(GUIDES);
+    expect(text).not.toMatch(/expires unclaimed/);
+    expect(text).not.toContain("structural: requests expire,");
+    expect(text).toContain("It comes back if you withdraw before anyone picks it up, and stays used once someone has picked it up, even if they pass.");
+    expect(text).toContain("Silence is normal and usually structural: requests go unanswered, teams stop hiring mid-quarter, and people forget.");
+  });
+});

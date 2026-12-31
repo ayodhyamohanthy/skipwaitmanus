@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-live-account-exclusivity",
   "branch": "agent/queue/qa-live-account-exclusivity",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-150000000",
   "dependsOn": [],
   "epic": "ROADMAP",

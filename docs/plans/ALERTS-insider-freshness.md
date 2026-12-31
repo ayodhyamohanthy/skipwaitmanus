@@ -49,4 +49,5 @@
 
 ## Status
 
-- ALERTS-insider-freshness: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most, D-064) — 31 Dec 2026, origin/main `dcad79f2aa`.
+- ALERTS-insider-freshness: in progress — DeepSeek · 0a8e — 2026-12-31 — branch agent/queue/alerts-insider-freshness
+- ALERTS-insider-freshness: done — 0763c6697 — DeepSeek · f0c0 — 2026-12-31 — verification re-sync (D-986): PR #7367 merged (merge 0763c6697fe095eea8ba117d07cb43ddee22b100, head 59d15d0a33, 0 failed checks of 21); red-first proved against 2054ef387e source (4 stale/bounced cases fail; 56/56 pass on merged source: server/companyReferralDemandJoin.test.ts 14, server/seekerJobAlerts.test.ts 42); live API and web `0763c6697fe095eea8ba117d07cb43ddee22b100` (`/api/health/ready` commitSha 0763c6697f at 02:12 UTC; `/build-info.json` targetSha 0763c6697f at 02:24:13Z); digest send not exercised live (needs a known saved wish), behaviour pinned by the merged tests

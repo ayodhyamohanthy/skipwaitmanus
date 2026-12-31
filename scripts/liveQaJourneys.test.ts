@@ -502,8 +502,11 @@ describe("workflow", () => {
     expect(WORKFLOW).not.toMatch(/^\s+(push|pull_request|pull_request_target):/m);
   });
 
-  it("keeps one run at a time across both modes and masks the passwords before either script", () => {
-    expect(WORKFLOW).toMatch(/concurrency:\n\s+group: live-qa\n\s+cancel-in-progress: false/);
+  it("keeps one run at a time per trigger and mode and masks the passwords before either script", () => {
+    const concurrency = WORKFLOW.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? "";
+    expect(concurrency).toContain("  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}\n");
+    expect(concurrency).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(concurrency).toContain("  cancel-in-progress: false\n");
     const mask = WORKFLOW.indexOf("::add-mask::");
     expect(mask).toBeGreaterThan(0);
     expect(mask).toBeLessThan(WORKFLOW.indexOf("node scripts/live-qa-journeys.mjs"));

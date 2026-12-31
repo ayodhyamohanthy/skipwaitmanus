@@ -946,7 +946,10 @@ describe("workflow", () => {
   });
   it("keeps the job narrow: read-only token, one run at a time, 20 minutes, main, the artifact for 14 days", () => {
     expect(WORKFLOW).toMatch(/permissions:\n\s+contents: read/);
-    expect(WORKFLOW).toMatch(/concurrency:\n\s+group: live-qa\n\s+cancel-in-progress: false/);
+    const concurrency = WORKFLOW.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? "";
+    expect(concurrency).toContain("  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}\n");
+    expect(concurrency).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(concurrency).toContain("  cancel-in-progress: false\n");
     expect(WORKFLOW).toContain("timeout-minutes: 20");
     expect(WORKFLOW).toContain("ref: main");
     expect(WORKFLOW).toContain("pnpm exec playwright install --with-deps chromium");
