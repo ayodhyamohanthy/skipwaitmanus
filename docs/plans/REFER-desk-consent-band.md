@@ -48,3 +48,4 @@ The full evidence is in the decision, recorded on origin/main `0404397543` (1 Ja
 ## Status
 
 - REFER-desk-consent-band: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-desk-signedout-consent-20270101`. `todo`, no claim or build yet.
+- REFER-desk-consent-band: in progress — ZCode DeepSeek V4 · 15ca — 2027-01-01 — branch agent/queue/refer-desk-consent-band.
