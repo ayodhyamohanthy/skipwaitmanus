@@ -90,7 +90,10 @@ describe("queue acceptance with the honest answer", () => {
   it("a lost response that never committed reports the failure and keeps the choice for the retry", async () => {
     review = () => { throw new TypeError("Failed to fetch"); };
     const group = await acceptWith("Profile match: I haven’t worked with them");
-    expect((await screen.findAllByText(/Failed to fetch/)).length).toBeGreaterThan(0);
+    // REFER-queue-network-copy (1 Jan 2027): a dropped connection says the plain sentence, not the browser's
+    // "Failed to fetch"; the failure is still reported, the conversation is not opened and the choice survives.
+    expect((await screen.findAllByText("Unable to reach the server. Please check your connection and try again.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
     expect(go).not.toHaveBeenCalled();
     expect((within(group).getByRole("radio", { name: "Profile match: I haven’t worked with them" }) as HTMLInputElement).checked).toBe(true);
     expect(vouchCounts()).toEqual([]);

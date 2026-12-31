@@ -518,6 +518,57 @@ describe("REFER-queue-open-capacity-error: a failed open-capacity request stays 
   });
 });
 
+// REFER-queue-network-copy (1 Jan 2027): a dropped connection on /queue says what happened and what to do in
+// plain words, never the browser's own "Failed to fetch" / "Load failed", matching the sibling claimed-review copy.
+describe("REFER-queue-network-copy: a dropped connection on /queue says plain words, not the browser's error", () => {
+  const NETWORK = "Unable to reach the server. Please check your connection and try again.";
+  const OFFLINE = "You are currently offline. Check your connection and try again.";
+  const setOnline = (value: boolean) => Object.defineProperty(navigator, "onLine", { configurable: true, value });
+
+  afterEach(() => { setOnline(true); });
+
+  it("shows the plain network sentence under 'We could not load your queue', not Failed to fetch", async () => {
+    stubFetch((url) => {
+      if (url.includes("/inbox")) throw new TypeError("Failed to fetch");
+      return {};
+    });
+    render(<Queue />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your queue");
+    expect(alert.textContent).toContain(NETWORK);
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+
+  it("shows the offline sentence when the queue load fails while the browser is offline", async () => {
+    setOnline(false);
+    stubFetch((url) => {
+      if (url.includes("/inbox")) throw new TypeError("Failed to fetch");
+      return {};
+    });
+    render(<Queue />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your queue");
+    expect(alert.textContent).toContain(OFFLINE);
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+
+  it("shows the plain network sentence when opening referral capacity loses the connection", async () => {
+    stubFetch((url, init) => {
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/availability/open") && init?.method === "POST") throw new TypeError("Failed to fetch");
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("Ready to help?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open referral capacity" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(NETWORK);
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+});
+
 describe("REFER-queue-phone-decision: the decision block comes before the evidence in the detail pane", () => {
   it("renders Your next step, the locked panel, Pass privately and Accept & connect before the evidence", async () => {
     stubFetch((url) => {
