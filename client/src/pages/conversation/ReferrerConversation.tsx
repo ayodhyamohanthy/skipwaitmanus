@@ -301,6 +301,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           {request.targetRoleUrl ? (
             <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 max-gdesk:min-h-11">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
           ) : null}
+          {/* SKIPPY-6 (D-142): the same label the queue detail shows, so a claimed ask keeps it here (QA-live-agent-seeker-approves). */}
+          {request.sentViaAssistant ? <span>Sent via the seeker&apos;s assistant</span> : null}
         </p>
         {decisionDue ? <p data-testid="conversation-decision-due" className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{decisionDue}</GoalNum></p> : null}
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
