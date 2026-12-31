@@ -46,3 +46,4 @@
 ## Status
 
 - SEARCH-swe-prefix-match: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-seeker-journey-20261231`, decision D-600000000001; `todo`, no implementation yet.
+- SEARCH-swe-prefix-match: in progress — DeepSeek · 6f13 — 2026-12-31 — branch agent/queue/search-swe-prefix-match.
