@@ -73,4 +73,4 @@
 
 ## Status
 
-- AGENT-ACT-card-validation: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `c3ccd8b15e`; session `DeepSeek · 8243`.
+- AGENT-ACT-card-validation: in progress — DeepSeek · f328 — 2026-12-31 — branch agent/queue/agent-act-card-validation — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `c3ccd8b15e`; session `DeepSeek · 8243`.
