@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-agent-events",
   "branch": "agent/queue/agent-act-agent-events",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-21000000",
   "dependsOn": [],
   "epic": "ROADMAP",

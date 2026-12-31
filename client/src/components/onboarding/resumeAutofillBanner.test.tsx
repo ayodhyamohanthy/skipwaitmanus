@@ -17,7 +17,7 @@ vi.mock("@/lib/resumeUpload", () => ({
 }));
 
 import {
-  ResumeAutofillBanner, applyResumeHighlightsToReasons, onboardingAutofillPatch, requestResumeAutofill,
+  ResumeAutofillBanner, ResumeAutofillFailure, applyResumeHighlightsToReasons, onboardingAutofillPatch, requestResumeAutofill,
   resumeAutofillPreview, useResumeAutofillSuggestions,
 } from "./ResumeAutofillBanner";
 import { emptyOnboarding } from "./onboardingState";
@@ -100,7 +100,7 @@ describe("requestResumeAutofill", () => {
   it("posts only the attachment id with the session and validates the strict response", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, SUGGESTIONS));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(requestResumeAutofill(42, async () => "tok")).resolves.toEqual(SUGGESTIONS);
+    await expect(requestResumeAutofill(42, async () => "tok")).resolves.toEqual({ ok: true, suggestions: SUGGESTIONS });
     expect(fetchMock).toHaveBeenCalledWith("/api/profile/resume-autofill", expect.objectContaining({
       method: "POST", credentials: "include", cache: "no-store", headers: { "Content-Type": "application/json", Authorization: "Bearer tok" },
       body: JSON.stringify({ attachmentId: 42 }),
@@ -110,10 +110,28 @@ describe("requestResumeAutofill", () => {
   it("hides suggestions on switch-off, refusal, malformed output or network failure", async () => {
     for (const response of [jsonResponse(404, {}), jsonResponse(503, {}), jsonResponse(200, { ...SUGGESTIONS, extra: true })]) {
       vi.stubGlobal("fetch", vi.fn(async () => response));
-      await expect(requestResumeAutofill(42, async () => null)).resolves.toBeNull();
+      await expect(requestResumeAutofill(42, async () => null)).resolves.toEqual({ ok: false });
     }
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    await expect(requestResumeAutofill(42, async () => null)).resolves.toBeNull();
+    await expect(requestResumeAutofill(42, async () => null)).resolves.toEqual({ ok: false });
+  });
+
+  it("says the resume was uploaded when the suggestions could not be read, and retries the same request", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(503, {}))
+      .mockResolvedValueOnce(jsonResponse(200, SUGGESTIONS));
+    vi.stubGlobal("fetch", fetchMock);
+    function Probe() {
+      const state = useResumeAutofillSuggestions({ id: 7, fileName: "cv.pdf" }, async () => "tok");
+      if (state.state === "ready") return <p>ready:{state.suggestions.jobFunction}</p>;
+      if (state.state === "failed") return <ResumeAutofillFailure fileName="cv.pdf" onRetry={state.retry} />;
+      return <p>{state.state}</p>;
+    }
+    render(<Probe />);
+    expect(await screen.findByText("cv.pdf was uploaded, but we couldn't read suggestions from it this time.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("ready:Engineering")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("fetches once for an uploaded PDF only while enabled", async () => {

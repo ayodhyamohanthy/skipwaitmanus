@@ -1,7 +1,7 @@
 // Pure, consumed-field projections for AGENT-release live proof (D-178.release section 8, D-444, D-544).
 // This module never constructs URLs with secrets and never reads credentials; it only validates the
 // public response shapes the live runner consumes.
-import { moneyProblems } from "./liveQaJourneyContracts.mjs";
+import { ledgerFor, moneyProblems } from "./liveQaJourneyContracts.mjs";
 
 /** A loopback-free https callback owned by the QA client; Playwright fulfils it locally without a network call. */
 export const AGENT_REDIRECT_URI = "https://qa-agent-live.invalid/callback";
@@ -266,4 +266,24 @@ export function resumeBudgetVerdict(admittedAfterFour, sawRateLimit) {
  */
 export function referrerClaimReleaseBody() {
   return { decision: "declined", declineReason: "cannot_support", passReason: "only_refer_known" };
+}
+
+// QA-live-account-exclusivity (D-150000000): the demo-account lease lives in scripts/liveQaAccountLease.mjs, a
+// dependency-free module the demo-accounts-lease jobs run before pnpm install; these re-exports keep the
+// existing helpers importable from here.
+export {
+  DEMO_ACCOUNT_LEASE_POLL_MS, DEMO_ACCOUNT_LEASE_REF, DEMO_ACCOUNT_LEASE_TAG, DEMO_ACCOUNT_LEASE_TTL_MS,
+  DEMO_ACCOUNT_LEASE_WAIT_MS, leaseBlocksRun, leaseHolderFromMessage,
+} from "./liveQaAccountLease.mjs";
+
+/** QA-live-account-exclusivity: the seeker request rows carrying this run's own note text only. */
+export function requestsWithNote(rows, note) {
+  if (!Array.isArray(rows) || typeof note !== "string" || !note.trim()) return [];
+  return rows.filter(row => object(row) && row.pitch === note);
+}
+
+/** QA-live-account-exclusivity: this run's own request ledger rows are identical across two ledger reads. */
+export function ownLedgerUnchanged(before, after, requestId) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  return JSON.stringify(ledgerFor(before, requestId)) === JSON.stringify(ledgerFor(after, requestId));
 }

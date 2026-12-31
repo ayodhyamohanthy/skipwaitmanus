@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-moderation-appeal",
   "branch": "agent/queue/agent-act-moderation-appeal",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-18000000",
   "dependsOn": [],
   "epic": "ROADMAP",
