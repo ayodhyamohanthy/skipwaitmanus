@@ -388,11 +388,12 @@ describe("agent employer-talent unlock auth refusals (D-443 (2), D-100000000)", 
 
   it("shares the employer tools 30-a-minute limiter and answers 429 with Retry-After", async () => {
     const app = makeApp();
-    for (let i = 0; i < 30; i += 1) expect((await request(app.app).post(URL).send({})).status).toBe(401);
-    const over = await request(app.app).post(URL).send({});
-    expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
-    expect(over.headers["retry-after"]).toBeDefined();
+    const responses = await Promise.all(Array.from({ length: 31 }, () => request(app.app).post(URL).send({})));
+    expect(responses.filter(res => res.status === 401)).toHaveLength(30);
+    const limited = responses.filter(res => res.status === 429);
+    expect(limited).toHaveLength(1);
+    expect(limited[0]!.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(limited[0]!.headers["retry-after"]).toBeDefined();
     expect(app.unlockTalent).not.toHaveBeenCalled();
   });
 
