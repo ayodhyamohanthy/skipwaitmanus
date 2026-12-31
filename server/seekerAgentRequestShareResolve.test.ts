@@ -14,6 +14,7 @@ import type { RequestShareResolveOutcome } from "./requestShareStore";
 import {
   registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps,
 } from "./seekerAgentRoutes";
+import { registerRequestShareRoutes } from "./requestShareRoutes";
 
 const NOW = new Date("2026-12-31T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -295,6 +296,26 @@ describe("POST /api/agent/v1/request-shares/resolve (D-443 (2), D-17000000)", ()
       expect(JSON.stringify(app.events)).not.toContain(TOKEN);
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_share_resolved", outcome: "success", userId: 7, grantId: 1 }));
     }
+  });
+
+  it("leaves the person's session-only POST /api/request-shares/:token/resolve unchanged beside the agent route", async () => {
+    const agent = makeApp();
+    const personResolve = vi.fn(async () => ({ shareId: 5, response: { state: "review", nextHref: NEXT_HREF } }));
+    registerRequestShareRoutes(agent.app, {
+      resolveIdentity: async () => undefined,
+      store: async () => ({ resolve: personResolve }) as never,
+      enabled: () => true,
+      now: () => NOW.getTime(),
+    });
+    const person = await request(agent.app).post(`/api/request-shares/${TOKEN}/resolve`).set("Sec-Fetch-Site", "same-origin").send({});
+    expect(person.status).toBe(401);
+    expect(person.body).toEqual({ error: "sign_in_required" });
+    expect(personResolve).not.toHaveBeenCalled();
+
+    const agentRes = await postResolve(agent.app);
+    expect(agentRes.status).toBe(200);
+    expect(agentRes.body).toEqual({ state: "review", nextHref: NEXT_HREF });
+    expect(agent.resolve).toHaveBeenCalledWith({ userId: 7, token: TOKEN });
   });
 
   it("audits the outcome only and never records the token, a hash, share id, request id, company, seeker id or state", async () => {
