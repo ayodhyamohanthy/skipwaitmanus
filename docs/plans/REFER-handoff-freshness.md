@@ -1,6 +1,6 @@
 # REFER-handoff-freshness: the referrer hand-off can transfer a held request to a stale or bounced colleague
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-15000000000.md) · `agent/queue/refer-handoff-freshness` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-21000000000.md) · `agent/queue/refer-handoff-freshness` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a holder of a pending referral request hands it to a colleague, and the recipient gate checks only "verified employee ever" (no 30-day window, no bounce column). A colleague whose work email is older than 30 days or bounced becomes the referrer and receives the request — though D-494 says a stale work email is not a verified referrer and nothing is routed to them, and every other referrer surface refuses them.
 
@@ -44,7 +44,7 @@ New cases fail on main `120c3ac15d` (with `REVERIFY_ENFORCE=true`, a stale or bo
 ## Sources
 
 - Code on origin/main `120c3ac15d0e950c1f9885a2ae61acca40724eb9`: `server/referHandoffRoutes.ts:32,62-198,133-135,147-149,166-174,186-190,225-233`; `server/referHandoffRoutes.test.ts:46-55,195-197`; `shared/referHandoff.ts:17,99-101`; `server/seekerAgentRoutes.ts:2500`; `server/seekerAgentDeps.ts:747-758`; `server/referrerAvailability.ts:69-86`; `server/db.ts:193-238,3444`; `shared/reverify.ts:4,35-53`; `wrangler.jsonc:145`.
-- D-15000000000, D-494, D-724, D-556, D-577, D-3100000, D-443, D-153, D-437, D-434, D-200, D-085, D-515.
+- D-21000000000, D-494, D-724, D-556, D-577, D-3100000, D-443, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 
