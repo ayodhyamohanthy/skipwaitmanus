@@ -18,6 +18,7 @@ import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createRequestShareStore, type RequestShareDb } from "../server/requestShareStore";
 import { registerRequestShareRoutes } from "../server/requestShareRoutes";
 import { installReferrerSessionGate, type ReferrerSessionGateDeps } from "../server/referrerSessionGate";
+import { settleConsent } from "./consent";
 
 const CAPTURE_DIR = path.resolve(import.meta.dirname, "../design/goal-ui/captures/request-sharing");
 const VITE_PORT = 3188;
@@ -490,6 +491,7 @@ test.describe("request sharing composed privacy and recovery journeys (isolated 
       });
       const page = await owner.newPage();
       await page.goto(`${viteOrigin}/requests`);
+      await settleConsent(page);
       await expect(page.getByRole("heading", { name: "Get your referrals answered." })).toBeVisible();
       await page.getByRole("button", { name: "Share this request" }).click();
       const dialog = page.getByRole("dialog");
