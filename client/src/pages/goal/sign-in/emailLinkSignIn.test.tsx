@@ -347,3 +347,40 @@ describe("D-406 seeker email sign-in", () => {
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
   });
 });
+
+// REFER-signin-email-link-return (D-10000000000000000000): a referrer's emailed one-click link carries the page
+// that asked for sign-in and lands there, and any unsafe or malformed value falls back to referrer setup.
+describe("REFER-signin-email-link-return referrer emailed link returnTo", () => {
+  it("verifies a referrer link carrying a validated returnTo on the work-email code endpoint and lands on the waiting request", async () => {
+    const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r", returnTo: "/referrer?request=9" }));
+    openAt(link.hash, link.search);
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    expect(calls).toEqual([]);
+    expect(screen.getByTestId("email-link-confirm").textContent).toContain("ref@acme.com");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
+    expect(calls).toEqual([{ url: "/api/auth/otp/verify", body: { email: "ref@acme.com", code: "654321" } }]);
+  });
+
+  it("keeps a bare referrer link on referrer setup", async () => {
+    const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" }));
+    openAt(link.hash, link.search);
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(calls[0].url).toBe("/api/auth/otp/verify");
+  });
+
+  it.each(["https://evil.example/x", "//evil.example/x", "/\\evil.example/x", "javascript:alert(1)"])(
+    "ignores an external or malformed query returnTo %s and lands referrer setup", async returnTo => {
+      const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" }));
+      openAt(link.hash, `?returnTo=${encodeURIComponent(returnTo)}`);
+      stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    });
+});

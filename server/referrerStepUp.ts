@@ -11,6 +11,7 @@ import { referralRequests, referrerContinuityIntents, referrerStepUps } from "..
 import { REFERRER_STEP_UP_PURPOSE, type ReferrerStepUpPurpose } from "../shared/referrerStepUp";
 import * as db from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { captureServerError } from "./sentry";
 import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
 
@@ -69,7 +70,7 @@ export const sha256Hex = (value: string): string => createHash("sha256").update(
 export const stepUpCodeHash = (challengeId: string, emailFingerprint: string, code: string): string => sha256Hex(`${challengeId}:${emailFingerprint}:${code}`);
 
 export type StepUpAccount = { id: number; suspended?: boolean | null; sessionsValidAfter?: Date | null };
-export type StepUpProfile = { accountType?: string | null; workEmailDomain?: string | null; workEmailVerifiedAt?: Date | null } | undefined;
+export type StepUpProfile = { accountType?: string | null; workEmailDomain?: string | null; workEmailVerifiedAt?: Date | null; workEmailBouncedAt?: Date | null } | undefined;
 
 /**
  * Whether a proof still opens referrer actions for this request (§0b.3). Every
@@ -105,6 +106,8 @@ export function stepUpProofRefusal(proof: StepUpRecord | undefined, context: Ste
   if (!profile?.workEmailDomain) return "no_work_email";
   if (profile.workEmailDomain !== proof.workEmailDomain) return "proof_other_work_email";
   if (!isVerifiedEmployeeOfCompany(profile, proof.workEmailDomain)) return "work_email_not_verified";
+  // D-494: a work email older than 30 days or bounced at any time stops admitting a step-up proof.
+  if (!isReferrerReverifyCurrent(profile.workEmailVerifiedAt, context.now, profile.workEmailBouncedAt)) return "work_email_not_current";
   if (profile.workEmailVerifiedAt && profile.workEmailVerifiedAt.getTime() > proof.verifiedAt.getTime()) return "work_email_reverified_after_proof";
   // A proof from an ended employment version (or issued for an ended work address) never acts for the current employer.
   if (employment !== undefined) {

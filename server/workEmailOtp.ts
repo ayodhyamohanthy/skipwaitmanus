@@ -8,7 +8,7 @@ import { EMAIL_SIGN_IN_LINK_ENABLED, emailSignInLink } from "../shared/emailSign
 import { captureServerError } from "./sentry";
 import { resolve4, resolveMx } from "node:dns/promises";
 
-/** `seeker` names the plane that asked, so a D-406 sign-in link finishes on the right verify endpoint. `confirmCompany` sends the D-494 day-25 / renewal confirm email instead. `returnTo` is the validated seeker page the emailed link returns to (D-1101). */
+/** `seeker` names the plane that asked, so a D-406 sign-in link finishes on the right verify endpoint. `confirmCompany` sends the D-494 day-25 / renewal confirm email instead. `returnTo` is the validated same-site page the emailed sign-in link returns to (D-1101, REFER-signin-email-link-return). */
 export type WorkEmailOtpDeliveryInput = { to: string; code: string; seeker?: boolean; confirmCompany?: string; returnTo?: string };
 export type WorkEmailOtpSendResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "rate_limited" | "invalid_email" | "invalid_domain"; retryAfterSeconds?: number };
 /** The answer to a code check (P0-email-code-server, D-491). Only `ok` signs in; a rate-limited check is never a wrong code. */
@@ -267,7 +267,7 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
       }
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       const startedAt = now();
-      const delivery: { sent: boolean; reason: string; providerStatus?: number; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}), ...(context.confirmCompany ? { confirmCompany: context.confirmCompany } : {}), ...(context.seeker && context.returnTo ? { returnTo: context.returnTo } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
+      const delivery: { sent: boolean; reason: string; providerStatus?: number; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}), ...(context.confirmCompany ? { confirmCompany: context.confirmCompany } : {}), ...(context.returnTo ? { returnTo: context.returnTo } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
       const outcome: OtpSendLine["outcome"] = delivery.sent ? "sent" : delivery.reason === "not_configured" ? "not_configured" : delivery.reason === "suppressed" ? "suppressed" : "delivery_failed";
       try {
         logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, addressHash: workEmailStorageKeys(email).write, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
@@ -332,7 +332,7 @@ function signInLinkOrigin(): string {
 export function signInEmailMessage(input: WorkEmailOtpDeliveryInput, options: { enabled?: boolean; origin?: string } = {}): { subject: string; text: string; html?: string } {
   const base = otpEmailMessage(input.code);
   if (!(options.enabled ?? EMAIL_SIGN_IN_LINK_ENABLED)) return base;
-  const link = emailSignInLink(options.origin ?? signInLinkOrigin(), { email: input.to, code: input.code, plane: input.seeker ? "s" : "r", ...(input.seeker && input.returnTo ? { returnTo: input.returnTo } : {}) });
+  const link = emailSignInLink(options.origin ?? signInLinkOrigin(), { email: input.to, code: input.code, plane: input.seeker ? "s" : "r", ...(input.returnTo ? { returnTo: input.returnTo } : {}) });
   return {
     subject: `${input.code} is your skipwait.me sign-in code`,
     text: `Your skipwait.me sign-in code is ${input.code}. It expires in 10 minutes and works once.\n\nOr sign in with one click:\n${link}\n\nIf you did not request it, ignore this email - nothing changes.`,
