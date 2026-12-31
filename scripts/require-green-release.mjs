@@ -163,6 +163,14 @@ const NO_VERDICT = new Set(["cancelled", "skipped"]);
 // How many green CI runs on main the same-tree search looks at, newest first, before refusing. Bounded
 // because each candidate costs one commit read and a gate that walks all of main is a gate that hangs.
 const SAME_TREE_CANDIDATES = 10;
+// PROCESS-ci-main-queue (31 Dec 2026): the ten-run window lost the byte-identical tree of a cancelled-run main
+// commit as newer green runs accumulated. At 16:55 UTC on 31 Dec e21370c0's own CI run was cancelled and its
+// identical-tree run 52976080835 on 68cb0fed5 sat 56 first-parent merges back, outside the ten, so the web release
+// gate refused the live API commit solely for the cancelled run. The same-tree search also walks main's commit
+// history for the tree: one read per 100 commits, bounded by the page count below, and the matching commit's own
+// green run still has to pass the same required-job and journey checks as any other same-tree run.
+const SAME_TREE_HISTORY_PAGES = 5;
+const SAME_TREE_HISTORY_PER_PAGE = 100;
 // How many green main runs the ancestor-suite search looks at before refusing. Raised from ten to twenty-five on
 // 24 Dec 2026 (owner decision): a night of consecutive docs-classified merges pushed the nearest commit that had
 // actually run the suites outside ten, so every deploy in that stretch was refused even though a qualifying
@@ -530,13 +538,60 @@ export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
   // commits in the resolver's other copy. It is now one implementation in scripts/journeyEvidence.mjs, imported by
   // both, and this function is the gate's adapter: a verdict, or null when nothing qualified.
   const evidence = await journeyEvidenceFor({ gh, sha, jobsByRun, mainCap: SAME_TREE_CANDIDATES, prCap: PR_SAME_TREE_CANDIDATES });
-  if (!evidence.qualified) return null;
-  return {
-    state: "green",
-    sameTree: true,
-    verdict: evidence.verdict,
-    reason: `no CI run of ${sha} reached a verdict, but ${evidence.why}; releasing ${sha} on that run's evidence`,
-  };
+  if (evidence.qualified) return sameTreePass(evidence.verdict, evidence.why, sha);
+  // PROCESS-ci-main-queue (31 Dec 2026): when the newest green runs no longer include the identical tree, read
+  // main's own commit history for it before refusing.
+  return sameTreeHistoryVerdict({ gh, sha, jobsByRun });
+}
+
+const sameTreePass = (verdict, why, sha) => ({
+  state: "green",
+  sameTree: true,
+  verdict,
+  reason: `no CI run of ${sha} reached a verdict, but ${why}; releasing ${sha} on that run's evidence`,
+});
+
+/** Every required job ran on this head and passed. The same rule scripts/journeyEvidence.mjs applies to a same-tree run. */
+function requiredJobsPassed(jobs, head) {
+  return REQUIRED_JOBS.every(name => {
+    const named = jobs.filter(j => j.name === name);
+    return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === head);
+  });
+}
+
+/**
+ * PROCESS-ci-main-queue (31 Dec 2026): the same-tree search over main's commit history. A commit whose own CI
+ * run was cancelled is still released only on real green evidence for byte-identical bytes; when the identical
+ * tree is older than the newest SAME_TREE_CANDIDATES green runs, main's commit list names the commit instead
+ * of a fixed run window (a revert can restore an old tree). Exact tree sha equality only, and the matching
+ * commit's own green main run still has to pass the required jobs and the journeys step, exactly as in
+ * journeyEvidenceFor. Bounded at SAME_TREE_HISTORY_PAGES pages of 100 commits; one read per page plus one run
+ * list and one jobs read for each commit whose tree matches.
+ */
+export async function sameTreeHistoryVerdict({ gh, sha, jobsByRun }) {
+  const tree = await gh.commitTree(sha);
+  if (!tree) return null;
+  const seen = new Set([sha]);
+  for (let page = 1; page <= SAME_TREE_HISTORY_PAGES; page += 1) {
+    const commits = await gh.mainCommits(page);
+    if (!commits.length) break;
+    for (const commit of commits) {
+      if (seen.has(commit.sha)) continue;
+      seen.add(commit.sha);
+      if (commit.tree !== tree) continue;
+      const runs = releaseRuns(commit.sha, await gh.ciRunsOf(commit.sha))
+        .filter(r => r.status === "completed" && r.conclusion === "success")
+        .sort((a, b) => b.id - a.id);
+      for (const run of runs) {
+        const jobs = jobsByRun.get(run.id) ?? (await gh.ciJobs(run.id));
+        if (!requiredJobsPassed(jobs, commit.sha)) continue;
+        if (journeyProblem(jobs, commit.sha, runName(run))) continue;
+        return sameTreePass("qualified-by-same-tree", `its tree ${tree} is byte-identical to ${commit.sha}, which ${runName(run)} tested green with the journeys executed`, sha);
+      }
+    }
+    if (commits.length < SAME_TREE_HISTORY_PER_PAGE) break;
+  }
+  return null;
 }
 
 /**
@@ -1434,6 +1489,13 @@ export function gitHubClient({ apiUrl, repo, token, reader = "the Actions instal
     },
     async commitTree(sha) {
       return text((await get(`/commits/${sha}`))?.commit?.tree?.sha, "commit tree sha");
+    },
+    // PROCESS-ci-main-queue (31 Dec 2026): main's commit history with each commit's tree sha, newest first, one
+    // page of 100 per read, for the same-tree search that cannot rely on the newest-green-runs window holding the
+    // match. The list endpoint carries the commit object, tree sha included, so one page costs one read.
+    async mainCommits(page) {
+      const body = await get(`/commits?sha=${RELEASE_BRANCH}&per_page=${SAME_TREE_HISTORY_PER_PAGE}&page=${page}`);
+      return list(body, "commits").map(c => ({ sha: text(c?.sha, "commit sha"), tree: text(c?.commit?.tree?.sha, "commit tree sha") }));
     },
     // The parents of a commit. The merge-commit journey rule needs the second parent: that is the pull request's
     // head, and its pull-request run is where the journeys ran.

@@ -57,3 +57,4 @@
 ## Status
 
 - AGENT-READ-public-profile-drive-html: registered by CEO review (D-085, D-515 stand-in, agent readiness focus) on `docs/ceo-review-agent-read-public-profile-20261231`. `todo`, no claim or build yet.
+- AGENT-READ-public-profile-drive-html: in progress — DeepSeek · dead — 2027-01-01 — branch agent/queue/agent-read-public-profile-drive-html — red-first tests added and failed on missing modules; helpers/functions implemented and 51 new tests pass; existing company-page/explore suites stay green (66); full gate, PR and live check pending.
