@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-circles-signin-gate: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey), 31 Dec 2026, origin/main `8cdd429431`.
+- REFER-circles-signin-gate: done — 1b7f5f18ef — DeepSeek · 7f83 — 2026-12-31 — branch agent/queue/refer-circles-signin-gate — both signed-out gates keep the one primary `Sign in`/`openSignIn()` and add `referDoorHref("/circles")` / ``referDoorHref(`/circles/join/${code}`)`` with "Give referrals? You can sign in with your work email." plus lazy `ReferrerPasskeySignInLink` with the same `returnTo` and `primary={false}`; red-first pins in `circlesGoal.test.tsx` (door hrefs, copy, passkey returnTo, one Sign in, no fetch, source pin) and `loginRule.test.tsx` D-716 block (25/25 pass); `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass on merged origin/main `547c7c9bfd`; full local vitest 36,994 passed with 10 failures in 8 unrelated files (3 Mac-env script files `branchHygiene`/`syncClone`/`syncTidy`, rate-limiter timing tests that pass alone, `workosAuth` and `liveQaWorkflows` flakes); exact-head CI and post-release live readback pending (unverified).
