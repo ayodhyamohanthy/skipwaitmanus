@@ -71,7 +71,8 @@ describe("work email OTP message", () => {
   });
 });
 
-// D-1101: the seeker's emailed link carries the page that asked for sign-in; referrer and confirm links stay unchanged.
+// D-1101: the seeker's emailed link carries the page that asked for sign-in; REFER-signin-email-link-return
+// (D-10000000000000000000) does the same for the referrer sign-in link; the D-494 confirm link stays unchanged.
 describe("D-1101 sign-in email returnTo", () => {
   const linkIn = (text: string) => text.match(/https?:\/\/\S+/)?.[0] ?? "";
 
@@ -86,10 +87,18 @@ describe("D-1101 sign-in email returnTo", () => {
   it("keeps the referrer link and the D-494 confirm link byte-identical without a returnTo", () => {
     const referrer = signInEmailMessage({ to: "ref@acme.com", code: "654321" }, { enabled: true, origin: "https://skipwait.me" });
     expect(linkIn(referrer.text)).toBe("https://skipwait.me/sign-in#email-link&e=ref%40acme.com&c=654321&p=r");
-    const withReturnTo = signInEmailMessage({ to: "ref@acme.com", code: "654321", returnTo: "/ask" }, { enabled: true, origin: "https://skipwait.me" });
-    expect(linkIn(withReturnTo.text)).toBe(linkIn(referrer.text));
     const confirm = workEmailConfirmMessage("ref@acme.com", "654321", "Acme", { origin: "https://skipwait.me" });
     expect(linkIn(confirm.text)).toBe(linkIn(referrer.text));
+  });
+
+  it("puts a referrer returnTo in the sign-in link query and leaves its fragment and the confirm link unchanged", () => {
+    const message = signInEmailMessage({ to: "ref@acme.com", code: "654321", returnTo: "/referrer?request=9" }, { enabled: true, origin: "https://skipwait.me" });
+    const url = new URL(linkIn(message.text));
+    expect(url.search).toBe("?returnTo=%2Freferrer%3Frequest%3D9");
+    expect(parseEmailSignInHash(url.hash)).toEqual({ email: "ref@acme.com", code: "654321", plane: "r" });
+    expect(message.html).toContain(linkIn(message.text).replace(/&/g, "&amp;"));
+    const confirm = workEmailConfirmMessage("ref@acme.com", "654321", "Acme", { origin: "https://skipwait.me" });
+    expect(linkIn(confirm.text)).toBe("https://skipwait.me/sign-in#email-link&e=ref%40acme.com&c=654321&p=r");
   });
 
   it("threads the seeker returnTo through sendCode to the sender", async () => {
@@ -99,11 +108,12 @@ describe("D-1101 sign-in email returnTo", () => {
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ana@gmail.com", seeker: true, returnTo: "/ask" }));
   });
 
-  it("never forwards a returnTo on the referrer plane", async () => {
+  it("threads the referrer returnTo through sendCode to the sender", async () => {
     connectedDatabase();
     const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
-    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ref@acme.com", { returnTo: "/ask" });
-    expect(sendEmail.mock.calls[0][0]).not.toHaveProperty("returnTo");
+    await createWorkEmailOtpService({ sendEmail, now: () => 1_900_000_000_000 }).sendCode("ref@acme.com", { returnTo: "/referrer?request=9" });
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: "ref@acme.com", returnTo: "/referrer?request=9" });
+    expect(sendEmail.mock.calls[0][0]).not.toHaveProperty("seeker");
   });
 });
 
