@@ -14,7 +14,7 @@
  * both India, otherwise global - never by IP alone.
  *
  * Banded sales are configured on: BANDED_SALES_ON = true (this file:115) and
- * wrangler.jsonc:115 sets BANDED_SALES_ENABLED to "true". The client shows
+ * wrangler.jsonc:119 sets BANDED_SALES_ENABLED to "true". The client shows
  * this catalog by default (client/src/lib/planFamilyFlag.ts:11);
  * planFamilyV2Enabled below has no runtime callers; it does not gate
  * every reader. Catalog configuration alone is not proof of a completed
@@ -205,7 +205,7 @@ export const FOUNDING_TERMS = {
   basePriceLock: "continuously_active",
 } as const;
 
-/** Compatibility helper with no runtime callers and an env default of false; sales use BANDED_SALES_ON (this file:115) and wrangler.jsonc:115.
+/** Compatibility helper with no runtime callers and an env default of false; sales use BANDED_SALES_ON (this file:115) and wrangler.jsonc:119.
  *  The environment is the caller's, and the default is empty on purpose: this module is imported by the Worker,
  *  which has no `process`, so a `process.env` default would be a runtime error on the edge path. */
 export function planFamilyV2Enabled(env: Record<string, string | undefined> = {}): boolean {
