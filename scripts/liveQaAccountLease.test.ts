@@ -43,7 +43,8 @@ describe("holderUsageConcluded", () => {
   });
 
   it("takes over a queued run whose demo-account jobs finished while its release job waits", () => {
-    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: "unit", status: "skipped" }, releaseJob])).toBe(true);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: "unit", status: "completed", conclusion: "skipped" }, releaseJob])).toBe(true);
+    expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: "lint", status: "skipped" }, releaseJob])).toBe(true);
     expect(holderUsageConcluded({ status: "queued", conclusion: "" }, [usageJob, { name: DEMO_ACCOUNT_LEASE_RELEASE_JOB, status: "waiting" }])).toBe(true);
   });
 
