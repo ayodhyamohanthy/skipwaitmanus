@@ -2618,7 +2618,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const identity = await deps.resolveIdentity(req);
       if (!identity || identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
       // The baseline block is deliberately separate from the live funnel: it is the
-      // measurement D-018 asks for (D-034/D-037 need it), and null when unwired so the
+      // measurement D-018 asks for (D-064 counts need it), and null when unwired so the
       // panel shows nothing rather than invented numbers.
       const [health, baseline] = await Promise.all([
         deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, activationFunnel: null },
