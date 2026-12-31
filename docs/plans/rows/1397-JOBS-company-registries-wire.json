@@ -11,7 +11,7 @@
   "id": "JOBS-company-registries-wire",
   "title": "The built company-registry lookup never runs: wire GLEIF, SEC EDGAR and Companies House into the directory/discovery caller and declare and forward COMPANIES_HOUSE_API_KEY (D-609)",
   "lane": "jobs-company-registries-wire",
-  "branch": "agent/queue/jobs-company-registries-wire",
+  "branch": "agent/queue/jobs-company-registries-wire-20261231",
   "owns": [
     "server/companyRegistries.ts",
     "server/companyRegistries.test.ts",
