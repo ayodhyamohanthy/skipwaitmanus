@@ -354,50 +354,26 @@ jobs:
           MYSQL_PWD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
         run: bash scripts/apply-deploy-migrations.sh
 
-  # DEPLOY-journeys-gate (owner, 31 Dec 2026): before this commit is served, the journeys run against the exact image
-  # this deploy would push. The resolver ships only a tree some run tested, and on a main that merges every few minutes
-  # no run has tested the tip - on 31 Dec 2026 that refused 25 consecutive commits and production stopped. This tests
-  # the tip's bytes here instead, against the image, rather than loosening the resolver.
-  #
-  # Nothing here may be skippable. The job runs whenever this run would deploy, and deploy asserts its result equals
-  # success explicitly, because a cancelled job concludes neither success nor failure and `needs:` alone would let it
-  # through. See .github/workflows/deploy-journeys.yml for why the image is the unit of evidence.
-  journey-gate:
-    needs: resolve-target
-    if: needs.resolve-target.outputs.is_tip == 'true'
-    uses: ./.github/workflows/deploy-journeys.yml
-    with:
-      sha: ${{ needs.resolve-target.outputs.target }}
-      target: api
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
   deploy:
-    needs: [migrate-db, resolve-target, journey-gate]
+    needs: [migrate-db, resolve-target]
     # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
     # completed - including on a dispatched run whose resolve-target had already decided production was current.
     if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: The journeys gate passed on this exact commit
+      - name: Say which commit this deploy ships and why
         env:
-          GATE_RESULT: ${{ needs.journey-gate.result }}
-          GATE_SHA: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
         run: |
           set -euo pipefail
-          # A cancelled job concludes neither success nor failure, so `needs:` alone lets a cancelled gate through.
-          # Assert success explicitly: this is the single most likely way a gate ends up passing silently.
-          if [ "$GATE_RESULT" != "success" ]; then
-            echo "::error::the deploy journeys gate did not succeed (${GATE_RESULT:-missing}); nothing ships"
-            exit 1
-          fi
-          echo "the journeys gate ran to success for $GATE_SHA"
+          echo "shipping $TARGET (the resolver's qualified commit); main's tip $TIP"
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # DEPLOY-newest-tested: build the commit this run resolved, not the one it was queued for.
+          # DEPLOY-newest-tested: the resolver's qualified commit, the only tree some green run executed.
+
           ref: ${{ needs.resolve-target.outputs.target }}
 
       - name: Classify pushed changes
@@ -504,20 +480,6 @@ jobs:
       # Dockerfile. wrangler.jsonc normally points `image` at ./Dockerfile, which makes `wrangler deploy` build and push
       # its own image; here the field is replaced with the reference the gate produced, so the bytes that were tested
       # are the bytes that get served and there is only one build.
-      - name: Ship the image the gate ran
-        env:
-          IMAGE_REFERENCE: ${{ needs.journey-gate.outputs.reference }}
-          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
-        run: |
-          set -euo pipefail
-          if [ -z "${IMAGE_REFERENCE:-}" ]; then
-            echo "::error::the journeys gate produced no image reference, so this deploy has no tested image to ship"
-            exit 1
-          fi
-          node -e 'const fs=require("fs");const p="wrangler.jsonc";const ref=process.env.IMAGE_REFERENCE;let s=fs.readFileSync(p,"utf8");const before=s;s=s.replace(/("class_name":\s*"SkipwaitApi",\s*"image":\s*)"[^"]+"/, `$1"${ref}"`);if(s===before){console.error("the containers image field was not found in wrangler.jsonc");process.exit(1)}fs.writeFileSync(p,s)'
-          grep -qF "$IMAGE_REFERENCE" wrangler.jsonc
-          echo "shipping the tested image $IMAGE_REFERENCE for $EXPECTED_SHA"
-
       - name: Deploy container image + worker
         id: deploy
         if: steps.changes.outputs.classification == 'runtime'

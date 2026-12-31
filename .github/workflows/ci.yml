@@ -594,7 +594,12 @@ jobs:
   # back to the head schema and warns, so a broken tool never reddens a pull
   # request for a reason that is not a breach.
   e2e-shard:
-    name: e2e journeys (shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 4 }})
+    # CI-journeys-ran (owner, 31 Dec 2026): the aggregate below must be able to tell "four shards passed"
+    # from "four shards ran nothing", which is what a non-UI pull request produces. The shard job hands it the
+    # classifier's answer, so a green that means nothing ran cannot be reported without saying so.
+    outputs:
+      journeys_ran: ${{ steps.ui.outputs.ui_relevant }}
+    name: e2e journeys (shard ${{ matrix.shard }}/${{ github.event_name == 'push' && 1 || 4 }})
     # QUEUE-main-light (owner, 27 Dec 2026): the journey suite runs on pull requests, where a red can still stop a
     # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
     # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
@@ -602,7 +607,14 @@ jobs:
     # CI-e2e-measure (29 Dec 2026): a dispatch runs the same job, so a spec named in `e2e_files` is timed on the
     # runner, config and database a shard uses. The job-level `if` cannot see `matrix` (it is evaluated before the
     # matrix expands), so the shard-1 restriction lives on the steps that do the work.
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    # CI-main-journeys (owner, 31 Dec 2026): a push to main runs the journeys too. QUEUE-main-light (27 Dec)
+    # kept them off the push path for speed, and that made every main tip evidence-free: the deploy resolver
+    # ships only a commit whose own tree executed the journeys, so it walked back through main until it found
+    # one whose pull request had been classified UI-relevant - about two hours of lag, every deploy. A main
+    # push now runs the whole suite in ONE shard (matrix below), so the tip carries its own evidence at the
+    # cost of one job slot. The classifier is deliberately not consulted here: on main the journeys always run,
+    # so the judgement that decides whether a pull request needs them never stands between a tip and its proof.
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -621,7 +633,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('[1]') || fromJSON('[1, 2, 3, 4]') }}
+        shard: ${{ github.event_name == 'push' && fromJSON('[1]') || fromJSON('[1, 2, 3, 4]') }}
     # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
     # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
     # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,
@@ -818,7 +830,7 @@ jobs:
             '
             exit $status
           fi
-          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
+          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} --shards ${{ github.event_name == 'push' && 1 || 4 }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts
       # NO-SHOW-ban (D-1141): the warning's own proof, on the runner and browser the journeys already use.
       # One spec, two widths, one server started with NO_SHOW_BAN_ENABLED=true - no extra job, no matrix.
       # The spec asserts the server really is in that state before it looks for the warning, so a page
@@ -922,17 +934,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
+          JOURNEYS_RAN: ${{ needs.e2e-shard.outputs.journeys_ran }}
         run: |
           set -euo pipefail
-          if [ "$SHARD_RESULT" = "success" ]; then
-            echo "All four e2e shards passed."
+          if [ "$SHARD_RESULT" = "success" ] && [ "$JOURNEYS_RAN" = "true" ]; then
+            echo "Every e2e shard that was planned ran its journeys and passed."
             exit 0
           fi
-          # QUEUE-main-light: the shards do not run on a push to main, so there this job has nothing to aggregate and a
-          # skipped shard is the design rather than a hidden failure. It still always starts, and a skipped shard on a
-          # pull request or on the scheduled run is still reported red below.
-          if [ "$SHARD_RESULT" = "skipped" ] && [ "${{ github.event_name }}" = "push" ]; then
-            echo "No e2e shards on ${{ github.event_name }} by design; nothing to aggregate."
+          # CI-journeys-ran (owner, 31 Dec 2026): the shards can be green having started no browser - a pull request
+          # whose change cannot reach a journey skips every step. That is by design for a pull request, so it stays
+          # green, but it cannot be green *silently*: this says it in the log, in an annotation and on the run summary.
+          # CI-main-journeys: a push to main always runs the journeys now, so a skipped shard there is a real problem
+          # and falls through to the red below rather than being exempted.
+          if [ "$SHARD_RESULT" = "success" ] && [ "$JOURNEYS_RAN" != "true" ]; then
+            echo "::warning title=Journeys did not run::no shard started a browser: this change cannot reach a journey, so the check is green because nothing ran, not because the journeys pass."
+            {
+              echo "### e2e journeys: nothing ran"
+              echo ""
+              echo "No shard started a browser, because this change cannot reach a journey. The check is green because nothing ran; it is not evidence that the journeys pass. A push to main always runs them, so this state exists only on a pull request."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."

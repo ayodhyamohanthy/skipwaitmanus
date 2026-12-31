@@ -45,13 +45,6 @@ const JSON_HEADERS = Object.freeze({ "content-type": "application/json" });
 const SHORTFALL_NOTE = "Not applicable to the only permitted live account: the D-393 sandbox replenishes the demo seeker's free allowance to the monthly allowance before every sandbox request (D-393, D-458), so a credit shortfall cannot occur without a production database change, which D-410 forbids. The needs_referrals refusal is covered by server/seekerAgentSend.test.ts and server/seekerAgentAutoSend.test.ts.";
 
 const safeJson = async response => { try { return await response.json(); } catch { return null; } };
-// Playwright's protocol calls for page creation and response-body reads carry no timeout (kNoTimeout). Keep a
-// bounded wait on the one body read on the auto-send path so a stalled response fails the step instead of
-// hanging the job until its 30-minute timeout.
-const within = (promise, label, ms = TIMEOUT) => Promise.race([
-  promise,
-  new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
-]);
 const fetchJson = async (url, init = {}) => {
   const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
   return { status: response.status, body: await safeJson(response), retryAfter: response.headers.get("retry-after") };
@@ -559,8 +552,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const autoTogglePromise = autoPage.waitForResponse(response => pathOf(response.url()) === `/api/seeker/agents/${autoGrantId}/auto-send` && response.request().method() === "POST", { timeout: TIMEOUT });
     await confirmButton.click();
     const autoToggle = await autoTogglePromise;
-    const autoToggleBody = await within(safeJson(autoToggle), "auto-send response body");
-    requireStep("auto-send-enable", autoToggle.status() === 200 && autoToggleBody?.autoSend === true, `HTTP ${autoToggle.status()}`);
+    // Do not read the Playwright response body here: response.json() carries no timeout and stalled 30s in
+    // run 52909701802; the 200 status, the "Auto-send is on" state and the API read below prove the toggle.
+    requireStep("auto-send-enable", autoToggle.status() === 200, `HTTP ${autoToggle.status()}`);
     await autoRow.getByText("Auto-send is on", { exact: true }).waitFor({ state: "visible", timeout: TIMEOUT });
     await autoPage.screenshot({ path: path.join(outDir, "agents-auto-send-1280.png"), fullPage: true });
     summary.captures.push({ name: "agents-auto-send-1280.png", width: 1280, status: 200, ok: true });

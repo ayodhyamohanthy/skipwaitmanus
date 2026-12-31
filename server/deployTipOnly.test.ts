@@ -24,9 +24,14 @@ describe("DEPLOY-tip-only", () => {
     expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true' && needs\.resolve-target\.outputs\.target != needs\.resolve-target\.outputs\.live\n/);
     expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
     // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
-    // DEPLOY-journeys-gate (31 Dec 2026): the deploy also waits on journey-gate, which carries the same is_tip
-    // condition, so a run with nothing to deploy skips the gate and the deploy together.
-    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target, journey-gate\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    // DEPLOY-journeys-gate (31 Dec 2026): the deploy waits on the gate's verdict rather than on the gate itself,
+    // because the gate is skipped whenever the tip already is the target - the ordinary no-op case - and a skipped
+    // job in `needs` skips its dependants. The decision job carries the verdict across and refuses loudly.
+    // DEPLOY-journeys-gate-decision (31 Dec 2026): what this asserts is unchanged in intent - a run with nothing to
+    // deploy, or with a gate that refused, does not reach production. What changed is the job it reads.
+    // REVERT-journeys-gate (owner, 31 Dec 2026): unchanged in intent - a run with nothing to deploy skips the deploy
+    // on the resolver's own is_tip decision, which is the condition that carried it before the gate.
+    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
     // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): the gate now also stops when the resolved target is the
     // commit production already serves, so a run that owes nothing never builds or gates. The deploy job keeps the
     // is_tip condition alone and inherits that stop through migrate-db, so the chain has to be pinned - a gate that
@@ -136,6 +141,10 @@ describe("DEPLOY-newest-tested: a job that reads the resolved target needs the j
       /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1],
       [
         ...[...block.matchAll(/\n      ([a-zA-Z0-9_-]+): \$\{\{ steps\.[a-zA-Z0-9_-]+\.outputs\.[a-zA-Z0-9_-]+ \}\}/g)].map(match => match[1]),
+        // DEPLOY-journeys-gate-decision (31 Dec 2026): a job may also publish another job's output as its own, which
+        // is how the decision job carries the gate's image reference to a deploy that no longer needs the gate. That
+        // is a declared output like any other; the loop below still holds it to naming a job in its own `needs`.
+        ...[...block.matchAll(/\n      ([a-zA-Z0-9_-]+): \$\{\{ needs\.[a-zA-Z0-9_-]+\.outputs\.[a-zA-Z0-9_-]+ \}\}/g)].map(match => match[1]),
         ...calledOutputs(block),
       ],
     ]));

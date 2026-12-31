@@ -62,7 +62,9 @@ export function useReferrerAccess(options?: { defer?: boolean }): ReferrerAccess
   const deferred = Boolean(options?.defer) && !afterFirstPaint;
   const query = useQuery({
     queryKey: referrerAccessKey(userId ?? null),
-    queryFn: () => fetchCompanyAccess(fetchToken, { early: takePrefetchedQueue("access") }),
+    // The verdict belongs to the screen that asked: an unmount or an invalidation aborts the read
+    // instead of leaving it to finish into a 499 for a page nobody is on (WEBAPP-68, 31 Dec 2026).
+    queryFn: ({ signal }) => fetchCompanyAccess(fetchToken, { early: takePrefetchedQueue("access"), signal }),
     enabled: Boolean(isSignedIn) && !deferred,
     retry: 1,
     refetchOnWindowFocus: false,

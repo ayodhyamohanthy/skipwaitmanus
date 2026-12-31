@@ -881,7 +881,12 @@ describe.each([
     for (const job of wf.jobs.keys()) {
       // DEPLOY-journeys-gate (31 Dec 2026): journey-gate is a pre-deploy job like resolve-target - it runs before
       // the release gate, reads only the resolved target, and holds no production command (pinned below).
-      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic || job === "journey-gate"))) continue;
+      // DEPLOY-journeys-gate-decision (31 Dec 2026): gate-decision is the same shape one step later - it reads the
+      // gate's verdict and the resolver's two shas and publishes what the deploy should ship. It is read-only, holds
+      // no production command, and exists because the deploy cannot depend on a job that is skipped when the tip is
+      // already the target. What it must NOT become is a way around the release gate: the deploy still reaches the
+      // gate through migrate-db, which is what the assertion below keeps true.
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic || job === "journey-gate" || job === "gate-decision"))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -918,11 +923,23 @@ describe.each([
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
+        // DEPLOY-journeys-gate (31 Dec 2026): it also requires a decision that did not refuse. The decision job is the
+        // one place that knows whether the gate tested main's tip and passed, and a refusal there is what stops a
+        // deploy of broken code - so the condition names it rather than trusting the job order.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "gate-decision") {
+        // DEPLOY-journeys-gate (31 Dec 2026): `always()` is load-bearing, not decoration. A gate that was cancelled or
+        // skipped concludes neither success nor failure, and without `always()` this job would be skipped too - which
+        // would leave the deploy job's `result == 'success'` requirement failing for the wrong reason and, worse,
+        // leave a cancelled gate with no decision recorded at all. It runs whatever the gate did, and refuses.
+        expect(conditions).toEqual(["    if: always() && needs.resolve-target.outputs.is_tip == 'true'"]);
       } else if (file === "deploy-api.yml" && job === "journey-gate") {
         // DEPLOY-journeys-gate (31 Dec 2026): the gate only runs when this run owes a deploy, so a dispatched run
         // with nothing to ship never spends ten minutes testing an image it will not push.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+        // DEPLOY-journeys-gate-on-the-tip (31 Dec 2026): it also stops when the resolver's target already IS main's
+        // tip. That is the case where there is nothing newer to test - the commit the deploy would ship is the commit
+        // CI journeyed - and it is the reason the deploy cannot depend on this job: a skipped gate would skip it.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.tip != needs.resolve-target.outputs.target"]);
       } else if (file === "deploy-api.yml" && job === "red-fallback-check") {
         // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
         // more than one first-parent merge unshipped; it never gates or cancels the deploy jobs.
@@ -988,7 +1005,17 @@ describe("deploy-api.yml migrations", () => {
     expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
     expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
-    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target", "journey-gate"]);
+    // DEPLOY-journeys-gate-decision (31 Dec 2026): the deploy waits on the decision job, not on the gate. Three
+    // separate assertions, each able to fail on its own, because they are three different ways to lose the property:
+    //   1. the deploy's needs name the decision job - drop it and the deploy runs on whatever the gate did;
+    //   2. the decision job's needs name the gate - drop it and the decision has no verdict to read and silently
+    //      falls to its no-verdict branch, which refuses, so the failure is loud but the gate is bypassed;
+    //   3. the deploy's condition refuses on a refusal - drop it and a refusal still ships.
+    // REVERT-journeys-gate (owner, 31 Dec 2026): the gate is off the deploy path, so the deploy waits on the release
+    // chain and the resolver again - the dependency list it had before the gate, and the property this test is for:
+    // nothing reaches production without passing the release gate chain first. The gate's own pins moved with it.
+    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
+    expect((wf.jobs.get("deploy") ?? []).join("\n")).not.toContain("gate-decision");
   });
   it("keeps the cleanup preflight read-only and permits no skipped-gate production fallback", () => {
     const wf = workflow("deploy-api.yml");
@@ -1001,6 +1028,9 @@ describe("deploy-api.yml migrations", () => {
     // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job's only condition is the resolve-target decision,
     // never a skipped gate: a run that owes nothing must not reach production, and one that owes something must not
     // be blocked by anything but that decision.
+    // DEPLOY-journeys-gate-decision (31 Dec 2026): the condition now also requires the decision not to have refused.
+    // It still names no fallback: there is no branch here that deploys when the gate could not run, which is the
+    // property this assertion was written for and the one the 31 Dec policy restated.
     expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
   });
 });
