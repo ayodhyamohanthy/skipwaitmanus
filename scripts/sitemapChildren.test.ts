@@ -62,6 +62,42 @@ describe("the sitemap index and the children it names", () => {
     }
   });
 
+  it("JOBS-sitemap-latency: serves a repeat child fetch from the edge cache without rebuilding and keys it by deploy", async () => {
+    const stored = new Map<string, Response>();
+    const cache = {
+      match: async (request: Request) => stored.get(request.url)?.clone(),
+      put: async (request: Request, response: Response) => { stored.set(request.url, response.clone()); },
+    };
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://skipwait.me/jobs/1-role</loc></url></urlset>`;
+    let calls = 0;
+    const env = {
+      API: { fetch: async () => { calls += 1; return new Response(xml, { status: 200, headers: { "content-type": "application/xml" } }); } },
+      cache,
+      CF_PAGES_COMMIT_SHA: "build-a",
+    };
+    const first = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), env);
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toContain("max-age=3600");
+    expect(await first.text()).toBe(xml);
+    const etag = first.headers.get("etag");
+    expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
+    expect(calls).toBe(1);
+    const second = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), env);
+    expect(second.status).toBe(200);
+    expect(second.headers.get("cache-control")).toContain("max-age=3600");
+    expect(second.headers.get("etag")).toBe(etag);
+    expect(await second.text()).toBe(xml);
+    expect(calls).toBe(1);
+    const conditional = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml", { headers: { "if-none-match": etag ?? "" } }), env);
+    expect(conditional.status).toBe(304);
+    expect(conditional.headers.get("etag")).toBe(etag);
+    expect(await conditional.text()).toBe("");
+    expect(calls).toBe(1);
+    const nextBuild = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), { ...env, CF_PAGES_COMMIT_SHA: "build-b" });
+    expect(nextBuild.status).toBe(200);
+    expect(calls).toBe(2);
+  });
+
   it("answers 503 rather than an empty or a looping sitemap when the container does not answer", async () => {
     const failing = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), { API: { fetch: async () => { throw new Error("container down"); } } });
     expect(failing.status).toBe(503);

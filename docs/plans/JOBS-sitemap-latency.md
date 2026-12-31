@@ -48,4 +48,4 @@
 
 ## Status
 
-- JOBS-sitemap-latency: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `577f501f73`, 31 Dec 2026; packet and row only, no runtime change yet.
+- JOBS-sitemap-latency: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/jobs-sitemap-latency
