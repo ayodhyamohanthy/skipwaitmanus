@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-door-signin-finish-telemetry",
   "branch": "agent/queue/refer-door-signin-finish-telemetry",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-12000000",
   "dependsOn": [],
   "epic": "ROADMAP",
