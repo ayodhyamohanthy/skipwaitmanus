@@ -45,6 +45,13 @@ const JSON_HEADERS = Object.freeze({ "content-type": "application/json" });
 const SHORTFALL_NOTE = "Not applicable to the only permitted live account: the D-393 sandbox replenishes the demo seeker's free allowance to the monthly allowance before every sandbox request (D-393, D-458), so a credit shortfall cannot occur without a production database change, which D-410 forbids. The needs_referrals refusal is covered by server/seekerAgentSend.test.ts and server/seekerAgentAutoSend.test.ts.";
 
 const safeJson = async response => { try { return await response.json(); } catch { return null; } };
+// Playwright's protocol calls for page creation and response-body reads carry no timeout (kNoTimeout). Keep a
+// bounded wait on the one body read on the auto-send path so a stalled response fails the step instead of
+// hanging the job until its 30-minute timeout.
+const within = (promise, label, ms = TIMEOUT) => Promise.race([
+  promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)),
+]);
 const fetchJson = async (url, init = {}) => {
   const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
   return { status: response.status, body: await safeJson(response), retryAfter: response.headers.get("retry-after") };
@@ -498,7 +505,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await grantRow.getByRole("button", { name: "Revoke", exact: true }).click();
     const revokeResponse = await revokeResponsePromise;
     requireStep("grant-revoked-ui", revokeResponse.status() === 200, `HTTP ${revokeResponse.status()}`);
-    await revokePage.close();
+    // Keep this page open for the auto-send UI below: creating another seeker page after payment-grant-auto hung
+    // indefinitely in two live runs (context.newPage has no timeout), so the auto-send section reuses it.
     const grantsAfterRevoke = await api(seekerCtx, "GET", "/api/seeker/agents");
     const revokedRow = Array.isArray(grantsAfterRevoke.body?.agents) ? grantsAfterRevoke.body.agents.find(agent => agent.id === revokeGrantId) : null;
     requireStep("grant-revoked-status", revokedRow?.status === "revoked", `status ${revokedRow?.status ?? "missing"}`);
@@ -541,8 +549,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const autoGrantId = autoGrant.grantId;
     state.createdGrantIds.add(autoGrantId);
     await ensureSandboxSpendGrant(autoGrantId, "payment-grant-auto");
-    const autoPage = await seekerCtx.newPage();
-    await autoPage.setViewportSize({ width: 1280, height: 900 });
+    const autoPage = revokePage;
     await autoPage.goto(`${ORIGIN}/agents`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
     const autoRow = autoPage.locator("li").filter({ hasText: `QA auto ${tag}` });
     await autoRow.waitFor({ state: "visible", timeout: TIMEOUT });
@@ -552,7 +559,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const autoTogglePromise = autoPage.waitForResponse(response => pathOf(response.url()) === `/api/seeker/agents/${autoGrantId}/auto-send` && response.request().method() === "POST", { timeout: TIMEOUT });
     await confirmButton.click();
     const autoToggle = await autoTogglePromise;
-    requireStep("auto-send-enable", autoToggle.status() === 200 && (await safeJson(autoToggle))?.autoSend === true, `HTTP ${autoToggle.status()}`);
+    const autoToggleBody = await within(safeJson(autoToggle), "auto-send response body");
+    requireStep("auto-send-enable", autoToggle.status() === 200 && autoToggleBody?.autoSend === true, `HTTP ${autoToggle.status()}`);
     await autoRow.getByText("Auto-send is on", { exact: true }).waitFor({ state: "visible", timeout: TIMEOUT });
     await autoPage.screenshot({ path: path.join(outDir, "agents-auto-send-1280.png"), fullPage: true });
     summary.captures.push({ name: "agents-auto-send-1280.png", width: 1280, status: 200, ok: true });
