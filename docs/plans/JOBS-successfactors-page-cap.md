@@ -44,3 +44,4 @@
 ## Status
 
 - JOBS-successfactors-page-cap: in progress — GPT-6 Astra · 7612 — 2026-12-31 — branch agent/queue/jobs-successfactors-page-cap
+- JOBS-successfactors-page-cap: done — 0ae74e31bc — GPT-6 Astra · 7612 — 2026-12-31 — branch agent/queue/jobs-successfactors-page-cap. SUCCESS_FACTORS_MAX_PAGES raised 400 -> 1200 (30,000 postings, EY's 394 pages with margin); SUCCESS_FACTORS_SWEEP_PAGE_BUDGET 120 pages (3,000 postings, Deloitte 100 pages still one sweep); a sweep that stops at its budget returns whole:false with boardCursorValue(rows, passStartedAt) in etag and the next sweep resumes there with the same pass stamp; a resumed read reaching the total is whole:false with passComplete true (no closing); failed page / two-changed-page stop / ceiling still fail closed (D-175); red-first successFactors.test.ts 4 failed then 22/22 pass; pnpm check, pnpm build, token audit, migration lint, deploy triggers pass.
