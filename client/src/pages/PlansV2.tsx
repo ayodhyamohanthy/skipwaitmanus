@@ -229,8 +229,8 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
         <p className="mt-2 text-g-small text-g-ink-2">{planIntroduction}</p>
         <p className="mt-2 text-g-small text-g-ink-3">
           {book === "INR"
-            ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
-            : "Founding-member global prices - set by your profile location, confirmed against your card's billing country at checkout."}
+            ? "Founding-member prices for India - set by your internet connection's country, confirmed against your card's billing country at checkout."
+            : "Founding-member global prices - set by your internet connection's country, confirmed against your card's billing country at checkout."}
         </p>
         <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">Plan names say which referrers you can reach, not how senior you are.</p>
         <p className="mt-1 max-w-[640px] text-g-small text-g-ink-3">Reach sets who you can ask. It never changes your place in a queue.</p>

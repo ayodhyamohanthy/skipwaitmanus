@@ -1070,6 +1070,56 @@ describe("seeker alerts digest sweep", () => {
   });
 });
 
+// ------------------------------------------------------------------------------------------------
+// 4b. ALERTS-insider-freshness (D-90000000, D-494): arrival and demand notices obey the live
+// work-email freshness rule while REVERIFY_ENFORCE=true
+// ------------------------------------------------------------------------------------------------
+
+describe("seeker alerts digest insider freshness", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const STALE_VERIFIED_AT = new Date(NOW - 45 * DAY);
+  const OLD_WATCHED_AT = new Date(NOW - 60 * DAY);
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const arrivalSeed = (options: { verifiedAt?: Date; bouncedAt?: Date | null; notifiedAt?: Date } = {}): Seed => [
+    [canonicalPeople, [person(10)]],
+    [users, [account(1, 10, { email: "seeker@example.test" }), account(3, 20, { email: "referrer@example.test" })]],
+    [profiles, [referrerProfile(1, 3, "acme.example", options.verifiedAt ?? VERIFIED_AT, { workEmailBouncedAt: options.bouncedAt ?? null })]],
+    [companies, [companyRow(71, "acme", "Acme Labs")]],
+    [companyDomains, [domainRow(1, 71, "acme.example", true)]],
+    [seekerJobAlerts, []],
+    [seekerAlerts, [watchRow(1, 1, "acme.example", { notifiedAt: options.notifiedAt ?? OLD_WATCHED_AT })]],
+    [seekerAlertDigestReceipts, []],
+    [operationalActivityLogs, []],
+  ];
+
+  it("sends no watched-company arrival notice for a stale or bounced referrer while REVERIFY_ENFORCE=true", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = sweepFixture(arrivalSeed({ verifiedAt: STALE_VERIFIED_AT }));
+    expect(await stale.run()).toEqual({ processed: 0, failed: 0 });
+    expect(stale.sent).toHaveLength(0);
+    const bounced = sweepFixture(arrivalSeed({ bouncedAt: new Date(NOW - DAY) }));
+    expect(await bounced.run()).toEqual({ processed: 0, failed: 0 });
+    expect(bounced.sent).toHaveLength(0);
+  });
+
+  it("still sends the watched-company arrival notice for a fresh referrer while REVERIFY_ENFORCE=true", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const f = sweepFixture(arrivalSeed());
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]!.subject).toBe("A verified insider joined a company you watch");
+    expect(f.sent[0]!.text).toContain("Acme Labs: a verified insider can now review referral requests.");
+  });
+
+  it("keeps counting a stale referrer while REVERIFY_ENFORCE is off (dry-run unchanged)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    const f = sweepFixture(arrivalSeed({ verifiedAt: STALE_VERIFIED_AT }));
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+  });
+});
+
 
 // ------------------------------------------------------------------------------------------------
 // 5. ALERTS-channels (D-571): best-effort channel delivery runs after the authoritative email
@@ -1152,6 +1202,7 @@ describe("seeker alerts digest sweep channel delivery", () => {
 // ------------------------------------------------------------------------------------------------
 
 describe("seeker alerts digest sweep demand join", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   const demandActivity = (id: number, actorUserId: number, companySlug: string, extra: Row = {}): Row => ({
     id, actorUserId, action: COMPANY_REFERRAL_DEMAND_ACTION, outcome: "success",
     resourceType: COMPANY_REFERRAL_DEMAND_RESOURCE, resourceId: companySlug,
@@ -1159,7 +1210,7 @@ describe("seeker alerts digest sweep demand join", () => {
     createdAt: new Date("2026-12-01T00:00:00.000Z"), ...extra,
   });
 
-  const demandSeed = (options: { withReferrer?: boolean; withJobAlert?: boolean; withoutWisher?: boolean } = {}): Seed => [
+  const demandSeed = (options: { withReferrer?: boolean; withJobAlert?: boolean; withoutWisher?: boolean; verifiedAt?: Date; bouncedAt?: Date | null } = {}): Seed => [
     [canonicalPeople, [
       person(40, { normalizedVerifiedEmail: "wisher@example.test" }),
       person(41, { suspended: true, normalizedVerifiedEmail: "suspended-wish@example.test" }),
@@ -1174,7 +1225,7 @@ describe("seeker alerts digest sweep demand join", () => {
       account(43, 43, { email: "seeker@reviewer.skipwait.me" }),
       account(50, 50, { email: "referrer@example.test" }),
     ]],
-    [profiles, options.withReferrer === false ? [] : [referrerProfile(1, 50, "newco.example", VERIFIED_AT)]],
+    [profiles, options.withReferrer === false ? [] : [referrerProfile(1, 50, "newco.example", options.verifiedAt ?? VERIFIED_AT, { workEmailBouncedAt: options.bouncedAt ?? null })]],
     [companies, [companyRow(80, "newco", "NewCo")]],
     [companyDomains, [domainRow(10, 80, "newco.example", true)]],
     [companyJobSources, options.withJobAlert ? [sourceRow(1, 80, "verified")] : []],
@@ -1231,6 +1282,24 @@ describe("seeker alerts digest sweep demand join", () => {
     expect(f.sent).toHaveLength(0);
     expect(f.rows(seekerAlertDigestReceipts)).toHaveLength(0);
     expect(f.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION)).toHaveLength(0);
+  });
+
+  it("sends no demand notice for a stale or bounced referrer while REVERIFY_ENFORCE=true", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = sweepFixture(demandSeed({ verifiedAt: new Date(NOW - 45 * DAY) }));
+    expect(await stale.run()).toEqual({ processed: 0, failed: 0 });
+    expect(stale.sent).toHaveLength(0);
+    expect(stale.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION)).toHaveLength(0);
+    const bounced = sweepFixture(demandSeed({ bouncedAt: new Date(NOW - DAY) }));
+    expect(await bounced.run()).toEqual({ processed: 0, failed: 0 });
+    expect(bounced.sent).toHaveLength(0);
+    expect(bounced.rows(operationalActivityLogs).filter(row => row.action === COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION)).toHaveLength(0);
+    // Control: a fresh referrer still sends the demand notice under the enforced rule.
+    const fresh = sweepFixture(demandSeed());
+    expect(await fresh.run()).toEqual({ processed: 1, failed: 0 });
+    expect(fresh.sent).toHaveLength(1);
+    expect(fresh.sent[0]!.subject).toBe("A verified insider joined a company you asked about");
   });
 
   it("keeps suspended, opted-out and sandbox demand rows out of the digest", async () => {
