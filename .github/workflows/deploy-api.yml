@@ -364,41 +364,75 @@ jobs:
   # through. See .github/workflows/deploy-journeys.yml for why the image is the unit of evidence.
   journey-gate:
     needs: resolve-target
-    if: needs.resolve-target.outputs.is_tip == 'true'
+    if: needs.resolve-target.outputs.is_tip == 'true' && needs.resolve-target.outputs.tip != needs.resolve-target.outputs.target
     uses: ./.github/workflows/deploy-journeys.yml
     with:
-      sha: ${{ needs.resolve-target.outputs.target }}
+      # The tip, not the resolver's target: the target is already qualified, so testing it again proves nothing. The
+      # gate answers the question the resolver could not - whether main's newest bytes are tested - and the target is
+      # what this deploy falls back to when the gate cannot answer.
+      sha: ${{ needs.resolve-target.outputs.tip }}
       target: api
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  deploy:
-    needs: [migrate-db, resolve-target, journey-gate]
-    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
-    # completed - including on a dispatched run whose resolve-target had already decided production was current.
-    if: needs.resolve-target.outputs.is_tip == 'true'
+  # DEPLOY-journeys-gate (owner, 31 Dec 2026): what this deploy ships, decided once, from what the gate found. The
+  # policy is in scripts/journeyGateDeployDecision.mjs and pinned by its tests: journeys that ran and failed refuse the
+  # deploy (broken code); a gate that could not run falls back to the resolver's qualified commit and names both shas
+  # (broken pipeline). This job exists so the deploy job's checkout can name the commit the policy chose.
+  gate-decision:
+    needs: [resolve-target, journey-gate]
+    if: always() && needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      ship: ${{ steps.decide.outputs.ship }}
+      use_gate_image: ${{ steps.decide.outputs.use_gate_image }}
+      # DEPLOY-journeys-gate: the image reference is forwarded here because `deploy` cannot list `journey-gate` in its
+      # own `needs` - a skipped gate would then skip the deploy, and a skipped gate is a legitimate state (the tip is
+      # already the qualified target). Without this forward, needs.journey-gate.outputs.reference in the deploy job
+      # resolves to nothing and the image swap fails every time it matters.
+      reference: ${{ needs.journey-gate.outputs.reference }}
     steps:
-      - name: The journeys gate passed on this exact commit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-target.outputs.target }}
+          fetch-depth: 1
+      - name: Decide what ships
+        id: decide
         env:
           GATE_RESULT: ${{ needs.journey-gate.result }}
-          GATE_SHA: ${{ needs.resolve-target.outputs.target }}
+          GATE_KIND: ${{ needs.journey-gate.outputs.kind }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+        run: node scripts/journeyGateDeployDecision.mjs
+
+  deploy:
+    needs: [migrate-db, resolve-target, gate-decision]
+    # DEPLOY-noop-is-not-a-deploy (21 Dec 2026): this job carried no condition, so it deployed whenever its needs
+    # completed - including on a dispatched run whose resolve-target had already decided production was current.
+    # DEPLOY-journeys-gate: the decision job refuses on a real journey failure, which leaves its result red and this job
+    # skipped - that is the refusal path, and it is a skipped deploy, never a silent one.
+    if: needs.resolve-target.outputs.is_tip == 'true' && needs.gate-decision.result == 'success' && needs.gate-decision.outputs.action != 'refuse'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Say which commit this deploy ships and why
+        env:
+          ACTION: ${{ needs.gate-decision.outputs.action }}
+          SHIP: ${{ needs.gate-decision.outputs.ship }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
         run: |
           set -euo pipefail
-          # A cancelled job concludes neither success nor failure, so `needs:` alone lets a cancelled gate through.
-          # Assert success explicitly: this is the single most likely way a gate ends up passing silently.
-          if [ "$GATE_RESULT" != "success" ]; then
-            echo "::error::the deploy journeys gate did not succeed (${GATE_RESULT:-missing}); nothing ships"
-            exit 1
-          fi
-          echo "the journeys gate ran to success for $GATE_SHA"
+          echo "shipping $SHIP ($ACTION); main's tip $TIP, resolver target $TARGET"
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # DEPLOY-newest-tested: build the commit this run resolved, not the one it was queued for.
-          ref: ${{ needs.resolve-target.outputs.target }}
+          # DEPLOY-newest-tested: the commit the decision named - main's tip when the gate tested it, the resolver's
+          # qualified commit when the gate could not run.
+          ref: ${{ needs.gate-decision.outputs.ship }}
 
       - name: Classify pushed changes
         id: changes
@@ -505,9 +539,12 @@ jobs:
       # its own image; here the field is replaced with the reference the gate produced, so the bytes that were tested
       # are the bytes that get served and there is only one build.
       - name: Ship the image the gate ran
+        if: needs.gate-decision.outputs.use_gate_image == 'true'
         env:
-          IMAGE_REFERENCE: ${{ needs.journey-gate.outputs.reference }}
-          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          # Forwarded through gate-decision: deploy's `needs` cannot include journey-gate without making a skipped gate
+          # skip the deploy, which would refuse a legitimate ship-target-because-tip-is-target run.
+          IMAGE_REFERENCE: ${{ needs.gate-decision.outputs.reference }}
+          EXPECTED_SHA: ${{ needs.gate-decision.outputs.ship }}
         run: |
           set -euo pipefail
           if [ -z "${IMAGE_REFERENCE:-}" ]; then

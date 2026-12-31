@@ -68,12 +68,27 @@ jobs:
         env:
           DEPLOY: ${{ steps.owed.outputs.deploy }}
           NOTICE: ${{ steps.owed.outputs.notice }}
+          WAITING: ${{ steps.owed.outputs.waiting }}
           REASON: ${{ steps.owed.outputs.reason }}
         run: |
           kind=notice
           if [ "$NOTICE" = true ]; then kind=warning; fi
           if [ "$DEPLOY" = true ]; then verb=deploying; else verb=skipped; fi
           echo "::${kind}::Deploy API catch-up ${verb}: ${REASON}"
+          # DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): a refusal only a person can clear is a state, not an
+          # absence. It used to live in this log alone, which is the one place nobody reads - production sat frozen
+          # behind a green catch-up that was behaving correctly. The summary names the state and the command that ends
+          # it, so the next person to open the runs page sees why nothing is moving.
+          if [ "$WAITING" = true ]; then
+            {
+              echo "### Deploy API is waiting for a person"
+              echo ""
+              echo "- reason: ${REASON}"
+              echo "- nothing retries automatically until a person dispatches: the newest Deploy API run failed after its release gate passed, and that rule exists so a broken deploy is looked at rather than retried in a loop."
+              echo "- recovery: **Actions -> Deploy API (Cloudflare Containers) -> Run workflow, ref \`main\`**. One successful dispatch is the look that clears this state: the next catch-up sees a newer completed run and stops refusing."
+              echo "- live API at the time of this decision is in the reason above; this run deployed nothing."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # No inputs: the reviewer password reset keeps its default, off.
       - name: Dispatch Deploy API on main
