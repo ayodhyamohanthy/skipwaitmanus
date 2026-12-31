@@ -1,6 +1,8 @@
 // @vitest-environment node
+import express from "express";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
-import { seedTestAccounts } from "../scripts/seed-test-accounts";
+import { postJsonFrom, seedTestAccounts, stepUpSourceAddress } from "../scripts/seed-test-accounts";
 import { profiles, users } from "../drizzle/schema";
 
 function fakeDb() {
@@ -69,5 +71,39 @@ describe("seed-test-accounts", () => {
       { reset: true },
     );
     expect(db.calls.filter(c => c.op === "delete")).toHaveLength(3);
+  });
+});
+
+describe("the address a fictional person steps up from (#7764)", () => {
+  it("is the same address for the same email, and never the shared 127.0.0.1", () => {
+    const first = stepUpSourceAddress("qa.referrer@acme.example");
+    expect(stepUpSourceAddress("qa.referrer@acme.example")).toBe(first);
+    expect(first).toMatch(/^127\.0\.0\.\d+$/);
+    expect(first).not.toBe("127.0.0.1");
+    expect(stepUpSourceAddress("someone.else@acme.example")).not.toBe(first);
+  });
+
+  it("keeps every address inside the loopback block, away from .0 and .1", () => {
+    for (let index = 0; index < 500; index += 1) {
+      const octet = Number(stepUpSourceAddress(`person${index}@acme.example`).split(".")[3]);
+      expect(octet).toBeGreaterThanOrEqual(2);
+      expect(octet).toBeLessThanOrEqual(251);
+    }
+  });
+
+  it("presents that address to the server, which sees it as req.ip", async () => {
+    const app = express();
+    app.use(express.json());
+    app.post("/echo", (req, res) => { res.json({ ip: req.ip, email: (req.body as { email?: string }).email }); });
+    const server = await new Promise<ReturnType<typeof app.listen>>(resolve => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)); });
+    try {
+      const port = (server.address() as AddressInfo).port;
+      const source = stepUpSourceAddress("second.person@acme.example");
+      const answer = await postJsonFrom(source, port, "/echo", { "content-type": "application/json" }, { email: "second.person@acme.example" });
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({ ip: source, email: "second.person@acme.example" });
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()));
+    }
   });
 });
