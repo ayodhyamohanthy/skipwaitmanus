@@ -73,6 +73,9 @@ export function GoalSignupAttributionPanel({ className }: { className?: string }
             </p>
           </>
         )}
+        <p className="mt-2 text-g-meta text-g-ink-2">
+          Sandbox, operator, admin and suspended accounts are excluded.
+        </p>
       </OpsPanel>
     </div>
   );

@@ -59,7 +59,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
 
       <div className="grid gap-4 gdesk:grid-cols-5">
         <OpsMetric label="Expiries, last 7 days" value={number(baseline.expiries.last7Days)} detail={`${number(baseline.expiries.total)} unclaimed asks expired in the window.`} />
-        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No referrer decision in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept, pass or decline.`} />
+        <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No first decisions in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept, pass or decline.`} />
         <OpsMetric label="90th percentile decision" value={hours(baseline.decisionLatency.p90Hours)} detail="The slow tail a seeker actually feels." />
         <OpsMetric label="External referrers active, 7 days" value={number(baseline.externalReferrers.activeLast7Days)} detail={`${number(baseline.externalReferrers.activeInWindow)} in the whole window. Operator domains excluded.`} />
         <OpsMetric label="Referred within 7 days" value={baseline.referredWithin7DaysPct === undefined ? "—" : `${number(baseline.referredWithin7DaysPct)}%`} detail="Share of asks first marked Referred within 7 days of first visibility (D-038-B north star)." />

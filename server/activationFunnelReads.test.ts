@@ -23,10 +23,12 @@ function reset(rows: Row[]) {
     [canonicalPeople, [
       { id: 1, suspended: false },
       { id: 2, suspended: true },
+      { id: 3, suspended: false },
     ]],
     [users, [
       { id: 1, role: "job_seeker", suspended: false, canonicalPersonId: 1 },
       { id: 2, role: "admin", suspended: true, canonicalPersonId: 2 },
+      { id: 3, role: "job_seeker", suspended: true, canonicalPersonId: 3 },
     ]],
     [operationalActivityLogs, rows],
   ]);
@@ -55,6 +57,24 @@ describe("activation funnel window reads (D-1483, ADMIN-activation-funnel-window
     expect(rows.every(row => row.outcome === "success")).toBe(true);
     expect(rows.every(row => !("id" in row))).toBe(true);
     expect(rows[0]).toMatchObject({ actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) });
+  });
+
+  it("returns the joined account scope on sign-in events beside the existing columns (ADMIN-activation-signin-scope, D-1000000000)", async () => {
+    nextId = 1;
+    reset([
+      activity("auth.password_sign_in", "success", new Date(NOW - 3 * DAY), { actorUserId: 1 }),
+      activity("auth.password_sign_in", "success", new Date(NOW - 2 * DAY), { actorUserId: 2 }),
+      activity("auth.password_sign_in", "success", new Date(NOW - DAY), { actorUserId: 3 }),
+      activity("auth.password_sign_in", "success", new Date(NOW - 60_000), { actorUserId: 9 }),
+    ]);
+    const db = store.db as unknown as Parameters<typeof readActivationAuthEventsSince>[0];
+    const rows = await readActivationAuthEventsSince(db, new Date(SINCE), 2);
+    expect(rows.map(row => row.actorUserId)).toEqual([1, 2, 3, 9]);
+    expect(rows[0]).toMatchObject({ role: "job_seeker", userSuspended: false, personSuspended: false });
+    expect(rows[1]).toMatchObject({ role: "admin", userSuspended: true, personSuspended: true });
+    expect(rows[2]).toMatchObject({ role: "job_seeker", userSuspended: true, personSuspended: false });
+    expect(rows[3]).toMatchObject({ role: null, userSuspended: null, personSuspended: null });
+    expect(rows.every(row => !("id" in row))).toBe(true);
   });
 
   it("reads every in-window successful draft save across keyset pages with the joined account scope", async () => {

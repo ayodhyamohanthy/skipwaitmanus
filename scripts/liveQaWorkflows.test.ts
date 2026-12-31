@@ -324,9 +324,21 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     for (const [name, yaml] of workflows) {
       expect(jobNamesIn(yaml), name).toContain("demo-accounts-lease");
       const leaseJob = jobSection(yaml, "demo-accounts-lease");
-      expect(leaseJob, name).toContain("node scripts/liveQaAgent.mjs --account-lease acquire");
+      expect(leaseJob, name).toContain("node scripts/liveQaAccountLease.mjs --account-lease acquire");
       expect(leaseJob, name).toMatch(/contents: write/);
     }
+  });
+
+  it("takes and releases the lease with a script that needs no installed package (the lease job runs before pnpm install)", () => {
+    for (const [name, yaml] of workflows) {
+      const leaseJob = jobSection(yaml, "demo-accounts-lease");
+      expect(leaseJob, name).not.toContain("pnpm install");
+      expect(leaseJob, name).not.toContain("scripts/liveQaAgent.mjs");
+    }
+    const leaseScript = readFileSync(path.join(root, "scripts/liveQaAccountLease.mjs"), "utf8");
+    const imports = [...leaseScript.matchAll(/(?:^|\n)\s*import\s+(?:[^"']*?\s+from\s+)?["']([^"']+)["']/g)].map(match => match[1]);
+    expect(imports.filter(specifier => !specifier.startsWith("node:"))).toEqual([]);
+    expect(leaseScript).toContain("--account-lease");
   });
 
   it("makes every demo job wait for the lease and releases it with if: always()", () => {
@@ -338,7 +350,7 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
       }
       const release = jobSection(yaml, "demo-accounts-lease-release");
       expect(release, name).toContain("if: always()");
-      expect(release, name).toContain("node scripts/liveQaAgent.mjs --account-lease release");
+      expect(release, name).toContain("node scripts/liveQaAccountLease.mjs --account-lease release");
       expect(release, name).toMatch(/contents: write/);
     }
   });

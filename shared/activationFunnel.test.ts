@@ -410,6 +410,56 @@ describe("activation funnel real-ask scope (D-807)", () => {
   });
 });
 
+describe("activation funnel sign-in account scope (ADMIN-activation-signin-scope, D-1000000000)", () => {
+  const scopedSignIn = (actorUserId: number, overrides: Partial<ActivationFunnelAuthEventRow> = {}): ActivationFunnelAuthEventRow => authEvent({
+    action: "auth.password_sign_in",
+    actorUserId,
+    createdAt: at(3),
+    metadata: JSON.stringify({ plane: "seeker" }),
+    role: "job_seeker",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("excludes admin-role, suspended-user and suspended-person seeker-plane sign-ins from sign_in and conversion", () => {
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      scopedSignIn(5, { role: "admin" }),
+      scopedSignIn(6, { userSuspended: true }),
+      scopedSignIn(7, { personSuspended: true }),
+      scopedSignIn(8),
+    ];
+    const requests: ActivationFunnelRequestRow[] = [requestRow({ id: 1, jobSeekerId: 8, createdAt: at(1) })];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(1);
+    expect(funnel.requestConversion).toEqual(conversion(1, 1, 100));
+  });
+
+  it("still counts normal seeker and anonymous sign-ins and still ignores referrer-plane events", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        scopedSignIn(21),
+        authEvent({ action: "auth.password_sign_in", actorUserId: null, metadata: JSON.stringify({ plane: "seeker", maskedEmail: "a***@example.test" }) }),
+        scopedSignIn(22, { metadata: JSON.stringify({ plane: "referrer" }) }),
+        scopedSignIn(23, { metadata: JSON.stringify({ plane: "admin" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(2);
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
+  });
+
+  it("keeps legacy seeker-only sign-ins without joined scope fields", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [authEvent({ action: "auth.social_sign_in", actorUserId: 31, createdAt: at(2) })],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(1);
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
+  });
+});
+
 describe("admin flow-health activation funnel route (D-054)", () => {
   const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
     const server = express();

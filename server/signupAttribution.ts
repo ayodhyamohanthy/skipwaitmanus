@@ -1,5 +1,5 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
-import { accountPreferences, users } from "../drizzle/schema";
+import { accountPreferences, canonicalPeople, users } from "../drizzle/schema";
 import { NO_LABEL, normalizeLabel } from "../shared/journeyDimensions";
 import {
   SIGNUP_ATTRIBUTION_WINDOW_MS,
@@ -9,6 +9,7 @@ import {
   type SignupAttributionRow,
   type SignupAttributionSplit,
 } from "../shared/signupAttribution";
+import { isOutcomeCountsExcludedAccount, outcomeOperatorDomains } from "./companyOutcomeCounts";
 import { getDb } from "./db";
 
 // D-1245: the server half of signup attribution. The labels are written once inside the first
@@ -18,6 +19,47 @@ import { getDb } from "./db";
 // database. Counts only: no person, email or raw query string is stored or returned.
 export type SignupAttributionAccountState = { signupExperiment: string | null; signupChannel: string | null; createdAt: Date };
 export type SignupAttributionAggregateRow = { experiment: string | null; channel: string | null; signups: number };
+export type SignupAttributionMarketRow = {
+  experiment: string | null;
+  channel: string | null;
+  email: string | null;
+  role: string | null;
+  userSuspended: boolean | null;
+  personSuspended: boolean | null;
+};
+
+/** D-400000000: a market signup is an ordinary account, never a sandbox, operator, admin or suspended one. */
+export function isMarketSignupAccount(
+  row: SignupAttributionMarketRow,
+  operatorDomains: readonly string[] = outcomeOperatorDomains(),
+): boolean {
+  if (row.personSuspended === true) return false;
+  return !isOutcomeCountsExcludedAccount({
+    id: 0,
+    canonicalPersonId: null,
+    suspended: row.userSuspended === true,
+    email: row.email,
+    role: row.role,
+  }, operatorDomains);
+}
+
+/** Groups market signup rows by (experiment, channel), counting one signup per kept account. */
+export function aggregateMarketSignups(
+  rows: readonly SignupAttributionMarketRow[],
+  operatorDomains: readonly string[] = outcomeOperatorDomains(),
+): SignupAttributionAggregateRow[] {
+  const grouped = new Map<string, SignupAttributionAggregateRow>();
+  for (const row of rows) {
+    if (!isMarketSignupAccount(row, operatorDomains)) continue;
+    const experiment = row.experiment ?? null;
+    const channel = row.channel ?? null;
+    const key = JSON.stringify([experiment, channel]);
+    const existing = grouped.get(key);
+    if (existing) existing.signups += 1;
+    else grouped.set(key, { experiment, channel, signups: 1 });
+  }
+  return Array.from(grouped.values());
+}
 
 export type SignupAttributionGateway = {
   accountState(userId: number): Promise<SignupAttributionAccountState | undefined>;
@@ -60,12 +102,15 @@ async function dbAggregate(range: { from: Date; to: Date }): Promise<SignupAttri
   const rows = await db.select({
     experiment: accountPreferences.signupExperiment,
     channel: accountPreferences.signupChannel,
-    signups: sql<number>`COUNT(*)`,
+    email: users.email,
+    role: users.role,
+    userSuspended: users.suspended,
+    personSuspended: canonicalPeople.suspended,
   }).from(users)
     .leftJoin(accountPreferences, eq(accountPreferences.userId, users.id))
-    .where(and(gte(users.createdAt, range.from), lt(users.createdAt, range.to)))
-    .groupBy(accountPreferences.signupExperiment, accountPreferences.signupChannel);
-  return rows.map(row => ({ experiment: row.experiment ?? null, channel: row.channel ?? null, signups: Number(row.signups) }));
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .where(and(gte(users.createdAt, range.from), lt(users.createdAt, range.to)));
+  return aggregateMarketSignups(rows, outcomeOperatorDomains());
 }
 
 export const productionGateway: SignupAttributionGateway = {

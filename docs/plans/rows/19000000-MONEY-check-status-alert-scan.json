@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-status-alert-scan",
   "branch": "agent/queue/money-check-status-alert-scan",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-19000000",
   "dependsOn": [],
   "epic": "ROADMAP",

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type Column, type SQL } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
@@ -8,7 +8,7 @@ import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
 import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
-import type { CatalogFetchOutcome, CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
+import { JOB_CATALOG_DEAD_REPROBE_AFTER_MS, JOB_CATALOG_DEAD_REPROBE_PER_RUN, type CatalogFetchOutcome, type CatalogJobUpsert, type CatalogSourceRow, type CatalogSyncStore } from "./sync";
 
 import { JOB_CATALOG_PER_ORG_PROVIDERS, JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { ABSENCE_RETIRE_AFTER_MS } from "./absenceRetirement";
@@ -727,6 +727,49 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         retired.push({ provider: source.provider, boardToken: source.boardToken, lastFetchedAt: source.lastFetchedAt, postings: open.length });
       }
       return { sources: retired.length, postings, retired };
+    },
+    /**
+     * DEAD-reprobe: the dead rows whose last probe is a week old, oldest probe first. `updatedAt` is the probe clock:
+     * every probe writes it, so a row that is still gone comes round again exactly a week later, and a row nobody has
+     * probed since it died is first in line.
+     */
+    async listDeadDue(now = new Date(), limit = JOB_CATALOG_DEAD_REPROBE_PER_RUN) {
+      const cutoff = new Date(now.getTime() - JOB_CATALOG_DEAD_REPROBE_AFTER_MS);
+      const rows = await db.select({
+        id: companyJobSources.id, companyId: companyJobSources.companyId,
+        provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+        status: companyJobSources.status, evidenceUrl: companyJobSources.evidenceUrl,
+        lastFetchedAt: companyJobSources.lastFetchedAt, etag: companyJobSources.etag,
+        lastCount: companyJobSources.lastCount, consecutiveNotFound: companyJobSources.consecutiveNotFound,
+      }).from(companyJobSources).where(and(
+        eq(companyJobSources.status, "dead"),
+        lte(companyJobSources.updatedAt, cutoff),
+      )).orderBy(asc(companyJobSources.updatedAt), asc(companyJobSources.id)).limit(Math.max(1, Math.floor(limit)));
+      // A probe always reads the board itself, so the validator is never the answer.
+      return rows.map(row => ({ ...row, status: "dead" as const, fullReadDue: true }));
+    },
+    /**
+     * DEAD-reprobe: one probe's verdict. Only a row that is still dead is written, under the same row lock the sweep
+     * uses, so a person who revives or repoints the row mid-probe always wins and the probe can never undo them. A
+     * board that answered returns to `verified` with the streak cleared and the clock reset, and the next sweep reads
+     * it normally and publishes its postings; a board that did not answer keeps the dead mark, advances the streak and
+     * restarts the week - which is what stops a dead board that always times out from being probed every run.
+     */
+    async reprobeDead(expected, now, probe) {
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status !== "dead") return;
+        if (probe.alive) {
+          await tx.update(companyJobSources).set({
+            status: "verified", consecutiveNotFound: 0, lastFetchedAt: now, lastFailure: null, updatedAt: now,
+          }).where(eq(companyJobSources.id, locked.id));
+          return;
+        }
+        await tx.update(companyJobSources).set({
+          consecutiveNotFound: (locked.consecutiveNotFound ?? 0) + 1,
+          lastFailure: probe.failure?.slice(0, 500) ?? null, updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
+      });
     },
     async applyFetch(expected, publication, now) {
       // OPS-catalog-deadlock: the per-source transaction used to close postings owned by OTHER sources (dedupe plan

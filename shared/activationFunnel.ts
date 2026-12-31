@@ -176,6 +176,10 @@ export type ActivationFunnelAuthEventRow = {
   actorUserId?: number | null;
   metadata: string | null;
   createdAt: Date | string;
+  /** ADMIN-activation-signin-scope (D-1000000000): the actor account's joined scope, as on draft saves. */
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
 };
 /** ADMIN-funnel-ask-drafted (D-1325): one `ask_draft.saved` activity row joined to the saver's account flags. */
 export type ActivationFunnelDraftSaveRow = {
@@ -303,6 +307,9 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     } else if (!LEGACY_SEEKER_ONLY_SIGN_IN_ACTIONS.has(event.action)) {
       return;
     }
+    // D-1000000000: the same real-seeker account scope as the request and draft cohorts (D-807,
+    // D-1325) — an admin-role, suspended user or suspended canonical person is never live demand.
+    if (event.actorUserId != null && !isDemandEligibleSeeker(event)) return;
     const key = event.actorUserId != null
       ? `user:${event.actorUserId}`
       : meta?.emailKey

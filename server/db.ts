@@ -3897,14 +3897,33 @@ export async function countWaitingPoolRequestsForReferrer(userId: number): Promi
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return 0;
   const db = await getDb(); if (!db) return 0;
+  const [viewer] = await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!viewer) return 0;
   const { domains } = await resolveListedCompanyDomainFamily(db, profile.workEmailDomain);
+  // Same real-waiter scope as the colleague invite count: never the viewer, their other
+  // accounts, an admin, a suspended user or canonical person, the fixed sandbox seeker, or
+  // either direction of a block.
+  const blockedByViewer = alias(userBlocks, "waiting_pool_blocked_by_viewer");
+  const blockedViewer = alias(userBlocks, "waiting_pool_blocked_viewer");
   const rows = await db.select({ waiting: count(referralRequests.id) }).from(referralRequests)
     .innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
+    .innerJoin(users, eq(users.id, referralRequests.jobSeekerId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .leftJoin(blockedByViewer, and(eq(blockedByViewer.blockerUserId, userId), eq(blockedByViewer.blockedUserId, users.id)))
+    .leftJoin(blockedViewer, and(eq(blockedViewer.blockedUserId, userId), eq(blockedViewer.blockerUserId, users.id)))
     .where(and(
       inArray(jobs.company, domains),
       eq(referralRequests.status, "pending"),
       eq(referralRequests.waitingForCoverage, true),
       isNull(referralRequests.referrerId),
+      ne(users.id, userId),
+      or(isNull(users.role), ne(users.role, "admin")),
+      or(isNull(users.suspended), eq(users.suspended, false)),
+      or(isNull(canonicalPeople.id), isNull(canonicalPeople.suspended), eq(canonicalPeople.suspended, false)),
+      or(isNull(users.email), ne(users.email, SANDBOX_SEEKER_EMAIL)),
+      viewer.canonicalPersonId == null ? undefined : or(isNull(users.canonicalPersonId), ne(users.canonicalPersonId, viewer.canonicalPersonId)),
+      isNull(blockedByViewer.id),
+      isNull(blockedViewer.id),
     ));
   return Number(rows[0]?.waiting ?? 0);
 }
