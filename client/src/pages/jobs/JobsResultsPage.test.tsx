@@ -334,6 +334,30 @@ describe("catalog jobs goal page", () => {
     expect(document.querySelectorAll('[data-testid="goal-list-row"]').length).toBeGreaterThan(1);
   });
 
+  it("commits the pager with the rows, so it cannot insert on its own behind an open phone sheet (PERF-jobs-detail-rows)", async () => {
+    // A second layout-shift session window came from the pager alone: nav[aria-label="Job results pages"] inserting
+    // 0,0 -> 425,48 at 14.3s, after the cookie notice had already moved, reading 0.0522 on a 0.0698 page. Tied to the
+    // rows, the insert cannot happen without the person seeing it.
+    desktop = false;
+    const user = userEvent.setup();
+    respond(resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 100, nextOffset: 50 }));
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Details for Platform Engineer 1/ }).length).toBeGreaterThan(0));
+    const row = screen.getAllByRole("button", { name: /^Details for Platform Engineer 1/ })[0];
+    const pagerInDom = () => document.querySelectorAll('nav[aria-label="Job results pages"]').length;
+    const rowsInDom = () => document.querySelectorAll('[data-testid="goal-list-row"]').length;
+    expect(pagerInDom()).toBe(1);
+    expect(rowsInDom()).toBeGreaterThan(1);
+    row.focus(); await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    expect(rowsInDom()).toBe(0);
+    expect(pagerInDom()).toBe(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(pagerInDom()).toBe(1));
+    expect(rowsInDom()).toBeGreaterThan(1);
+  });
+
   it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {
     desktop = false;
     const user = userEvent.setup();

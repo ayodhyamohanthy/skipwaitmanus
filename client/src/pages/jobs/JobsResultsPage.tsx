@@ -394,7 +394,16 @@ export default function JobsResultsPage() {
     initialData: preloadedSelected,
     initialDataUpdatedAt: preloadedSelected ? Date.now() : undefined,
   });
+  // PERF-jobs-detail-rows (31 Dec 2026): a phone with a job open shows a fixed inset-0 sheet, so the result rows are
+  // not built behind it. The pager goes with them: it used to insert on its own - a 425 px nav appearing out of
+  // nothing at whatever moment the results read landed - and when that insert followed the cookie notice's own move
+  // it formed a second layout-shift session window on its own (0,0 -> 425,48 at 14.3 s, 0.0522 of the page's 0.0698).
+  // Both now commit together, on close, when the person can see them.
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? (preloadedJob && preloadedJob.id === nav.selectedId ? preloadedJob : undefined));
+  // One flag for the rows and the pager. Keyed on `selected`, not on `selectedId`: a link to a role that is not in
+  // these results has no job to open, and the panel that says so tells the person to choose another role - so the
+  // roles, and the pager that moves between them, have to be there.
+  const rowsDeferred = !desktop && selected !== undefined;
 
   // D-2310: a job link typed or pasted into the search box is a request, not keywords. The landing bar's
   // reader decides; a refused link (own-site, short link, private host) still reaches the ask form, which
@@ -525,13 +534,12 @@ export default function JobsResultsPage() {
                   result row behind it is built and laid out where nobody can see it - 50 rows and a whole-document
                   style recalculation in the commit that follows the results read (CLS/TBT trace, 29 Dec). The read
                   stays where it is, so the list is in hand the moment the sheet closes; only the rows wait. */}
-              {/* The rows wait only while the sheet is actually up. Keyed on `selected`, not on `selectedId`: a link
-                  to a role that is not in these results has no job to open, and the panel that says so tells the
-                  person to choose another role - so the roles have to be there. */}
-              {!desktop && selected !== undefined ? null : rankedPlace !== undefined && rankedTotal !== undefined
+              {/* The rows wait only while the sheet is actually up, and the pager waits with them: one flag, so the
+                  pager cannot insert on its own behind the sheet. */}
+              {rowsDeferred ? null : rankedPlace !== undefined && rankedTotal !== undefined
                 ? <RankedJobsList jobs={jobs} place={rankedPlace} locationTotal={rankedTotal} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
                 : <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />}
-              {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
+              {rowsDeferred || !pagination ? null : <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} />}
             </div>
             {selected ? <Suspense fallback={desktop ? null : <JobDetailFallback job={selected} />}><JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /></Suspense> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
               {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
