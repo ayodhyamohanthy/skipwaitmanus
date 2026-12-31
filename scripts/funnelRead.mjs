@@ -307,6 +307,48 @@ export const GROUPS = [
 ];
 
 /** The flat list, for the guards that assert what may be sent. */
+/**
+ * ASK-read-31Dec (31 Dec 2026): two questions that could not be answered from outside the database.
+ *
+ *   1. The Intuit source row: whether a 26-hour-stale verified source has a recent updatedAt with a
+ *      failure on it (the refusal path writing failures without ageing the row out) or an updatedAt as
+ *      old as its last read (nothing has selected it at all, which is a defect in the sweep's queue).
+ *   2. The referral window around 2026-12-30T20:18:37Z: a person was told "API 500: We could not send
+ *      this referral request". If a referralRequests row exists in that window the person was told it
+ *      failed while it existed; if none does, the creation rolled back as intended.
+ *
+ * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
+ * count and a status breakdown, never a row per person.
+ */
+export const GROUPS_READ_31DEC = [
+  {
+    name: "source.intuit",
+    statements: [
+      ["source.intuit_row", `SELECT s.id, s.status, s.lastFetchedAt, s.updatedAt, s.lastFailure, s.consecutiveNotFound
+        FROM companyJobSources s
+        WHERE s.boardToken = 'jobs.intuit.com'
+        LIMIT 1`],
+    ],
+  },
+  {
+    name: "ask.window_2026_12_30T2018Z",
+    statements: [
+      ["ask.referrals_created", `SELECT COUNT(*) AS rowsInWindow,
+          COALESCE(SUM(r.createdAt BETWEEN '2026-12-30 20:18:30' AND '2026-12-30 20:18:45'), 0) AS rowsWithin15s,
+          MIN(r.createdAt) AS earliest,
+          MAX(r.createdAt) AS latest,
+          COALESCE(SUM(r.status = 'pending'), 0) AS pendingRows
+        FROM referralRequests r
+        WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'`],
+      ["ask.activity_created", `SELECT COUNT(*) AS activityRows,
+          COALESCE(SUM(l.metadata LIKE '%c7168ccf-282a-4a24-a5d3-436b86d74cc6%'), 0) AS rowsNamingSession,
+          COALESCE(SUM(l.action LIKE '%referral%'), 0) AS referralActions
+        FROM operationalActivityLogs l
+        WHERE l.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'`],
+    ],
+  },
+];
+
 export const STATEMENTS = GROUPS.flatMap(group => group.statements);
 
 export function assertReadOnly(sql) {
@@ -388,7 +430,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of GROUPS) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
