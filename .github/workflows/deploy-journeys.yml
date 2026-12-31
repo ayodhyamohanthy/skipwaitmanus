@@ -346,24 +346,27 @@ jobs:
           status=$?
           # How many journeys actually ran. A shard that concludes green having started no browser is the failure this
           # gate exists to stop, so the count is read from Playwright's own report and published, not inferred.
+          # GATE-count-or-failure (31 Dec 2026): a count of zero and an absent count are different facts. The first
+          # version of this read a missing report as zero, which is how a shard that had just passed 199 journeys
+          # published "journeys ran: 0". A missing or unreadable report now fails the step: the shard ran something and
+          # cannot say what, and that is a broken pipeline rather than a journey result.
           RAN=$(node -e '
             const fs = require("node:fs");
             const file = process.env.PLAYWRIGHT_JSON_OUTPUT_NAME;
-            const exists = fs.existsSync(file);
-            const raw = exists ? fs.readFileSync(file, "utf8") : "";
-            // GATE-count-diagnosed (31 Dec 2026): a count of 0 must say why it is 0 - a missing report file and a report
-            // with no tests in it are different problems, and the first one is what produced a false 0 on a shard that
-            // had just passed 199 journeys.
-            if (!raw.trim().startsWith("{")) {
-              console.error(`no usable Playwright report at ${file}: exists=${exists} bytes=${raw.length}`);
-              process.stdout.write("0");
-              process.exit(0);
-            }
-            const report = JSON.parse(raw);
-            const stats = report.stats ?? {};
-            const ran = Number(stats.expected ?? 0) + Number(stats.unexpected ?? 0) + Number(stats.flaky ?? 0);
-            process.stdout.write(String(Number.isFinite(ran) ? ran : 0));
-          ' || echo 0)
+            if (!fs.existsSync(file)) { console.error(`no Playwright report at ${file}`); process.exit(2); }
+            const raw = fs.readFileSync(file, "utf8");
+            if (!raw.trim().startsWith("{")) { console.error(`the report at ${file} is not JSON (${raw.length} bytes)`); process.exit(2); }
+            const stats = (JSON.parse(raw).stats) || {};
+            const ran = Number(stats.expected || 0) + Number(stats.unexpected || 0) + Number(stats.flaky || 0);
+            if (!Number.isFinite(ran)) { console.error(`the report stats are not numbers: ${JSON.stringify(stats)}`); process.exit(2); }
+            process.stdout.write(String(ran));
+          ')
+          count_status=$?
+          if [ "$count_status" != 0 ]; then
+            echo "::error title=Infrastructure, not a journey failure::the journey count could not be read, which is not the same as zero journeys"
+            echo "ran=unknown" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           echo "journeys ran: $RAN"
           echo "ran=$RAN" >> "$GITHUB_OUTPUT"
           exit $status
