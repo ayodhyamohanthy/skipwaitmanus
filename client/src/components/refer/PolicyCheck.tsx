@@ -43,7 +43,7 @@ export function PolicyCheck({
       <p id="refer-policy-question" className="max-w-md text-g-body text-g-ink">
         {REFER_DOOR.policy.question}
       </p>
-      <div role="group" aria-labelledby="refer-policy-question" className="mt-4 flex flex-wrap gap-2">
+      <div role="group" aria-labelledby="refer-policy-question" className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] flex flex-wrap gap-2">
         {REFER_DOOR_ANSWER_ORDER.map(choice => (
           <GoalFilterChip
             key={choice}
@@ -54,7 +54,7 @@ export function PolicyCheck({
         ))}
       </div>
       {/* One guidance line per answer, in the HTML always; only the chosen one shows. */}
-      <div aria-live="polite" className="mt-4 grid gap-1">
+      <div aria-live="polite" className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] grid gap-1">
         {REFER_DOOR_ANSWER_ORDER.map(choice => (
           <p
             key={choice}
@@ -67,7 +67,11 @@ export function PolicyCheck({
         ))}
       </div>
 
-      <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} data-testid="refer-next-step" className="mt-7">
+      {/* REFER-door-setup-verify-consent-band: on a first-visit phone the pinned consent card sits over the
+          door commit at 320x568, so the spacing above the commit collapses by the published band
+          (--sw-consent-height) and the section pays the band as its bottom padding and scroll margin. A stored
+          choice (0px band) leaves today's spacing exactly. */}
+      <section aria-labelledby={GOAL_NEXT_STEP_HEADING_ID} data-testid="refer-next-step" className="mt-7 max-gdesk:mt-[max(0px,calc(1.75rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
         <h2 id={GOAL_NEXT_STEP_HEADING_ID} className="text-g-label text-g-ink-2">
           {REFER_DOOR.nextStepHeading}
         </h2>
@@ -81,6 +85,7 @@ export function PolicyCheck({
               <a
                 href={referrerSignInHref(returnTo)}
                 data-testid="refer-commit"
+                className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
                 onClick={() => recordReferDoorSignInStart()}
               >
                 {REFER_DOOR.commit}
