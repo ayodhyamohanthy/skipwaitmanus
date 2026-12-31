@@ -3395,7 +3395,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     if (input.directReferrerId !== undefined) {
       // D-480: the interested referrer is bound here from the locked interest (never a request body), and must still be a verified employee of this company.
       const direct = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.directReferrerId)).limit(1).for("share"))[0];
-      if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
+      if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains) || !referrerReverifyCurrent(direct.workEmailVerifiedAt, nowMs, direct.workEmailBouncedAt)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
       fastTrackLink = { referrerId: input.directReferrerId, companyDomain };
       directReferral = true;
     }
@@ -3749,11 +3749,14 @@ export async function prepareReferrerReviewEmailNotifications(requestId: number)
 
 export async function resolveReferrerReviewEmailLink(userId: number, linkToken: string) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const link = await db.select({ referralRequestId: referrerReviewEmailLinks.referralRequestId, expiresAt: referrerReviewEmailLinks.expiresAt, consumedAt: referrerReviewEmailLinks.consumedAt, status: referralRequests.status, assignedReferrerId: referralRequests.referrerId, companyDomain: jobs.company }).from(referrerReviewEmailLinks).innerJoin(referralRequests, eq(referralRequests.id, referrerReviewEmailLinks.referralRequestId)).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referrerReviewEmailLinks.linkToken, linkToken), eq(referrerReviewEmailLinks.referrerId, userId),isNull(referralRequestPasses.id))).limit(1);
+  const link = await db.select({ referralRequestId: referrerReviewEmailLinks.referralRequestId, expiresAt: referrerReviewEmailLinks.expiresAt, consumedAt: referrerReviewEmailLinks.consumedAt, status: referralRequests.status, assignedReferrerId: referralRequests.referrerId, coverageVisibleAt: referralRequests.coverageVisibleAt, companyDomain: jobs.company }).from(referrerReviewEmailLinks).innerJoin(referralRequests, eq(referralRequests.id, referrerReviewEmailLinks.referralRequestId)).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referrerReviewEmailLinks.linkToken, linkToken), eq(referrerReviewEmailLinks.referrerId, userId),isNull(referralRequestPasses.id))).limit(1);
   if (!link[0] || link[0].consumedAt || link[0].expiresAt.getTime() < Date.now() || link[0].status !== "pending" || (link[0].assignedReferrerId !== null && link[0].assignedReferrerId !== userId)) throw new Error("This private review link is unavailable");
   // D-057 employment-access.callers: a former employee's old-company review link no longer opens a review.
   if (!(await referrerEmploymentVerifiedForCompany(db, userId, link[0].companyDomain))) throw new Error("This private review link is unavailable");
   const requestId = link[0].referralRequestId;
+  // REFER-email-review-decision-deadline (D-2100000000): the holder's own 48-hour deadline, the same
+  // decisionDueAtForHolder the queue detail uses; omitted when the viewer holds no claim or allocation.
+  const decisionDueAt = await decisionDueAtForHolder(db, requestId, userId, link[0].coverageVisibleAt ?? null);
   // FIRSTVISIT-seeker-email-steps (§2.4): pre-acceptance summary only while the shared switch is on.
   // The allow-list builder returns only role, company, note and locked file count; no name or files.
   let ask: ReferrerReviewAskSummary | undefined;
@@ -3783,7 +3786,7 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
     // The rules read is optional too: the review link stays usable and the failure is visible to Sentry.
     captureServerError(error, { area: "referrer_review_rules", requestId });
   }
-  return { requestId, ...(ask ? { ask } : {}), ...(rules ? { rules } : {}) };
+  return { requestId, ...(decisionDueAt ? { decisionDueAt } : {}), ...(ask ? { ask } : {}), ...(rules ? { rules } : {}) };
 }
 
 const oneClickDeclineMessages = {

@@ -43,6 +43,8 @@ const ReviewReadySchema = z.object({
     ask: referrerReviewAskSummarySchema.optional(),
     // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers.
     rules: referrerReviewRulesSchema.optional(),
+    // REFER-email-review-decision-deadline (D-2100000000): the holder's own 48-hour deadline, when there is one.
+    decisionDueAt: z.string().nullish(),
   }),
 });
 
@@ -62,6 +64,15 @@ type DeclineReason = "role_not_a_fit" | "cannot_support" | "timing";
 // so a signed-in person confirms their work email in place (the ordinary access verdict's
 // step-up), never the standalone code sign-in, and the same link is retried afterwards.
 type State = "loading" | "deciding" | "review" | "approved" | "passed" | "declined" | "error" | "code_required";
+
+/** REFER-email-review-decision-deadline (D-2100000000): the queue's own 48-hour deadline wording and hour rounding. */
+function decisionDueLine(decisionDueAt: string | null, nowMs: number): string | null {
+  if (!decisionDueAt) return null;
+  const ms = Date.parse(decisionDueAt);
+  if (Number.isNaN(ms)) return null;
+  const hours = Math.ceil((ms - nowMs) / 3_600_000);
+  return hours <= 0 ? "Decision due now" : `Decide within ${hours} hour${hours === 1 ? "" : "s"}`;
+}
 
 /** REFER-email-review-job-link (D-5700): only a safe http(s) job posting URL becomes a link; anything else renders nothing. */
 function safeJobPostingUrl(value: string | null | undefined): string | null {
@@ -183,6 +194,8 @@ export default function GoalEmailReviewAction() {
   const [rules, setRules] = useState<ReferrerReviewRules | null>(null);
   // REFER-email-review-evidence (D-908, D-572): the request id the shared evidence section reads; null on an older API.
   const [requestId, setRequestId] = useState<number | null>(null);
+  // REFER-email-review-decision-deadline (D-2100000000): the holder's own deadline; null when unclaimed/unallocated.
+  const [decisionDueAt, setDecisionDueAt] = useState<string | null>(null);
   const [decisionFailed, setDecisionFailed] = useState(false);
   const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis; declineRuleIndex?: number | null } | null>(null);
 
@@ -214,6 +227,7 @@ export default function GoalEmailReviewAction() {
       setAsk(parsed.data.review.ask ?? null);
       setRules(parsed.data.review.rules ?? null);
       setRequestId(parsed.data.review.requestId ?? null);
+      setDecisionDueAt(parsed.data.review.decisionDueAt ?? null);
       setState("review");
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -242,7 +256,7 @@ export default function GoalEmailReviewAction() {
           const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
           throw new Error(message);
         }
-        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setRequestId(parsed.data.review.requestId ?? null); setState("review"); }
+        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setRequestId(parsed.data.review.requestId ?? null); setDecisionDueAt(parsed.data.review.decisionDueAt ?? null); setState("review"); }
       } catch (reason) {
         if (!active) return;
         setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -411,11 +425,13 @@ export default function GoalEmailReviewAction() {
 
   if (state === "review") {
     const jobPostingUrl = safeJobPostingUrl(ask?.targetRoleUrl);
+    const decisionDue = decisionDueLine(decisionDueAt, Date.now());
     return (
       <GoalFrame>
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PRIVATE REVIEW</p>
         <h1 className="mt-3 text-g-display">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Each button records the named action immediately.</p>
+        {decisionDue ? <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{decisionDue}</p> : null}
         {ask ? (
           <section aria-label="Referral request summary" className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6]">
             <dl className="grid gap-2">

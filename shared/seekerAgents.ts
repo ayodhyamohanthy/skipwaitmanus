@@ -1206,6 +1206,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
+/** D-443 (2), AGENT-ACT-company-referral-demand (D-900000000): strict body for `POST /api/agent/v1/company-referral-demand`; no `source` key, the route records "agent". */
+export const agentCompanyReferralDemandInputSchema = z.strictObject({
+  companySlug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  companyName: z.string().trim().min(1).max(120).optional(),
+  roleUrl: z.string().url().max(2_048).optional(),
+});
+export type AgentCompanyReferralDemandInput = z.infer<typeof agentCompanyReferralDemandInputSchema>;
+
 /**
  * D-443 (2), D-17000000 (AGENT-ACT-request-share-resolve): strict body for
  * `POST /api/agent/v1/request-shares/resolve`. The token travels only in this body, never a URL,
@@ -1430,6 +1438,23 @@ export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTal
  */
 export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
 export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
+/**
+ * D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/unlock` answers on success — the person route's
+ * own `{ unlocked: true, remaining }` only (201 on a new unlock, 200 when already unlocked). Never
+ * a displayRef, seeker id, snapshot field or consent id.
+ */
+export const agentEmployerTalentUnlockResultSchema = z.strictObject({
+  unlocked: z.literal(true),
+  remaining: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockResponse = z.infer<typeof agentEmployerTalentUnlockResultSchema>;
+/** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the person route's 402 body — the typed sentence and the available credit count. */
+export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
+  error: z.string(),
+  credits: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -1954,6 +1979,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-900000000 (AGENT-ACT-company-referral-demand): saving a "Refer me here" company wish needs the `send` scope. */
+  companyReferralDemandScope: "This agent cannot save referral wishes",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): sending or confirming a company claim needs the `send` scope. */
   companyClaimScope: "This agent cannot manage a company claim",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): the company-claim store is unavailable right now. */
@@ -2238,6 +2265,10 @@ export const AGENT_ERROR = {
   employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
   employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): unlocking a talent profile needs the `send` scope. */
+  employerTalentUnlockScope: "This agent cannot unlock talent profiles",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
+  employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
