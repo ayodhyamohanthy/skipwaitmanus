@@ -7,7 +7,7 @@
   "lane": "ci-clock-forecast",
   "branch": "agent/queue/ci-clock-forecast",
   "status": "todo",
-  "syncedTo": "D-5000000000000000000001",
+  "syncedTo": "D-20000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
@@ -15,7 +15,7 @@
     "scripts/clockForecast.test.ts",
     ".github/workflows/clock-forecast.yml",
     "docs/plans/CI-clock-forecast.md",
-    "docs/plans/rows/5000000000000000000001-CI-clock-forecast.json"
+    "docs/plans/rows/20000000000000000000000-CI-clock-forecast.json"
   ],
-  "note": "CEO review (D-085, D-515 stand-in), 31 Dec 2026, origin/main 585d91f0c8: vitest at +14 days 1 failed / 30,204 passed; the one failure was a real time bomb (#7639, fixed by #7641 merge b4a1cf5835). Registered by Claude Code · db76 under D-5000000000000000000001."
+  "note": "CEO review (D-085, D-515 stand-in), 31 Dec 2026, origin/main 585d91f0c8: vitest at +14 days 1 failed / 30,204 passed; the one failure was a real time bomb (#7639, fixed by #7641 merge b4a1cf5835). Registered by Claude Code · db76 under D-20000000000000000000000."
 }
