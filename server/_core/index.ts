@@ -1,5 +1,5 @@
 import { registerCompanyClaimRoutes } from "../companyClaimRoutes";
-import { enqueueBillingReview, listBillingReviewOutboxRows } from "../billingReviewOutbox";
+import { enqueueBillingReview, listBillingReview0187Summary, listBillingReviewOutboxRows } from "../billingReviewOutbox";
 import { reconcileParkedInvoices } from "../billingReviewReconcile";
 import { createDrizzleReconcileStore } from "../billingReviewReconcileStore";
 import { jsonBodyError } from "../bodyErrors";
@@ -791,7 +791,7 @@ registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await r
   registerPlansCatalogRoutes(app);
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
   // PAY-billing-review-outbox-read (D-1090): admin-gated, read-only view of the billing-review outbox.
-  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity, loadRows: limit => listBillingReviewOutboxRows(limit) });
+  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity, loadRows: limit => listBillingReviewOutboxRows(limit), load0187Summary: () => listBillingReview0187Summary() });
   // P0-email-code-server: the sign-in send record is written to a table, so it needs a surface a report can read
   // it back from. Admin-gated, read-only, no address or code in the row itself.
   registerAdminOtpSendRoutes(app, { resolveIdentity });
