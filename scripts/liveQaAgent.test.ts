@@ -245,6 +245,14 @@ describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () =>
     expect(script).not.toContain('route: `/queue?request=${request1}`');
   });
 
+  it("reuses the open revoke page for the auto-send UI instead of creating a new page after payment-grant-auto", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("const autoPage = revokePage;");
+    expect(script).not.toContain("const autoPage = await seekerCtx.newPage();");
+    expect(script).not.toContain("await revokePage.close();");
+    expect(script).toContain("auto-send response body");
+  });
+
   it("wires the resume-autofill steps into the live agent journey", () => {
     const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
     expect(script).toContain("/api/agent/v1/resume-autofill");

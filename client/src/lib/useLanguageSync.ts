@@ -13,6 +13,7 @@ import { resolveDeviceLocale, type DeviceLocaleSource } from "./device";
 import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18nStore";
 import { isVisibleLanguage, type LanguageCode } from "../../../shared/languages";
 import { fetchAccountPreferences } from "./accountPreferences";
+import { useAfterFirstPaint } from "./useAfterFirstPaint";
 
 const MARKER_PREFIX = "sw:signup-language-sent:";
 
@@ -27,8 +28,11 @@ function storedLocalChoice(): LanguageCode | null {
 
 export function useLanguageSync() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  // EXPLORE-first-paint-wave (31 Dec 2026): the account language is applied after the first paint, so the
+  // preferences read does not compete with the page's own first-paint assets.
+  const afterFirstPaint = useAfterFirstPaint();
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !userId) return;
+    if (!isLoaded || !isSignedIn || !userId || !afterFirstPaint) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -75,5 +79,5 @@ export function useLanguageSync() {
       }
     })();
     return () => { cancelled = true; };
-  }, [isLoaded, isSignedIn, userId, getToken]);
+  }, [isLoaded, isSignedIn, userId, getToken, afterFirstPaint]);
 }
