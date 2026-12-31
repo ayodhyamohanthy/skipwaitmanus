@@ -252,6 +252,17 @@ async function referrerEmploymentVerifiedForCompany(db: NonNullable<Awaited<Retu
   }
 }
 
+/**
+ * D-494 (REFER-action-freshness): a referrer action requires a current work email (verified within 30 days and not
+ * bounced), with D-393's fixed sandbox identities exempt as in fastTrackOwnerCurrent. The account email is read
+ * only when the freshness check fails, so a fresh read adds no query.
+ */
+async function referrerActionFresh(db: Pick<LedgerTx, "select">, userId: number, profile: { workEmailVerifiedAt: Date | string | null | undefined; workEmailBouncedAt: Date | string | null | undefined }, nowMs: number): Promise<boolean> {
+  if (referrerReverifyCurrent(profile.workEmailVerifiedAt, nowMs, profile.workEmailBouncedAt)) return true;
+  const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  return isSandboxAccount(account?.email);
+}
+
 /** Deferred review-email/Slack dispatch rechecks managed recipients before writing a link or lease. */
 async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: number }>(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, recipients: readonly T[], domains: readonly string[], now = new Date()): Promise<T[]> {
   if (!recipients.length) return [];
@@ -3776,6 +3787,9 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   if (!link[0] || link[0].consumedAt || link[0].expiresAt.getTime() < Date.now() || link[0].status !== "pending" || (link[0].assignedReferrerId !== null && link[0].assignedReferrerId !== userId)) throw new Error("This private review link is unavailable");
   // D-057 employment-access.callers: a former employee's old-company review link no longer opens a review.
   if (!(await referrerEmploymentVerifiedForCompany(db, userId, link[0].companyDomain))) throw new Error("This private review link is unavailable");
+  // D-494 (REFER-action-freshness): a stale or bounced work email no longer opens a review link either.
+  const profile = await getProfileByUserId(userId);
+  if (!profile || !(await referrerActionFresh(db, userId, profile, Date.now()))) throw new Error("This private review link is unavailable");
   const requestId = link[0].referralRequestId;
   // REFER-email-review-decision-deadline (D-2100000000): the holder's own 48-hour deadline, the same
   // decisionDueAtForHolder the queue detail uses; omitted when the viewer holds no claim or allocation.
@@ -3846,7 +3860,8 @@ export async function oneClickReviewReferralRequest(userId: number, input: { req
   return db.transaction(async tx => {
     // D-057 employment-access.callers: assert current employment before locking the request row.
     const employment = await readReferrerCallerEmploymentTx(tx, { userId, now: new Date() });
-    if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt) throw new Error("Verify your work email before reviewing referrals");
+    const nowMs = Date.now();
+    if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt || !(await referrerActionFresh(tx, userId, profile, nowMs))) throw new Error("Verify your work email before reviewing referrals");
     const current = (await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
     // D-393 (a): the demo referrer reviews a sandbox request as a verified employee of the company it names, and no
     // one else may review a sandbox request. A real request's review rules are unchanged.
@@ -3855,9 +3870,10 @@ export async function oneClickReviewReferralRequest(userId: number, input: { req
     const sandboxRequest = isSandboxSeeker(reviewedSeekerEmail);
     const domains = current ? (await resolveListedCompanyDomainFamily(tx, current.companyDomain)).domains : [];
     const mayReview = Boolean(current) && sandboxAllowsReferrerAction(reviewerEmail, reviewedSeekerEmail) && (sandboxRequest || isVerifiedEmployeeOfCompany(profile, domains));
+    const freshAtCompany = Boolean(current) && mayReview && await referrerActionFresh(tx, userId, profile, nowMs);
     if (!current || (current.request.referrerId !== null && current.request.referrerId !== userId)) throw new ReferralTransitionConflict("This referral request is no longer available", { status: current?.request.status ?? "missing", revision: current?.request.revision ?? -1 });
     if (!sandboxRequest && !referrerEmploymentAllowsDomains(employment, domains)) throw new ReferrerEmploymentAuthorityError("stale_employment");
-    if (!mayReview) throw new ReferralTransitionConflict("This referral request is no longer available", { status: current?.request.status ?? "missing", revision: current?.request.revision ?? -1 });
+    if (!mayReview || !freshAtCompany) throw new ReferralTransitionConflict("This referral request is no longer available", { status: current?.request.status ?? "missing", revision: current?.request.revision ?? -1 });
     // D-022: while the poster's first look runs, nobody else can decide on the ask;
     // the poster's own approve/pass ends the first look with the decision.
     if (firstLookExcludesViewer(current.request, userId, Date.now())) throw new ReferralTransitionConflict("This referral request is still in its poster's first look", { status: current.request.status, revision: current.request.revision });
@@ -3923,6 +3939,8 @@ export async function countWaitingPoolRequestsForReferrer(userId: number): Promi
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return 0;
   const db = await getDb(); if (!db) return 0;
+  // D-494 (REFER-action-freshness): a stale or bounced work email is not open supply and counts no waiting asks.
+  if (!(await referrerActionFresh(db, userId, profile, Date.now()))) return 0;
   const [viewer] = await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);
   if (!viewer) return 0;
   const { domains } = await resolveListedCompanyDomainFamily(db, profile.workEmailDomain);
@@ -3967,6 +3985,8 @@ export async function listCompanyReferralInboxByState(userId: number, state: Com
   if (!profile.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return [];
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError("The company inbox is temporarily unavailable");
+  // D-494 (REFER-action-freshness): a stale or bounced work email lists no pending requests.
+  if (!(await referrerActionFresh(db, userId, profile, Date.now()))) return [];
   // D-393 (a): the demo referrer acts as a verified employee of whatever company a sandbox request names, so its
   // inbox also shows sandbox requests at any company. A real referrer sees its own company only, and never a
   // sandbox request there: a sandbox request is never shown to a real person.
@@ -4086,6 +4106,8 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return undefined;
   const db = await getDb(); if (!db) return undefined;
+  // D-494 (REFER-action-freshness): a stale or bounced work email gets no preview.
+  if (!(await referrerActionFresh(db, userId, profile, Date.now()))) return undefined;
   // One captured instant for both sides of the lapsed check below.
   const freshNow = new Date();
   // D-393 (a) and (5): the inbox's two-way scope. The demo referrer previews a sandbox request at any company it
@@ -4129,6 +4151,9 @@ export async function saveCompanyReferralRequest(userId: number, requestId: numb
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt) throw new Error("Verify your work email before saving referrals");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const nowMs = Date.now();
+  // D-494 (REFER-action-freshness): a stale or bounced work email cannot save referrals.
+  if (!(await referrerActionFresh(db, userId, profile, nowMs))) throw new Error("Verify your work email before saving referrals");
   return db.transaction(async tx => {
     const request = await tx.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, companyDomain: jobs.company, passedByYou: referralRequestPasses.id, firstLookReferrerId: referralRequests.firstLookReferrerId, firstLookUntil: referralRequests.firstLookUntil, askRulesVersion: referralRequests.askRulesVersion }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, referralRequests.id), eq(referralRequestPasses.referrerId, userId))).where(eq(referralRequests.id, requestId)).limit(1).for("update");
     const current = request[0];
@@ -4967,6 +4992,8 @@ export async function openCompanyReferralAvailability(userId: number, input: { s
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) throw new Error("Verify your company email before opening referral capacity");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  // D-494 (REFER-action-freshness): a stale or bounced work email cannot open referral capacity.
+  if (!(await referrerActionFresh(db, userId, profile, Date.now()))) throw new Error("Verify your company email before opening referral capacity");
   const slotCount = Math.max(1, Math.min(3, Math.floor(input.slotCount ?? 1)));
   const companyDomain = profile.workEmailDomain;
   const nowMs = Date.now();
@@ -5196,10 +5223,12 @@ export async function getFullCreditLedgerAudit(batch = 200) {
 export async function claimCompanyReferralRequest(userId: number, requestId: number) {
   const profile = await getProfileByUserId(userId);
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const nowMs = Date.now();
   return db.transaction(async tx => {
     // D-057 employment-access.callers: assert current employment before locking the request row.
     const employment = await readReferrerCallerEmploymentTx(tx, { userId, now: new Date() });
-    if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt) throw new Error("Verify your work email before claiming referrals");
+    // D-494 (REFER-action-freshness): a stale or bounced work email cannot claim referrals.
+    if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt || !(await referrerActionFresh(tx, userId, profile, nowMs))) throw new Error("Verify your work email before claiming referrals");
     const current = (await tx.select({ request: referralRequests, company: jobs.company }).from(referralRequests).innerJoin(jobs,eq(referralRequests.jobId,jobs.id)).where(eq(referralRequests.id,requestId)).limit(1).for("update"))[0];
     // D-393 (a): a sandbox request may be claimed only by the demo referrer, who acts as a verified employee of the
     // company it names; a real request may never be claimed by the demo referrer. Every other claimant is unchanged.
@@ -5207,7 +5236,7 @@ export async function claimCompanyReferralRequest(userId: number, requestId: num
     const seekerEmail = current ? (await tx.select({ email: users.email }).from(users).where(eq(users.id, current.request.jobSeekerId)).limit(1))[0]?.email : undefined;
     const sandboxRequest = isSandboxSeeker(seekerEmail);
     const domains = current ? (await resolveListedCompanyDomainFamily(tx, current.company)).domains : [];
-    const mayClaim = Boolean(current) && sandboxAllowsReferrerAction(claimantEmail, seekerEmail) && (sandboxRequest || isVerifiedEmployeeOfCompany(profile, domains));
+    const mayClaim = Boolean(current) && sandboxAllowsReferrerAction(claimantEmail, seekerEmail) && (sandboxRequest || (isVerifiedEmployeeOfCompany(profile, domains) && await referrerActionFresh(tx, userId, profile, nowMs)));
     if (!current || current.request.status !== "pending" || current.request.waitingForCoverage || (current.request.referrerId !== null && current.request.referrerId !== userId)) throw new ReferralTransitionConflict("This referral request is no longer available", { status: current?.request.status ?? "missing", revision: current?.request.revision ?? -1 });
     if (!sandboxRequest && !referrerEmploymentAllowsDomains(employment, domains)) throw new ReferrerEmploymentAuthorityError("stale_employment");
     if (!mayClaim) throw new ReferralTransitionConflict("This referral request is no longer available", { status: current?.request.status ?? "missing", revision: current?.request.revision ?? -1 });
@@ -5759,6 +5788,11 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
   // authority is required for a sandbox request.
   const employmentVerified = sandboxRequest ? true : await referrerEmploymentVerifiedForCompany(db, userId, row.companyDomain);
   if (!employmentVerified) return undefined;
+  // D-494 (REFER-action-freshness): a stale or bounced work email gets no claimed request detail.
+  if (!sandboxRequest) {
+    const profile = await getProfileByUserId(userId);
+    if (!profile || !(await referrerActionFresh(db, userId, profile, Date.now()))) return undefined;
+  }
   const access = { actorUserId: userId, referrerId: row.referrerId, requestStatus: row.status, passedByActor: false, grant: grantFromJoin(row), acceptedByActorAt: row.acceptedByActorAt, employmentVerified, now: new Date() };
   const acceptedOpen = isAcceptingReferrer(access);
   const acceptedAndClosed = row.status === "closed" && row.referrerId === userId && row.acceptedByActorAt instanceof Date && Number.isFinite(row.acceptedByActorAt.getTime());
@@ -5973,10 +6007,12 @@ async function resolveWithdrawnRequestAlertsTx(tx: any, requestId: number, seeke
 export async function reviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) {
   const vouchBasis = input.decision === "approved" ? parseVouchBasis(input.vouchBasis) : null;
   if (input.decision === "approved" && !vouchBasis) throw new VouchAnswerRequired();
+  const profile = await getProfileByUserId(userId);
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
     // D-057 employment-access.callers: assert current employment before locking the request row.
     const employment = await readReferrerCallerEmploymentTx(tx, { userId, now: new Date() });
+    const nowMs = Date.now();
     const rows = await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update");
     const current = rows[0]?.request;
     const hasRules = Boolean(current && hasAskRulesVersion(current.askRulesVersion));
@@ -5995,6 +6031,11 @@ export async function reviewReferralRequest(userId: number, input: { requestId: 
     if (!sandboxAllowsReferrerAction(reviewerEmail, seekerEmail)) throw new Error("Referral Request not found");
     const { domains } = await resolveListedCompanyDomainFamily(tx, rows[0]?.companyDomain ?? "");
     if (!sandboxRequest && !referrerEmploymentAllowsDomains(employment, domains)) throw new ReferrerEmploymentAuthorityError("stale_employment");
+    // D-494 (REFER-action-freshness): a stale or bounced work email cannot review referrals; the same verified
+    // employee and freshness check the one-click path applies.
+    if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt
+      || (!sandboxRequest && !isVerifiedEmployeeOfCompany(profile, domains))
+      || !(await referrerActionFresh(tx, userId, profile, nowMs))) throw new Error("Verify your work email before reviewing referrals");
     if (input.decision === "declined" && hasRules) {
       // D-517 (4): a rules request is the poster's to decide; a decline ends it for the seeker with the named line.
       const declined = await declineRulesRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: rows[0]?.companyDomain ?? "", jobSeekerId: current.jobSeekerId, operationKey, declineRuleIndex: input.declineRuleIndex });
