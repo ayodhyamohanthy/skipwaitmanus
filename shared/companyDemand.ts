@@ -58,6 +58,7 @@ export type DemandRow = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  email?: string | null;
   status: ReferralStatus;
   referrerId?: number | null;
   createdAt: Date | string | number | null;
@@ -80,11 +81,30 @@ export function isLiveDemandRow(row: DemandRow, nowMs: number): boolean {
 }
 
 /** D-086 (2) / D-710: an admin account or a suspended person is never live demand on any surface. */
-export type DemandEligibility = { role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+export type DemandEligibility = { role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null; email?: string | null };
 
-export function isDemandEligibleSeeker(row: DemandEligibility): boolean {
+/**
+ * D-900000000000 / D-9000000000000000: an account whose email is on an operator domain (skipwait.me,
+ * reviewer.skipwait.me, the admin mailbox domain) or a subdomain of one is never market demand or a
+ * market sign-in. A row without an email, or an address with no domain part, stays counted exactly
+ * as before.
+ */
+export function isOperatorAccountEmail(email: string | null | undefined, operatorDomains: readonly string[] = []): boolean {
+  const address = (email ?? "").trim().toLowerCase();
+  const at = address.lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = address.slice(at + 1).trim();
+  if (!domain) return false;
+  return operatorDomains.some(operator => {
+    const normalized = operator.trim().toLowerCase();
+    return normalized.length > 0 && (domain === normalized || domain.endsWith(`.${normalized}`));
+  });
+}
+
+export function isDemandEligibleSeeker(row: DemandEligibility, operatorDomains: readonly string[] = []): boolean {
   if (row.role === "admin") return false;
   if (row.userSuspended === true || row.personSuspended === true) return false;
+  if (isOperatorAccountEmail(row.email, operatorDomains)) return false;
   return true;
 }
 

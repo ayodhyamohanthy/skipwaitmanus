@@ -49,4 +49,4 @@ With the existing fixtures: the new `signInCodeFunnel.test.ts` operator-email ca
 
 ## Status
 
-- ADMIN-ops-signin-operator-email-scope: todo — registered 31 Dec 2026 by CEO review D-9000000000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-ops-signin-operator-email-scope: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 588a — 2026-12-31 — branch agent/queue/admin-ops-signin-operator-email-scope
