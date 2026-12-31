@@ -824,6 +824,8 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           status: statusAfterSuccessfulFetch(locked.status),
           // JOBS-not-found-streak: a board that answered is not on a streak, whatever it answered before.
           consecutiveNotFound: 0,
+          // JOBS-refusal-record: nor is a board that answered on a refusal streak - this is the read that resets it.
+          lastAttemptAt: now, consecutiveRefusals: 0,
         }).where(eq(companyJobSources.id, locked.id));
         return { applied: true, closed, count: count ?? 0 };
       });
@@ -870,11 +872,21 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
     async noteFetchFailure(expected, failure, now = new Date()) {
       // A throttle or a refusal is the host's answer to us, not the board's state: the row keeps its status and
       // records only what was said, so a source being turned away is visible without looking broken.
+      //
+      // JOBS-refusal-record (31 Dec 2026): the attempt itself is recorded too - when we last asked, and how many times in
+      // a row we were turned away - because a refused board used to be left byte-identical to a healthy one and nothing
+      // anywhere said "we tried". These are attempt facts, not board state: status, lastCount, lastFetchedAt and the
+      // not-found streak are untouched.
       await db.transaction(async tx => {
         const locked = await lockSource(tx, expected);
         if (!locked || locked.status === "unverified" || locked.status === "dead") return;
-        await tx.update(companyJobSources).set({ lastFailure: failure.slice(0, 500), updatedAt: now })
-          .where(eq(companyJobSources.id, locked.id));
+        await tx.update(companyJobSources).set({
+          lastFailure: failure.slice(0, 500),
+          lastAttemptAt: now,
+          // The row is locked above, so the increment is read-then-write on a row nobody else can change meanwhile.
+          consecutiveRefusals: (locked.consecutiveRefusals ?? 0) + 1,
+          updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
       });
     },
   };

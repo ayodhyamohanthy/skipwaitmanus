@@ -1,5 +1,6 @@
 import type * as SentryTypes from "@sentry/react";
 import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
+import { isCancelledRequest } from "@/lib/cancelledRequest";
 import {
   scrubTelemetryBreadcrumb,
   scrubTelemetryEvent,
@@ -315,6 +316,9 @@ function scrubEvent(event: SentryTypes.ErrorEvent, origin: string): SentryTypes.
 }
 
 export function captureClientError(error: unknown, context?: Record<string, unknown>): void {
+  // SENTRY-8X/68: a request the page itself cancelled is not a failure. The rule, and why the URL cannot be the
+  // test, live in lib/cancelledRequest.ts - read it before widening this.
+  if (isCancelledRequest(error)) return;
   if (!initialized) {
     if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
     return;

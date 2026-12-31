@@ -135,6 +135,8 @@ export {
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
+  // ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list; optional so older answers still parse.
+  coverageGapsAll: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).optional(),
   /** D-820: counts over the full uncovered-gap list before the top-12 slice; optional so older API answers still parse. */
   coverageGapsSummary: z.object({ totalCompanies: z.number().int().nonnegative(), shownCompanies: z.number().int().nonnegative() }).optional(),
   instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional(), windowDays: z.number().int().positive().optional() }),

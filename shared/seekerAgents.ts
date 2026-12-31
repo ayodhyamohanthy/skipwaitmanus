@@ -8,7 +8,7 @@ import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
-import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { atsEmployerCapabilitySchema, atsEmployerConnectionStatusSchema, atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
 import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
@@ -1438,6 +1438,56 @@ export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTal
  */
 export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
 export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
+/**
+ * D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/unlock` answers on success — the person route's
+ * own `{ unlocked: true, remaining }` only (201 on a new unlock, 200 when already unlocked). Never
+ * a displayRef, seeker id, snapshot field or consent id.
+ */
+export const agentEmployerTalentUnlockResultSchema = z.strictObject({
+  unlocked: z.literal(true),
+  remaining: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockResponse = z.infer<typeof agentEmployerTalentUnlockResultSchema>;
+/** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the person route's 402 body — the typed sentence and the available credit count. */
+export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
+  error: z.string(),
+  credits: z.number().int().nonnegative(),
+});
+export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
+
+/**
+ * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
+ * connection as the agent routes return it — the public connection view the person's
+ * `/api/employer/ats/connections` routes answer (id, provider, workspaceId, companyDomain, scopes,
+ * consent, status, lastVerifiedAt, createdAt, updatedAt, capability and missingScopes), never
+ * `credentialRef`, `companyId` or the credential itself.
+ */
+export const agentEmployerAtsConnectionSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  provider: atsEmployerProviderSchema,
+  workspaceId: z.string().min(1).max(200),
+  companyDomain: z.string().min(1).max(253),
+  scopes: z.array(z.string().min(1).max(80)).max(20),
+  consent: z.strictObject({
+    connectedByEmail: z.string().min(1).max(254),
+    agreedAt: z.iso.datetime({ offset: false }),
+    agreementVersion: z.string().min(1).max(80),
+  }),
+  status: atsEmployerConnectionStatusSchema,
+  lastVerifiedAt: z.iso.datetime({ offset: false }),
+  createdAt: z.iso.datetime({ offset: false }),
+  updatedAt: z.iso.datetime({ offset: false }),
+  capability: atsEmployerCapabilitySchema,
+  missingScopes: z.array(z.string().min(1).max(80)).max(20),
+});
+export type AgentEmployerAtsConnection = z.infer<typeof agentEmployerAtsConnectionSchema>;
+export const agentEmployerAtsConnectionPublicSchema = agentEmployerAtsConnectionSchema;
+export type AgentEmployerAtsConnectionPublic = AgentEmployerAtsConnection;
+export const agentEmployerAtsConnectionsResponseSchema = z.strictObject({ connections: z.array(agentEmployerAtsConnectionPublicSchema) });
+export type AgentEmployerAtsConnectionsResponse = z.infer<typeof agentEmployerAtsConnectionsResponseSchema>;
+export const agentEmployerAtsConnectionResponseSchema = z.strictObject({ connection: agentEmployerAtsConnectionPublicSchema });
+export type AgentEmployerAtsConnectionResponse = z.infer<typeof agentEmployerAtsConnectionResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -2242,12 +2292,22 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): connecting or disconnecting the grant owner's own employer ATS connections needs the `send` scope. */
+  employerAtsScope: "Managing ATS connections needs the send scope.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the connection id in the path is not a positive integer. */
+  employerAtsInvalid: "Check the ATS connection and try again.",
+  /** D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the employer ATS connection service is unavailable right now. */
+  employerAtsUnavailable: "The ATS connections are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
   employerIntroScope: "Requesting an intro needs the send scope.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */
   employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
   employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): unlocking a talent profile needs the `send` scope. */
+  employerTalentUnlockScope: "This agent cannot unlock talent profiles",
+  /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
+  employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */

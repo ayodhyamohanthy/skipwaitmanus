@@ -361,10 +361,19 @@ jobs:
     if: needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     steps:
+      - name: Say which commit this deploy ships and why
+        env:
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+        run: |
+          set -euo pipefail
+          echo "shipping $TARGET (the resolver's qualified commit); main's tip $TIP"
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # DEPLOY-newest-tested: build the commit this run resolved, not the one it was queued for.
+          # DEPLOY-newest-tested: the resolver's qualified commit, the only tree some green run executed.
+
           ref: ${{ needs.resolve-target.outputs.target }}
 
       - name: Classify pushed changes
@@ -467,6 +476,10 @@ jobs:
         run: |
           node -e 'const fs=require("fs");const p="wrangler.jsonc";let s=fs.readFileSync(p,"utf8");s=s.replace(/"API_RELEASE":\s*"[^"]+"/, `"API_RELEASE": "${process.env.EXPECTED_SHA}"`);fs.writeFileSync(p,s)'
 
+      # DEPLOY-journeys-gate (owner, 31 Dec 2026): ship the image the journeys ran, not a second build of the same
+      # Dockerfile. wrangler.jsonc normally points `image` at ./Dockerfile, which makes `wrangler deploy` build and push
+      # its own image; here the field is replaced with the reference the gate produced, so the bytes that were tested
+      # are the bytes that get served and there is only one build.
       - name: Deploy container image + worker
         id: deploy
         if: steps.changes.outputs.classification == 'runtime'

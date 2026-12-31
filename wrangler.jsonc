@@ -100,6 +100,10 @@
     "WORKOS_POST_SIGNIN_PATH": "/",
     "ZEPTOMAIL_FROM_EMAIL": "noreply@skipwait.me",
     "ERROR_ALERT_FROM_EMAIL": "noreply@skipwait.me",
+    // JOBS-cache-instrument (31 Dec 2026): off. "1" prints one structured line per /api/jobs/results read with
+    // the facet-cache state, key, map size, pid and process uptime, for a probe that has to say why a repeated
+    // search is not served from the cache. Off because every search would print and search is the traffic.
+    "JOBS_CACHE_LOG": "false",
     "VITE_APP_ID": "skipwait",
     "AI_MODEL": "gpt-5.4-mini",
     "BILLING_ENV": "live",
