@@ -47,4 +47,4 @@ The full evidence is in the decision, recorded on origin/main `0f0ff991d540fdb2c
 
 ## Status
 
-- REFER-giving-card-gates: registered by CEO review (D-085, D-515 stand-in, the D-494 freshness and suspension gate on the public card surfaces) on `docs/ceo-review-refer-giving-card-gates-20261231`. `todo`, no claim or build yet.
+- REFER-giving-card-gates: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-giving-card-gates
