@@ -64,3 +64,4 @@ The person route's answers or UI (`client/src/pages/goal/employer-billing/*` is 
 ## Status
 
 - Registered by CEO review D-200000000000 (31 Dec 2026, main `0f0ff991d5`): new Tier 2 row, `todo`, no dependencies; not a release or a change in authority.
+- AGENT-ACT-employer-unlock-credits: in progress — DeepSeek · 02d0 — 2026-12-31 — branch agent/queue/agent-act-employer-unlock-credits
