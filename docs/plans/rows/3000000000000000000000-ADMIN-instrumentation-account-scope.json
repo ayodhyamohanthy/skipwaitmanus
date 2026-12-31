@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-instrumentation-account-scope",
   "branch": "agent/queue/admin-instrumentation-account-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-3000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
