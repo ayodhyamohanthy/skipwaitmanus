@@ -31,6 +31,7 @@ import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
+import { getAccessibleReferralAttachment } from "./db";
 import { r2Configured, storageDelete as r2StorageDelete, storageGetBytes as r2StorageGetBytes, storageGetSignedUrl as r2StorageGetSignedUrl, storagePut as r2StoragePut } from "./storageCloudflare";
 import { storageDelete as forgeStorageDelete, storageGetBytes as forgeStorageGetBytes, storageGetSignedUrl as forgeStorageGetSignedUrl, storagePut as forgeStoragePut } from "./storage";
 import { dbStorageGetBytes, dbStoragePut } from "./storageDb";
@@ -454,7 +455,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -544,6 +545,12 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
     : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
       ? forgeStorageGetBytes
       : dbStorageGetBytes;
+  // The same adapter selection for a signed URL (server/_core/index.ts): R2, Forge, or the authenticated DB proxy.
+  const resolvedStorageGetSignedUrl = r2Configured()
+    ? r2StorageGetSignedUrl
+    : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY
+      ? forgeStorageGetSignedUrl
+      : async (key: string) => `/api/documents/by-key/${encodeURIComponent(key)}`;
   const companyReferralDemandStore = createLazyCompanyReferralDemandStore();
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
@@ -656,6 +663,17 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         }
         return { removed: true as const };
       },
+    },
+    /**
+     * D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the grant owner's own readable referral
+     * document through the same `getAccessibleReferralAttachment` access check, block rule and storage readers
+     * the person's GET /api/documents/:attachmentId route uses, always on the grant owner's own user id.
+     */
+    documents: {
+      getAccessible: (userId: number, attachmentId: number) => getAccessibleReferralAttachment(userId, attachmentId),
+      blockedRequestIds: (userId: number, requestIds: number[]) => getBlockedReferralRequestIds(userId, requestIds),
+      storageGetBytes: resolvedStorageGetBytes,
+      storageGetSignedUrl: resolvedStorageGetSignedUrl,
     },
     /**
      * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based suggestions
@@ -1016,8 +1034,16 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         }
         const built = buildClaimedAskDetailView(row);
         if (!built.ok) throw built.error;
-        const [named] = await attachCompanyIdentities([built.view], view => view.companyDomain);
-        return { request: { ...built.view, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } };
+        // AGENT-ACT-document-download (D-13000000000000000000): the attachment URL the agent receives points at the
+        // agent document route its grant can call; an inactive document access keeps its null url as the person view.
+        const view = {
+          ...built.view,
+          attachments: built.view.attachments.map(attachment => ("url" in attachment && typeof attachment.url === "string"
+            ? { ...attachment, url: `/api/agent/v1/documents/${attachment.id}` }
+            : attachment)),
+        };
+        const [named] = await attachCompanyIdentities([view], item => item.companyDomain);
+        return { request: { ...view, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } };
       },
     },
     /**

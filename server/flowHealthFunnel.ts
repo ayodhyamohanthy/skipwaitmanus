@@ -38,6 +38,8 @@ export type FlowHealthFunnelRequest = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** D-900000000000: the seeker account's email for the operator-domain rule (never returned). */
+  email?: string | null;
 };
 
 export type FlowHealthFunnelTransition = {
@@ -74,7 +76,7 @@ export function buildFlowHealthFunnel(
   operatorDomains: readonly string[] = [],
 ): FlowHealthFunnel {
   const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
-  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request));
+  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request, operatorDomains));
   const requestIds = new Set(realRequests.map(request => request.id));
   const claimed = new Set<number>();
   const decided = new Set<number>();

@@ -118,7 +118,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0, referredWithin7Days: 0 }]));
   // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
   // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
-  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request);
+  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request, operator);
   const createdById = new Map<number, number>();
   for (const request of requests) {
     const domain = request.companyDomain.trim().toLowerCase();
@@ -127,7 +127,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     // request counts regardless of the week it was created (D-174/D-624), except
     // operator domains, which are not external market demand (D-704), and an admin
     // or suspended seeker, which is never live demand (D-086/D-710).
-    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && !operatorSet.has(company) && isDemandEligibleSeeker(request)) {
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && !operatorSet.has(company) && isDemandEligibleSeeker(request, operator)) {
       const demand = waitingByDomain.get(company) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
