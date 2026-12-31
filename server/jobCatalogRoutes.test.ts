@@ -476,6 +476,29 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(res.body.source).toBeNull();
   });
 
+  // #7566: a row that exists and has never published is hidden by the seeded lookup - correct, there is nothing to
+  // list - but its answer must not be byte-identical to a company nobody has ever touched. crowdstrike, visa and
+  // samsung are live examples: rows verified, Workday refused every read, pages indistinguishable from unadded.
+  it("distinguishes a source that has never published from a company nobody has added", async () => {
+    const { app, store } = appWith({
+      findSourceForCompany: async () => ({ lastFetchedAt: null, lastAttemptAt: new Date("2026-12-31T12:00:27Z") }),
+    });
+    store.getSourceForCompany.mockResolvedValue(null);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body.source).toBeNull();
+    expect(res.body.sourceState).toBe("never-read");
+    expect(res.body.lastAttemptAt).toBe("2026-12-31T12:00:27.000Z");
+  });
+
+  it("keeps a company with no row at all answering exactly what it answered before", async () => {
+    const { app, store } = appWith({ findSourceForCompany: async () => null });
+    store.getSourceForCompany.mockResolvedValue(null);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body).toEqual({ jobs: [], facets: expect.any(Object), source: null, syncedAt: null, completeness: "unavailable" });
+    expect("sourceState" in res.body).toBe(false);
+  });
+
   // Z7 (owner, 22 Dec 2026): a wired-but-unverified company used to answer exactly like one nobody had ever touched.
   // It now answers with its row and its status, so the page can say "registered, not verified yet" instead of "no
   // listed jobs we can read".

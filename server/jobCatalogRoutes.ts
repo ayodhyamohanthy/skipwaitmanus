@@ -117,6 +117,12 @@ export type JobCatalogRouteDeps = {
   resolveIdentity: (req: Request) => Promise<{ account: { id: number; role?: "user" | "admin" } } | null | undefined>;
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number }) => Promise<void>;
   store: JobCatalogStore;
+  /**
+   * JOBS-never-published-visible (#7566): the raw row for a company, bypassing the seeded lookup. The served lookup
+   * deliberately hides a row that has never published - there is nothing behind it to list - but the answer it hides
+   * behind is byte-identical to a company nobody has ever touched. With this, the route can say which it is.
+   */
+  findSourceForCompany?: (companyId: number) => Promise<{ lastFetchedAt?: Date | null; lastAttemptAt?: Date | null } | null>;
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
@@ -311,7 +317,12 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // nobody ever touched; only a company with no row answers the empty "unavailable" body.
       if (!source) {
         res.set("Cache-Control", "public, max-age=60");
-        return res.json(unavailable);
+        // A company nobody has touched keeps answering exactly what it answered before: no new key, no new value.
+        // A company whose row exists but has never published says so, because "we have never read this board" and
+        // "nobody has ever added this company" are different answers and the page could not tell them apart (#7566).
+        const hidden = deps.findSourceForCompany ? await deps.findSourceForCompany(company.id).catch(() => null) : null;
+        if (!hidden) return res.json(unavailable);
+        return res.json({ ...unavailable, sourceState: "never-read" as const, lastAttemptAt: hidden.lastAttemptAt ?? null });
       }
       // Fetch on open: a source stale for over an hour refreshes, at most one
       // trigger per minute. An unverified row is never synced (the catalog reads only verified and failing), so
@@ -1178,6 +1189,9 @@ export function registerJobCatalogRoutesWithDrizzle(
     resolveIdentity: deps.resolveIdentity,
     recordActivity: deps.recordActivity,
     store: productionStore,
+    // The raw row, not the seeded lookup: this is the question "is there a row at all", which the seeded lookup
+    // answers with null for both a missing row and a row that has never published.
+    findSourceForCompany: async (companyId) => (await store()).getSourceForCompany(companyId),
     maybeRefresh: createJobCatalogRefresher(),
   });
 }
