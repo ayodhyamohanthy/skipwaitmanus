@@ -1,0 +1,125 @@
+// @vitest-environment node
+// DEPLOY-journeys-gate (owner, 31 Dec 2026): the policy that decides what a deploy ships when the gate speaks. The two
+// branches that matter are "the journeys ran and failed" (broken code: refuse) and "the gate could not run" (broken
+// pipeline: ship the newest qualified commit and name both shas). Collapsing them is the failure this file exists to
+// prevent, so each one is pinned on its own.
+import { describe, expect, it } from "vitest";
+import { GATE_DECISION, journeyGateDeployDecision, main } from "./journeyGateDeployDecision.mjs";
+
+const TIP = "b".repeat(40);
+const TARGET = "c".repeat(40);
+
+describe("what a deploy ships when the gate has spoken", () => {
+  it("ships the tip when the journeys ran on it and passed, on the image the gate tested", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "success", gateKind: "passed", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.SHIP_TIP);
+    expect(decision.ship).toBe(TIP);
+    expect(decision.useGateImage).toBe(true);
+    expect(decision.reason).toContain("passed");
+  });
+
+  it("refuses when the journeys ran on the tip and failed, and does not offer the older commit", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "failure", gateKind: "journeys-failed", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(decision.ship).toBeNull();
+    expect(decision.reason).toContain("broken code");
+  });
+
+  // Owner decision (31 Dec 2026, restated): there is no fallback to an older qualified commit. What is live must be a
+  // prefix of main, so a gate that could not run refuses the deploy and says the pipeline is broken - it does not ship
+  // past itself. These three cases are the ones that would otherwise have shipped the target.
+  it("refuses when the gate could not run, and says it was the pipeline rather than the code", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "failure", gateKind: "gate-could-not-run", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(decision.ship).toBeNull();
+    expect(decision.kind).toBe("pipeline");
+    expect(decision.reason).toContain("pipeline is broken, not the code");
+  });
+
+  it("refuses a gate that ran nothing rather than shipping the target past it", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "success", gateKind: "gate-ran-nothing", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(decision.ship).toBeNull();
+    expect(decision.reason).toContain("started no journey");
+  });
+
+  it("refuses a cancelled gate with no verdict, and says nothing is known about the tip", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "cancelled", gateKind: "", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(decision.ship).toBeNull();
+    expect(decision.reason).toContain("nothing is known");
+  });
+
+  it("ships the target with its own action when the target already is the tip, so a skipped gate is never read as a passed one", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "skipped", gateKind: "", tip: TIP, target: TIP });
+    expect(decision.action).toBe(GATE_DECISION.SHIP_TARGET_TIP_IS_TARGET);
+    expect(decision.action).not.toBe(GATE_DECISION.SHIP_TARGET);
+    expect(decision.ship).toBe(TIP);
+    expect(decision.useGateImage).toBe(false);
+  });
+
+  it("says in the summary that no gate run happened", async () => {
+    const summary: string[] = [];
+    await main({
+      env: { GATE_RESULT: "skipped", GATE_KIND: "", TIP, TARGET: TIP, GITHUB_STEP_SUMMARY: "/sum" },
+      append: (_file: string, text: string) => summary.push(text),
+      out: () => {},
+    });
+    expect(summary.join("\n")).toContain("ship-target-because-tip-is-target");
+    expect(summary.join("\n")).toContain("no gate run happened");
+  });
+
+  it("refuses rather than guessing when the resolver did not name both commits", () => {
+    expect(journeyGateDeployDecision({ gateResult: "success", gateKind: "passed", tip: "", target: TARGET }).action).toBe(GATE_DECISION.REFUSE);
+    expect(journeyGateDeployDecision({ gateResult: "success", gateKind: "passed", tip: TIP, target: "not-a-sha" }).action).toBe(GATE_DECISION.REFUSE);
+  });
+});
+
+describe("the CLI the deploy job runs", () => {
+  it("writes the ship sha to GITHUB_OUTPUT and refuses loudly on broken journeys", async () => {
+    const outputs: string[] = [];
+    const summary: string[] = [];
+    const printed: string[] = [];
+    const decision = await main({
+      env: { GATE_RESULT: "failure", GATE_KIND: "journeys-failed", TIP, TARGET, GITHUB_OUTPUT: "/out", GITHUB_STEP_SUMMARY: "/sum" },
+      append: (file: string, text: string) => (file === "/out" ? outputs : summary).push(text),
+      out: (line: string) => printed.push(line),
+    });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(outputs.join("\n")).toContain("action=refuse");
+    expect(outputs.join("\n")).toContain("ship=\n");
+    expect(summary.join("\n")).toContain("What this deploy ships: refuse");
+    expect(summary.join("\n")).toContain("broken code, not a pipeline problem");
+    expect(summary.join("\n")).toContain("ship: `nothing`");
+    expect(printed.join("\n")).toContain('"action":"refuse"');
+    expect(printed.join("\n")).toContain("broken code");
+  });
+});
+
+// The summary is read by someone a month later who needs to know why the shipped sha is not the one the resolver named.
+describe("the run summary explains why the tip shipped", () => {
+  const run = async (gateKind: string, gateResult: string) => {
+    const summary: string[] = [];
+    await main({
+      env: { GATE_RESULT: gateResult, GATE_KIND: gateKind, TIP, TARGET, GITHUB_STEP_SUMMARY: "/sum" },
+      append: (_file: string, text: string) => summary.push(text),
+      out: () => {},
+    });
+    return summary.join("\n");
+  };
+
+  it("says the tip differed from the target and that the gate is why the tip shipped", async () => {
+    const text = await run("passed", "success");
+    expect(text).toContain("tip and target differed: yes");
+    expect(text).toContain("Without the gate it would have shipped the target");
+    expect(text).toContain(TIP);
+    expect(text).toContain(TARGET);
+  });
+
+  it("says a broken pipeline is why nothing shipped, and that it is not broken code", async () => {
+    const text = await run("gate-could-not-run", "failure");
+    expect(text).toContain("What this deploy ships: refuse");
+    expect(text).toContain("broken pipeline, not broken code");
+    expect(text).not.toContain("newest commit a run already qualified");
+  });
+});
