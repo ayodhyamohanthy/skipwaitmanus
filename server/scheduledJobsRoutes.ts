@@ -8,6 +8,7 @@
 // Contracts live in shared/scheduledJobs.ts; services are injectable for tests.
 import { sendAdminAlertEmail } from "./errorAlerting";
 import type { Express, Request, Response } from "express";
+import { ACTIVITY_PAGE_MAX, type ActivityEventRow } from "../shared/adminActivity";
 import { JOBS_CRON, JOBS_TICK_HEADER, JOBS_TICK_PATH, JOBS_TICK_SCOPES, JOBS_TICK_SCOPE_QUERY, type JobsTickScope } from "../shared/jobsTick";
 import { adminScheduledJobsResponseSchema, jobInTickScope, jobsTickResponseSchema, type AdminScheduledJob, type JobRunSummary } from "../shared/scheduledJobs";
 import { ENV } from "./_core/env";
@@ -57,6 +58,32 @@ export type ScheduledJobsRouteDeps = {
   /** Admin Skippie (read-only). Off unless enabled. */
   skippie?: { enabled: () => boolean; deps: () => SkippieDeps; /** Absent = Linear cards save a draft only. */ createLinearIssue?: (title: string, body: string) => Promise<{ url: string }> };
 };
+
+type AlertPageReader = (input: { action: string; limit: number; before?: number }) => Promise<Pick<ActivityEventRow, "id" | "outcome" | "createdAt">[]>;
+
+/** The weekly count and the last delivery can require different depths of history. */
+export async function readMoneyCheckAlertRows(listPage: AlertPageReader = listOperationalActivity, nowMs = Date.now()) {
+  const cutoff = nowMs - 7 * 24 * 60 * 60_000;
+  const rows: Pick<ActivityEventRow, "outcome" | "createdAt">[] = [];
+  let before: number | undefined;
+  let foundSuccess = false;
+  for (;;) {
+    const page = await listPage({ action: "billing.daily_money_check_alert", limit: ACTIVITY_PAGE_MAX, before });
+    const oldest = page.at(-1);
+    if (!oldest) break;
+    if (before !== undefined && oldest.id >= before) throw new Error("Money-check alert cursor did not advance");
+
+    for (const { outcome, createdAt } of page) {
+      if (outcome === "success") foundSuccess = true;
+      // Keep the latest attempt even if the entire log predates the week.
+      if (!rows.length || outcome === "success" || new Date(createdAt).getTime() >= cutoff) rows.push({ outcome, createdAt });
+    }
+    // A timestamp equal to the cutoff can continue onto the next page.
+    if (page.length < ACTIVITY_PAGE_MAX || (foundSuccess && new Date(oldest.createdAt).getTime() < cutoff)) break;
+    before = oldest.id;
+  }
+  return rows;
+}
 
 export function summarizeMoneyCheckAlerts(rows: Array<{ outcome: string; createdAt: Date | string }>, nowMs: number) {
   const sorted = [...rows].map(row => ({ outcome: row.outcome, at: new Date(row.createdAt).getTime() })).sort((a, b) => b.at - a.at);
@@ -199,8 +226,9 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
     if (!identity) return res.status(401).json({ error: "Sign in to continue" });
     if (identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
     try {
-      const rows = await (deps.listMoneyCheckAlerts ?? (async () => (await listOperationalActivity({ action: "billing.daily_money_check_alert", limit: 100 })) as Array<{ outcome: string; createdAt: Date | string }>))();
-      res.json(summarizeMoneyCheckAlerts(rows, now()));
+      const nowMs = now();
+      const rows = await (deps.listMoneyCheckAlerts ?? (() => readMoneyCheckAlertRows(listOperationalActivity, nowMs)))();
+      res.json(summarizeMoneyCheckAlerts(rows, nowMs));
     } catch (error) {
       capture(error, { path: "/api/admin/money-check/status" });
       res.status(500).json({ error: "We could not load the alert status" });
