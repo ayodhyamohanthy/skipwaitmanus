@@ -307,6 +307,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the seeker's name, resume or note");
   });
 
+  it("documents the agent shared-request resolve route on the grant REST surface and its scope and rules (D-443, D-17000000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const routeLine = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(routeLine, name).toBeDefined();
+      expect(routeLine, name).toContain("`/request-shares/resolve`");
+      expect(routeLine, name).toContain("POST /api/agent/v1/request-shares/resolve");
+      expect(routeLine, name).toContain("The shared-request resolve route covers");
+      expect(routeLine, name).toContain("any live grant may call it and a verified work email is required");
+      expect(routeLine, name).toContain("the token travels only in the strict `{ token }` JSON body and never in a URL, log or audit");
+      expect(routeLine, name).toContain("the audit log records only the outcome, never the token, a hash, share id, request id, company, seeker id or state");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("checking a shared waiting request link the person received (`/request-share/:token`) through the grant surface");
+      expect(acting, name).toContain("the same live-link, digest, verified-employee, block, pass and first-look eligibility rules and the same `review`/`waiting`/`awaiting_reconfirm`/`held`/`not_available` answers the `/request-share/:token` page uses");
+    }
+  });
+
   it("documents the agent share-card routes on the grant REST surface and their scope and rules (D-443, D-1250)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-card"));
     expect(line).toBeDefined();
@@ -878,6 +895,32 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("400 `prepNoteInvalid`");
       expect(line).toContain("503 `prepNoteUnavailable`");
       expect(line).toContain("the audit log records only the outcome (and the send replay flag), never the note text, prompt answers, a resource URL, a message id or seeker identity");
+    }
+  });
+
+  it("documents the agent moderation appeal routes and the truthful acting sentence in both files (D-443, D-18000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("submitting the grant owner's own appeal to a moderation decision with the notice token they received (`/appeal/:token`) through the grant surface (the `send` scope is required; the strict `{ token, statement }` body; the same 14-day window, one-appeal-per-decision and decision-person rules the person's `/appeal/:token` page uses)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/appeals/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/appeals`, `/appeals/preview`");
+      expect(line).toContain("The moderation appeal route covers the grant owner's own appeal to a moderation decision with the notice token they received");
+      expect(line).toContain("`POST /api/agent/v1/appeals/preview` takes a strict `{ token }` body");
+      expect(line).toContain("`POST /api/agent/v1/appeals` takes a strict `{ token, statement }` body");
+      expect(line).toContain("the same `resolveAppealToken`, `viewerIsDecisionPerson` and `submitModerationAppeal` store functions the person's `/appeal/<token>` routes use");
+      expect(line).toContain("403 `appealScope`");
+      expect(line).toContain("404 when off");
+      expect(line).toContain("400 `appealStatement`");
+      expect(line).toContain("404 `appealInvalid`");
+      expect(line).toContain("409 `appealExpired`");
+      expect(line).toContain("409 `appealSubmitted`");
+      expect(line).toContain("503 `appealUnavailable`");
+      expect(line).toContain("`201 { appeal: { status: \"submitted\", submittedAt } }`");
+      expect(line).toContain("`Cache-Control: private, no-store`");
+      expect(line).toContain("the audit log records only the outcome, never the token, its hash, the statement, the decision kind or id, the appeal id or the reason");
     }
   });
 
@@ -2408,6 +2451,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request readiness-tag route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The moderation appeal route covers",
       "The request prep-note route covers",
       "The request review decision routes cover",
       "The request preview route covers",
@@ -2415,6 +2459,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer step-back route covers",
       "The referral invite claim route covers",
       "The referrer handoff route covers",
+      "The shared-request resolve route covers",
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",

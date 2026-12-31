@@ -6,9 +6,11 @@
 // request-level fact. Idempotent per person and company: saying it twice answers the same and counts once.
 // Nothing here is public. There is no counter on any seeker-facing page; only an admin can read the ranking.
 import type { Express, Request, Response } from "express";
-import { and, count, desc, eq, max, min, sql } from "drizzle-orm";
-import { operationalActivityLogs } from "../drizzle/schema";
+import { and, eq } from "drizzle-orm";
+import { canonicalPeople, operationalActivityLogs, users } from "../drizzle/schema";
+import { isSandboxAccount } from "../shared/sandboxRequests";
 import { getDb } from "./db";
+import { outcomeOperatorDomains } from "./companyOutcomeCounts";
 import {
   ADMIN_COMPANY_REFERRAL_DEMAND_PATH, COMPANY_REFERRAL_DEMAND_PATH,
   adminCompanyReferralDemandResponseSchema, companyReferralDemandInputSchema, companyReferralDemandMessage,
@@ -57,6 +59,102 @@ function displayName(slug: string, given?: string): string {
   return slug.split("-").filter(Boolean).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 }
 
+/** D-300000000: one account behind a wish row, joined from users and its canonical person. */
+export type CompanyReferralDemandActor = {
+  userId: number;
+  email?: string | null;
+  role?: string | null;
+  suspended?: boolean | null;
+  canonicalPersonId?: number | null;
+  personSuspended?: boolean | null;
+};
+
+/** D-300000000: one joined wish row, plain so the ranking selection is pinned without a database. */
+export type CompanyReferralDemandWishRow = {
+  companySlug?: string | null;
+  createdAt?: Date | string | null;
+  actor?: CompanyReferralDemandActor | null;
+};
+
+function normalizedDomains(operatorDomains: readonly string[]): string[] {
+  return operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * D-300000000 / D-086 (2) / D-710: a wish counts only when its account is a real seeker. The fixed
+ * sandbox account, an admin account, a suspended account or canonical person, a missing or unusable
+ * email and an operator domain are never demand on this ranking.
+ */
+export function isRealDemandActor(
+  actor: CompanyReferralDemandActor | null | undefined,
+  operatorDomains: readonly string[] = outcomeOperatorDomains(),
+): boolean {
+  if (!actor) return false;
+  if (!Number.isSafeInteger(actor.userId) || actor.userId <= 0) return false;
+  const email = (actor.email ?? "").trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  if (at <= 0 || at === email.length - 1 || /\s/.test(email)) return false;
+  if (isSandboxAccount(email)) return false;
+  if ((actor.role ?? "").trim().toLowerCase() === "admin") return false;
+  if (actor.suspended === true || actor.personSuspended === true) return false;
+  const domain = email.slice(at + 1);
+  return !normalizedDomains(operatorDomains).some(entry => domain === entry || domain.endsWith(`.${entry}`));
+}
+
+/** D-300000000: the person behind a wish: the canonical person when known, the login account otherwise. */
+export function demandActorPersonKey(actor: Pick<CompanyReferralDemandActor, "userId" | "canonicalPersonId">): number {
+  return actor.canonicalPersonId ?? actor.userId;
+}
+
+function timeMs(value: Date | string | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const ms = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * D-300000000: the admin wish-demand ranking over joined wish rows: real-demand actors only, one count
+ * per canonical person, `seekers desc`, with the limit applied after the eligibility and person-key rules.
+ */
+export function rankRealDemandRows(
+  rows: readonly CompanyReferralDemandWishRow[],
+  limit: number,
+  operatorDomains: readonly string[] = outcomeOperatorDomains(),
+): AdminCompanyReferralDemandRow[] {
+  const operators = normalizedDomains(operatorDomains);
+  const byCompany = new Map<string, { people: Set<number>; firstMs: number | null; lastMs: number | null; firstAskedAt: string; lastAskedAt: string }>();
+  for (const row of rows) {
+    if (!row.companySlug) continue;
+    const actor = row.actor;
+    if (!actor || !isRealDemandActor(actor, operators)) continue;
+    let entry = byCompany.get(row.companySlug);
+    if (!entry) {
+      entry = { people: new Set<number>(), firstMs: null, lastMs: null, firstAskedAt: "", lastAskedAt: "" };
+      byCompany.set(row.companySlug, entry);
+    }
+    entry.people.add(demandActorPersonKey(actor));
+    const ms = timeMs(row.createdAt);
+    if (ms !== null) {
+      if (entry.firstMs === null || ms < entry.firstMs) {
+        entry.firstMs = ms;
+        entry.firstAskedAt = iso(row.createdAt ?? null);
+      }
+      if (entry.lastMs === null || ms > entry.lastMs) {
+        entry.lastMs = ms;
+        entry.lastAskedAt = iso(row.createdAt ?? null);
+      }
+    }
+  }
+  return Array.from(byCompany, ([companySlug, entry]) => ({
+    companySlug,
+    seekers: entry.people.size,
+    firstAskedAt: entry.firstAskedAt,
+    lastAskedAt: entry.lastAskedAt,
+  }))
+    .sort((left, right) => right.seekers - left.seekers)
+    .slice(0, limit);
+}
+
 export async function createDrizzleCompanyReferralDemandStore(): Promise<CompanyReferralDemandStore> {
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
@@ -81,24 +179,33 @@ export async function createDrizzleCompanyReferralDemandStore(): Promise<Company
       return { alreadySaved: false };
     },
     async ranked(limit) {
-      const seekers = count(sql`distinct ${operationalActivityLogs.actorUserId}`);
+      // D-300000000: count only real demand accounts, keyed by canonical person when known.
       const rows = await db.select({
         companySlug: operationalActivityLogs.resourceId,
-        seekers,
-        firstAskedAt: min(operationalActivityLogs.createdAt),
-        lastAskedAt: max(operationalActivityLogs.createdAt),
+        createdAt: operationalActivityLogs.createdAt,
+        userId: operationalActivityLogs.actorUserId,
+        email: users.email,
+        role: users.role,
+        suspended: users.suspended,
+        canonicalPersonId: users.canonicalPersonId,
+        personSuspended: canonicalPeople.suspended,
       })
         .from(operationalActivityLogs)
-        .where(eq(operationalActivityLogs.action, COMPANY_REFERRAL_DEMAND_ACTION))
-        .groupBy(operationalActivityLogs.resourceId)
-        .orderBy(desc(seekers))
-        .limit(limit);
-      return rows.flatMap(row => (row.companySlug ? [{
+        .innerJoin(users, eq(users.id, operationalActivityLogs.actorUserId))
+        .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+        .where(eq(operationalActivityLogs.action, COMPANY_REFERRAL_DEMAND_ACTION));
+      return rankRealDemandRows(rows.map(row => ({
         companySlug: row.companySlug,
-        seekers: Number(row.seekers ?? 0),
-        firstAskedAt: iso(row.firstAskedAt),
-        lastAskedAt: iso(row.lastAskedAt),
-      }] : []));
+        createdAt: row.createdAt,
+        actor: {
+          userId: row.userId ?? 0,
+          email: row.email,
+          role: row.role,
+          suspended: row.suspended,
+          canonicalPersonId: row.canonicalPersonId,
+          personSuspended: row.personSuspended,
+        },
+      })), limit);
     },
   };
 }

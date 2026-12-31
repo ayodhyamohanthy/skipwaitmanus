@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "alerts-insider-freshness",
   "branch": "agent/queue/alerts-insider-freshness",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-90000000",
   "dependsOn": [],
   "epic": "ROADMAP",

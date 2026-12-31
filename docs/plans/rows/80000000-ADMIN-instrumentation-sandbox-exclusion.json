@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-instrumentation-sandbox-exclusion",
   "branch": "agent/queue/admin-instrumentation-sandbox-exclusion",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-80000000",
   "dependsOn": [],
   "epic": "ROADMAP",
