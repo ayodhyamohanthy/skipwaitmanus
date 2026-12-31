@@ -1,5 +1,6 @@
 // Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
 // company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
+import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
@@ -119,7 +120,9 @@ function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: str
   if (!facetCacheLoggingOn()) return;
   const line = {
     state,
-    key: key.length > 240 ? `${key.slice(0, 240)}...` : key,
+    // JOBS-cache-log-key-privacy (D-160000000000): a short stable fingerprint of the full cache key, so the same
+    // query still matches across reads without writing any search word, location or company filter to the logs.
+    key: createHash("sha256").update(key, "utf8").digest("hex").slice(0, 12),
     // sizeBefore is the map as this read found it, size as this read leaves it. Both, because the map is
     // shared: with awaits between the lookup and the write another request can insert the same key, and a
     // miss_absent that reports size 1 would otherwise read as "two Maps in play" when it was one request
@@ -132,7 +135,8 @@ function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: str
     pid: process.pid,
     uptimeMs: Math.round(process.uptime() * 1000),
   };
-  // One structured line, no query words beyond the cache key that was already computed, and nothing per row.
+  // One structured line, a fingerprint in place of the cache key (it carries no query words, location or
+  // company filter), and nothing per row.
   console.log(`[jobs-cache] ${JSON.stringify(line)}`);
 }
 
