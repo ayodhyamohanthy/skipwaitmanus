@@ -22,6 +22,7 @@
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
+import { journeyEvidenceFor } from "./journeyEvidence.mjs";
 
 /** How many of main's newest green runs the walk reads before refusing. One API read per candidate. */
 export const TARGET_CAP = 25;
@@ -72,7 +73,16 @@ export async function journeyEvidence({ gh, sha }) {
     }
   }
   const parents = await gh.commitParents(sha);
-  if (parents.length !== 2) return { qualified: false, why: "it is not a merge commit, so no pull-request run identifies its journeys" };
+  if (parents.length !== 2) {
+    // RELEASE-evidence-one-function (owner, 31 Dec 2026): a squash commit has no pull request to name it, but its
+    // bytes were tested by one - the question is the tree, not the parentage. This branch used to refuse here, which
+    // is why every squash merge on main was unreachable by the walk (30-31 Dec 2026: "no commit among main's newest
+    // 25 has journey evidence", all 25 examined). The answer now comes from the one implementation the gate uses too.
+    const evidence = await journeyEvidenceFor({ gh, sha });
+    return evidence.qualified
+      ? { qualified: true, run: evidence.run, head: evidence.head, verdict: evidence.verdict, why: evidence.why }
+      : { qualified: false, verdict: evidence.verdict, why: evidence.why };
+  }
   const [first, head] = parents;
   const prRuns = (await gh.ciRunsOf(head)).filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.head_sha === head && r.status === "completed");
   const tested = prRuns.filter(r => r.conclusion === "success").sort((a, b) => b.id - a.id)[0];
@@ -101,25 +111,13 @@ export async function journeyEvidence({ gh, sha }) {
  * journeyProblem applies here unchanged and a skipped-journey run is stepped over, never borrowed.
  */
 export async function sameTreePrEvidence({ gh, sha, cap = PR_TREE_CANDIDATES, expired = () => false }) {
-  const tree = await gh.commitTree(sha);
-  if (!tree) return { qualified: false, why: "its tree sha could not be read, so no identical tree could be matched" };
-  const runs = (await gh.prRuns(cap))
-    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
-    .sort((a, b) => b.id - a.id)
-    .slice(0, cap);
-  for (const r of runs) {
-    if (expired()) return { qualified: false, why: "the same-tree search stopped at the walk's time budget before it finished" };
-    if ((await gh.commitTree(r.head_sha)) !== tree) continue;
-    const jobs = await gh.ciJobs(r.id);
-    const tested = REQUIRED_JOBS.every(name => {
-      const named = jobs.filter(j => j.name === name);
-      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
-    });
-    if (!tested) continue;
-    if (journeyProblem(jobs, r.head_sha, `pull-request CI run ${r.id}`)) continue;
-    return { qualified: true, run: r, why: `its tree ${tree} is byte-identical to the pull request merge ref ${r.head_sha.slice(0, 9)}, which pull-request CI run ${r.id} tested with the journeys executed` };
-  }
-  return { qualified: false, why: "no green pull-request run of an identical tree executed the journeys, so its bytes were never tested" };
+  // RELEASE-evidence-one-function (owner, 31 Dec 2026): the same-tree search is one implementation now, in
+  // scripts/journeyEvidence.mjs, imported by the gate as well. The cap and the budget stay this caller's, because
+  // the walk owns how much it is willing to spend.
+  const evidence = await journeyEvidenceFor({ gh, sha, mainCap: cap, prCap: cap, expired });
+  return evidence.qualified
+    ? { qualified: true, run: evidence.run, head: evidence.head, verdict: evidence.verdict, why: evidence.why }
+    : { qualified: false, verdict: evidence.verdict, why: evidence.why };
 }
 
 /**

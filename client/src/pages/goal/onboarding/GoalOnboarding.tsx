@@ -9,7 +9,7 @@ import {
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
 import {
-  ResumeAutofillBanner, onboardingAutofillPatch, useResumeAutofillSuggestions,
+  ResumeAutofillBanner, ResumeAutofillFailure, onboardingAutofillPatch, useResumeAutofillSuggestions,
 } from "@/components/onboarding/ResumeAutofillBanner";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -204,6 +204,10 @@ export default function GoalOnboarding() {
             setAutofillApplied(true);
           }}
           onDismiss={() => setAutofillDismissed(true)}
+        /> : null}
+        {!autofillDismissed && resumeAutofill.state === "failed" ? <ResumeAutofillFailure
+          fileName={autofillAttachment?.fileName}
+          onRetry={resumeAutofill.retry}
         /> : null}
       </> : <div className="mt-4"><GoalButton variant="outline" onClick={() => openSignIn()}>Sign in to upload</GoalButton></div>}
       <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first referral request.</p>
