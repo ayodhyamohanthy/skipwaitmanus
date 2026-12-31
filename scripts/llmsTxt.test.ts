@@ -78,6 +78,7 @@ describe("llms.txt (D-443)", () => {
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs$",
       "/api/drives$",
       "/api/jobs",
       "/api/landing/wordmarks$",
@@ -563,6 +564,7 @@ describe("llms.txt (D-443)", () => {
       "/api/jobs",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs",
       "/api/locations",
       "/api/locations/default",
       "/api/locations/near",
@@ -584,8 +586,29 @@ describe("llms.txt (D-443)", () => {
       "/api/privacy/requests",
       "/api/notifications",
       "/api/admin",
+      "/api/discovered-companies",
+      "/api/discovered-companies/jobs/extra",
     ]) {
       expect(crawlerMayRead(target), target).toBe(false);
+    }
+  });
+
+  // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented
+  // in both briefs and crawler-readable at its exact path only.
+  it("documents the worldwide-company jobs read, its filters, limits and states, and allows its exact path in robots.txt", () => {
+    expect(robots).toMatch(/^Allow: \/api\/discovered-companies\/jobs\$$/m);
+    expect(crawlerMayRead("/api/discovered-companies/jobs")).toBe(true);
+    expect(crawlerMayRead("/api/discovered-companies/jobs/extra")).toBe(false);
+    expect(crawlerMayRead("/api/discovered-companies")).toBe(false);
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      expect(body, name).toContain("GET /api/discovered-companies/jobs?name=<company>&domain=<domain>");
+      expect(body, name).toContain("public, max-age=300");
+      expect(body, name).toContain("private, no-store");
+      expect(body, name).toContain("30 calls per client per minute");
+      expect(body, name).toContain("Retry-After");
+      for (const fragment of ["`q`", "`location`", "`workMode`", "`level`", "`function`", "`posted`", "`offset`", "\"listed\"", "\"none\"", "\"degraded\"", "/api/companies/<slug>/jobs"]) {
+        expect(body, `${name}: ${fragment}`).toContain(fragment);
+      }
     }
   });
 
