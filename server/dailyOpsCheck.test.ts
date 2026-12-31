@@ -85,6 +85,16 @@ function fixtureDb(base: typeof store.db = store.db) {
           const excludedDomains = excludesOperatorDomains
             ? new Set(compiled.params.slice(4).map(value => String(value).trim().toLowerCase()))
             : new Set<string>();
+          const excludesOperatorEmails = text.includes("substring_index(`users`.`email`, '@', -1)");
+          const excludedEmailDomains = new Set<string>();
+          if (excludesOperatorEmails) {
+            compiled.params.forEach((value, index) => {
+              const param = String(value);
+              if (!param.startsWith("%.")) return;
+              excludedEmailDomains.add(param.slice(2));
+              if (index > 0) excludedEmailDomains.add(String(compiled.params[index - 1]).trim().toLowerCase());
+            });
+          }
           const excludesAdmin = text.includes("`users`.`role`") && text.includes("'admin'");
           const excludesSuspendedUser = text.includes("`users`.`suspended` = false");
           const excludesSuspendedPerson = text.includes("`canonicalpeople`.`suspended` = false");
@@ -96,6 +106,14 @@ function fixtureDb(base: typeof store.db = store.db) {
             if (excludesAdmin && seeker?.role === "admin") return false;
             if (excludesSuspendedUser && seeker?.suspended === true) return false;
             if (excludesSuspendedPerson && person?.suspended === true) return false;
+            if (excludesOperatorEmails) {
+              const email = String(seeker?.email ?? "").trim().toLowerCase();
+              const at = email.lastIndexOf("@");
+              if (at >= 0) {
+                const domain = email.slice(at + 1);
+                if (Array.from(excludedEmailDomains).some(excluded => domain === excluded || domain.endsWith(`.${excluded}`))) return false;
+              }
+            }
             const company = String(jobsById.get(Number(row.jobId))?.company ?? "").trim().toLowerCase();
             if (excludesOperatorDomains && excludedDomains.has(company)) return false;
             return true;
@@ -151,9 +169,14 @@ async function newAsk(at = NOW, referrerId = REFERRER, seekerId = SEEKER, jobId 
   return (await createReferralRequest(seekerId, { jobId, referrerId, personalPitch: "Synthetic private pitch" })).id;
 }
 
-type ExcludedAskKind = "skipwait.me" | "admin mailbox domain" | "admin account" | "suspended user" | "suspended canonical person";
-const EXCLUDED_ASK_KINDS: readonly ExcludedAskKind[] = ["skipwait.me", "admin mailbox domain", "admin account", "suspended user", "suspended canonical person"];
-const EXCLUDED_SEEKER_IDS: Record<"admin account" | "suspended user" | "suspended canonical person", number> = { "admin account": 41, "suspended user": 42, "suspended canonical person": 43 };
+type ExcludedAskKind = "skipwait.me" | "admin mailbox domain" | "admin account" | "suspended user" | "suspended canonical person" | "operator email" | "operator subdomain email" | "admin mailbox email";
+const EXCLUDED_ASK_KINDS: readonly ExcludedAskKind[] = ["skipwait.me", "admin mailbox domain", "admin account", "suspended user", "suspended canonical person", "operator email", "operator subdomain email", "admin mailbox email"];
+const EXCLUDED_SEEKER_IDS: Record<"admin account" | "suspended user" | "suspended canonical person" | "operator email" | "operator subdomain email" | "admin mailbox email", number> = { "admin account": 41, "suspended user": 42, "suspended canonical person": 43, "operator email": 44, "operator subdomain email": 45, "admin mailbox email": 46 };
+const EXCLUDED_SEEKER_EMAILS: Record<"operator email" | "operator subdomain email" | "admin mailbox email", string> = {
+  "operator email": "ops@skipwait.me",
+  "operator subdomain email": "dev@sub.skipwait.me",
+  "admin mailbox email": "ops@operator.test",
+};
 
 /** One request that is never market demand: operator domain, admin account or suspended person. */
 async function excludedAsk(kind: ExcludedAskKind, at: number): Promise<number> {
@@ -167,6 +190,8 @@ async function excludedAsk(kind: ExcludedAskKind, at: number): Promise<number> {
   if (kind === "suspended canonical person") {
     await store.db.insert(canonicalPeople).values(full(canonicalPeople, { id: seekerId, suspended: true }));
     await store.db.insert(users).values({ ...person(seekerId, `person${seekerId}@example.com`), canonicalPersonId: seekerId });
+  } else if (kind === "operator email" || kind === "operator subdomain email" || kind === "admin mailbox email") {
+    await store.db.insert(users).values({ ...person(seekerId, EXCLUDED_SEEKER_EMAILS[kind]), role: "user", suspended: false });
   } else {
     await store.db.insert(users).values({ ...person(seekerId, `user${seekerId}@example.com`), role: kind === "admin account" ? "admin" : "user", suspended: kind === "suspended user" });
   }
@@ -292,6 +317,24 @@ describe("daily ops invariants", () => {
     expect((await runOps()).emails).toEqual([]);
   });
 
+  it("counts an ordinary seeker@acme.com request as market demand", async () => {
+    await store.db.insert(users).values({ ...person(51, "seeker@acme.com"), role: "user", suspended: false });
+    for (let index = 0; index < 21; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
+    await newAsk(NOW - HOUR, REFERRER, 51, JOB_ID);
+    vi.setSystemTime(NOW);
+    expect((await runOps()).emails).toEqual([]);
+  });
+
+  it("raises the weekly request average from an ordinary seeker@acme.com request inside the week", async () => {
+    await store.db.insert(users).values({ ...person(52, "seeker@acme.com"), role: "user", suspended: false });
+    for (let index = 0; index < 20; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
+    await newAsk(NOW - 26 * HOUR, REFERRER, 52, JOB_ID);
+    vi.setSystemTime(NOW);
+    const { emails } = await runOps();
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain(`request_drought ${JSON.stringify({ last24Hours: 0, last7Days: 21, dailyAverage: 3 })}`);
+  });
+
   it("uses the database clock for database-generated request timestamps", async () => {
     for (let index = 0; index < 21; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
     await newAsk(NOW + HOUR);
@@ -311,6 +354,7 @@ describe("daily ops invariants", () => {
     expect(requestAggregateSql).toContain("left join `users` on `users`.`id` = `referralrequests`.`jobseekerid`");
     expect(requestAggregateSql).toContain("left join `canonicalpeople` on `canonicalpeople`.`id` = `users`.`canonicalpersonid`");
     expect(requestAggregateSql).toContain("lower(`jobs`.`company`) not in (?, ?, ?)");
+    expect(requestAggregateSql).toContain("lower(substring_index(`users`.`email`, '@', -1))");
     expect(requestAggregateSql).toContain("(`users`.`role` is null or `users`.`role` <> 'admin')");
     expect(requestAggregateSql).toContain("(`users`.`suspended` is null or `users`.`suspended` = false)");
     expect(requestAggregateSql).toContain("(`canonicalpeople`.`suspended` is null or `canonicalpeople`.`suspended` = false)");
@@ -318,6 +362,7 @@ describe("daily ops invariants", () => {
     expect(requestAggregateParams).toEqual([
       new Date(NOW - DAY), new Date(NOW - 7 * DAY), new Date(NOW), "seeker@reviewer.skipwait.me",
       "skipwait.me", "reviewer.skipwait.me", "operator.test",
+      "skipwait.me", "%.skipwait.me", "reviewer.skipwait.me", "%.reviewer.skipwait.me", "operator.test", "%.operator.test",
     ]);
     expect(emails).toEqual([]);
   });
@@ -334,6 +379,35 @@ describe("daily ops invariants", () => {
 
   it("does not report a successful job run", async () => {
     await failedJobRuns(NOW, 1, true);
+    vi.setSystemTime(NOW);
+    expect((await runOps()).emails).toEqual([]);
+  });
+
+  // OPS-run-record-honest: a run that died mid-window is settled as failed with an `abandoned:` error at attempt 1.
+  it("reports an abandoned failed row at attempt 1 within the day as job_exhausted", async () => {
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 900, jobName: "ask-expiry-sweep", windowKey: "2026-11-24T10:00Z", status: "failed", attempt: 1, leaseOwner: "dead-runner",
+      startedAt: new Date(NOW - 2 * HOUR), leaseExpiresAt: new Date(NOW - HOUR - 30 * 60_000), finishedAt: new Date(NOW - HOUR),
+      processedCount: 0, failedCount: 0, error: "abandoned: lease expired at 2026-11-24T10:30:00.000Z before the run recorded an outcome",
+    }));
+    vi.setSystemTime(NOW);
+    const { emails } = await runOps();
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain("job_exhausted");
+    expect(emails[0].text).toContain("#900");
+  });
+
+  it("does not report a plain attempt-1 failed row or an abandoned row older than a day", async () => {
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 901, jobName: "ask-expiry-sweep", windowKey: "2026-11-24T10:00Z", status: "failed", attempt: 1, leaseOwner: "owner-1",
+      startedAt: new Date(NOW - 2 * HOUR), leaseExpiresAt: new Date(NOW - 90 * 60_000), finishedAt: new Date(NOW - HOUR),
+      processedCount: 0, failedCount: 1, error: "1 item(s) failed",
+    }));
+    await store.db.insert(jobRuns).values(full(jobRuns, {
+      id: 902, jobName: "ask-invite-expiry", windowKey: "2026-11-22T10:00Z", status: "failed", attempt: 1, leaseOwner: "dead-runner",
+      startedAt: new Date(NOW - 50 * HOUR), leaseExpiresAt: new Date(NOW - 49 * HOUR), finishedAt: new Date(NOW - 25 * HOUR),
+      processedCount: 0, failedCount: 0, error: "abandoned: lease expired at 2026-11-23T10:30:00.000Z before the run recorded an outcome",
+    }));
     vi.setSystemTime(NOW);
     expect((await runOps()).emails).toEqual([]);
   });

@@ -12,7 +12,8 @@ import {
   computeOpportunityRulesVersion,
   type OpportunityAskRule,
 } from "../shared/opportunityAskRules";
-import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
+import { installReferrerSessionGate, type GateIdentity } from "./referrerSessionGate";
+import { createMemoryStepUpStore } from "./referrerStepUp";
 import {
   checkOpportunityAskRules,
   lastPosterOpportunityAskRules,
@@ -160,10 +161,32 @@ const ownerPost = (over: Record<string, unknown> = {}) => ({
   poster: { kind: "anonymous" }, isActive: true, expired: false, renewable: false, ...over,
 });
 
-function rulesApp(overrides: Record<string, unknown> = {}, sessionPasses?: boolean) {
+/**
+ * `session` puts the real D-057 session gate in front of the routes (REFER-gate-missing-routes): "plain" is a
+ * personal-login session with no work-email proof, "code" one signed in with the work-email code. Without it the
+ * routes run bare, as the behaviour cases below need.
+ */
+function rulesApp(overrides: Record<string, unknown> = {}, session?: "plain" | "code") {
   const app = express();
   app.use(express.json());
-  if (sessionPasses !== undefined) app.use((_req, res, next) => { res.locals[REFERRER_SESSION_LOCAL] = sessionPasses; next(); });
+  if (session) {
+    const gateIdentity = (req: express.Request): GateIdentity | undefined => {
+      const identity = identities[String(req.header("x-test-user"))];
+      if (!identity) return undefined;
+      return session === "code"
+        ? { account: identity.account, sessionAmr: "work_email_otp" }
+        : { account: identity.account, sessionKey: `workos:session_${identity.account.id}` };
+    };
+    installReferrerSessionGate(app, {
+      resolveIdentity: async req => gateIdentity(req),
+      gate: {
+        store: createMemoryStepUpStore(),
+        verifySessionCookie: async () => null,
+        getAccountByOpenId: async () => undefined,
+        getProfile: async () => ({ accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date() }),
+      },
+    });
+  }
   const activity: Array<Record<string, unknown>> = [];
   registerPrivateReferralRoutes(app, {
     resolveIdentity: async (req: express.Request) => identities[String(req.header("x-test-user"))],
@@ -262,16 +285,26 @@ describe("the poster's last rules and editing rules", () => {
   });
 
   it("refuses a rules edit when the session needs the work-email code and answers 404 for a foreign post", async () => {
+    // The real gate, not a faked response local: the handler's own local check never fired on this route.
     const update = vi.fn(async () => ({ status: "not_found" as const }));
-    const gated = rulesApp({ updatePosterOpportunityAskRules: update }, false).app;
+    const gated = rulesApp({ updatePosterOpportunityAskRules: update }, "plain").app;
     const refused = await request(gated).put("/api/opportunities/91/rules").set("x-test-user", "poster").send({ rules: [checkRule] });
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe("work_email_code_required");
+    expect(refused.body).toEqual({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" });
     expect(update).not.toHaveBeenCalled();
-    const { app } = rulesApp({ updatePosterOpportunityAskRules: update }, true);
+    const { app } = rulesApp({ updatePosterOpportunityAskRules: update }, "code");
     const missing = await request(app).put("/api/opportunities/999/rules").set("x-test-user", "poster").send({ rules: [checkRule] });
     expect(missing.status).toBe(404);
     expect(missing.body).toEqual({ error: "This opening is not available" });
+  });
+
+  it("a work-email-code session edits its own post's rules through the real gate", async () => {
+    const update = vi.fn(async () => ({ status: "updated" as const, rules: [checkRule], rulesVersion: versionOf(checkRule) }));
+    const { app } = rulesApp({ updatePosterOpportunityAskRules: update }, "code");
+    const response = await request(app).put("/api/opportunities/91/rules").set("x-test-user", "poster").send({ rules: [checkRule] });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ rules: [checkRule], rulesVersion: versionOf(checkRule) });
+    expect(update).toHaveBeenCalledWith(22, 91, [checkRule]);
   });
 
   it("shows each stored rule set on the poster's own openings and leaves rule-less posts untouched", async () => {

@@ -34,4 +34,6 @@ export type SignInCodeRow = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** D-9000000000000000 / ADMIN-ops-signin-operator-email-scope: read only to compute the boolean operator-domain account exclusion; it never leaves the module or any response. */
+  email?: string | null;
 };

@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { SITEMAP_CHILD_PATHS, SITEMAP_JOB_CHILD_PATHS, sitemapChildLocations } from "../shared/sitemapChildren";
-import { proxySitemapChild } from "../shared/sitemapChildProxy";
+import { proxySitemapChild, serveEdgeCachedSitemapChild, SITEMAP_CHILD_CACHE_SECONDS } from "../shared/sitemapChildProxy";
 import { onRequest as sitemapIndex } from "../functions/sitemap.xml";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -96,6 +96,53 @@ describe("the sitemap index and the children it names", () => {
     const nextBuild = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), { ...env, CF_PAGES_COMMIT_SHA: "build-b" });
     expect(nextBuild.status).toBe(200);
     expect(calls).toBe(2);
+  });
+
+  it("JOBS-sitemap-latency: keeps a cached child no staler than max-age and never caches a failed build note", async () => {
+    const stored = new Map<string, Response>();
+    const cache = {
+      match: async (request: Request) => stored.get(request.url)?.clone(),
+      put: async (request: Request, response: Response) => { stored.set(request.url, response.clone()); },
+    };
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset><url><loc>https://skipwait.me/jobs/1-role</loc></url></urlset>`;
+    let calls = 0;
+    let clock = 1_000_000;
+    const context = {
+      cache,
+      buildId: "release-a",
+      now: () => clock,
+      fetchUpstream: async () => { calls += 1; return new Response(xml, { status: 200, headers: { "content-type": "application/xml" } }); },
+    };
+    const request = new Request("https://skipwait.me/sitemap-jobs.xml");
+    const first = await serveEdgeCachedSitemapChild(request, context, context.fetchUpstream);
+    expect(first.status).toBe(200);
+    expect(await first.text()).toBe(xml);
+    expect(calls).toBe(1);
+    clock += SITEMAP_CHILD_CACHE_SECONDS * 1000 - 1;
+    const fresh = await serveEdgeCachedSitemapChild(request, context, context.fetchUpstream);
+    expect(fresh.status).toBe(200);
+    expect(await fresh.text()).toBe(xml);
+    expect(calls).toBe(1);
+    clock += 2;
+    const expired = await serveEdgeCachedSitemapChild(request, context, context.fetchUpstream);
+    expect(expired.status).toBe(200);
+    expect(await expired.text()).toBe(xml);
+    expect(calls).toBe(2);
+
+    const errorNote = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- live: jobs=0 (error), source=api-container -->\n<urlset></urlset>`;
+    let errorCalls = 0;
+    const errorContext = {
+      cache,
+      buildId: "release-b",
+      now: () => clock,
+      fetchUpstream: async () => { errorCalls += 1; return new Response(errorNote, { status: 200, headers: { "content-type": "application/xml" } }); },
+    };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await serveEdgeCachedSitemapChild(request, errorContext, errorContext.fetchUpstream);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(errorNote);
+    }
+    expect(errorCalls).toBe(2);
   });
 
   it("answers 503 rather than an empty or a looping sitemap when the container does not answer", async () => {

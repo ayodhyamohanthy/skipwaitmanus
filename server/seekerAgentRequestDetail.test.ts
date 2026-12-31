@@ -58,7 +58,7 @@ const ACCEPTED = {
   status: "approved",
   referrerId: 7,
   revision: 3,
-  attachments: [{ id: 9, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 12345, url: "/api/documents/9" }],
+  attachments: [{ id: 9, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 12345, url: "/api/agent/v1/documents/9" }],
   candidateName: "Sam Seeker",
   sentViaAssistant: true,
   vouchBasis: "known_work",

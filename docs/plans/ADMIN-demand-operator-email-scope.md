@@ -57,3 +57,4 @@ The new pins fail before the change: an operator-domain account request counts i
 ## Status
 
 - ADMIN-demand-operator-email-scope: todo — registered 31 Dec 2026 by CEO review D-900000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-demand-operator-email-scope: in progress — DeepSeek · 591d — 2026-12-31 — branch agent/queue/admin-demand-operator-email-scope
