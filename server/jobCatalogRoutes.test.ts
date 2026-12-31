@@ -986,6 +986,46 @@ describe("POST /api/admin/job-sources/:id/status marks a source dead or back (OP
       lastFetchedAt: new Date("2026-12-20T10:00:00Z"),
     });
   });
+
+  // JOBS-source-failure-state: an operator's reason is a failure record like a reader's, so it becomes the failure
+  // in force and the last failure with its time; a status call without a reason leaves both alone.
+  it("records the operator reason as the failure in force and as the last failure with its time", async () => {
+    const historyAt = new Date("2026-12-20T09:00:00Z");
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "failing", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us", lastFailureText: "403 Forbidden: the board refused us", lastFailureAt: historyAt },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    const updated = await store.setSourceStatus(5, "dead", "clinch talent: the tenant no longer exists");
+    expect(updated).toMatchObject({
+      id: 5, status: "dead",
+      lastFailure: "clinch talent: the tenant no longer exists",
+      lastFailureText: "clinch talent: the tenant no longer exists",
+    });
+    const row = (await store.findSourceById(5)) as unknown as Record<string, unknown>;
+    expect(row.lastFailureAt).toBeInstanceOf(Date);
+    expect((row.lastFailureAt as Date).getTime()).toBeGreaterThan(historyAt.getTime());
+    expect(row).toMatchObject({ lastCount: 3, etag: "abc", lastFetchedAt: new Date("2026-12-20T10:00:00Z") });
+  });
+
+  it("a status change with no reason leaves the current failure and its history alone", async () => {
+    const historyAt = new Date("2026-12-20T09:00:00Z");
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 5, companyId: 10, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.example/careers", status: "failing", lastFetchedAt: new Date("2026-12-20T10:00:00Z"), lastCount: 3, etag: "abc", lastFailure: "403 Forbidden: the board refused us", lastFailureText: "earlier: 503 unavailable", lastFailureAt: historyAt },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    await store.setSourceStatus(5, "dead");
+    const row = (await store.findSourceById(5)) as unknown as Record<string, unknown>;
+    expect(row).toMatchObject({
+      status: "dead", lastFailure: "403 Forbidden: the board refused us",
+      lastFailureText: "earlier: 503 unavailable", lastFailureAt: historyAt,
+    });
+  });
 });
 
 describe("the company source read is deterministic so a replacement always wins", () => {
@@ -1297,6 +1337,40 @@ describe("listing job sources, the read half of every admin write", () => {
     expect(response.status).toBe(200);
     expect(response.body.sources[0].status).toBe("failing");
     expect(response.body.sources[0].lastFailure).toContain("status 403");
+  });
+
+  // JOBS-source-failure-state: the healthy row from issue #7566 says no current failure while the failure it
+  // recovered from stays readable as history, and a row with no history carries neither history field.
+  it("returns lastFailure null on a healthy row and exposes the last failure as history additively", async () => {
+    const historyAt = new Date("2026-12-31T09:15:00Z");
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [
+        { id: 7, companyId: 10, provider: "radancy", boardToken: "jobs.intuit.com", evidenceUrl: "https://jobs.intuit.com/careers", status: "verified", lastFetchedAt: new Date("2026-12-31T11:21:56Z"), lastCount: 90, lastFailure: null, lastFailureText: "passing: invalid_payload", lastFailureAt: historyAt },
+        { id: 8, companyId: 10, provider: "workday", boardToken: "genpact.wd108", evidenceUrl: "https://genpact.wd108.myworkdayjobs.com/External_Careers", status: "verified", lastFetchedAt: new Date("2026-12-31T12:00:27Z"), lastCount: 12, lastFailure: null },
+      ]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleJobCatalogStore();
+    const app = express();
+    app.use(express.json());
+    registerJobCatalogRoutes(app, {
+      enabled: true,
+      resolveIdentity: async (req: { header?: (name: string) => string | undefined }) => (req.header?.("x-test-user") === "admin" ? { account: { id: 1, role: "admin" } } : null),
+      recordActivity: async () => undefined,
+      store,
+      maybeRefresh: vi.fn(),
+    } as never);
+    const response = await request(app).get("/api/admin/job-sources").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    const healthy = response.body.sources.find((item: { id: number }) => item.id === 7);
+    expect(healthy).toMatchObject({
+      status: "verified", lastCount: 90, lastFailure: null,
+      lastFailureText: "passing: invalid_payload", lastFailureAt: historyAt.toISOString(),
+    });
+    const noHistory = response.body.sources.find((item: { id: number }) => item.id === 8);
+    expect(noHistory.lastFailure).toBeNull();
+    expect(noHistory).not.toHaveProperty("lastFailureText");
+    expect(noHistory).not.toHaveProperty("lastFailureAt");
   });
 
   it("refuses anyone who is not an admin, and an unknown company", async () => {
