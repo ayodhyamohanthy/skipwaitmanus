@@ -49,6 +49,22 @@ export const JOB_CATALOG_HOST_GAP_MS = 250;
 /** Publications (database transactions) one run holds open at a time; the pool keeps the rest for visitors. */
 export const JOB_CATALOG_SYNC_WRITERS = 3;
 
+/**
+ * DEAD-reprobe (owner, 30 Dec 2026): a dead row is not swept, but it is not forgotten either. A board can come back,
+ * and a dead mark can be wrong: on 30 Dec seven of eleven dead rows still answered, one of them with three live jobs,
+ * and because `dead` is excluded from SYNCABLE_SOURCE_STATUSES nothing would ever have read them again. Each dead row
+ * is re-probed one week after its last probe. A board that answers returns to `verified` and the next sweep publishes
+ * its postings; a board that is gone again keeps the dead mark, advances the not-found streak and waits another week.
+ * This does not weaken "dead is final for sweeping": the weekly probe is one read per dead row per week, not a pass.
+ */
+export const JOB_CATALOG_DEAD_REPROBE_AFTER_MS = 7 * 24 * 60 * 60_000;
+/**
+ * Dead rows probed in one run. The weekly clock keeps the queue at one read per dead row per week - 11 dead rows is 11
+ * reads a week against roughly 147,000 board reads the hourly sweep makes - and this cap only stops a large backlog
+ * from landing on a single run. Oldest probe first, so a backlog drains in order.
+ */
+export const JOB_CATALOG_DEAD_REPROBE_PER_RUN = 5;
+
 export type CatalogSourceRow = {
   id: number;
   companyId: number;
@@ -133,6 +149,17 @@ export type CatalogSyncStore = {
    * before this still satisfies the type; a store that cannot answer retires nothing and the sweep still reads.
    */
   retireQuietSources?(now?: Date): Promise<{ sources: number; postings: number; retired: CatalogQuietSource[] }>;
+  /**
+   * DEAD-reprobe: dead rows whose last probe is older than the weekly clock, oldest probe first. Optional so a harness
+   * written before this still satisfies the type; a store that cannot answer probes nothing and the sweep is unchanged.
+   */
+  listDeadDue?(now: Date, limit: number): Promise<CatalogSourceRow[]>;
+  /**
+   * DEAD-reprobe: record one probe of a dead row. `alive` means the board answered this time, so the row returns to
+   * `verified` and the next sweep reads it normally; anything else keeps the dead mark and restarts the week. Only a
+   * row that is still dead is written, so a person reviving it mid-probe always wins.
+   */
+  reprobeDead?(expected: CatalogSourceRow, now: Date, probe: { alive: boolean; failure?: string }): Promise<void>;
 };
 
 /** A board a sweep closed postings for because nothing had read it (JOBS-quiet-source). */
@@ -385,6 +412,45 @@ export function createJobCatalogSync(
         + `${quiet.retired.length > 5 ? `; ${quiet.retired.length - 5} more` : ""})`);
     }
     const started = clock();
+    // DEAD-reprobe: before any board is read, re-probe the dead rows whose week is up. One unconditional read each, the
+    // same reader the sweep uses, so a board that answers is evidence and not a guess. The count goes in the notes: a
+    // weekly probe is cheap, and it is not free, so the run says how many it spent.
+    const probesDue = resolved.listDeadDue && resolved.reprobeDead
+      ? await resolved.listDeadDue(now, JOB_CATALOG_DEAD_REPROBE_PER_RUN).catch((error) => {
+        captureServerError(error, { lane: "job-catalog-dead-reprobe" });
+        return [] as CatalogSourceRow[];
+      })
+      : [];
+    let probesAlive = 0;
+    let probesGone = 0;
+    for (const source of probesDue) {
+      if (clock() - started >= budgetMs) break;
+      let probe: CatalogBoardRead;
+      try {
+        // No validator: a probe has to see the board, not a 304 that proves nothing about whether it exists.
+        probe = await read({ ...source, fullReadDue: true });
+      } catch (error) {
+        // A probe that throws is a probe that learned nothing: the row stays dead and the week restarts.
+        probesGone += 1;
+        await resolved.reprobeDead?.(source, now, { alive: false, failure: `threw: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500) })
+          .catch(storeError => captureServerError(storeError, { lane: "job-catalog-dead-reprobe", sourceId: source.id }));
+        continue;
+      }
+      if (probe.result.ok) {
+        probesAlive += 1;
+        await resolved.reprobeDead?.(source, now, { alive: true })
+          .catch(storeError => captureServerError(storeError, { lane: "job-catalog-dead-reprobe", sourceId: source.id }));
+        continue;
+      }
+      probesGone += 1;
+      await resolved.reprobeDead?.(source, now, { alive: false, failure: describeCatalogFailure(catalogFailureKind(probe.result), probe.result) })
+        .catch(storeError => captureServerError(storeError, { lane: "job-catalog-dead-reprobe", sourceId: source.id }));
+    }
+    if (probesDue.length > 0) {
+      readNotes.push(`dead re-probe: ${probesDue.length} due, ${probesAlive} answered and returned to verified, ${probesGone} still gone (`
+        + `${probesDue.slice(0, 5).map(board => `${board.provider} ${board.boardToken}`).join("; ")}`
+        + `${probesDue.length > 5 ? `; ${probesDue.length - 5} more` : ""})`);
+    }
     let processed = 0;
     let failed = 0;
     let attempted = 0;
