@@ -51,3 +51,4 @@
 ## Status
 
 - REFER-coverage-invite-name-copy: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `e29e7b12dea46117667d4b0468e874a06d9b346d`; live API/web `83bbdcda997415d501a2fa2a8761d37222ee1a7b`.
+- REFER-coverage-invite-name-copy: in progress — DeepSeek V4.1 Flash · 24ff — 2026-12-31 — branch agent/queue/refer-coverage-invite-name-copy

@@ -15,9 +15,17 @@ describe("ReferralCoverageInviteBanner funnel events (REFER-coverage-invite-funn
   it("renders the existing sentence and emits the landed event once, with no identifier", () => {
     render(<ReferralCoverageInviteBanner companyDomain="acme.com" />);
     const banner = screen.getByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your work email never appears to job seekers; they see your name and title only after you accept.");
     expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_landed"]]);
     expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("acme.com");
+  });
+
+  it("states the after-accept name-and-title boundary and never promises absolute name privacy", () => {
+    render(<ReferralCoverageInviteBanner companyDomain="acme.com" />);
+    const banner = screen.getByRole("region", { name: "Strengthen private coverage at acme.com" });
+    expect(banner.textContent).toMatch(/name and title only after you accept/i);
+    expect(banner.textContent).not.toMatch(/name and work email stay private/i);
+    expect(banner.textContent).not.toMatch(/name and work email stay hidden/i);
   });
 
   it("emits the same landed event with an invite code and never passes the code or domain", () => {
