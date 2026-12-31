@@ -345,6 +345,29 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "referrals.funnel",
+    statements: [
+      ["referrals.by_status", `SELECT r.status AS status, COUNT(*) AS rowCount,
+          COALESCE(SUM(r.coverageVisibleAt IS NOT NULL), 0) AS coverageVisible,
+          COUNT(DISTINCT r.jobSeekerId) AS seekers
+        FROM referralRequests r GROUP BY r.status ORDER BY rowCount DESC`],
+      ["referrals.withdrawn", `SELECT COUNT(*) AS withdrawnTotal,
+          COALESCE(SUM(r.coverageVisibleAt IS NOT NULL), 0) AS withdrawnVisible,
+          COALESCE(SUM(r.waitingForCoverage), 0) AS withdrawnWaiting,
+          COALESCE(SUM(TIMESTAMPDIFF(SECOND, r.createdAt, r.updatedAt) <= 300), 0) AS withdrawnWithin5min,
+          COALESCE(SUM(TIMESTAMPDIFF(SECOND, r.createdAt, r.updatedAt) <= 300 AND r.coverageVisibleAt IS NOT NULL), 0) AS within5minVisible
+        FROM referralRequests r WHERE r.status = 'withdrawn'`],
+      ["referrals.people", `SELECT COUNT(*) AS allRequests,
+          COUNT(DISTINCT r.jobSeekerId) AS distinctSeekers,
+          COUNT(DISTINCT r.referrerId) AS distinctReferrers,
+          (SELECT COUNT(*) FROM users u) AS userRows
+        FROM referralRequests r`],
+      ["referrals.by_day", `SELECT DATE(r.createdAt) AS day, COUNT(*) AS rowCount,
+          COALESCE(SUM(r.status = 'withdrawn'), 0) AS withdrawnRows
+        FROM referralRequests r GROUP BY DATE(r.createdAt) ORDER BY day DESC LIMIT 20`],
+    ],
+  },
+  {
     name: "source.intuit_provider",
     statements: [
       ["queue.intuit_provider", `SELECT s.provider AS provider, s.lastCount AS lastCount,
