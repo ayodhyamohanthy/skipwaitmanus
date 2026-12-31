@@ -36,6 +36,7 @@ function makeApp(options: {
   allowed?: boolean;
   noDep?: boolean;
   unverified?: boolean;
+  reverifyRequired?: boolean;
   accessError?: unknown;
   blockedIds?: number[];
   blockedError?: unknown;
@@ -46,7 +47,7 @@ function makeApp(options: {
   const events: EventRow[] = [];
   const access = vi.fn(async (_userId: number) => {
     if (options.accessError) throw options.accessError;
-    return options.unverified ? undefined : { workEmailDomain: "acme.com", reverifyRequired: false };
+    return options.unverified ? undefined : { workEmailDomain: "acme.com", reverifyRequired: options.reverifyRequired ?? false };
   });
   const isBlocked = vi.fn(async (_userId: number, requestId: number) => {
     if (options.blockedError) throw options.blockedError;
@@ -244,6 +245,18 @@ describe("POST /api/agent/v1/requests/:requestId/claim (D-443 (2), D-940000)", (
 
   it("refuses an unverified work email with the typed 403 before the block check or the claim", async () => {
     const app = makeApp({ unverified: true });
+    const res = await postClaim(app.app);
+    expect(res.status).toBe(403);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerClaimUnverified });
+    expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
+    expect(app.isBlocked).not.toHaveBeenCalled();
+    expect(app.claim).not.toHaveBeenCalled();
+    expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_request_claimed", outcome: "denied", userId: 7, grantId: 1 }));
+  });
+
+  it("refuses a work email that needs re-verifying with the typed 403 before the block check or the claim", async () => {
+    const app = makeApp({ reverifyRequired: true });
     const res = await postClaim(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");

@@ -63,4 +63,5 @@ With `REVERIFY_ENFORCE=true`, a work-email-code session whose profile was verifi
 
 ## Status
 
+- REFER-action-freshness: in progress — DeepSeek V4.1 Flash · 1c11 — 2026-12-31 — branch agent/queue/refer-action-freshness
 - REFER-action-freshness: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-action-freshness-20261231`. `todo`, no claim or build yet.

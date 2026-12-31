@@ -18,6 +18,7 @@ import type { SessionPayload } from "./_core/sdk";
 import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
+import { isReferrerReverifyCurrent, reverifyEnforceEnabled } from "../shared/reverify";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
 import type { ContinuityTx } from "./identityEmailOwnership";
 import { readCurrentReferrerEmploymentTx, type CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
@@ -198,7 +199,15 @@ function appSessionCookie(req: Request): string | undefined {
 /** (A): this session itself is a work-email code session of this same account and its current employment. */
 export async function hasWorkEmailCodeSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment?: EmploymentLookup): Promise<boolean> {
   const current = employment ?? await employmentFor(identity, deps);
-  if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId);
+  // D-494: a work-email code session only counts while the work email is current (inside 30 days, not bounced);
+  // a stale or bounced session gets the gate's existing 403 and the confirm step renews it via renewVerifiedWorkEmail.
+  const freshWorkEmail = async (): Promise<boolean> => {
+    const profile = await deps.getProfile(identity.account.id);
+    // A missing profile is not a verified work email while the switch is on; off keeps today's rollback behaviour.
+    if (!profile) return !reverifyEnforceEnabled();
+    return isReferrerReverifyCurrent(profile.workEmailVerifiedAt, (deps.now ?? Date.now)(), profile.workEmailBouncedAt);
+  };
+  if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId) && await freshWorkEmail();
   const token = appSessionCookie(req);
   if (!token) return false;
   const session = await deps.verifySessionCookie(token);
@@ -206,7 +215,7 @@ export async function hasWorkEmailCodeSession(req: Request, identity: GateIdenti
   // A cookie of a different account never counts (§0 item 8): it must resolve to this account id.
   const account = await deps.getAccountByOpenId(session.openId);
   return Boolean(account && !account.suspended && account.id === identity.account.id
-    && matchesEmployment(current, session.credentialOpenId ?? session.openId));
+    && matchesEmployment(current, session.credentialOpenId ?? session.openId)) && await freshWorkEmail();
 }
 
 /** (B): a fresh step-up proof for this account id and this session key, under the current employment. */
