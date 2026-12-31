@@ -25,6 +25,7 @@ import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 import { safeReturnTo } from "@/lib/referrerSignIn";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
+const REFERRER_DEFAULT_RETURN_TO = "/referrer-setup";
 
 /** Same keys WorkEmailSignIn and GoalOtpSignIn write; /referrer's enrollment effect reads them (D-990 / D-064). */
 const EMPLOYEE_SIGN_IN_EMAIL_KEY = "skipwait:employee-sign-in-email";
@@ -48,6 +49,9 @@ type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
 export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: { returnTo?: string; onSignedIn?: () => void; compact?: boolean; passwordEveryoneEnabled?: boolean; referrerPasskeysEnabled?: boolean } = {}) {
   const passwordReturnTo = returnTo ?? safeReturnTo(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("returnTo"));
+  // REFER-signin-email-link-return (D-10000000000000000000): the emailed one-click link carries this page's safe
+  // returnTo; the /referrer-setup default is omitted so the default email link stays byte-identical.
+  const sendPayload = (emailValue: string) => ({ email: emailValue, ...(passwordReturnTo !== REFERRER_DEFAULT_RETURN_TO ? { returnTo: passwordReturnTo } : {}) });
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
   const [mode, setMode] = useState<"code" | "password" | "save" | "save-passkey">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
   const passkeyAvailability = useReferrerPasskeyAvailability(referrerPasskeysEnabled);
@@ -69,7 +73,7 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sendPayload(normalizedEmail)) });
       const body = (await res.json().catch(() => ({}))) as SendBody;
       if (!res.ok || !body.sent) { setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined)); return; }
       setNotice("Code sent to your company email.");
@@ -82,7 +86,7 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
     if (busy || resending) return;
     setResending(true); setError("");
     try {
-      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sendPayload(normalizedEmail)) });
       const body = (await res.json().catch(() => ({}))) as SendBody;
       if (!res.ok || !body.sent) {
         setNotice("");
