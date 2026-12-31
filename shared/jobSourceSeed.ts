@@ -293,6 +293,44 @@ export const JOB_SOURCE_SEED: readonly JobSourceSeed[] = [
     status: "verified",
   },
 
+  // JOBS-workday-read (owner, 31 Dec 2026): "Read the boards we need jobs". Three tenants the admission list has carried
+  // since 25 Dec had no seed entry, so their pages showed zero jobs while the board itself answers:
+  //   barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays  total 409, first "VP, Technology & Operations
+  //     Executive Re..."; measured 25 Dec 2026 over the CXS search endpoint from a browser, not yet from the catalog's
+  //     own client (recorded as measured, not as read).
+  //   browserstack.wd3.myworkdayjobs.com/External  total 19, first "Account Manager - Commercial Sales"; same day, same
+  //     method. browserstack answered 429 `cf-mitigated: challenge` to our Node client on 22 Dec while curl got 200, so a
+  //     challenged sweep on it writes nothing and that is the site's answer, not a reader fault (D-1099).
+  //   nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite  total 2000, which is Workday's cap and therefore a floor and
+  //     never a size; read 25 Dec 2026 with the catalog's own request, robots.txt 200 with `Allow:
+  //     /NVIDIAExternalCareerSite/` and `Disallow: /refreshFacet/`. Nvidia carries the same 429 history and will read
+  //     partially on most sweeps, which is the accepted outcome - do not raise the pacing to get a whole walk.
+  // The evidence URL recorded for each is the board that answered, because the employer's own careers page was not
+  // separately measured on that day and this file does not carry a URL nobody read.
+  {
+    companySlug: "barclays",
+    provider: "workday",
+    boardToken: "barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+    evidenceUrl: "https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+    verifiedAt: "2026-12-25T12:00:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "browserstack",
+    provider: "workday",
+    boardToken: "browserstack.wd3.myworkdayjobs.com/External",
+    evidenceUrl: "https://browserstack.wd3.myworkdayjobs.com/External",
+    verifiedAt: "2026-12-25T12:05:00.000Z",
+    status: "verified",
+  },
+  {
+    companySlug: "nvidia",
+    provider: "workday",
+    boardToken: "nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+    evidenceUrl: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+    verifiedAt: "2026-12-25T12:10:00.000Z",
+    status: "verified",
+  },
   // JOBS-workday-crowdstrike-target (owner, 27 Dec 2026): the noon batch, aimed at the absence gap rather than at easy
   // boards - large employers the directory already carries with no feed at all. Measured on 27 Dec 2026 with the
   // catalog's own Workday request, admitted per tenant in sourceAdmission.ts with the robots line and the total:
