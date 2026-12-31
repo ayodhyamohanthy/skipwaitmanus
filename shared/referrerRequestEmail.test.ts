@@ -3,7 +3,7 @@ import { decideReferrerRequestEmail, referrerRequestEmailMessage } from "./refer
 
 const ready = {
   status: "open", waitingForThisReferrer: true, withdrawn: false, closed: false,
-  alreadySent: false, paused: false, suspended: false, erased: false, hasEmail: true,
+  alreadySent: false, paused: false, notifyNewAsk: true, suspended: false, erased: false, hasEmail: true,
 };
 
 describe("the referrer request email", () => {
@@ -33,6 +33,7 @@ describe("the referrer request email", () => {
     expect(decideReferrerRequestEmail({ ...ready, withdrawn: true })).toEqual({ action: "skip", reason: "withdrawn" });
     expect(decideReferrerRequestEmail({ ...ready, closed: true })).toEqual({ action: "skip", reason: "closed" });
     expect(decideReferrerRequestEmail({ ...ready, paused: true })).toEqual({ action: "skip", reason: "paused" });
+    expect(decideReferrerRequestEmail({ ...ready, notifyNewAsk: false })).toEqual({ action: "skip", reason: "notify_new_ask_off" });
     expect(decideReferrerRequestEmail({ ...ready, suspended: true })).toEqual({ action: "skip", reason: "suspended" });
     expect(decideReferrerRequestEmail({ ...ready, erased: true })).toEqual({ action: "skip", reason: "erased" });
     expect(decideReferrerRequestEmail({ ...ready, hasEmail: false })).toEqual({ action: "skip", reason: "no_email" });
