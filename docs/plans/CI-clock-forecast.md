@@ -24,3 +24,7 @@ See [D-100000000000000000000000](../decisions/D-100000000000000000000000.md) §1
 - The workflow runs only on schedule and dispatch; a dispatched run on current main finishes green with no issue opened, and the run link is in the report.
 - A deliberately reintroduced fixed-date fixture fails under the +1-day shift (output recorded, change not committed).
 - No change to product code, required checks, the main CI workflow, deploy workflows, dependencies, environment keys, prices, legal text, login or identity.
+
+## Status
+
+- CI-clock-forecast: in progress — DeepSeek V4.1 Flash 1214 · 40fd — 2026-12-31 — branch agent/queue/ci-clock-forecast
