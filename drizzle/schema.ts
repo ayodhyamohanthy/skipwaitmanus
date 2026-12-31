@@ -607,7 +607,12 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   etag: varchar("etag", { length: 255 }), // 0136; exact strong/weak board validator, never public
   // OPS-source-failure-record (25 Dec 2026): what the last failed read said - the kind, the reason and the reader's
   // own detail, truncated to the column. Nullable with no default: an existing row's failure history is unknown.
+  // JOBS-source-failure-state (31 Dec 2026, BUG-7566): `lastFailure` is the failure in force NOW and the next read
+  // that publishes sets it to NULL; `lastFailureText` and `lastFailureAt` keep the most recent failure ever recorded,
+  // so history survives without a healthy row reporting a failure.
   lastFailure: varchar("lastFailure", { length: 500 }),
+  lastFailureText: varchar("lastFailureText", { length: 500 }),
+  lastFailureAt: timestamp("lastFailureAt"),
   // JOBS-not-found-streak (29 Dec 2026): consecutive reads that answered "this board does not exist" (404/410 from the
   // provider's own API). Only that kind advances it - a throttle, a 5xx or an unparseable body resets it to 0, because
   // three not-founds separated by other failures are not the same evidence. Three in a row closes this source's open
