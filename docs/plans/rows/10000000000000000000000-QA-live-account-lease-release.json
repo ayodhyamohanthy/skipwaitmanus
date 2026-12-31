@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-live-account-lease-release",
   "branch": "agent/queue/qa-live-account-lease-release",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-10000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

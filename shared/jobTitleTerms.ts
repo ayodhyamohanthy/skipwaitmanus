@@ -38,7 +38,7 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
 /**
  * Reviewed synonym equivalences from docs/plans/P0-search-coverage.md (D-500):
  * - developer = engineer = dev
- * - SDE = software development engineer = software engineer
+ * - SDE = software development engineer = software engineer = swe (SEARCH-swe-prefix-match: "swe" is never "Swedish" or "Sweden")
  * - Sr = senior, Jr = junior
  * - PM = product manager
  * - mgr = manager
@@ -58,7 +58,10 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
  */
 const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["developer", "engineer", "dev"],
-  ["sde", "software development engineer", "software engineer"],
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" is the everyday short form in live titles ("Technical Lead, SWE",
+  // "Site Reliability Engineer - SWE"), but live GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or
+  // Swedish because "+swe*" read it as a prefix. As a synonym it reads as its own word, never "Swedish" or "Sweden".
+  ["sde", "software development engineer", "software engineer", "swe"],
   ["sr", "senior"],
   ["jr", "junior"],
   ["pm", "product manager"],
