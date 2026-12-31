@@ -49,6 +49,17 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
       booleanQuery: '+(design designer*)',
       phraseQuery: '"design"',
     });
+    // BUG-7438: intern and interns end where a word ends ("Internal", "International" are not interns).
+    expect(buildTitleFulltext("intern")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(intern interns internship*)",
+      phraseQuery: '"intern"',
+    });
+    expect(buildTitleFulltext("internship")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(internship* intern interns)",
+      phraseQuery: '"internship"',
+    });
     expect(buildTitleFulltext("product design")).toEqual({
       mode: "fulltext",
       booleanQuery: '+product* +(design designer*)',

@@ -191,6 +191,24 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     expect(rank("Designated Driver", "design")).toBeUndefined();
   });
 
+  // BUG-7438: "intern" was read as the start of any word, so it listed Internal Audit and International Sales roles
+  // (292 of 1,374 live results), and "internship" missed every title written "Intern" or "Interns".
+  it("reads intern as an intern or internship role, never Internal or International", () => {
+    for (const query of ["intern", "interns", "internship"]) {
+      expect(rank("Software Engineering Intern", query), query).toBeDefined();
+      expect(rank("Interns - Marketing", query), query).toBeDefined();
+      expect(rank("Summer Internship 2026", query), query).toBeDefined();
+      expect(rank("Data Science Internships", query), query).toBeDefined();
+      expect(rank("[SO] Internship_Translation Support", query), query).toBeDefined();
+      expect(rank("Staff, Internal Audit", query), query).toBeUndefined();
+      expect(rank("Software Engineer, Internal AI Tools", query), query).toBeUndefined();
+      expect(rank("International Sales Manager", query), query).toBeUndefined();
+      expect(rank("Internationalization Engineer", query), query).toBeUndefined();
+    }
+    expect(rank("Intern", "intern")).toBe(0);
+    expect(rank("Internship", "internship")).toBe(0);
+  });
+
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
     expect(rank("Product Designer", "product design")).toBe(1);
     expect(rank("Product Design Manager", "product design")).toBe(1);
