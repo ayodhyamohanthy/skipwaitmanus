@@ -54,4 +54,4 @@
 
 ## Status
 
-- REFER-inbox-saved-ask: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-inbox-saved-ask-20261231`. `todo`, no claim or build yet.
+- REFER-inbox-saved-ask: in progress — DeepSeek V4.1 Flash · c2cc — 2026-12-31 — branch agent/queue/refer-inbox-saved-ask
