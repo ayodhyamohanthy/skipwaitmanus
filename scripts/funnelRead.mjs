@@ -320,6 +320,25 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_C = [
+  {
+    name: "sweep.intuit_detail",
+    statements: [
+      ["sweep.intuit_full", `SELECT s.id AS id, s.provider AS provider, s.boardToken AS boardToken, s.evidenceUrl AS evidenceUrl,
+          s.status AS status, s.verifiedAt AS verifiedAt, s.lastFetchedAt AS lastFetchedAt, s.updatedAt AS updatedAt,
+          s.lastCount AS lastCount, s.etag AS etag, s.lastFailure AS lastFailure, s.consecutiveNotFound AS consecutiveNotFound
+        FROM companyJobSources s WHERE s.id = 787`],
+      ["sweep.throttled_boards", `SELECT s.id AS id, s.provider AS provider, s.boardToken AS boardToken, s.status AS status,
+          s.lastFetchedAt AS lastFetchedAt, s.updatedAt AS updatedAt, LEFT(COALESCE(s.lastFailure,'(null)'), 120) AS lastFailure
+        FROM companyJobSources s
+        WHERE s.lastFailure LIKE 'throttled%' OR s.lastFailure LIKE 'refused%'`],
+      ["sweep.lane_short_runs", `SELECT r.startedAt AS startedAt, r.processedCount AS processedCount, r.failedCount AS failedCount, r.status AS status
+        FROM jobRuns r WHERE r.jobName = 'job-catalog-sync' AND r.startedAt >= '2026-12-30 00:00:00'
+        ORDER BY r.processedCount ASC LIMIT 12`],
+    ],
+  },
+];
+
 export const GROUPS_READ_31DEC_B = [
   {
     name: "sweep.refusal_blindspots",
@@ -584,7 +603,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
