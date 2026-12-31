@@ -50,11 +50,11 @@ on:
       CLOUDFLARE_ACCOUNT_ID:
         required: true
     outputs:
-      # The caller ships this reference instead of letting wrangler build a second image, so the image the journeys
-      # ran is the image production runs. Empty when the build failed, and the caller refuses on empty.
-      reference:
-        description: The digest-pinned registry reference of the image the journeys ran against.
-        value: ${{ jobs.image.outputs.reference }}
+      # GATE-reference-not-an-output (31 Dec 2026): there is deliberately no `reference` output. The registry
+      # reference contains the Cloudflare account id, a registered secret, so GitHub refuses to publish it across a
+      # job boundary ("Skip output 'reference' since it may contain secret") and redacts it wherever it appears - the
+      # shards received an empty string and docker exited 125. It is deterministic from two values every job already
+      # has, the account id and the sha, so it is built where it is used instead.
       # What the gate found, for the caller's decision (scripts/journeyGateDeployDecision.mjs): passed, journeys-failed,
       # gate-could-not-run, gate-ran-nothing. Empty when the gate never reached its evidence step.
       kind:
@@ -69,9 +69,6 @@ jobs:
     name: build the image this deploy would serve
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    outputs:
-      reference: ${{ steps.build.outputs.reference }}
-      sha: ${{ steps.build.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -115,20 +112,22 @@ jobs:
           TARGET_SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          # The tag carries the sha, so an image built for one commit can never be read as another's.
-          tag="skipwait-api-gate:${TARGET_SHA:0:12}"
+          # The tag carries the whole sha, so an image built for one commit can never be read as another's, and the
+          # reference the shards build from the same sha names this tag exactly. Truncating to 12 here and using the
+          # full sha there is how the two drift apart.
+          tag="skipwait-api-gate:${TARGET_SHA}"
           echo "building $tag from $TARGET_SHA"
           npx wrangler containers build -p -t "$tag" . 2>&1 | tee /tmp/image-build.log
-          reference=$(grep -Eo 'registry\.cloudflare\.com/[^[:space:]]+' /tmp/image-build.log | tail -1 || true)
-          if [ -z "$reference" ]; then
-            echo "::error::the build printed no registry reference, so there is no image to test or to ship"
+          # GATE-reference-not-an-output: nothing is scraped here. The old code took the build log's LAST registry
+          # match - the bare repository with no tag - and then tried to carry that string across a job boundary,
+          # where GitHub refused it as a possible secret. The reference the shards use is built from the account id
+          # and this sha, so there is nothing to extract and nothing to extract wrongly. What is checked here is that
+          # the push actually happened, which is the digest line the build prints.
+          if ! grep -qE "digest: sha256:" /tmp/image-build.log; then
+            echo "::error::the build printed no digest line, so the image was not pushed"
             exit 1
           fi
-          echo "image $reference"
-          {
-            echo "reference=$reference"
-            echo "sha=$TARGET_SHA"
-          } >> "$GITHUB_OUTPUT"
+          grep -E "digest: sha256:" /tmp/image-build.log | tail -1
 
   journeys:
     name: journeys (shard ${{ matrix.shard }}/4)
@@ -212,7 +211,7 @@ jobs:
       - name: Run the image this deploy would serve
         id: image
         env:
-          REFERENCE: ${{ needs.image.outputs.reference }}
+          REFERENCE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
         run: |
           set -euo pipefail
           echo "infra-image" > "$RUNNER_TEMP/gate-stage"
@@ -293,7 +292,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           TARGET_SHA: ${{ inputs.sha }}
-          IMAGE_REFERENCE: ${{ needs.image.outputs.reference }}
+          IMAGE_REFERENCE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
           JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
         run: |
           set -uo pipefail
@@ -353,7 +352,7 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           EXPECTED_SHA: ${{ inputs.sha }}
-          IMAGE: ${{ needs.image.outputs.reference }}
+          IMAGE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
           JOURNEYS_RESULT: ${{ needs.journeys.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
           OUTCOMES: ${{ runner.temp }}/gate-outcomes
