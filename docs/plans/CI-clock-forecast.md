@@ -28,3 +28,4 @@ See [D-100000000000000000000000](../decisions/D-100000000000000000000000.md) §1
 ## Status
 
 - CI-clock-forecast: in progress — DeepSeek V4.1 Flash 1214 · 40fd — 2026-12-31 — branch agent/queue/ci-clock-forecast
+- Evidence — CI-clock-forecast — DeepSeek V4.1 Flash 1214 · 40fd — 2026-12-31 — branch agent/queue/ci-clock-forecast @ 1fd6be8e0d, merged with origin/main 4b597b8d1e. Red first: scripts/clockForecast.test.ts red with the workflow absent; reverted #7641 fixture under the +1-day preload fails 1/16, restored fixture passes 16/16. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · build 0 · full vitest 37,822 passed, 14 unrelated failures (11 server files pass 292/292 serially; 3 macOS /private/var script-test env failures). Workflow dispatch run on main after landing: pending.
