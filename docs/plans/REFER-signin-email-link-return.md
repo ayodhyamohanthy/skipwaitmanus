@@ -50,4 +50,4 @@ The full evidence is in the decision, recorded on origin/main `e21370c0dd` (31 D
 
 ## Status
 
-- REFER-signin-email-link-return: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-signin-email-link-return-20261231`. `todo`, no claim or build yet.
+- REFER-signin-email-link-return: in progress — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-signin-email-link-return
