@@ -47,3 +47,4 @@
 ## Status
 
 - ASK-company-door-foreign-link-copy: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-ask-company-door-foreign-link-20270101`, decision D-10000000000000000000000000000000000000000000000; `todo`, no implementation yet.
+- ASK-company-door-foreign-link-copy: in progress — DeepSeek · 290c — 2027-01-01 — branch agent/queue/ask-company-door-foreign-link-copy
