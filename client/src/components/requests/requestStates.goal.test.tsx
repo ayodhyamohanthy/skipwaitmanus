@@ -54,7 +54,11 @@ describe("goal request loading and recovery states", () => {
 
   // REQUEST-states-polish: at 320px the slow reassurance sat under the sticky bottom bar at scrollY 0
   // because it was rendered after the three skeleton rows. It must come before them.
-  it("keeps the slow reassurance above the skeleton rows so it is visible at scrollY 0 on a 320px phone", () => {
+  // ASK-assertion-method (31 Dec 2026): the title used to claim the reassurance "is visible at scrollY 0 on a 320px
+  // phone", which this test cannot establish - jsdom has no layout, no sticky positioning and no viewport, so nothing
+  // here measures visibility. What it does establish is the DOM order that caused the overlap, so the title says that
+  // and the 320px claim is left to the device and screenshot lanes that can see it.
+  it("renders the slow reassurance before the skeleton rows, so the sticky bar cannot sit over it", () => {
     const { container } = render(<RequestsLoading slow />);
     const slow = container.querySelector('[data-skipwait-loading-slow="true"]');
     const skeleton = screen.getByTestId("goal-skeleton-rows");
