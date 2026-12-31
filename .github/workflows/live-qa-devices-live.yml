@@ -65,6 +65,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+
+  # QA-live-account-exclusivity (D-150000000): the fixed D-393 demo seeker and referrer have one owner at a
+  # time across the live-QA workflows. Creating the tag ref refs/tags/qa-demo-account-lease succeeds for one
+  # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
+  # so a long real-device session finishes before the next workflow signs in.
+  demo-accounts-lease:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAgent.mjs --account-lease acquire
+
   devices:
     # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
     # can be freed for work that is actually queued while the trigger is being changed. Unset means on.
@@ -72,6 +91,7 @@ jobs:
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
       && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
     # version did not.
     timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
@@ -325,3 +345,19 @@ jobs:
             -f state=success -f context=device/served-build \
             -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
           echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
+
+  demo-accounts-lease-release:
+    needs: [demo-accounts-lease, devices]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAgent.mjs --account-lease release
