@@ -822,6 +822,7 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         await tx.update(companyJobSources).set({
           lastFetchedAt: now, lastCount: count, etag, updatedAt: now,
           status: statusAfterSuccessfulFetch(locked.status),
+          lastFailure: null,
           // JOBS-not-found-streak: a board that answered is not on a streak, whatever it answered before.
           consecutiveNotFound: 0,
           // JOBS-refusal-record: nor is a board that answered on a refusal streak - this is the read that resets it.

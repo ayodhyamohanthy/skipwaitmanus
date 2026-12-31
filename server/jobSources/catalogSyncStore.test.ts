@@ -131,6 +131,17 @@ describe("locked catalog source snapshot", () => {
     expect(fixture.rows(companyJobSources)[0].status).toBe("unverified");
   });
 
+  it.each(["full", "304"] as const)("clears a previous failure after a successful %s read", async response => {
+    const fixture = fixtureFor({ ...source, lastFailure: "throttled: http_error (status 429)" });
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const result = await syncOneSource(source, store, NOW, async () => response === "full"
+      ? fullResponse()
+      : new Response(null, { status: 304 }));
+    expect(result.ok).toBe(true);
+    expect(fixture.rows(companyJobSources)[0].lastFailure).toBeNull();
+  });
+
   it("preserves the pre-fetch snapshot even if the caller mutates it while HTTP is pending", async () => {
     const expected: CatalogSourceRow = { ...source, lastFetchedAt: new Date(BEFORE) };
     const fixture = fixtureFor();
