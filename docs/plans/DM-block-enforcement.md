@@ -53,3 +53,4 @@ A blocked pair's `sendDirectMessage` succeeds and writes the message, notificati
 ## Status
 
 - DM-block-enforcement: todo — registered by CEO review (D-085, D-515) on origin/main `7d365bc046debf9741ac075e2e01e787493ab28d`, 31 Dec 2026; packet and row only, no runtime change yet.
+- DM-block-enforcement: in progress — Claude Code · f62e — 2026-12-31 — branch agent/queue/dm-block-enforcement
