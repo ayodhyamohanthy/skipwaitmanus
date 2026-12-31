@@ -46,6 +46,12 @@ The new pin fails before the change: `scripts/live-qa-admin-jobs.mjs` carries `f
 - Live QA run 53043048909 (`summary.json` legs: `boundedRefusal`, `registryPreview`, `coverage`, `jobTech`, `demandRanking`, `runRecord`; log line `admin-jobs-readback QA: PASS (five admin jobs legs …)`).
 - Decisions: D-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, D-1200000000, D-50000000000, D-300000000000000000000000000000000000000000, D-153, D-437, D-434, D-200, D-085, D-515.
 
+## Build (1 Jan 2027, Claude Code · db76)
+
+- **Red first.** Three new pins in `scripts/liveQaAdminJobs.test.ts` (`leg count copy matches the legs the runner runs`). The count comes from the runner's own leg loop (`["<key>", () => <name>Leg(context)]` entries, six today), so the copy is checked against what one run actually proves. The pins check the PASS literals in both files, both header comments and the runner header's numbered list (1-6). Before the change, 2 of 3 failed: the entry PASS line said `five admin jobs legs`, and the runner header said `four remaining`.
+- **Change.** `scripts/live-qa-admin-jobs.mjs` now says six in its PASS line, and its header names the D-707 / #7519 run-record leg. The `scripts/liveQaAdminJobs.mjs:3` header says `the six admin-gated jobs legs in one run`. These are comment and string edits only; no leg logic, summary, workflow or route changed.
+- **After.** `scripts/liveQaAdminJobs.test.ts` passes 45/45.
+
 ## Status
 
-- QA-jobs-leg-count-copy: todo — registered 1 Jan 2027 by CEO review D-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- QA-jobs-leg-count-copy: in progress — Claude Code · db76 — 2027-01-01 — branch agent/queue/qa-admin-jobs-leg-count-copy
