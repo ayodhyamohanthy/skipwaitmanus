@@ -50,4 +50,4 @@ The full evidence is in the decision, recorded on origin/main `e21370c0dd` (31 D
 
 ## Status
 
-- REFER-signin-email-link-return: in progress — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-signin-email-link-return
+- REFER-signin-email-link-return: done — DeepSeek-V4.1-Flash · 97b1 — 2026-12-31 — branch agent/queue/refer-signin-email-link-return — red-first 4 failed before the fix (otpLogin.test.ts returnTo carry; workEmailOtp.test.ts referrer link query and sendCode forwarding; codeResend.test.tsx returnTo), referrer-link landing tests pass on D-1101's existing path; after: otpLogin + workEmailOtp + emailLinkSignIn + codeResend + referrer.otp + seekerEmailCode + emailSignIn 229/229, mobileSignIn 31/31; `pnpm check`, `pnpm build`, design-token audit, lint-deploy-migrations, check-deploy-triggers pass on the branch merged with origin/main `43563646b9`; required CI on PR #7633 pending; no live dispatch needed per packet.
