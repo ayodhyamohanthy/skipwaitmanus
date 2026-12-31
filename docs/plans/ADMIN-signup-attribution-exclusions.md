@@ -52,4 +52,4 @@ New cases in `server/signupAttribution.test.ts` fail on main `0d385762de` (`dbAg
 
 ## Status
 
-- ADMIN-signup-attribution-exclusions: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `0d385762deee3d1f063ccd3d81685bb435cfc0f6`.
+- ADMIN-signup-attribution-exclusions: in progress — ZCode DeepSeek V4.1 · d95d — 2026-12-31 — branch agent/queue/admin-signup-attribution-exclusions
