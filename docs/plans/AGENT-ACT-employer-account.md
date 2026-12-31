@@ -67,3 +67,4 @@
 ## Status
 
 - AGENT-ACT-employer-account: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `9eca5d993c1585865c206b813f43cd7973addf4f`.
+- AGENT-ACT-employer-account: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 197a — 2026-12-31 — branch agent/queue/agent-act-employer-account
