@@ -361,6 +361,21 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     expect(LIVE_QA).toMatch(/concurrency:\n {2}group: live-qa-\$\{\{ github\.event_name \}\}/);
     expect(LIVE_QA).not.toMatch(/^ {2}group: live-qa$/m);
     expect(LIVE_QA).toMatch(/concurrency:\n(?: {2}.*\n)+ {2}cancel-in-progress: false/);
-    expect(DEVICES_LIVE).toMatch(/concurrency:\n {2}group: live-qa-devices\n {2}cancel-in-progress: false/);
+    // QA-device-branch-slot (31 Dec 2026): the device lane's group carries the trigger and the ref the run tests -
+    // `inputs.ref || github.ref_name`, the same expression the checkout at the top of the job resolves, so the group
+    // names the ref the run is actually testing in every event. GitHub keeps one run running and one pending per
+    // group and a newer pending run replaces the older one, so a flat group let every deploy-triggered run replace a
+    // waiting branch run: run 52931643412 sat pending for 24 minutes and was cancelled by the next deploy's run
+    // before it allocated a device. Deploy runs keep their group; a branch run gets one keyed by its own ref. The
+    // lease is still the account contract and still serialises every group.
+    //
+    // The expected line is the workflow's own line, character for character, so the two cannot drift: change the
+    // workflow and this fails on the exact string rather than on a pattern that happens to still match.
+    const devicesGroup = "  group: live-qa-devices-${{ github.event_name }}-${{ inputs.ref || github.ref_name }}";
+    expect(devicesGroup).toContain("github.ref_name");
+    expect(devicesGroup).not.toContain("'main'");
+    expect(DEVICES_LIVE).toContain(devicesGroup);
+    expect(DEVICES_LIVE).toMatch(/concurrency:\n(?: {2}.*\n)* {2}cancel-in-progress: false/);
+    expect(DEVICES_LIVE).not.toMatch(/^ {2}group: live-qa-devices$/m);
   });
 });
