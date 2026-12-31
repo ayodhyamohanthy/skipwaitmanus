@@ -326,7 +326,11 @@ jobs:
         env:
           # The browser is pointed at the container, so Playwright does not start its own server (see
           # e2e/playwright.config.ts, E2E_BASE_URL). Without this the gate would test a local build, not the image.
-          E2E_BASE_URL: http://127.0.0.1:3100
+          # GATE-route-guard (31 Dec 2026): the browser talks to the guard, not to the container, so a journey that
+          # navigates to a route production serves from Pages fails with the path and the allowlist named instead of
+          # measuring a document the container never serves. The allowlist is derived from wrangler.jsonc inside the
+          # guard; nothing here restates it.
+          E2E_BASE_URL: http://127.0.0.1:3101
           # GATE-journeys-database-url (31 Dec 2026): the first run that got this far failed 59 tests with
           # "Set E2E_DATABASE_URL explicitly for the local bonus-report proof" and "Erasure QA requires an explicit
           # local E2E_DATABASE_URL" - tests that open the database themselves and refuse to guess which one. ci.yml's
@@ -337,6 +341,15 @@ jobs:
         run: |
           set -uo pipefail
           echo "journeys" > "$RUNNER_TEMP/gate-stage"
+          # The guard sits in front of the container for the whole run. Its log is printed below whatever the tests do,
+          # because the list of routes this gate cannot represent is the useful output of a first run under it.
+          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
+          guard_pid=$!
+          trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS "http://127.0.0.1:3101/api/health" >/dev/null 2>&1; then echo "gate route guard is answering"; break; fi
+            sleep 0.5
+          done
           # GATE-two-reporters (31 Dec 2026): `--reporter=json --reporter=list` registers the list reporter only - the
           # second flag replaces the first - so no JSON file was written, RAN read 0, and a shard that ran 199 journeys
           # and passed reported "journeys ran: 0" into the evidence. That is the green-that-means-nothing shape the gate
@@ -369,6 +382,10 @@ jobs:
           fi
           echo "journeys ran: $RAN"
           echo "ran=$RAN" >> "$GITHUB_OUTPUT"
+          if [ -s "$RUNNER_TEMP/gate-route-guard.log" ]; then
+            echo "--- gate route guard: routes this gate cannot represent ---"
+            cat "$RUNNER_TEMP/gate-route-guard.log"
+          fi
           exit $status
 
       - name: Record what this shard actually did
