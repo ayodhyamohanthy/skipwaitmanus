@@ -12168,7 +12168,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings.
-  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:124 and
+  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:128 and
   // VITE_AGENT_PAYMENT_GRANTS_ENABLED is "true" in deploy-pages.yml:184; the runtime
   // flag default false (shared/agentPaymentGrants.ts:14) is the rollback; AGENT-PAY-release
   // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend
