@@ -78,6 +78,7 @@ describe("llms.txt (D-443)", () => {
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs$",
       "/api/drives$",
       "/api/jobs",
       "/api/landing/wordmarks$",
@@ -565,6 +566,7 @@ describe("llms.txt (D-443)", () => {
       "/api/jobs",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs",
       "/api/locations",
       "/api/locations/default",
       "/api/locations/near",
@@ -589,6 +591,8 @@ describe("llms.txt (D-443)", () => {
       "/api/admin",
       "/api/wall/careers-jobs",
       "/api/wall/job-markers-private",
+      "/api/discovered-companies",
+      "/api/discovered-companies/jobs/extra",
     ]) {
       expect(crawlerMayRead(target), target).toBe(false);
     }
@@ -609,6 +613,25 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/wall/job-markers?url=https%3A%2F%2Fexample.test%2Fjob")).toBe(true);
     expect(crawlerMayRead("/api/wall/careers-jobs")).toBe(false);
     expect(crawlerMayRead("/api/wall/job-markers-private")).toBe(false);
+  });
+
+  // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented
+  // in both briefs and crawler-readable at its exact path only.
+  it("documents the worldwide-company jobs read, its filters, limits and states, and allows its exact path in robots.txt", () => {
+    expect(robots).toMatch(/^Allow: \/api\/discovered-companies\/jobs\$$/m);
+    expect(crawlerMayRead("/api/discovered-companies/jobs")).toBe(true);
+    expect(crawlerMayRead("/api/discovered-companies/jobs/extra")).toBe(false);
+    expect(crawlerMayRead("/api/discovered-companies")).toBe(false);
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      expect(body, name).toContain("GET /api/discovered-companies/jobs?name=<company>&domain=<domain>");
+      expect(body, name).toContain("public, max-age=300");
+      expect(body, name).toContain("private, no-store");
+      expect(body, name).toContain("30 calls per client per minute");
+      expect(body, name).toContain("Retry-After");
+      for (const fragment of ["`q`", "`location`", "`workMode`", "`level`", "`function`", "`posted`", "`offset`", "\"listed\"", "\"none\"", "\"degraded\"", "/api/companies/<slug>/jobs"]) {
+        expect(body, `${name}: ${fragment}`).toContain(fragment);
+      }
+    }
   });
 
   // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.
@@ -2768,4 +2791,28 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
     expect(cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward; paid plans add more.");
     expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
+});
+
+// D-443 (2), AGENT-ACT-card-validation: the agent can prepare the grant owner's free-allowance
+// card-validation hosted Chargebee page (the same step /plans offers), with the `send` scope,
+// nothing charged and card details staying on Chargebee's page. Both briefs must name the route
+// and the rule.
+describe("agent card-validation route and rule in both agent briefs (D-443 (2), AGENT-ACT-card-validation)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "names /card-validation on the agent REST surface and the hosted-page rule in %s",
+    (_name, body) => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      const routes = line!.slice(at, end).split(", ").map(token => token.replace(/`/g, "").trim());
+      expect(routes).toContain("/card-validation");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person happens only"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("An agent with the `send` scope can prepare the free-allowance card-validation hosted Chargebee page for the grant owner");
+      expect(acting).toContain("the same `POST /api/chargebee/card-validation` step the person's `/plans` page offers");
+      expect(acting).toContain("nothing is charged, card details stay on Chargebee's page, and the agent never sees card data");
+    },
+  );
 });

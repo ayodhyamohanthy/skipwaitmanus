@@ -35,6 +35,7 @@ Allow: /api/jobs
 Allow: /api/company-bonuses
 Allow: /api/company-demand
 # Exact public reads; nested routes under the same prefixes keep the /api/ restriction.
+Allow: /api/discovered-companies/jobs$
 Allow: /api/opportunities$
 Allow: /api/drives$
 Allow: /api/public-proof$

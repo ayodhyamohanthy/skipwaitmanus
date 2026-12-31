@@ -1454,7 +1454,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && splitLevel === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
     uncorrectedJobs = await readJobs(searchText);
-    if (uncorrectedJobs.length === 0) {
+    // SEARCH-manger-typo: a loose literal answer (jobs that match only part of the typed words, e.g.
+    // "product" from "product manger") never wins over a clear role-word typo: correct the role words and
+    // return correctedQuery with the corrected answer.
+    const looseRoleTypo = uncorrectedJobs.length > 0 && correctedRoleQuery(snapshot.companies, searchText) !== null;
+    if (uncorrectedJobs.length === 0 || looseRoleTypo) {
       // D-835: "stirpe software engineer" answers the Stripe software engineer jobs, the typed words undone by one link.
       const mixed = mixedWords ? correctedMixedCompanyQuery(snapshot.companies, searchText) : null;
       if (mixed) {
