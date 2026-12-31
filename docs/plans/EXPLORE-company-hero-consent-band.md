@@ -49,4 +49,4 @@
 
 ## Status
 
-- EXPLORE-company-hero-consent-band: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-explore-company-hero-consent-20270101`, decision D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000; `todo`, no implementation yet.
+- EXPLORE-company-hero-consent-band: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 72e9 — 2027-01-01 — branch agent/queue/explore-company-hero-consent-band.
