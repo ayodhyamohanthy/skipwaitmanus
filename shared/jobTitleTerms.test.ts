@@ -245,6 +245,66 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     expect(rank("Office Manager", "office")).toBeDefined();
   });
 
+  // BUG-7490: car, art, pet, law, fire, web and tax were read as the start of any word: live "car" gave Care
+  // (153), Career (53), Card/Cards (40) and Carolina (20) of 382 results, "art" gave Artificial (39) of 78,
+  // "pet" gave Petaling Jaya, Petaluma and St. Pete of 8, "law" gave Lawrence/Lawton/Lawful of 57, "fire" gave
+  // Firefly/Firewall/Fireworks of 26, "web" gave Webex/WebLogic/WebRTC of 159 and "tax" gave Taxonomy of 154.
+  it("reads car, art, pet, law, fire, web and tax as their own words, never Care, Artificial, Petaling, Lawrence, Firefly, Webex or Taxonomy", () => {
+    for (const query of ["car", "cars"]) {
+      expect(rank("Car Driver", query), query).toBeDefined();
+      expect(rank("Cars Sales Executive", query), query).toBeDefined();
+      expect(rank("Care Assistant", query), query).toBeUndefined();
+      expect(rank("Career Advisor", query), query).toBeUndefined();
+      expect(rank("Card Operations Analyst", query), query).toBeUndefined();
+      expect(rank("Software Engineer - Carolina", query), query).toBeUndefined();
+      expect(rank("Store Associate, Carlsbad", query), query).toBeUndefined();
+    }
+    for (const query of ["art", "arts", "artist"]) {
+      expect(rank("Art Director", query), query).toBeDefined();
+      expect(rank("Arts Instructor", query), query).toBeDefined();
+      expect(rank("Artist", query), query).toBeDefined();
+      expect(rank("Artificial Intelligence Engineer", query), query).toBeUndefined();
+      expect(rank("Artifact Storage Engineer", query), query).toBeUndefined();
+      expect(rank("Artemis Systems Engineer", query), query).toBeUndefined();
+    }
+    for (const query of ["pet", "pets"]) {
+      expect(rank("Pet Groomer", query), query).toBeDefined();
+      expect(rank("Pets Hotel Attendant", query), query).toBeDefined();
+      expect(rank("Warehouse Lead - Petaling Jaya", query), query).toBeUndefined();
+      expect(rank("Shift Supervisor - Petaluma", query), query).toBeUndefined();
+      expect(rank("Line Cook - St. Pete", query), query).toBeUndefined();
+      expect(rank("Operations Manager - Petersburg", query), query).toBeUndefined();
+    }
+    for (const query of ["law", "lawyer"]) {
+      expect(rank("Law Clerk", query), query).toBeDefined();
+      expect(rank("Lawyer", query), query).toBeDefined();
+      expect(rank("Counsel - Lawrence", query), query).toBeUndefined();
+      expect(rank("Deputy - Lawton", query), query).toBeUndefined();
+      expect(rank("Lawful Intercept Specialist", query), query).toBeUndefined();
+    }
+    for (const query of ["fire", "firefighter"]) {
+      expect(rank("Fire Marshal", query), query).toBeDefined();
+      expect(rank("Firefighter", query), query).toBeDefined();
+      expect(rank("Firefly Technician", query), query).toBeUndefined();
+      expect(rank("Firewall Engineer", query), query).toBeUndefined();
+      expect(rank("Fireworks Specialist", query), query).toBeUndefined();
+    }
+    for (const query of ["web", "website"]) {
+      expect(rank("Web Developer", query), query).toBeDefined();
+      expect(rank("Website Manager", query), query).toBeDefined();
+      expect(rank("Webex Support Agent", query), query).toBeUndefined();
+      expect(rank("WebLogic Administrator", query), query).toBeUndefined();
+      expect(rank("WebRTC Engineer", query), query).toBeUndefined();
+    }
+    for (const query of ["tax", "taxation"]) {
+      expect(rank("Tax Analyst", query), query).toBeDefined();
+      expect(rank("Taxation Specialist", query), query).toBeDefined();
+      expect(rank("Taxonomy Analyst", query), query).toBeUndefined();
+    }
+    expect(rank("Car", "car")).toBe(0);
+    expect(rank("Firefighter", "firefighter")).toBe(0);
+  });
+
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
     expect(rank("Product Designer", "product design")).toBe(1);
     expect(rank("Product Design Manager", "product design")).toBe(1);
