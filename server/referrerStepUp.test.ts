@@ -624,6 +624,16 @@ describe("D-057 step 6: step-up proofs belong to the current employment version"
     expect(stepUpProofRefusal(proof, { ...context, employment: null })).toBe("employment_unreadable");
     expect(stepUpProofRefusal(proof, context)).toBeNull();
   });
+
+  it("D-494: refuses a proof as work_email_not_current when the work email aged out or bounced", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    try {
+      expect(stepUpProofRefusal(proof, context)).toBeNull();
+      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailVerifiedAt: new Date(context.now - 31 * 86_400_000) } })).toBe("work_email_not_current");
+      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailBouncedAt: new Date(context.now - 1_000) } })).toBe("work_email_not_current");
+      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailVerifiedAt: new Date(context.now - 30 * 86_400_000) } })).toBe("work_email_not_current");
+    } finally { vi.unstubAllEnvs(); }
+  });
 });
 
 // D-494/D-529: the 30-day window is renewed by a fresh code, and a stale password session gets one-click confirm.
