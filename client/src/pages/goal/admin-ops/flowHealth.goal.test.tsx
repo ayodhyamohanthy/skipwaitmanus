@@ -443,6 +443,21 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText(/Showing the top 12 of 15 uncovered companies by waiting requests\./)).toBeTruthy();
   });
 
+  // ADMIN-coverage-gaps-full-list (D-11000000001): an answer carrying the full uncovered list shows every
+  // company, rows 13-15 included, and no top-12 note; the 12-row slice stays for older readers.
+  it("lists every uncovered company when the answer carries the full list", async () => {
+    const all = Array.from({ length: 15 }, (_, index) => ({ companyDomain: `gap${String(index + 1).padStart(2, "0")}.example`, waitingRequests: 15 - index, verifiedCoverage: 0 }));
+    const full = { ...HEALTH, coverageGapsSummary: { totalCompanies: 15, shownCompanies: 12 }, coverageGaps: all.slice(0, 12), coverageGapsAll: all };
+    stub({ health: reply({ health: full, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Company coverage gaps" });
+    const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual(all.map(gap => [gap.companyDomain, String(gap.waitingRequests)]));
+    expect(within(table).getByText("gap15.example")).toBeTruthy();
+    expect(table.textContent).not.toMatch(/@/);
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
   it("shows no coverage-gaps slice note when every uncovered company fits", async () => {
     stub({ health: reply({ health: { ...HEALTH, coverageGapsSummary: { totalCompanies: 2, shownCompanies: 2 } }, baseline: BASELINE }) });
     renderPage(<GoalAdminFlowHealth />);
