@@ -5,6 +5,7 @@ import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
+import { createSourceVisibilityJob } from "./jobSources/sourceVisibility";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
@@ -194,6 +195,19 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createJobFreshnessWatchdog(),
+  },
+  {
+    // JOBS-source-visibility (owner, 31 Dec 2026): the watchdog above reads the sweep's results, and
+    // SYNCABLE_SOURCE_STATUSES excludes `dead` and `unverified`, so a row in either state produced no failure, no
+    // error line and no alert - "nothing to report" and "nothing is looking" were the same signal. Magic Patterns
+    // failed seventeen times, was marked dead, and the next morning's alert reported a successful sync. This job
+    // enumerates the source table by status instead, so it cannot inherit that blind spot: it names every dead and
+    // unverified row with its last attempt and next due time, and it fails when any row is past its own clock.
+    name: "job-source-visibility",
+    description: "Reads companyJobSources by status rather than from the sweep, names every dead or unverified source with its last attempt and next probe, and fails when a source is past its own cadence",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSourceVisibilityJob(),
   },
   {
     // REL-review-email-retry (D-212): resends referrer review emails left failed,
