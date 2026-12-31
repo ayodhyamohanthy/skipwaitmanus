@@ -182,6 +182,23 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       const { companies: [company], presentIds } = await loadWithPresence(listedSlug(slug), nowMs);
       return company ? toPublicCompany(company, presentIds.has(company.id) ? "present" : "none") : undefined;
     },
+    /**
+     * PERF-wordmarks-batch: presence for several listed slugs from one set of reads.
+     *
+     * /api/landing/wordmarks asked get() once per hero wordmark, and get() is loadWithPresence - four source reads
+     * per call. Six wordmarks meant twenty-four reads per request on a public, cached endpoint every visitor hits,
+     * which the error tracker filed as an N+1 (1,340 events across six issues). This answers the same question for
+     * every requested slug in one pass, so the count is four whatever the number of wordmarks is. A slug that is not
+     * a listed company is absent from the answer, which is how the caller keeps its existing per-slug path for it.
+     */
+    async presenceForSlugs(slugs: readonly string[], nowMs: number = Date.now()): Promise<Map<string, ReferrerPresence>> {
+      const presence = new Map<string, ReferrerPresence>();
+      const wanted = new Set(slugs);
+      if (wanted.size === 0) return presence;
+      const { companies, presentIds } = await loadWithPresence(record => record.status === "listed" && wanted.has(record.slug), nowMs);
+      for (const company of companies) presence.set(company.slug, presentIds.has(company.id) ? "present" : "none");
+      return presence;
+    },
     /** Internal: one listed company with its routing availability. Never serialized to a public reader. */
     async record(slug: string): Promise<AdminCompany | undefined> {
       return (await load(listedSlug(slug)))[0];
@@ -266,6 +283,8 @@ export const getCompanyDirectoryEntry = async (slug: string) => {
   if (listed) return listed;
   return (await resolveUnlistedOpeningCompany(slug))?.company;
 };
+/** PERF-wordmarks-batch: presence for several listed slugs from one set of reads (one pass for the hero wordmarks). */
+export const getCompanySlugReferrerPresence = async (slugs: readonly string[]): Promise<Map<string, ReferrerPresence>> => (await live()).presenceForSlugs(slugs);
 /** D-536: verified-employee presence for an unlisted posting domain (same joined-referrer rule as listed presence). */
 export const getDomainReferrerPresence = async (domain: string): Promise<ReferrerPresence> => (await live()).presenceForDomain(domain);
 /** Internal reader (company-claim dashboard): the listed record, availability included. Not a public response. */
