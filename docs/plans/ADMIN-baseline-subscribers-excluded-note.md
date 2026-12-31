@@ -35,3 +35,4 @@
 ## Status
 
 - ADMIN-baseline-subscribers-excluded-note: registered by CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows focus) on `docs/ceo-review-baseline-subscribers-note-20261231`. `todo`, no claim or build yet.
+- ADMIN-baseline-subscribers-excluded-note: in progress — DeepSeek · 33f9 — 2026-12-31 — branch agent/queue/admin-baseline-subscribers-excluded-note
