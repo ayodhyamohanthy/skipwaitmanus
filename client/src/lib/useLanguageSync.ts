@@ -33,7 +33,16 @@ export function useLanguageSync() {
   const afterFirstPaint = useAfterFirstPaint();
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !userId || !afterFirstPaint) return;
+    // `cancelled` and `controller` do different jobs and both are needed: `cancelled` guards what this
+    // effect does with an answer after unmount (setState, localStorage), while `controller` stops the
+    // requests themselves. Only the second one stops the edge recording a 499 for a screen the person
+    // has left (WEBAPP-68, 31 Dec 2026). An abort does not undo a write the server already applied -
+    // signup-language is write-once server-side under 24 h - it only stops us waiting for the answer.
+    // The preferences read is not aborted from here: it is shared with DisplayPrefsSync through one
+    // in-flight promise (lib/accountPreferences.ts), so aborting it here would cancel that hook too.
     let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     void (async () => {
       try {
         const token = await getToken();
@@ -56,6 +65,7 @@ export function useLanguageSync() {
               credentials: "include",
               headers: { "Content-Type": "application/json", ...authHeaders },
               body: JSON.stringify({ language: localChoice }),
+              signal,
             });
           } catch { /* PUT is best effort; the account keeps the next mount's chance */ }
         }
@@ -70,6 +80,7 @@ export function useLanguageSync() {
           credentials: "include",
           headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({ language: deviceTag }),
+          signal,
         });
         if (signupResponse.ok) {
           try { globalThis.localStorage?.setItem(marker, "1"); } catch { /* storage unavailable */ }
@@ -78,6 +89,6 @@ export function useLanguageSync() {
         // Keep the device defaults; the next mount tries again.
       }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [isLoaded, isSignedIn, userId, getToken, afterFirstPaint]);
 }
