@@ -1,0 +1,22 @@
+{
+  "id": "REFER-inbox-saved-ask",
+  "title": "The referrer's Inbox omits saved pending requests: a saved pending ask moves from scope=new to scope=saved (server/db.ts:4025-4026), /queue loads both scopes and /referrer-home counts fresh+saved, but the Inbox reads only scope=new and scope=completed (inboxThreads.ts:208-215,236-249) and its bundle parser drops the inboxSaved the server already sends (privateReferralRoutes.ts:1934,1951) — so a saved ask has no /inbox row, no Review the request next step, and a false Nothing needs you right now.",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-inbox-saved-ask.md",
+  "tier": 2,
+  "lane": "refer-inbox-saved-ask",
+  "branch": "agent/queue/refer-inbox-saved-ask",
+  "status": "todo",
+  "syncedTo": "D-1000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/inbox/inboxThreads.ts",
+    "client/src/pages/goal/inbox/GoalInbox.tsx",
+    "client/src/components/inbox/inboxThreads.test.ts",
+    "client/src/pages/inboxGoal.test.tsx",
+    "docs/plans/REFER-inbox-saved-ask.md",
+    "docs/plans/rows/1000000000000000000000000-REFER-inbox-saved-ask.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main 74e131eecd; code, rows and 154 open PRs read. Saved pending ask: saveCompanyReferralRequest (server/db.ts:4150, insert :4170) writes referralRequestSaves for a pending ask via POST /api/company-referrals/:requestId/save (privateReferralRoutes.ts:1982-1993) or the agent route POST /api/agent/v1/requests/:requestId/save (seekerAgentRoutes.ts:4510; AGENT-ACT-referrer-save done); listCompanyReferralInboxByState scope new excludes savedByYouAt (server/db.ts:4025) and scope saved returns pending && savedByYouAt (:4026). Included elsewhere: MyCompanyInbox loads scope=new and scope=saved and merges (MyCompanyInbox.tsx:291-292,301); deriveReferrerHome unions [...data.fresh, ...(data.saved ?? [])] (referrerData.ts:338). Missing in /inbox: fetchReferringRows reads scope=new + scope=completed only (inboxThreads.ts:208-215); early-prefetch branch same (:236-241); referringBundleSchema parses only access/inboxNew/inboxCompleted (:217-221); fetchReferringRowsWithVerdict returns fresh+completed only (:228-249); GoalInbox builds threads from [...referring.data.fresh, ...referring.data.completed] (GoalInbox.tsx:130). Server already sends inboxSaved: GET /api/referrer/home-bundle has section inboxSaved (privateReferralRoutes.ts:1934) and returns inboxNew, inboxSaved: saved, inboxCompleted (:1951); /api/company-referrals/access?inbox=1 has only inboxNew/inboxCompleted (:1557,1565). Effect: no /inbox row, the review next step (GoalInbox.tsx:63) cannot find it, planNextStep (:60-82) says Nothing needs you right now when it is the only waiting ask; same omission in fetchReferrerInboxCount (referrerData.ts:270, scope=new only, used by /verify and /referrer-setup). Tests today: inboxThreads/inboxGoal cover asking and referring rows, none seeds savedByYouAt. Not covered (rows, decisions, all 154 open PRs checked): none adds saved asks to /inbox; REFER-home-saved-read-notice (D-2300) and REFER-home-expiring-soon-truth cover /referrer-home only; REFER-inbox-home-stepup (D-901, todo) is the step-up; open PR #625 is the old landing-slot branch whose inboxThreads hunk is the asking-side cost copy; #4852 edits GoalInbox.tsx cookie-button sizing only; REFER-inbox-list-waiter-scope (open PR #7461) is the server waiter filter. Fix per packet docs/plans/REFER-inbox-saved-ask.md: add inboxSaved to referringBundleSchema, read scope=saved in fetchReferringRows and fetchReferringRowsWithVerdict (all branches, same failed-read handling), include saved in GoalInbox's buildInboxThreads referring array, red-first inboxThreads.test.ts and inboxGoal.test.tsx. No server, bundle, route, copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking order change. D-1000000000000000000000000."
+}
