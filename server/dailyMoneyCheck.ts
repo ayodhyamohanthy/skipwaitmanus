@@ -1289,7 +1289,8 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
  * lifetime paidReferralsSpent: +1 when a one-unit spend is admitted, +1 when a deferred units-0 spend
  * completes at first visibility (it becomes an executed one-unit row), -1 when a one-unit admitted send
  * fails. So the counter always equals the grant's executed spends plus its admitted one-unit spends,
- * and anything else is drift. Reports that drift, a counter above the grant's own maxReferralsPerGrant,
+ * and anything else is drift. Reports that drift, a counter above the grant's own maxReferralsPerGrant
+ * while paid spending is on (turning spending off keeps the lifetime count and legally sets the cap to 0),
  * and an executed spend with no referral request behind it (a charge with nothing to show for it).
  * Revoked and expired grants are reconciled too: their historical spends still count. Each page of
  * grants and its spends is read in one repeatable-read snapshot, because an admission moves the counter
@@ -1309,7 +1310,8 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
     const { grants, spends } = await db.transaction(async tx => {
       const grants = await tx.select({
         id: seekerAgentGrants.id, paidReferralsSpent: seekerAgentGrants.paidReferralsSpent,
-        maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant, updatedAt: seekerAgentGrants.updatedAt,
+        maxReferralsPerGrant: seekerAgentGrants.maxReferralsPerGrant,
+        allowPaidBalanceSpend: seekerAgentGrants.allowPaidBalanceSpend, updatedAt: seekerAgentGrants.updatedAt,
       }).from(seekerAgentGrants).where(gt(seekerAgentGrants.id, afterGrantId))
         .orderBy(asc(seekerAgentGrants.id)).limit(MONEY_CHECK_BATCH);
       const spends: SpendRow[] = [];
@@ -1349,7 +1351,7 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
       if (grant.paidReferralsSpent !== rows) {
         items.push({ at, text: `agent_spend_counter_mismatch: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} but its spend rows count ${rows} (executed, plus admitted with 1 unit)` });
       }
-      if (grant.paidReferralsSpent > grant.maxReferralsPerGrant) {
+      if (grant.allowPaidBalanceSpend && grant.paidReferralsSpent > grant.maxReferralsPerGrant) {
         items.push({ at, text: `agent_grant_over_cap: grant #${grant.id} has paidReferralsSpent ${grant.paidReferralsSpent} above its maxReferralsPerGrant ${grant.maxReferralsPerGrant}` });
       }
     }
