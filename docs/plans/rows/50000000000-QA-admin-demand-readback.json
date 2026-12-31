@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-admin-demand-readback",
   "branch": "agent/queue/qa-admin-demand-readback",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
