@@ -2209,6 +2209,10 @@ export const AGENT_ERROR = {
   referrerInboxScope: "Choose new, saved or completed.",
   /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
   referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the person has no verified work email, so there is no colleague invite to read. */
+  referrerColleagueInviteUnverified: "Verify your work email to see your colleague invite.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the colleague invite is unavailable right now. */
+  referrerColleagueInviteUnavailable: "We could not load the colleague invite right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening referral capacity needs the `send` scope. */
   referrerAvailabilityScope: "This agent cannot open referral capacity",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the grant owner has no verified work email. */
