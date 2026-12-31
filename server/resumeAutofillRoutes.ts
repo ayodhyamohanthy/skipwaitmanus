@@ -41,7 +41,7 @@ export interface ResumeAutofillRunDeps {
 /** One helper result for the person route and the agent path, so every rule stays single-sourced. */
 export type ResumeAutofillRunResult =
   | { readonly ok: true; readonly suggestions: ResumeAutofillSuggestions }
-  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string; readonly retryAfterSeconds?: number };
+  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string; readonly retryAfterSeconds?: number; readonly unavailablePath?: string };
 
 async function getOwnedResume(userId: number, attachmentId: number): Promise<OwnedResume | undefined> {
   const database = await getDb();
@@ -60,7 +60,6 @@ const HOUR_MS = 3_600_000;
 const BODY_LIMIT = 1024;
 const UNAVAILABLE = "Resume suggestions are unavailable right now. You can still enter your details yourself.";
 const RATE_LIMITED = "You've used 20 resume checks this hour. Try again next hour, or enter your details yourself.";
-const unavailable = (): ResumeAutofillRunResult => ({ ok: false, status: 503, code: "unavailable", error: UNAVAILABLE });
 
 /**
  * OPS-resume-autofill-503: distinct failures leave this route as the same closed 503 - a client abort at one of three
@@ -71,6 +70,11 @@ const unavailable = (): ResumeAutofillRunResult => ({ ok: false, status: 503, co
  * and the elapsed time, so the next occurrence identifies itself. It reads nothing: the leading hypothesis for this
  * route is connection pressure, so a failure path must not queue a query of its own. Nothing here carries resume
  * text, a storage key or a dependency's message.
+ *
+ * The console line alone was not enough: it runs in the container, and the container's stdout is collected nowhere
+ * (skipwait-api has Workers Observability disabled and the account runs no Logpush). So the same closed path also
+ * travels back on the result and lands in the error reporter's message, `path@stage`, where it is collected. That
+ * splits one Sentry issue into one per path on purpose - a family that cannot name its path cannot be fixed.
  */
 
 /** Closed error names only: a dependency message can carry document text or a storage key. */
@@ -126,6 +130,11 @@ export async function runResumeAutofill(
   const log503 = (path: string, errorName?: string): void => {
     logUnavailable(path, { userId, attachmentId, elapsedMs: now() - startedAt, stage, errorName });
   };
+  /** The same closed path, logged and carried back so the reported message names it too. No ids, keys or text. */
+  const fail = (path: string, errorName?: string): ResumeAutofillRunResult => {
+    log503(path, errorName);
+    return { ok: false, status: 503, code: "unavailable", error: UNAVAILABLE, unavailablePath: `${path}@${stage}` };
+  };
   try {
     stage = "admission";
     const admission = await consumeDurableLimits([{
@@ -140,7 +149,7 @@ export async function runResumeAutofill(
     }
     stage = "owned_lookup";
     const attachment = await ownedResume(userId, attachmentId);
-    if (signal?.aborted) { log503("client_aborted_after_owned_lookup"); return unavailable(); }
+    if (signal?.aborted) return fail("client_aborted_after_owned_lookup");
     if (!attachment) {
       return { ok: false, status: 404, code: "attachment_not_found", error: "That resume is not available in your account." };
     }
@@ -152,11 +161,11 @@ export async function runResumeAutofill(
     }
     stage = "storage";
     const bytes = await deps.storageGetBytes(attachment.fileKey);
-    if (signal?.aborted) { log503("client_aborted_after_storage"); return unavailable(); }
+    if (signal?.aborted) return fail("client_aborted_after_storage");
     if (!bytes) throw new ResumeAutofillUnavailable("document_missing");
     stage = "parse";
     const text = await parsePdf(bytes, { signal });
-    if (signal?.aborted) { log503("client_aborted_after_parse"); return unavailable(); }
+    if (signal?.aborted) return fail("client_aborted_after_parse");
     stage = "derive";
     return { ok: true, suggestions: deriveResumeAutofill(text) };
   } catch (error) {
@@ -172,8 +181,7 @@ export async function runResumeAutofill(
     const path = signal?.aborted
       ? `client_aborted_during_${stage}`
       : error instanceof ResumeAutofillUnavailable ? error.reason : "unexpected_error";
-    log503(path, safeErrorName(error));
-    return unavailable();
+    return fail(path, safeErrorName(error));
   }
 }
 
@@ -224,7 +232,9 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
       if (controller.signal.aborted || res.destroyed) return;
       if (result.ok) { res.json(result.suggestions); return; }
       if (result.retryAfterSeconds !== undefined) res.set("Retry-After", String(result.retryAfterSeconds));
-      if (result.status === 503) captureServerError(new Error("Resume autofill failed"), { route: ROUTE });
+      // OPS-resume-autofill-503: the message names the path that fired, because the container line that was written
+      // to name it is not collected. Closed vocabulary only, so this cannot carry a document key or resume text.
+      if (result.status === 503) captureServerError(new Error(`Resume autofill failed: ${result.unavailablePath ?? "unknown"}`), { route: ROUTE });
       res.status(result.status).json({ code: result.code, error: result.error });
     })().catch(error => {
       if (controller.signal.aborted || res.destroyed) return;
@@ -232,7 +242,7 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
         userId, attachmentId, elapsedMs: now() - startedAt, stage: "route", errorName: safeErrorName(error),
       });
       // Parser/provider exceptions can contain document text or storage keys. Report a closed error only.
-      captureServerError(new Error("Resume autofill failed"), { route: ROUTE });
+      captureServerError(new Error("Resume autofill failed: route_threw@route"), { route: ROUTE });
       res.status(503).json({ code: "unavailable", error: UNAVAILABLE });
     }).finally(() => {
       req.off("aborted", abort);
