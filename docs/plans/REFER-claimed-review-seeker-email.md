@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `b029f94a6e` (31 D
 
 ## Status
 
-- REFER-claimed-review-seeker-email: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-claimed-review-seeker-email-20261231`. `todo`, no claim or build yet.
+- REFER-claimed-review-seeker-email: in progress — DeepSeek · 5324 — 2026-12-31 — branch agent/queue/refer-claimed-review-seeker-email
