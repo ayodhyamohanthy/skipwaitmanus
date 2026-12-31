@@ -123,6 +123,18 @@ describe("control 2: the same account and session, after the real send/verify, p
     expect(w.store.rows().filter(row => row.verifiedAt)).toEqual([]);
     expect((await w.as("seed-referrer").claim()).status).toBe(403);
   });
+
+  // BUG-7756: every journey and the seeder share the 127.0.0.1 step-up limiter buckets, so the
+  // local helper defaults to a no-op limiter instead of the production wiring (which spends the
+  // durable per-IP, per-email, per-account and global counters).
+  it("never spends the shared step-up limiter buckets (defaults to a no-op limiter)", async () => {
+    const w = world();
+    const { consumeLimits: _consume, refundLimits: _refund, ...withoutLimits } = w.routeDeps;
+    const proof = await stepUpSeededReferrer({ cookie: "seed-referrer", email: REFERRER.email }, withoutLimits, () => undefined);
+    expect(proof.deliveredTo).toBe(REFERRER.email);
+    expect(w.store.rows()).toHaveLength(1);
+    expect(w.store.rows()[0].verifiedAt).not.toBeNull();
+  });
 });
 
 describe("control 3: another session, another account, revoked or expired stays refused", () => {

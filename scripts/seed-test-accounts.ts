@@ -187,7 +187,13 @@ export async function stepUpSeededReferrer(input: { cookie: string; email: strin
   const outbox: Array<{ to: string; code: string }> = [];
   const app = express();
   app.use(express.json());
-  registerReferrerStepUpRoutes(app, { ...deps, sendCode: async ({ to, code }) => { outbox.push({ to, code }); return { sent: true, reason: "sent" }; } });
+  // Local e2e helper only: never spend the shared step-up limiter buckets. Every journey and the
+  // seeder call from 127.0.0.1, so the durable per-IP, per-email, per-account and global counters
+  // would starve later journeys (BUG-7756). The step-up routes' rate limits keep their own unit
+  // tests; an explicit consumeLimits/refundLimits on deps still wins.
+  const consumeLimits = deps.consumeLimits ?? (async () => undefined);
+  const refundLimits = deps.refundLimits ?? (async () => undefined);
+  registerReferrerStepUpRoutes(app, { ...deps, consumeLimits, refundLimits, sendCode: async ({ to, code }) => { outbox.push({ to, code }); return { sent: true, reason: "sent" }; } });
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve, reject) => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)).on("error", reject); });
   try {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
