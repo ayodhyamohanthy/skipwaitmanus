@@ -44,3 +44,4 @@ Red-first pins fail on current main and pass after; `client/src/pages/referrerGo
 ## Status
 
 - REFER-setup-name-copy: todo — registered by CEO review (D-085, D-515 stand-in — referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `0c521b81ee`, session DeepSeek · 5201.
+- REFER-setup-name-copy: in progress — DeepSeek V4.1 Flash 1214 · 4848 — 2026-12-31 — branch agent/queue/refer-setup-name-copy

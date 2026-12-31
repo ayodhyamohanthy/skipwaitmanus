@@ -124,6 +124,18 @@ describe("Goal /referrer workspace", () => {
     expect(document.activeElement).toBe(setupCta);
   });
 
+  it("tells the referrer on setup step 0 the truthful after-accept boundary (D-900000000000000000000000)", async () => {
+    stubWorkspace();
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Your private profile.")).toBeTruthy();
+    expect(within(dialog).getByText(/name and title only after you accept/i)).toBeTruthy();
+    expect(within(dialog).getByText(/work email never appears to them/i)).toBeTruthy();
+    expect(within(dialog).queryByText(/Seekers see the company, not who refers/i)).toBeNull();
+    expect(within(dialog).queryByText(/not who refers/i)).toBeNull();
+  });
+
   it("opens the work-email step directly for ?setup=work-email links when signed in", async () => {
     search.value = "setup=work-email";
     authState.isSignedIn = true;
