@@ -92,6 +92,7 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
                 {baseline.subscribers.byPlan.map(row => <li key={row.plan} className="border border-g-hairline px-2.5 py-1"><span className="text-g-meta text-g-ink-2">{billingPlanLabel(row.plan)}</span> <GoalNum>{number(row.count)}</GoalNum></li>)}
               </ul>
             ) : <p className="mt-4 text-g-meta text-g-ink-2">No paid plan is active yet.</p>}
+            <p className="mt-2 text-g-meta text-g-ink-2">Sandbox, operator, admin and suspended accounts are excluded.</p>
           </OpsPanel>
           <OpsPanel title="External referrer rule" subtitle="Operator activity never counts as marketplace supply, so these domains are excluded.">
             <ul className="mt-4 flex flex-wrap gap-2">
