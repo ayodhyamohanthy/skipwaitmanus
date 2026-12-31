@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, utcWeekStartMs, weekKeyFor } from "../shared/flowBaseline";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
-import type { FlowBaselineSource } from "./flowBaselineSource";
+import type { BaselineRequestRow, FlowBaselineSource } from "./flowBaselineSource";
 
 // Fixed clock: Friday 2026-10-16 12:00 UTC. Weeks in the window are
 // 2026-09-21, 2026-09-28, 2026-10-05 and 2026-10-12 (UTC Mondays).
@@ -13,6 +14,7 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadRequests: async () => [],
   loadPassedRequestIds: async () => [],
   loadTransitionsSince: async () => [],
+  loadPriorDecisionRequestIds: async () => new Set<number>(),
   loadReferrerProfiles: async () => [],
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
@@ -31,6 +33,80 @@ const referrer = (userId: number, domain: string | null, overrides: Partial<{ pa
   referralCapacity: overrides.referralCapacity ?? 3,
   userSuspended: overrides.userSuspended ?? false,
   personSuspended: overrides.personSuspended ?? null,
+});
+
+describe("first decisions in the reporting window (D-50000001)", () => {
+  const nowMs = Date.UTC(2026, 11, 31);
+  const decisions: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
+  const ask = (id: number, ageDays: number) => request(id, "acme.com", "approved", nowMs - ageDays * DAY);
+  const event = (requestId: number, action: string, age: number, actorUserId = 11) => ({
+    requestId, action, actorUserId, createdAt: new Date(nowMs - age),
+  });
+  const old = ask(1, 40);
+  const repeat = [event(1, "pass", 39 * DAY, 12), event(1, "approve", DAY)];
+  const recent = ask(2, 1);
+  const reversed = [event(2, "approve", 21 * HOUR), event(2, "pass", 22 * HOUR, 12)];
+  const empty = { sampleSize: 0, medianHours: null, p90Hours: null };
+  const single = (hours: number) => ({ sampleSize: 1, medianHours: hours, p90Hours: hours });
+
+  function history(requests: BaselineRequestRow[], events: ReturnType<typeof event>[]) {
+    const prior = vi.fn(async (ids: readonly number[], before: number) => new Set(events
+      .filter(e => ids.includes(e.requestId) && e.createdAt.getTime() < before && decisions.has(e.action))
+      .map(e => e.requestId)));
+    const source = fixture({
+      loadRequests: async () => requests,
+      loadTransitionsSince: async since => events.filter(e => e.createdAt.getTime() >= since),
+      loadPriorDecisionRequestIds: prior,
+      loadReferrerProfiles: async () => [referrer(11, "acme.com", { workEmailVerifiedAt: new Date(nowMs - DAY) })],
+    });
+    return { prior, read: (windowDays?: number) => buildFlowBaseline(source, { nowMs, windowDays, operatorDomains: ["operator.test"] }) };
+  }
+
+  it("counts a colleague's approval after an old pass as activity only", async () => {
+    const baseline = await history([old], repeat).read();
+    expect(baseline.externalReferrers).toMatchObject({ activeLast7Days: 1, activeInWindow: 1 });
+    expect(baseline.decisionLatency).toEqual(empty);
+  });
+
+  it("keeps genuine first decisions on older asks, timed from creation even after a claim or late coverage", async () => {
+    const late = history([{ ...old, coverageVisibleAt: new Date(nowMs - 2 * DAY) }], [event(1, "approve", DAY)]);
+    expect((await late.read()).decisionLatency).toEqual(single(936));
+    expect(late.prior).toHaveBeenCalledWith([1], nowMs - 28 * DAY);
+    const claimed = history([ask(1, 42)], [event(1, "claim", 41 * DAY), event(1, "approve", 2 * DAY)]);
+    expect((await claimed.read()).decisionLatency).toEqual(single(960));
+  });
+
+  it("preserves both percentiles and the weekly outcome when adding a repeat to out-of-order decisions", async () => {
+    const control = await history([recent], reversed).read();
+    expect(control.decisionLatency).toEqual(single(2));
+    const paired = history([old, recent], [...repeat, ...reversed]);
+    const baseline = await paired.read();
+    expect(baseline.decisionLatency).toEqual(control.decisionLatency);
+    expect(baseline.weeks).toEqual(control.weeks);
+    expect(paired.prior).toHaveBeenCalledWith([1], nowMs - 28 * DAY);
+  });
+
+  it.each(REFERRAL_DECISION_ACTIONS)("includes a first %s at the cutoff, but excludes a repeat in a shorter window", async action => {
+    const sample = history([ask(1, 29)], [event(1, action, 28 * DAY), event(1, "approve", DAY)]);
+    expect((await sample.read()).decisionLatency).toEqual(single(24));
+    expect((await sample.read(7)).decisionLatency).toEqual(empty);
+    expect(sample.prior).toHaveBeenLastCalledWith([1], nowMs - 7 * DAY);
+  });
+
+  it("checks history only for older real asks with a decision by now", async () => {
+    const sample = history([
+      old, { ...ask(2, 40), role: "admin" }, { ...ask(3, 40), userSuspended: true },
+      { ...ask(4, 40), personSuspended: true }, { ...ask(5, 40), companyDomain: "operator.test" },
+      ask(6, 40), ask(7, 40), ask(8, 28), ask(9, 1),
+    ], [
+      ...repeat, ...[2, 3, 4, 5].map(id => event(id, "approve", DAY)), event(6, "expire", DAY),
+      event(7, "pass", -HOUR), event(8, "review", 28 * DAY), event(9, "approve", 2 * DAY),
+    ]);
+    const baseline = await sample.read();
+    expect(sample.prior).toHaveBeenCalledExactlyOnceWith([1], nowMs - 28 * DAY);
+    expect(baseline.decisionLatency).toEqual(single(0));
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+  });
 });
 
 describe("D-018 baseline aggregation", () => {
