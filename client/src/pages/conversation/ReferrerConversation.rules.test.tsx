@@ -193,8 +193,11 @@ describe("REFER-conversation-rules (D-886): rules and rule-named decline on the 
   });
 
   it("a digit typed in the pre-accept question textarea is not swallowed and preselects no pass reason", async () => {
+    // #7639: the panel opens the ask only while Date.now() is before replyDeadlineAt
+    // (PreAcceptQuestionPanel.tsx), so the deadline follows the test's clock instead of a fixed date that expires.
+    const replyDeadlineAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "can_ask", claimEventId: 500, replyDeadlineAt: "2027-01-01T00:00:00.000Z" }) };
+      if (String(input).includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "can_ask", claimEventId: 500, replyDeadlineAt }) };
       return { ok: false, status: 404, json: async () => ({ error: "not found" }) };
     }));
     render(<ReferrerConversation {...props} />);
