@@ -13,11 +13,11 @@ const html = readFileSync("client/index.html", "utf8");
 const parsedHtml = new DOMParser().parseFromString(html, "text/html");
 const prePaintScript = Array.from(parsedHtml.querySelectorAll("script"), script => script.textContent ?? "")
   .find(source => source.includes('"sw-theme"'));
-const DARK_ROUTES = ["/", "/explore", "/ask", "/requests", "/request"];
+const DARK_ROUTES = ["/", "/explore", "/ask", "/requests", "/request", "/referrer-home", "/referrer", "/referrer/impact", "/referrer-setup", "/plans", "/inbox", "/alerts", "/radar"];
 const LIGHT_ROUTES = [
-  "/plans", "/wallet", "/explore/stripe", "/explore/stripe/jobs", "/ask/123",
+  "/wallet", "/explore/stripe", "/explore/stripe/jobs", "/ask/123",
   "/requests/123", "/request/123", "/requesting", "/explores", "/asking",
-  "/sign-in", "/settings", "/inbox", "/referrer-home", "/billing", "/admin",
+  "/sign-in", "/settings", "/billing", "/admin",
   "/unknown", "/Explore", "/Ask", "/%61sk", "/explor%65", "/explore//stripe",
   ...DARK_ROUTES.map(path => path === "/" ? "//" : `${path}//`),
 ];
@@ -150,7 +150,7 @@ describe("ThemeProvider per-device theme", () => {
 
   it("keeps the device default off routes that are not dark-ready", () => {
     mockSystemTheme(true);
-    window.history.replaceState(null, "", "/plans");
+    window.history.replaceState(null, "", "/terms");
     applyPrePaintTheme();
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     renderProbe({ switchable: true });
@@ -223,7 +223,7 @@ describe("ThemeProvider per-device theme", () => {
     expectTheme("light");
     expect(() => fireEvent.click(screen.getByRole("button"))).not.toThrow();
     expectTheme("dark");
-    act(() => window.history.pushState(null, "", "/plans"));
+    act(() => window.history.pushState(null, "", "/terms"));
     expectTheme("light", false);
     act(() => window.history.replaceState(null, "", "/ask"));
     expectTheme("dark");
@@ -281,7 +281,7 @@ describe("ThemeProvider per-device theme", () => {
     const observe = vi.fn<(value: string) => void>();
     render(<ThemeProvider switchable><Probe observe={observe} /></ThemeProvider>);
     expect(observe.mock.calls).toEqual([["dark:true"]]);
-    act(() => window.history.pushState(null, "", "/plans"));
+    act(() => window.history.pushState(null, "", "/terms"));
     expectTheme("light", false);
     act(() => window.history.pushState(null, "", "/ask"));
     expectTheme("dark");

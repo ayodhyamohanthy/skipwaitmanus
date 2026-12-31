@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "rsearch-weekly-note-freshness",
   "branch": "agent/queue/rsearch-weekly-note-freshness",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2340000000",
   "dependsOn": [],
   "epic": "ROADMAP",
