@@ -36,7 +36,7 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, ...authState }) }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ ...authState }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/admin-flow-health", vi.fn()],
