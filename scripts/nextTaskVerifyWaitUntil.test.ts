@@ -37,11 +37,9 @@ describe("waitUntil (D-50000000000000000000000000, PICKER-verify-wait-until)", (
     expect(pickedId([task("A"), task("B")])).toBe("A");
   });
 
-  it("holds no lane while it waits, and a dependent keeps only its ordinary dependency wait", () => {
+  it("holds no lane while it waits, and a dependent keeps only its ordinary build-ahead path", () => {
     expect(pickedId([task("A", { waitUntil: FUTURE, lane: "shared" }), task("B", { lane: "shared" })])).toBe("B");
-    const none = pick([task("A", { waitUntil: FUTURE }), task("B", { dependsOn: ["A"] })]);
-    expect(none.kind).toBe("none");
-    expect(none.kind === "none" && none.skipped.find(entry => entry.id === "B")?.reason).toBe("waits for A");
+    expect(pickedId([task("A", { waitUntil: FUTURE }), task("B", { dependsOn: ["A"] })])).toBe("B");
   });
 
   it("shows waits until the time on --status and returns to todo after it", () => {
@@ -56,7 +54,7 @@ describe("waitUntil (D-50000000000000000000000000, PICKER-verify-wait-until)", (
 
   it("validates waitUntil as a strict UTC ISO-8601 instant", () => {
     const doc = (waitUntil: unknown) => ({ version: 1, repo: "owner/name", tasks: [task("A", { waitUntil })] });
-    const errors = (waitUntil: unknown) => validateAssignments(doc(waitUntil), () => true, []);
+    const errors = (waitUntil: unknown) => validateAssignments(doc(waitUntil), () => true, null);
     expect(errors(FUTURE)).toEqual([]);
     expect(errors(PAST)).toEqual([]);
     expect(errors("tomorrow").some(error => error.includes("waitUntil"))).toBe(true);
