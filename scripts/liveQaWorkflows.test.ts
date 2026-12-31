@@ -343,8 +343,12 @@ describe("demo-account exclusivity across live-QA workflows (QA-live-account-exc
     }
   });
 
-  it("keeps the workflow's own concurrency group (the lease is the account contract, not the run queue)", () => {
-    expect(LIVE_QA).toMatch(/concurrency:\n {2}group: live-qa\n {2}cancel-in-progress: false/);
+  it("keeps each workflow's own concurrency group (the lease is the account contract, not the run queue)", () => {
+    // QA-live-schedule-concurrency (D-70000000): live-qa.yml keys its group by trigger and dispatch mode, so the
+    // deploy trigger can no longer cancel a pending scheduled run; the account lease is the cross-workflow contract.
+    expect(LIVE_QA).toMatch(/concurrency:\n {2}group: live-qa-\$\{\{ github\.event_name \}\}/);
+    expect(LIVE_QA).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(LIVE_QA).toMatch(/concurrency:\n(?: {2}.*\n)+ {2}cancel-in-progress: false/);
     expect(DEVICES_LIVE).toMatch(/concurrency:\n {2}group: live-qa-devices\n {2}cancel-in-progress: false/);
   });
 });
