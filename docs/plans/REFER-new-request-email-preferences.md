@@ -47,3 +47,4 @@
 ## Status
 
 - REFER-new-request-email-preferences: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `5c05d52a10`, 31 Dec 2026; packet and row only, no runtime change yet.
+- REFER-new-request-email-preferences: in progress — DeepSeek V4.1 Flash 1214 · e254 — 2026-12-31 — branch agent/queue/refer-new-request-email-preferences
