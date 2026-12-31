@@ -62,4 +62,10 @@ No other files are owned. No change to the job-source, company-import, jobs-cove
 
 ## Status
 
-- QA-admin-jobs-readback: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ab7 — 2026-12-31 — branch agent/queue/qa-admin-jobs-readback
+- QA-admin-jobs-readback: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ab7 — 2026-12-31 — branch agent/queue/qa-admin-jobs-readback @ f76b5c9103 (merged with origin/main a4a5d436d9); mode, entry, red-first tests and manual-only workflow job pushed; unverified: live dispatch after landing.
+- Evidence — QA-admin-jobs-readback — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ab7 — 2026-12-31
+  Branch agent/queue/qa-admin-jobs-readback @ f76b5c9103, merged with origin/main a4a5d436d9
+  Red first: scripts/liveQaAdminJobs.test.ts failed to load (module missing) before scripts/liveQaAdminJobs.mjs; 28 tests pass
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 1993 files passed, 7 skipped, 8 load flakes pass serially, 3 known Mac-env script tests fail (branchHygiene, syncClone, syncTidy) · build 0
+  Live: not dispatched yet; mode=admin-jobs-readback runs on main after landing
+  Left out / follow-ups: live dispatch; the four rows close against that run; JOBS-official-feeds-wire §3.17 ruling and JOBS-coverage-report Monday-email receipt stay owner
