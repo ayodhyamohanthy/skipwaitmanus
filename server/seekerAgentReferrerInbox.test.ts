@@ -82,7 +82,7 @@ function makeApp(options: {
   userId?: number;
   noDep?: boolean;
   inbox?: AgentReferrerInboxResponse;
-  access?: { workEmailDomain: string } | null;
+  access?: { workEmailDomain: string; reverifyRequired?: boolean } | null;
   accessError?: unknown;
   loadError?: unknown;
 } = {}): Harness {
@@ -229,6 +229,17 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
 
   it("answers 403 with the typed sentence and never calls the store when the work email is unverified", async () => {
     const app = makeApp({ access: null });
+    const res = await readRequest(app.app);
+    expect(res.status).toBe(403);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
+    expect(app.load).not.toHaveBeenCalled();
+    expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
+  });
+
+  it("answers 403 with the typed sentence and never calls the store when the work email needs re-verifying", async () => {
+    const app = makeApp({ access: { workEmailDomain: "acme.com", reverifyRequired: true } });
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
