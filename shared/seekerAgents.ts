@@ -1983,6 +1983,10 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-1321 (AGENT-ACT-resume-remove): removing a resume attached to a referral request needs the `send` scope. */
   resumeRemoveScope: "This agent cannot remove a resume from a request",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the neutral 404 the person route answers for an unknown, foreign, passed or blocked document. */
+  documentNotAvailable: "Document not found",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the document could not be retrieved right now. */
+  documentUnavailable: "We could not retrieve that document. Please try again.",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */
