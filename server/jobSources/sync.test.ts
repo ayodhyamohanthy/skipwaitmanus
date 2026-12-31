@@ -339,7 +339,7 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     const rows: CatalogSourceRow[] = [1, 2, 3].map(id => ({ id, companyId: id, provider: "greenhouse", boardToken: "not a token", status: "verified" }));
     const store: CatalogSyncStore = { ...fakeStore(), async loadSources() { return rows; }, async markFetchFailed(source) { failedIds.push(source.id); now += 600; } };
     const out = await createJobCatalogSync(store, () => true, { budgetMs: 1_000, clock: () => now })({ nowMs: T.getTime(), windowKey: "2026-12-02T12:00Z" });
-    expect(out).toEqual({ processed: 2, failed: 2 });
+    expect(out).toEqual({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
     expect(failedIds).toEqual([1, 2]);
   });
 
@@ -471,7 +471,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     };
     const { store, applied } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(out).toEqual({ processed: 6, failed: 0 });
+    expect(out).toEqual({ processed: 6, failed: 0, notes: ["publish: 6 read, 0 published, 6 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
     expect(overlapAcrossProviders).toBe(true);
     // Due order is kept inside each provider.
     expect(order.filter(id => [1, 3, 6].includes(id))).toEqual([1, 3, 6]);
@@ -490,6 +490,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect(applied).toEqual([1]);
     expect(out.notes).toEqual([
       `per-org cadence: 1 board not read this sweep (careers_page jobs.deel.com, last read ${heldAt.toISOString()}, due ${held.nextDueAt.toISOString()})`,
+      "publish: 1 read, 0 published, 1 unchanged (304), 0 superseded, 0 failed, 0 closed",
     ]);
   });
 
@@ -508,7 +509,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...asked].sort()).toEqual([1, 2, 3, 4, 5]);
     expect([...applied].sort()).toEqual([1, 3, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
+    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
   });
 
   // The assertion that would have caught the Intuit row: a throttled board must not stop the next one, and the attempt
@@ -576,7 +577,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
     expect(single.applied).toEqual([1, 3, 4, 5]);
     expect(single.marked).toEqual([]);
-    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
+    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
 
     // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
     // carries on, because each of those hosts is a different employer.
@@ -612,7 +613,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
       async markFetchFailed() { /* unused */ },
     };
     const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
-    expect(out).toEqual({ processed: 12, failed: 0 });
+    expect(out).toEqual({ processed: 12, failed: 0, notes: ["publish: 12 read, 0 published, 12 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
     expect(most).toBeGreaterThan(1);
     expect(most).toBeLessThanOrEqual(JOB_CATALOG_SYNC_WRITERS);
   });
@@ -993,5 +994,65 @@ describe("dead source re-probe", () => {
     const out = await run(context);
     expect(calls.probed).toEqual([]);
     expect(out.notes?.some(note => note.startsWith("dead re-probe")) ?? false).toBe(false);
+  });
+});
+
+// OPS-run-record-honest: `processed` counts boards read; the run's publish: note says what was written, unchanged,
+// superseded, failed and closed so a sweep that read hundreds of boards and wrote none can no longer look healthy.
+describe("the sweep's publish note (OPS-run-record-honest)", () => {
+  const T = new Date("2026-12-31T10:00:00.000Z");
+  const context = { nowMs: T.getTime(), windowKey: "2026-12-31T10:00Z" };
+  const row = (id: number): CatalogSourceRow => ({ id, companyId: id, provider: "greenhouse", boardToken: `board-${id}`, status: "verified", lastFetchedAt: new Date(T.getTime() - 3_600_000), lastCount: 1 });
+  const notModified = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+  const changed = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: false, bytes: 0, etag: '"next"', jobs: [], total: 0 } });
+  const failed = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: false, reason: "http_error", status: 503 } });
+
+  it("records reads, publications, 304s, failures and closed postings in one publish: note", async () => {
+    const rows = [row(1), row(2), row(3), row(4)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch(_expected, publication) { return publication.notModified ? { applied: true, closed: 0, count: 1 } : { applied: true, closed: 2, count: 2 }; },
+      async markFetchFailed() { /* the failed board is recorded by the store contract */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id <= 2 ? changed(source) : source.id === 3 ? notModified(source) : failed(source)) })(context);
+    expect(out).toEqual({
+      processed: 4, failed: 0, itemFailures: 1,
+      notes: ["publish: 4 read, 2 published, 1 unchanged (304), 0 superseded, 1 failed, 4 closed"],
+    });
+  });
+
+  it("records a 304-only sweep's read and unchanged counts", async () => {
+    const rows = [row(1), row(2), row(3)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: true, closed: 0, count: 1 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
+    expect(out).toEqual({ processed: 3, failed: 0, notes: ["publish: 3 read, 0 published, 3 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
+  });
+
+  it("counts a superseded publication as superseded, not as a failed read", async () => {
+    const rows = [row(1), row(2)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: false, closed: 0, count: 0 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id === 1 ? changed(source) : notModified(source)) })(context);
+    expect(out).toEqual({ processed: 2, failed: 0, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 2 superseded, 0 failed, 0 closed"] });
+  });
+
+  it("omits the publish: note when no board was read", async () => {
+    const rows = [row(1)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: true, closed: 0, count: 0 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async () => { throw new Error("offline"); } })(context);
+    expect(out.processed).toBe(0);
+    expect(out.failed).toBe(1);
+    expect(out.notes).toBeUndefined();
   });
 });

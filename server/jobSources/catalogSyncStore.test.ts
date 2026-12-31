@@ -1032,4 +1032,53 @@ describe("JOBS-not-found-streak: a board that answers 404 three times in a row i
 
     expect((await readSource(fixture)).consecutiveNotFound).toBe(0);
   });
+
+  // BUG-7566: a successful read left the last failure text on the row as if it were current ("verified, lastCount 90,
+  // lastFailure passing: invalid_payload ..."), so a health check reading lastFailure saw a healthy board failing.
+  it("a successful read clears the current failure and keeps the last one as history (BUG-7566)", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.noteFetchFailure(source, throttle, BEFORE);
+    const refused = await readSource(fixture);
+    expect(refused.lastFailure).toContain("429");
+    expect(refused.lastFailureText).toContain("429");
+    expect(refused.lastFailureAt).toEqual(BEFORE);
+
+    const back = toUpsert(source, {
+      externalId: "9", title: "Back again", rawLocation: null, locations: [], workMode: "unknown",
+      department: null, applyUrl: "https://careers.example.test/jobs/9", snippet: null, publishedAt: null,
+    });
+    await store.applyFetch(snapshot({ status: "verified", consecutiveNotFound: 0 }), { notModified: false, jobs: [back], etag: '"next"' }, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("429");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+  });
+
+  it("a failed read records the failure as current and as the last one, and the recovery keeps its history (BUG-7566)", async () => {
+    const fixture = streakFixture();
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+
+    await store.markFetchFailed(snapshot({ status: "verified", consecutiveNotFound: 0 }), BEFORE, outage, false);
+    const failed = await readSource(fixture);
+    expect(failed.status).toBe("failing");
+    expect(failed.lastFailure).toContain("503");
+    expect(failed.lastFailureText).toContain("503");
+    expect(failed.lastFailureAt).toEqual(BEFORE);
+
+    const back = toUpsert(source, {
+      externalId: "9", title: "Back again", rawLocation: null, locations: [], workMode: "unknown",
+      department: null, applyUrl: "https://careers.example.test/jobs/9", snippet: null, publishedAt: null,
+    });
+    await store.applyFetch(snapshot({ status: "failing", consecutiveNotFound: 0 }), { notModified: false, jobs: [back], etag: '"next"' }, NOW);
+
+    const row = await readSource(fixture);
+    expect(row.lastFailure).toBeNull();
+    expect(row.lastFailureText).toContain("503");
+    expect(row.lastFailureAt).toEqual(BEFORE);
+  });
 });

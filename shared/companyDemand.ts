@@ -109,9 +109,9 @@ export function isDemandEligibleSeeker(row: DemandEligibility, operatorDomains: 
 }
 
 /** Nothing about an excluded person is published, whatever else the row says. */
-function countsAsDemand(row: DemandRow, nowMs: number): boolean {
+function countsAsDemand(row: DemandRow, nowMs: number, operatorDomains: readonly string[]): boolean {
   if (!isLiveDemandRow(row, nowMs)) return false;
-  return isDemandEligibleSeeker(row);
+  return isDemandEligibleSeeker(row, operatorDomains);
 }
 
 /** The person behind a row: the canonical person when known, the login otherwise. */
@@ -122,7 +122,7 @@ const personOf = (row: DemandRow) => row.canonicalPersonId ?? row.userId;
  * Every company passed in comes back, including the ones at zero, in the order
  * given: ordering for display is `orderDemandList`'s job.
  */
-export function countDemandPeople(rows: readonly DemandRow[], companies: readonly DemandCompany[], nowMs: number): Array<{ slug: string; name: string; people: number }> {
+export function countDemandPeople(rows: readonly DemandRow[], companies: readonly DemandCompany[], nowMs: number, operatorDomains: readonly string[] = []): Array<{ slug: string; name: string; people: number }> {
   const byDomain = new Map<string, string>();
   for (const company of companies) {
     if (company.slug === OPERATOR_SLUG) continue;
@@ -130,7 +130,7 @@ export function countDemandPeople(rows: readonly DemandRow[], companies: readonl
   }
   const people = new Map<string, Set<number>>(companies.filter(company => company.slug !== OPERATOR_SLUG).map(company => [company.slug, new Set<number>()]));
   for (const row of rows) {
-    if (!countsAsDemand(row, nowMs)) continue;
+    if (!countsAsDemand(row, nowMs, operatorDomains)) continue;
     const slug = byDomain.get(normalizeDomain(row.company));
     if (slug === undefined) continue;
     people.get(slug)?.add(personOf(row));
@@ -167,11 +167,11 @@ export function orderDemandList(counts: ReadonlyArray<{ slug: string; name: stri
  * company owns, by distinct people. Personal-mail domains are never companies,
  * so they are excluded; the output is bounded.
  */
-export function countUnlistedDemand(rows: readonly DemandRow[], ownedDomains: readonly string[], nowMs: number): Array<{ domain: string; people: number }> {
+export function countUnlistedDemand(rows: readonly DemandRow[], ownedDomains: readonly string[], nowMs: number, operatorDomains: readonly string[] = []): Array<{ domain: string; people: number }> {
   const owned = new Set(ownedDomains.map(normalizeDomain).filter(Boolean));
   const people = new Map<string, Set<number>>();
   for (const row of rows) {
-    if (!countsAsDemand(row, nowMs)) continue;
+    if (!countsAsDemand(row, nowMs, operatorDomains)) continue;
     const domain = normalizeDomain(row.company);
     if (!domain || owned.has(domain) || !isCorporateEmailDomain(domain)) continue;
     const seen = people.get(domain) ?? new Set<number>();
