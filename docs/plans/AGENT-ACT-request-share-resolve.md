@@ -77,4 +77,4 @@
 
 ## Status
 
-- AGENT-ACT-request-share-resolve: in progress — DeepSeek V4.1 Flash · 3d1e (takeover) — 2026-12-31 — route, red-first tests and llms briefs built by DeepSeek V4.1 Flash · 17bd (0f7249986e, e678f37a7a, ea33ac6584); takeover pinned the person route session-only beside the agent route (924c0864f9), merged main (8f41e0d790), focused tests green; full gate, PR and live readback pending (unverified) — branch agent/queue/agent-act-request-share-resolve
+- AGENT-ACT-request-share-resolve: done — 924c0864f9 — DeepSeek V4.1 Flash · 3d1e (takeover) — 2026-12-31 — POST /api/agent/v1/request-shares/resolve on the request-share store resolve, red-first route tests and llms briefs built by DeepSeek V4.1 Flash · 17bd (0f7249986e, e678f37a7a, ea33ac6584); takeover pinned the person route session-only beside the agent route (924c0864f9) and merged main; pnpm check, design-token-audit, migration lint, deploy triggers, pnpm build and focused tests (152/152) green; full suite only unrelated main-red/env files; PR and live readback pending (unverified) — branch agent/queue/agent-act-request-share-resolve
