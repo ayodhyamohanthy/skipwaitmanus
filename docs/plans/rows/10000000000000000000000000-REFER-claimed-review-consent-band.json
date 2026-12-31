@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-claimed-review-consent-band.md",
   "tier": 2,
   "lane": "refer-claimed-review-consent-band",
-  "branch": "agent/queue/refer-claimed-review-consent-band",
+  "branch": "agent/queue/refer-claimed-review-consent-band-20270101",
   "status": "todo",
   "syncedTo": "D-10000000000000000000000000",
   "dependsOn": [],
