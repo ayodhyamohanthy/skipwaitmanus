@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-wall-careers-picks: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `59f666b914`.
+- AGENT-ACT-wall-careers-picks: in progress — DeepSeek · 7cc2 — 2027-01-01 — branch agent/queue/agent-act-wall-careers-picks.
