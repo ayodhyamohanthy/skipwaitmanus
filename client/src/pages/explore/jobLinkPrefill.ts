@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { PublicCompany } from "@shared/companies";
-import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { jobLinkFitsCompany, isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { classifySource, type JourneySource } from "@shared/journeyDimensions";
 import { timeoutSignal } from "@/lib/abortSignals";
 
@@ -100,6 +100,10 @@ export function jobLinkLine(input: { url: string; preview: JobLinkPreview | null
   // "Matches <company>'s careers site". The line keeps its place for a link we cannot place at all.
   // D-9675: a jobs-list link on the company's own domain is not a reachability note - the jobs-list sentence speaks.
   if (!isJobsListPreview(preview) && company !== null && linkHost(url) !== "" && domainBelongsToCompany(linkHost(url), company.domains)) return null;
+  // D-10000000000000000000000000000000000000000000000: on a company door a foreign link that is neither the
+  // company's own nor a hosted job board is stopped by the field error ("This link isn’t from <company>...");
+  // "You can still send it" would contradict it. A jobs-list link keeps its own sentence (Send is not blocked there).
+  if (!isJobsListPreview(preview) && company !== null && !jobLinkFitsCompany(url, company.domains)) return null;
   const reason = preview?.reason?.trim();
   const fallback = "You can still send it; we check the company when you send.";
   return reason ? `${reason} ${fallback}` : fallback;
