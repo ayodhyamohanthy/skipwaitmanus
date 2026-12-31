@@ -57,6 +57,16 @@ function failureText(output: JobRunOutput): string {
   return output.firstError === undefined ? summary : `${summary}: ${safeJobError(output.firstError)}`.slice(0, JOB_RUN_ERROR_MAX);
 }
 
+/** D-707: the tick result's contract keeps notes trimmed, non-blank, at most 20 lines of 300 characters. */
+export function jobRunNotes(notes: unknown): string[] {
+  if (!Array.isArray(notes)) return [];
+  return notes
+    .filter((line): line is string => typeof line === "string")
+    .map(line => line.trim().slice(0, 300).trim())
+    .filter(line => line.length > 0)
+    .slice(0, 20);
+}
+
 export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunnerDeps): Promise<JobTickResult> {
   const nowMs = deps.now();
   const windowKey = jobWindowKey(nowMs + JOB_WINDOW_OPEN_EARLY_MS, job.windowMs);
@@ -92,11 +102,23 @@ export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunn
 
   const recorded = await deps.store.complete({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, status, finishedAt: new Date(deps.now()), processedCount: output.processed, failedCount, error });
   if (!recorded) deps.capture?.(new Error(`Scheduled job ${job.name} lost its lease before recording window ${windowKey}`), context);
-  return { job: job.name, windowKey, outcome: status === "succeeded" ? "ran" : "failed", attempt, processed: output.processed, failed: failedCount };
+  const notes = jobRunNotes(output.notes);
+  return { job: job.name, windowKey, outcome: status === "succeeded" ? "ran" : "failed", attempt, processed: output.processed, failed: failedCount, ...(notes.length > 0 ? { notes } : {}) };
 }
 
 /** Runs every job in order; one job's bookkeeping failure never stops the next. */
 export async function runScheduledJobs(jobs: readonly ScheduledJobDefinition[], deps: JobRunnerDeps): Promise<JobTickResult[]> {
+  // OPS-run-record-honest: settle runs whose process died and left their lease expired, before this tick's jobs run.
+  // A bookkeeping failure here is captured and never blocks the tick; a missing database still surfaces.
+  try {
+    const abandoned = await deps.store.abandonExpired?.(new Date(deps.now()));
+    for (const row of abandoned ?? []) {
+      deps.capture?.(new Error(`Scheduled job ${row.jobName} abandoned window ${row.windowKey}: lease expired before an outcome was recorded`), { job: row.jobName, windowKey: row.windowKey, stage: "abandoned", attempt: row.attempt, processed: row.processedCount });
+    }
+  } catch (error) {
+    if (error instanceof JobRunStoreUnavailableError) throw error;
+    deps.capture?.(error, { stage: "bookkeeping" });
+  }
   const results: JobTickResult[] = [];
   for (const job of jobs) {
     try {
