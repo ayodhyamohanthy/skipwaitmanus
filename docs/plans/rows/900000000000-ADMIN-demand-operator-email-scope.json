@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-demand-operator-email-scope",
   "branch": "agent/queue/admin-demand-operator-email-scope-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-900000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
