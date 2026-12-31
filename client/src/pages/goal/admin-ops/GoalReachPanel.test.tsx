@@ -224,6 +224,9 @@ describe("private search reach panel", () => {
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Search reach details" });
+    // ASK-assertion-method (31 Dec 2026): the harness focused the trigger above, so the restore asserted at the end of
+    // this test would pass on that focus alone. The dialog has to take focus first for the return to mean anything.
+    await waitFor(() => expect(document.activeElement).not.toBe(trigger));
     expect(within(dialog).getByText("other.example")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Close details" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

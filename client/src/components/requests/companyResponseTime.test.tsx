@@ -160,8 +160,9 @@ describe("answer-time context in the composer", () => {
     expect(screen.getByTestId("answer-time-unavailable").textContent).not.toMatch(/\d/);
     online = true;
     const retry = screen.getByRole("button", { name: "Try again" });
-    retry.focus();
-    expect(document.activeElement).toBe(retry);
+    // ASK-assertion-method (31 Dec 2026): `retry.focus(); expect(document.activeElement).toBe(retry)` asserted the
+    // focus this test had just set, so it could not fail and claimed nothing about the component. The test's claim is
+    // the unavailable state and the retry click below.
     fireEvent.click(retry);
     await waitFor(() => expect(block()?.getAttribute("data-state")).toBe("shown"));
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

@@ -67,7 +67,11 @@ describe("employer account menu (#1798)", () => {
     const trigger = screen.getByRole("button", { name: "Account menu" });
     trigger.focus();
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-    fireEvent.keyDown(await screen.findByRole("menuitem", { name: "Sign out" }), { key: "Escape" });
+    const signOutItem = await screen.findByRole("menuitem", { name: "Sign out" });
+    // ASK-assertion-method (31 Dec 2026): the harness focused the trigger, so "focus is back on the trigger" after
+    // Escape would pass even if the menu never took focus. The menu taking focus is the precondition.
+    await waitFor(() => expect(document.activeElement).not.toBe(trigger));
+    fireEvent.keyDown(signOutItem, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(signOut).not.toHaveBeenCalled();

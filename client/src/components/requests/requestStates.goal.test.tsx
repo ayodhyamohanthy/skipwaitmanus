@@ -118,13 +118,11 @@ describe("goal request loading and recovery states", () => {
     expect(retry.getAttribute("data-testid")).toBe("goal-button");
     expect(dismiss.getAttribute("data-testid")).toBe("goal-button");
     expect(container.querySelector("[data-g-primary]")).toBeNull();
-    retry.focus();
-    expect(document.activeElement).toBe(retry);
+    // ASK-assertion-method (31 Dec 2026): the focus pair here set focus and asserted the focus it set. The claim is
+    // that the retry and dismiss controls call their handlers, which the click assertions below carry.
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onDismiss).not.toHaveBeenCalled();
-    dismiss.focus();
-    expect(document.activeElement).toBe(dismiss);
     fireEvent.click(dismiss);
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(container.firstElementChild?.classList.contains("mt-6")).toBe(true);

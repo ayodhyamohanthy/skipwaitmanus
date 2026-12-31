@@ -59,6 +59,9 @@ async function openMenu() {
   trigger.focus();
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
   expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+  // ASK-assertion-method (31 Dec 2026): the caller asserts focus is back on the trigger after Escape, and the harness
+  // focused the trigger here. The menu taking focus is what makes that return a restore rather than this line.
+  await waitFor(() => expect(document.activeElement).not.toBe(trigger));
   return trigger;
 }
 

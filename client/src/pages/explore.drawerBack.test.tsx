@@ -118,6 +118,9 @@ describe("EXPLORE-drawer-back (D-1163): Back closes the Explore drawer once", ()
     opener.focus();
     fireEvent.click(opener);
     await screen.findByTestId("goal-drawer");
+    // ASK-assertion-method (31 Dec 2026): the harness focused the opener, so the focus-restore assertion after Back
+    // would pass on that focus alone. The drawer has to take focus for the return to be the app's doing.
+    await waitFor(() => expect(document.activeElement).not.toBe(opener));
     const opened = new URLSearchParams(window.location.search);
     expect(opened.get("company")).toBe("wipro");
     expect(opened.get("q")).toBe("design");
