@@ -137,6 +137,19 @@ function decisionDue(item: QueueItem, nowMs: number): string | null {
   return hours <= 0 ? "Decision due now" : `Decide within ${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
+/** REFER-queue-network-copy (1 Jan 2027): the plain-words translation already shipped on the sibling claimed-review
+ * page (D-1345 `claimedReadFailureMessage`), copied here with the same two sentences because moving that helper
+ * would touch GoalReferrer.tsx, another row's file. Offline first, then the browser's network failure
+ * ("Failed to fetch" / "Load failed"), then the caller's own message or fallback unchanged. */
+function queueNetworkFailureMessage(reason: unknown, fallback: string): string {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (offline) return "You are currently offline. Check your connection and try again.";
+  const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror/i.test(reason.message));
+  if (network) return "Unable to reach the server. Please check your connection and try again.";
+  const message = reason instanceof Error ? reason.message : "";
+  return message || fallback;
+}
+
 export default function MyCompanyInbox() {
   const [, go] = useLocation();
   const requestParam = new URLSearchParams(useSearch()).get("request");
@@ -299,7 +312,7 @@ export default function MyCompanyInbox() {
       const freshRows = (fresh.requests || []).map(withFunction);
       const seen = new Set(freshRows.map(row => row.id));
       setRequests([...freshRows, ...(saved.requests || []).filter(row => !seen.has(row.id)).map(withFunction)]);
-    } catch (reason) { setLoadFailed(true); setError(reason instanceof Error ? reason.message : "We could not load your queue"); }
+    } catch (reason) { setLoadFailed(true); setError(queueNetworkFailureMessage(reason, "We could not load your queue")); }
     finally { setLoading(false); }
   };
   // The queue loads once the server confirms verification; a retried check that
@@ -333,7 +346,7 @@ export default function MyCompanyInbox() {
       })
       .catch((reason: unknown) => {
         setClaimStates(states => ({ ...states, [requestId]: "refused" }));
-        if (selectedIdRef.current === requestId) setError(reason instanceof Error ? reason.message : "We could not claim this request for review");
+        if (selectedIdRef.current === requestId) setError(queueNetworkFailureMessage(reason, "We could not claim this request for review"));
       });
   }, [verified, isSignedIn, selected?.id, selected?.status, selected?.isClaimedByYou]);
 
@@ -443,7 +456,7 @@ export default function MyCompanyInbox() {
       if (recovered) { accepted(recovered); return; }
       // A declined attempt closes the sheet so the poster sees the plain error beside the request.
       if (decision === "declined") setPassOpen(false);
-      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed";
+      const message = queueNetworkFailureMessage(reason, "This private request can no longer be reviewed");
       setError(message.includes("no longer available")
         ? decision === "approved"
           ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you."
@@ -460,7 +473,7 @@ export default function MyCompanyInbox() {
       const allocatedCount = payload.availability?.allocatedCount ?? 0;
       setNotice(allocatedCount ? `${allocatedCount} waiting request${allocatedCount === 1 ? " is" : "s are"} now available for your review.` : "No waiting requests at your company right now.");
       await loadInbox();
-    } catch (reason) { setCapacityError(reason instanceof Error ? reason.message : "We could not open referral capacity"); }
+    } catch (reason) { setCapacityError(queueNetworkFailureMessage(reason, "We could not open referral capacity")); }
     finally { setOpeningCapacity(false); }
   };
 
@@ -529,7 +542,7 @@ export default function MyCompanyInbox() {
       <GoalSkeletonRows density="queue" count={5} />
     </section>
   );
-  if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
+  if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${queueNetworkFailureMessage(access.error, "Check your connection and try again.")} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense>);
   if (!verified) {
