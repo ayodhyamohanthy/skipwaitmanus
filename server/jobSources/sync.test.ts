@@ -566,7 +566,11 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     await expect(createJobCatalogSync(store, () => true, { gapMs: 0 })(context)).rejects.toThrow("database unavailable");
   });
 
-  it("one refused board (403) is skipped; two in a row end that provider's reads", async () => {
+  // JOBS-refusal-record (31 Dec 2026): a 403 is one board's HTTP answer, so it is host-scoped like a 429. Radancy is a
+  // per-org provider: two of its boards refusing us is two employers' sites refusing, not radancy turning us away, and
+  // stopping the lane on that starves every employer behind them. Only refusals from three distinct hosts in a row - an
+  // auth wall or a revoked key, which answer the same way whatever host they sit on - stop the lane.
+  it("a refused board is skipped; the lane stops only when three distinct hosts refuse in a row", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "greenhouse"), row(5, "greenhouse")];
     const single = storeOf(rows);
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
@@ -574,12 +578,23 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect(single.marked).toEqual([]);
     expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
 
+    // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
+    // carries on, because each of those hosts is a different employer.
     const double = storeOf(rows);
     const asked: number[] = [];
     await createJobCatalogSync(double.store, () => true, { gapMs: 0, read: async source => { asked.push(source.id); return source.id === 2 || source.id === 3 ? failedWith(source, 403) : notModified(source); } })(context);
-    expect(asked).toEqual([1, 2, 3]);
-    expect(double.applied).toEqual([1]);
+    expect(asked).toEqual([1, 2, 3, 4, 5]);
+    expect(double.applied).toEqual([1, 4, 5]);
     expect(double.marked).toEqual([]);
+
+    // Three distinct hosts refusing in a row is the provider-wide signal: the lane stops and the boards behind it stay
+    // due, which is what the run's notes report.
+    const triple = storeOf(rows);
+    const askedTriple: number[] = [];
+    const out = await createJobCatalogSync(triple.store, () => true, { gapMs: 0, read: async source => { askedTriple.push(source.id); return source.id >= 2 && source.id <= 4 ? failedWith(source, 403) : notModified(source); } })(context);
+    expect(askedTriple).toEqual([1, 2, 3, 4]);
+    expect(triple.applied).toEqual([1]);
+    expect(out.notes?.join(" ")).toContain("lane stopped at greenhouse board-4");
   });
 
   it("holds at most the writer limit of publications open, while the lane's next read is already in flight", async () => {

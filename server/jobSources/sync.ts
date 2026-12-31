@@ -474,6 +474,8 @@ export function createJobCatalogSync(
     let unread = 0;
     let stoppedLane: string | undefined;
     const throttledHosts = new Set<string>();
+    // Hosts in a lane that refused us. Reset by any board that answers, so it counts refusals in a row across hosts.
+    const refusedHosts = new Set<string>();
     // Postings a published board had to leave out (an id or a link over its column): item failures, never the verdict.
     let leftOut = 0;
     let firstError: unknown;
@@ -538,21 +540,25 @@ export function createJobCatalogSync(
             try { await resolved.noteFetchFailure(source, describeCatalogFailure(kind, board.result), now); }
             catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: source.id }); }
           }
-          // A throttle backs off THIS host for the rest of the run and the lane carries on: one host answering 429 must
-          // not stop every board behind it in the same provider lane, which is what `break` did here before.
-          if (kind === "throttled") { throttledHosts.add(hostOfBoard(source)); continue; }
-          // A refusal is different: two in a row is the provider turning us away, not one board's answer, so the lane
-          // stops - but it says where, and how many boards it left.
-          if (refusals >= 2) {
-            // The provider is turning us away, not one board: stop the lane, and count what it left behind.
+          // JOBS-refusal-record: both kinds are one board's HTTP answer, so both are host-scoped. A throttle and a 403
+          // from an employer's own site say nothing about the next employer in the same provider lane, and stopping on
+          // either is the defect this patch exists to fix - radancy is per-org, so two of its boards refusing us is two
+          // employers' sites refusing, not radancy turning us away. Back off that host and carry on.
+          throttledHosts.add(hostOfBoard(source));
+          refusedHosts.add(hostOfBoard(source));
+          // The one genuine provider-wide signal is refusals from several different hosts in a row: an auth wall or a
+          // revoked key answers the same way for every board behind it, whatever host they sit on. Three distinct hosts
+          // is that signal, and only then does the lane stop - saying where, and how many boards it left.
+          if (refusedHosts.size >= 3) {
             stoppedAt = source;
-            stoppedLane = `${source.provider} ${source.boardToken} after ${refusals} refusals`;
+            stoppedLane = `${source.provider} ${source.boardToken} after ${refusedHosts.size} hosts refused`;
             unread += Math.max(0, queue.length - queue.indexOf(source) - 1);
             break;
           }
           continue;
         }
         refusals = 0;
+        refusedHosts.clear();
         // Published while this lane's next read is in flight.
         await writers.start(async () => {
           try {
