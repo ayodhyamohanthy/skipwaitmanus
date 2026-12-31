@@ -117,3 +117,10 @@ privacy, legal or ranking-order change.
 - 20 Dec 2026: registered by CEO review D-816 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-464, D-441, D-756, D-762, D-778, D-793, D-804, D-153, D-437, D-434, D-200, D-085;
   docs-only carrier, no build yet.
+- 31 Dec 2026: refined by bug #7413 (Claude Code · db76). The D-816 bare-name widening now takes only stored
+  text that resolves to no place, and a text term found inside a longer part naming another known place no
+  longer matches ("york" in "New York", "orleans" in "New Orleans", "virginia" in "West Virginia"); a part
+  that names a place inside one the term names still matches ("Mexico City" in Mexico). Live on API
+  `b6953ef31` the "York, England, United Kingdom" option had counted 4,266 jobs, all at New York. The facet
+  counter (`server/jobPlaceFacets.ts`) asks the same rule (`JobPlaceResolver.textMatches`), so each option's
+  count stays what choosing it shows.

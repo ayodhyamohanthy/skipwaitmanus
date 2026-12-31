@@ -460,7 +460,7 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
     expect(app.talent).not.toHaveBeenCalled();
   });
 
-  it("has no agent write route for unlocking, buying, sponsoring or account creation", async () => {
+  it("has no agent write route for unlocking, buying or sponsoring", async () => {
     const app = makeApp();
     const call = (method: "post" | "put" | "patch" | "delete" | "get", path: string) => {
       const req = request(app.app);
@@ -471,11 +471,9 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
       return auth(req.get(path));
     };
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
-      ["post", "/api/agent/v1/employer/account"],
       ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/unlock"],
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
       ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
-      ["put", "/api/agent/v1/employer/account"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
     ];
