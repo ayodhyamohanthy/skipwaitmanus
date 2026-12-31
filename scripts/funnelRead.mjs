@@ -345,6 +345,23 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "workday.tenant_rows",
+    statements: [
+      ["workday.companies", `SELECT c.slug AS slug, c.id AS companyId
+        FROM companies c
+        WHERE c.slug IN ('barclays','browserstack','nvidia','crowdstrike','visa','samsung')
+        ORDER BY c.slug`],
+      ["workday.sources", `SELECT c.slug AS slug, s.id AS sourceId, s.provider AS provider,
+          s.boardToken AS boardToken, s.status AS status, s.lastFetchedAt AS lastFetchedAt, s.lastCount AS lastCount
+        FROM companies c LEFT JOIN companyJobSources s ON s.companyId = c.id
+        WHERE c.slug IN ('barclays','browserstack','nvidia','crowdstrike','visa','samsung')
+        ORDER BY c.slug`],
+      ["workday.all_rows", `SELECT s.id AS sourceId, s.boardToken AS boardToken, s.status AS status,
+          s.lastFetchedAt AS lastFetchedAt, s.lastCount AS lastCount
+        FROM companyJobSources s WHERE s.provider = 'workday' ORDER BY s.lastFetchedAt DESC`],
+    ],
+  },
+  {
     name: "referrals.funnel",
     statements: [
       ["referrals.by_status", `SELECT r.status AS status, COUNT(*) AS rowCount,
