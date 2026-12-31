@@ -40,3 +40,4 @@ Red-first tests pass, the workflow pins hold, and a dispatched `mode=admin-jobs-
 ## Status
 
 - Registered by CEO review D-50000000000 (31 Dec 2026, main `6d1b18c84c`): new Tier 2 row; releases `ADMIN-demand-ranking-joined` from `needsAccess: "admin-session"` to `todo` depending on this row.
+- QA-admin-demand-readback: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/qa-admin-demand-readback
