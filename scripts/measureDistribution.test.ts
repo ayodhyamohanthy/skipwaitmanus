@@ -3,12 +3,14 @@
 // measurement is recorded as unmeasured, never described as fine. These tests pin the
 // read-only script's config, metric shape, stated-zero rule, unmeasured rule and redaction.
 import { describe, expect, it } from "vitest";
+import { SITEMAP_JOB_CHILD_PATHS as SHARED_JOB_CHILD_PATHS } from "../shared/sitemapChildren";
 import {
   COMPARABLES,
   DEFAULT_BASE_URL,
   MARKETS,
   METRIC_DOMAINS,
   SEARCH_ENGINES,
+  SITEMAP_JOB_CHILD_PATHS,
   countSitemapLocs,
   makeMetric,
   measureDistribution,
@@ -160,6 +162,19 @@ describe("measureDistribution reads public endpoints only", () => {
     // Read-only: only public GETs, never an admin or write path.
     expect(calls.every(url => new URL(url).origin === BASE)).toBe(true);
     expect(calls.some(url => url.includes("/api/admin/"))).toBe(false);
+  });
+
+  it("JOBS-sitemap-latency: counts every job child named by the index, not only child 0", async () => {
+    expect(SITEMAP_JOB_CHILD_PATHS).toEqual(SHARED_JOB_CHILD_PATHS);
+    const routes = baseRoutes({
+      [`${BASE}/sitemap.xml`]: reply(sitemapIndex([`${BASE}/sitemap-pages.xml`, ...SITEMAP_JOB_CHILD_PATHS.map(path => `${BASE}${path}`)])),
+      [`${BASE}/sitemap-jobs-2.xml`]: reply(urlset(7)),
+    });
+    const { fetchImpl } = mockFetch(routes);
+    const report = await measureDistribution({ baseUrl: BASE, date: DATE, fetchImpl, markets: ["India"], engines: [] });
+    const jobs = metricsOf(report).get("sitemap jobs");
+    expect(jobs).toMatchObject({ domain: "distribution", ourValue: 12, status: "measured", date: DATE });
+    expect(jobs?.sample).toContain("2 job children");
   });
 
   it("states a zero market as zero", async () => {

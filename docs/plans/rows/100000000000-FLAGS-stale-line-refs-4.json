@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "flags-stale-line-refs-4",
   "branch": "agent/queue/flags-stale-line-refs-4",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-100000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
