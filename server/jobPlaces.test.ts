@@ -698,6 +698,25 @@ describe("JOBS-place-word-inside-name: a place word inside another place's name 
     expect(match(["York"])).toBe(true);
   });
 
+  // 31 Dec 2026, served bytes on a4a5d436: the fix above held for the exact strings it tested ("New York",
+  // "New York, NY") and not for the labels boards actually publish. "York, England" returned 52 jobs with 47 New
+  // York rows: "New York Metropolitan Area", "New York City Metropolitan Area", and "Based within commutable
+  // distance of our London","New York hubs". A metro or area suffix made the whole part an unknown string, and an
+  // unknown string carrying the word "york" matched York.
+  it("a metro or area label around another place's name is that place, not this one", () => {
+    const match = places().matcher("York, England, United Kingdom");
+    expect(match(["New York Metropolitan Area"])).toBe(false);
+    expect(match(["San Francisco Bay Area", "New York Metropolitan Area"])).toBe(false);
+    expect(match(["Los Angeles Metropolitan Area", "New York City Metropolitan Area"])).toBe(false);
+    expect(match(["Based within commutable distance of our London", "New York hubs"])).toBe(false);
+    // The place itself, and the labels that really are York, still match.
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    expect(match(["York"])).toBe(true);
+    // Positive control: New York still finds its own metro labels, so this narrowed York and nothing else.
+    expect(places().matcher("New York")(["New York Metropolitan Area"])).toBe(true);
+    expect(places().matcher("New York")(["New York City Metropolitan Area"])).toBe(true);
+  });
+
   it("the D-816 bare-name widening takes only unresolved sources, never another resolved York", () => {
     const match = places().matcher("York, England, United Kingdom");
     expect(match(["York, PA"])).toBe(false);

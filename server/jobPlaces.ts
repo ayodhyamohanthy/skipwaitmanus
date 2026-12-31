@@ -395,17 +395,35 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
   /** JOBS-place-word-inside-name: a term found only inside another known place's name names that place, not
    *  this one ("york" in "New York", "orleans" in "New Orleans", live 31 Dec 2026: 4,266 New York jobs under
    *  "York, England, United Kingdom"). A part that equals the term, or text that names no place, still matches. */
+  /** Whether a term inside a part is really part of a longer place name there: "york" in "New York", "york" in
+   *  "North York". The part itself need not be a gazetteer term - "New York Metropolitan Area" is not one, which is
+   *  exactly how 47 New York rows were served under "York, England" - so the word beside the term is checked too. */
+  const insideKnownName = (term: string, part: string): boolean => {
+    const words = part.split(/\s+/).filter(Boolean);
+    for (let index = 0; index < words.length; index += 1) {
+      if (words[index] !== term) continue;
+      const beside = [index > 0 ? `${words[index - 1]} ${term}` : "", index + 1 < words.length ? `${term} ${words[index + 1]}` : ""];
+      if (beside.some(phrase => phrase && byTerm.has(phrase))) return true;
+    }
+    return false;
+  };
   const termIn = (term: string, location: string): boolean => {
     if (!` ${fold(location)} `.includes(` ${term} `)) return false;
     const containing = parseLocation(location).parts.map(fold).filter(part => ` ${part} `.includes(` ${term} `));
     if (containing.length === 0) return true;
     const named = new Set((byTerm.get(term) ?? []).map(place => place.id));
-    // A part keeps the match when it is the term, names no known place, or names a place inside one the term
-    // names ("Mexico City" lies in Mexico); "New York" names no York and "West Virginia" lies in no Virginia.
+    // A part keeps the match when it is the term, or names no known place and carries no longer name around the
+    // term ("Delhi CEC" is Delhi; "New York Metropolitan Area" is New York, not York), or names a place inside one
+    // the term names ("Mexico City" lies in Mexico); "New York" names no York and "West Virginia" lies in no Virginia.
     return containing.some(part => part === term
-      || !byTerm.has(part) || (byTerm.get(part) ?? []).some(place => idsOf(place).some(id => named.has(id))));
+      || (!insideKnownName(term, part)
+        && (!byTerm.has(part) || (byTerm.get(part) ?? []).some(place => idsOf(place).some(id => named.has(id))))));
   };
   const textMatches = (query: CompiledPlaceQuery, location: string): boolean => {
+    // A stored value that resolves to a place is judged by its places and never by sharing a name with the query:
+    // "North York, Ontario, Canada" is Toronto, so it is not York, England, however the words read. The place match
+    // itself already happened in `matcher` before this is reached.
+    if (resolve([location]).placeIds.length > 0) return false;
     if (query.rawTerms.some(term => termIn(term, location))) return true;
     // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
     // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
