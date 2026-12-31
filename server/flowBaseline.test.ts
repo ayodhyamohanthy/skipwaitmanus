@@ -472,6 +472,26 @@ describe("D-018 baseline aggregation", () => {
     expect(current.uncovered).toBe(0);
   });
 
+  it("excludes operator-domain seeker accounts from demand, coverage waitingAsks and weekly asks (D-900000000000)", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "seeker@acme.com" },
+        { ...request(2, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "ops@skipwait.me" },
+        { ...request(3, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "qa@reviewer.skipwait.me" },
+        { ...request(4, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false, email: "sub@careers.skipwait.me" },
+        { ...request(5, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false },
+      ],
+      loadReferrerProfiles: async () => [referrer(20, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 2 });
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current.asks).toBe(2);
+    expect(current.uncovered).toBe(0);
+  });
+
   it("counts only real asks in the weekly table and the north-star share (D-800)", async () => {
     const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
     const created = Date.UTC(2026, 11, 15, 9, 0, 0);

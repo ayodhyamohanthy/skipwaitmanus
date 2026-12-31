@@ -679,6 +679,27 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("removing that person's own resumes attached to a referral request through the grant surface");
   });
 
+  it("documents the agent document download route and the truthful acting sentence in both files (D-443, D-13000000000000000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("downloading that person's own readable referral documents (their own attached resume, or an accepted referrer's request resume while document access is active) through the grant surface (any live grant; the same access, block and 404 rules as the person's own `/api/documents/:attachmentId` route)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/documents/<attachmentId>"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/documents/<attachmentId>`");
+      expect(line).toContain("The document route covers the grant owner's own readable documents");
+      expect(line).toContain("`GET /api/agent/v1/documents/<attachmentId>` downloads the exact document the person can already open through the person's `GET /api/documents/:attachmentId` route");
+      expect(line).toContain("any live grant, read-only");
+      expect(line).toContain("Cache-Control: private, no-store");
+      expect(line).toContain("X-Content-Type-Options: nosniff");
+      expect(line).toContain("`?view=inline` opens only a validated PDF (415 otherwise)");
+      expect(line).toContain("404 `Document not found` for an unknown, foreign, passed or blocked document");
+      expect(line).toContain("503 `documentUnavailable`");
+      expect(line).toContain("the audit log records only the outcome and attachment id, never the file name, file key, MIME type, company, request id or storage URL");
+      expect(line).toContain("a 307 redirect to a signed storage URL is used only when no byte reader is wired, never for inline preview");
+    }
+  });
+
   it("documents the agent resume-autofill route and the truthful acting sentence (D-443, AGENT-ACT-resume-autofill)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resume-autofill"));
     expect(line).toBeDefined();

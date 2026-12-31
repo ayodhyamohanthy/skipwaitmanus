@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "final-inventory-line-refs-2",
   "branch": "agent/queue/final-inventory-line-refs-2",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-77777777777777777777",
   "dependsOn": [],
   "epic": "ROADMAP",

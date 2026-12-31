@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, like, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, jobs, jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
 import { JOB_RUN_MAX_ATTEMPTS, jobWindowKeySchema } from "../shared/scheduledJobs";
@@ -106,7 +106,9 @@ async function readRequests(): Promise<{ last24Hours: number; last7Days: number 
 
 async function readExhaustedJobs(now: Date): Promise<FindingSample> {
   const db = await requireDb();
-  const where = and(eq(jobRuns.status, "failed"), gte(jobRuns.attempt, JOB_RUN_MAX_ATTEMPTS), gte(jobRuns.finishedAt, new Date(now.getTime() - DAY_MS)), lte(jobRuns.finishedAt, now));
+  // OPS-run-record-honest: an abandoned run is settled as failed at attempt 1, so it counts by its `abandoned:` error.
+  const exhausted = or(gte(jobRuns.attempt, JOB_RUN_MAX_ATTEMPTS), like(jobRuns.error, sql.param("abandoned:%")));
+  const where = and(eq(jobRuns.status, "failed"), exhausted, gte(jobRuns.finishedAt, new Date(now.getTime() - DAY_MS)), lte(jobRuns.finishedAt, now));
   const [total] = await db.select({ count: count() }).from(jobRuns).where(where);
   const rows = await db.select({ id: jobRuns.id }).from(jobRuns).where(where).orderBy(asc(jobRuns.id)).limit(FINDINGS_ID_LIMIT);
   return { count: Number(total?.count ?? 0), rowIds: rows.map(row => `#${row.id}`) };

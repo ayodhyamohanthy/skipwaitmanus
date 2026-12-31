@@ -89,6 +89,7 @@ import { serveCompanySeoStaleCopy } from "../shared/companySeoStaleCopy";
 import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots } from "./pageSnapshots";
 import { SNAPSHOT_FORMAT } from "../shared/pageSnapshots";
 import { isSitemapChildPath } from "../shared/sitemapChildren";
+import { serveEdgeCachedSitemapChild } from "../shared/sitemapChildProxy";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -186,10 +187,20 @@ export default {
       waitUntil: promise => ctx.waitUntil(promise),
       now: () => Date.now(),
     }, upstream);
+    // JOBS-sitemap-latency: skipwait.me routes the sitemap children to this Worker, so the 10 MB jobs
+    // child is cached here for the max-age=3600 it already promises, keyed by path and release.
+    const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+    const withSitemapCache = isSitemapChildPath(url.pathname)
+      ? () => serveEdgeCachedSitemapChild(request, {
+          cache: edgeCaches?.default,
+          buildId,
+          waitUntil: promise => ctx.waitUntil(promise),
+        }, withCompanySeoCopy)
+      : withCompanySeoCopy;
     const served = await serveEdgeCachedJobs(request, {
-      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      buildId,
       waitUntil: promise => ctx.waitUntil(promise),
-    }, withCompanySeoCopy);
+    }, withSitemapCache);
     // PERF-jobs-cold-snapshot: the first visitor in a country after a deploy pays the render; store what they
     // got, so the second one reads bytes instead of waiting for the hourly cron. The build key is unchanged, so
     // a copy from a previous build is never served.
