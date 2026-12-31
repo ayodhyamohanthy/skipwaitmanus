@@ -320,6 +320,47 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_B = [
+  {
+    name: "sweep.refusal_blindspots",
+    statements: [
+      // The row the refusal record exists for.
+      ["sweep.intuit_row_now", `SELECT s.id AS id, s.provider AS provider, s.boardToken AS boardToken,
+          s.status AS status, s.lastFetchedAt AS lastFetchedAt, s.updatedAt AS updatedAt,
+          s.lastCount AS lastCount, s.consecutiveNotFound AS consecutiveNotFound,
+          LEFT(COALESCE(s.lastFailure, '(null)'), 80) AS lastFailure
+        FROM companyJobSources s
+        WHERE s.boardToken = 'jobs.intuit.com'
+        LIMIT 1`],
+      // Boards the sweep is responsible for that it has not read in a day, split by whether the row says why.
+      // A refused board is the one that shows up here with a null lastFailure: the read was attempted and the
+      // host turned us away, and nothing was written, so the row looks exactly like one nobody asked.
+      ["sweep.silent_boards", `SELECT s.provider AS provider,
+          COUNT(*) AS boards,
+          COALESCE(SUM(s.lastFetchedAt IS NULL), 0) AS neverRead,
+          COALESCE(SUM(s.lastFetchedAt IS NOT NULL AND s.lastFetchedAt < '2026-12-30 09:30:00'), 0) AS unreadIn24h,
+          COALESCE(SUM((s.lastFetchedAt IS NULL OR s.lastFetchedAt < '2026-12-30 09:30:00') AND s.lastFailure IS NULL), 0) AS unreadWithNoFailureRecord
+        FROM companyJobSources s
+        WHERE s.status IN ('verified','failing')
+        GROUP BY s.provider
+        ORDER BY unreadWithNoFailureRecord DESC`],
+      ["sweep.failure_kinds_24h", `SELECT LEFT(COALESCE(s.lastFailure, '(null)'), 60) AS failurePrefix,
+          COUNT(*) AS boards, MAX(s.lastFetchedAt) AS newestFetch
+        FROM companyJobSources s
+        WHERE s.status IN ('verified','failing')
+          AND (s.lastFetchedAt IS NULL OR s.lastFetchedAt < '2026-12-30 09:30:00')
+        GROUP BY failurePrefix
+        ORDER BY boards DESC
+        LIMIT 25`],
+      ["sweep.run_errors", `SELECT r.startedAt AS startedAt, r.status AS status, r.processedCount AS processedCount,
+          r.failedCount AS failedCount, LEFT(COALESCE(r.error, '(null)'), 120) AS error
+        FROM jobRuns r
+        WHERE r.jobName = 'job-catalog-sync' AND r.startedAt >= '2026-12-30 00:00:00'
+        ORDER BY r.startedAt DESC LIMIT 30`],
+    ],
+  },
+];
+
 export const GROUPS_READ_31DEC = [
   {
     name: "source.intuit",
@@ -543,7 +584,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
