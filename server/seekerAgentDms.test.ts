@@ -8,7 +8,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP, agentDmSendResponseSchema, agentDmThreadResponseSchema, agentDmThreadsResponseSchema } from "../shared/seekerAgents";
 import { DM_FOLLOW_REQUIRED, DM_REFERRER_ACCEPTANCE_ERROR, DM_REFERRER_ACCEPTANCE_REASON } from "../shared/directMessages";
-import { DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError } from "./db";
+import { DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, DirectMessageUnavailableError } from "./db";
 import { DirectMessageReferrerGateError } from "./dmReferrerGate";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON } from "./dmRefusalLimit";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
@@ -336,6 +336,14 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const goneRes = await sendRequest(gone.app);
     expect(goneRes.status).toBe(404);
     expect(goneRes.body).toEqual({ error: "This member is not available" });
+
+    resetAgentCallWindowsForTest();
+    const blockedMember = makeApp({ sendError: new DirectMessageUnavailableError() });
+    const blockedRes = await sendRequest(blockedMember.app);
+    expect(blockedRes.status).toBe(404);
+    expect(blockedRes.body).toEqual({ error: "This member is not available" });
+    expect(JSON.stringify(blockedRes.body)).not.toMatch(/block/i);
+    expect(blockedMember.events).toContainEqual(expect.objectContaining({ action: "agent.dm_send", outcome: "denied", detail: "member 12" }));
 
     resetAgentCallWindowsForTest();
     const gateError = makeApp({ sendError: new DirectMessageReferrerGateError({ reason: DM_REFERRER_ACCEPTANCE_REASON, error: DM_REFERRER_ACCEPTANCE_ERROR, senderRole: "member" }) });
