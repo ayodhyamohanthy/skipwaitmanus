@@ -397,6 +397,27 @@ describe("goal next step for the claimed decision", () => {
   });
 });
 
+// REFER-claimed-review-consent-band (D-10000000000000000000000000): a first-visit phone's fixed consent card
+// sits over the claimed-review decision on /referrer?request=<id>; the decision block pays the band the card
+// publishes (--sw-consent-height) and the vouch choice, ethics tick and both decision buttons scroll clear of it.
+describe("consent band on the claimed review", () => {
+  const BAND_BOTTOM = "pb-[var(--sw-consent-height,0px)]";
+  const BAND_SCROLL = "scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
+
+  it("pays the consent band under the decision block and its controls", () => {
+    stubUnavailableQuestionRead();
+    renderReview({ ...base, status: "pending", attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const block = screen.getByText("YOUR DECISION").parentElement;
+    expect(block?.className).toContain(BAND_BOTTOM);
+    const vouch = screen.getByRole("radio", { name: "I know their work" }).closest("fieldset");
+    expect(vouch?.className).toContain(BAND_SCROLL);
+    const ethics = screen.getByRole("checkbox", { name: /official process/ }).closest("label");
+    expect(ethics?.className).toContain(BAND_SCROLL);
+    expect(screen.getByRole("button", { name: /Approve referral/ }).className).toContain(BAND_SCROLL);
+    expect(screen.getByRole("button", { name: "Decline respectfully" }).className).toContain(BAND_SCROLL);
+  });
+});
+
 // D-970 (D-480, D-511, D-019(e)): the claimed review accepts only after the same official-process confirmation
 // every other accept path asks for; approving waits for both the vouch answer and the tick, and the tick never
 // carries over to another request or a failed decision. Declining stays one step and needs no tick.
