@@ -327,6 +327,12 @@ jobs:
           # The browser is pointed at the container, so Playwright does not start its own server (see
           # e2e/playwright.config.ts, E2E_BASE_URL). Without this the gate would test a local build, not the image.
           E2E_BASE_URL: http://127.0.0.1:3100
+          # GATE-journeys-database-url (31 Dec 2026): the first run that got this far failed 59 tests with
+          # "Set E2E_DATABASE_URL explicitly for the local bonus-report proof" and "Erasure QA requires an explicit
+          # local E2E_DATABASE_URL" - tests that open the database themselves and refuse to guess which one. ci.yml's
+          # e2e job carries this at job level; the gate passed it to `prepare`, `env` and `seed` but not to the
+          # runner that executes the tests. The pull failure had been masking this: the journeys had never run here.
+          E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/journeys.json
         run: |
           set -uo pipefail
