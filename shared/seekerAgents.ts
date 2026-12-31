@@ -1206,6 +1206,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
+/** D-443 (2), AGENT-ACT-company-referral-demand (D-900000000): strict body for `POST /api/agent/v1/company-referral-demand`; no `source` key, the route records "agent". */
+export const agentCompanyReferralDemandInputSchema = z.strictObject({
+  companySlug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  companyName: z.string().trim().min(1).max(120).optional(),
+  roleUrl: z.string().url().max(2_048).optional(),
+});
+export type AgentCompanyReferralDemandInput = z.infer<typeof agentCompanyReferralDemandInputSchema>;
+
 /**
  * D-443 (2), D-17000000 (AGENT-ACT-request-share-resolve): strict body for
  * `POST /api/agent/v1/request-shares/resolve`. The token travels only in this body, never a URL,
@@ -1374,6 +1382,19 @@ export const agentEmployerAccountSchema = z.strictObject({
 export type AgentEmployerAccount = z.infer<typeof agentEmployerAccountSchema>;
 export const agentEmployerAccountResponseSchema = z.strictObject({ account: agentEmployerAccountSchema.nullable() });
 export type AgentEmployerAccountResponse = z.infer<typeof agentEmployerAccountResponseSchema>;
+
+/**
+ * D-443 (2), D-800000000 (AGENT-ACT-employer-account): the body the agent route accepts to open or
+ * update the grant owner's own employer account — `companyName` (trimmed by the route, at least 2
+ * characters) and an optional `billingEmail` that is accepted only when it equals the verified
+ * sign-in email (the person route's own rule). Unknown fields are refused like the sibling agent
+ * write bodies.
+ */
+export const agentEmployerAccountOpenBodySchema = z.strictObject({
+  companyName: z.string(),
+  billingEmail: z.string().optional(),
+});
+export type AgentEmployerAccountOpenBody = z.infer<typeof agentEmployerAccountOpenBodySchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own anonymized talent list as the agent
@@ -1941,6 +1962,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-900000000 (AGENT-ACT-company-referral-demand): saving a "Refer me here" company wish needs the `send` scope. */
+  companyReferralDemandScope: "This agent cannot save referral wishes",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): sending or confirming a company claim needs the `send` scope. */
   companyClaimScope: "This agent cannot manage a company claim",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): the company-claim store is unavailable right now. */
@@ -2203,6 +2226,12 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): opening or updating the grant owner's own employer account needs the `send` scope. */
+  employerAccountScope: "Opening an employer account needs the send scope.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): the account body is not the strict shape (missing or non-string companyName, extra field). */
+  employerAccountInvalid: "Add your company name and use your verified sign-in email for employer review.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): the employer account store is unavailable right now. */
+  employerAccountUnavailable: "Opening your employer account is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 404 sentence for an unknown or foreign talent ref. */
   talentProfileNotFound: "Talent profile not found",
   /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 402 sentence when no active consented unlock exists. */
