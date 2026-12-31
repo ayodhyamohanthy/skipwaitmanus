@@ -73,7 +73,9 @@ describe("private referral HTTP routes", () => {
       // db.getAccessibleReferralAttachment: the owner, or the referrer once they accepted (D-019(e)); never a claim alone.
       getAccessibleReferralAttachment: async (userId) => userId === 1 || userId === acceptedBy ? { ...attachment, referrerId: acceptedBy } : undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }),
-      createCompanyReferralRequest: async (_userId, input) => { submittedCandidateMessage = input.personalPitch; submittedCompensation = input.compensation; return { requestId: 501, companyDomain: "acme.com", notifiedEmployees: 1 }; },
+      // ASK-response-after-commit (owner, 31 Dec 2026): the lifetime count now comes back from the create transaction
+      // itself, so the route never reads the inbox to build its answer.
+      createCompanyReferralRequest: async (_userId, input) => { submittedCandidateMessage = input.personalPitch; submittedCompensation = input.compensation; return { requestId: 501, companyDomain: "acme.com", notifiedEmployees: 1, lifetimeRequestCount: 3 }; },
       listJobSeekerCompanyReferrals: inboxRead,
       listCompanyReferralInbox: async () => [{ id: 501, companyDomain: "acme.com" }],
       getUnclaimedCompanyReferralPreview: async (userId, requestId) => userId === 2 && requestId === 501 && !claimedBy ? { id: requestId, candidateName: "Avery", candidateMessage: "I led a measurable product design launch.", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", attachments: [attachment] } : undefined,
@@ -93,10 +95,10 @@ describe("private referral HTTP routes", () => {
     expect(malformed.status).toBe(400); expect(malformed.body.error).toMatch(/look like a job link/i);
     const created = await request(app).post("/api/company-referrals").set("Idempotency-Key", "00000000-0000-4000-8000-000000000001").set("x-test-user", "seeker").send({ targetRoleUrl: "https://careers.acme.com/jobs/design", attachmentIds: [77], candidateMessage: "I led a measurable product design launch.", compensation: "₹12–18 LPA" });
     expect(created.status).toBe(201); expect(created.body.companyDomain).toBe("acme.com");
-    // Before: expect(created.body.lifetimeRequestCount).toBe(3) - the count came from a post-commit inbox read.
-    // After: the response is the created row and nothing is read to build it. The milestone line is gone until that
-    // number can come from inside the create transaction.
-    expect(created.body.lifetimeRequestCount).toBeUndefined();
+    // The milestone count still reaches the client, but it comes back from the create transaction rather than from a
+    // read after the commit - and the assertion below is the one that would have caught the 500: creating a request
+    // must not read the seeker's inbox.
+    expect(created.body.lifetimeRequestCount).toBe(3);
     expect(inboxRead).not.toHaveBeenCalled();
     expect(submittedCandidateMessage).toBe("I led a measurable product design launch.");
     expect(submittedCompensation).toBe("₹12–18 LPA");
