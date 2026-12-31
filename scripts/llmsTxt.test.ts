@@ -1571,7 +1571,8 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`GET /api/agent/v1/credits` returns the grant owner's own job-seeker summary");
     expect(line).toContain("`GET /api/agent/v1/credits/ledger` returns the grant owner's own job-seeker credit history");
     expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
-    expect(line).toContain("`role=referrer` and every purchase, checkout and refund stay person-only");
+    expect(line).toContain("`role=referrer` receipts and every refund stay person-only");
+    expect(line).toContain("an agent never charges a card or completes a payment");
   });
 
   it("documents the agent billing-receipts route and the truthful acting sentence (D-443, D-1200)", () => {
@@ -1587,7 +1588,8 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`id`, `provider`, `amount` in minor units, `currency`, `tokenCount`, `status`, `providerInvoiceId` and `createdAt`");
     expect(line).toContain("any live grant, read-only, no charge or credit movement");
     expect(line).toContain("never another account's receipt and never a `role=referrer` receipt");
-    expect(line).toContain("`role=referrer` and every purchase, checkout and refund stay person-only");
+    expect(line).toContain("`role=referrer` receipts and every refund stay person-only");
+    expect(line).toContain("an agent never charges a card or completes a payment");
     expect(line).not.toContain("payment receipts and every purchase");
   });
 
@@ -1781,7 +1783,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("a retry on an already non-renewing plan changes nothing");
     expect(line).toContain("a 404 when there is no active subscription");
     expect(line).toContain("a 503 when the provider is unavailable");
-    expect(line).toContain("checkout and refund stay person-only");
+    expect(line).toContain("refund stay person-only");
     expect(line).not.toContain("plan change stay person-only");
   });
 
@@ -2229,6 +2231,25 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the agent checkout-intent route and the truthful checkout rule in both files (D-443, D-90000000000)", () => {
+    for (const body of [text, fullText]) {
+      const truth = body.split("\n").find(entry => entry.includes("never charges a card or completes a purchase"));
+      expect(truth).toBeDefined();
+      expect(truth).toContain("never acts as a referrer");
+      expect(truth).toContain("under the person's saved payment grant it can only prepare a hosted checkout link the person completes");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/checkout-intent"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/checkout-intent`");
+      expect(line).toContain("The agent checkout-intent route covers preparing a hosted checkout link for the grant owner's own banded plan or extra-referral purchase");
+      expect(line).toContain("`POST /api/agent/v1/checkout-intent` needs a live grant whose saved payment grant has the `checkout:prepare` scope");
+      expect(line).toContain("`{ status: \"awaiting_human_checkout\", approvalId, hostedPageId, checkoutUrl }`");
+      expect(line).toContain("nothing is charged off-session and no card data reaches the API");
+      expect(line).toContain("404 when the agent switch or `AGENT_PAYMENT_GRANTS_ENABLED` is off");
+      expect(line).toContain("the audit event records the approval id only, never card data, prices or another account's checkout");
+      expect(line).toContain("`role=referrer` receipts and every refund stay person-only");
+    }
+  });
+
   it("documents the agent activity-events route and the truthful acting sentence in both files (D-443, D-21000000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2586,6 +2607,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The request fit-packet route covers",
       "The assistant access route covers",
       "The agent payment-grant route covers",
+      "The agent checkout-intent route covers",
       "The agent events route covers",
       "The referrer extend-deadline route covers",
       "The Skippy access route covers",

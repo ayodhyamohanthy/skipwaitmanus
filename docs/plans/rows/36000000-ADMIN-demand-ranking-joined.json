@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-demand-ranking-joined",
   "branch": "agent/queue/admin-demand-ranking-joined-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50000000000",
   "dependsOn": [
     "QA-admin-demand-readback"
