@@ -322,8 +322,20 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectSameDocument(page, "seeker");
         await expect(row).toBeVisible();
         // Offline, a pull keeps what is on screen readable; back online the next pull re-reads.
+        // ASK-assertion-method (31 Dec 2026): "no Refreshing… status and the row is visible" also holds when the
+        // synthetic touch never reached the handler, so on its own it measured the harness. The pull's own delivery is
+        // asserted now: the shell's refetch asks for the data even offline, and that request is what a person's pull
+        // produces. usePullToRefresh swallows the failure on purpose (client/src/hooks/usePullToRefresh.ts:54, "the
+        // screen keeps its own error state; the pull only re-reads"), so the content staying readable is the product's
+        // whole answer here. There is no offline affordance to assert; adding one would be a product change, not a
+        // test change, and this lane does not make those.
         await context.setOffline(true);
+        const offlineAttempt = page.waitForRequest(
+          result => result.method() === "GET" && new URL(result.url()).pathname === "/api/company-referrals/mine",
+          { timeout: 15_000 },
+        ).catch(() => null);
         await pullToRefresh(page);
+        expect(await offlineAttempt, "the pull reached the shell and it asked for the data, offline").not.toBeNull();
         await expect(page.getByRole("status").filter({ hasText: "Refreshing…" })).toHaveCount(0, { timeout: 15_000 });
         await expect(row).toBeVisible();
         await phoneScreen(page, info, `seeker-my-referrals-offline-${viewport.width}`);

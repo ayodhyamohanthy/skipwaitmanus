@@ -34,14 +34,9 @@ const seedSchema = z.object({ accounts: z.record(z.string(), z.string().min(1)) 
 const authPath = "/api/trpc/auth.me?batch=1";
 const observed = new Set(["/api/companies", "/api/company-referrals/mine", "/api/company-referrals/access",
   "/api/company-referrals/inbox", "/api/referrer/home-bundle", "/api/referrer-preferences"]);
-const anchors: Record<PerfRoute["id"], string> = {
-  home: '[data-testid="goal-mobile-landing"] h1',
-  explore: '[data-testid="goal-directory-summary"], [data-testid="goal-empty-state"] p',
-  requests: 'section[aria-labelledby="requests-next-step"]',
-  "referrer-home": "#referrer-requests-heading",
-  queue: 'section[aria-labelledby="queue-h"] [data-testid="goal-list-row"], [data-testid="goal-empty-state"] p',
-  inbox: '[data-skipwait-screen="inbox"] [data-testid="goal-list-row"], section[aria-labelledby="goal-next-step-heading"] p',
-};
+// ASK-assertion-method (31 Dec 2026): the per-route anchor selectors are gone with the scroll that used them. The
+// readiness predicate finds the route's own root itself (perfBudgetReady.ts, `root`), so a list of markers kept here
+// only existed to scroll something into view before judging it.
 
 async function prepareIdentity(context: BrowserContext, route: PerfRoute, origin: string): Promise<string | null> {
   let expectedEmail: string | null = null;
@@ -175,8 +170,11 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
       await expect.poll(async () => {
         if (runtimeFailed || !exactRoute(samplePage, origin, route)) throw new Error("navigation_or_runtime_failed");
         if (!perfDataReady(route.id, evidence)) return false;
-        // Scroll is measured. A below-fold DOM marker alone never proves a visible main-content paint.
-        await samplePage.evaluate(selector => document.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "instant" }), anchors[route.id]);
+        // ASK-assertion-method (31 Dec 2026): the anchor is NOT scrolled into view before it is judged. The predicate
+        // requires the marker's box to intersect the viewport, so scrolling first made the visibility half of "usable"
+        // the harness's own doing and a route whose content lands below the fold on a phone still read as usable. The
+        // content is now judged where it lands. If this goes red on a route, that route's content sits below the fold at
+        // this viewport, which is the finding and not a flake.
         const satisfied = await samplePage.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 });
         if (satisfied && usableMs === undefined) usableMs = await samplePage.evaluate(() => Math.round(performance.now()));
         return satisfied;

@@ -482,9 +482,20 @@ export async function offlineNavigation(page: Page, path = "/requests"): Promise
     await context.setOffline(true);
     const response = await page.goto(`https://skipwait.me${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => null);
     const text = await page.locator("body").innerText({ timeout: 8_000 }).then(value => value.replace(/\s+/g, " ").slice(0, 160)).catch(() => "");
-    const shell = /skipwait|offline|connection/i.test(text);
+    // ASK-assertion-method (31 Dec 2026): what the product controls, read instead of a text match any page satisfies.
+    // The service worker (client/public/sw.js:17) answers a failed navigation by redirecting to /offline and serving that
+    // document from its own cache, so the offline shell is two facts the product owns: the navigation ends on /offline,
+    // and the service worker is what fulfilled it. A page served from the browser's own HTTP cache says "skipwait" too,
+    // which is why the text alone could never support "the offline shell answered".
+    const landedPath = (() => { try { return new URL(page.url()).pathname; } catch { return "unreadable"; } })();
+    const fromWorker = response ? response.fromServiceWorker() : false;
+    const shell = landedPath === "/offline" && fromWorker;
+    const screen = await page.evaluate(() => document.querySelector("[data-skipwait-screen]")?.getAttribute("data-skipwait-screen") ?? "none").catch(() => "unreadable");
     return [
       { name: "offline_status", value: response ? response.status() : "no response" },
+      { name: "offline_landed_path", value: landedPath },
+      { name: "offline_document_from_service_worker", value: response ? (fromWorker ? "yes" : "no") : "no response" },
+      { name: "offline_screen", value: screen },
       { name: "offline_shows_shell", value: shell ? "yes" : "no" },
       { name: "offline_text", value: text || "empty" },
     ];
