@@ -559,6 +559,35 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true
 
+      # DRIFT-announce (owner, 31 Dec 2026): the API half can serve a commit this pipeline did not deploy, and until now
+      # nothing said so. On 30 Dec the API moved two first-parent commits backwards (f3933543c to cd41af360) while
+      # readiness answered ready throughout - the site simply served older code - and the web half follows the API, so
+      # the backwards move propagated to both halves and looked like agreement. It was not the resolver:
+      # scripts/deployTargetDecision.mjs refuses a commit production already contains. The gap is detection.
+      #
+      # It announces and nothing else. It does not deploy, it does not dispatch one, and it cannot fail a deploy - a step
+      # that goes red on drift stops the very deploy that would fix the drift. It writes a run summary and a warning
+      # annotation, which is where a person reads; a line in a run log nobody opens is how a two-commit backwards move
+      # went unseen.
+      #
+      # What it does not cover, and must not be read as covering: a window where no deploy runs at all, which is exactly
+      # the case that produced this check. drift-watch.yml is the backstop for that, and the backstop is weak - it is
+      # declared `*/15` and ran twice in fourteen hours on 30 Dec, so its cron is a coin toss rather than coverage until
+      # someone establishes why it fires so rarely. What actually noticed production had stopped moving on 31 Dec was a
+      # person waiting for a sha, with every automated signal green.
+      #
+      # Why it matters more than it looked: this repository refuses rebase merges, so every merge is a merge commit whose
+      # tree no pull-request run ever tested, and the only evidence the resolver can accept is that merge commit's own
+      # push run. The release path depends entirely on that push run being green, so a served sha that disagrees with the
+      # last deployed commit is the one signal that the path did not hold.
+      - name: Announce drift between the served API and the last commit this pipeline deployed
+        if: always() && steps.changes.outputs.classification == 'runtime'
+        continue-on-error: true
+        env:
+          SERVED_URL: https://skipwait.me/api/health
+          EXPECTED_TAG: api-runtime
+        run: node scripts/deployDriftAnnounce.mjs
+
       # DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): the reconcile listened for a completed Deploy API run and
       # that event never arrives for a deploy this repo starts itself. Every automatic deploy comes from a catch-up or
       # the reconcile through `gh workflow run`, so the run's triggering actor is the Actions bot, and a workflow_run
