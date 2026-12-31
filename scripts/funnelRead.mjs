@@ -320,6 +320,25 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_G = [
+  {
+    name: "workday.slug_mapping",
+    statements: [
+      // Does each workday row hang off the company row the slug resolves to? The page answered source null for three
+      // tenants whose rows exist, so the mapping is the first thing to rule out.
+      ["workday.row_company", `SELECT s.id AS sourceId, s.boardToken AS boardToken, s.companyId AS companyId,
+          c.slug AS companySlug, c.name AS companyName, s.status AS status, s.lastFetchedAt AS lastFetchedAt,
+          s.lastCount AS lastCount, s.consecutiveRefusals AS consecutiveRefusals
+        FROM companyJobSources s LEFT JOIN companies c ON c.id = s.companyId
+        WHERE s.provider = 'workday' ORDER BY s.id`],
+      // Every companies row whose slug is one of the three, so a duplicate company row shows up rather than hiding.
+      ["workday.company_rows", `SELECT c.id AS id, c.slug AS slug, c.name AS name,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.companyId = c.id) AS sources
+        FROM companies c WHERE c.slug IN ('crowdstrike','visa','samsung','expedia','genpact','salesforce','postman')
+        ORDER BY c.slug, c.id`],
+    ],
+  },
+];
 export const GROUPS_READ_31DEC_F = [
   {
     name: "workday.throttle_detail",
@@ -671,7 +690,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D, ...GROUPS_READ_31DEC_E, ...GROUPS_READ_31DEC_F]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D, ...GROUPS_READ_31DEC_E, ...GROUPS_READ_31DEC_F, ...GROUPS_READ_31DEC_G]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
