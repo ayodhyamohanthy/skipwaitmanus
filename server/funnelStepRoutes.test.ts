@@ -20,6 +20,12 @@ describe("decideFunnelStep (FUNNEL-drawer-open)", () => {
     expect(decision).toEqual({ count: true, step: "ask_drawer_opened", source: "search", device: "mobile" });
   });
 
+  it("pins the closed client counter step set and accepts demand_saved", () => {
+    expect([...CLIENT_COUNTER_STEPS]).toEqual(["ask_drawer_opened", "ask_drafted_from_search", "demand_saved"]);
+    const decision = decideFunnelStep({ userAgent: BROWSER_UA, clientKey: "203.0.113.7", body: validBody("demand_saved") }, createFunnelStepWindow(), NOW);
+    expect(decision).toEqual({ count: true, step: "demand_saved", source: "search", device: "mobile" });
+  });
+
   it("carries nothing that could identify the person who sent it", () => {
     const decision = decideFunnelStep({ userAgent: BROWSER_UA, clientKey: "203.0.113.7", body: validBody("ask_drafted_from_search") }, createFunnelStepWindow(), NOW);
     expect(decision.count).toBe(true);
@@ -92,6 +98,15 @@ describe("POST /api/funnel/step (FUNNEL-drawer-open)", () => {
     // sign-up-then-leave path, and it must still be counted.
     await handler({ body: validBody(), get: () => BROWSER_UA, ip: "203.0.113.7", headers: {} }, res);
     expect(increment).toHaveBeenCalledWith("ask_drawer_opened", "search", "mobile", NOW);
+    expect(res.status).toHaveBeenCalledWith(204);
+  });
+
+  it("writes a row for a demand_saved report and still answers 204", async () => {
+    const increment = vi.fn(async () => true);
+    const handler = mount({ increment, now: () => NOW });
+    const res = response();
+    await handler({ body: validBody("demand_saved"), get: () => BROWSER_UA, ip: "203.0.113.7" }, res);
+    expect(increment).toHaveBeenCalledWith("demand_saved", "search", "mobile", NOW);
     expect(res.status).toHaveBeenCalledWith(204);
   });
 

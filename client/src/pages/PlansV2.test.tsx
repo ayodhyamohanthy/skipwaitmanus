@@ -131,6 +131,20 @@ describe("PlansV2 on a phone: every price in one glimpse (owner, Dec 19 2026)", 
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(lines.className).not.toContain("max-gdesk:hidden");
   });
+
+  it("says the price book follows the internet connection's country, not a profile location, in both books", () => {
+    for (const book of ["INR", "USD"] as const) {
+      const { unmount } = render(<PlansV2 book={book} />);
+      fireEvent.click(screen.getByRole("button", { name: "How plans work" }));
+      const lines = screen.getByTestId("how-plans-work");
+      const sentence = book === "INR"
+        ? "Founding-member prices for India - set by your internet connection's country, confirmed against your card's billing country at checkout."
+        : "Founding-member global prices - set by your internet connection's country, confirmed against your card's billing country at checkout.";
+      expect(lines.textContent).toContain(sentence);
+      expect(lines.textContent).not.toContain("profile location");
+      unmount();
+    }
+  });
 });
 
 describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", () => {

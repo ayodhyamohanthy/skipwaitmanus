@@ -662,8 +662,11 @@ describe("live QA workflow wiring", () => {
     expect(job).not.toMatch(/issues: write|qa-file-bugs|GH_TOKEN/);
   });
 
-  it("keeps the shared live-qa concurrency group so mailbox sends serialize across modes", () => {
-    expect(workflow).toContain("concurrency:\n  group: live-qa\n  cancel-in-progress: false");
+  it("keys the live-qa concurrency group by trigger and mode so inbox-signin sends do not overlap a repeat run", () => {
+    const concurrency = workflow.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? "";
+    expect(concurrency).toContain("  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}\n");
+    expect(concurrency).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(concurrency).toContain("  cancel-in-progress: false\n");
   });
 
   it("masks every secret and password before running the focused runner", () => {

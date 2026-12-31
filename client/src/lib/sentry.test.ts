@@ -164,3 +164,48 @@ describe("client Sentry event fields never carry a one-time token", () => {
     expect(sent).toContain("100% healthy");
   });
 });
+
+// WEBAPP-2Y: Google Identity Services throws inside its own XHR readystatechange handler, and every frame is
+// inside /gsi/client, so there is nothing for us to fix - but an error of ours that merely passes through GSI
+// must still report. The filter is only as safe as these three cases.
+describe("a third-party GSI error is dropped, and only when every frame is GSI", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetModules(); });
+
+  async function sendEvent(event: Record<string, unknown>): Promise<string> {
+    vi.stubEnv("VITE_SENTRY_DSN", "https://examplekey@sentry.invalid/1");
+    vi.resetModules();
+    const Sentry = await import("@sentry/react");
+    const fresh = await import("./sentry");
+    expect(await fresh.initClientSentry()).toBe(true);
+    const envelopes: string[] = [];
+    Sentry.getClient()?.on("beforeEnvelope", envelope => { envelopes.push(JSON.stringify(envelope)); });
+    Sentry.captureEvent(event as Parameters<typeof Sentry.captureEvent>[0]);
+    await Sentry.flush(2000);
+    return envelopes.join("\n");
+  }
+
+  const frames = (...filenames: string[]) => ({ values: [{ type: "Error", value: "synthetic", stacktrace: { frames: filenames.map(filename => ({ filename })) } }] });
+
+  it("drops an event whose every frame is the GSI script", async () => {
+    const sent = await sendEvent({
+      message: "gsi-readystatechange-marker",
+      exception: frames("https://accounts.google.com/gsi/client", "https://accounts.google.com/gsi/client?v=1"),
+    });
+    expect(sent).not.toContain("gsi-readystatechange-marker");
+  });
+
+  it("reports an event with one SkipWait frame among the GSI frames", async () => {
+    const sent = await sendEvent({
+      message: "gsi-with-our-frame-marker",
+      exception: frames("https://accounts.google.com/gsi/client", "https://skipwait.me/assets/index-abc.js"),
+    });
+    expect(sent).toContain("gsi-with-our-frame-marker");
+  });
+
+  it("reports an event with no frames at all, and one from another script", async () => {
+    const noFrames = await sendEvent({ message: "gsi-no-frames-marker" });
+    expect(noFrames).toContain("gsi-no-frames-marker");
+    const other = await sendEvent({ message: "gsi-other-script-marker", exception: frames("https://example.com/gsi/other.js") });
+    expect(other).toContain("gsi-other-script-marker");
+  });
+});
