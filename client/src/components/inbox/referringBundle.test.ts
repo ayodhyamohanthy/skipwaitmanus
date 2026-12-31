@@ -18,25 +18,26 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("fetchReferringRowsWithVerdict", () => {
   it("reads both lists from the one inbox-only bundle call for a verified referrer", async () => {
-    const calls = stubFetch(() => json({ access: verified, inboxNew: { requests: [row(1), row(2)] }, inboxCompleted: { requests: [row(3)] }, failed: [] }));
+    const calls = stubFetch(() => json({ access: verified, inboxNew: { requests: [row(1), row(2)] }, inboxSaved: { requests: [row(5)] }, inboxCompleted: { requests: [row(3)] }, failed: [] }));
     const rows = await fetchReferringRowsWithVerdict(token);
     expect(calls).toEqual(["/api/referrer/home-bundle?parts=inbox"]);
     expect(rows.fresh.map(r => r.id)).toEqual([1, 2]);
     expect(rows.completed.map(r => r.id)).toEqual([3]);
+    expect(rows.saved.map(r => r.id)).toEqual([5]);
   });
 
   it("gives an account that is not a verified referrer no referring rows, and asks nothing more", async () => {
-    const calls = stubFetch(() => json({ access: { verifiedCompanyAccess: false, workEmailDomain: null }, inboxNew: null, inboxCompleted: null, failed: [] }));
-    expect(await fetchReferringRowsWithVerdict(token)).toEqual({ fresh: [], completed: [] });
+    const calls = stubFetch(() => json({ access: { verifiedCompanyAccess: false, workEmailDomain: null }, inboxNew: null, inboxSaved: null, inboxCompleted: null, failed: [] }));
+    expect(await fetchReferringRowsWithVerdict(token)).toEqual({ fresh: [], completed: [], saved: [] });
     expect(calls).toHaveLength(1);
   });
 
-  it("falls back to the two separate lists when the bundle could not load one of them", async () => {
+  it("falls back to the separate lists when the bundle could not load one of them", async () => {
     const calls = stubFetch(url => url.includes("home-bundle")
-      ? json({ access: verified, inboxNew: null, inboxCompleted: { requests: [] }, failed: ["inboxNew"] })
+      ? json({ access: verified, inboxNew: null, inboxSaved: { requests: [] }, inboxCompleted: { requests: [] }, failed: ["inboxNew"] })
       : json({ requests: url.endsWith("scope=new") ? [row(4)] : [] }));
     const rows = await fetchReferringRowsWithVerdict(token);
-    expect(calls).toEqual(["/api/referrer/home-bundle?parts=inbox", "/api/company-referrals/inbox?scope=new", "/api/company-referrals/inbox?scope=completed"]);
+    expect(calls).toEqual(["/api/referrer/home-bundle?parts=inbox", "/api/company-referrals/inbox?scope=new", "/api/company-referrals/inbox?scope=completed", "/api/company-referrals/inbox?scope=saved"]);
     expect(rows.fresh.map(r => r.id)).toEqual([4]);
   });
 

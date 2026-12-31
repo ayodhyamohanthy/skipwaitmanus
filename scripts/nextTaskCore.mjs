@@ -52,7 +52,19 @@ export const STATUSES = ["todo", "in-review", "done", "architect", "owner"];
 // D-509 (3): `priority` (P0 to P3) is an override and needs `priorityBy`, the decision that set it.
 // D-1028: `needsAccess` names the thing a row's closure needs that no agent holds (an admin session, a password, a
 // second person's account) and `needsAccessReason` says what is needed and who is expected to have it.
-const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification", "needsAccess", "needsAccessReason"];
+const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy", "verification", "needsAccess", "needsAccessReason", "waitUntil"];
+// PICKER-verify-wait-until (D-50000000000000000000000000): `waitUntil` names a UTC instant before which a row is
+// waiting on a known future readback; it is never handed out before then and holds no lane or dependent.
+const WAIT_UNTIL_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+export function parseWaitUntil(value) {
+  if (typeof value !== "string" || !WAIT_UNTIL_PATTERN.test(value)) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+export function isWaitingUntil(task, nowMs) {
+  const at = parseWaitUntil(task?.waitUntil);
+  return at !== null && nowMs < at;
+}
 /**
  * D-1031 (owner, 21 Dec 2026): a row records what proves it, of what kind, and when, so "is it done" stops being an
  * argument. `kind` is the sort of evidence a person can go and check: a live read of the running product, a named
@@ -1158,6 +1170,7 @@ export function validateAssignments(doc, packetExists, register = null) {
         if (t.status !== "done") errors.push(`${at}: syncedTo is required (the newest decision its packet was checked against)`);
       } else if (!register.some(e => e.id === t.syncedTo)) errors.push(`${at}: syncedTo ${t.syncedTo} is not an entry in docs/DECISIONS.md`);
     }
+    if (t.waitUntil !== undefined && parseWaitUntil(t.waitUntil) === null) errors.push(`${at}: waitUntil must be an ISO-8601 UTC instant (for example 2027-01-01T03:00:00Z)`);
     if (!/^agent\/[a-z0-9-]+\/[a-z0-9.-]+$/.test(t.branch ?? "")) errors.push(`${at}: branch must be agent/<owner>/<slug>`);
     else {
       const prefix = RESERVED.find(p => t.branch.startsWith(p));
@@ -1823,6 +1836,9 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
 
   const actionFor = v => {
     if (v.done && !mergedPrPending(v) && !landedBranchPending(v) && !landedReportStale(v)) return skip(v, "done");
+    // PICKER-verify-wait-until (D-50000000000000000000000000): a row that names a future waitUntil is waiting on a
+    // known readback; it is not handed out before that time and holds no lane or dependent.
+    if (isWaitingUntil(v.task, now)) return skip(v, `${v.task.id} waits until ${v.task.waitUntil} (PICKER-verify-wait-until)`);
     // D-134: while a dependency is not done, nobody is handed any work on the task: no build, takeover, make-green,
     // review, fix, packet or landing. It is reworked or continued once the dependency is live.
     if (unmetOf(v).length) return skip(v, `waits for ${unmetOf(v).join(", ")}`);
@@ -1982,7 +1998,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     const parkedDep = v => unmetOf(v).some(d => byId.get(d)?.task.status === "owner");
     // D-986: a merged own-branch pull request with the row not done is verified by a re-sync, never built ahead.
     // D-1028: a row whose closure needs access no agent holds is owner-held, never built ahead either.
-    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || mergedPrPending(v) || landedBranchPending(v) || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
+    const held = view.filter(v => (!only || v.task.id === only) && (!v.done || mergedPrPending(v) || landedBranchPending(v) || landedReportStale(v)) && !v.blockWaitingForEvidence && !v.task.needsAccess && !isWaitingUntil(v.task, now) && unmetOf(v).length > 0 && !avoid.has(v.task.id) && (v.task.status === "todo" || v.task.status === "architect"));
     for (const v of [...held.filter(v => !parkedDep(v)), ...held.filter(parkedDep)]) {
       const ahead = unmetOf(v);
       const writer = v.arch ? holderOf(v.arch, v.task.id) : null;
@@ -2002,7 +2018,7 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // review, fix or landing until it returns to `todo`, and a block stands until it is cleared. A row with a pull
     // request is already built and is passed over; a live branch is its holder's, who resumes it here.
     const parkedOf = v => (v.task.status === "owner" ? "owner" : v.blockWaitingForEvidence ? "blocked" : null);
-    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !v.task.needsAccess && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
+    const parked = view.filter(v => (!only || v.task.id === only) && !v.done && !v.task.needsAccess && !isWaitingUntil(v.task, now) && !avoid.has(v.task.id) && typeof v.task.packet === "string" && parkedOf(v));
     for (const v of [...parked.filter(v => parkedOf(v) === "owner"), ...parked.filter(v => parkedOf(v) === "blocked")]) {
       const why = parkedOf(v) === "owner" ? "it waits for the owner" : `it is blocked (${reportWhy(v.said)})`;
       // D-202: an out-of-sync row is never built, and a stale owner row stays with the owner (not even a re-sync).
@@ -2469,6 +2485,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     else if (task.needsAccess) state = "needs-access";
     else if (task.status === "owner") state = "owner";
     else if (task.status === "in-review") state = "in-review";
+    // PICKER-verify-wait-until (D-50000000000000000000000000): a row waiting on a known future UTC readback says so.
+    else if (isWaitingUntil(task, now)) state = `waits until ${task.waitUntil}`;
     else if (task.dependsOn.some(d => !doneIds.has(d))) state = "waiting";
     else if (v.packet && pr) state = { red: "pr-red", green: "pr-green", running: "pr-running", "running-after-red": "pr-running" }[v.ci] ?? "pr-open";
     else if (task.status === "architect") state = archHeld ? (quiet ? "quiet" : "packet") : "architect";
@@ -2488,7 +2506,7 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : waitingBuilt ? ((pr && v.ci === "red") || said?.status === "red" || said?.status === "blocked" ? "red" : "progress")
       : state === "pr-red" || state === "quiet" || said?.status === "red" || said?.status === "blocked" ? "red"
       : state === "pr-green" ? (!review || review === "passed" || review === "landing" ? "green" : "progress")
-      : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
+      : ["todo", "waiting", "architect"].includes(state) || state.startsWith("waits until ") ? "open" : "progress";
     const behind = prBehind.get(v.work);
     const holder = archHeld || resyncHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
     const verifyPending = v.mergedPrGap === "merged-pr-not-done" || v.landedBranchGap === "landed-branch-not-done";

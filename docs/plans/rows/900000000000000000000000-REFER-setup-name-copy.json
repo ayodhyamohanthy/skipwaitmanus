@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-setup-name-copy",
   "branch": "agent/queue/refer-setup-name-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-900000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

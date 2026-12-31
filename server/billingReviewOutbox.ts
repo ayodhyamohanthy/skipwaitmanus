@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, lte, or, isNull, isNotNull, count } from "drizzle-orm";
+import { and, asc, desc, eq, lte, or, isNull, isNotNull, count, sql } from "drizzle-orm";
 import { z } from "zod";
 import { billingReviewOutbox } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -133,6 +133,65 @@ export async function listBillingReviewOutboxRows(limit: number, database?: Db):
     createdAt: billingReviewOutbox.createdAt,
     updatedAt: billingReviewOutbox.updatedAt,
   }).from(billingReviewOutbox).orderBy(desc(billingReviewOutbox.createdAt), desc(billingReviewOutbox.id)).limit(limit);
+}
+
+/**
+ * MONEY-verify-0187-obligations (issue #5399): migration 0187 re-keyed and tombstoned billingReviewOutbox rows,
+ * so a green deploy is checked against the row invariants instead of trusted. Every field is a SQL aggregate
+ * or a provider event id taken from a tombstoned row's resolution; payload, envelope, subject, recipient,
+ * obligation key, conflict digest and resolution text never leave this query. Returns undefined when the
+ * database is unavailable.
+ */
+export type BillingReview0187Summary = {
+  tombstoned: number;
+  survivingOnEventKey: number;
+  candidatesRemaining: number;
+  duplicateLiveEventIds: number;
+  tombstonedEventIds: string[];
+};
+
+/** The hand-built event-key literal migration 0187 uses for the live/skipwait pair. */
+export const BILLING_REVIEW_0187_EVENT_KEY_PREFIX = '["billing-review-v1","chargebee","live","skipwait","event","';
+
+const review0187EventId = sql<string | null>`JSON_UNQUOTE(JSON_EXTRACT(${billingReviewOutbox.payload}, '$.evidence.eventId'))`;
+const review0187HasEventId = sql`(${billingReviewOutbox.payload} IS NOT NULL AND JSON_VALID(${billingReviewOutbox.payload}) AND ${review0187EventId} IS NOT NULL AND ${review0187EventId} <> 'null')`;
+const review0187EventKey = sql`SHA2(CONCAT(${BILLING_REVIEW_0187_EVENT_KEY_PREFIX}, ${review0187EventId}, '"]'), 256)`;
+const review0187Tombstoned = sql`(${billingReviewOutbox.obligationKey} = SHA2(CONCAT('superseded:', ${billingReviewOutbox.id}), 256) AND ${billingReviewOutbox.status} = 'resolved' AND ${billingReviewOutbox.resolution} LIKE 'superseded: one provider event is one obligation; this row duplicated event %')`;
+const review0187TombstonedEventId = sql<string>`SUBSTRING_INDEX(SUBSTRING_INDEX(${billingReviewOutbox.resolution}, 'duplicated event ', -1), ' ', 1)`;
+
+const review0187CountsSchema = z.object({
+  tombstoned: z.coerce.number().int().nonnegative(),
+  survivingOnEventKey: z.coerce.number().int().nonnegative(),
+  candidatesRemaining: z.coerce.number().int().nonnegative(),
+});
+const review0187TombstonedEventIdSchema = z.object({ eventId: z.string().min(1).max(255) });
+
+export async function listBillingReview0187Summary(database?: Db): Promise<BillingReview0187Summary | undefined> {
+  const db = database ?? await getDb();
+  if (!db) return undefined;
+  const [counts] = await db.select({
+    tombstoned: sql<number>`COUNT(CASE WHEN ${review0187Tombstoned} THEN 1 END)`,
+    survivingOnEventKey: sql<number>`COUNT(CASE WHEN ${review0187HasEventId} AND NOT ${review0187Tombstoned} AND ${billingReviewOutbox.obligationKey} = ${review0187EventKey} THEN 1 END)`,
+    candidatesRemaining: sql<number>`COUNT(CASE WHEN ${review0187HasEventId} AND NOT ${review0187Tombstoned} AND ${billingReviewOutbox.obligationKey} <> ${review0187EventKey} THEN 1 END)`,
+  }).from(billingReviewOutbox);
+  const parsedCounts = review0187CountsSchema.parse(counts);
+  const duplicates = await db.select({ eventId: review0187EventId })
+    .from(billingReviewOutbox)
+    .where(sql`${review0187HasEventId} AND NOT ${review0187Tombstoned}`)
+    .groupBy(review0187EventId)
+    .having(sql`COUNT(*) > 1`);
+  const tombstonedRows = await db.select({ eventId: review0187TombstonedEventId })
+    .from(billingReviewOutbox)
+    .where(sql`${review0187Tombstoned} AND ${review0187TombstonedEventId} <> ''`)
+    .groupBy(review0187TombstonedEventId)
+    .orderBy(review0187TombstonedEventId);
+  return {
+    tombstoned: parsedCounts.tombstoned,
+    survivingOnEventKey: parsedCounts.survivingOnEventKey,
+    candidatesRemaining: parsedCounts.candidatesRemaining,
+    duplicateLiveEventIds: duplicates.length,
+    tombstonedEventIds: tombstonedRows.map(row => review0187TombstonedEventIdSchema.parse(row).eventId),
+  };
 }
 
 export async function runBillingReviewOutbox(options: { now?: () => Date; fetchImpl?: typeof fetch; database?: Db } = {}) {

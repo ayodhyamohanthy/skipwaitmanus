@@ -5,7 +5,7 @@
   "packet": "docs/plans/AGENT-READ-public-profile-drive-html.md",
   "tier": 2,
   "lane": "agent-read-public-profile-drive-html",
-  "branch": "agent/queue/agent-read-public-profile-drive-html",
+  "branch": "agent/queue/agent-read-public-profile-drive-html-20270101",
   "status": "todo",
   "syncedTo": "D-1000000000000000000000000000000000",
   "dependsOn": [],
