@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_POLICY_VERSION, referrerSearchSendInputSchema, type ReferrerSearchProfile } from "../shared/referrerSearch";
 import {
   REFERRER_SEARCH_CARD_LIFETIME_MS, REFERRER_SEARCH_WEEKLY_NOTE_KIND, createDrizzleReferrerSearchStore, createReferrerSearchCursorCodec, createWeeklyNoteOffToken,
@@ -21,6 +21,7 @@ import type { AcceptedAskCost } from "../shared/acceptedAskCost";
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 const VERIFIED_AT = new Date("2026-12-01T12:00:00.000Z");
 const SECRET = "referrer-search-test-secret";
+afterEach(() => vi.unstubAllEnvs());
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 let refCounter = 100;
@@ -364,10 +365,40 @@ describe("referrer search visibility and card privacy", () => {
     await expect(searchReferrerCandidates(optionsFor(state), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
   });
 
+  it("refuses a viewer whose work email is older than 30 days or bounced (D-494, D-173000000)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const gate = (state: State) => ({ store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: () => true });
+    const stale = await visibleSetup();
+    stale.profiles[0] = { ...stale.profiles[0]!, workEmailVerifiedAt: new Date(NOW.getTime() - 31 * 86_400_000) };
+    await expect(searchReferrerCandidates(optionsFor(stale), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
+    await expect(referrerSearchAggregate(optionsFor(stale), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    await expect(listReferrerSearchSentInterests(optionsFor(stale), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    expect(await referrerSearchViewerAvailable(101, gate(stale))).toBe(false);
+
+    const fresh = await visibleSetup();
+    const found = await search(fresh);
+    if (found.state !== "ok") throw new Error("expected ok");
+    const input = referrerSearchSendInputSchema.parse({
+      cardRef: found.response.cards[0]!.cardRef, job: { kind: "catalog", catalogJobId: 11 },
+      note: "Checking freshness.", idempotencyKey: nextRef(),
+    });
+    stale.cardGrants.push(...fresh.cardGrants);
+    await expect(sendReferrerSearchInterest(optionsFor(stale), { userId: 101 }, input)).resolves.toEqual({ state: "denied" });
+
+    const bounced = await visibleSetup();
+    bounced.profiles[0] = { ...bounced.profiles[0]!, workEmailBouncedAt: new Date(NOW.getTime() - 86_400_000) };
+    await expect(searchReferrerCandidates(optionsFor(bounced), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
+    await expect(referrerSearchAggregate(optionsFor(bounced), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    expect(await referrerSearchViewerAvailable(101, gate(bounced))).toBe(false);
+
+    const allowed = await visibleSetup();
+    expect(await referrerSearchViewerAvailable(101, gate(allowed))).toBe(true);
+  });
+
   it("answers viewer availability on the exact candidate-search gate for the referrer home (BUG-3347)", async () => {
     const eligibleState = await visibleSetup();
     const gate = (state: State, overrides: { enabled?: () => boolean } = {}) => ({
-      store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: overrides.enabled ?? (() => true),
+      store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: overrides.enabled ?? (() => true), now: () => NOW,
     });
     expect(await referrerSearchViewerAvailable(101, gate(eligibleState))).toBe(true);
     expect(await referrerSearchViewerAvailable(101, gate(eligibleState, { enabled: () => false }))).toBe(false);

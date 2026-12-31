@@ -1099,10 +1099,13 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
      * share-link store (`createRequestShareStore(db)`), always on the grant
      * owner's user id; eligibility, weekly cap, idempotency and revocation stay
-     * single-sourced in the store.
+     * single-sourced in the store. AGENT-ACT-request-share-resolve (D-17000000)
+     * adds `access` and the read-only recipient `resolve` on the same store.
      */
     shareLinks: {
       enabled: () => REQUEST_SHARING_ENABLED,
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      resolve: async input => (await requireRequestShareStore()).resolve({ token: input.token, viewerUserId: input.userId }),
       preview: async input => (await requireRequestShareStore()).preview(input),
       metadata: async input => (await requireRequestShareStore()).metadata(input),
       create: async input => (await requireRequestShareStore()).create(input),

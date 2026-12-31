@@ -104,7 +104,7 @@ jobs:
           # The target can predate these tools. Save this run's versions outside the checkout,
           # then run them from the target workspace so they use its Git history and build output.
           mkdir "$RUNNER_TEMP/pages-tools"
-          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,releaseTarget.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs,purge-edge-cache.sh} "$RUNNER_TEMP/pages-tools/"
+          cp scripts/{classify-api-changes.sh,classifyCiChange.mjs,deployDispatchGuard.mjs,rollbackTarget.mjs,releaseTarget.mjs,journeyEvidence.mjs,require-green-release.mjs,writeBuildInfo.mjs,deployApiCatchUp.mjs,deployWebCatchUp.mjs,provenanceGitOutput.mjs,purge-edge-cache.sh} "$RUNNER_TEMP/pages-tools/"
           node scripts/rollbackTarget.mjs web-target
 
       # Full history of the target: the classifier diffs before..head and the API wait checks ancestry.
