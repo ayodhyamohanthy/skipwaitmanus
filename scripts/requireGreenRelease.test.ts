@@ -926,7 +926,7 @@ describe.each([
         // DEPLOY-journeys-gate (31 Dec 2026): it also requires a decision that did not refuse. The decision job is the
         // one place that knows whether the gate tested main's tip and passed, and a refusal there is what stops a
         // deploy of broken code - so the condition names it rather than trusting the job order.
-        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.gate-decision.result == 'success' && needs.gate-decision.outputs.action != 'refuse'"]);
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
       } else if (file === "deploy-api.yml" && job === "gate-decision") {
         // DEPLOY-journeys-gate (31 Dec 2026): `always()` is load-bearing, not decoration. A gate that was cancelled or
         // skipped concludes neither success nor failure, and without `always()` this job would be skipped too - which
@@ -1011,9 +1011,11 @@ describe("deploy-api.yml migrations", () => {
     //   2. the decision job's needs name the gate - drop it and the decision has no verdict to read and silently
     //      falls to its no-verdict branch, which refuses, so the failure is loud but the gate is bypassed;
     //   3. the deploy's condition refuses on a refusal - drop it and a refusal still ships.
-    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target", "gate-decision"]);
-    expect(wf.needs("gate-decision")).toEqual(["resolve-target", "journey-gate"]);
-    expect((wf.jobs.get("deploy") ?? []).join("\n")).toContain("needs.gate-decision.outputs.action != 'refuse'");
+    // REVERT-journeys-gate (owner, 31 Dec 2026): the gate is off the deploy path, so the deploy waits on the release
+    // chain and the resolver again - the dependency list it had before the gate, and the property this test is for:
+    // nothing reaches production without passing the release gate chain first. The gate's own pins moved with it.
+    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
+    expect((wf.jobs.get("deploy") ?? []).join("\n")).not.toContain("gate-decision");
   });
   it("keeps the cleanup preflight read-only and permits no skipped-gate production fallback", () => {
     const wf = workflow("deploy-api.yml");
@@ -1029,7 +1031,7 @@ describe("deploy-api.yml migrations", () => {
     // DEPLOY-journeys-gate-decision (31 Dec 2026): the condition now also requires the decision not to have refused.
     // It still names no fallback: there is no branch here that deploys when the gate could not run, which is the
     // property this assertion was written for and the one the 31 Dec policy restated.
-    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true' && needs.gate-decision.result == 'success' && needs.gate-decision.outputs.action != 'refuse'"]);
+    expect((wf.jobs.get("deploy") ?? []).filter(l => /^ {4}if:/.test(l))).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
   });
 });
 
