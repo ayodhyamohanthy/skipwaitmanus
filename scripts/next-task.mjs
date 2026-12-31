@@ -998,9 +998,9 @@ async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branch
       (_id, number) => rest(CLOUD_ROUTES.ready(number))),
     updateBranch: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/update-branch`, { expected_head_sha: sha }),
     enableAutoMerge: graphqlOrRest(
-      id => githubWrite(doc.repo, "POST", "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:MERGE}){clientMutationId}}", { id }),
+      id => githubWrite(doc.repo, "POST", "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}", { id }),
       (_id, number) => rest(CLOUD_ROUTES.autoMerge(number))),
-    mergeNow: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/merge`, { merge_method: "merge", sha }),
+    mergeNow: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/merge`, { merge_method: "squash", sha }),
     // Tree identity at merge time: the merge commit GitHub builds is tested only while the base has not moved since
     // the run that went green. Same question the deploy walk asks, asked before the merge rather than after it.
     mergeTree: async number => {

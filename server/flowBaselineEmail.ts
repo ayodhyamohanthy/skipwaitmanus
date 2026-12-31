@@ -36,7 +36,7 @@ export function formatSupplyReadingEmail(input?: object): string {
   lines.push(`External referrers active: ${baseline.externalReferrers.activeLast7Days} in the last 7 days, ${baseline.externalReferrers.activeInWindow} in the window`);
   const latency = baseline.decisionLatency;
   lines.push(latency.sampleSize === 0 || latency.medianHours === null
-    ? "Median time to first decision: no referrer decision in the window yet."
+    ? "Median time to first decision: no first decisions in the window yet."
     : `Median time to first decision: ${latency.medianHours} h (p90 ${latency.p90Hours === null ? NOT_REPORTED : `${latency.p90Hours} h`}, ${plural(latency.sampleSize, "ask", "asks")} with an accept, pass or decline)`);
   lines.push("Live panel: https://skipwait.me/admin/flow-health");
   return lines.join("\n");

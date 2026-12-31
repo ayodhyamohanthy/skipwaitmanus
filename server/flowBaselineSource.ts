@@ -4,14 +4,16 @@
 // be tested against a fixture source without a database. Every row here is an
 // aggregate or a timestamp: no names, emails, domains-of-people or request text
 // leave this layer.
-import { and, count, eq, gte, inArray, ne } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import { isReferrerExclusionCode } from "../shared/passReasons";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { canonicalPeople, companies, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
 import { isOutcomeCountsExcludedAccount, outcomeOperatorDomains } from "./companyOutcomeCounts";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+const PRIOR_DECISION_BATCH_SIZE = 500;
 
 export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
 export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt?: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
@@ -22,6 +24,7 @@ export type FlowBaselineSource = {
   loadRequests(): Promise<BaselineRequestRow[]>;
   loadPassedRequestIds(): Promise<number[]>;
   loadTransitionsSince(sinceMs: number): Promise<BaselineTransitionRow[]>;
+  loadPriorDecisionRequestIds(requestIds: readonly number[], beforeMs: number): Promise<ReadonlySet<number>>;
   loadReferrerProfiles(): Promise<BaselineReferrerRow[]>;
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
   loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string; isPrimary?: boolean | null }>>;
@@ -46,6 +49,23 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // Accept is `approve` or `review` and pass is the voluntary decline; claim only marks activity.
     loadTransitionsSince: sinceMs => db.select({ requestId: referralTransitionEvents.referralRequestId, actorUserId: referralTransitionEvents.actorUserId, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt, resultingStatus: referralTransitionEvents.resultingStatus })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, new Date(sinceMs))),
+    // D-50000001: only the existence of an earlier decision matters, not who made it or when.
+    loadPriorDecisionRequestIds: async (requestIds, beforeMs) => {
+      const ids = Array.from(new Set(requestIds));
+      const prior = new Set<number>();
+      const requestId = referralTransitionEvents.referralRequestId;
+      for (let i = 0; i < ids.length; i += PRIOR_DECISION_BATCH_SIZE) {
+        const rows = await db.select({ requestId }).from(referralTransitionEvents)
+          .where(and(
+            inArray(requestId, ids.slice(i, i + PRIOR_DECISION_BATCH_SIZE)),
+            inArray(referralTransitionEvents.action, [...REFERRAL_DECISION_ACTIONS]),
+            lt(referralTransitionEvents.createdAt, new Date(beforeMs)),
+          ))
+          .groupBy(requestId);
+        for (const row of rows) prior.add(row.requestId);
+      }
+      return prior;
+    },
     loadReferrerProfiles: () => db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
     loadAllocatedSlotCounts: async userIds => {

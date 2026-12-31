@@ -23,7 +23,7 @@ import { companyOpportunitiesResponseSchema } from "../shared/companyOpportuniti
 import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
 import { listOpportunityAskRules as storeListOpportunityAskRules } from "./opportunityAskRulesStore";
 import type { OpportunityAskRules } from "../shared/opportunityAskRules";
-import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, listCompanyDirectoryWithTag, openingOnlyPublicCompany } from "./companyDirectory";
+import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getCompanySlugReferrerPresence as directoryPresenceForSlugs, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, listCompanyDirectoryWithTag, openingOnlyPublicCompany } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
@@ -56,6 +56,8 @@ export type CompanyDirectoryRouteDeps = {
   listUnlistedOpeningPosts?: (slug: string, excludedDomains: readonly string[], nowMs?: number) => Promise<unknown[]>;
   /** D-536: verified-employee presence on one unlisted posting domain (defaults to server/companyDirectory.ts). */
   getDomainReferrerPresence?: (domain: string) => Promise<ReferrerPresence>;
+  /** PERF-wordmarks-batch: presence for several listed slugs from one set of reads (defaults to server/companyDirectory.ts). */
+  getCompanySlugReferrerPresence?: (slugs: readonly string[]) => Promise<Map<string, ReferrerPresence>>;
   /** RULES-ask (D-517): a post's stored rules and version by id, the same lookup the /wall route uses. */
   listOpportunityAskRules?: (opportunityIds: readonly number[]) => Promise<Record<number, { rules: OpportunityAskRules; rulesVersion: string }>>;
   listAdminCompanies?: (query?: string) => Promise<AdminCompany[]>;
@@ -126,6 +128,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   const listOpportunities = deps.listCompanyOpportunities ?? listCompanyOpportunityPosts;
   const listUnlistedOpeningPosts = deps.listUnlistedOpeningPosts ?? listCompanyOpportunityPostsForSlug;
   const domainPresence = deps.getDomainReferrerPresence ?? directoryDomainPresence;
+  const presenceForSlugs = deps.getCompanySlugReferrerPresence ?? directoryPresenceForSlugs;
   const adminList = deps.listAdminCompanies ?? listAdminCompanies;
   const create = deps.createCompany ?? createCompany;
   const update = deps.updateCompany ?? updateCompany;
@@ -166,10 +169,15 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   // no person, count or availability. A directory outage answers the existing sanitised 503.
   app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
     try {
-      const wordmarks = await Promise.all(LANDING_PRESENCE_COMPANIES.map(async slug => ({
-        slug,
-        present: (await getOne(slug))?.referrerPresence === "present",
-      })));
+      // PERF-wordmarks-batch: one pass for every hero wordmark instead of get() once per wordmark, which was four
+      // source reads per wordmark. A slug the batch does not answer is not a listed company, so it keeps the
+      // existing per-slug path - D-536's opening-only company page is where an unlisted wordmark's presence comes
+      // from, and dropping that would quietly turn a present wordmark into a false one.
+      const listed = await presenceForSlugs(LANDING_PRESENCE_COMPANIES);
+      const wordmarks = await Promise.all(LANDING_PRESENCE_COMPANIES.map(async slug => {
+        const presence = listed.get(slug);
+        return { slug, present: presence ? presence === "present" : (await getOne(slug))?.referrerPresence === "present" };
+      }));
       res.set("Cache-Control", PUBLIC_CACHE).json(landingWordmarksResponseSchema.parse({ wordmarks }));
     } catch (error) { failure(res, error, "We could not load the landing wordmarks"); }
   });
