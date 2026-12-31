@@ -1497,7 +1497,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   };
   /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
   const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
-    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain || access.reverifyRequired === true) return false;
     try { return await (deps.openReferralsViewerAvailable ?? defaultOpenReferralsViewerAvailable)(access.workEmailDomain); }
     catch { return false; }
   };
