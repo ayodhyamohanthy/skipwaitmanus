@@ -330,9 +330,11 @@ export const GROUPS_READ_31DEC_F = [
           s.lastFetchedAt AS lastFetchedAt, s.lastAttemptAt AS lastAttemptAt, s.lastCount AS lastCount,
           s.consecutiveRefusals AS consecutiveRefusals, LEFT(COALESCE(s.lastFailure,'(null)'), 60) AS lastFailure
         FROM companyJobSources s WHERE s.provider = 'workday' ORDER BY s.id`],
-      ["workday.jobs_in_catalog", `SELECT COUNT(*) AS postings, COUNT(DISTINCT c.id) AS companies
-        FROM catalogJobs j JOIN companyJobSources s ON s.companyId = j.companyId
-        WHERE s.provider = 'workday' AND j.closedAt IS NULL`],
+      // Live catalog count per board: catalogJobs carries sourceId, so the join is on the source row, not the company
+      // (the first version joined on j.companyId and failed with "Unknown column 'c.id'").
+      ["workday.live_postings", `SELECT s.id AS id, s.boardToken AS boardToken, s.lastCount AS boardReportedTotal,
+          (SELECT COUNT(*) FROM catalogJobs j WHERE j.sourceId = s.id AND j.closedAt IS NULL) AS liveInCatalog
+        FROM companyJobSources s WHERE s.provider = 'workday' ORDER BY s.id`],
     ],
   },
 ];
