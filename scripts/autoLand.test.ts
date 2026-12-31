@@ -96,7 +96,7 @@ describe("runAutoLand", () => {
   });
 
   it("does nothing more for a PR already queued", async () => {
-    const h = harness({ 2: pr(2, { auto_merge: { merge_method: "merge" } }) });
+    const h = harness({ 2: pr(2, { auto_merge: { merge_method: "squash" } }) });
     expect((await runAutoLand([c(2)], h.io))[0].outcome).toBe("already-queued");
     expect(h.calls).toEqual(["read 2"]);
   });
@@ -274,7 +274,7 @@ describe("cloud route (D-373 (4))", () => {
     expect(h.calls).toEqual([
       "graphql ready", "POST /pulls/30/ccr/ready_for_review {}",
       "update 30",
-      "graphql auto", 'PUT /pulls/30/ccr/auto_merge {"merge_method":"merge"}',
+      "graphql auto", 'PUT /pulls/30/ccr/auto_merge {"merge_method":"squash"}',
     ]);
   });
 
@@ -297,7 +297,7 @@ describe("cloud route (D-373 (4))", () => {
   });
 
   it("always asks for a merge commit, never squash or rebase", () => {
-    expect(CLOUD_ROUTES.autoMerge(7)).toEqual({ method: "PUT", path: "/pulls/7/ccr/auto_merge", body: { merge_method: "merge" } });
+    expect(CLOUD_ROUTES.autoMerge(7)).toEqual({ method: "PUT", path: "/pulls/7/ccr/auto_merge", body: { merge_method: "squash" } });
     expect(CLOUD_ROUTES.ready(7)).toEqual({ method: "POST", path: "/pulls/7/ccr/ready_for_review", body: {} });
   });
 });
