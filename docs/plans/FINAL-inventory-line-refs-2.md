@@ -52,3 +52,4 @@ No runtime test is required; the check is a grep that the four inventory citatio
 ## Status
 
 - FINAL-inventory-line-refs-2: todo — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `3ad5757e8`.
+- FINAL-inventory-line-refs-2: in progress — DeepSeek V4.1 Flash 1214 · d3ec — 2026-12-31 — branch agent/queue/final-inventory-line-refs-2
