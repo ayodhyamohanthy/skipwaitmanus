@@ -1,12 +1,12 @@
 # CI-clock-forecast: find tests that will fail on a future date before that date arrives
 
-**Registration · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-20000000000000000000000.md) · `agent/queue/ci-clock-forecast` · no dependencies.
+**Registration · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000.md) · `agent/queue/ci-clock-forecast` · no dependencies.
 
 **Human:** every session that lands work waits when main goes red. A test with a fixed date compared against the real clock is invisible until that date passes, and then it is red on main and on every pull request at once. On 31 Dec 2026 one such test turned main red at about 12:00 UTC (three sessions fixed it separately) and a second would have done so at 00:00 UTC. A daily forecast turns that surprise into an issue one to three days ahead.
 
 ## Evidence
 
-See [D-20000000000000000000000](../decisions/D-20000000000000000000000.md) §1: the +14-day run on `585d91f0c8` (1 failed of 30,205; the one failure a real time bomb, fixed in #7641), and today's three referrerSearch fixes.
+See [D-100000000000000000000000](../decisions/D-100000000000000000000000.md) §1: the +14-day run on `585d91f0c8` (1 failed of 30,205; the one failure a real time bomb, fixed in #7641), and today's three referrerSearch fixes.
 
 ## What to do (`owns`)
 
