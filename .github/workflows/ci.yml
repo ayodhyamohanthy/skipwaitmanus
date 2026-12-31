@@ -594,7 +594,7 @@ jobs:
   # back to the head schema and warns, so a broken tool never reddens a pull
   # request for a reason that is not a breach.
   e2e-shard:
-    name: e2e journeys (shard ${{ matrix.shard }}/4)
+    name: e2e journeys (shard ${{ matrix.shard }}/${{ github.event_name == 'pull_request' && 1 || 4 }})
     # QUEUE-main-light (owner, 27 Dec 2026): the journey suite runs on pull requests, where a red can still stop a
     # merge, and on the nightly schedule on main, but not on every push to main. Four Playwright shards were the
     # bulk of every main run, and a push run exists to give the release gate its verdict - typecheck, the unit
@@ -611,10 +611,17 @@ jobs:
     # is short of is job slots, not wall time, so two fewer jobs per run buys more than two saved minutes.
     # The aggregator job below
     # is the one named `e2e journeys`, so the required check and the release gate keep the name they know.
+    # CI-pr-one-journey-shard (owner, 31 Dec 2026: "Configure for speed"): a pull request runs ONE journey shard,
+    # not four. The account's limit is concurrent jobs, not wall time - measured that morning, runs sat `pending`
+    # with zero jobs created while individual jobs started within 0.0 minutes of being created, because 133 open
+    # pull requests times sixteen jobs per run had saturated the concurrent-job ceiling. Four shards per pull
+    # request is a quarter of that fan-out spent proving the same thing twice: the full journey suite belongs on
+    # the deploy gate (#7467), where it runs once against the image that will actually be served. Main and the
+    # nightly schedule keep all four, because a tip that nobody journeys is the failure the gate exists to stop.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ github.event_name == 'pull_request' && fromJSON('[1]') || fromJSON('[1, 2, 3, 4]') }}
     # CI-mysql-pull (owner, 24 Dec 2026): the mysql service container is started as a step instead, because the
     # runner pulls a service image exactly once with no retry. Run 22749 at 01:47Z failed e2e shard 1/4 on
     # `docker pull mysql:8.0` answered with a Cloudflare challenge, without running a single test. Same image,

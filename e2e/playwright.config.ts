@@ -10,6 +10,11 @@ import { prepareE2eWorkerEnvironment } from "../scripts/e2eWorkerEnvironment.mjs
 prepareE2eWorkerEnvironment();
 
 const port = Number(process.env.E2E_PORT || 3100);
+// DEPLOY-journeys-gate (31 Dec 2026): the deploy gate runs these journeys against the container image the deploy will
+// serve, so the browser has to be pointed at a server this process did not start. Without the override Playwright
+// starts its own `node dist/index.js` here, and the gate would then be testing a different artifact than the one it
+// ships - which is the whole class of bug the gate exists to remove.
+const externalBase = process.env.E2E_BASE_URL || "";
 
 export default defineConfig({
   testDir: ".",
@@ -24,7 +29,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "./.report" }]] : [["list"]],
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: externalBase || `http://127.0.0.1:${port}`,
     // The app's service worker would answer navigations itself and hide them
     // from the dev sign-in route below.
     serviceWorkers: "block",
@@ -32,7 +37,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
   },
-  webServer: {
+  webServer: externalBase ? undefined : {
     command: "node scripts/e2e-server.mjs start",
     cwd: "..",
     // The company SEO directory cache (server/companySeoRoutes.ts) keeps a 60-second copy of the directory in the
