@@ -99,6 +99,9 @@ export default function GoalAdminFlowHealth() {
   }
 
   const health = report.data?.health;
+  // ADMIN-coverage-gaps-full-list (D-11000000001): every uncovered company when the answer carries the full
+  // list; an older answer falls back to its top-12 slice and keeps the D-820 note.
+  const coverageGapRows = health?.coverageGapsAll ?? health?.coverageGaps ?? [];
   const revenue = report.data?.revenue;
   const banded = revenue?.banded ?? EMPTY_BANDED_REVENUE;
   const hasBanded = banded.totalsByCurrency.length > 0 || banded.byKind.length > 0 || banded.byPlan.length > 0;
@@ -283,11 +286,11 @@ export default function GoalAdminFlowHealth() {
 
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
-              {health.coverageGaps.length ? (
+              {coverageGapRows.length ? (
                 <>
-                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
-                  {health.coverageGapsSummary && health.coverageGapsSummary.totalCompanies > health.coverageGaps.length ? (
-                    <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {health.coverageGaps.length} of {health.coverageGapsSummary.totalCompanies} uncovered companies by waiting requests.</p>
+                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting"]} rows={coverageGapRows.map(gap => [gap.companyDomain, gap.waitingRequests])} />
+                  {health.coverageGapsSummary && health.coverageGapsSummary.totalCompanies > coverageGapRows.length ? (
+                    <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {coverageGapRows.length} of {health.coverageGapsSummary.totalCompanies} uncovered companies by waiting requests.</p>
                   ) : null}
                 </>
               ) : (
