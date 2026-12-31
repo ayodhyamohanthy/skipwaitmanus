@@ -14,6 +14,13 @@
 //   qualified-by-same-tree - another commit's run tested a byte-identical tree and executed the journeys;
 //   refused-red            - a run of this tree reached a verdict, and it was not success;
 //   refused-untested       - nothing tested these bytes with the journeys executed.
+//
+// Read a refusal as a statement about one tree, not about the pipeline. The walk starts at the newest commit and
+// stops at the newest one it can accept, so a refused commit costs a commit, not the deploy: production ships the
+// newest tree a run tested and everything newer waits for a run of its own tree. Measured on 31 Dec 2026, the walk
+// examined 8 of 25 candidates and shipped 6537e8e00 with seven commits above it refused: three docs-only merges
+// whose lightened CI never ran the journeys, three queue merges whose pull-request runs had tested an older base,
+// and one test-only squash. "Refused" there meant "these bytes were never tested", not "the deploy is broken".
 import { CI_WORKFLOW, REQUIRED_JOBS, RELEASE_BRANCH, journeyProblem } from "./require-green-release.mjs";
 
 export const JOURNEY_VERDICT = Object.freeze({
