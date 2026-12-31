@@ -55,3 +55,4 @@ The open `bug`-labelled issues are each covered (see D-50000000000000000000000 (
 ## Status
 
 - QA-close-fixed-north-york-run-record: todo — registered by CEO review D-50000000000000000000000 (D-085, D-515 stand-in) on origin/main `29ee2ecd04`, 31 Dec 2026; packet and row only, no runtime change.
+- QA-close-fixed-north-york-run-record: in progress — DeepSeek · f442 — 2026-12-31 — branch agent/queue/qa-close-fixed-north-york-run-record
