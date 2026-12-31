@@ -47,3 +47,4 @@
 ## Status
 
 - AUTH-session-read-transient-503: todo — registered by CEO review (D-085, D-515 stand-in — open bug issue no queue row covers) on origin/main `ae4b2cb58c`, 1 Jan 2027, session DeepSeek V4.1 Flash 1214 · 04ea.
+- AUTH-session-read-transient-503: in progress — DeepSeek · 90df — 2027-01-01 — branch agent/queue/auth-session-read-transient-503
