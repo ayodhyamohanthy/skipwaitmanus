@@ -49,4 +49,4 @@
 
 ## Status
 
-- ALERTS-insider-freshness: todo — registered by CEO review (D-085, D-515 stand-in, referrer supply at the companies seekers ask for most, D-064) — 31 Dec 2026, origin/main `dcad79f2aa`.
+- ALERTS-insider-freshness: in progress — DeepSeek · 0a8e — 2026-12-31 — branch agent/queue/alerts-insider-freshness

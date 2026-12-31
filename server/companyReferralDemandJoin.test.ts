@@ -1,6 +1,6 @@
 // KEYWORD-demand-join-email (D-1700000): the demand reader and its pure selection rules.
 // Pure selector tests plus real Drizzle queries over server/inMemoryDrizzle.testkit.ts; no network or database.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalPeople, companies, companyDomains, operationalActivityLogs, profiles, users,
 } from "../drizzle/schema";
@@ -13,10 +13,12 @@ import {
 import { createInMemoryDrizzle, type Row, type Seed } from "./inMemoryDrizzle.testkit";
 
 const VERIFIED_AT = new Date("2026-12-10T12:00:00.000Z");
+const NOW = Date.parse("2026-12-17T10:00:00.000Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
 const OPERATOR = ["skipwait.me", "reviewer.skipwait.me"] as const;
 
 const employee = (domain: string, extra: Partial<CompanyReferralDemandJoinEmployee> = {}): CompanyReferralDemandJoinEmployee => ({
-  workEmailDomain: domain, workEmailVerifiedAt: VERIFIED_AT, userSuspended: false, personSuspended: false,
+  workEmailDomain: domain, workEmailVerifiedAt: VERIFIED_AT, workEmailBouncedAt: null, userSuspended: false, personSuspended: false,
   reviewReason: null, accountEmail: `ref@${domain}`, ...extra,
 });
 
@@ -29,12 +31,14 @@ describe("company referral demand join: the shared sentences", () => {
 });
 
 describe("selectCompanyReferralDemandJoinNotices (pure)", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   const base = {
     demands: [{ userId: 40, companySlug: "newco", companyName: "NewCo" }],
     companies: [{ slug: "newco", name: "NewCo", domains: ["newco.example", "newco-alt.example"] }],
     users: [{ id: 40, email: "wisher@example.test" }],
     employees: [employee("newco.example")],
     operatorDomains: OPERATOR,
+    nowMs: NOW,
   };
 
   it("returns one notice per person and company once a verified employee exists", () => {
@@ -78,9 +82,27 @@ describe("selectCompanyReferralDemandJoinNotices (pure)", () => {
       { userId: 41, companySlug: "newco", companyName: "NewCo" },
     ]);
   });
+
+  it("excludes stale and bounced employees while REVERIFY_ENFORCE=true (D-494, D-90000000)", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = new Date(NOW - 45 * DAY_MS);
+    const bounced = new Date("2026-12-15T00:00:00.000Z");
+    expect(selectCompanyReferralDemandJoinNotices({ ...base, employees: [employee("newco.example", { workEmailVerifiedAt: stale })] })).toEqual([]);
+    expect(selectCompanyReferralDemandJoinNotices({ ...base, employees: [employee("newco.example", { workEmailBouncedAt: bounced })] })).toEqual([]);
+    // Control: a fresh referrer (verified 7 days ago, no bounce) still produces the notice under the enforced rule.
+    expect(selectCompanyReferralDemandJoinNotices(base)).toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
+  });
+
+  it("keeps counting a stale referrer while REVERIFY_ENFORCE is off (dry-run unchanged)", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    expect(selectCompanyReferralDemandJoinNotices({
+      ...base, employees: [employee("newco.example", { workEmailVerifiedAt: new Date(NOW - 45 * DAY_MS) })],
+    })).toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
+  });
 });
 
 describe("readCompanyReferralDemandJoinNotices (in-memory Drizzle)", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   const personRow = (id: number, extra: Row = {}): Row => ({ id, normalizedVerifiedEmail: null, suspended: false, reviewReason: null, ...extra });
   const userRow = (id: number, canonicalPersonId: number | null, email: string, extra: Row = {}): Row => ({ id, openId: `open-${id}`, canonicalPersonId, email, suspended: false, ...extra });
   const demandRow = (id: number, actorUserId: number, resourceId: string, extra: Row = {}): Row => ({
@@ -89,10 +111,13 @@ describe("readCompanyReferralDemandJoinNotices (in-memory Drizzle)", () => {
     metadata: JSON.stringify({ source: "company_page", roleUrl: null, companyName: "NewCo" }),
     createdAt: new Date("2026-12-01T00:00:00.000Z"), ...extra,
   });
-  const seed = (options: { withReferrer?: boolean; actorEmail?: string; domain?: string; extraActivities?: Row[] } = {}): Seed => [
+  const seed = (options: { withReferrer?: boolean; actorEmail?: string; domain?: string; extraActivities?: Row[]; verifiedAt?: Date; bouncedAt?: Date | null } = {}): Seed => [
     [canonicalPeople, [personRow(40), personRow(50)]],
     [users, [userRow(40, 40, options.actorEmail ?? "wisher@example.test"), userRow(50, 50, "referrer@example.test")]],
-    [profiles, options.withReferrer === false ? [] : [{ id: 1, userId: 50, accountType: "referrer", workEmailDomain: options.domain ?? "newco.example", workEmailVerifiedAt: VERIFIED_AT, paused: false }]],
+    [profiles, options.withReferrer === false ? [] : [{
+      id: 1, userId: 50, accountType: "referrer", workEmailDomain: options.domain ?? "newco.example",
+      workEmailVerifiedAt: options.verifiedAt ?? VERIFIED_AT, workEmailBouncedAt: options.bouncedAt ?? null, paused: false,
+    }]],
     [companies, [{ id: 80, slug: "newco", name: "NewCo", status: "listed", initials: "NC", industry: "Tech", location: "Remote", functions: "[]", blurb: "", sortOrder: 80 }]],
     [companyDomains, [{ id: 10, companyId: 80, domain: options.domain ?? "newco.example", isPrimary: true }]],
     [operationalActivityLogs, [demandRow(1, 40, "newco"), ...(options.extraActivities ?? [])]],
@@ -100,22 +125,41 @@ describe("readCompanyReferralDemandJoinNotices (in-memory Drizzle)", () => {
 
   it("returns nothing while no verified employee exists at the company", async () => {
     const f = createInMemoryDrizzle(seed({ withReferrer: false }));
-    expect(await readCompanyReferralDemandJoinNotices(f.db as never)).toEqual([]);
+    expect(await readCompanyReferralDemandJoinNotices(f.db as never, { nowMs: NOW })).toEqual([]);
   });
 
   it("returns the notice once a verified employee exists and skips an already-notified pair", async () => {
     const f = createInMemoryDrizzle(seed());
-    expect(await readCompanyReferralDemandJoinNotices(f.db as never)).toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
+    expect(await readCompanyReferralDemandJoinNotices(f.db as never, { nowMs: NOW })).toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
 
     const notified = createInMemoryDrizzle(seed({ extraActivities: [{ id: 2, actorUserId: 40, action: COMPANY_REFERRAL_DEMAND_NOTIFIED_ACTION, outcome: "success", resourceType: COMPANY_REFERRAL_DEMAND_RESOURCE, resourceId: "newco", metadata: null, createdAt: new Date("2026-12-17T10:00:00.000Z") }] }));
-    expect(await readCompanyReferralDemandJoinNotices(notified.db as never)).toEqual([]);
+    expect(await readCompanyReferralDemandJoinNotices(notified.db as never, { nowMs: NOW })).toEqual([]);
   });
 
   it("excludes a sandbox actor and an operator-domain company", async () => {
     const sandbox = createInMemoryDrizzle(seed({ actorEmail: "seeker@reviewer.skipwait.me" }));
-    expect(await readCompanyReferralDemandJoinNotices(sandbox.db as never)).toEqual([]);
+    expect(await readCompanyReferralDemandJoinNotices(sandbox.db as never, { nowMs: NOW })).toEqual([]);
     const operator = createInMemoryDrizzle(seed({ domain: "skipwait.me" }));
-    expect(await readCompanyReferralDemandJoinNotices(operator.db as never)).toEqual([]);
+    expect(await readCompanyReferralDemandJoinNotices(operator.db as never, { nowMs: NOW })).toEqual([]);
+  });
+
+  it("excludes stale and bounced referrers while REVERIFY_ENFORCE=true (D-494, D-90000000)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = createInMemoryDrizzle(seed({ verifiedAt: new Date(NOW - 45 * DAY_MS) }));
+    expect(await readCompanyReferralDemandJoinNotices(stale.db as never, { nowMs: NOW })).toEqual([]);
+    const bounced = createInMemoryDrizzle(seed({ bouncedAt: new Date("2026-12-15T00:00:00.000Z") }));
+    expect(await readCompanyReferralDemandJoinNotices(bounced.db as never, { nowMs: NOW })).toEqual([]);
+    // Control: a fresh referrer still produces the notice under the enforced rule.
+    const fresh = createInMemoryDrizzle(seed());
+    expect(await readCompanyReferralDemandJoinNotices(fresh.db as never, { nowMs: NOW }))
+      .toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
+  });
+
+  it("keeps counting a stale referrer while REVERIFY_ENFORCE is off (dry-run unchanged)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    const stale = createInMemoryDrizzle(seed({ verifiedAt: new Date(NOW - 45 * DAY_MS) }));
+    expect(await readCompanyReferralDemandJoinNotices(stale.db as never, { nowMs: NOW }))
+      .toEqual([{ userId: 40, companySlug: "newco", companyName: "NewCo" }]);
   });
 
   it("returns nothing and never throws when the store read fails", async () => {

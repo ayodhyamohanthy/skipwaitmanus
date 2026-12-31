@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { APPEAL_STATEMENT_MAX, APPEAL_STATEMENT_MIN, APPEAL_TOKEN_PATTERN } from "./appeals";
 import { ASK_INVITE_CLAIM_OUTCOMES, ASK_INVITE_TOKEN_PATTERN } from "./askInvites";
 import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
@@ -2223,6 +2224,18 @@ export const AGENT_ERROR = {
   extendDeadlineNotAvailable: "This private request is not available",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the deadline extension is unavailable right now. */
   extendDeadlineUnavailable: "Extending this referral deadline is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): submitting or previewing a moderation appeal needs the `send` scope. */
+  appealScope: "This agent cannot submit an appeal",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the notice token is malformed, unknown or belongs to another person's decision. */
+  appealInvalid: "This appeal notice is not valid for this account.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the strict appeal body failed (bad token or statement length). */
+  appealStatement: "Write your appeal between 10 and 2,000 characters.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the 14-day appeal window has closed. */
+  appealExpired: "The 14-day appeal window has closed.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): one appeal per decision is already on record. */
+  appealSubmitted: "Your appeal was already submitted.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the appeal store or dependency is unavailable right now. */
+  appealUnavailable: "We could not submit this appeal right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2691,6 +2704,24 @@ export const agentReferrerSaveResultSchema = z.strictObject({
   saved: z.boolean(),
 });
 export type AgentReferrerSaveResult = z.infer<typeof agentReferrerSaveResultSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the strict bodies and answer for the
+ * grant owner's own moderation appeal — the notice token stays in the JSON body (never a URL),
+ * the statement uses the person schema's own bounds, and the answer mirrors the person route's
+ * own 201 `{ appeal: { status: "submitted", submittedAt } }` shape only.
+ */
+export const agentAppealBodySchema = z.strictObject({
+  token: z.string().regex(APPEAL_TOKEN_PATTERN),
+  statement: z.string().trim().min(APPEAL_STATEMENT_MIN).max(APPEAL_STATEMENT_MAX),
+});
+export type AgentAppealBody = z.infer<typeof agentAppealBodySchema>;
+export const agentAppealPreviewBodySchema = z.strictObject({ token: z.string().regex(APPEAL_TOKEN_PATTERN) });
+export type AgentAppealPreviewBody = z.infer<typeof agentAppealPreviewBodySchema>;
+export const agentAppealSubmittedSchema = z.strictObject({
+  appeal: z.strictObject({ status: z.literal("submitted"), submittedAt: z.iso.datetime() }),
+});
+export type AgentAppealSubmitted = z.infer<typeof agentAppealSubmittedSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's

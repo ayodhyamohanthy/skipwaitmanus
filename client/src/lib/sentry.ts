@@ -249,6 +249,14 @@ export async function initClientSentry(overrides: ClientSentryTestOverrides = {}
       },
     },
     beforeSend(event) {
+      // WEBAPP-2Y (88 events): Google Identity Services throws inside its own XHR readystatechange handler and the
+      // browser reports it as an uncaught error on our page. Every frame in the latest event was inside the third-party
+      // script and no SkipWait frame was present:
+      //   _.ol <- (anonymous) <- Pl.<anonymous> <- Vf <- _.n.dispatchEvent <- Jl <- Ml <- _.n.Ud, all /gsi/client
+      // (Chrome 117 on Windows, url /explore, mechanism auto.browser.browserapierrors.xhr.onreadystatechange).
+      // There is nothing here for us to fix, and 88 events of it hide the errors we can. Dropped only when EVERY frame
+      // belongs to that script, so an error of ours that merely passes through GSI still reports.
+      if (isThirdPartyGsiError(event)) return null;
       const scrubbed = tagRecoveredStaleChunk(scrubEvent(event, origin));
       if (scrubbed.user) {
         delete scrubbed.user.ip_address;
@@ -267,6 +275,16 @@ export async function initClientSentry(overrides: ClientSentryTestOverrides = {}
   // Anything raised between the first script and this line is delivered now, in the order it happened.
   flushPendingCaptures();
   return true;
+}
+
+/** The GSI script only: `.../gsi/client` optionally with a query string, never a broader `gsi` match. */
+const GSI_SCRIPT = /(^|\/)gsi\/client(\?|$)/;
+
+/** True only when the exception has frames and every one of them is the Google Identity Services script. */
+function isThirdPartyGsiError(event: SentryTypes.ErrorEvent): boolean {
+  const frames = (event.exception?.values ?? []).flatMap(value => value.stacktrace?.frames ?? []);
+  if (frames.length === 0) return false;
+  return frames.every(frame => GSI_SCRIPT.test(String(frame.filename ?? frame.abs_path ?? "")));
 }
 
 // Every field that can echo a page URL, a request or a caught error goes
