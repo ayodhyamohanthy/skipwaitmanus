@@ -49,3 +49,4 @@ No other files are owned. If the first-screen placement cannot be met without re
 ## Status
 
 - REFER-conversation-phone-decision: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main `bb560662ab`.
+- REFER-conversation-phone-decision: in progress — DeepSeek · 90df — 2027-01-01 — branch agent/queue/refer-conversation-phone-decision
