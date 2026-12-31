@@ -265,12 +265,16 @@ describe("public company directory routes", () => {
 
 describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", () => {
   it("answers present only for wordmarks whose company has a verified referrer, and unknown slugs are false", async () => {
+    const getCompanySlugReferrerPresence = vi.fn(async () => new Map<string, "present" | "none">([
+      ["stripe", "present"] as const,
+      ["openai", "none"] as const,
+    ]));
     const getCompanyDirectoryEntry = vi.fn(async (slug: string) => {
       if (slug === "stripe") return { ...wipro, slug, referrerPresence: "present" as const };
       if (slug === "openai") return { ...wipro, slug, referrerPresence: "none" as const };
       return undefined;
     });
-    const { app } = appWith({ getCompanyDirectoryEntry });
+    const { app } = appWith({ getCompanySlugReferrerPresence, getCompanyDirectoryEntry });
     const response = await request(app).get("/api/landing/wordmarks");
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("public, max-age=60");
@@ -283,12 +287,31 @@ describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", (
       { slug: "ibm", present: false },
     ] });
     expect(landingWordmarksResponseSchema.parse(response.body)).toEqual(response.body);
-    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...LANDING_PRESENCE_COMPANIES]);
+    // PERF-wordmarks-batch: the hero wordmarks come from one pass, and only the slugs it did not answer fall back to
+    // the per-slug entry (D-536's opening-only company page).
+    expect(getCompanySlugReferrerPresence).toHaveBeenCalledExactlyOnceWith([...LANDING_PRESENCE_COMPANIES]);
+    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual(["coinbase", "pinterest", "mongodb", "ibm"]);
+  });
+
+  it("reads the directory once for every hero wordmark", async () => {
+    const getCompanySlugReferrerPresence = vi.fn(async () => new Map<string, "present" | "none">(
+      LANDING_PRESENCE_COMPANIES.map(slug => [slug, "present"] as const),
+    ));
+    const getCompanyDirectoryEntry = vi.fn(async () => undefined);
+    const { app } = appWith({ getCompanySlugReferrerPresence, getCompanyDirectoryEntry });
+    const response = await request(app).get("/api/landing/wordmarks");
+    expect(response.status).toBe(200);
+    expect(response.body.wordmarks.every((entry: { present: boolean }) => entry.present)).toBe(true);
+    expect(getCompanySlugReferrerPresence).toHaveBeenCalledExactlyOnceWith([...LANDING_PRESENCE_COMPANIES]);
+    expect(getCompanyDirectoryEntry).not.toHaveBeenCalled();
   });
 
   it("carries no person, count or availability field", async () => {
+    const getCompanySlugReferrerPresence = async () => new Map<string, "present" | "none">(
+      LANDING_PRESENCE_COMPANIES.map(slug => [slug, "present"] as const),
+    );
     const getCompanyDirectoryEntry = async (slug: string) => ({ ...wipro, slug, referrerPresence: "present" as const });
-    const { app } = appWith({ getCompanyDirectoryEntry });
+    const { app } = appWith({ getCompanySlugReferrerPresence, getCompanyDirectoryEntry });
     const response = await request(app).get("/api/landing/wordmarks");
     expect(response.status).toBe(200);
     expect(JSON.stringify(response.body)).not.toMatch(/person|email|count|available|referrerId|name|userId/i);
@@ -296,8 +319,9 @@ describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", (
   });
 
   it("answers the existing sanitised 503 and never caches when the directory is unavailable", async () => {
-    const getCompanyDirectoryEntry = vi.fn(async () => { throw new CompanyDirectoryUnavailableError(); });
-    const { app } = appWith({ getCompanyDirectoryEntry });
+    const getCompanySlugReferrerPresence = vi.fn(async () => { throw new CompanyDirectoryUnavailableError(); });
+    const getCompanyDirectoryEntry = vi.fn(async () => undefined);
+    const { app } = appWith({ getCompanySlugReferrerPresence, getCompanyDirectoryEntry });
     const response = await request(app).get("/api/landing/wordmarks");
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toBe("no-store");
