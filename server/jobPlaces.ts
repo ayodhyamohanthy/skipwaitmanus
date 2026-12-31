@@ -25,6 +25,8 @@ export interface CompiledPlaceQuery {
   readonly placeIds: readonly number[];
   /** Folded whole-word terms looked for in each source location (see `foldPlaceText`). */
   readonly rawTerms: readonly string[];
+  /** D-816: the dominant city's bare name, looked for only in a source location that resolves to no place. */
+  readonly bareNameTerms: readonly string[];
 }
 
 export interface JobPlaceResolver {
@@ -32,6 +34,8 @@ export interface JobPlaceResolver {
   matcher(query: string): (locations: readonly string[], workMode?: string) => boolean;
   compile(query: string): CompiledPlaceQuery;
   option(location: string): JobPlaceOption | null;
+  /** JOBS-place-word-inside-name: whether one source location matches a compiled query's text terms. */
+  textMatches(query: CompiledPlaceQuery, location: string): boolean;
   /** D-1036: the filter options a source location belongs to. One, except a bare code with two meanings ("IN" is
    *  India and Indiana), which is offered as two labelled places and never as one unlabelled option. */
   options?(location: string): JobPlaceOption[];
@@ -381,11 +385,32 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.
     const only = matches.length === 1 ? matches[0] : undefined;
     const widen = Boolean(only && parts.length > 1 && parts.slice(1).some(isRegionQualifier) && dominantCity(only));
-    const rawTerms = widen && only ? Array.from(new Set([...baseRawTerms, ...normalizedTerms(only.name)])) : baseRawTerms;
+    const bareNameTerms = widen && only ? normalizedTerms(only.name).filter(term => !baseRawTerms.includes(term)) : [];
     return Object.freeze({
       remoteOnly: remote && parts.length === 0, requireRemote: remote,
-      placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...rawTerms]),
+      placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...baseRawTerms]),
+      bareNameTerms: Object.freeze([...bareNameTerms]),
     });
+  };
+  /** JOBS-place-word-inside-name: a term found only inside another known place's name names that place, not
+   *  this one ("york" in "New York", "orleans" in "New Orleans", live 31 Dec 2026: 4,266 New York jobs under
+   *  "York, England, United Kingdom"). A part that equals the term, or text that names no place, still matches. */
+  const termIn = (term: string, location: string): boolean => {
+    if (!` ${fold(location)} `.includes(` ${term} `)) return false;
+    const containing = parseLocation(location).parts.map(fold).filter(part => ` ${part} `.includes(` ${term} `));
+    if (containing.length === 0) return true;
+    const named = new Set((byTerm.get(term) ?? []).map(place => place.id));
+    // A part keeps the match when it is the term, names no known place, or names a place inside one the term
+    // names ("Mexico City" lies in Mexico); "New York" names no York and "West Virginia" lies in no Virginia.
+    return containing.some(part => part === term
+      || !byTerm.has(part) || (byTerm.get(part) ?? []).some(place => idsOf(place).some(id => named.has(id))));
+  };
+  const textMatches = (query: CompiledPlaceQuery, location: string): boolean => {
+    if (query.rawTerms.some(term => termIn(term, location))) return true;
+    // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
+    // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
+    return query.bareNameTerms.length > 0 && query.bareNameTerms.some(term => termIn(term, location))
+      && resolve([location]).placeIds.length === 0;
   };
   const matcher = (query: string) => {
     const compiled = compile(query);
@@ -394,10 +419,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       if (compiled.remoteOnly) return resolved.remote;
       if (compiled.requireRemote && !resolved.remote) return false;
       if (compiled.placeIds.some(id => resolved.placeIds.includes(id))) return true;
-      return locations.some(location => {
-        const haystack = ` ${fold(location)} `;
-        return compiled.rawTerms.some(term => haystack.includes(` ${term} `));
-      });
+      return locations.some(location => textMatches(compiled, location));
     };
   };
 
@@ -430,7 +452,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       .map(place => ({ label: labelOf(place), kind: "place" as const, name: fold(place.name), city: place.kind === "city" }));
   };
 
-  return Object.freeze({ resolve, matcher, compile, option, options });
+  return Object.freeze({ resolve, matcher, compile, option, options, textMatches });
 }
 
 let bundledResolver: Promise<JobPlaceResolver> | undefined;
