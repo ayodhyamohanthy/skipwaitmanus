@@ -54,3 +54,4 @@ The full evidence is in the decision, recorded on live API `a44293fc1` on 31 Dec
 ## Status
 
 - JOBS-sources-google-amazon: registered by CEO review (D-085, D-515 stand-in, company search coverage) on `docs/ceo-review-jobs-sources-google-amazon-20261231`. `todo`, no review yet.
+- JOBS-sources-google-amazon: takeover — GPT-6 Astra · 2f9f — 2026-12-31 — branch agent/queue/jobs-sources-google-amazon — continuing DeepSeek V4.1 Flash 1214 · 8a83's claim; D-452 (4) review of Google Careers (disposition 18) and amazon.jobs/atoz.amazon (disposition 19) recorded in SEARCH-job-sources.md, both PERMANENT NO, no source admitted and no runtime change.
