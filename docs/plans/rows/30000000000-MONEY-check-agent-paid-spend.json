@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-check-agent-paid-spend.md",
   "tier": 2,
   "lane": "money-check-agent-paid-spend",
-  "branch": "agent/queue/money-check-agent-paid-spend",
+  "branch": "agent/queue/money-check-agent-paid-spend-20261231",
   "status": "todo",
   "syncedTo": "D-30000000000",
   "dependsOn": [],

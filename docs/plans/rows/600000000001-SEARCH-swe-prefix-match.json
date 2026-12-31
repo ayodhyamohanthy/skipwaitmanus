@@ -1,0 +1,22 @@
+{
+  "id": "SEARCH-swe-prefix-match",
+  "title": "Search 'swe' lists Swedish and Sweden jobs (40 of 43) instead of Software Engineer roles: 'swe' has no SYNONYM_EQUIVALENCES entry, so server/jobTitleFulltext.ts:32 builds +swe* and matches Swedish/Sweden by prefix while JOB_TITLE_VOCABULARY and TECH_WORD_PLACE_ALIASES already treat 'swe' as a software-engineer title word. Add 'swe' to the software-engineer synonym group so it reads as its own word and finds Software Engineer roles (fixing q=swe and q=swe engineer)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-swe-prefix-match.md",
+  "tier": 2,
+  "lane": "search-swe-prefix-match",
+  "branch": "agent/queue/search-swe-prefix-match",
+  "status": "todo",
+  "syncedTo": "D-600000000001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/jobTitleTerms.ts",
+    "shared/jobTitleTerms.test.ts",
+    "server/jobTitleFulltext.ts",
+    "server/jobTitleFulltext.test.ts",
+    "docs/plans/SEARCH-swe-prefix-match.md",
+    "docs/plans/rows/600000000001-SEARCH-swe-prefix-match.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 31 Dec 2026, origin/main 7dd6d9c21; code, tests and live API read. Live probe ~11:50 UTC: GET https://skipwait.me/api/jobs/results?q=swe answers total 43, all 43 read: 40 name Sweden or Swedish in title or location (e.g. Freelance Learning Content Reviewer: Swedish for English Speakers at Babbel; Senior Regulatory Counsel, Sweden at Trustly; Business Development Representative - Swedish Speaking at Cloudflare), 4 contain the whole word SWE (Senior Solutions Architect - SWE at GitLab, also Sweden; Site Reliability Engineer - SWE at RevenueCat, UK; Technical Lead, SWE at Kastle, San Francisco; Senior Research Engineer, SWE at Turing, US): 39 Sweden/Swedish-only, 3 SWE-only, 1 both. q=swe%20engineer and q=swe%20developer each total 5 (3 Sweden/Swedish roles, 2 SWE titles); control q=software%20engineer total 4393 with Lead Software Engineer first. Live SSR /jobs?q=swe repeats Sweden titles (48 occurrences of Sweden in the snapshot). Cause: shared/jobTitleTerms.ts:59-99 SYNONYM_EQUIVALENCES has no 'swe' entry, software-engineer group at :61 is [\"sde\", \"software development engineer\", \"software engineer\"]; isSynonymStem (:102-103) false for swe; jobTitleTermRequiresWordEnd (:333-335 via endsAtWordEnd :328-329) false (3 letters is not short <=2, not a stem, not multi-word, not a technical-skill term); server/jobTitleFulltext.ts:23-32 booleanTerm therefore returns swe* and buildTitleFulltext (:77) turns q=swe into +swe*. server/jobExplorerStore.ts:233,278 uses buildTitleFulltext for the title search. BUG-7477 (shared/jobTitleTerms.test.ts:212; server/jobTitleFulltext.test.ts:63) and BUG-7490 (:248; :70) fixed the same prefix reading for mechanic, office, care, bar and car, art, pet, law, fire, web, tax. The rest of the search already treats swe as a job-title word: JOB_TITLE_VOCABULARY (shared/jobTitleTerms.ts:220) lists swe beside sde and software; TECH_WORD_PLACE_ALIASES (server/locationSearch.ts:515-518, D-931) guards swe from a place split; D-931 packet recorded q=swe 26 and q=swe engineer 105 Sweden jobs. Not covered: BUG-7477 and BUG-7490 fixed only their words; intern whole-word fix (55a349860) on main; SEARCH-tech-word-place-alias (D-931) done guards the place split; SEARCH-universal (0019) is the /explore box; no row, packet, decision, issue or open PR names swe as a title-term prefix match; open PRs #7523, #7550 and #7464 touch other search words. Fix per packet docs/plans/SEARCH-swe-prefix-match.md: shared/jobTitleTerms.ts adds \"swe\" to the software-engineer group at :61 ([\"sde\", \"software development engineer\", \"software engineer\", \"swe\"]); red-first pins in shared/jobTitleTerms.test.ts (swe finds Software Engineer, Site Reliability Engineer - SWE, Technical Lead, SWE; not Swedish/Sweden titles) and server/jobTitleFulltext.test.ts (plan for swe has no swe*, booleanQuery +(sde \"software development engineer\" \"software engineer\" swe), phraseQuery \"swe\"; BUG-7477/7490 loop extended with [swe, swe*]); server/jobTitleFulltext.ts changes only if the group alone cannot produce the plan. Out of scope: other search words or synonym groups, server/locationSearch.ts, JOB_TITLE_VOCABULARY, ranking order, /api/search, /explore, shared/jobsResults.ts, filters, schema, migration, route, switch, env key, dependency, price, money rule, login, identity, privacy, legal text. Packet docs/plans/SEARCH-swe-prefix-match.md."
+}

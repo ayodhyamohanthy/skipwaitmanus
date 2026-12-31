@@ -1,7 +1,7 @@
 import { getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { companies, companyDomains, jobs, profiles, referralRequests, referralTransitionEvents, referrerFastTrackLinks } from "../drizzle/schema";
+import { canonicalPeople, companies, companyDomains, jobs, profiles, referralRequests, referralTransitionEvents, referrerFastTrackLinks, users } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { loadImpactCard } from "./impactCard";
 
@@ -27,20 +27,24 @@ const at = (iso: string) => new Date(iso);
 
 const link = (over: Row = {}): Row => full(referrerFastTrackLinks, { id: 1, referrerId: REFERRER, companyDomain: "acme.com", linkCode: "abc12345", vanityAlias: "QuietFalcon", isActive: true, ...over });
 /** The referrer's profile: a verified employee at the link's company by default (F3). */
-const profile = (over: Row = {}): Row => full(profiles, { id: 1, userId: REFERRER, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: at("2026-01-05T00:00:00.000Z"), ...over });
+const profile = (over: Row = {}): Row => full(profiles, { id: 1, userId: REFERRER, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: at("2026-01-05T00:00:00.000Z"), workEmailBouncedAt: null, ...over });
+const user = (over: Row = {}): Row => full(users, { id: REFERRER, openId: "referrer-9", email: "ref@acme.com", suspended: false, canonicalPersonId: 1, ...over });
+const person = (over: Row = {}): Row => full(canonicalPeople, { id: 1, suspended: false, ...over });
 const companyDomain = (): Row => full(companyDomains, { id: 1, companyId: 5, domain: "acme.com", isPrimary: true });
 const company = (status = "listed"): Row => full(companies, { id: 5, slug: "acme", name: "Acme", initials: "AC", industry: "Software", location: "Remote", functions: "[]", blurb: "", status, sortOrder: 0 });
 /** An answered ask. `visibleAt` is the coverage clock; null falls back to createdAt. */
 const ask = (id: number, createdAt: string, visibleAt: string | null, over: Row = {}): Row => full(referralRequests, { id, jobId: 11, jobSeekerId: 7, referrerId: REFERRER, status: "approved", createdAt: at(createdAt), coverageVisibleAt: visibleAt === null ? null : at(visibleAt), ...over });
 const event = (id: number, requestId: number, action: string, resultingStatus: string, createdAt: string, actorUserId = REFERRER): Row => full(referralTransitionEvents, { id, referralRequestId: requestId, operationKey: `${action}:${id}`, actorUserId, action, fromStatus: "pending", resultingStatus, resultingRevision: id, createdAt: at(createdAt) });
 
-type Seed = { links?: Row[]; domains?: Row[]; companies?: Row[]; jobs?: Row[]; asks?: Row[]; events?: Row[]; profiles?: Row[] };
+type Seed = { links?: Row[]; domains?: Row[]; companies?: Row[]; jobs?: Row[]; asks?: Row[]; events?: Row[]; profiles?: Row[]; users?: Row[]; people?: Row[] };
 /** The employer an ask belongs to: `jobs.company` holds the canonical domain. */
 const job = (id: number, companyDomain: string): Row => full(jobs, { id, title: "Designer", company: companyDomain, location: "Remote", seniority: "Mid", employmentType: "Full-time", workMode: "Remote", description: "x" });
 function seed(over: Seed = {}) {
   store.reset([
     [referrerFastTrackLinks, over.links ?? [link()]],
     [profiles, over.profiles ?? [profile()]],
+    [users, over.users ?? [user()]],
+    [canonicalPeople, over.people ?? [person()]],
     [companyDomains, over.domains ?? [companyDomain()]],
     [companies, over.companies ?? [company()]],
     [jobs, over.jobs ?? [job(11, "acme.com")]],
@@ -61,6 +65,7 @@ const threeAnswers = () => ({
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+  vi.stubEnv("REVERIFY_ENFORCE", "true");
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(store.db);
 });
@@ -117,6 +122,33 @@ describe("loadImpactCard: the gates", () => {
     const scoped = { domains: family(), links: [link({ companyDomain: "acme.io" })], jobs: [job(11, "acme.com"), job(12, "oldco.com")] };
     seed({ ...scoped, asks: asks.map(row => row.id === 603 ? { ...row, jobId: 12 } : row), events });
     expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+  });
+
+  it("D-66000000000: insufficient for a suspended owner, a suspended canonical person, a stale work email and a bounced work email", async () => {
+    const { asks, events } = threeAnswers();
+    seed({ asks, events, users: [user({ suspended: true })] });
+    expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+
+    seed({ asks, events, people: [person({ suspended: true })] });
+    expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+
+    const later = new Date("2026-11-20T12:00:00.000Z");
+    seed({ asks, events, profiles: [profile({ workEmailVerifiedAt: at("2026-10-16T00:00:00.000Z") })] });
+    expect(await loadImpactCard(REFERRER, later)).toEqual({ state: "insufficient" });
+
+    seed({ asks, events, profiles: [profile({ workEmailBouncedAt: at("2026-10-20T00:00:00.000Z") })] });
+    expect(await loadImpactCard(REFERRER, NOW)).toEqual({ state: "insufficient" });
+  });
+
+  it("D-66000000000: the fixed D-393 sandbox referrer keeps a ready card with an old verification date (control)", async () => {
+    const { asks, events } = threeAnswers();
+    const later = new Date("2026-11-20T12:00:00.000Z");
+    seed({
+      asks, events,
+      users: [user({ email: "referrer@reviewer.skipwait.me" })],
+      profiles: [profile({ workEmailVerifiedAt: at("2026-10-16T00:00:00.000Z") })],
+    });
+    expect(await loadImpactCard(REFERRER, later)).toMatchObject({ state: "ready", screenName: "QuietFalcon" });
   });
 
   it("insufficient when the company is not listed", async () => {
