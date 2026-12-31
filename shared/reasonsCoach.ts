@@ -5,7 +5,7 @@ import {
   reasonsCoachMicrosSchema, reasonsCoachPolicySchema, reasonsCoachTimeSchema,
 } from "./reasonsCoachBudget";
 
-// D-264: the server is on (wrangler.jsonc:126); the web stays deliberately hidden
+// D-264: the server is on (wrangler.jsonc:130); the web stays deliberately hidden
 // (.github/workflows/deploy-pages.yml:191). These local caps alone do not prove provider readiness.
 import { runtimeFlag } from "./runtimeFlag";
 

@@ -649,19 +649,49 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(server.posts).toEqual([]);
   });
 
-  // The runner end to end with a scripted browser: every page step is inert, only the demo API answers.
-  function runnerFixture(server: ReturnType<typeof sandbox>) {
+  // Script the signed-out referrer journey and the demo API. Other keyboard targets stay inert.
+  function runnerFixture(server: ReturnType<typeof sandbox>, { acceptAnswer = true, returnTo = "/referrer-setup" } = {}) {
     const events: string[] = [];
     const signIns: string[] = [];
+    const referrerSteps: string[] = [];
     const page = () => {
       let url = "about:blank";
+      let answered = false;
+      let focus: string | null = null;
+      const role = '[role="group"][aria-label="I am here to"] > button:nth-child(2)';
+      const yes = '[data-testid="refer-policy"] button:text-is("Yes")';
+      const commit = 'a[data-testid="refer-commit"]';
+      // The link is focusable even when the policy choice fails to register.
+      const targets = () => url.endsWith("/sign-in") ? [role] : url.includes("/refer?") ? [yes, commit] : [];
       return {
         setViewportSize: async () => {}, close: async () => {}, screenshot: async () => {},
         goto: async (target: string) => { url = target; return { status: () => 200 }; },
         url: () => url,
-        locator: () => ({ first: () => ({ waitFor: async () => {} }), waitFor: async () => {}, count: async () => 0, evaluate: async () => false }),
-        waitForLoadState: async () => {}, waitForURL: async () => {}, waitForResponse: async () => ({}),
-        keyboard: { press: async () => {}, type: async () => {} },
+        locator: (selector: string) => ({
+          first: () => ({ waitFor: async () => {} }),
+          count: async () => targets().includes(selector) ? 1 : 0, evaluate: async () => selector === focus,
+          waitFor: async () => {
+            if (selector.includes('data-answer="yes"') && !answered) throw Error("answer did not register");
+            if (selector.includes("referrer-work-email-otp")) {
+              if (!url.includes("/sign-in?intent=referrer")) throw Error("work email unavailable");
+              if (selector.includes('input[type="email"]')) referrerSteps.push("email visible");
+            }
+          },
+        }),
+        waitForLoadState: async () => {}, waitForResponse: async () => ({}),
+        waitForURL: async (match: (url: URL) => boolean) => { if (!match(new URL(url))) throw Error("unexpected route"); },
+        keyboard: {
+          press: async (key: string) => {
+            const controls = targets();
+            if (!controls.length && !url.includes("intent=referrer")) return;
+            referrerSteps.push(key);
+            if (key === "Tab") focus = controls[controls.indexOf(focus ?? "") + 1] ?? null;
+            else if (focus === role && key === "Space") url = new URL("/refer?returnTo=%2Freferrer-setup", url).href;
+            else if (focus === yes && key === "Space") answered = acceptAnswer;
+            else if (focus === commit && key === "Enter") url = new URL(`/sign-in?intent=referrer&returnTo=${encodeURIComponent(returnTo)}`, url).href;
+          },
+          type: async () => { if (url.includes("intent=referrer")) referrerSteps.push("typed"); },
+        },
         evaluate: async () => ({ selector: "a", visible: true, focusVisible: true, insideDialog: true }),
         getByRole: () => ({ isVisible: async () => false }),
       };
@@ -698,8 +728,25 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const run = (passwords: Record<string, string>, fetchText: (url: string) => Promise<string> = steadyRelease) => runA11y({
       passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000, fetchText,
     });
-    return { events, signIns, run };
+    return { events, signIns, referrerSteps, run };
   }
+
+  it("BUG-7480: follows the employer policy by keyboard at every width and stops at the work-email input", async () => {
+    const { run, referrerSteps } = runnerFixture(sandbox());
+    const { summary } = await run({});
+    const referrer = summary.roles.find(role => role.role === "a11y-referrer");
+    expect(referrer.routes.filter(entry => entry.route === "/sign-in")).toEqual([1280, 390, 320].map(width =>
+      expect.objectContaining({ width, status: 200, fails: [], capture: expect.stringContaining("referrer-intent") })));
+    expect(referrerSteps).toEqual([1280, 390, 320].flatMap(() => ["Tab", "Space", "Tab", "Space", "Tab", "Enter", "email visible"]));
+  });
+
+  it.each([{ acceptAnswer: false }, { returnTo: "/requests" }])("BUG-7480: fails the sign-in scan on an unconfirmed answer or lost destination (%j)", async options => {
+    const { run, referrerSteps } = runnerFixture(sandbox(), options);
+    const { summary } = await run({});
+    const referrer = summary.roles.find(role => role.role === "a11y-referrer");
+    expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/sign-in", fails: expect.arrayContaining(["work-email sign-in screen could not be reached"]) }));
+    if (options.acceptAnswer === false) expect(referrerSteps).not.toContain("Enter");
+  });
 
   it("makes the request before the referrer checks, withdraws it after them and records its id, ledger keys and cleanup", async () => {
     // The crashed run's leftover still holds one of the three free referrals until it is swept.
