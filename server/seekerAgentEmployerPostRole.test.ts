@@ -1,9 +1,9 @@
 // AGENT-ACT-employer-post-role (D-45000, D-443 (2)): an agent acting for an approved employer posts
 // the grant owner's own urgent (hiring_now) role through the same publishEmployerOpportunity store
 // the person's POST /api/employer/opportunities calls. It needs the `send` scope, publishes only
-// under the grant owner's own approved employer account, keeps every other employer write
-// person-only, and its audit event carries only the outcome — never a role title, link, location,
-// compensation or company domain.
+// under the grant owner's own approved employer account, keeps unlocking a profile, buying unlock
+// credits and ATS connections person-only, and its audit event carries only the outcome — never a
+// role title, link, location, compensation or company domain.
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -371,7 +371,6 @@ describe("person employer writes stay unchanged (D-45000, D-443 (2))", () => {
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
       ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/unlock"],
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
-      ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
       ["get", "/api/agent/v1/employer/ats/connections"],

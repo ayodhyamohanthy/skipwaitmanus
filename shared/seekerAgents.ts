@@ -1494,6 +1494,23 @@ export const agentEmployerOpportunityPostResponseSchema = z.strictObject({
 export type AgentEmployerOpportunityPostResponse = z.infer<typeof agentEmployerOpportunityPostResponseSchema>;
 
 /**
+ * D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the sponsorship the agent route answers —
+ * the same `{ sponsorship }` shape the person's `POST /api/employer/opportunities/:opportunityId/sponsor`
+ * returns (public fields only, never a company domain, owner id, role title or link).
+ */
+export const agentEmployerSponsorResponseSchema = z.strictObject({
+  sponsorship: z.strictObject({
+    opportunityId: z.number().int().positive(),
+    tier: z.enum(["featured", "spotlight"]),
+    sponsoredUntil: z.string(),
+    creditsSpent: z.number().int().nonnegative(),
+    credits: z.number().int().nonnegative(),
+    replayed: z.boolean(),
+  }),
+});
+export type AgentEmployerSponsorResponse = z.infer<typeof agentEmployerSponsorResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own employer spend history as the agent
  * route returns it — the same rows `listEmployerSpendHistory` returns for the person's
  * `GET /api/employer/spend-history` (kind-specific fields and ISO dates), never another account's rows.
@@ -2242,6 +2259,16 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): sponsoring the grant owner's own role needs the `send` scope. */
+  employerSponsorScope: "Sponsoring a role needs the send scope.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 503 sentence while paid placement is paused (nothing charged). */
+  employerSponsorPaused: "Paid placement is paused right now. Nothing was charged — please try again later.",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a tier other than featured or spotlight. */
+  employerSponsorInvalid: "Choose a featured or spotlight sponsorship tier",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the person route's own 400 sentence for a malformed opportunity reference. */
+  employerSponsorInvalidReference: "Invalid opportunity reference",
+  /** D-443 (2), D-7000000000 (AGENT-ACT-employer-sponsor): the employer sponsorship store is unavailable right now. */
+  employerSponsorUnavailable: "Sponsoring this role is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
   employerIntroScope: "Requesting an intro needs the send scope.",
   /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */
