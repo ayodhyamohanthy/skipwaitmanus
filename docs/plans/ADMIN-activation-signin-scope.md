@@ -47,4 +47,4 @@
 
 ## Status
 
-- ADMIN-activation-signin-scope: in progress — ZCode deepseek-v4.1 · 0bc9 — 2026-12-31 — branch agent/queue/admin-activation-signin-scope.
+- ADMIN-activation-signin-scope: done — c07e65b5fe — ZCode deepseek-v4.1 · 0bc9 — 2026-12-31 — branch agent/queue/admin-activation-signin-scope — sign-in loop skips actor-account events failing `isDemandEligibleSeeker` before `people`/`firstSignInByAccount`; `readActivationAuthEventsSince` left-joins `users`/`canonicalPeople` and returns `role`, `userSuspended`, `personSuspended`; red-first shared 1 failed then 82 pass and server 1 failed then 4 pass, focused 86/86; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass on main `db88bdedf6`; full local vitest 37,075 passed with 12 failures in 12 unrelated files (3 Mac-env script tests `branchHygiene`/`syncClone`/`syncTidy`; 9 rate-limit/timing files passing serially 353/353); exact-head CI and post-release live readback pending (unverified).

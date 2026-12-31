@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-activation-signin-scope",
   "branch": "agent/queue/admin-activation-signin-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
