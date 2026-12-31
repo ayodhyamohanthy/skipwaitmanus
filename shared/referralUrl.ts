@@ -18,7 +18,30 @@ const reviewedEmployerLinks = new Map<string, ReviewedEmployer>([
 // then an optional port, then a path, query, fragment or the end.
 const BARE_HOST_LINK = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?(?:[/?#]|$)/i;
 const EMBEDDED_WEB_LINK = /https?:\/\/[^\s<>"'`]+/i;
-const WRAPPING = /^[\s<>"'`({[]+|[\s<>"'`)}\]]+$/g;
+// CodeQL js/polynomial-redos (31 Dec 2026): these trims used `[.,;:!?]+$` and `^[...]+|[...]+$` on pasted text,
+// which backtracks quadratically on a long run of punctuation or whitespace. They are linear scans now.
+const SENTENCE_PUNCTUATION = ".,;:!?";
+const TRAILING_LINK_PUNCTUATION = ".,;:!?)]}";
+const WRAP_LEADING = "<>\"'`({[";
+const WRAP_TRAILING = "<>\"'`)}]";
+
+function trimTrailingChars(value: string, chars: string): string {
+  let end = value.length;
+  while (end > 0 && chars.includes(value.charAt(end - 1))) end -= 1;
+  return value.slice(0, end);
+}
+
+function isWrapperChar(ch: string, chars: string): boolean {
+  return chars.includes(ch) || /\s/.test(ch);
+}
+
+function trimWrapping(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isWrapperChar(value.charAt(start), WRAP_LEADING)) start += 1;
+  while (end > start && isWrapperChar(value.charAt(end - 1), WRAP_TRAILING)) end -= 1;
+  return value.slice(start, end);
+}
 
 function parsedWebUrl(candidate: string): URL | null {
   try {
@@ -47,14 +70,15 @@ export function completeTargetRoleUrl(value: string): string {
   if (embedded) {
     // Sentence punctuation after a pasted link is not part of it; a closing
     // bracket is kept only when the link opened one (Wikipedia-style paths).
-    let link = embedded.replace(/[.,;:!?]+$/, "");
-    while (/[)\]}]$/.test(link) && !/[([{]/.test(link)) link = link.slice(0, -1).replace(/[.,;:!?]+$/, "");
+    let link = trimTrailingChars(embedded, SENTENCE_PUNCTUATION);
+    while (/[)\]}]$/.test(link) && !/[([{]/.test(link)) link = trimTrailingChars(link.slice(0, -1), SENTENCE_PUNCTUATION);
     if (parsedWebUrl(link)) return link;
   }
-  const bare = trimmed.replace(/[.,;:!?]+$/, "").replace(WRAPPING, "").replace(/[.,;:!?]+$/, "");
+  const bare = trimTrailingChars(trimWrapping(trimTrailingChars(trimmed, SENTENCE_PUNCTUATION)), SENTENCE_PUNCTUATION);
   if (/\s/.test(bare)) {
     // Text around a "www." link without its scheme ("Apply here: www.acme.com/jobs/1").
-    const www = bare.match(/(?:^|[\s(<"'`])(www\.[^\s<>"'`]+)/i)?.[1]?.replace(/[.,;:!?)\]}]+$/, "");
+    const wwwMatch = bare.match(/(?:^|[\s(<"'`])(www\.[^\s<>"'`]+)/i)?.[1];
+    const www = wwwMatch === undefined ? undefined : trimTrailingChars(wwwMatch, TRAILING_LINK_PUNCTUATION);
     const completed = www && BARE_HOST_LINK.test(www) ? `https://${www}` : null;
     return completed && parsedWebUrl(completed) ? completed : value;
   }

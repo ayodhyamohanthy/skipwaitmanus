@@ -64,3 +64,4 @@
 ## Status
 
 - AGENT-ACT-referrer-colleague-invite: todo — registered by CEO review (D-085, D-515) on origin/main `7d365bc046debf9741ac075e2e01e787493ab28d`, 31 Dec 2026; packet and row only, no runtime change yet.
+- AGENT-ACT-referrer-colleague-invite: in progress — DeepSeek · 38fb — 2026-12-31 — branch agent/queue/agent-act-referrer-colleague-invite.
