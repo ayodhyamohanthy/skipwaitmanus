@@ -530,6 +530,26 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(panel.queryByText("early to mid")).toBeNull();
   });
 
+  // D-11000000000000000000 (ADMIN-baseline-subscribers-excluded-note): the Paying
+  // subscribers figures count market wallets only (D-1300000000), so the panel names
+  // the accounts it excludes, with the plan mix and with the empty plan-mix line.
+  it("says on the Paying subscribers panel which accounts are excluded (D-11000000000000000000)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("Sandbox, operator, admin and suspended accounts are excluded.")).toBeTruthy();
+  });
+
+  it("keeps the Paying subscribers exclusion note over the empty plan-mix line", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, subscribers: { paid: 0, trialing: 0, byPlan: [] } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Paying subscribers" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("No paid plan is active yet.")).toBeTruthy();
+    expect(panel.getByText("Sandbox, operator, admin and suspended accounts are excluded.")).toBeTruthy();
+  });
+
   // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
   // screen-reader users need to reach each scroll wrapper and hear which table it is
   // (axe scrollable-region-focusable).
