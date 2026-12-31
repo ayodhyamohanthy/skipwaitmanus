@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-verify-0187-obligations.md",
   "tier": 2,
   "lane": "money-verify-0187-obligations",
-  "branch": "agent/queue/money-verify-0187-obligations",
+  "branch": "agent/queue/money-verify-0187-obligations-20270101",
   "status": "todo",
   "syncedTo": "D-1000000000000000000000000000000",
   "dependsOn": [],
