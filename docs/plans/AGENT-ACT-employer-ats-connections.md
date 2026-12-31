@@ -73,4 +73,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-ats-connections: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `c070a8d8c7071077edd67c2d2d8c2d86b8f6ef78`.
+- AGENT-ACT-employer-ats-connections: in progress — DeepSeek Flash · ebb9 — 2026-12-31 — branch agent/queue/agent-act-employer-ats-connections
