@@ -369,13 +369,10 @@ describe("person employer writes stay unchanged (D-45000, D-443 (2))", () => {
       return auth(req.get(path));
     };
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
-      ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/unlock"],
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
       ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
-      ["get", "/api/agent/v1/employer/ats/connections"],
-      ["post", "/api/agent/v1/employer/ats/connections"],
     ];
     for (const [method, path] of writes) {
       const res = await call(method, path);

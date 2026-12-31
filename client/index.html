@@ -10,7 +10,7 @@
         var dark = false;
         try {
         var path = location.pathname.replace(/([^/])\/$/, "$1");
-        var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+        var ready = ["/", "/explore", "/ask", "/requests", "/request", "/referrer-home", "/referrer", "/referrer/impact", "/referrer-setup", "/plans", "/inbox", "/alerts", "/radar"].includes(path);
         var stored = localStorage.getItem("sw-theme");
         if (stored === "dark") dark = true;
         else if (stored === "light") dark = false;

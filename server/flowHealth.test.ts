@@ -267,3 +267,20 @@ describe("flow-health drafted step read (ADMIN-funnel-ask-drafted, D-1325)", () 
     }
   });
 });
+
+// ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list travels beside the
+// top-12 slice; with no database both are empty rather than missing.
+describe("flow-health full coverage-gap list (ADMIN-coverage-gaps-full-list, D-11000000001)", () => {
+  it("carries an empty full list beside the empty slice when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      expect(health.coverageGaps).toEqual([]);
+      expect(health.coverageGapsAll).toEqual([]);
+      expect(health.coverageGapsSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
+  });
+});

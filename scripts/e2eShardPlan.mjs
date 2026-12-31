@@ -10,7 +10,7 @@
  *
  *   node scripts/e2eShardPlan.mjs --write [--shards N]   recompute e2e/shard-plan.json
  *   node scripts/e2eShardPlan.mjs --check                fail if the plan is stale, incomplete or lopsided
- *   node scripts/e2eShardPlan.mjs --files N              print shard N's spec files, one per line
+ *   node scripts/e2eShardPlan.mjs --files N [--shards M]  print shard N's spec files, one per line (M defaults to the committed plan)
  */
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ const DEFAULT_SHARDS = 4;
 // that piles the suite into one shard.
 
 const usage = () => {
-  console.error("Usage: node scripts/e2eShardPlan.mjs --write [--shards N] | --check | --files N");
+  console.error("Usage: node scripts/e2eShardPlan.mjs --write [--shards N] | --check | --files N [--shards M]");
   return 2;
 };
 
@@ -99,7 +99,13 @@ function main(args) {
   }
   if (mode === "--files") {
     const shard = args[1];
-    const { plan } = JSON.parse(readFileSync(PLAN, "utf8"));
+    // CI-main-journeys (owner, 31 Dec 2026): a push to main runs the whole suite in ONE shard, so its file list is
+    // planned for that count on the spot instead of read from the four-shard plan committed for the default. The
+    // committed plan stays four shards, because that is what the pull request, the schedule and the check use.
+    const shardsIndex = args.indexOf("--shards");
+    const { plan } = shardsIndex === -1
+      ? JSON.parse(readFileSync(PLAN, "utf8"))
+      : planShards(JSON.parse(readFileSync(TIMES, "utf8")).secondsByFile, specFiles(), Number(args[shardsIndex + 1]));
     const files = plan[shard];
     if (!files?.length) {
       console.error(`e2e-shard-plan: no shard ${shard} in ${PLAN}`);

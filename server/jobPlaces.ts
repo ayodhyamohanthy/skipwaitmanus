@@ -392,18 +392,52 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       bareNameTerms: Object.freeze([...bareNameTerms]),
     });
   };
+  /** BUG-7481: inside a part that names no known place, a known place name (a word n-gram that is a `byTerm` key)
+   *  containing the term but not equal to it says the part names that place ("new york" inside "new york city
+   *  metropolitan area"), unless that place lies inside one the term names ("mexico city" inside "Mexico"). */
+  const namesOtherPlace = (term: string, part: string, named: ReadonlySet<number>): boolean => {
+    const words = part.split(" ").filter(Boolean);
+    for (let size = words.length; size >= 1; size -= 1) {
+      for (let start = 0; start + size <= words.length; start += 1) {
+        if (start === 0 && size === words.length) continue;
+        const gram = words.slice(start, start + size).join(" ");
+        if (gram === term || !` ${gram} `.includes(` ${term} `) || !byTerm.has(gram)) continue;
+        if ((byTerm.get(gram) ?? []).some(place => idsOf(place).some(id => named.has(id)))) continue;
+        return true;
+      }
+    }
+    return false;
+  };
+  /** BUG-7481 ruling for "North York (Toronto)": a parenthetical that names a known place away from the term's
+   *  places names the part, unless the text outside it is the term or already names a known place ("Canada (EST)"
+   *  stays unresolved text, D-743). */
+  const parentheticalOtherPlace = (term: string, part: string, namedArea: ReadonlySet<number>): boolean => {
+    const parenthetical = part.match(/^(.*?)\(([^()]*)\)?(.*)$/);
+    if (!parenthetical) return false;
+    const outside = fold(`${parenthetical[1] ?? ""} ${parenthetical[3] ?? ""}`);
+    if (!outside || outside === term || candidatesFor(outside).length > 0) return false;
+    return candidatesFor(parenthetical[2] ?? "").some(place => !idsOf(place).some(id => namedArea.has(id)));
+  };
   /** JOBS-place-word-inside-name: a term found only inside another known place's name names that place, not
    *  this one ("york" in "New York", "orleans" in "New Orleans", live 31 Dec 2026: 4,266 New York jobs under
-   *  "York, England, United Kingdom"). A part that equals the term, or text that names no place, still matches. */
+   *  "York, England, United Kingdom"). A part that equals the term, or text that names no place, still matches;
+   *  BUG-7481: a part that names no known place as a whole still names another place when a known place name
+   *  inside it contains the term ("New York City Metropolitan Area"), or when its parenthetical does
+   *  ("North York (Toronto)"). */
   const termIn = (term: string, location: string): boolean => {
     if (!` ${fold(location)} `.includes(` ${term} `)) return false;
-    const containing = parseLocation(location).parts.map(fold).filter(part => ` ${part} `.includes(` ${term} `));
+    const containing = parseLocation(location).parts.map(part => ({ raw: part, folded: fold(part) }))
+      .filter(part => ` ${part.folded} `.includes(` ${term} `));
     if (containing.length === 0) return true;
     const named = new Set((byTerm.get(term) ?? []).map(place => place.id));
-    // A part keeps the match when it is the term, names no known place, or names a place inside one the term
-    // names ("Mexico City" lies in Mexico); "New York" names no York and "West Virginia" lies in no Virginia.
-    return containing.some(part => part === term
-      || !byTerm.has(part) || (byTerm.get(part) ?? []).some(place => idsOf(place).some(id => named.has(id))));
+    const namedArea = new Set<number>();
+    for (const place of byTerm.get(term) ?? []) for (const id of idsOf(place)) namedArea.add(id);
+    // A part keeps the match when it is the term, names a place inside one the term names ("Mexico City"
+    // lies in Mexico), or names no known place at all; "New York" names no York and names a New York place.
+    return containing.some(({ raw, folded }) => folded === term
+      || (byTerm.has(folded)
+        ? (byTerm.get(folded) ?? []).some(place => idsOf(place).some(id => named.has(id)))
+        : !namesOtherPlace(term, folded, named) && !parentheticalOtherPlace(term, raw, namedArea)));
   };
   const textMatches = (query: CompiledPlaceQuery, location: string): boolean => {
     if (query.rawTerms.some(term => termIn(term, location))) return true;
