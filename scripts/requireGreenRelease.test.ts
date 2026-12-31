@@ -879,7 +879,9 @@ describe.each([
       for (const s of wf.steps(diagnostic)) expect(has(s, PRODUCTION)).toBe(false);
     }
     for (const job of wf.jobs.keys()) {
-      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic))) continue;
+      // DEPLOY-journeys-gate (31 Dec 2026): journey-gate is a pre-deploy job like resolve-target - it runs before
+      // the release gate, reads only the resolved target, and holds no production command (pinned below).
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic || job === "journey-gate"))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -916,6 +918,10 @@ describe.each([
       } else if (file === "deploy-api.yml" && job === "deploy") {
         // DEPLOY-noop-is-not-a-deploy (21 Dec 2026): the deploy job carried no condition, so a dispatched run whose
         // resolve-target had already decided production was current still deployed - the same commit, again.
+        expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "journey-gate") {
+        // DEPLOY-journeys-gate (31 Dec 2026): the gate only runs when this run owes a deploy, so a dispatched run
+        // with nothing to ship never spends ten minutes testing an image it will not push.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.is_tip == 'true'"]);
       } else if (file === "deploy-api.yml" && job === "red-fallback-check") {
         // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
@@ -982,7 +988,7 @@ describe("deploy-api.yml migrations", () => {
     expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
     expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
-    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
+    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target", "journey-gate"]);
   });
   it("keeps the cleanup preflight read-only and permits no skipped-gate production fallback", () => {
     const wf = workflow("deploy-api.yml");
