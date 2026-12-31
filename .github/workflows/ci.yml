@@ -627,7 +627,12 @@ jobs:
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
-    timeout-minutes: 20
+    # OPS-e2e-push-timeout (owner, 31 Dec 2026): a push runs the whole suite in this one job and a clean runner
+    # measured 16m35s against this limit - 3.5 minutes of headroom, which a contended runner eats. Two merges
+    # twenty-five seconds apart started two full suites at once and the second was killed at 20m22s, leaving that
+    # tip with no journey verdict at all. A push gets the room it needs; a pull request runs one shard of four and
+    # keeps 20, because there the work is a quarter of this and 20 is already generous.
+    timeout-minutes: ${{ github.event_name == 'push' && 35 || 20 }}
     # GATE-e2e-shard: four shards of measured duration (scripts/e2eShardPlan.mjs). Four, not six: what CI
     # is short of is job slots, not wall time, so two fewer jobs per run buys more than two saved minutes.
     # The aggregator job below

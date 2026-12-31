@@ -44,4 +44,4 @@ The fix is merged (PR #7596 `585d91f0c8`, fix `509b45cc49`, `OPS-run-record-hone
 
 ## Status
 
-- QA-admin-jobs-run-record-readback: todo — registered by CEO review D-300000000000000000000000000000000000000000 (D-085, D-515 stand-in) on origin/main `300958b43f`, 1 Jan 2027; packet and row only, no runtime change.
+- QA-admin-jobs-run-record-readback: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/qa-admin-jobs-run-record-readback
