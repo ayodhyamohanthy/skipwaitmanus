@@ -58,6 +58,10 @@ describe("private referral HTTP routes", () => {
     let submittedCandidateMessage = "";
     let submittedCompensation: string | undefined;
     const activity: Array<{ action: string; metadata?: Record<string, unknown> }> = [];
+    // ASK-response-after-commit (owner, 31 Dec 2026): the create route used to read the seeker's whole inbox after the
+    // commit, to count their requests for a milestone line. A throw in that read answered 500 for a request that
+    // existed, and the seeker withdrew it. The spy is how this test now says the create path does not read it at all.
+    const inboxRead = vi.fn(async () => [{ id: 501 }, { id: 500 }, { id: 499 }]);
     const attachment = { id: 77, ownerId: 1, fileName: "resume.pdf", fileKey: "private/resume.pdf", mimeType: "application/pdf", fileSize: 3, referrerId: undefined as number | undefined };
     const identities = new Map([["seeker", { account: { id: 1, openId: "workos-seeker" }, primaryEmail: { emailAddress: "seeker@example.com", verification: { status: "verified" } } }], ["employee", { account: { id: 2, openId: "workos-employee" }, primaryEmail: { emailAddress: "employee@acme.com", verification: { status: "verified" } } }], ["outsider", { account: { id: 3, openId: "workos-outsider" }, primaryEmail: { emailAddress: "outsider@other.com", verification: { status: "verified" } } }]]);
     registerPrivateReferralRoutes(app, {
@@ -70,7 +74,7 @@ describe("private referral HTTP routes", () => {
       getAccessibleReferralAttachment: async (userId) => userId === 1 || userId === acceptedBy ? { ...attachment, referrerId: acceptedBy } : undefined,
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }),
       createCompanyReferralRequest: async (_userId, input) => { submittedCandidateMessage = input.personalPitch; submittedCompensation = input.compensation; return { requestId: 501, companyDomain: "acme.com", notifiedEmployees: 1 }; },
-      listJobSeekerCompanyReferrals: async () => [{ id: 501 }, { id: 500 }, { id: 499 }],
+      listJobSeekerCompanyReferrals: inboxRead,
       listCompanyReferralInbox: async () => [{ id: 501, companyDomain: "acme.com" }],
       getUnclaimedCompanyReferralPreview: async (userId, requestId) => userId === 2 && requestId === 501 && !claimedBy ? { id: requestId, candidateName: "Avery", candidateMessage: "I led a measurable product design launch.", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", attachments: [attachment] } : undefined,
       claimCompanyReferralRequest: async (userId, requestId) => { claimedBy = userId; return { requestId, claimed: true }; },
@@ -88,7 +92,12 @@ describe("private referral HTTP routes", () => {
     const malformed = await request(app).post("/api/company-referrals").set("Idempotency-Key", "00000000-0000-4000-8000-000000000001").set("x-test-user", "seeker").send({ targetRoleUrl: "acme product designer", attachmentIds: [77] });
     expect(malformed.status).toBe(400); expect(malformed.body.error).toMatch(/look like a job link/i);
     const created = await request(app).post("/api/company-referrals").set("Idempotency-Key", "00000000-0000-4000-8000-000000000001").set("x-test-user", "seeker").send({ targetRoleUrl: "https://careers.acme.com/jobs/design", attachmentIds: [77], candidateMessage: "I led a measurable product design launch.", compensation: "₹12–18 LPA" });
-    expect(created.status).toBe(201); expect(created.body.companyDomain).toBe("acme.com"); expect(created.body.lifetimeRequestCount).toBe(3);
+    expect(created.status).toBe(201); expect(created.body.companyDomain).toBe("acme.com");
+    // Before: expect(created.body.lifetimeRequestCount).toBe(3) - the count came from a post-commit inbox read.
+    // After: the response is the created row and nothing is read to build it. The milestone line is gone until that
+    // number can come from inside the create transaction.
+    expect(created.body.lifetimeRequestCount).toBeUndefined();
+    expect(inboxRead).not.toHaveBeenCalled();
     expect(submittedCandidateMessage).toBe("I led a measurable product design launch.");
     expect(submittedCompensation).toBe("₹12–18 LPA");
     expect((await request(app).get("/api/documents/77").set("x-test-user", "outsider")).status).toBe(404);
