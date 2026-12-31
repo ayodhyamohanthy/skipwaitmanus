@@ -54,3 +54,4 @@ With the new test file seeded with a drifted credits balance, an unlock row whos
 ## Status
 
 - MONEY-check-employer-credit-spend: todo — registered by CEO review (D-085, D-515) on origin/main `5c05d52a10`, 31 Dec 2026; packet and row only, no runtime change yet.
+- MONEY-check-employer-credit-spend: in progress — DeepSeek V4.1 Flash · 5413 (takeover from GPT-6 · 4605) — 2026-12-31 — branch agent/queue/money-check-employer-credit-spend — `listEmployerCreditSpendFindings` added to `server/dailyMoneyCheck.ts` (`employer_credit_balance_mismatch`, `employer_unlock_cost_mismatch`, `employer_sponsorship_cost_mismatch`; all five employer credit tables paged by id, newest `FINDINGS_PREVIEW_LIMIT`; injected in `DailyMoneyCheckDeps`, wired in `defaultMoneyCheckDeps`, called beside the employer unlock-payment slice); `server/dailyMoneyCheck.employerCredits.test.ts` 12 tests red first (10 failed before the change), green after; money-check suites 184 passed; `tsc` exit 0.
