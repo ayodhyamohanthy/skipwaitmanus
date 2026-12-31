@@ -74,3 +74,4 @@
 ## Status
 
 - AGENT-ACT-card-validation: in progress — DeepSeek · f328 — 2026-12-31 — branch agent/queue/agent-act-card-validation — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `c3ccd8b15e`; session `DeepSeek · 8243`.
+- Evidence — AGENT-ACT-card-validation — DeepSeek · f328 — 2026-12-31 — branch `agent/queue/agent-act-card-validation` @ `c142a6898c`, merged with origin/main `5c4b8e1a9b`; red first 16 failing in `server/seekerAgentCardValidation.test.ts` + `server/seekerAgentCredits.test.ts` + `scripts/llmsTxt.test.ts`; gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · full vitest 37,883 passed / 71 skipped / 14 failed locally (3 macOS env script tests on unmodified main + 11 parallel-load flakes in unrelated suites, every failing file passes serially with `--maxWorkers=1`) · build 0; live readback in the landed report after deploy.
