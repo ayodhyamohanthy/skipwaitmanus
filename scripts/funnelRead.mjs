@@ -345,6 +345,29 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "sweep.firing",
+    statements: [
+      ["sweep.runs", `SELECT r.jobName AS jobName, r.status AS status, r.startedAt AS startedAt,
+          r.finishedAt AS finishedAt, r.processedCount AS processedCount, r.failedCount AS failedCount
+        FROM jobRuns r
+        WHERE r.jobName IN ('job-catalog-sync','jobs-freshness-watchdog')
+        ORDER BY r.startedAt DESC LIMIT 24`],
+      ["sweep.count_today", `SELECT r.jobName AS jobName, COUNT(*) AS runCount,
+          MIN(r.startedAt) AS firstRun, MAX(r.startedAt) AS lastRun,
+          COALESCE(SUM(r.status = 'succeeded'), 0) AS succeeded,
+          COALESCE(SUM(r.status = 'failed'), 0) AS failedRuns
+        FROM jobRuns r
+        WHERE r.jobName IN ('job-catalog-sync','jobs-freshness-watchdog')
+          AND r.startedAt >= '2026-12-30 00:00:00'
+        GROUP BY r.jobName`],
+      ["withdraw.activity", `SELECT l.action AS action, COUNT(*) AS rowCount,
+          COUNT(DISTINCT l.actorUserId) AS actors
+        FROM operationalActivityLogs l
+        WHERE l.action LIKE 'referral_request.%'
+        GROUP BY l.action ORDER BY rowCount DESC`],
+    ],
+  },
+  {
     name: "workday.tenant_rows",
     statements: [
       ["workday.companies", `SELECT c.slug AS slug, c.id AS companyId
