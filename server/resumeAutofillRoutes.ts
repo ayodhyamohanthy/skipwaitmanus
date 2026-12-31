@@ -63,6 +63,50 @@ const RATE_LIMITED = "You've used 20 resume checks this hour. Try again next hou
 const unavailable = (): ResumeAutofillRunResult => ({ ok: false, status: 503, code: "unavailable", error: UNAVAILABLE });
 
 /**
+ * OPS-resume-autofill-503: distinct failures leave this route as the same closed 503 - a client abort at one of three
+ * checkpoints, a limiter that could not answer, a missing document, any throw from the owned lookup, storage or the
+ * parser, and the route's own catch-all. In Sentry they are indistinguishable: captureServerError carries only
+ * { route } and the SDK drops its extra, which is why an intermittent 503 running since before 2026-12-25 could not
+ * be attributed to any one of them. One structured line names the path that fired, with the person, the attachment
+ * and the elapsed time, so the next occurrence identifies itself. It reads nothing: the leading hypothesis for this
+ * route is connection pressure, so a failure path must not queue a query of its own. Nothing here carries resume
+ * text, a storage key or a dependency's message.
+ */
+
+/** Closed error names only: a dependency message can carry document text or a storage key. */
+function safeErrorName(error: unknown): string {
+  const name = error instanceof Error ? error.name : typeof error;
+  return /^[A-Za-z_$][A-Za-z0-9_$.]{0,40}$/.test(name) ? name : "unknown";
+}
+
+interface UnavailableFields {
+  readonly userId: number | null;
+  readonly attachmentId: number | null;
+  readonly elapsedMs: number;
+  readonly stage: string;
+  readonly errorName?: string;
+}
+
+function logUnavailable(path: string, fields: UnavailableFields): void {
+  console.warn("[resume-autofill] unavailable", {
+    path,
+    userId: fields.userId,
+    attachmentId: fields.attachmentId,
+    elapsedMs: fields.elapsedMs,
+    stage: fields.stage,
+    errorName: fields.errorName ?? null,
+  });
+}
+
+/** A 503 this route raises itself, with a closed reason, so the log line names the path instead of inferring it. */
+class ResumeAutofillUnavailable extends Error {
+  constructor(readonly reason: "admission_limiter_unavailable" | "document_missing") {
+    super("Resume autofill unavailable");
+    this.name = "ResumeAutofillUnavailable";
+  }
+}
+
+/**
  * D-443 (2), AGENT-ACT-resume-autofill: the owned-PDF suggestion flow the person's
  * POST /api/profile/resume-autofill route and the agent's POST /api/agent/v1/resume-autofill
  * share. Same durable per-person 20/hour key, owned lookup, PDF-only/size checks, parse and
@@ -77,7 +121,13 @@ export async function runResumeAutofill(
   const ownedResume = deps.getOwnedResume ?? getOwnedResume;
   const parsePdf = deps.parsePdf ?? parseResumeAutofillPdf;
   const now = deps.now ?? Date.now;
+  const startedAt = now();
+  let stage = "admission";
+  const log503 = (path: string, errorName?: string): void => {
+    logUnavailable(path, { userId, attachmentId, elapsedMs: now() - startedAt, stage, errorName });
+  };
   try {
+    stage = "admission";
     const admission = await consumeDurableLimits([{
       key: durableLimiterKey("resume-autofill-user", String(userId)),
       windowMs: HOUR_MS, limit: RESUME_AUTOFILL_LIMITS.requestsPerHour,
@@ -86,10 +136,11 @@ export async function runResumeAutofill(
       if (admission.reason === "rate_limited") {
         return { ok: false, status: 429, code: "rate_limited", error: RATE_LIMITED, retryAfterSeconds: admission.retryAfterSeconds };
       }
-      throw new Error("Resume autofill admission unavailable");
+      throw new ResumeAutofillUnavailable("admission_limiter_unavailable");
     }
+    stage = "owned_lookup";
     const attachment = await ownedResume(userId, attachmentId);
-    if (signal?.aborted) return unavailable();
+    if (signal?.aborted) { log503("client_aborted_after_owned_lookup"); return unavailable(); }
     if (!attachment) {
       return { ok: false, status: 404, code: "attachment_not_found", error: "That resume is not available in your account." };
     }
@@ -99,11 +150,14 @@ export async function runResumeAutofill(
     if (attachment.fileSize <= 0 || attachment.fileSize > RESUME_AUTOFILL_LIMITS.bytes) {
       return { ok: false, status: 413, code: "pdf_limit", error: "Choose a PDF up to 5 MB and 10 pages." };
     }
+    stage = "storage";
     const bytes = await deps.storageGetBytes(attachment.fileKey);
-    if (signal?.aborted) return unavailable();
-    if (!bytes) throw new Error("Resume autofill document unavailable");
+    if (signal?.aborted) { log503("client_aborted_after_storage"); return unavailable(); }
+    if (!bytes) throw new ResumeAutofillUnavailable("document_missing");
+    stage = "parse";
     const text = await parsePdf(bytes, { signal });
-    if (signal?.aborted) return unavailable();
+    if (signal?.aborted) { log503("client_aborted_after_parse"); return unavailable(); }
+    stage = "derive";
     return { ok: true, suggestions: deriveResumeAutofill(text) };
   } catch (error) {
     if (error instanceof ResumeAutofillPdfError && (error.code === "invalid_pdf" || error.code === "pdf_limit")) {
@@ -114,6 +168,11 @@ export async function runResumeAutofill(
         error: error.code === "pdf_limit" ? "Choose a PDF up to 5 MB and 10 pages with less text." : "We couldn't read that PDF. Try another PDF, or enter your details yourself.",
       };
     }
+    // A parser that rejects on abort arrives here as a contained error, so the signal decides the path before the type.
+    const path = signal?.aborted
+      ? `client_aborted_during_${stage}`
+      : error instanceof ResumeAutofillUnavailable ? error.reason : "unexpected_error";
+    log503(path, safeErrorName(error));
     return unavailable();
   }
 }
@@ -144,9 +203,13 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
     const abort = () => controller.abort();
     req.once("aborted", abort);
     res.once("close", abort);
+    const startedAt = now();
+    let userId: number | null = null;
+    let attachmentId: number | null = null;
     void (async () => {
       const identity = await deps.resolveIdentity(req);
       if (!identity) { res.status(401).json({ code: "sign_in_required", error: "Sign in to use your resume." }); return; }
+      userId = identity.account.id;
       if (Buffer.byteLength(JSON.stringify(req.body ?? {})) > BODY_LIMIT) {
         res.status(413).json({ code: "invalid_input", error: "Request body is too large" }); return;
       }
@@ -154,6 +217,7 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
       if (!input.success) {
         res.status(400).json({ code: "invalid_input", error: "Choose one of your uploaded PDF resumes." }); return;
       }
+      attachmentId = input.data.attachmentId;
       const result = await runResumeAutofill(identity.account.id, input.data.attachmentId, {
         storageGetBytes: deps.storageGetBytes, getOwnedResume: ownedResume, parsePdf, limitStore: deps.limitStore, now,
       }, controller.signal);
@@ -164,6 +228,9 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
       res.status(result.status).json({ code: result.code, error: result.error });
     })().catch(error => {
       if (controller.signal.aborted || res.destroyed) return;
+      logUnavailable("route_threw", {
+        userId, attachmentId, elapsedMs: now() - startedAt, stage: "route", errorName: safeErrorName(error),
+      });
       // Parser/provider exceptions can contain document text or storage keys. Report a closed error only.
       captureServerError(new Error("Resume autofill failed"), { route: ROUTE });
       res.status(503).json({ code: "unavailable", error: UNAVAILABLE });

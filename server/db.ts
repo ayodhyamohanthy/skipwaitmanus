@@ -2147,7 +2147,7 @@ export async function getPublicReferrerFastTrackLink(linkCode: string): Promise<
   const normalizedCode = linkCode.trim().slice(0, 64);
   if (!normalizedCode) return undefined;
   const db = await getDb(); if (!db) return undefined;
-  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
   if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
   return publicReferralLinkPayload(link.companyDomain, link.vanityAlias);
@@ -2158,7 +2158,7 @@ export async function getPublicReferrerFastTrackVanityLink(companySlug: string, 
   const normalizedAlias = vanityAlias.trim().toLowerCase();
   if (!normalizedSlug || !isSafeFastTrackAlias(normalizedAlias)) return undefined;
   const db = await getDb(); if (!db) return undefined;
-  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
   if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
   return publicReferralLinkPayload(link.companyDomain, link.vanityAlias);
@@ -2168,7 +2168,7 @@ async function getActiveReferrerFastTrackLink(linkCode: string, queryable?: Pick
   const normalizedCode = linkCode.trim().slice(0, 64);
   if (!normalizedCode) return undefined;
   const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
-  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
   if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
   return { referrerId: link.referrerId, companyDomain: link.companyDomain };
@@ -2179,7 +2179,7 @@ async function getActiveReferrerFastTrackVanityLink(companySlug: string, vanityA
   const normalizedAlias = vanityAlias.trim().toLowerCase();
   if (!normalizedSlug || !isSafeFastTrackAlias(normalizedAlias)) return undefined;
   const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
-  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
   if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
   return { referrerId: link.referrerId, companyDomain: link.companyDomain };
@@ -3441,7 +3441,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // SEARCH-worldwide-request-release (D-431): a discovered-company request is composed as free-waiting, so the demo
     // seeker's one reaches nobody, exactly as a real one at a company with no referrer: it waits free instead of being
     // refused as "coverage opened up", and delivery never hands a sandbox request to a real employee (deliverWaitingAskTx).
-    const eligible=sandbox&&input.openCompanyRequest?[]:sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,domains)&&(sandbox||(!isSandboxAccount(profile.email)&&referrerReverifyCurrent(profile.workEmailVerifiedAt,nowMs,profile.workEmailBouncedAt)))));
+    const eligible=sandbox&&input.openCompanyRequest?[]:sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,domains)&&(sandbox||(!isSandboxAccount(profile.email)&&referrerReverifyCurrent(profile.workEmailVerifiedAt,nowMs,profile.workEmailBouncedAt)))&&!profile.userSuspended&&profile.personSuspended!==true));
     // D-034/D-062: coverage means an *available* referrer (verified, unpaused, under monthly
     // capacity — the directory's own predicate), never merely a verified employee. A personal
     // link is covered by its owner alone and keeps today's single-step lifecycle.
@@ -3897,14 +3897,33 @@ export async function countWaitingPoolRequestsForReferrer(userId: number): Promi
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain)) return 0;
   const db = await getDb(); if (!db) return 0;
+  const [viewer] = await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);
+  if (!viewer) return 0;
   const { domains } = await resolveListedCompanyDomainFamily(db, profile.workEmailDomain);
+  // Same real-waiter scope as the colleague invite count: never the viewer, their other
+  // accounts, an admin, a suspended user or canonical person, the fixed sandbox seeker, or
+  // either direction of a block.
+  const blockedByViewer = alias(userBlocks, "waiting_pool_blocked_by_viewer");
+  const blockedViewer = alias(userBlocks, "waiting_pool_blocked_viewer");
   const rows = await db.select({ waiting: count(referralRequests.id) }).from(referralRequests)
     .innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
+    .innerJoin(users, eq(users.id, referralRequests.jobSeekerId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .leftJoin(blockedByViewer, and(eq(blockedByViewer.blockerUserId, userId), eq(blockedByViewer.blockedUserId, users.id)))
+    .leftJoin(blockedViewer, and(eq(blockedViewer.blockedUserId, userId), eq(blockedViewer.blockerUserId, users.id)))
     .where(and(
       inArray(jobs.company, domains),
       eq(referralRequests.status, "pending"),
       eq(referralRequests.waitingForCoverage, true),
       isNull(referralRequests.referrerId),
+      ne(users.id, userId),
+      or(isNull(users.role), ne(users.role, "admin")),
+      or(isNull(users.suspended), eq(users.suspended, false)),
+      or(isNull(canonicalPeople.id), isNull(canonicalPeople.suspended), eq(canonicalPeople.suspended, false)),
+      or(isNull(users.email), ne(users.email, SANDBOX_SEEKER_EMAIL)),
+      viewer.canonicalPersonId == null ? undefined : or(isNull(users.canonicalPersonId), ne(users.canonicalPersonId, viewer.canonicalPersonId)),
+      isNull(blockedByViewer.id),
+      isNull(blockedViewer.id),
     ));
   return Number(rows[0]?.waiting ?? 0);
 }

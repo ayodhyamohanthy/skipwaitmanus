@@ -2,10 +2,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { PASS_REASON_OPTIONS } from "../shared/passReasons";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload, newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
-  resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
+  createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, leaseBlocksRun, leaseHolderFromMessage, mcpResult, mcpToolPayload, newRequestIds, ownLedgerUnchanged, paymentGrantEnabled, pendingSendRequest, proposalFromTool,
+  referrerClaimReleaseBody, requestsWithNote, resumeAutofillAuditProblem, resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -232,6 +233,18 @@ describe("resume autofill live proof helpers (AGENT-ACT-resume-autofill)", () =>
     expect(script).toContain("skipSpentResumeAutofill");
   });
 
+  it("captures the queue label at both viewports in one page load and releases the run referrer's claim (QA-live-agent-seeker-approves)", () => {
+    const body = referrerClaimReleaseBody();
+    expect(body).toEqual({ decision: "declined", declineReason: "cannot_support", passReason: "only_refer_known" });
+    expect(PASS_REASON_OPTIONS.some(option => option.code === body.passReason)).toBe(true);
+    expect(["role_not_a_fit", "cannot_support", "timing"]).toContain(body.declineReason);
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("referrerClaimReleaseBody");
+    expect(script).toContain("/one-click-review");
+    expect(script).toContain("queue-assistant-label-${viewport.width}.png");
+    expect(script).not.toContain('route: `/queue?request=${request1}`');
+  });
+
   it("wires the resume-autofill steps into the live agent journey", () => {
     const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
     expect(script).toContain("/api/agent/v1/resume-autofill");
@@ -270,5 +283,50 @@ describe("live agent workflow mode", () => {
     expect(job.indexOf("node scripts/liveQaWaitForDeploys.mjs")).toBeLessThan(job.indexOf("node scripts/live-qa-agent.mjs"));
     expect(job.match(/GH_TOKEN/g) ?? []).toHaveLength(1);
     expect(job).not.toMatch(/issues: write|secrets\.REVIEWER_EMPLOYER|secrets\.REVIEWER_ADMIN/);
+  });
+});
+
+// QA-live-account-exclusivity (D-150000000): the demo-account lease helpers and own-scoped side-effect proofs.
+describe("demo-account lease and own-scoped side-effect proofs (QA-live-account-exclusivity)", () => {
+  it("parses the lease tag message and treats another run's live lease as blocking, an expired or own lease as not blocking", () => {
+    const now = 1_000_000;
+    const message = JSON.stringify({ runId: "42", workflow: "live-qa.yml", expiresAt: now + 60_000 });
+    expect(leaseHolderFromMessage(message, now)).toEqual({ runId: "42", workflow: "live-qa.yml", expiresAt: now + 60_000, expired: false });
+    expect(leaseBlocksRun(message, "43", now)).toBe(true);
+    expect(leaseBlocksRun(message, "42", now)).toBe(false);
+    expect(leaseBlocksRun(JSON.stringify({ runId: "42", expiresAt: now - 1 }), "43", now)).toBe(false);
+    expect(leaseHolderFromMessage("not json", now)).toBeNull();
+    expect(leaseHolderFromMessage(JSON.stringify({ runId: " ", expiresAt: now + 1 }), now)).toBeNull();
+    expect(leaseHolderFromMessage(JSON.stringify({ runId: "42", expiresAt: "soon" }), now)).toBeNull();
+    expect(leaseHolderFromMessage(null, now)).toBeNull();
+  });
+
+  it("selects only the request rows carrying this run's own note text", () => {
+    const rows = [{ id: 1, pitch: "other run" }, { id: 2, pitch: "mine" }, { id: 3, pitch: null }];
+    expect(requestsWithNote(rows, "mine").map(row => row.id)).toEqual([2]);
+    expect(requestsWithNote(rows, "absent")).toEqual([]);
+    expect(requestsWithNote(null, "mine")).toEqual([]);
+    expect(requestsWithNote(rows, "")).toEqual([]);
+  });
+
+  it("compares only this run's request ledger rows, ignoring rows from another run", () => {
+    const entry = (id: string, credits: number) => ({ kind: "credit_spend", credits, bucket: "cycle", reference: { type: "referral_request", id } });
+    const before = [entry("5#1", -1), entry("9#1", -1)];
+    const afterOtherRun = [entry("5#1", -1), entry("9#1", -1), entry("77#1", -1)];
+    const afterOwnChange = [entry("5#1", -1), entry("5#2", -1)];
+    expect(ownLedgerUnchanged(before, before, 5)).toBe(true);
+    expect(ownLedgerUnchanged(before, afterOtherRun, 5)).toBe(true);
+    expect(ownLedgerUnchanged(before, afterOwnChange, 5)).toBe(false);
+    expect(ownLedgerUnchanged(null, before, 5)).toBe(false);
+  });
+
+  it("pins revoke-no-side-effect and approval-retry-single-debit to the run's own request and note, not whole-list or whole-ledger equality", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/live-qa-agent.mjs"), "utf8");
+    expect(script).toContain("requestsWithNote(mineAfterRevoked");
+    expect(script).toContain("ownLedgerUnchanged(ledgerBeforeRevoked, ledgerAfterRevoked, request1)");
+    expect(script).toContain("ownLedgerUnchanged(ledgerAfterApprove, ledgerAfterRetry, request1)");
+    expect(script).not.toContain("mineAfterRevoked.length === revokedBefore.length");
+    expect(script).not.toContain("JSON.stringify(ledgerAfterRetry) === JSON.stringify(ledgerAfterApprove)");
+    expect(script).not.toContain("JSON.stringify(ledgerAfterRevoked) === JSON.stringify(ledgerBeforeRevoked)");
   });
 });

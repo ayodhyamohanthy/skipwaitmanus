@@ -7,16 +7,18 @@
   "lane": "jobs-coverage-report",
   "branch": "agent/queue/jobs-coverage-report",
   "status": "todo",
-  "syncedTo": "D-515",
-  "dependsOn": [],
+  "syncedTo": "D-1200000000",
+  "dependsOn": [
+    "QA-admin-jobs-readback"
+  ],
   "owns": [
     "server/dailyOpsCheck.ts",
     "server/jobsCoverage.ts",
     "client/src/pages/goal/admin-ops/",
     "docs/plans/JOBS-global-search.md"
   ],
-  "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs.",
+  "note": "Packet §4.7 (D-501). Any public figure carries its live source and time (D-088); copy never claims all jobs. | D-1200000000 (CEO review, D-085, D-515 stand-in - board's red, blocked and re-sync rows, 31 Dec 2026): the admin-session block is stale - the fixed QA admin demo (admin@reviewer.skipwait.me, D-542, REVIEWER_ALLOW_ADMIN=true) signs in with the admin role in the manual-dispatch Live QA modes admin-ops and admin-flow-health (done 25 Dec 2026; live dispatch 51752213113 passed), and GET /api/admin/jobs-coverage gates on role === admin (server/jobsCoverageRoutes.ts:50). The signed-in live admin panel/API response, keyboard/screen-reader checks and 1280/390/320 captures move to QA-admin-jobs-readback (dependsOn added); the Monday ops email receipt stays the owner's one leg (needsAccess owner-monday-ops-email): the scheduled daily-ops-check job mails it only on its UTC-Monday window (server/dailyOpsCheck.ts:176-190) with no manual trigger. No runtime change.",
   "epic": "JOBS-global-search",
-  "needsAccess": "admin-session",
-  "needsAccessReason": "The last acceptance legs are the signed-in live admin panel/API response, account change/recovery, keyboard/screen-reader checks and 1280/390/320 captures, plus the Monday ops email (no test email sent). They need one administrator session on production and a test send of the existing Monday email; the owner holds the admin login and the repository secrets, and no live QA mode signs in to /admin or sends the ops email."
+  "needsAccess": "owner-monday-ops-email",
+  "needsAccessReason": "The admin panel/API, keyboard/screen-reader and 1280/390/320 capture legs are owned by QA-admin-jobs-readback. The one remaining owner leg is confirming the Monday ops email arrives in the owner's inbox with the Jobs coverage section: the scheduled daily-ops-check job appends the coverage report only on its UTC-Monday window (server/dailyOpsCheck.ts:176-190), the tick is HMAC-signed for the Worker cron only and there is no manual test-send route."
 }

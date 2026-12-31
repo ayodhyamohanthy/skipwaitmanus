@@ -1,28 +1,36 @@
 name: Dependabot auto-merge
 
 # SEC-deps-nov24 (D-388): safe Dependabot updates land on green required CI without a person.
-# This workflow only turns GitHub auto-merge on (merge commit, D-134 (6)); the main ruleset's
-# required checks still decide the merge, so nothing red ever lands (D-082, D-370).
 # Allowed: semver-patch updates of any dependency, and semver-minor updates of direct
 # devDependencies. Everything else (runtime minors, every major, indirect minors) waits for a person.
-# Known limit: a merge made with GITHUB_TOKEN starts no push-triggered workflow, so a runtime patch
-# reaches production with the next ordinary merge to main (docs/plans/SEC-deps-nov24.md).
+#
+# DEPLOY-merge-tree-identity (31 Dec 2026): eligibility is decided once, when the pull request appears, and
+# recorded as a label. The merge itself is decided when a check suite completes, against the tree GitHub would
+# build at that moment. The old shape armed GitHub auto-merge at open time, and that cannot be tree-safe: at
+# open the merge tree has not run, so a tree gate there would merge nothing, and auto-merge then decides later
+# on a base that may have moved without re-testing the merge ref.
+#
+# Every guard in scripts/dependabotMergeGate.mjs fails closed. If GitHub changes this payload's shape, the job
+# does nothing and a person merges the pull request. A gate that fails closed on a schema change is safe; one
+# that fails open is not.
 
 on:
   pull_request:
     types: [opened, reopened, synchronize]
+  check_suite:
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  group: dependabot-auto-merge-${{ github.event.pull_request.number || github.event.check_suite.pull_requests[0].number }}
   cancel-in-progress: false
 
 jobs:
-  auto-merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+  decide:
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -49,9 +57,66 @@ jobs:
           echo "update: ${UPDATE_TYPE:-unknown}; dependency: ${DEPENDENCY_TYPE:-unknown}; auto-merge: $allow"
           echo "allow=$allow" >> "$GITHUB_OUTPUT"
 
-      - name: Turn on auto-merge (merge commit; required CI still gates it)
+      # The label is the decision surviving between runs: the merge job reads it rather than re-deciding
+      # eligibility from a payload it does not have.
+      - name: Record eligibility as a label
         if: steps.decide.outputs.allow == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --merge "$PR_URL"
+        run: gh pr edit --add-label dependabot-automerge "$PR_URL"
+
+  merge-when-tested:
+    # The payload, not the REST view. On 31 Dec 2026 this job was filtered out of five consecutive check-suite
+    # runs, both jobs skipped with zero steps, while GET /check-suites/<id> for the same suite reported
+    # app.slug = github-actions. Whatever the runner receives does not carry that field, so a condition on it
+    # cannot be trusted: it was removed rather than corrected. Do not put it back.
+    #
+    # What is left is the fact the job needs: a suite that belongs to a pull request. Main-only suites carry
+    # none and skip here by design. Everything else - open, labelled, Dependabot-authored, required jobs
+    # present, head unchanged - is decided by the gate itself, which fails closed.
+    if: github.event_name == 'check_suite' && github.event.check_suite.pull_requests[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The payload on the record, so nobody has to reason from the REST view again. A skipped job produces no
+      # log at all, which is why the failure above was invisible: five runs, zero steps, nothing written down.
+      - name: What this event carries
+        run: |
+          echo "event=${{ github.event_name }}"
+          echo "suite=${{ github.event.check_suite.id }} status=${{ github.event.check_suite.status }}"
+          echo "app=${{ github.event.check_suite.app.slug }}"
+          echo "head=${{ github.event.check_suite.head_sha }}"
+          echo "pull_requests=${{ toJSON(github.event.check_suite.pull_requests) }}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The gate answers one question: is the tree GitHub would build right now one a run tested? It reads the
+      # pull request, main's tip and the merge tree's checks, and it does nothing unless the pull request is an
+      # open, labelled Dependabot one and the completed suite is one that carries the required jobs.
+      - name: Is the merge tree the tested tree
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.check_suite.pull_requests[0].number }}
+          SUITE: ${{ github.event.check_suite.id }}
+        run: |
+          echo "suite ${SUITE:-none} for pull request ${PR:-none}"
+          node scripts/dependabotMergeGate.mjs "${PR:-0}" "suite:${SUITE:-0}"
+          echo "gate: $(grep -E '^(verdict|reason)=' "$GITHUB_OUTPUT" | tr '\n' ' ')"
+
+      - name: Merge only a tested tree
+        if: steps.gate.outputs.act == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.check_suite.pull_requests[0].number }}
+          HEAD: ${{ steps.gate.outputs.head }}
+        run: |
+          # --match-head-commit is load-bearing, not a tidiness flag: if the head moved between the gate's read
+          # and this merge, the merge fails instead of landing a tree nobody checked. Do not remove it.
+          gh pr merge --merge --match-head-commit "$HEAD" "$PR"

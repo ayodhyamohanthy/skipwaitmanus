@@ -2,6 +2,8 @@ import { z } from "zod";
 import { assistantAccessSchema } from "./assistant";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type BandedAskQuote } from "./acceptedAskCost";
 import { ASK_DRAFT_NOTE_LIMIT } from "./askDraft";
+import { APPEAL_STATEMENT_MAX, APPEAL_STATEMENT_MIN, APPEAL_TOKEN_PATTERN } from "./appeals";
+import { ASK_INVITE_CLAIM_OUTCOMES, ASK_INVITE_TOKEN_PATTERN } from "./askInvites";
 import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
@@ -19,6 +21,7 @@ import {
   referHandoffColleagueEmailSchema, referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema,
 } from "./referHandoff";
 import { inboxDirectFlagSchema } from "./requestInboxLink";
+import { requestShareTokenSchema } from "./requestSharing";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 import { vouchPastEmployerSchema } from "./vouchEvidence";
 import { vouchBasisSchema, type VouchBasis } from "./referralVouch";
@@ -368,6 +371,18 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
 /**
+ * D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): what
+ * `POST /api/agent/v1/requests/<id>/step-back` answers — the person route's own
+ * `{ steppedBack, reason }` shape: a first step-back is `{ steppedBack: true,
+ * reason: "stepped_back" }`, and a request that is already reopened or not in an
+ * accepted state answers `{ steppedBack: false, reason: null }`.
+ */
+export const agentReferrerStepBackResultSchema = z.strictObject({
+  steppedBack: z.boolean(),
+  reason: z.string().nullable(),
+});
+export type AgentReferrerStepBackResultView = z.infer<typeof agentReferrerStepBackResultSchema>;
+/**
  * D-443 (2), D-2600000 (AGENT-ACT-extend-referred-deadline): what
  * `POST /api/agent/v1/requests/<id>/extend-referred-deadline` answers. The store's own
  * `{ extended, replayed }` only: a first extension is `{ extended: true, replayed: false }`
@@ -626,6 +641,27 @@ export type AgentEventView = {
   detail: string | null;
   createdAt: string;
 };
+
+/**
+ * D-443 (2), AGENT-ACT-agent-events (D-21000000): one row of the calling grant's own activity
+ * events on the grant surface — the same fields `AgentEventView` and `eventView` map for the
+ * person's GET /api/seeker/agents/:id/events route and the /agents Activity panel.
+ */
+export const agentAgentEventSchema = z.strictObject({
+  id: z.number().int().positive(),
+  agentName: z.string(),
+  action: z.string(),
+  outcome: z.enum(["success", "denied", "failure"]),
+  detail: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AgentAgentEvent = z.infer<typeof agentAgentEventSchema>;
+
+/** GET /api/agent/v1/events: the calling grant's own activity events, the same { events } the person route answers. */
+export const agentAgentEventsResponseSchema = z.strictObject({
+  events: z.array(agentAgentEventSchema),
+});
+export type AgentAgentEventsResponse = z.infer<typeof agentAgentEventsResponseSchema>;
 
 /**
  * D-443 (2), D-764 (AGENT-ACT-profile): strict body for `PUT /api/agent/v1/profile`.
@@ -1171,6 +1207,16 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
 /**
+ * D-443 (2), D-17000000 (AGENT-ACT-request-share-resolve): strict body for
+ * `POST /api/agent/v1/request-shares/resolve`. The token travels only in this body, never a URL,
+ * log or audit; the answer reuses the person route's `requestShareResolveResponseSchema`.
+ */
+export const agentRequestShareResolveBodySchema = z.strictObject({
+  token: requestShareTokenSchema,
+});
+export type AgentRequestShareResolveBody = z.infer<typeof agentRequestShareResolveBodySchema>;
+
+/**
  * D-443 (2), D-983 (AGENT-ACT-personal-invite): the grant owner's own personal invite link as the
  * agent route answers it — the same `invite.inviteCode` field the person's `/api/personal-invites/me`
  * route carries, without the legacy `locked` boolean. The code is the person's own shareable link
@@ -1202,6 +1248,23 @@ export const agentPersonalInviteClaimResponseSchema = z.strictObject({
   }),
 });
 export type AgentPersonalInviteClaimReward = z.infer<typeof agentPersonalInviteClaimResponseSchema>["reward"];
+
+/**
+ * D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): an agent acting for a verified referrer claims
+ * a one-time direct referral invite link (`/r/:token`) through the same `claimAskInvite` store,
+ * BYOR_LINK_ENABLED gate, link state, block, verified-employer and pause/suspension rules and single
+ * D-034 delivery the person's `POST /api/ask-invites/:token/claim` route uses. The token travels only
+ * in the strict `{ token }` body and the response is the person route's own `{ outcome }`; the token
+ * never enters a URL, log, audit event or error text.
+ */
+export const agentAskInviteClaimBodySchema = z.strictObject({
+  token: z.string().regex(ASK_INVITE_TOKEN_PATTERN),
+});
+export type AgentAskInviteClaimBody = z.infer<typeof agentAskInviteClaimBodySchema>;
+export const agentAskInviteClaimResponseSchema = z.strictObject({
+  outcome: z.enum(ASK_INVITE_CLAIM_OUTCOMES),
+});
+export type AgentAskInviteClaimResponse = z.infer<typeof agentAskInviteClaimResponseSchema>;
 
 /**
  * D-443 (2), D-1032 (AGENT-ACT-company-claim): an agent acting for a signed-in person sends the
@@ -1347,6 +1410,13 @@ export const agentEmployerTalentProfileSchema = z.strictObject({
 export type AgentEmployerTalentProfile = z.infer<typeof agentEmployerTalentProfileSchema>;
 export const agentEmployerTalentProfileResponseSchema = z.strictObject({ profile: agentEmployerTalentProfileSchema });
 export type AgentEmployerTalentProfileResponse = z.infer<typeof agentEmployerTalentProfileResponseSchema>;
+/**
+ * D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): what
+ * `POST /api/agent/v1/employer/talent/<displayRef>/intro` answers — the person route's own
+ * `{ requested: true }` only (201 on a new intro request, 200 when already on record).
+ */
+export const agentEmployerTalentIntroResponseSchema = z.strictObject({ requested: z.literal(true) });
+export type AgentEmployerTalentIntroResponse = z.infer<typeof agentEmployerTalentIntroResponseSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own opportunities as the agent route
@@ -1739,8 +1809,18 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): stepping back from an accepted referral needs the same `send` scope a send needs. */
+  referrerStepBackScope: "This agent cannot step back from referrals",
+  /** D-443 (2), D-2700000 (AGENT-ACT-referrer-step-back): the step-back could not be read or written right now. */
+  referrerStepBackUnavailable: "Stepping back from this referral is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
   shareLinkScope: "This agent cannot share referral requests",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the body is not the strict share-token shape. */
+  shareResolveInvalid: "A share link token is required",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the grant owner has no verified work email, so a shared request link cannot be resolved for them. */
+  shareResolveUnverified: "Verify your work email to check this shared request",
+  /** D-443 (2), AGENT-ACT-request-share-resolve (D-17000000): the request-share store is unavailable right now. */
+  shareResolveUnavailable: "Checking this shared request is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referral-share-card: creating or revoking the seeker's win share card needs the `send` scope. */
   shareCardScope: "This agent cannot manage your win share link",
   /** D-443 (2), AGENT-ACT-wall-link (D-5000): changing the person's public referrals link needs the `send` scope. */
@@ -1873,6 +1953,12 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): claiming a one-time direct referral invite link needs the `send` scope. */
+  askInviteClaimScope: "This agent cannot claim referral invites",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the claim body must carry a well-formed token. */
+  askInviteClaimInvalid: "A referral invite token is required",
+  /** D-443 (2), D-5200000 (AGENT-ACT-ask-invite-claim): the ask-invite claim store is unavailable right now. */
+  askInviteClaimUnavailable: "We could not claim that referral request right now. Try again in a moment.",
   /** D-443 (2), D-983 (AGENT-ACT-personal-invite): the personal invite store is unavailable right now. */
   personalInviteUnavailable: "Personal invite links are unavailable right now. Try again in a moment.",
   /** D-443 (2), D-1580 (AGENT-ACT-personal-invite-claim): claiming a shared invite code needs a non-empty code (the person route's own 400 sentence). */
@@ -2127,6 +2213,12 @@ export const AGENT_ERROR = {
   employerPostInvalid: "Check the role title and role link and try again.",
   /** D-443 (2), D-45000 (AGENT-ACT-employer-post-role): the employer posting store is unavailable right now. */
   employerPostUnavailable: "Posting a role is unavailable right now. Nothing was changed.",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): requesting an intro needs the `send` scope. */
+  employerIntroScope: "Requesting an intro needs the send scope.",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the person route's own 409 sentence when no active consented unlock exists. */
+  employerIntroRequiresUnlock: "Unlock this profile before requesting an intro",
+  /** D-443 (2), D-35000000 (AGENT-ACT-employer-talent-intro): the intro notification store is unavailable right now. */
+  employerIntroUnavailable: "We could not send the intro request. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
@@ -2139,6 +2231,8 @@ export const AGENT_ERROR = {
   requestDetailUnavailable: "We could not load this private referral request right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-agent-payment-grant (D-770000): the agent payment-grant store is unavailable right now. */
   paymentGrantUnavailable: "Your agent payment settings are unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-agent-events (D-21000000): the agent activity-events read is unavailable right now. */
+  agentEventsUnavailable: "Your agent activity is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): extending a referral deadline needs the `send` scope. */
   extendDeadlineScope: "This agent cannot extend a referral deadline",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the grant owner has no verified work email. */
@@ -2147,6 +2241,18 @@ export const AGENT_ERROR = {
   extendDeadlineNotAvailable: "This private request is not available",
   /** D-443 (2), AGENT-ACT-extend-referred-deadline (D-2600000): the deadline extension is unavailable right now. */
   extendDeadlineUnavailable: "Extending this referral deadline is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): submitting or previewing a moderation appeal needs the `send` scope. */
+  appealScope: "This agent cannot submit an appeal",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the notice token is malformed, unknown or belongs to another person's decision. */
+  appealInvalid: "This appeal notice is not valid for this account.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the strict appeal body failed (bad token or statement length). */
+  appealStatement: "Write your appeal between 10 and 2,000 characters.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the 14-day appeal window has closed. */
+  appealExpired: "The 14-day appeal window has closed.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): one appeal per decision is already on record. */
+  appealSubmitted: "Your appeal was already submitted.",
+  /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the appeal store or dependency is unavailable right now. */
+  appealUnavailable: "We could not submit this appeal right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2615,6 +2721,24 @@ export const agentReferrerSaveResultSchema = z.strictObject({
   saved: z.boolean(),
 });
 export type AgentReferrerSaveResult = z.infer<typeof agentReferrerSaveResultSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the strict bodies and answer for the
+ * grant owner's own moderation appeal — the notice token stays in the JSON body (never a URL),
+ * the statement uses the person schema's own bounds, and the answer mirrors the person route's
+ * own 201 `{ appeal: { status: "submitted", submittedAt } }` shape only.
+ */
+export const agentAppealBodySchema = z.strictObject({
+  token: z.string().regex(APPEAL_TOKEN_PATTERN),
+  statement: z.string().trim().min(APPEAL_STATEMENT_MIN).max(APPEAL_STATEMENT_MAX),
+});
+export type AgentAppealBody = z.infer<typeof agentAppealBodySchema>;
+export const agentAppealPreviewBodySchema = z.strictObject({ token: z.string().regex(APPEAL_TOKEN_PATTERN) });
+export type AgentAppealPreviewBody = z.infer<typeof agentAppealPreviewBodySchema>;
+export const agentAppealSubmittedSchema = z.strictObject({
+  appeal: z.strictObject({ status: z.literal("submitted"), submittedAt: z.iso.datetime() }),
+});
+export type AgentAppealSubmitted = z.infer<typeof agentAppealSubmittedSchema>;
 
 /**
  * D-443 (2), AGENT-ACT-referrer-claim (D-940000): the claim outcome the person's

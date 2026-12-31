@@ -6,7 +6,7 @@
 // and a rejected report answers 204 on the server exactly like a counted one.
 import { classifyDevice, classifySource } from "../../../shared/journeyDimensions";
 
-export type ClientFunnelStep = "ask_drawer_opened" | "ask_drafted_from_search";
+export type ClientFunnelStep = "ask_drawer_opened" | "ask_drafted_from_search" | "demand_saved";
 
 export function reportFunnelStep(step: ClientFunnelStep): void {
   if (typeof window === "undefined") return;

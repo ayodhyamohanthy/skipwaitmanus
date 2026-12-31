@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-extend-referred-deadline",
   "branch": "agent/queue/agent-act-extend-referred-deadline-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-2600000",
   "dependsOn": [],
   "epic": "ROADMAP",

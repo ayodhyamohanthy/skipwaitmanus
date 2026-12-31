@@ -32,14 +32,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: live-qa
+  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}
   cancel-in-progress: false
 
 jobs:
+
+  # QA-live-account-exclusivity (D-150000000): the fixed D-393 demo seeker and referrer have one owner at a
+  # time across the live-QA workflows. Creating the tag ref refs/tags/qa-demo-account-lease succeeds for one
+  # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
+  # so a long real-device session finishes before the next workflow signs in.
+  demo-accounts-lease:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAccountLease.mjs --account-lease acquire
+
   live-qa:
     if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
       contents: read
@@ -146,6 +166,7 @@ jobs:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
       issues: write
@@ -211,6 +232,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-journey'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
       issues: write
@@ -277,6 +299,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-prefs' && github.ref == 'refs/heads/main'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       actions: read
       contents: read
@@ -348,6 +371,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'seeker-journey'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
       issues: write
@@ -407,6 +431,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'agent'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -457,12 +482,13 @@ jobs:
           retention-days: 14
 
   # QA-test-inbox-signin (D-516, packet §4.2.2): focused proof for both fixed D-393 reviewer accounts.
-  # Manual dispatch only; the shared live-qa concurrency group serializes sends across all modes. Secrets are
-  # masked before the runner starts, and only the redacted summary and captures are uploaded.
+  # Manual dispatch only; the concurrency group is keyed by trigger and mode (D-70000000), with cancel-in-progress
+  # false. Secrets are masked before the runner starts, and only the redacted summary and captures are uploaded.
   inbox-signin:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox-signin'
     # Browser proof at 1280 and 390; bounded server rate-limit waits need a longer timeout than navigation.
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 40
@@ -520,6 +546,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
     # No browser is installed here: the reader uses Node's fetch, so it stays on the default runner.
     runs-on: ubuntu-latest
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 20
@@ -565,6 +592,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'safety'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -616,6 +644,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -662,6 +691,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -710,6 +740,7 @@ jobs:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
       issues: write
@@ -774,6 +805,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'privacy'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 105
@@ -824,6 +856,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-ops'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -872,6 +905,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-flow-health'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -921,6 +955,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'employer'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 30
@@ -969,6 +1004,7 @@ jobs:
   ai:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'ai'
     runs-on: ubuntu-latest
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 15
@@ -1013,6 +1049,7 @@ jobs:
   request-sharing:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'request-sharing'
     runs-on: ubuntu-latest
+    needs: demo-accounts-lease
     permissions:
       contents: read
     timeout-minutes: 15
@@ -1049,3 +1086,19 @@ jobs:
           name: live-qa-request-sharing-${{ steps.request-sharing.outputs.web_sha || github.run_id }}
           path: live-qa/request-sharing/
           retention-days: 14
+
+  demo-accounts-lease-release:
+    needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, employer, ai, request-sharing]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the demo-account lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaAccountLease.mjs --account-lease release

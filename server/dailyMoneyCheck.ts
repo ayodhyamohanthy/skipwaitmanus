@@ -1591,8 +1591,8 @@ export async function runMoneyCheckNow(nowMs: number, deps: DailyMoneyCheckDeps 
   return { emailSent: delivered, findingsEmailed: sent !== null, subject: sent?.subject ?? null, text: sent?.text ?? null };
 }
 
-/** The same audit with no email: findings text only (used by admin Skippie). */
-export async function readMoneyCheckFindings(nowMs: number): Promise<{ findingsFound: boolean; subject: string | null; text: string | null }> {
-  const result = await runMoneyCheckNow(nowMs, { ...defaultMoneyCheckDeps, sendEmail: async () => false });
+/** The same audit with no email: findings text only (used by admin Skippie). Never sends or writes an alert-status row. */
+export async function readMoneyCheckFindings(nowMs: number, deps: DailyMoneyCheckDeps = defaultMoneyCheckDeps): Promise<{ findingsFound: boolean; subject: string | null; text: string | null }> {
+  const result = await runMoneyCheckNow(nowMs, { ...deps, sendEmail: async () => false, recordActivity: async () => undefined });
   return { findingsFound: result.findingsEmailed, subject: result.subject, text: result.text };
 }
