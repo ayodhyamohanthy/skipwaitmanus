@@ -78,6 +78,7 @@ describe("the sitemap index and the children it names", () => {
     const first = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), env);
     expect(first.status).toBe(200);
     expect(first.headers.get("cache-control")).toContain("max-age=3600");
+    expect(first.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect(await first.text()).toBe(xml);
     const etag = first.headers.get("etag");
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
@@ -85,6 +86,7 @@ describe("the sitemap index and the children it names", () => {
     const second = await proxySitemapChild(new Request("https://skipwait.me/sitemap-jobs.xml"), env);
     expect(second.status).toBe(200);
     expect(second.headers.get("cache-control")).toContain("max-age=3600");
+    expect(second.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect(second.headers.get("etag")).toBe(etag);
     expect(await second.text()).toBe(xml);
     expect(calls).toBe(1);
