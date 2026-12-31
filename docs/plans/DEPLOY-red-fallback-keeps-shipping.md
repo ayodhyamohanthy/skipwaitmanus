@@ -45,3 +45,4 @@
 ## Status
 
 - DEPLOY-red-fallback-keeps-shipping: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `a4f2b937c1`, 1 Jan 2027; packet and row only, no runtime change yet.
+- DEPLOY-red-fallback-keeps-shipping: in progress — DeepSeek · 9c28 — 2027-01-01 — branch agent/queue/deploy-red-fallback-keeps-shipping
