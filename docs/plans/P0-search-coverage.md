@@ -72,6 +72,7 @@ Steps:
   - UX = UI = product designer
   - BA = business analyst
   - HR = people
+  - intern = interns = internship (BUG-7438, 31 Dec 2026: each reads as a whole word, so "intern" no longer lists Internal or International roles; "internship" keeps matching from its start)
 - **Rank** whole-phrase matches first, then all words in order, then all words anywhere.
 - **Fix `kind`:** a worldwide (discovered) name counts as a company only when its normalised name equals the query, or starts with it and the query has no title words. So "software engineer" and "sales" stay job-title searches, and their companies show below the jobs.
 - Proof:
