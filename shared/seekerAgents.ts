@@ -1384,6 +1384,19 @@ export const agentEmployerAccountResponseSchema = z.strictObject({ account: agen
 export type AgentEmployerAccountResponse = z.infer<typeof agentEmployerAccountResponseSchema>;
 
 /**
+ * D-443 (2), D-800000000 (AGENT-ACT-employer-account): the body the agent route accepts to open or
+ * update the grant owner's own employer account — `companyName` (trimmed by the route, at least 2
+ * characters) and an optional `billingEmail` that is accepted only when it equals the verified
+ * sign-in email (the person route's own rule). Unknown fields are refused like the sibling agent
+ * write bodies.
+ */
+export const agentEmployerAccountOpenBodySchema = z.strictObject({
+  companyName: z.string(),
+  billingEmail: z.string().optional(),
+});
+export type AgentEmployerAccountOpenBody = z.infer<typeof agentEmployerAccountOpenBodySchema>;
+
+/**
  * D-443 (2), AGENT-ACT-employer-tools: the grant owner's own anonymized talent list as the agent
  * route returns it — the same rows the person's `GET /api/employer/talent` answers (displayRef,
  * headline, location, skills, isUnlocked), never a seeker user id, name, email, resume or consent row.
@@ -2213,6 +2226,12 @@ export const AGENT_ERROR = {
   employerToolsUnavailable: "Your employer tools are unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-employer-tools: the talent list accepts only query and location strings. */
   employerToolsQuery: "Use only a query and location, up to 120 characters each.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): opening or updating the grant owner's own employer account needs the `send` scope. */
+  employerAccountScope: "Opening an employer account needs the send scope.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): the account body is not the strict shape (missing or non-string companyName, extra field). */
+  employerAccountInvalid: "Add your company name and use your verified sign-in email for employer review.",
+  /** D-443 (2), D-800000000 (AGENT-ACT-employer-account): the employer account store is unavailable right now. */
+  employerAccountUnavailable: "Opening your employer account is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 404 sentence for an unknown or foreign talent ref. */
   talentProfileNotFound: "Talent profile not found",
   /** D-443 (2), D-85000 (AGENT-ACT-employer-talent-profile): the person's route's own 402 sentence when no active consented unlock exists. */

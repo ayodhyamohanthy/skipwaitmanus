@@ -36,7 +36,12 @@ export async function readActivationAuthEventsSince(
       actorUserId: operationalActivityLogs.actorUserId,
       metadata: operationalActivityLogs.metadata,
       createdAt: operationalActivityLogs.createdAt,
+      role: users.role,
+      userSuspended: users.suspended,
+      personSuspended: canonicalPeople.suspended,
     }).from(operationalActivityLogs)
+      .leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId))
+      .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
       .where(and(
         inArray(operationalActivityLogs.action, [...ACTIVATION_SIGN_IN_ACTIONS]),
         eq(operationalActivityLogs.outcome, "success"),
@@ -47,7 +52,7 @@ export async function readActivationAuthEventsSince(
     if (page.length === 0) break;
     let lastId = afterId;
     for (const row of page) {
-      rows.push({ action: row.action, outcome: row.outcome, actorUserId: row.actorUserId, metadata: row.metadata, createdAt: row.createdAt });
+      rows.push({ action: row.action, outcome: row.outcome, actorUserId: row.actorUserId, metadata: row.metadata, createdAt: row.createdAt, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended });
       if (row.id > lastId) lastId = row.id;
     }
     if (page.length < pageSize) break;
