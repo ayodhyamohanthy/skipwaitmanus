@@ -57,6 +57,7 @@ export function CompanyReferralDemandPanel({ className }: { className?: string }
               ))}
             </ul>
             <p className="mt-2 text-g-meta text-g-ink-3">Ranked by distinct people who asked. A count says how many want a referral there; it never names anyone or shows a request.</p>
+            <p className="mt-1 text-g-meta text-g-ink-3">A company leaves this list when a verified employee joins.</p>
           </>
         )}
       </OpsPanel>
