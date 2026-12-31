@@ -2,7 +2,7 @@
 // whose tree is clean. Every other state is a keep, because each one it could destroy is worse
 // than the disk it saves.
 import { describe, expect, it } from "vitest";
-import { decideWorktrees, parseWorktrees } from "./worktreeSweep.mjs";
+import { decideWorktrees, mergedPullRequestFor, parseRepoSlug, parseWorktrees } from "./worktreeSweep.mjs";
 
 const worktree = (overrides = {}) => ({
   path: "/Users/owner/skipwait-wt-1",
@@ -94,5 +94,47 @@ describe("decideWorktrees", () => {
       ["/dirty", "keep"],
       ["/unmerged", "keep"],
     ]);
+  });
+});
+
+describe("a head that belongs to a merged pull request", () => {
+  const slug = { owner: "ayodhyamohanthy", repo: "skipwaitmanus" };
+  const answer = (status: number, body: unknown) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+  it("counts a merged pull request's head as represented, and says which one", () => {
+    const decision = decideWorktrees([worktree({ inMain: false, mergedPr: 7536 })])[0];
+    expect(decision.action).toBe("remove");
+    expect(decision.reason).toContain("merged pull request (#7536)");
+  });
+
+  it("still keeps that worktree when its tree is dirty", () => {
+    expect(decideWorktrees([worktree({ inMain: false, mergedPr: 7536, dirty: true })])[0]).toMatchObject({ action: "keep", reason: "uncommitted changes" });
+  });
+
+  it("keeps a worktree whose pull request was closed without merging", async () => {
+    const number = await mergedPullRequestFor("a".repeat(40), slug, "token", answer(200, [{ number: 9001, merged_at: null, state: "closed" }]));
+    expect(number).toBeNull();
+    expect(decideWorktrees([worktree({ inMain: false, mergedPr: number })])[0]).toMatchObject({ action: "keep", reason: "commits not in main" });
+  });
+
+  it("reads the merged pull request's number", async () => {
+    expect(await mergedPullRequestFor("a".repeat(40), slug, "token", answer(200, [{ number: 7536, merged_at: "2026-12-31T20:43:28Z" }]))).toBe(7536);
+  });
+
+  it("treats an empty answer as not represented rather than as proof", async () => {
+    expect(await mergedPullRequestFor("a".repeat(40), slug, "token", answer(200, []))).toBeNull();
+  });
+
+  it("fails loudly when GitHub does not answer, so a 403 is not read as 'not merged'", async () => {
+    await expect(mergedPullRequestFor("a".repeat(40), slug, "token", answer(403, { message: "rate limited" }))).rejects.toThrow("answered 403");
+  });
+});
+
+describe("parseRepoSlug", () => {
+  it("reads both remote forms and refuses anything else", () => {
+    expect(parseRepoSlug("git@github.com:ayodhyamohanthy/skipwaitmanus.git")).toEqual({ owner: "ayodhyamohanthy", repo: "skipwaitmanus" });
+    expect(parseRepoSlug("https://github.com/ayodhyamohanthy/skipwaitmanus.git")).toEqual({ owner: "ayodhyamohanthy", repo: "skipwaitmanus" });
+    expect(parseRepoSlug("https://github.com/ayodhyamohanthy/skipwaitmanus")).toEqual({ owner: "ayodhyamohanthy", repo: "skipwaitmanus" });
+    expect(parseRepoSlug("/tmp/somewhere/local.git")).toBeNull();
   });
 });
