@@ -2,8 +2,11 @@
 // COUNT(*) queries over the last 30 days, not a filter over the newest 1,000 activity rows.
 // D-712 / D-393 (a) (ADMIN-instrumentation-sandbox-exclusion): the two fixed sandbox accounts never
 // count in those numbers; null-actor and real-user rows keep counting.
+// D-3000000000000000000000 (ADMIN-instrumentation-account-scope): admin-role, suspended (user or
+// canonical person) and operator-domain actors are excluded from all three counts like every sibling
+// flow-health read.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { operationalActivityLogs, users } from "../drizzle/schema";
+import { canonicalPeople, operationalActivityLogs, users } from "../drizzle/schema";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
@@ -113,6 +116,57 @@ describe("countInstrumentationHealth (D-1406)", () => {
 
     const counts = await countInstrumentationHealth(store.db as unknown as Parameters<typeof countInstrumentationHealth>[0], SINCE);
     expect(counts).toEqual({ uploadedDocuments: 2, recordedFailures: 1, moneyRequestsDetected: 1 });
+  });
+
+  it("applies the market-account scope: admin-role, suspended user/canonical person and operator-domain actors never count (D-3000000000000000000000)", async () => {
+    const REAL_USER = 201;
+    const REAL_NO_PERSON = 202;
+    const ADMIN = 203;
+    const SUSPENDED_USER = 204;
+    const SUSPENDED_PERSON_USER = 205;
+    const OPERATOR_SKIPWAIT = 206;
+    const OPERATOR_REVIEWER = 207;
+    const OPERATOR_SUBDOMAIN = 208;
+    const MISSING_USER = 999;
+    const inWindow = new Date(SINCE.getTime() + DAY_MS);
+    const excluded = [ADMIN, SUSPENDED_USER, SUSPENDED_PERSON_USER, OPERATOR_SKIPWAIT, OPERATOR_REVIEWER, OPERATOR_SUBDOMAIN];
+    store.reset([
+      [canonicalPeople, [
+        { id: 50, suspended: false },
+        { id: 51, suspended: true },
+      ]],
+      [users, [
+        { id: REAL_USER, email: "real@example.test", role: "user", suspended: false, canonicalPersonId: 50 },
+        { id: REAL_NO_PERSON, email: "fresh@example.test", role: "user", suspended: false, canonicalPersonId: null },
+        { id: ADMIN, email: "admin-account@example.test", role: "admin", suspended: false },
+        { id: SUSPENDED_USER, email: "suspended@example.test", role: "user", suspended: true },
+        { id: SUSPENDED_PERSON_USER, email: "person@example.test", role: "user", suspended: false, canonicalPersonId: 51 },
+        { id: OPERATOR_SKIPWAIT, email: "ops@skipwait.me", role: "user", suspended: false },
+        { id: OPERATOR_REVIEWER, email: "qa@reviewer.skipwait.me", role: "user", suspended: false },
+        { id: OPERATOR_SUBDOMAIN, email: "dev@sub.skipwait.me", role: "user", suspended: false },
+      ]],
+      [operationalActivityLogs, [
+        ...excluded.flatMap(id => [
+          activity("document.uploaded", "success", inWindow, id),
+          activity("sign_in.code", "denied", inWindow, id),
+          activity("chat.money_request_detected", "success", inWindow, id),
+        ]),
+        // Real users (with and without a canonical person), a null actor and a missing users row keep counting.
+        activity("document.uploaded", "success", inWindow, REAL_USER),
+        activity("sign_in.code", "failure", inWindow, REAL_USER),
+        activity("chat.money_request_detected", "success", inWindow, REAL_USER),
+        activity("document.uploaded", "success", inWindow, REAL_NO_PERSON),
+        activity("admin.export", "denied", inWindow, REAL_NO_PERSON),
+        activity("chat.money_request_detected", "success", inWindow, REAL_NO_PERSON),
+        activity("document.uploaded", "success", inWindow, null),
+        activity("admin.export", "denied", inWindow, null),
+        activity("chat.money_request_detected", "success", inWindow, null),
+        activity("document.uploaded", "success", inWindow, MISSING_USER),
+      ]],
+    ]);
+
+    const counts = await countInstrumentationHealth(store.db as unknown as Parameters<typeof countInstrumentationHealth>[0], SINCE);
+    expect(counts).toEqual({ uploadedDocuments: 4, recordedFailures: 3, moneyRequestsDetected: 3 });
   });
 
   it("uses the 30-day window and keeps zeros plus the window in the no-database flow-health answer", async () => {
