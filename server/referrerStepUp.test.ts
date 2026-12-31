@@ -628,10 +628,15 @@ describe("D-057 step 6: step-up proofs belong to the current employment version"
   it("D-494: refuses a proof as work_email_not_current when the work email aged out or bounced", () => {
     vi.stubEnv("REVERIFY_ENFORCE", "true");
     try {
-      expect(stepUpProofRefusal(proof, context)).toBeNull();
-      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailVerifiedAt: new Date(context.now - 31 * 86_400_000) } })).toBe("work_email_not_current");
-      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailBouncedAt: new Date(context.now - 1_000) } })).toBe("work_email_not_current");
-      expect(stepUpProofRefusal(proof, { ...context, profile: { ...profile, workEmailVerifiedAt: new Date(context.now - 30 * 86_400_000) } })).toBe("work_email_not_current");
+      // After REVERIFY_EPOCH_MS (16 Oct 2026) + 30 days so a 30-day-old verification really is stale.
+      const now = Date.UTC(2026, 11, 31, 12, 0, 0);
+      const freshProof = { ...proof, verifiedAt: new Date(now - 60_000), proofExpiresAt: new Date(now + 60_000) };
+      const currentProfile = { accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(now - 86_400_000), workEmailBouncedAt: null };
+      const freshContext = { userId: 1, sessionKeyHash: sha256Hex("workos:session_S1"), account, profile: currentProfile, now };
+      expect(stepUpProofRefusal(freshProof, freshContext)).toBeNull();
+      expect(stepUpProofRefusal(freshProof, { ...freshContext, profile: { ...currentProfile, workEmailVerifiedAt: new Date(now - 31 * 86_400_000) } })).toBe("work_email_not_current");
+      expect(stepUpProofRefusal(freshProof, { ...freshContext, profile: { ...currentProfile, workEmailBouncedAt: new Date(now - 1_000) } })).toBe("work_email_not_current");
+      expect(stepUpProofRefusal(freshProof, { ...freshContext, profile: { ...currentProfile, workEmailVerifiedAt: new Date(now - 30 * 86_400_000) } })).toBe("work_email_not_current");
     } finally { vi.unstubAllEnvs(); }
   });
 });

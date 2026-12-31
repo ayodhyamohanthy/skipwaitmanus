@@ -110,7 +110,7 @@ describe("D-494: a stale or bounced work email is refused by every referrer acti
       });
 
       it("refuses save, claim, review, one-click review and opening availability without changing the request", async () => {
-        seed({ freshness });
+        seed({ freshness, request: { referrerId: REFERRER } });
         const before = store.rows(referralRequests);
         await expect(saveCompanyReferralRequest(REFERRER, REQUEST_ID, true)).rejects.toThrow(VERIFY_SAVE);
         await expect(claimCompanyReferralRequest(REFERRER, REQUEST_ID)).rejects.toThrow(VERIFY_CLAIM);
