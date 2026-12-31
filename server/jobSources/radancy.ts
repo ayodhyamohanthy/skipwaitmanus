@@ -203,7 +203,11 @@ async function readPage(host: string, page: number, fetchImpl: GuardedFetchOptio
   if (cached) return cached;
   const read = await fetchGuardedText(url, { allowedHost: [host], maxBytes: RADANCY_PAGE_MAX_BYTES, fetchImpl });
   if (!read.ok) return null;
-  const parsed = parseRadancySearchPage(read.text);
+  // JOBS-intuit-template (31 Dec 2026): the host's own template has to reach the parser. This call used the default
+  // Ford shape for every host, so Intuit's rows (class "sr-item") never matched and every page parsed as its total
+  // with no postings - 585 reported, none read, and the sync correctly refused to publish the empty list for two
+  // days. The shape was already written and already tested; the reader simply never asked for it.
+  const parsed = parseRadancySearchPage(read.text, radancyShape(host));
   pageCache.set(url, parsed, RADANCY_TTL_MS);
   return parsed;
 }

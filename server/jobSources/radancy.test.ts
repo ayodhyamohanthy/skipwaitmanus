@@ -208,6 +208,26 @@ describe("Radancy's second template (Intuit, measured 22 Dec 2026)", () => {
     });
   });
 
+  // Live 31 Dec 2026 09:31Z: jobs.intuit.com/search-jobs served 583 postings in this markup, and the sweep's own
+  // read published none of them - the row's lastFailure is "invalid_payload - the board reports 585 postings and this
+  // read parsed none". The rows below are copied from that response. This test goes through the reader the sweep
+  // calls, not through the parser, because that is the path that was wrong.
+  it("reads the rows the sweep has been throwing away (live Intuit markup, 31 Dec 2026)", async () => {
+    const page = `<html><body><div id="job-search-form" data-total-results="583" data-total-pages="39">
+      <section id="search-results-list" class="search-results-list-wrapper"><ul class="search-list">
+      <li data-remote="25610" data-count="0" data-intuit-jobid="25610" data-category-id="68355" data-category='Sales' data-orig-location=""> <a href="/job/frisco/account-management-senior-associate-hunter/27595/104729650304" data-job-id="25610" class="sr-item" data-wa-link="" data-object="content" data-action="interacted" data-ui-object="link" data-ui_object_detail="Account Management Senior Associate (Hunter)" data-ui-action="clicked" data-object-detail="job-tile" data-title="Account Management Senior Associate (Hunter)"> <h2>Account Management Senior Associate (Hunter)</h2> <span class="job-location">Frisco, Texas</span> </a> </li>
+      <li data-remote="25446" data-count="0" data-intuit-jobid="25446" data-category-id="68351" data-category='Sales' data-orig-location=""> <a href="/job/charlotte/sr-staff-product-manager-credit-ecosystem/27595/105134583552" data-job-id="25446" class="sr-item" data-wa-link="" data-object="content" data-action="interacted" data-ui-object="link" data-ui_object_detail="Sr Staff Product Manager - Credit Ecosystem" data-ui-action="clicked" data-object-detail="job-tile" data-title="Sr Staff Product Manager - Credit Ecosystem"> <h2>Sr Staff Product Manager - Credit Ecosystem</h2> <span class="job-location">Multiple Locations</span> </a> </li>
+      </ul></section></div></body></html>`;
+    const { fetchImpl, calls } = io({ [`https://${INTUIT}/robots.txt`]: ROBOTS, [`https://${INTUIT}/search-jobs`]: page });
+    const result = await fetchRadancyJobBoard({ provider: "radancy", boardToken: INTUIT }, { fetchImpl });
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.total).toBe(583);
+    expect(result.ok && result.jobs.map(job => job.externalId)).toEqual(["104729650304", "105134583552"]);
+    expect(result.ok && result.jobs[0].title).toBe("Account Management Senior Associate (Hunter)");
+    expect(result.ok && result.jobs[0].locations).toEqual(["Frisco, Texas"]);
+    expect(calls.some(url => url.includes("jobs.intuit.com/search-jobs"))).toBe(true);
+  });
+
   it("is admitted, while an unmeasured Radancy host is not", () => {
     expect(radancyHostAdmitted(INTUIT)).toBe(true);
     expect(radancyHostAdmitted("careers.example.com")).toBe(false);
