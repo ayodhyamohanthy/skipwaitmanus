@@ -342,8 +342,11 @@ describe("D-351: three unit-test shards under the one required check", () => {
   it("the shard job is a 3-way matrix that keeps running when one shard fails", () => {
     const block = jobBlock(SHARD_JOB);
     expect(block).toMatch(/^test-shard:\n/);
-    // CI-main-one-shard (23 Dec 2026): a push to main runs one whole-suite job, pull requests keep three.
-    expect(block).toContain('include: ${{ github.event_name == \'push\' && fromJSON(\'[{"shard":1,"total":1}]\') || fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    // CI-main-unit-three-shards (owner, 31 Dec 2026): push and pull request both run three unit shards. The
+    // single push shard took over 24 minutes and was the job holding a tip's run open, so the commit qualified
+    // nothing and the deploy walked back eight commits. Three on both paths, which is what this pins.
+    expect(block).toContain('include: ${{ fromJSON(\'[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]\') }}');
+    expect(block).not.toContain('"total":1');
     expect(SHARD_JOB).toContain(`/\${{ matrix.total }})`);
   });
 

@@ -35,7 +35,7 @@ export interface JobPlaceResolver {
   compile(query: string): CompiledPlaceQuery;
   option(location: string): JobPlaceOption | null;
   /** JOBS-place-word-inside-name: whether one source location matches a compiled query's text terms. */
-  textMatches(query: CompiledPlaceQuery, location: string): boolean;
+  textMatches(query: CompiledPlaceQuery, location: string, siblingLocations?: readonly string[]): boolean;
   /** D-1036: the filter options a source location belongs to. One, except a bare code with two meanings ("IN" is
    *  India and Indiana), which is offered as two labelled places and never as one unlabelled option. */
   options?(location: string): JobPlaceOption[];
@@ -424,9 +424,10 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
    *  BUG-7481: a part that names no known place as a whole still names another place when a known place name
    *  inside it contains the term ("New York City Metropolitan Area"), or when its parenthetical does
    *  ("North York (Toronto)"). */
-  const termIn = (term: string, location: string): boolean => {
+  const termIn = (term: string, location: string, siblingLocations: readonly string[] = []): boolean => {
     if (!` ${fold(location)} `.includes(` ${term} `)) return false;
-    const containing = parseLocation(location).parts.map(part => ({ raw: part, folded: fold(part) }))
+    const locationParts = parseLocation(location).parts;
+    const containing = locationParts.map(part => ({ raw: part, folded: fold(part) }))
       .filter(part => ` ${part.folded} `.includes(` ${term} `));
     if (containing.length === 0) return true;
     const named = new Set((byTerm.get(term) ?? []).map(place => place.id));
@@ -434,16 +435,23 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     for (const place of byTerm.get(term) ?? []) for (const id of idsOf(place)) namedArea.add(id);
     // A part keeps the match when it is the term, names a place inside one the term names ("Mexico City"
     // lies in Mexico), or names no known place at all; "New York" names no York and names a New York place.
-    return containing.some(({ raw, folded }) => folded === term
-      || (byTerm.has(folded)
-        ? (byTerm.get(folded) ?? []).some(place => idsOf(place).some(id => named.has(id)))
-        : !namesOtherPlace(term, folded, named) && !parentheticalOtherPlace(term, raw, namedArea)));
+    // BUG-7547: a separate location entry (or another part) naming a known place outside every area the term
+    // names proves an unresolved part belongs there ("North York" beside "Ontario, Canada" is not York, England).
+    return containing.some(({ raw, folded }) => {
+      if (folded === term) return true;
+      if (byTerm.has(folded)) return (byTerm.get(folded) ?? []).some(place => idsOf(place).some(id => named.has(id)));
+      if (namesOtherPlace(term, folded, named) || parentheticalOtherPlace(term, raw, namedArea)) return false;
+      const otherPlaceIds = new Set<number>();
+      for (const part of locationParts) if (part !== raw) for (const id of resolve([part]).placeIds) otherPlaceIds.add(id);
+      for (const sibling of siblingLocations) for (const id of resolve([sibling]).placeIds) otherPlaceIds.add(id);
+      return !Array.from(otherPlaceIds).some(id => !namedArea.has(id));
+    });
   };
-  const textMatches = (query: CompiledPlaceQuery, location: string): boolean => {
-    if (query.rawTerms.some(term => termIn(term, location))) return true;
+  const textMatches = (query: CompiledPlaceQuery, location: string, siblingLocations: readonly string[] = []): boolean => {
+    if (query.rawTerms.some(term => termIn(term, location, siblingLocations))) return true;
     // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
     // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
-    return query.bareNameTerms.length > 0 && query.bareNameTerms.some(term => termIn(term, location))
+    return query.bareNameTerms.length > 0 && query.bareNameTerms.some(term => termIn(term, location, siblingLocations))
       && resolve([location]).placeIds.length === 0;
   };
   const matcher = (query: string) => {
@@ -453,7 +461,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       if (compiled.remoteOnly) return resolved.remote;
       if (compiled.requireRemote && !resolved.remote) return false;
       if (compiled.placeIds.some(id => resolved.placeIds.includes(id))) return true;
-      return locations.some(location => textMatches(compiled, location));
+      return locations.some((location, index) => textMatches(compiled, location, locations.filter((_, other) => other !== index)));
     };
   };
 
