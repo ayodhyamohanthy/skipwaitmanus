@@ -52,4 +52,4 @@ A grep over the `owns` files for `D-037` (excluding the historical packets) find
 
 ## Status
 
-- FLAGS-stale-d037-comments: todo — registered 1 Jan 2027 by CEO review D-900000000000000000000000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- FLAGS-stale-d037-comments: in progress — DeepSeek · 5324 — 2027-01-01 — branch agent/queue/flags-stale-d037-comments
