@@ -119,6 +119,17 @@ describe("deriveResumeAutofill factual suggestions", () => {
     expect(deriveResumeAutofill(text).yearsExperience).toBeNull();
   });
 
+  it("keeps a stated total when another line mentions years of experience in a shape it must not read", () => {
+    // RESUME-years-mention: the loose mention is not evidence and must not discard the exact statement.
+    for (const text of [
+      "Product Designer\n8 years of experience\n5 years of experience in Figma",
+      "8 years of experience\n3 years of experience with design systems",
+      "Design lead with 8 years of experience.\n5 years of experience in motion design",
+    ]) {
+      expect(deriveResumeAutofill(text).yearsExperience).toBe(8);
+    }
+  });
+
   it("keeps an explicit overall total separate from skill-specific tenure without guessing seniority", () => {
     const result = deriveResumeAutofill("Software Engineer\nTotal experience: 12 years\n5 years of Java experience");
     expect(result.yearsExperience).toBe(12);

@@ -74,10 +74,19 @@ function yearsOf(lines: readonly string[]): number | null {
     // Deliberately no date arithmetic, ranges, lower bounds, or skill/domain tenure.
     const totalContext = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:|\byears?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\.?$/i.test(line);
     if (!totalContext) continue;
+    // RESUME-years-mention: an approximate or ranged total is a statement this parser must not turn into a
+    // number, so it stays fatal whichever shape it arrives in - checked before the shape match, because
+    // "Over 8 years of experience" matches neither pattern and would otherwise be skipped.
+    if (/\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—+]/i.test(line)) return null;
     const labeled = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:\s*(\d{1,2}(?:\.\d)?)\s+years?\.?$/i.exec(line);
     const statement = /(?:^|\bwith\s+)(\d{1,2}(?:\.\d)?)\s+years?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\.?$/i.exec(line);
     const match = labeled ?? statement;
-    if (!match || /\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—+]/i.test(line)) return null;
+    // A line that mentions years of experience in a shape this parser does not accept - skill-specific tenure
+    // such as "5 years of experience in Java", or the phrase followed by more prose - is not evidence of a
+    // total, so it is skipped. It used to return null and discard every other line's value, which is how a
+    // resume stating "8 years of experience" on one line came back null because a second line mentioned the
+    // same phrase loosely.
+    if (!match) continue;
     const value = Number(match[1]);
     if (value > 80) return null;
     values.add(value);
