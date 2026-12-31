@@ -101,22 +101,22 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
             evidence on the left and the decision on the right. */}
         <div className="gdesk:col-start-2 gdesk:row-start-1">
           <GoalNextStep>
-            <div className="mt-3">
+            <div className="mt-3 pb-[var(--sw-consent-height,0px)]">
               <Kicker>YOUR DECISION</Kicker>
               <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
               <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
               {decisionDue ? <p className="mt-2 text-g-meta text-g-ink-2">{decisionDue}</p> : null}
-              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-              <label className="mt-4 flex min-h-11 items-start gap-3 py-2 text-g-meta text-g-ink">
-                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
+              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] [&_input]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
+              <label className="mt-4 flex min-h-11 items-start gap-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] py-2 text-g-meta text-g-ink">
+                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
                 {`I’ll refer only through ${request.companyDomain}’s official process and won’t accept anything in return.`}
               </label>
               {/* D-1131: the same consequence a seeker reads, said before a referrer commits, because the ladder runs both ways. */}
               <NoShowConsequence role="referrer" className="mt-4 text-g-meta text-g-ink-2" />
-              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => { if (vouch && ethicsConfirmed) onDecide(true); }}>
+              <GoalButton variant="primary" className="mt-5 w-full scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => { if (vouch && ethicsConfirmed) onDecide(true); }}>
                 Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
               </GoalButton>
-              <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+              <GoalButton variant="outline" className="mt-3 w-full scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
               {/* REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request may be declined naming the rule
                   the seeker did not follow, as the queue, the conversation and the email review offer. */}
               <PostRulesDeclineChoices rules={request.rules ?? null} working={deciding || handedOff} onDecline={index => onDecide(false, index)} />
