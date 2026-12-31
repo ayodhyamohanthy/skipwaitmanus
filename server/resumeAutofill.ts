@@ -80,7 +80,11 @@ function levelOf(title: string): ReferralLevel | null {
  *  - a total stated in the summary outranks one stated in body prose, because the summary is the part of a
  *    resume that speaks about the candidate as a whole while a body line is usually about one engagement.
  */
-const APPROXIMATE = /\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—+]/i;
+// RESUME-years-floor: "8+ years" is a stated floor, and a floor is a total - the candidate is claiming at
+// least eight, so eight is what they stated. A range ("8-10", "8 to 10") is not: it names two numbers and
+// picking one is the guess this parser refuses to make, so ranges stay fatal. The old pattern read neither,
+// because "8+" and "8-10" simply did not match the shape - a decision by omission, which is not a decision.
+const APPROXIMATE = /\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—]|\d\s*(?:to|through)\s*\d/i;
 // A third party is a plural role noun, a singular one behind a determiner, or a collective: "a team with
 // 20 years", "5 designers with 8 years", "clients with 15 years", "the agency has 20 years". A singular role
 // noun on its own is the candidate describing themselves - "Product designer with 8 years of experience" - and
@@ -90,8 +94,8 @@ const THIRD_PARTY = new RegExp(
   + "|\\b(?:a|an|the|our|their|his|her|its|my|many|several|some|\\d+|two|three|four|five|six|seven|eight|nine|ten)\\s+(?:team|colleague|candidate|engineer|designer|developer|client|customer|partner|vendor|report|mentee|person|manager)\\s+(?:with|of|who\\s+(?:has|have)|has|have)\\s+\\d{1,2}(?:\\.\\d)?\\s+years?"
   + "|\\b(?:company|companies|firm|agency|studio|organi[sz]ation)\\s+(?:has|have|with|of)\\s+\\d{1,2}(?:\\.\\d)?\\s+years?",
   "i");
-const LABELED_TOTAL = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:\s*(\d{1,2}(?:\.\d)?)\s+years?/i;
-const STATED_TOTAL = /(?:^|\bwith\s+|\bof\s+)(\d{1,2}(?:\.\d)?)\s+years?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\b/i;
+const LABELED_TOTAL = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:\s*(\d{1,2}(?:\.\d)?)\s*\+?\s*years?/i;
+const STATED_TOTAL = /(?:^|\bwith\s+|\bof\s+)(\d{1,2}(?:\.\d)?)\s*\+?\s*years?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\b/i;
 
 type YearsRead = { readonly kind: "none" } | { readonly kind: "fatal" } | { readonly kind: "value"; readonly value: number };
 
@@ -107,7 +111,7 @@ function readYears(lines: readonly string[]): YearsRead {
     // Two figures in one line ("3 years of experience and 2 years of consulting") cannot be attributed to a
     // single total, so the line is not evidence. This is what keeps the prose widening from turning a sentence
     // that adds two tenures into a number.
-    if ((line.match(/\d{1,2}(?:\.\d)?\s+years?/gi) ?? []).length > 1) continue;
+    if ((line.match(/\d{1,2}(?:\.\d)?\s*\+?\s*years?/gi) ?? []).length > 1) continue;
     const match = LABELED_TOTAL.exec(line) ?? STATED_TOTAL.exec(line);
     // A mention in a shape this parser does not accept - skill-specific tenure such as "5 years of
     // experience in Java" is now prose and does match, but "5 years of Java experience" does not - is not
