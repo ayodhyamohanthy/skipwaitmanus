@@ -141,6 +141,31 @@ describe("company referral demand panel (D-1700000)", () => {
     expect(await screen.findByText(/Company referral demand is unavailable/)).toBeTruthy();
   });
 
+  it("says a company leaves this list when a verified employee joins, beside the ranking", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response()));
+    setup(<CompanyReferralDemandPanel />);
+    const list = await screen.findByRole("list", { name: "Companies where people asked to be referred" });
+    expect(list.textContent).not.toContain("A company leaves this list");
+    expect(screen.getByText("A company leaves this list when a verified employee joins.")).toBeTruthy();
+  });
+
+  it("does not show the leave note while loading, empty or unavailable", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<TestResponse>(() => {})));
+    setup(<CompanyReferralDemandPanel />);
+    expect(screen.getByRole("status").textContent).toMatch(/loading/i);
+    expect(screen.queryByText(/A company leaves this list/)).toBeNull();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => response({ companies: [] })));
+    setup(<CompanyReferralDemandPanel />);
+    expect(await screen.findByText(/No one has asked to be referred/)).toBeTruthy();
+    expect(screen.queryByText(/A company leaves this list/)).toBeNull();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => response({ error: "down" }, 503)));
+    setup(<CompanyReferralDemandPanel />);
+    expect(await screen.findByText(/Company referral demand is unavailable/)).toBeTruthy();
+    expect(screen.queryByText(/A company leaves this list/)).toBeNull();
+  });
+
   it("is mounted on /admin/flow-health and reads the demand route", async () => {
     const HEALTH = { funnel: { requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 } };
     const REVENUE = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: { totalsByCurrency: [], byKind: [], byPlan: [] }, recordedAt: "" };
