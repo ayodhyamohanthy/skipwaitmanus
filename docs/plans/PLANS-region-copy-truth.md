@@ -28,4 +28,5 @@
 
 ## Status
 
-- PLANS-region-copy-truth: todo — registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 31 Dec 2026, origin/main `f319085c9`.
+- PLANS-region-copy-truth: in progress — DeepSeek v4.1 Flash · 100d — 2026-12-31 — branch agent/queue/plans-region-copy-truth
+- PLANS-region-copy-truth: done — 1e693805df — DeepSeek v4.1 Flash · 100d — 2026-12-31 — branch agent/queue/plans-region-copy-truth — both `/plans` "How plans work" sentences now read "set by your internet connection's country" with no "profile location" (`PlansV2.tsx:232-233`); red-first pin in `PlansV2.test.tsx` failed on the old sentence and passes after (`PlansV2.test.tsx` 24/24, with `plansV2.config-guard` 27/27 and the other plans tests 90/90); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; no price, region, checkout, server/API, schema, switch, env, dependency, money, login, identity, privacy, legal or ranking change.

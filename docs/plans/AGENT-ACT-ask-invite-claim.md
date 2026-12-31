@@ -77,4 +77,4 @@
 
 ## Status
 
-- AGENT-ACT-ask-invite-claim: todo — registered by the D-5200000 CEO review (docs only); no build, and no code written.
+- AGENT-ACT-ask-invite-claim: done — 419984d6bd — DeepSeek · 0486 — 2026-12-31 — branch agent/queue/agent-act-ask-invite-claim — added `POST /api/agent/v1/ask-invites/claim` on the claimAskInvite store and BYOR_LINK_ENABLED gate, `send` scope, strict `{ token }` body and outcome-only audit; red-first `server/seekerAgentAskInviteClaim.test.ts` 14/14 pass; focused 7 files 313/313 pass on the merged head; `pnpm check`, `pnpm build`, token audit and deploy triggers pass; llms.txt, llms-full.txt and `scripts/llmsTxt.test.ts` updated; live readback pending deploy.

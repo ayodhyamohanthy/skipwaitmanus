@@ -51,6 +51,16 @@ describe("reportFunnelStep journey source (ANALYTICS-journey-source-match)", () 
     }
   });
 
+  it("reports demand_saved through the same closed client step body", () => {
+    stubLocation("https://skipwait.me", "skipwait.me");
+    setReferrer("");
+    const { calls } = stubFetch();
+    reportFunnelStep("demand_saved");
+    expect(calls).toHaveLength(1);
+    expect(postedBody(calls)).toEqual({ step: "demand_saved", source: "direct", device: expect.any(String) });
+    expect(Object.keys(postedBody(calls)).sort()).toEqual(["device", "source", "step"]);
+  });
+
   it("swallows a rejected report", async () => {
     stubLocation("https://skipwait.me", "skipwait.me");
     setReferrer("");

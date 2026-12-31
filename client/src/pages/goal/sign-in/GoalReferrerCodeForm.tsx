@@ -63,7 +63,7 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
   const passkeyLeading = shouldLeadWithPasskey("referrer");
   const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyLeading && passkeyReady;
-  const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); if (onSignedIn) onSignedIn(); else window.location.reload(); };
+  const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.reload(); };
 
   const send = async () => {
     if (busy) return;
@@ -118,7 +118,7 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
   if (passwordEveryoneEnabled && mode === "password") {
     return (
       <div className="w-full" onChange={event => { if (event.target instanceof HTMLInputElement && event.target.id === "goal-referrer-password-email") setEmail(event.target.value); }}>
-        <ReferrerPasswordForm initialEmail={email} returnTo={passwordReturnTo} onSignedIn={() => { rememberGoalWorkEmail(email); if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />
+        <ReferrerPasswordForm initialEmail={email} returnTo={passwordReturnTo} onSignedIn={() => { rememberGoalWorkEmail(email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />
       </div>
     );
   }
