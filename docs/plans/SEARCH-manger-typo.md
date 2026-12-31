@@ -57,4 +57,4 @@
 
 ## Status
 
-- SEARCH-manger-typo: registered by CEO review (D-085, D-515 stand-in, the seeker journey (search, request, pay) on desktop and phone) on `docs/ceo-review-manger-typo-20270101`. `todo`, no claim or build yet.
+- SEARCH-manger-typo: in progress — DeepSeek · 82f7 — 2027-01-01 — branch agent/queue/search-manger-typo
