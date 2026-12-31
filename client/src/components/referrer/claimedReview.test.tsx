@@ -411,7 +411,12 @@ describe("consent band on the claimed review", () => {
     expect(block?.className).toContain(BAND_BOTTOM);
     const vouch = screen.getByRole("radio", { name: "I know their work" }).closest("fieldset");
     expect(vouch?.className).toContain(BAND_SCROLL);
-    const ethics = screen.getByRole("checkbox", { name: /official process/ }).closest("label");
+    // The focusable inputs carry the scroll margin themselves: scroll-margin does not inherit from the
+    // fieldset or the label, so a focused radio or tick would stay under the card without it.
+    expect(vouch?.className).toContain(`[&_input]:${BAND_SCROLL}`);
+    const ethicsInput = screen.getByRole("checkbox", { name: /official process/ });
+    expect(ethicsInput.className).toContain(BAND_SCROLL);
+    const ethics = ethicsInput.closest("label");
     expect(ethics?.className).toContain(BAND_SCROLL);
     expect(screen.getByRole("button", { name: /Approve referral/ }).className).toContain(BAND_SCROLL);
     expect(screen.getByRole("button", { name: "Decline respectfully" }).className).toContain(BAND_SCROLL);

@@ -106,9 +106,9 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
               <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
               <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
               {decisionDue ? <p className="mt-2 text-g-meta text-g-ink-2">{decisionDue}</p> : null}
-              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
+              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] [&_input]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
               <label className="mt-4 flex min-h-11 items-start gap-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] py-2 text-g-meta text-g-ink">
-                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink" />
+                <input type="checkbox" checked={ethicsConfirmed} onChange={event => setEthicsConfirmed(event.target.checked)} className="mt-0.5 size-4 shrink-0 accent-g-ink scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" />
                 {`I’ll refer only through ${request.companyDomain}’s official process and won’t accept anything in return.`}
               </label>
               {/* D-1131: the same consequence a seeker reads, said before a referrer commits, because the ladder runs both ways. */}
