@@ -52,3 +52,4 @@ New cases in `server/poolNudges.test.ts` and `server/referrerDomainRouting.test.
 ## Status
 
 - REFER-waiting-count-scope: todo — registered by CEO review (D-085, D-515 stand-in — referrer journey and agent readiness), 31 Dec 2026, origin/main `636ee9dda7442bade10c85318848dd67bd4e27d5`.
+- REFER-waiting-count-scope: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/refer-waiting-count-scope
