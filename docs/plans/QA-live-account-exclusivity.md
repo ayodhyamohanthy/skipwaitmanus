@@ -48,3 +48,4 @@
 ## Status
 
 - QA-live-account-exclusivity: todo — registered by CEO review (D-085, D-515 stand-in — live QA on the shared D-393 demo accounts), 31 Dec 2026, origin/main `dcad79f2aa`; registration only, fix not implemented.
+- QA-live-account-exclusivity: in progress — DeepSeek · a895 — 2026-12-31 — branch agent/queue/qa-live-account-exclusivity
