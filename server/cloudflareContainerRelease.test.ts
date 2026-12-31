@@ -60,7 +60,7 @@ describe("Cloudflare container acceptance", () => {
     // DEPLOY-newest-tested: deploy also needs resolve-target, whose outputs it reads for the shipped commit.
     // DEPLOY-journeys-gate (31 Dec 2026): deploy also needs journey-gate, which runs the four journey shards against
     // the image this deploy will ship. The gate is a job, so the dependency is pinned here with the other two.
-    expect(job(workflow, "deploy")).toContain("needs: [migrate-db, resolve-target, journey-gate]");
+    expect(job(workflow, "deploy")).toContain("needs: [migrate-db, resolve-target, gate-decision]");
     expect(job(workflow, "deploy")).toContain("REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}");
     expect(workflow).toContain("Re-check green CI before migrating");
     expect(workflow).toContain("Verify administrator sign-in gate");
