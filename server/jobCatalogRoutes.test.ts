@@ -12,6 +12,7 @@ vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import
 import { assignJobLevel } from "../shared/jobLevel";
 import { JobSourceAlreadyRegisteredError, boardReadTimeoutFor, registerJobCatalogRoutes, type JobCatalogRouteDeps, type StoredCatalogJob } from "./jobCatalogRoutes";
 import { PER_ORG_SITEMAP_DEADLINE_MS } from "./jobSources/careersPage";
+import { SOURCE_UNREAD_STALE_MS } from "./jobSources/sourceReadState";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 import { captureServerError } from "./sentry";
 
@@ -1430,6 +1431,48 @@ describe("a board whose last pass ended at the cap says so (JOBS-workday-count-u
     store.getSourceForCompany.mockResolvedValue(sourceWith("cursor:240@pass:2026-12-24T04:00:00.000Z"));
     const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
     expect(res.body).not.toHaveProperty("passEndedAt");
+    companyJobsResponseSchema.parse(res.body);
+  });
+});
+
+// JOBS-unread-state (owner, 31 Dec 2026): the row that started this was Intuit - verified, 0 postings served, last
+// good read 26 hours old, and its board answering 200 with 585 postings the whole time. The status column cannot say
+// "we looked recently", so the page says it instead, without touching what the sweep stores or when it reads.
+describe("a source nobody has read is not served as verified (JOBS-unread-state)", () => {
+  // The route's own clock, not Date.now(): appWith fixes now at 2026-10-25T11:30:00Z, so a row built from the real
+  // clock sits in the future relative to it and nothing is ever stale. Every offset below is measured from this.
+  const NOW = new Date("2026-10-25T11:30:00Z");
+  const row = (lastFetchedAt: Date | null) => ({
+    id: 5, companyId: 10, provider: "radancy" as const, boardToken: "jobs.intuit.com",
+    evidenceUrl: "https://jobs.intuit.com/search-jobs", status: "verified" as const, lastFetchedAt,
+  });
+
+  it("serves verified, and nothing else, while the read is inside the clock", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(row(new Date(NOW.getTime() - 60 * 60_000)));
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source).not.toHaveProperty("storedStatus");
+    expect(res.body.source).not.toHaveProperty("unreadForMs");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("serves a verified row past the clock as stale, keeps the column's own status, and says how long", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(row(new Date(NOW.getTime() - SOURCE_UNREAD_STALE_MS - 60 * 60_000)));
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body.source.status).toBe("stale");
+    expect(res.body.source.storedStatus).toBe("verified");
+    expect(res.body.source.unreadForMs).toBeGreaterThan(SOURCE_UNREAD_STALE_MS);
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("keeps a never-fetched verified row verified, because the create proof read the board without stamping it", async () => {
+    const { app, store } = appWith({}, [jobRow()]);
+    store.getSourceForCompany.mockResolvedValue(row(null));
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.body.source.status).toBe("verified");
+    expect(res.body.source).not.toHaveProperty("storedStatus");
     companyJobsResponseSchema.parse(res.body);
   });
 });
