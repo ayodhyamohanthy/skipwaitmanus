@@ -1,5 +1,5 @@
 // D-057-referrer-continuity.find: the Find/discovery entry nudge. Behind REFERRER_CONTINUITY_ENABLED
-// (on: "true" in wrangler.jsonc:127 and VITE_REFERRER_CONTINUITY_ENABLED "true" in deploy-pages.yml:192;
+// (on: "true" in wrangler.jsonc:131 and VITE_REFERRER_CONTINUITY_ENABLED "true" in deploy-pages.yml:192;
 // the runtimeFlag default stays false); it reads the server continuity state through the UI row's hook, reuses the real
 // PersonalLoginSheet, and never blocks search or changes identity. Dismissal is session-local,
 // scoped to the signed-in person and cleared on sign-out or account switch.
@@ -36,7 +36,7 @@ export function isFindNudgeEligible(state: ContinuityState): boolean {
 }
 
 export function ReferrerFindNudge() {
-  // REFERRER_CONTINUITY_ENABLED is on (wrangler.jsonc:127 and deploy-pages.yml:192). The runtimeFlag default is false.
+  // REFERRER_CONTINUITY_ENABLED is on (wrangler.jsonc:131 and deploy-pages.yml:192). The runtimeFlag default is false.
   if (!REFERRER_CONTINUITY_ENABLED) return null;
   return <SignedInReferrerFindNudge />;
 }
