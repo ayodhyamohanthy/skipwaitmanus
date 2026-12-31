@@ -46,4 +46,5 @@
 
 ## Status
 
+- ADMIN-demand-ranking-real-askers: done — c6100c523 — DeepSeek V4.1 Flash · 3f88 — 2026-12-31 — branch agent/queue/admin-demand-ranking-real-askers — ranked() joins users and canonicalPeople, counts only real-demand actors (sandbox, admin, suspended account/person, unusable email, operator domains and missing users excluded) and keys people by canonical person; pure helpers and the joined query pinned in server/companyReferralDemandRoutes.test.ts (18 tests).
 - ADMIN-demand-ranking-real-askers: todo — registered by CEO review (D-085, D-515 stand-in, the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check) — 31 Dec 2026, origin/main `8cdd42943`.

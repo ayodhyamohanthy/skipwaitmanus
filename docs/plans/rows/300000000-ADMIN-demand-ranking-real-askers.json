@@ -2,7 +2,7 @@
   "row": "ROADMAP",
   "packet": "docs/plans/ADMIN-demand-ranking-real-askers.md",
   "syncedTo": "D-300000000",
-  "status": "todo",
+  "status": "done",
   "epic": "ROADMAP",
   "tier": 2,
   "dependsOn": [],
