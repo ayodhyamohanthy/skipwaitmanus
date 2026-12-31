@@ -43,4 +43,4 @@
 
 ## Status
 
-- JOBS-successfactors-page-cap: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `4560b86b30`, 31 Dec 2026; packet and row only, no runtime change yet.
+- JOBS-successfactors-page-cap: in progress — GPT-6 Astra · 7612 — 2026-12-31 — branch agent/queue/jobs-successfactors-page-cap
