@@ -18,7 +18,7 @@ import type { SessionPayload } from "./_core/sdk";
 import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
-import { isReferrerReverifyCurrent } from "../shared/reverify";
+import { isReferrerReverifyCurrent, reverifyEnforceEnabled } from "../shared/reverify";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
 import type { ContinuityTx } from "./identityEmailOwnership";
 import { readCurrentReferrerEmploymentTx, type CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
@@ -203,7 +203,9 @@ export async function hasWorkEmailCodeSession(req: Request, identity: GateIdenti
   // a stale or bounced session gets the gate's existing 403 and the confirm step renews it via renewVerifiedWorkEmail.
   const freshWorkEmail = async (): Promise<boolean> => {
     const profile = await deps.getProfile(identity.account.id);
-    return Boolean(profile && isReferrerReverifyCurrent(profile.workEmailVerifiedAt, (deps.now ?? Date.now)(), profile.workEmailBouncedAt));
+    // A missing profile is not a verified work email while the switch is on; off keeps today's rollback behaviour.
+    if (!profile) return !reverifyEnforceEnabled();
+    return isReferrerReverifyCurrent(profile.workEmailVerifiedAt, (deps.now ?? Date.now)(), profile.workEmailBouncedAt);
   };
   if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId) && await freshWorkEmail();
   const token = appSessionCookie(req);
