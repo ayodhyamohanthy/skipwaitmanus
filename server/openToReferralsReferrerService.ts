@@ -24,6 +24,7 @@ import {
 import { isOwnEmployer, isSameEmployerDomain, type PersonWorkEmail } from "../shared/ownEmployer";
 import { isSandboxAccount, SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isVerifiedReferrer } from "../shared/referrerAccess";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isDuplicateKeyError } from "./dbErrors";
 import { operatorDomains as defaultOperatorDomains } from "./flowBaseline";
 import {
@@ -199,7 +200,7 @@ function isPilotCompany(options: ResolvedOptions, slug: string): boolean {
 }
 
 async function loadViewer(
-  tx: OpenReferralReferrerTransaction, viewer: OpenReferralReferrerViewer, options: ResolvedOptions,
+  tx: OpenReferralReferrerTransaction, viewer: OpenReferralReferrerViewer, options: ResolvedOptions, now: Date,
 ): Promise<LoadedViewer> {
   const account = await tx.loadViewerAccount(viewer.userId);
   if (!account || account.canonicalPersonId === null) return { allowed: false };
@@ -215,13 +216,16 @@ async function loadViewer(
   };
   const workDomain = profile?.workEmailDomain?.trim().toLowerCase() ?? "";
   const directory = workDomain ? await tx.loadDirectoryCompany(workDomain) : null;
-  const verifiedCompanyAccess = Boolean(profile && profile.accountType === "referrer" && workDomain && profile.workEmailVerifiedAt !== null);
+  const verifiedCompanyAccess = Boolean(
+    profile && profile.accountType === "referrer" && workDomain && profile.workEmailVerifiedAt !== null
+    && isReferrerReverifyCurrent(profile.workEmailVerifiedAt, now.getTime(), profile.workEmailBouncedAt),
+  );
   const verification: ViewerVerification | null = profile?.workEmailDomain
     ? {
       workEmailDomain: profile.workEmailDomain,
       workEmailVerifiedAt: profile.workEmailVerifiedAt,
       verifiedCompanyAccess,
-      // No new age cutoff: the existing auth verdict from the current row is the verdict.
+      // D-494: the same 30-day freshness and bounce verdict every other referrer surface applies.
       current: verifiedCompanyAccess,
       codeRequired: !viewer.sessionPassed,
     }
@@ -446,7 +450,7 @@ export function createOpenToReferralsReferrerService(options: OpenReferralReferr
     if (!resolved.enabled()) return refused;
     const now = currentTime(resolved);
     return withLockRetry(() => resolved.store.transaction(async tx => {
-      const loaded = await loadViewer(tx, viewer, resolved);
+      const loaded = await loadViewer(tx, viewer, resolved, now);
       if (!loaded.allowed) return refused;
       return operation(tx, loaded, now);
     }));
@@ -470,7 +474,7 @@ export function createOpenToReferralsReferrerService(options: OpenReferralReferr
       const expiresAt = new Date(now.getTime() + OPEN_REFERRAL_LIMITS.interestDays * 86_400_000);
       try {
         return await withLockRetry(() => resolved.store.transaction(async tx => {
-          const loaded = await loadViewer(tx, viewer, resolved);
+          const loaded = await loadViewer(tx, viewer, resolved, now);
           if (!loaded.allowed) return { state: "denied" } as const;
           const replay = await tx.findInterestByIdempotency(loaded.canonicalPersonId, input.idempotencyKey);
           if (replay) return replayOf(replay, input, tokenHash);

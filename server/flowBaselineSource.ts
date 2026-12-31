@@ -4,11 +4,12 @@
 // be tested against a fixture source without a database. Every row here is an
 // aggregate or a timestamp: no names, emails, domains-of-people or request text
 // leave this layer.
-import { and, count, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import { isReferrerExclusionCode } from "../shared/passReasons";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
-import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
+import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { canonicalPeople, companies, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
+import { isOutcomeCountsExcludedAccount, outcomeOperatorDomains } from "./companyOutcomeCounts";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -78,10 +79,43 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // resolveListedCompanyDomainFamily (D-363). Unlisted or hidden domains stay exact singletons.
     loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
       .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
-    // D-393 (4) / D-018: the two fixed sandbox accounts are never real paying subscribers. A wallet whose
-    // user row has no email stays counted (null-safe filter), and everyone else is counted unchanged.
-    loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionStatus: tokenBalances.subscriptionStatus, subscriptionCurrentTermStart: tokenBalances.subscriptionCurrentTermStart, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)
-      .leftJoin(users, eq(users.id, tokenBalances.userId))
-      .where(or(isNull(users.email), and(ne(users.email, SANDBOX_SEEKER_EMAIL), ne(users.email, SANDBOX_REFERRER_EMAIL)))),
+    // D-393 (4) / D-1300000000 (D-018): only a market account's wallet can be a real paying subscriber.
+    // The two fixed sandbox accounts, admin-role accounts, suspended users, suspended canonical people
+    // and operator-domain addresses (skipwait.me, reviewer.skipwait.me, the admin mailbox domain and
+    // their subdomains) never count; a wallet whose user row has no email stays counted (null-safe rule).
+    loadSubscriberWallets: async () => {
+      const operatorDomains = outcomeOperatorDomains();
+      const rows = await db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionStatus: tokenBalances.subscriptionStatus, subscriptionCurrentTermStart: tokenBalances.subscriptionCurrentTermStart, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd, email: users.email, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(tokenBalances)
+        .leftJoin(users, eq(users.id, tokenBalances.userId))
+        .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId));
+      return rows
+        .filter(row => isMarketSubscriberWallet(row, operatorDomains))
+        .map(row => ({ plan: row.plan, trialEndsAt: row.trialEndsAt, subscriptionStatus: row.subscriptionStatus, subscriptionCurrentTermStart: row.subscriptionCurrentTermStart, subscriptionCurrentTermEnd: row.subscriptionCurrentTermEnd }));
+    },
   };
+}
+
+export type SubscriberWalletScopeRow = {
+  email?: string | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+
+/**
+ * D-1300000000 (D-018): a subscriber wallet counts only when its account is a market account —
+ * not a suspended canonical person, a suspended user, an admin-role account, a fixed sandbox
+ * account or an operator-domain address. A wallet whose user row has no email stays counted
+ * (the existing D-393 (4) null-safe rule).
+ */
+export function isMarketSubscriberWallet(row: SubscriberWalletScopeRow, operatorDomains: readonly string[] = outcomeOperatorDomains()): boolean {
+  if (row.personSuspended === true) return false;
+  if ((row.email ?? "").trim() === "") return true;
+  return !isOutcomeCountsExcludedAccount({
+    id: 0,
+    canonicalPersonId: null,
+    suspended: row.userSuspended === true,
+    email: row.email ?? null,
+    role: row.role ?? null,
+  }, operatorDomains);
 }
