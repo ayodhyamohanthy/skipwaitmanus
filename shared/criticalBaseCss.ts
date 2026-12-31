@@ -18,4 +18,6 @@ export const CRITICAL_BASE_CSS = [
   "h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}",
   "h1,h2{font-family:var(--g-font-sans);font-weight:600}",
   "ol,ul,menu{list-style:none}",
+  ".sw-skip-link{z-index:1000;background:var(--g-ink);color:var(--g-ink-inverse);font:600 14px/20px var(--g-font-sans);border-radius:0 0 6px;padding:12px 16px;text-decoration:none;position:fixed;top:0;left:0;transform:translateY(-120%)}",
+  ".sw-skip-link:focus,.sw-skip-link:focus-visible{outline:2px solid var(--g-ink);outline-offset:2px;transform:translateY(0)}",
 ].join("");

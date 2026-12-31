@@ -69,9 +69,12 @@ describe("Dependabot auto-merge workflow (SEC-deps-nov24)", () => {
   // tree GitHub would build then, not armed at open time against a tree that has not run.
   it("merges only on a tested tree, with a merge commit, and never with --admin", () => {
     const source = text();
-    expect(source).toContain('gh pr merge --merge --match-head-commit "$HEAD" "$PR"');
+    expect(source).toContain('gh pr merge --squash --match-head-commit "$HEAD" "$PR"');
     expect(source).not.toMatch(/--auto/);
-    expect(source).not.toMatch(/--squash|--rebase|--admin/);
+    // 31 Dec 2026: squash became the required method - a merge commit never qualifies as a deploy target, so the
+    // resolver steps over it (docs/DEPLOY.md). This line used to forbid --squash; it now forbids the two methods
+    // that are still wrong, and the assertion above requires --squash.
+    expect(source).not.toMatch(/--rebase|--admin/);
     expect(source.match(/gh pr merge/g)).toHaveLength(1);
     expect(source).toContain("if: steps.gate.outputs.act == 'true'");
     expect(source).toContain("node scripts/dependabotMergeGate.mjs");

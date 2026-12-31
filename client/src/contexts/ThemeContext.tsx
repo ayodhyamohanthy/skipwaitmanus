@@ -5,7 +5,21 @@ export type Theme = "light" | "dark";
 
 const STORAGE_KEY = "sw-theme";
 // Keep this exact policy in sync with client/index.html. /request redirects to /ask.
-const DARK_READY_ROUTES = new Set(["/", "/explore", "/ask", "/requests", "/request"]);
+const DARK_READY_ROUTES = new Set([
+  "/",
+  "/explore",
+  "/ask",
+  "/requests",
+  "/request",
+  "/referrer-home",
+  "/referrer",
+  "/referrer/impact",
+  "/referrer-setup",
+  "/plans",
+  "/inbox",
+  "/alerts",
+  "/radar",
+]);
 
 interface ThemeContextType {
   theme: Theme;

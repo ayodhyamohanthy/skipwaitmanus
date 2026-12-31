@@ -1075,6 +1075,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent company-referral-demand route and its rules (D-443, D-900000000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-referral-demand"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/company-referral-demand`");
+      expect(line, name).toContain("The company-referral-demand route covers the person's own \"Refer me here\" company wish");
+      expect(line, name).toContain("`POST /api/agent/v1/company-referral-demand` needs the `send` scope");
+      expect(line, name).toContain("records the grant owner's own wish at a company with no verified employee yet through the same idempotent store as the person's own `/api/company-referral-demand` route");
+      expect(line, name).toContain("takes `{ companySlug, companyName?, roleUrl? }`");
+      expect(line, name).toContain("answers `200 { companySlug, alreadySaved, message }` with the person control's own promise sentence");
+      expect(line, name).toContain("no referral is promised and no money moves");
+      expect(line, name).toContain("`400 Pick a company first.`");
+      expect(line, name).toContain("`403 This agent cannot save referral wishes`");
+      expect(line, name).toContain("`503 We could not save that right now. Please try again.`");
+      expect(line, name).toContain("the agent switch off answers `404`");
+      expect(line, name).toContain("the audit log records only `alreadySaved`, never the company name, company slug or role link");
+    }
+  });
+
   it("documents the agent company-claim routes and the truthful acting sentence (D-443, D-1032)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1579,7 +1598,7 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"));
     expect(line).toBeDefined();
-    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/talent/<displayRef>/intro`, `/employer/opportunities`, `/employer/spend-history`");
+    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/talent/<displayRef>/intro`, `/employer/talent/<displayRef>/unlock`, `/employer/opportunities`, `/employer/spend-history`");
     expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history");
     expect(line).toContain("`GET /api/agent/v1/employer/account` returns the grant owner's own employer account");
     expect(line).toContain("`{ account: null }` when the person has no employer account");
@@ -1588,7 +1607,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("through the same store functions the person's `/api/employer/*` routes call");
     expect(line).toContain("Any live grant may read, read-only and no-store");
     expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
-    expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+    expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
   });
 
@@ -1607,7 +1626,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("through the same `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls");
       expect(line).toContain("any live grant, read-only, no credit movement (the credit was spent at unlock)");
       expect(line).toContain("an approved employer only (403 for a non-employer or unapproved account), 404 `Talent profile not found` for an unknown or foreign ref, 402 `Unlock this profile with credits before viewing it` when no active consented unlock exists, 404 while the agent switch is off, and 503 when the store is unavailable");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
     }
   });
 
@@ -1628,7 +1647,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("`503` when the store is unavailable");
       expect(line).toContain("`404` when the agent switch is off");
       expect(line).toContain("`403` `Posting a role needs the send scope.` without the `send` scope");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
     }
   });
 
@@ -1646,12 +1665,38 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("`201` no-store `{ requested: true }` on a new intro request and `200` no-store `{ requested: true }` when already on record");
       expect(line).toContain("`409 Unlock this profile before requesting an intro` when no active consented unlock exists");
       expect(line).toContain("`404 Talent profile not found`");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
       expect(line).not.toContain("requesting an intro, opening an employer account");
     }
   });
 
-  it("documents the agent employer account-open route and keeps the four person-only actions (D-800000000)", () => {
+  it("documents the agent employer talent-unlock route and the remaining person-only actions (D-443, D-100000000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("unlocking an anonymized talent profile for that person's own approved employer account through the grant surface (an approved employer account and the `send` scope are required; the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction, refusal mapping and notify-once rules as the person's `/employer/talent` unlock)");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/employer/talent/<displayRef>/unlock`");
+      expect(line).toContain("The employer talent-unlock route covers unlocking an anonymized talent profile for the grant owner's own approved employer account");
+      expect(line).toContain("`POST /api/agent/v1/employer/talent/<displayRef>/unlock` needs the `send` scope");
+      expect(line).toContain("an already-unlocked profile (`alreadyUnlocked`) spends nothing and sends no second notification");
+      expect(line).toContain("`201` no-store `{ unlocked: true, remaining }` on a new unlock and `200` no-store `{ unlocked: true, remaining }` when already unlocked");
+      expect(line).toContain("`402` `Not enough unlock credits` with `credits`");
+      expect(line).toContain("`403 Employer access is required` for a non-employer or unapproved employer");
+      expect(line).toContain("`403` `This agent cannot unlock talent profiles` without the `send` scope");
+      expect(line).toContain("`404 Talent profile not found`");
+      expect(line).toContain("`409` `Open an employer account before unlocking talent`");
+      expect(line).toContain("`503` `employerTalentUnlockUnavailable`");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("the audit log records only the outcome and the remaining credit count");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).not.toContain("unlocking a profile, buying unlock credits");
+    }
+  });
+
+  it("documents the agent employer account-open route and keeps the remaining person-only actions (D-800000000)", () => {
     for (const body of [text, fullText]) {
       const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
       expect(line).toBeDefined();
@@ -1666,7 +1711,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("`404` when the agent switch is off");
       expect(line).toContain("re-opens approval and revokes active unlocks through the same transaction");
       expect(line).toContain("the audit log records only the outcome");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
       expect(line).not.toContain("opening an employer account");
     }
   });
@@ -2467,6 +2512,7 @@ describe("llms-full.txt (D-1367)", () => {
       "The referrer thank-you wall routes cover",
       "The request evidence route covers",
       "The employer account-open route covers",
+      "The employer talent-unlock route covers",
       "The referrer ATS-submit route covers",
       "The request detail route covers",
       "The request readiness-tag route covers",

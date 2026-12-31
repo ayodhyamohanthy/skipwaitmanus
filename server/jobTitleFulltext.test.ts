@@ -49,6 +49,24 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
       booleanQuery: '+(design designer*)',
       phraseQuery: '"design"',
     });
+    // BUG-7438: intern and interns end where a word ends ("Internal", "International" are not interns).
+    expect(buildTitleFulltext("intern")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(intern interns internship*)",
+      phraseQuery: '"intern"',
+    });
+    expect(buildTitleFulltext("internship")).toEqual({
+      mode: "fulltext",
+      booleanQuery: "+(internship* intern interns)",
+      phraseQuery: '"internship"',
+    });
+    // BUG-7477: mechanic, office, care and bar end where a word ends (not Mechanical, Officer, Career, Barcelona).
+    for (const [query, prefix] of [["mechanic", "mechanic*"], ["office", "office*"], ["care", "care*"], ["bar", "bar*"]] as const) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode === "fulltext" ? plan.booleanQuery.split(/[\s()+]+/) : [], query).not.toContain(prefix);
+    }
+    expect(buildTitleFulltext("mechanic")).toEqual({ mode: "fulltext", booleanQuery: "+(mechanic mechanics*)", phraseQuery: '"mechanic"' });
+    expect(buildTitleFulltext("office")).toEqual({ mode: "fulltext", booleanQuery: "+(office offices*)", phraseQuery: '"office"' });
     expect(buildTitleFulltext("product design")).toEqual({
       mode: "fulltext",
       booleanQuery: '+product* +(design designer*)',
