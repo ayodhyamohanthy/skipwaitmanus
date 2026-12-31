@@ -345,6 +345,19 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "source.intuit_provider",
+    statements: [
+      ["queue.intuit_provider", `SELECT s.provider AS provider, s.lastCount AS lastCount,
+          (s.etag IS NOT NULL) AS hasEtag, (s.evidenceUrl IS NOT NULL) AS hasEvidence
+        FROM companyJobSources s WHERE s.id = 787`],
+      ["queue.provider_counts", `SELECT
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.provider = 'careers_page') AS careersPageRows,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.provider = 'careers_page' AND s.lastFetchedAt >= '2026-12-30 08:00:25') AS careersPageSinceIntuit,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.provider = 'workday') AS workdayRows,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.provider = 'workday' AND s.lastFetchedAt >= '2026-12-30 08:00:25') AS workdaySinceIntuit`],
+    ],
+  },
+  {
     name: "ask.window_2026_12_30T2018Z",
     statements: [
       ["ask.referrals_created", `SELECT COUNT(*) AS rowsInWindow,
