@@ -6,7 +6,7 @@
 // implies guaranteed interviews or outcomes (D-323).
 import { z } from "zod";
 
-/** Flips to true only in TRUST-scoring-release after captures and zero-PII proof. */
+/** On: shared/twoSidedScoring.ts:10, TRUST_SCORING_ENABLED = true (TRUST-scoring-release is done); false is the one-line rollback. */
 export const TRUST_SCORING_ENABLED = true;
 /** Minimum decided/confirmed sample before computing a numeric 0-100 score. */
 export const TRUST_SCORING_MIN_SAMPLE = 3;

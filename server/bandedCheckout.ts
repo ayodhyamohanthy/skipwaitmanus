@@ -1,6 +1,6 @@
 /**
  * BANDED-checkout (D-219 frozen prices, D-366 (3), D-367, D-370 (6)): the whole
- * decision before any charge, behind BANDED_SALES_ENABLED (default off).
+ * decision before any charge, behind BANDED_SALES_ENABLED (on: wrangler.jsonc:115; unset defaults off).
  *
  * Order every caller keeps, so a refusal never reaches the provider:
  *  1. switch off -> 409 not_on_sale, before any read;

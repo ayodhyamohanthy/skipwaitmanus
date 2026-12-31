@@ -96,7 +96,7 @@ describe("runAutoLand", () => {
   });
 
   it("does nothing more for a PR already queued", async () => {
-    const h = harness({ 2: pr(2, { auto_merge: { merge_method: "merge" } }) });
+    const h = harness({ 2: pr(2, { auto_merge: { merge_method: "squash" } }) });
     expect((await runAutoLand([c(2)], h.io))[0].outcome).toBe("already-queued");
     expect(h.calls).toEqual(["read 2"]);
   });
@@ -274,7 +274,7 @@ describe("cloud route (D-373 (4))", () => {
     expect(h.calls).toEqual([
       "graphql ready", "POST /pulls/30/ccr/ready_for_review {}",
       "update 30",
-      "graphql auto", 'PUT /pulls/30/ccr/auto_merge {"merge_method":"merge"}',
+      "graphql auto", 'PUT /pulls/30/ccr/auto_merge {"merge_method":"squash"}',
     ]);
   });
 
@@ -297,7 +297,7 @@ describe("cloud route (D-373 (4))", () => {
   });
 
   it("always asks for a merge commit, never squash or rebase", () => {
-    expect(CLOUD_ROUTES.autoMerge(7)).toEqual({ method: "PUT", path: "/pulls/7/ccr/auto_merge", body: { merge_method: "merge" } });
+    expect(CLOUD_ROUTES.autoMerge(7)).toEqual({ method: "PUT", path: "/pulls/7/ccr/auto_merge", body: { merge_method: "squash" } });
     expect(CLOUD_ROUTES.ready(7)).toEqual({ method: "POST", path: "/pulls/7/ccr/ready_for_review", body: {} });
   });
 });
@@ -467,5 +467,60 @@ describe("decision id assignment at land (D-1289)", () => {
     const untouched = assignPendingDecisionIdAtLand({ id: "T2", number: 2, branch: "agent/queue/no-pending", sha: plainSha, quietHours: 3 }, { cwd: repo });
     expect(untouched).toEqual({ needed: false });
     expect(gitOut(repo, ["ls-remote", "origin", "refs/heads/agent/queue/no-pending"]).split(/\s+/)[0]).toBe(plainSha);
+  });
+});
+
+// Tree identity at merge time (docs/DEPLOY.md, "Rebase immediately before merging"): the merge commit GitHub builds
+// is the tested tree only while the base has not moved since the run that went green. The gate is recorded on every
+// cycle and is a hard gate on the one path where we choose the tree ourselves (mergeNow).
+describe("runAutoLand: the merge tree gate", () => {
+  const base = { state: "open", merged: false, draft: false, node_id: "N", mergeable_state: "clean", auto_merge: null };
+  const c = (number: number) => ({ id: `T${number}`, number, branch: `agent/queue/t${number}`, sha: SHA, quietHours: 3 });
+  const pr = (number: number, extra: object = {}) => ({ ...base, head: { ref: `agent/queue/t${number}`, sha: SHA }, ...extra });
+  const tree = verdict => async () => ({ verdict, reason: `the ${verdict} reason` });
+
+  it("records a stale merge tree without changing whether auto-merge is armed", async () => {
+    const calls: string[] = [];
+    const io = {
+      readPull: async () => pr(50),
+      markReady: async () => {}, updateBranch: async () => {}, mergeNow: async () => {},
+      enableAutoMerge: async () => { calls.push("auto"); },
+      mergeTree: tree("stale"),
+      log: () => {},
+    };
+    const r = await runAutoLand([c(50)], io);
+    expect(calls).toEqual(["auto"]);
+    expect(r[0].detail).toContain("merge tree stale: the stale reason");
+  });
+
+  it("refuses the immediate merge when the merge tree is not the tested one, and says which", async () => {
+    for (const verdict of ["stale", "untested"]) {
+      const calls: string[] = [];
+      const io = {
+        readPull: async () => (calls.push("read"), calls.length === 1 ? pr(51, { mergeable_state: "unknown" }) : pr(51)),
+        markReady: async () => {}, updateBranch: async () => {}, mergeTree: tree(verdict),
+        enableAutoMerge: async () => { throw new Error("GraphQL refused"); },
+        mergeNow: async (n: number) => { calls.push(`merge ${n}`); },
+        log: () => {},
+      };
+      const r = await runAutoLand([c(51)], io);
+      expect(calls.filter(call => call.startsWith("merge")), verdict).toEqual([]);
+      expect(r[0].outcome).toBe("error");
+      expect(r[0].detail).toContain(`merge tree is ${verdict}`);
+    }
+  });
+
+  it("merges now when the merge tree is tested", async () => {
+    const calls: string[] = [];
+    const io = {
+      readPull: async () => (calls.push("read"), calls.length === 1 ? pr(52, { mergeable_state: "unknown" }) : pr(52)),
+      markReady: async () => {}, updateBranch: async () => {}, mergeTree: tree("tested"),
+      enableAutoMerge: async () => { throw new Error("GraphQL refused"); },
+      mergeNow: async (n: number) => { calls.push(`merge ${n}`); },
+      log: () => {},
+    };
+    const r = await runAutoLand([c(52)], io);
+    expect(calls.filter(call => call.startsWith("merge"))).toEqual(["merge 52"]);
+    expect(r[0].detail).toBe("merged");
   });
 });

@@ -98,28 +98,36 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
  // so the probe still costs one round trip. D-100 (authz-admin-money) put this route on notice for publishing server
  // internals to an anonymous caller, so the public body stays exactly what it was: the three numbers are capacity facts
  // about our own infrastructure and only an authenticated administrator sees them, as dbConnections.
- let latencyCache:{at:number;samples:number[];facts:DbProbeFacts|null}|null=null;
+ let latencyCache:{at:number;samples:number[];facts:DbProbeFacts|null;failure?:"no_db"|"timeout"|"query"|null}|null=null;
  const isAdministrator=async(req:Request)=>{if(!deps.resolveIdentity)return false;try{const identity=await deps.resolveIdentity(req);return identity?.account?.role==="admin"}catch{return false}};
  app.get("/api/health/latency",async(req,res)=>{
   res.set("Cache-Control","no-store");
   if(!deps.dbPing)return res.status(200).json({ok:true,dbRoundTripMs:null});
   // A-11 (D-100.authz-admin-money): the ping's return value also carries the server's lower_case_table_names setting.
   // That setting stays internal on every path and is never copied into a body; a test asserts the body never names it.
-  let snapshot:{at:number;samples:number[];facts:DbProbeFacts|null}|null=latencyCache&&Date.now()-latencyCache.at<30_000?latencyCache:null;
+  let snapshot:{at:number;samples:number[];facts:DbProbeFacts|null;failure?:"no_db"|"timeout"|"query"|null}|null=latencyCache&&Date.now()-latencyCache.at<30_000?latencyCache:null;
   if(!snapshot){
    const samples:number[]=[];
    let facts:DbProbeFacts|null=null;
+   // LATENCY-name-the-failure (30 Dec 2026): the route swallows the ping's throw by design (D-100 keeps server internals
+   // out of a public body), which left "null" as the only evidence anyone could read from outside and the reason itself
+   // visible only in a container log. This records WHICH failure it was as a fixed word - never the error's own text,
+   // which can carry a host, a user or a DSN - so a null is readable without the log.
+   let failure:"no_db"|"timeout"|"query"|null=null;
    // LATENCY-best-of-three (30 Dec 2026): the catch used to wrap the loop, so one failed attempt discarded the other
    // two and the route answered dbRoundTripMs:null - "the database is unreachable" - when two of three round trips had
    // succeeded. A best-of-three that throws away all three when one fails is not best-of-three, and a diagnostic that
    // cries broken at the first hiccup is worse than no diagnostic. Each attempt now stands on its own.
    for(let i=0;i<3;i++){
-    try{const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}catch{}
+    try{const t=Date.now();const read=await Promise.race([deps.dbPing(),new Promise<never>((_,rej)=>setTimeout(()=>rej(new Error("timeout")),3000))]);if(read&&typeof read==="object")facts=read as DbProbeFacts;samples.push(Date.now()-t)}
+    catch(error){const message=error instanceof Error?error.message:"";failure=message==="timeout"?"timeout":message==="no db"?"no_db":"query"}
    }
-   snapshot={at:Date.now(),samples,facts};
+   snapshot={at:Date.now(),samples,facts,failure};
    latencyCache=snapshot;
   }
   const body:Record<string,unknown>={ok:true,dbRoundTripMs:snapshot.samples.length?Math.min(...snapshot.samples):null,samplesMs:snapshot.samples};
+  // Only when nothing succeeded, and only ever one of three fixed words: the caller learns which failure, never why.
+  if(!snapshot.samples.length)body.dbRoundTripFailure=snapshot.failure??"unknown";
   // The cache holds numbers, never a rendered body, so a response that was enriched for an administrator can never be
   // handed to the next caller out of the 30 s window.
   if(snapshot.facts&&await isAdministrator(req)){

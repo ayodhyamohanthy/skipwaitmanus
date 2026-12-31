@@ -10,7 +10,7 @@ export const COMPANY_REFERRAL_DEMAND_PATH = "/api/company-referral-demand";
 export const ADMIN_COMPANY_REFERRAL_DEMAND_PATH = "/api/admin/company-referral-demand";
 
 /** Where the person said it. Kept because the row that converts best tells us where to put the next one. */
-export const companyReferralDemandSources = ["jobs_row", "company_page", "ask"] as const;
+export const companyReferralDemandSources = ["jobs_row", "company_page", "ask", "agent"] as const;
 export type CompanyReferralDemandSource = (typeof companyReferralDemandSources)[number];
 
 export const companyReferralDemandInputSchema = z.strictObject({
@@ -46,7 +46,19 @@ export type CompanyReferralDemandInput = z.infer<typeof companyReferralDemandInp
 export type CompanyReferralDemandResponse = z.infer<typeof companyReferralDemandResponseSchema>;
 export type AdminCompanyReferralDemandRow = z.infer<typeof adminCompanyReferralDemandRowSchema>;
 
-/** One sentence, and it is a promise the product keeps: we email when a verified employee joins. */
+/** One sentence, and it is a promise the product keeps: we email when a verified employee joins. A wish carries no request, so it never claims one. */
 export function companyReferralDemandMessage(companyName: string): string {
-  return `Saved. We will email you when a verified ${companyName} employee joins SkipWait and can see your request.`;
+  return `Saved. We will email you when a verified ${companyName} employee joins SkipWait.`;
+}
+
+/** The person route's own display-name rule, shared so an agent's confirmation sentence names the company the same way. */
+export function companyReferralDemandDisplayName(slug: string, given?: string): string {
+  const clean = (given ?? "").trim().slice(0, 80);
+  if (clean) return clean;
+  return slug.split("-").filter(Boolean).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+
+/** The digest line for a saved wish once a verified employee of that company exists (D-1700000). True for a wish: it never claims a request exists. */
+export function companyReferralDemandJoinedLine(companyName: string): string {
+  return `A verified ${companyName} employee has joined SkipWait, so referral requests there can now reach a verified employee.`;
 }

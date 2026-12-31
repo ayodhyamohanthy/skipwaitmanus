@@ -28,6 +28,7 @@ import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { SANDBOX_DOMAIN } from "@shared/sandboxRequests";
+import { REFER_DOOR } from "@shared/referDoorContent";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -83,7 +84,7 @@ type QueueItem = {
   /** D-089 §4.7: sent to you alone and not yet acted on; only while REQUEST_INBOX_LINK_ENABLED is on (read through isAskedYouDirectly). */
   askedYouDirectly?: boolean;
 };
-type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean; /** RULES (D-517): the poster's rules, the seeker's answers and whether the rules still match the version answered. */ rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean };
+type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean; /** RULES (D-517): the poster's rules, the seeker's answers and whether the rules still match the version answered. */ rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean; /** REFER-queue-detail-decision-deadline (D-50000000): the 48-hour due time the server serves for the viewer's own claim or allocation (D-038-A). */ decisionDueAt?: string | null };
 type InboxPayload = { requests?: QueueItem[] };
 /** Read model for the honest empty state: paused / active (capacity left) / at_capacity. */
 type RoutingState = "paused" | "active" | "at_capacity";
@@ -318,7 +319,18 @@ export default function MyCompanyInbox() {
     if (claimAttempted.current.has(requestId)) return;
     claimAttempted.current.add(requestId);
     void companyFetch<{ claimed?: boolean }>(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
-      .then(() => { setClaimStates(states => ({ ...states, [requestId]: "claimed" })); })
+      .then(() => {
+        setClaimStates(states => ({ ...states, [requestId]: "claimed" }));
+        // REFER-queue-detail-decision-deadline (D-50000000): once the claim stands, the preview read carries the
+        // viewer's 48-hour decision deadline (server/db.ts getUnclaimedCompanyReferralPreview). Re-read it quietly:
+        // the shown preview and its loading state stay, and the deadline line appears when the answer carries it.
+        void companyFetch<{ request?: Preview }>(`/api/company-referrals/${requestId}/preview`)
+          .then(payload => {
+            const due = payload.request?.decisionDueAt;
+            if (due && selectedIdRef.current === requestId) setPreview(current => (current && current.id === requestId ? { ...current, decisionDueAt: due } : current));
+          })
+          .catch(() => undefined);
+      })
       .catch((reason: unknown) => {
         setClaimStates(states => ({ ...states, [requestId]: "refused" }));
         if (selectedIdRef.current === requestId) setError(reason instanceof Error ? reason.message : "We could not claim this request for review");
@@ -337,7 +349,7 @@ export default function MyCompanyInbox() {
     if (!verified || !Number.isInteger(requestedId) || requestedId <= 0 || !requests.length || selectedId) return;
     const requested = requests.find(item => item.id === requestedId);
     if (!requested) return;
-    if (requested.status !== "pending" || requested.isClaimedByYou) go(`/conversation/${requested.id}?from=inbox`);
+    if (requested.status !== "pending" || requested.isClaimedByYou) go(`/conversation/${requested.id}`);
     else setSelectedId(requested.id);
   }, [verified, requestedId, requests, selectedId]);
 
@@ -398,7 +410,7 @@ export default function MyCompanyInbox() {
       openerRef.current = null;
       leaveDetailEntry();
       // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
-      notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
+      notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}`);
     };
     try {
       const option = passReason ? PASS_REASON_OPTIONS.find(entry => entry.code === passReason) : null;
@@ -477,7 +489,7 @@ export default function MyCompanyInbox() {
         clearStaleNotice();
         const next = key === "j" ? Math.min(requests.length - 1, openIndex + 1) : Math.max(0, openIndex < 0 ? 0 : openIndex - 1);
         const nextAsk = requests[next];
-        if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
+        if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}`);
         else if (nextAsk) openDetail(nextAsk.id);
       } else if (key === "p" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); setPassOpen(true); }
       else if (key === "a" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); openAccept(); }
@@ -526,7 +538,7 @@ export default function MyCompanyInbox() {
     // GoalVerify turns a safe returnTo=/queue or /queue?request=<n> into the "Continue" / "Review the request" link (D-1356 helper).
     const verifyReturnTo = requestedGateId === null ? "/queue" : `/queue?request=${requestedGateId}`;
     const verifyHref = `/verify?returnTo=${encodeURIComponent(verifyReturnTo)}`;
-    return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
+    return shell(<GoalEmptyState title="Verify your work email." body={REFER_DOOR.emailNote} action={{ label: "Add work email", onClick: () => go(verifyHref) }} />);
   }
 
   const nowMs = Date.now();
@@ -561,12 +573,12 @@ export default function MyCompanyInbox() {
   else if (!requests.length) {
     const emptyState = routingState === "paused" ? (
       <GoalEmptyState
-        title="New requests are paused"
+        title="New referral requests are paused"
         body="You paused new private requests. Resume anytime from Setup & capacity."
         action={{ label: "Open settings", onClick: () => go("/referrer?view=setup") }}
       />
     ) : routingState === "active" ? (
-      <GoalEmptyState title="No requests right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private request for your company arrives." : "Enjoy the quiet. New requests show up here."} />
+      <GoalEmptyState title="No referrals to review right now." body={notifyNewAsk ? "Enjoy the quiet. We'll email you when a private referral request for your company arrives." : "Enjoy the quiet. New referral requests show up here."} />
     ) : routingState === "at_capacity" ? (
       <>
         <GoalEmptyState
@@ -598,7 +610,7 @@ export default function MyCompanyInbox() {
         <GoalButton variant="primary" className="mt-4" onClick={() => {
           clearStaleNotice();
           const next = requests.find(item => item.status === "pending" && !item.isClaimedByYou) ?? requests[0];
-          if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}?from=inbox`);
+          if (next.status !== "pending" || next.isClaimedByYou) go(`/conversation/${next.id}`);
           else openDetail(next.id);
         }}>Read next request</GoalButton>
       </section> : null}
@@ -616,7 +628,7 @@ export default function MyCompanyInbox() {
                 id={`queue-row-${item.id}`}
                 density="queue"
                 selected={item.id === selectedId}
-                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}?from=inbox`); else openDetail(item.id); }}
+                onSelect={() => { setError(""); setNotice(""); clearStaleNotice(); if (claimed) go(`/conversation/${item.id}`); else openDetail(item.id); }}
                 title={roleTitle(item)}
                 trailing={<GoalStatus status={claimed ? "queue_review" : "queue_new"} label={claimed ? "Under review" : "New"} />}
                 meta={<span>{displayJobFunction(item.jobFunction) ?? item.companyName ?? item.companyDomain}{left ? <>{" · "}<GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></> : null}{due ? <>{" · "}<GoalNum>{due}</GoalNum></> : null}</span>}
@@ -647,7 +659,7 @@ export default function MyCompanyInbox() {
               const next = Math.max(0, Math.min(requests.length - 1, openIndex + step));
               const nextAsk = requests[next];
               if (nextAsk && nextAsk.id !== selected.id) {
-                if (nextAsk.status !== "pending" || nextAsk.isClaimedByYou) go(`/conversation/${nextAsk.id}?from=inbox`);
+                if (nextAsk.status !== "pending" || nextAsk.isClaimedByYou) go(`/conversation/${nextAsk.id}`);
                 else openDetail(nextAsk.id);
               }
             }}
@@ -704,6 +716,9 @@ function QueueDetail({ item, index, count, claimState, preview, previewLoading, 
     stepWasOpen.current = acceptOpen;
   }, [acceptOpen]);
   const left = daysLeft(item, nowMs);
+  // REFER-queue-detail-decision-deadline (D-50000000): the same queue deadline line, from the holder-aware preview
+  // once the auto-claim stands (or the inbox row when it already carries it); nothing when neither has a value.
+  const due = decisionDue({ ...item, decisionDueAt: preview?.decisionDueAt ?? item.decisionDueAt }, nowMs);
   const reasons = splitWhyMe(preview?.candidateMessage ?? "");
   // Task 13: the send-time snapshot, parsed once here. Ordered as the seeker chose it.
   const pinnedWork = askWorkItemsListSchema.parse(preview?.workItems);
@@ -722,6 +737,7 @@ function QueueDetail({ item, index, count, claimState, preview, previewLoading, 
         left ? <span key="left"><GoalNum tone={left.soon ? "warn" : undefined}>{left.label}</GoalNum></span> : null,
         closes ? <span key="closes">Closes <GoalNum>{formatDay(closes) ?? ""}</GoalNum></span> : null,
         <span key="received">Received <GoalNum>{formatDay(item.createdAt) ?? ""}</GoalNum></span>,
+        due ? <span key="due"><GoalNum>{due}</GoalNum></span> : null,
         // SKIPPY-6 (D-142): the seeker's own agent drafted this ask and the seeker approved it.
         preview?.sentViaAssistant ? <span key="via">Sent via the seeker&apos;s assistant</span> : null,
       ] as (ReactNode | null)[]).filter(entry => entry !== null) as ReactNode[]}

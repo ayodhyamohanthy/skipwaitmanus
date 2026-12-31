@@ -50,6 +50,7 @@ describe("signup attribution panel (D-1245)", () => {
     expect(within(channels).getByText("none")).toBeTruthy();
     expect(screen.getByText("5")).toBeTruthy();
     expect(screen.getByText(/Experiments sum to 5 and channels sum to 5/)).toBeTruthy();
+    expect(screen.getByText("Sandbox, operator, admin and suspended accounts are excluded.")).toBeTruthy();
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toMatch(/^\/api\/admin\/signup-attribution\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
     expect(init).toMatchObject({ credentials: "include", headers: { Authorization: "Bearer token-a" } });

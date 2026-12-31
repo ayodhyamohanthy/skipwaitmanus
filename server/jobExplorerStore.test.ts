@@ -483,8 +483,8 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
   });
 
-  it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
-    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
+  it("parses full totals/facets, deduplicates locations, strips internal IDs and answers page presence from the snapshot's own set", async () => {
+    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], allPresent: [42] });
     const result = await test.store.results(query());
     expect(result.total).toBe(1234);
     expect(result.facets).toEqual({
@@ -503,8 +503,10 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
     expect(test.execute).toHaveBeenCalledTimes(6);
-    expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+    // JOBS-results-round-trips: one presence read answers the page too. The second one was the same set
+    // filtered to the page's companies, and it cost two statements on a 96ms hop.
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(test.presentCompanyIds).not.toHaveBeenCalled();
   });
 
   it("D-761: clamps a stored row over the 20-location contract instead of failing the page", async () => {
@@ -676,6 +678,34 @@ describe("job explorer store", () => {
     const second = await store.results(query({ q: "engineer", sort: "relevant" }));
     expect(first.updatedAt).toBe("2026-12-19T14:40:00Z");
     expect(second.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(execute).toHaveBeenCalledTimes(7);
+  });
+
+  it("JOBS-results-round-trips: a cached aggregate carries the presence set, so a warm read makes no presence read", async () => {
+    const pageReply = [[row()], []];
+    const aggregates = aggregateReplies(1);
+    aggregates[0] = [[{ ...summaryRowFor(1, DEFAULT_FACETS(), new Set([42])), updated_at: "2026-12-19 14:40:00" }], []];
+    // Five aggregate statements, then one page read per search: the cold one and the warm one.
+    const replies = [...aggregates, pageReply, pageReply];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const presentCompanyIds = vi.fn(async () => new Set<number>());
+    const presentCompanyIdsAll = vi.fn(async () => new Set<number>([42]));
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({ execute, presentCompanyIds, presentCompanyIdsAll }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const cold = await store.results(query({ q: "engineer" }));
+    const warm = await store.results(query({ q: "engineer", sort: "relevant" }));
+    // The same verdict from one read, cold and warm: the page asks the set the count was taken with.
+    expect(cold.jobs[0]?.referrerPresence).toBe("present");
+    expect(warm.jobs[0]?.referrerPresence).toBe("present");
+    expect(presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(presentCompanyIds).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -1015,17 +1045,29 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all six reads there", async () => {
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
+  it("passes the snapshot configuration to the existing DB connection and runs the combined aggregate and the page there", async () => {
+    // JOBS-results-round-trips (31 Dec 2026): the store defines executeAggregates on the snapshot it builds, so
+    // through the store the five aggregate sets come from ONE statement - this test pins the hop count production
+    // actually takes, not the five-read fallback (which the direct-database tests below still cover).
+    const combined = vi.fn(async (statement: SQL): Promise<object> => {
+      if (render(statement).sql.includes("UNION ALL")) {
+        return [[{ kind: "summary", payload: summaryRowFor(0, DEFAULT_FACETS(), new Set()), n: 0 }], []];
+      }
+      return [[], []];
+    });
     const transaction = vi.fn(async <T>(read: (tx: object) => Promise<T>) => read({
-      execute: empty.execute,
+      execute: combined,
       // presentCompanyIdsAll runs a read-only Drizzle select in the same snapshot; empty domains short-circuit it.
       select: () => ({ from: async () => [] }),
     }));
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(6);
+    // One combined aggregate statement and one page read: seven database round trips became fewer, and the count
+    // is the assertion because the round trip is what the route spends its latency on.
+    expect(combined).toHaveBeenCalledTimes(2);
+    const statements = combined.mock.calls.map(([statement]) => render(statement as SQL).sql);
+    expect(statements.filter(sql => sql.includes("UNION ALL"))).toHaveLength(1);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });

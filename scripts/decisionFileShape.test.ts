@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { decisionFilesIn, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, readRowRegister } from "./nextTaskCore.mjs";
 
 // The rule in docs/decisions/README.md, given teeth from the first file: a decision is a file with four front-matter
 // fields and a bold one-line title. This does not read the 970 rows still in docs/DECISIONS.md; it guards the files
@@ -42,6 +43,52 @@ describe("decision files", () => {
     expect(file).toBe(`${fields.id}.md`);
     // The title is the decision itself, in bold, on the first line of the body.
     expect(body.split("\n")[0]).toMatch(/^\*\*.+\*\*$/);
+  });
+});
+
+describe("decision file affects resolve", () => {
+  // PROCESS-decision-affects-row (D-930000): affects is the picker's re-sync index (D-202), so a token that
+  // names no row and no decision is a silent no-op. Uses the picker's own parser and registers.
+  it("every affects token names a row in docs/plans/rows/ or a decision id in the register", () => {
+    const rowIds = new Set(readRowRegister().tasks.map(task => task.id));
+    const register = mergeDecisionRegister([
+      ...parseDecisionRegister(readFileSync(join(process.cwd(), "docs", "DECISIONS.md"), "utf8")),
+      ...decisionFilesIn(join(process.cwd(), "docs", "decisions")),
+    ]);
+    const decisionIds = new Set(register.map(entry => entry.id));
+    const problems: string[] = [];
+    for (const name of files) {
+      const entry = parseDecisionFile(readFileSync(join(dir, name), "utf8"));
+      for (const token of entry.affects ?? []) {
+        if (rowIds.has(token) || decisionIds.has(token)) continue;
+        problems.push(`docs/decisions/${name}: affects token "${token}" is neither a row in docs/plans/rows/ nor a decision id`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  // PROCESS-decision-trailer-affects (D-1300000): the body `Affects tasks:` trailer is what a human reads while
+  // the picker reads the `affects:` front matter only (D-202, D-509, D-346). Every row id the trailer names must
+  // be in the front matter; prose words and D-nnn ids are ignored, no trailer or "none" is skipped, and the
+  // reverse direction is not required (a file may name in its front matter a row it creates).
+  it("every body Affects tasks: trailer row id is in the file's affects front matter", () => {
+    const rowIds = new Set(readRowRegister().tasks.map(task => task.id));
+    const problems: string[] = [];
+    for (const name of files) {
+      const text = readFileSync(join(dir, name), "utf8");
+      const entry = parseDecisionFile(text);
+      const trailerLine = text.split(/\r?\n/).filter(line => /^affects tasks:/i.test(line.trim())).at(-1);
+      if (!trailerLine) continue;
+      const trailer = trailerLine.trim().replace(/^affects tasks:/i, "").trim();
+      if (/^none\b/i.test(trailer)) continue;
+      const front = new Set(entry.affects ?? []);
+      for (const segment of trailer.split(",")) {
+        const token = (segment.trim().split(/\s+/)[0] ?? "").replace(/^[([*\]]+/, "").replace(/[.,;:`)\]]+$/, "");
+        if (!rowIds.has(token) || front.has(token)) continue;
+        problems.push(`docs/decisions/${name}: body trailer names row "${token}" but affects front matter omits it`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
 });
 

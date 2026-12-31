@@ -325,7 +325,9 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "HiBob", domain: "hibob.com", country: "GB" },
   { name: "Armis", domain: "armis.com", country: "US" },
   { name: "Tipalti", domain: "tipalti.com", country: "US" },
-  { name: "Swiggy", domain: "swiggy.com", country: "IN" },
+  // JOBS-swiggy-seed (31 Dec 2026): Swiggy moves to server/jobsIndexSeedBoards.ts with its proven SmartRecruiters
+  // board (token "swiggy"). It is removed here rather than left in both lists because the seed names each employer
+  // once, and the board list carries everything this entry did plus the board.
   { name: "Zomato", domain: "zomato.com", country: "IN" },
   { name: "Flipkart", domain: "flipkart.com", country: "IN" },
   { name: "PhonePe", domain: "phonepe.com", country: "IN" },

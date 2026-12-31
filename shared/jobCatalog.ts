@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 
-/** Launch switch. QA flips this on after the deployed-unavailable check. */
+/** Launch switch, on: shared/jobCatalog.ts:11, JOB_CATALOG_ENABLED = true (false is the one-line rollback). */
 export const JOB_CATALOG_ENABLED = true;
 
 export const JOB_CATALOG_PAGE_SIZE = 50;
@@ -68,6 +68,16 @@ export type JobCatalogProvider = z.infer<typeof jobCatalogProviderSchema>;
 export const jobSourceStatusSchema = z.enum(["verified", "unverified", "failing", "dead"]);
 export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
 
+/**
+ * JOBS-unread-state (owner, 31 Dec 2026): the state a company page serves for a source. It is the stored status
+ * except that a verified row with no successful read for twelve hours is served as `stale`
+ * (server/jobSources/sourceReadState.ts): a throttle, a refusal and a pass that never reached the board all leave the
+ * column `verified`, so the column alone cannot say "we looked recently". A superset of the stored statuses, so every
+ * payload that validated before still validates.
+ */
+export const jobSourceReadStateSchema = z.enum(["verified", "stale", "unverified", "failing", "dead"]);
+export type JobSourceReadState = z.infer<typeof jobSourceReadStateSchema>;
+
 export const workModeSchema = z.enum(["onsite", "hybrid", "remote", "unknown"]);
 export type WorkMode = z.infer<typeof workModeSchema>;
 
@@ -100,7 +110,14 @@ export const companyJobSourceSchema = z
     provider: jobCatalogProviderSchema,
     boardToken: z.string().min(1).max(120),
     evidenceUrl: z.string().url(),
-    status: jobSourceStatusSchema,
+    status: jobSourceReadStateSchema,
+    /** JOBS-unread-state (owner, 31 Dec 2026): the row's own status, present only when `status` differs from it - i.e.
+     *  on a stale row, where the column still says verified and the page must not. Absent everywhere else, so every
+     *  payload an older client already reads is byte-identical. */
+    storedStatus: jobSourceStatusSchema.optional(),
+    /** How long since this row's last successful read, in milliseconds; null when it has never carried one. Served
+     *  beside a stale state so the page can say how long rather than only that it is old. */
+    unreadForMs: z.number().int().nonnegative().nullable().optional(),
     /** JOBS-refused-beats-allowlist (owner, 27 Dec 2026): true when the stored row's host is on
      *  REFUSED_CAREER_HOSTS. The row keeps its stored status - a refusal is not a status the sweep writes - and the
      *  page serves no postings from it. Absent on every admitted source, so an older client reads exactly what it did. */

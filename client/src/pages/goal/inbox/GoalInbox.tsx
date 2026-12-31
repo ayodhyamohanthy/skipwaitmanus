@@ -71,7 +71,7 @@ function planNextStep(threads: readonly InboxThread[], visible: readonly InboxTh
   if (threads.length === 0) {
     const reason = hasClosedThreads ? "No active conversations." : "No conversations yet.";
     // Role-aware empty state: a verified referrer is never told to "Find a referrer".
-    if (isReferrer) return { kind: "link", reason, detail: `${pastNote}When a candidate’s referral request reaches your company, it opens here for you to review. New requests wait in your company queue.`, label: "Review new requests", href: "/queue" };
+    if (isReferrer) return { kind: "link", reason, detail: `${pastNote}When a candidate’s referral request reaches your company, it opens here for you to review. New referral requests wait in your company queue.`, label: "Review new referral requests", href: "/queue" };
     return { kind: "link", reason, detail: `${pastNote}They open when a referrer accepts your referral request. Send one strong request to one company.`, label: "Find a referrer", href: "/explore" };
   }
   if (isReferrer) return { kind: "link", reason: "Nothing needs you right now.", detail: "Replies from candidates and new referral requests appear here when they do.", label: "Review new requests", href: "/queue" };

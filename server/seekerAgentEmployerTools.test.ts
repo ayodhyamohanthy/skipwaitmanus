@@ -181,6 +181,7 @@ function makeApp(options: {
         spendHistory: spendHistory as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["spendHistory"],
         isEmployer: isEmployer as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["isEmployer"],
         publishOpportunity: publishOpportunity as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["publishOpportunity"],
+        talentIntro: vi.fn(async () => ({ status: "not_found" as const })) as unknown as NonNullable<SeekerAgentRouteDeps["employerTools"]>["talentIntro"],
       },
     }),
   });
@@ -459,7 +460,7 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
     expect(app.talent).not.toHaveBeenCalled();
   });
 
-  it("has no agent write route for unlocking, buying, sponsoring, intro, account creation or ATS connections", async () => {
+  it("has no agent write route for buying unlock credits, sponsoring or ATS connections", async () => {
     const app = makeApp();
     const call = (method: "post" | "put" | "patch" | "delete" | "get", path: string) => {
       const req = request(app.app);
@@ -470,12 +471,8 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
       return auth(req.get(path));
     };
     const writes: Array<["post" | "put" | "patch" | "delete" | "get", string]> = [
-      ["post", "/api/agent/v1/employer/account"],
-      ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/unlock"],
       ["post", "/api/agent/v1/employer/unlock-credits/purchase"],
       ["post", "/api/agent/v1/employer/opportunities/5/sponsor"],
-      ["post", "/api/agent/v1/employer/talent/tal_abcdefghijklmnopqrstuvwxyz123456/intro"],
-      ["put", "/api/agent/v1/employer/account"],
       ["patch", "/api/agent/v1/employer/opportunities/5"],
       ["delete", "/api/agent/v1/employer/opportunities/5"],
       ["get", "/api/agent/v1/employer/ats/connections"],

@@ -304,20 +304,21 @@ describe("ReferralConversation thread", () => {
     expect(screen.queryByText(/stays active for other verified employees/)).toBeNull();
   });
 
-  it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853)", async () => {
+  it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853, D-11000)", async () => {
     stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
     window.history.replaceState({}, "", "/conversation/601");
     try {
       renderPage();
       const page = await screen.findByTestId("goal-referrer-conversation");
-      const back = within(page).getByRole("link", { name: "All requests" });
+      const back = within(page).getByRole("link", { name: "Referral queue" });
       expect(back.getAttribute("href")).toBe("/queue");
+      expect(within(page).queryByRole("link", { name: "All requests" })).toBeNull();
     } finally {
       window.history.replaceState({}, "", "/");
     }
   });
 
-  it("points the passed-state All requests commit at the referrer queue without from=inbox (D-853)", async () => {
+  it("points the passed-state Referral queue commit at the referrer queue without from=inbox (D-853, D-11000)", async () => {
     stubFetch(async url => {
       if (url.endsWith("/mine")) return ok({ requests: [] });
       if (url.endsWith("/preview")) return ok({ request: referrerPreview });
@@ -333,9 +334,10 @@ describe("ReferralConversation thread", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Pass$/ }));
       expect(await screen.findByText("You passed privately.")).toBeTruthy();
       const page = screen.getByTestId("goal-referrer-conversation");
-      const links = within(page).getAllByRole("link", { name: "All requests" });
+      const links = within(page).getAllByRole("link", { name: "Referral queue" });
       expect(links.length).toBeGreaterThan(0);
       for (const link of links) expect(link.getAttribute("href")).toBe("/queue");
+      expect(within(page).queryByRole("link", { name: "All requests" })).toBeNull();
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -348,6 +350,7 @@ describe("ReferralConversation thread", () => {
       renderPage();
       const page = await screen.findByTestId("goal-referrer-conversation");
       expect(within(page).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(within(page).queryByRole("link", { name: "Referral queue" })).toBeNull();
       expect(within(page).queryByRole("link", { name: "All requests" })).toBeNull();
     } finally {
       window.history.replaceState({}, "", "/");
@@ -363,6 +366,7 @@ describe("ReferralConversation thread", () => {
       expect(links.length).toBeGreaterThan(0);
       for (const link of links) expect(link.getAttribute("href")).toBe("/requests");
       expect(screen.queryByRole("link", { name: "All requests" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Referral queue" })).toBeNull();
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -948,7 +952,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(within(page).queryByText("Asha R.")).toBeNull();
     const primaries = page.querySelectorAll("[data-g-primary]");
     expect(primaries).toHaveLength(1);
-    expect(primaries[0].textContent).toBe("All requests");
+    expect(primaries[0].textContent).toBe("Referral queue");
     expect(vibrate).not.toHaveBeenCalled();
   });
 
@@ -984,12 +988,15 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("shows a verified referrer no credits pill and no seeker money copy, only the never-paid line (D-055)", async () => {
+  it("shows a verified referrer their own count as plain text and no seeker money copy, with the never-paid line (D-222 over D-055)", async () => {
     referrerAccessOverride.value = { status: "verified", access: { verified: true, domain: "acme.com", companyName: "Acme", companyInitials: "A" } };
     stubFetch(pendingFetch());
     renderPage();
     const page = await screen.findByTestId("goal-referrer-conversation");
-    expect(screen.queryByTestId("goal-credits-pill")).toBeNull();
+    const pills = screen.getAllByTestId("goal-credits-pill");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) expect(pill.tagName).not.toBe("A");
+    expect(screen.queryByRole("link", { name: /Open plan details/ })).toBeNull();
     expect(within(page).queryByText(/credit/i)).toBeNull();
     expect(within(page).getByText(/Referrers are never paid and never ask you for money\./)).toBeTruthy();
   });
@@ -1006,8 +1013,8 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(within(page).getByRole("heading", { level: 1, name: "A colleague has this request." })).toBeTruthy();
     expect(within(page).queryByRole("button", { name: /Accept & connect/ })).toBeNull();
     expect(within(page).queryByRole("button", { name: /Pass privately/ })).toBeNull();
-    // The back link and the next step's own "All requests" commit.
-    expect(within(page).getAllByRole("link", { name: "All requests" })).toHaveLength(2);
+    // The back link and the next step's own "Referral queue" commit.
+    expect(within(page).getAllByRole("link", { name: "Referral queue" })).toHaveLength(2);
     expect(screen.queryByText(/Asha R\./)).toBeNull();
   });
 

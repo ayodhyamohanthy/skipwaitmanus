@@ -5,6 +5,31 @@
 @import "tailwindcss";
 @import "./styles/goalDark.css";
 
+/* CLS-font-swap-fallback: a metrics-matched fallback face for Instrument Sans, so the
+   font-display:swap replacement moves no box when the webfont lands after first paint.
+   font-display stays swap; nothing changes about what a first-time visitor sees.
+   size-adjust is measured, not guessed: the ratio of rendered text width in Instrument
+   Sans to rendered text width in each fallback, over the site's own job-description
+   prose (3,166 characters, 16px, Chrome at a 412px viewport, canvas measureText):
+     Arial        400 102.02%   600 97.30%      (read from Liberation Sans, metric-compatible)
+     Roboto       400 102.48%   600 103.60%     (variable Roboto instanced at 400 / 700)
+     DejaVu Sans  400  89.75%   600 81.53%
+   The per-font ASCII average advance (xAvgCharWidth style) is NOT a good basis here: it
+   gave Arial 103.96% and Roboto 107.13%, which measured as +48px and -380px of drift on
+   the description section; the prose-measured ratios measure 0px drift on every paragraph
+   (section 3547px in all three fallbacks and in the webfont).
+   Vertical metrics come from Instrument Sans' own hhea table (upem 1000, ascent 970,
+   descent 250, lineGap 0), so ascent-override 97%, descent-override 25%, line-gap-override
+   0% on every face and weight: the line box is identical before and after the swap.
+   Each src is a local() the platform already ships, so this adds no download. The faces
+   only resolve when the webfont is not used. */
+@font-face { font-family: "Instrument Sans Fallback Arial"; font-style: normal; font-weight: 400; src: local("Arial"); size-adjust: 102.02%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Arial"; font-style: normal; font-weight: 600; src: local("Arial"); size-adjust: 97.3%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Roboto"; font-style: normal; font-weight: 400; src: local("Roboto"); size-adjust: 102.48%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Roboto"; font-style: normal; font-weight: 600; src: local("Roboto"); size-adjust: 103.6%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback DejaVu"; font-style: normal; font-weight: 400; src: local("DejaVu Sans"); size-adjust: 89.75%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback DejaVu"; font-style: normal; font-weight: 600; src: local("DejaVu Sans"); size-adjust: 81.53%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+
 @custom-variant dark (&:is(.dark *));
 
 /* Base document styles on goal tokens only (D-332: the Kit v4 token block and
@@ -439,7 +464,7 @@ input, textarea { caret-color: var(--g-ink); }
   --g-mark-1: #c9c9c9; --g-mark-2: #8a8a8a; --g-mark-3: #0a0a0a;
   --g-trust: #1d4ed8; --g-emerald: #047857; --g-amber: #b45309; --g-crimson: #b91c1c;
   --g-dot: 8px;
-  --g-font-sans: "Instrument Sans", system-ui, sans-serif; --g-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --g-font-sans: "Instrument Sans", "Instrument Sans Fallback Arial", "Instrument Sans Fallback Roboto", "Instrument Sans Fallback DejaVu", system-ui, sans-serif; --g-font-mono: "JetBrains Mono", ui-monospace, monospace;
   --g-shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
   --g-shadow-drawer: -1px 0 0 var(--g-hairline), -16px 0 32px -24px rgb(0 0 0 / 0.16);
   --g-focus-ring: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-ink);
@@ -451,7 +476,7 @@ input, textarea { caret-color: var(--g-ink); }
 }
 /* Hindi typography is scoped to the active language; numeric mono tokens stay unchanged. */
 html[lang="hi"] {
-  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
+  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", "Instrument Sans Fallback Arial", "Instrument Sans Fallback Roboto", "Instrument Sans Fallback DejaVu", system-ui, sans-serif;
   --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
   --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
 }
@@ -523,7 +548,7 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
   .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
 }
 
-/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:126). Structure follows the approved
+/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:132). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
 .sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }

@@ -104,6 +104,15 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const mcpLine = body.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+      expect(mcpLine).toBeDefined();
+      for (const tool of ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles", "propose_ask"]) {
+        expect(mcpLine).toContain(`\`${tool}\``);
+      }
+      expect(mcpLine).toContain("same data the member's own pages show");
+      expect(mcpLine).toContain("never another person's data");
+    }
     expect(text).toContain("only under that person's own live grant");
     expect(text).not.toContain("only inside that person's own signed-in account");
   });
@@ -269,6 +278,22 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent referrer step-back route on the grant REST surface and the acting sentence (D-443, D-2700000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/step-back"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/requests/<id>/step-back`");
+      expect(line, name).toContain("The referrer step-back route covers `POST /api/agent/v1/requests/<id>/step-back`");
+      expect(line, name).toContain("it needs the `send` scope and follows the same rules as the person's own Step back");
+      expect(line, name).toContain("an already-reopened request returns `steppedBack: false` and `reason: null` with no second transition or notice");
+      expect(line, name).toContain("the audit log records only the outcome and the request id, never the company domain, seeker, role or note");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("only under that person's own live grant");
+      expect(acting, name).toContain("never acts as a referrer");
+    }
+  });
+
   it("documents the agent share-link routes on the grant REST surface and their scope and rules (D-443, D-725)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-link"));
     expect(line).toBeDefined();
@@ -280,6 +305,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same eligibility, weekly cap, idempotency and revocation rules as the person's own share link");
     expect(line).toContain("public link shows only the company and role");
     expect(line).toContain("never the seeker's name, resume or note");
+  });
+
+  it("documents the agent shared-request resolve route on the grant REST surface and its scope and rules (D-443, D-17000000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const routeLine = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(routeLine, name).toBeDefined();
+      expect(routeLine, name).toContain("`/request-shares/resolve`");
+      expect(routeLine, name).toContain("POST /api/agent/v1/request-shares/resolve");
+      expect(routeLine, name).toContain("The shared-request resolve route covers");
+      expect(routeLine, name).toContain("any live grant may call it and a verified work email is required");
+      expect(routeLine, name).toContain("the token travels only in the strict `{ token }` JSON body and never in a URL, log or audit");
+      expect(routeLine, name).toContain("the audit log records only the outcome, never the token, a hash, share id, request id, company, seeker id or state");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("checking a shared waiting request link the person received (`/request-share/:token`) through the grant surface");
+      expect(acting, name).toContain("the same live-link, digest, verified-employee, block, pass and first-look eligibility rules and the same `review`/`waiting`/`awaiting_reconfirm`/`held`/`not_available` answers the `/request-share/:token` page uses");
+    }
   });
 
   it("documents the agent share-card routes on the grant REST surface and their scope and rules (D-443, D-1250)", () => {
@@ -683,7 +725,7 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("POST /api/agent/v1/requests/<id>/ats-consent");
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same accepted-request, field-list, digest and consent rules as the person's own conversation block");
-    expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
+    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
   });
 
   it("documents the agent ATS receipt-proof routes on the grant REST surface and the truthful acting sentence (D-443, AGENT-ACT-ats-proof)", () => {
@@ -702,7 +744,49 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("raw original `.eml` bytes (up to 1 MB, `Content-Type: message/rfc822`)");
     expect(line).toContain("same owner scope, accepted-request rule, block check, DKIM and template verifier, globally unique digest and four-field record as the person's own conversation badge");
     expect(line).toContain("the audit log records only the request id and outcome or refusal reason, never the raw email bytes");
-    expect(line).toContain("referrer's ATS submit routes stay referrer-session-only");
+    expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+  });
+
+  it("documents the referrer ATS-submit route on the grant REST surface and the truthful acting sentence (D-443, D-710000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the ATS referral status on that person's own accepted referral request through the grant surface (verified work email required; read-only, never sending)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/ats-consent/withdraw"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/ats-submit`");
+      expect(line).toContain("The referrer ATS-submit route covers");
+      expect(line).toContain("GET /api/agent/v1/requests/<id>/ats-submit");
+      expect(line).toContain("returns the grant owner's own submit view");
+      expect(line).toContain("only when the label is `ready_to_send`");
+      expect(line).toContain("404 when the agent switch or `ATS_EMPLOYER_SUBMIT_ENABLED` is off");
+      expect(line).toContain("403 when the grant owner has no verified work email");
+      expect(line).toContain("neutral 404 for a malformed, foreign or blocked request");
+      expect(line).toContain("typed 503 when the service is unavailable");
+      expect(line).toContain("read-only with no scope, never sending");
+      expect(line).toContain("the audit log records only the outcome and the request id, never the label, company, provider, preview fields or receipt");
+      expect(line).toContain("referrer's ATS submit send route stays referrer-session-only");
+    }
+  });
+
+  it("documents the agent request fit-packet route and the truthful acting sentence in both files (D-443, D-660000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the fit packet on a claimed request the grant owner can review through the grant surface (verified work email required; any live grant; the same strict `fitPacketResponseSchema` the claimed review card reads: what SkipWait checked versus what the seeker stated and the deterministic field match, no score or ranking; read-only, never the seeker's name, raw resume, file names or another account's request)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/fit-packet"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/fit-packet`");
+      expect(line).toContain("The request fit-packet route covers a claimed request's fit packet");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/fit-packet` returns the grant owner's own fit packet on a claimed referral request the grant owner can review through the grant surface");
+      expect(line).toContain("read-only with no scope");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `fitPacketUnverified`");
+      expect(line).toContain("neutral 404 `fitPacketNotAvailable`");
+      expect(line).toContain("503 `fitPacketUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the role title, company domain, facts, match label or detail or profile functions");
+    }
   });
 
   it("documents the agent verified-employers routes and the truthful acting sentence (D-443, D-858)", () => {
@@ -724,6 +808,146 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("follows the person's own 10-minute, one-use, 5-attempt code rules");
     expect(line).toContain("never the raw work email");
     expect(line).toContain("never a job title, dates or current employment");
+  });
+
+  it("documents the agent request-evidence route and the truthful acting sentence in both files (D-443, D-640000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the vouch evidence on a referral request the grant owner can already see through the grant surface (any live grant; the same strict `vouchEvidenceResponseSchema` the queue detail and claimed review cards read: pinned work items, snapshotted past-employer names/domains/dates and the opt-in AI brief state; read-only, never the raw resume, work email or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/evidence"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/evidence`");
+      expect(line).toContain("The request evidence route covers the vouch evidence on a referral request the grant owner can already see");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/evidence` returns the grant owner's own request evidence");
+      expect(line).toContain("any live grant, read-only, no scope needed");
+      expect(line).toContain("claimed-detail or unclaimed-preview authorization");
+      expect(line).toContain("404 when the agent switch or `VOUCH_EVIDENCE_ENABLED` is off");
+      expect(line).toContain("404 `requestEvidenceNotAvailable`");
+      expect(line).toContain("503 `requestEvidenceUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never pinned work, a past employer, domain, date or AI brief");
+    }
+  });
+
+  it("documents the agent request-detail route and the truthful acting sentence in both files (D-443, D-690000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the claimed referral request detail the grant owner can review through the grant surface (verified work email required; any live grant; the same strict fields the claimed-review page and conversation read: role, company identity, job function, seeker note, attachments locked before acceptance and open after, status, decision deadline, poster rules and, after acceptance, seeker name, contact details, vouch answer and resume-removed flag; read-only, never internal fields, storage keys or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>`"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests`, `/requests/<id>`");
+      expect(line).toContain("The request detail route covers the claimed referral request detail the grant owner can review");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>` returns the grant owner's own claimed request detail");
+      expect(line).toContain("getClaimedCompanyReferralDetail");
+      expect(line).toContain("buildClaimedAskDetailView");
+      expect(line).toContain("403 `requestDetailUnverified`");
+      expect(line).toContain("404 `requestDetailNotAvailable`");
+      expect(line).toContain("passed-state response `{ request: null, passedByYou: true, stillOpen }`");
+      expect(line).toContain("503 `requestDetailUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never candidate name, note, contact, attachments, status or company");
+    }
+  });
+
+  it("documents the agent request readiness-tag route and the truthful acting sentence in both files (D-443, D-760000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the pre-accept readiness projection (`{ tag, label }`) on a pending request the grant owner can preview through the grant surface (any live grant; the same `getPreAcceptReadiness` service and strict `preAcceptReadinessProjectionSchema` the person route uses; read-only, never a numeric score, ratios, seeker identity or another account's request)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/readiness-tag"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/ats-proof`, `/requests/<id>/readiness-tag`");
+      expect(line).toContain("The request readiness-tag route covers the pre-accept readiness projection on a pending referral request the grant owner can preview");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/readiness-tag` returns the grant owner's own anonymized `{ tag, label }` projection");
+      expect(line).toContain("getPreAcceptReadiness");
+      expect(line).toContain("getUnclaimedCompanyReferralPreview");
+      expect(line).toContain("preAcceptReadinessProjectionSchema");
+      expect(line).toContain("404 when the agent switch or `TRUST_SCORING_ENABLED` is off");
+      expect(line).toContain("404 `readinessTagNotAvailable`");
+      expect(line).toContain("503 `readinessTagUnavailable` with `Retry-After`");
+      expect(line).toContain("the audit log records only the outcome, never the tag, label, score or ratio");
+    }
+  });
+
+  it("documents the agent prep-note routes and the truthful acting sentence in both files (D-443, D-700000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and sending that person's own optional interview prep note on an accepted request through the grant surface (verified work email required; any live grant reads it; the `send` scope sends it; the same three-prompt structured note, confidentiality confirmation, rendered message, one-note-per-acceptance rule, replay and 30-per-hour message cap as the person's card; read-only otherwise)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/prep-note"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/prep-note`");
+      expect(line).toContain("The request prep-note route covers the person's own optional interview prep note on an accepted referral request");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/prep-note` returns the grant owner's own stored prep note (any live grant");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/prep-note` needs the `send` scope");
+      expect(line).toContain("the same strict three-prompt body the person's prep-note card sends");
+      expect(line).toContain("201 `{ note, replayed: false }` for a new note and 200 `{ note, replayed: true }` for an identical replay");
+      expect(line).toContain("one note per acceptance epoch");
+      expect(line).toContain("409 `prepNoteAlreadySent`");
+      expect(line).toContain("429 `prepNoteRateLimited` with `Retry-After`");
+      expect(line).toContain("403 `prepNoteUnverified`");
+      expect(line).toContain("404 when the agent switch or `INSIDER_PREP_NOTE_ENABLED` is off");
+      expect(line).toContain("404 `prepNoteNotAvailable`");
+      expect(line).toContain("400 `prepNoteInvalid`");
+      expect(line).toContain("503 `prepNoteUnavailable`");
+      expect(line).toContain("the audit log records only the outcome (and the send replay flag), never the note text, prompt answers, a resource URL, a message id or seeker identity");
+    }
+  });
+
+  it("documents the agent moderation appeal routes and the truthful acting sentence in both files (D-443, D-18000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("submitting the grant owner's own appeal to a moderation decision with the notice token they received (`/appeal/:token`) through the grant surface (the `send` scope is required; the strict `{ token, statement }` body; the same 14-day window, one-appeal-per-decision and decision-person rules the person's `/appeal/:token` page uses)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/appeals/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/appeals`, `/appeals/preview`");
+      expect(line).toContain("The moderation appeal route covers the grant owner's own appeal to a moderation decision with the notice token they received");
+      expect(line).toContain("`POST /api/agent/v1/appeals/preview` takes a strict `{ token }` body");
+      expect(line).toContain("`POST /api/agent/v1/appeals` takes a strict `{ token, statement }` body");
+      expect(line).toContain("the same `resolveAppealToken`, `viewerIsDecisionPerson` and `submitModerationAppeal` store functions the person's `/appeal/<token>` routes use");
+      expect(line).toContain("403 `appealScope`");
+      expect(line).toContain("404 when off");
+      expect(line).toContain("400 `appealStatement`");
+      expect(line).toContain("404 `appealInvalid`");
+      expect(line).toContain("409 `appealExpired`");
+      expect(line).toContain("409 `appealSubmitted`");
+      expect(line).toContain("503 `appealUnavailable`");
+      expect(line).toContain("`201 { appeal: { status: \"submitted\", submittedAt } }`");
+      expect(line).toContain("`Cache-Control: private, no-store`");
+      expect(line).toContain("the audit log records only the outcome, never the token, its hash, the statement, the decision kind or id, the appeal id or the reason");
+    }
+  });
+
+  it("documents the agent referrer decision routes and the truthful acting sentence in both files (D-443, D-750000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("accepting or declining the grant owner's own referral request through the grant surface (verified work email required; the `send` scope is required; the same ethics confirmation and vouch answer on accept, the same decline reasons and rules lines, the same seeker notices, transition and replay rules the person's review routes enforce)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/one-click-review"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/review`");
+      expect(line).toContain("`/requests/<id>/one-click-review`");
+      expect(line).toContain("The request review decision routes cover the grant owner's own accept or decline decision on a claimed referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review` both need the `send` scope");
+      expect(line).toContain("the explicit official-process confirmation `ethicsConfirmed: true` and a valid `vouchBasis`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerDecisionScope`");
+      expect(line).toContain("403 `referrerDecisionUnverified`");
+      expect(line).toContain("400 `referrerDecisionInvalid`");
+      expect(line).toContain("404 `referrerDecisionNotAvailable`");
+      expect(line).toContain("404 `referrerDecisionBlocked`");
+      expect(line).toContain("409 with the service's own message and `currentState`");
+      expect(line).toContain("503 `referrerDecisionUnavailable`");
+      expect(line).toContain("`replayed: true`");
+      expect(line).toContain("the audit log records only the outcome, never the vouch answer, message, decline text, company domain, seeker id, resume or role title");
+    }
   });
 
   it("documents the agent direct-message routes and the truthful acting sentence (D-443, D-867)", () => {
@@ -851,6 +1075,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent company-referral-demand route and its rules (D-443, D-900000000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-referral-demand"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/company-referral-demand`");
+      expect(line, name).toContain("The company-referral-demand route covers the person's own \"Refer me here\" company wish");
+      expect(line, name).toContain("`POST /api/agent/v1/company-referral-demand` needs the `send` scope");
+      expect(line, name).toContain("records the grant owner's own wish at a company with no verified employee yet through the same idempotent store as the person's own `/api/company-referral-demand` route");
+      expect(line, name).toContain("takes `{ companySlug, companyName?, roleUrl? }`");
+      expect(line, name).toContain("answers `200 { companySlug, alreadySaved, message }` with the person control's own promise sentence");
+      expect(line, name).toContain("no referral is promised and no money moves");
+      expect(line, name).toContain("`400 Pick a company first.`");
+      expect(line, name).toContain("`403 This agent cannot save referral wishes`");
+      expect(line, name).toContain("`503 We could not save that right now. Please try again.`");
+      expect(line, name).toContain("the agent switch off answers `404`");
+      expect(line, name).toContain("the audit log records only `alreadySaved`, never the company name, company slug or role link");
+    }
+  });
+
   it("documents the agent company-claim routes and the truthful acting sentence (D-443, D-1032)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -889,6 +1132,29 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("uses the same store rules and rewards as the person's `POST /api/personal-invites/claim` route");
     expect(line).toContain("is retry-safe through the store's duplicate rule");
     expect(line).not.toContain("the joiner's claim");
+  });
+
+  it("documents the agent ask-invite claim route and the truthful acting sentence (D-443, D-5200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("claiming a one-time referral invite link the person received (`/r/:token`) through the grant surface");
+      expect(acting).toContain("the `send` scope is required");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/ask-invites/claim"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/ask-invites/claim`");
+      expect(line).toContain("The referral invite claim route covers");
+      expect(line).toContain("`POST /api/agent/v1/ask-invites/claim` takes `{ token }`");
+      expect(line).toContain("needs the `send` scope");
+      expect(line).toContain("the token never goes in the URL, log or audit");
+      expect(line).toContain("`{ outcome: delivered | held | reserved }`");
+      expect(line).toContain("404 when the agent switch or `BYOR_LINK_ENABLED` is off");
+      expect(line).toContain("403 `askInviteClaimScope` without the `send` scope");
+      expect(line).toContain("400 `askInviteClaimInvalid`");
+      expect(line).toContain("503 `askInviteClaimUnavailable` when the store is unavailable");
+      expect(line).toContain("the audit log records only the outcome");
+    }
   });
 
   it("documents the agent company-bonus report route and the truthful acting sentence (D-443, D-978)", () => {
@@ -1010,7 +1276,7 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("`GET /api/agent/v1/open-referrals/referrer/cards` returns the grant owner's own anonymous cards (any live grant; the same `{ companySlug, companyName, cards, nextCursor }` shape the person's `/api/open-referrals/referrer/cards` returns)");
       expect(line).toContain("`GET /api/agent/v1/open-referrals/referrer/roles` searches the grant owner's own company's open roles with `q` and `page` (any live grant; the same `{ companySlug, roles, page, hasMore }` shape)");
       expect(line).toContain("`POST /api/agent/v1/open-referrals/referrer/interests` needs the `send` scope and sends one role-tied interest with the strict `{ cardRef, catalogJobId, idempotencyKey }` body (the same rules, limits, replay and conflict results as the person's route)");
-      expect(line).toContain("All three require the grant owner's verified work email, return 404 while off, are `private, no-store`, return fixed typed errors, record outcome-only audit (never a card reference, idempotency key, role title, company label or candidate) and never return candidate identity, never search candidates for a referrer and never act as a referrer");
+      expect(line).toContain("All three require the grant owner's verified work email, return 404 while off, are `private, no-store`, return fixed typed errors, record outcome-only audit (never a card reference, idempotency key, role title, company label or candidate) and never return candidate identity; they never search candidates for a referrer and never act as a referrer");
       expect(body).toContain("An agent never acts as a referrer");
     }
   });
@@ -1028,6 +1294,31 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("the same strict policy-versioned body with an `idempotencyKey`");
       expect(line).toContain("uses the same store, replay and conflict rules as the person's route");
       expect(line).toContain("the audit log records only the outcome and the consent boolean, never the profile, excluded companies or note text");
+    }
+  });
+
+  it("documents the agent referrer candidate search routes and the truthful acting sentence in both files (D-443, D-850000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("searching the candidates consented to that verified employee's company, reading the aggregate and listing, sending and withdrawing that person's own candidate interests through the grant surface (verified work email required; any live grant reads the candidates, aggregate and sent interests; the `send` scope sends and withdraws an interest; the same consent, visibility, relevance-only ranking, quotas, expiry and replay rules as the person's /api/referrer-search routes; read-only otherwise)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-search/candidates"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-search/candidates`");
+      expect(line).toContain("`/referrer-search/aggregate`");
+      expect(line).toContain("`/referrer-search/interests`");
+      expect(line).toContain("`/referrer-search/interests/<ref>/withdraw`");
+      expect(line).toContain("The referrer candidate search routes cover the verified employee's own candidate search");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/candidates` searches the candidates consented to the grant owner's company");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/aggregate` answers `{ aggregate }`");
+      expect(line).toContain("`GET /api/agent/v1/referrer-search/interests` lists the grant owner's own sent interests");
+      expect(line).toContain("`POST /api/agent/v1/referrer-search/interests` needs the `send` scope");
+      expect(line).toContain("`POST /api/agent/v1/referrer-search/interests/<ref>/withdraw` needs the `send` scope");
+      expect(line).toContain("404 when the agent switch or `REFERRER_SEARCH_ENABLED` is off");
+      expect(line).toContain("403 `referrerSearchUnverified`, `referrerSearchNotEligible` or `referrerSearchScope`");
+      expect(line).toContain("400 `referrerSearchInvalid` and 503 `referrerSearchUnavailable`");
+      expect(line).toContain("only candidates consented to that company are visible and nothing is public");
+      expect(line).toContain("the audit log records only the outcome, never card facts, candidate ids, notes, jobs, company or interest refs");
     }
   });
 
@@ -1061,6 +1352,210 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("404 when the agent switch is off");
       expect(line).toContain("503 `referrerHomeUnavailable`");
       expect(line).toContain("the audit log records only the outcome, never capacity counts, routing state, waiting or expiring counts");
+    }
+  });
+
+  it("documents the agent referrer inbox route and the truthful acting sentence in both files (D-443, D-680000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the person's own referral inbox/queue through the grant surface (verified work email required; any live grant; scopes `new`, `saved` and `completed`; the same allow-listed row fields the queue and referrer home read: publicRef, company identity, job function, status, dates, attachment count, unread count, decision deadline and ask strength; read-only, never the seeker's name, email, resume, internal ids or another account's row)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/inbox"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/inbox`");
+      expect(line).toContain("The referrer inbox routes cover the person's own private referral inbox/queue");
+      expect(line).toContain("`GET /api/agent/v1/referrer/inbox` returns the grant owner's own inbox for `scope=new` (default), `saved` or `completed`");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("agentReferrerInboxResponseSchema");
+      expect(line).toContain("403 `referrerInboxUnverified`");
+      expect(line).toContain("400 `referrerInboxScope`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerInboxUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the count, scope, title, company, seeker identity or status");
+    }
+  });
+
+  it("documents the agent referrer save route and the truthful acting sentence in both files (D-443, D-5100000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("saving and unsaving the grant owner's own pending referral request through the grant surface (a verified work email and the `draft` scope are required; the same `saveCompanyReferralRequest` store, verified-work-email, company-employee, sandbox, block, first-look and pending-state rules the person's own `POST /api/company-referrals/<id>/save` route uses; the body is `{ saved?: boolean }` defaulting to true; the same `{ requestId, saved }` answer; never another account's saved state)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/save"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/preview`, `/requests/<id>/save`, `/requests/<id>/evidence`");
+      expect(line).toContain("The referrer save route covers saving or unsaving the grant owner's own pending referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/save`");
+      expect(line).toContain("the agent switch off returns 404");
+      expect(line).toContain("400 `referrerSaveInvalid`");
+      expect(line).toContain("403 `referrerSaveScope` without it");
+      expect(line).toContain("403 `referrerSaveUnverified` without one");
+      expect(line).toContain("neutral 404 `referrerSaveNotAvailable`");
+      expect(line).toContain("409 `referrerSaveNotAvailable`");
+      expect(line).toContain("503 `referrerSaveUnavailable`");
+      expect(line).toContain("`{ requestId, saved }`");
+      expect(line).toContain("private, no-store");
+      expect(line).toContain("upsert/delete per (requestId, referrerId) pair");
+      expect(line).toContain("audit log records only the outcome and the request id and saved flag, never the company domain, seeker, referrer identity, note or another account's row");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).not.toContain("one-click review and saving stay person-only");
+    }
+  });
+
+  it("documents the agent referrer availability route and the truthful acting sentence in both files (D-443, D-1200000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("opening the grant owner's own referral capacity at their verified company through the grant surface (a verified work email and the `send` scope are required; the same 1-3 slots, oldest-first hand-over, D-034 charge at first visibility and slot-opened alerts the person's queue action uses)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/availability/open"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/inbox`, `/referrer/availability/open`");
+      expect(line).toContain("The referrer availability route covers opening the grant owner's own referral capacity at their verified company");
+      expect(line).toContain("`POST /api/agent/v1/referrer/availability/open` needs the `send` scope");
+      expect(line).toContain("400 `referrerAvailabilitySlots`");
+      expect(line).toContain("403 `referrerAvailabilityUnverified`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerAvailabilityScope` without the `send` scope");
+      expect(line).toContain("503 `referrerAvailabilityUnavailable`");
+      expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
+      expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).not.toContain("handoff and saving stay person-only");
+      expect(line).not.toContain("saving and availability/open stay person-only");
+    }
+  });
+
+  it("documents the agent referrer access route and the truthful acting sentence in both files (D-443, D-620000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own work-email verification verdict through the grant surface (any live grant; the same read model the referrer pages read: `verifiedCompanyAccess`, `workEmailDomain`, `companyName`, `companyInitials` and `reverifyRequired` when verified; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-impact/me`, `/referrer/access`");
+      expect(line).toContain("The referrer access routes cover the person's own work-email access verdict");
+      expect(line).toContain("`GET /api/agent/v1/referrer/access` returns the grant owner's own verdict");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("referrerAccessUnavailable");
+      expect(line).toContain("an unverified verdict is a valid 200 with `verifiedCompanyAccess: false` and null fields and never a 403");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("the audit log records only the outcome, never the domain, company, initials, verified boolean or reverifyRequired");
+    }
+  });
+
+  it("documents the agent referrer private impact route and the truthful acting sentence in both files (D-443, D-610000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral impact summary through the grant surface (any live grant; the same read model the `/referrer-home` private record card reads: reviewed, approved, introductions, interviews, offers and the replied-within-3-days percentage; verified work email required; read-only)");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer-impact/me"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer-impact/me`");
+      expect(line).toContain("The referrer private impact routes cover the person's own private referral impact summary");
+      expect(line).toContain("`GET /api/agent/v1/referrer-impact/me` returns the grant owner's own summary");
+      expect(line).toContain("the same `{ summary: { reviewed, approved, introductions, interviews, offers, repliedWithin3DaysPct } }` shape the person's `/api/referrer-impact/me` route answers and the `/referrer-home` private record card reads");
+      expect(line).toContain("repliedWithin3DaysPct` null until a decision exists");
+      expect(line).toContain("read-only with no scope, no write and no share action");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerImpactMeUnverified` when the person has no verified work email");
+      expect(line).toContain("503 `referrerImpactMeUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the counts, the replied-within-3-days percentage or another account's row");
+      expect(acting).toContain("it never acts as a referrer");
+    }
+  });
+
+  it("documents the agent referrer impact-summary route and the truthful acting sentence in both files (D-443, D-560000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private referral impact summary through the grant surface (any live grant; the same read model the `/referrer/impact` page reads: accepted referrals, introductions, active conversations, outcomes shared, pending and declined requests, unread messages, credits remaining and up to five recent accepted company domains; verified work email required; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/impact-summary"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/home`, `/referrer/impact-summary`");
+      expect(line).toContain("The referrer impact summary routes cover the person's own private referral impact summary");
+      expect(line).toContain("`GET /api/agent/v1/referrer/impact-summary` returns the grant owner's own private summary");
+      expect(line).toContain("summarizeReferrerImpact");
+      expect(line).toContain("verified work email required; read-only, no scope needed, no write or money action");
+      expect(line).toContain("403 `referrerImpactUnverified`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerImpactUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the counts, unread messages, credits remaining or recent accepted ids, company domains or dates");
+    }
+  });
+
+  it("documents the agent referrer preview route and the truthful acting sentence in both files (D-443, D-670000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the anonymous preview of a pending referral request the grant owner can review through the grant surface (verified work email required; any live grant; the same strict fields the queue detail and referrer-pending conversation read: role, company identity, job function, seeker note, locked attachment type/size only, pinned work, decision deadline and poster rules/answers; read-only, never the seeker's name, file names, ids, storage URLs or another account's request)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/preview"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/preview`");
+      expect(line).toContain("The request preview route covers the anonymous preview of a pending referral request the grant owner (a verified referrer) can review");
+      expect(line).toContain("`GET /api/agent/v1/requests/<id>/preview` returns the grant owner's own preview (any live grant; the same strict allow-listed fields the queue detail and referrer-pending conversation read: role, company identity, job function, seeker note, locked attachment type/size only, pinned work, decision deadline and poster rules/answers; read-only, no scope, no write, claim, accept, decline or review action)");
+      expect(line).toContain("behind the same `getUnclaimedCompanyReferralPreview` authorization as the person's `/api/company-referrals/:requestId/preview` route");
+      expect(line).toContain("D-022 24-hour first look");
+      expect(line).toContain("D-517 rules stay with their poster");
+      expect(line).toContain("it never returns the seeker's name, file names, file ids, storage URLs or another account's request");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("403 `referrerPreviewUnverified` when the person has no verified work email");
+      expect(line).toContain("the same neutral 404 `referrerPreviewNotAvailable` for a malformed, blocked, foreign or unavailable request");
+      expect(line).toContain("503 `referrerPreviewUnavailable` when the preview is unavailable");
+      expect(line).toContain("the audit log records only the outcome, never the title, company, note, work items, attachments or rules");
+    }
+  });
+
+  it("documents the agent referrer claim route and the truthful acting sentence in both files (D-443, D-940000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("claiming the grant owner's own pending referral request through the grant surface (a verified work email and the `send` scope are required; the same claim transaction, block check, first-look, expiry and 5-claim cap rules the person's queue uses; a claim opens no document access)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/claim"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/claim`");
+      expect(line).toContain("The referrer claim route covers claiming the grant owner's own pending referral request");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/claim`");
+      expect(line).toContain("verified work email required and the `send` scope required");
+      expect(line).toContain("403 `referrerClaimScope` without `send`");
+      expect(line).toContain("403 `referrerClaimUnverified` without a verified work email");
+      expect(line).toContain("the same neutral 404 `referrerClaimNotAvailable` for a malformed, blocked or unavailable request");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("409 with the service's own message and `currentState` for the 5-claim cap and every state conflict");
+      expect(line).toContain("503 `referrerClaimUnavailable`");
+      expect(line).toContain("replays `replayed: true`");
+      expect(line).toContain("a claim opens no document access (D-019(e))");
+      expect(line).toContain("the audit log records only the outcome, never the company domain, seeker, role or note");
+    }
+  });
+
+  it("documents the agent referrer handoff route and the truthful acting sentence in both files (D-443, D-3100000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("handing the grant owner's own claimed pending referral request to a verified colleague at the same company through the grant surface (the `send` scope and a verified work email are required; the same one-line note, exact work-email alias, employment, block, 5-claim-cap, claim-clock and notice rules the person's hand-off route enforce)");
+      expect(acting).toContain("it never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/requests/<id>/handoff"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/handoff`");
+      expect(line).toContain("The referrer handoff route covers handing the grant owner's own claimed pending referral request to a verified colleague at the same company");
+      expect(line).toContain("`POST /api/agent/v1/requests/:requestId/handoff`");
+      expect(line).toContain("`send` scope and a verified work email are required");
+      expect(line).toContain("404 when the agent switch or `REFER_HANDOFF_ENABLED` is off");
+      expect(line).toContain("403 `referrerHandoffScope` without the `send` scope");
+      expect(line).toContain("400 `referrerHandoffInvalid` for a malformed body");
+      expect(line).toContain("403 `referrerHandoffUnverified` without a verified work email");
+      expect(line).toContain("404 for `not_available` and `colleague_not_found` and 409 for `colleague_unavailable`, `colleague_at_capacity` and `already_handed`");
+      expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
+      expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
+      expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
 
@@ -1103,7 +1598,7 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"));
     expect(line).toBeDefined();
-    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/opportunities`, `/employer/spend-history`");
+    expect(line).toContain("`/employer/account`, `/employer/talent`, `/employer/talent/<displayRef>`, `/employer/talent/<displayRef>/intro`, `/employer/talent/<displayRef>/unlock`, `/employer/opportunities`, `/employer/spend-history`");
     expect(line).toContain("The employer-tools routes cover the person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history");
     expect(line).toContain("`GET /api/agent/v1/employer/account` returns the grant owner's own employer account");
     expect(line).toContain("`{ account: null }` when the person has no employer account");
@@ -1112,11 +1607,11 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("through the same store functions the person's `/api/employer/*` routes call");
     expect(line).toContain("Any live grant may read, read-only and no-store");
     expect(line).toContain("`403 {\"error\":\"Employer access is required\"}`");
-    expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+    expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
     expect(fullText.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/employer/account"))).toContain("The employer-tools routes cover the person's own employer account");
   });
 
-  it("documents the agent employer talent-profile detail route and keeps the six person-only actions (D-85000)", () => {
+  it("documents the agent employer talent-profile detail route and keeps the five person-only actions (D-85000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("reading that person's own employer account, anonymized talent list, unlocked talent profile, opportunities and spend history through the grant surface");
@@ -1131,11 +1626,11 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("through the same `resolveEmployerTalentRef` + `getUnlockedProfile` store the person's `GET /api/employer/talent/:displayRef` calls");
       expect(line).toContain("any live grant, read-only, no credit movement (the credit was spent at unlock)");
       expect(line).toContain("an approved employer only (403 for a non-employer or unapproved account), 404 `Talent profile not found` for an unknown or foreign ref, 402 `Unlock this profile with credits before viewing it` when no active consented unlock exists, 404 while the agent switch is off, and 503 when the store is unavailable");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
     }
   });
 
-  it("documents the agent employer post-role route and keeps the six person-only actions (D-45000)", () => {
+  it("documents the agent employer post-role route and keeps the five person-only actions (D-45000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("posting that person's own urgent role through the grant surface");
@@ -1152,7 +1647,72 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("`503` when the store is unavailable");
       expect(line).toContain("`404` when the agent switch is off");
       expect(line).toContain("`403` `Posting a role needs the send scope.` without the `send` scope");
-      expect(line).toContain("unlocking a profile, buying unlock credits, sponsoring a role, requesting an intro, opening an employer account and ATS connections stay in the person's own signed-in session");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+    }
+  });
+
+  it("documents the agent employer talent-intro route and the five person-only actions (D-443, D-35000000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("requesting an intro to that person's own unlocked talent profile through the grant surface (an approved employer account and the `send` scope are required; the same `resolveEmployerTalentRef` + `requestEmployerTalentIntro` store, notify-once and no-credit rules as the person's `/employer/talent` button)");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/employer/talent/<displayRef>/intro`");
+      expect(line).toContain("The employer talent-intro route covers requesting an intro to the grant owner's own unlocked talent profile");
+      expect(line).toContain("`POST /api/agent/v1/employer/talent/<displayRef>/intro` needs the `send` scope and an approved employer account");
+      expect(line).toContain("`201` no-store `{ requested: true }` on a new intro request and `200` no-store `{ requested: true }` when already on record");
+      expect(line).toContain("`409 Unlock this profile before requesting an intro` when no active consented unlock exists");
+      expect(line).toContain("`404 Talent profile not found`");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).not.toContain("requesting an intro, opening an employer account");
+    }
+  });
+
+  it("documents the agent employer talent-unlock route and the remaining person-only actions (D-443, D-100000000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("unlocking an anonymized talent profile for that person's own approved employer account through the grant surface (an approved employer account and the `send` scope are required; the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction, refusal mapping and notify-once rules as the person's `/employer/talent` unlock)");
+    expect(acting).toContain("never acts as a referrer");
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/employer/talent/<displayRef>/unlock`");
+      expect(line).toContain("The employer talent-unlock route covers unlocking an anonymized talent profile for the grant owner's own approved employer account");
+      expect(line).toContain("`POST /api/agent/v1/employer/talent/<displayRef>/unlock` needs the `send` scope");
+      expect(line).toContain("an already-unlocked profile (`alreadyUnlocked`) spends nothing and sends no second notification");
+      expect(line).toContain("`201` no-store `{ unlocked: true, remaining }` on a new unlock and `200` no-store `{ unlocked: true, remaining }` when already unlocked");
+      expect(line).toContain("`402` `Not enough unlock credits` with `credits`");
+      expect(line).toContain("`403 Employer access is required` for a non-employer or unapproved employer");
+      expect(line).toContain("`403` `This agent cannot unlock talent profiles` without the `send` scope");
+      expect(line).toContain("`404 Talent profile not found`");
+      expect(line).toContain("`409` `Open an employer account before unlocking talent`");
+      expect(line).toContain("`503` `employerTalentUnlockUnavailable`");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("the audit log records only the outcome and the remaining credit count");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).not.toContain("unlocking a profile, buying unlock credits");
+    }
+  });
+
+  it("documents the agent employer account-open route and keeps the remaining person-only actions (D-800000000)", () => {
+    for (const body of [text, fullText]) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/api/agent/v1/employer/account"));
+      expect(line).toBeDefined();
+      expect(line).toContain("The employer account-open route covers opening or updating the grant owner's own employer account");
+      expect(line).toContain("`POST /api/agent/v1/employer/account` needs the `send` scope");
+      expect(line).toContain("`201` no-store `{ account }`");
+      expect(line).toContain("`400` `Add your company name and use your verified sign-in email for employer review.`");
+      expect(line).toContain("`400` `Add your company name for employer review`");
+      expect(line).toContain("`400` `Use your verified sign-in email for employer review`");
+      expect(line).toContain("`403` `Opening an employer account needs the send scope.`");
+      expect(line).toContain("`503` `Opening your employer account is unavailable right now. Try again in a moment.`");
+      expect(line).toContain("`404` when the agent switch is off");
+      expect(line).toContain("re-opens approval and revokes active unlocks through the same transaction");
+      expect(line).toContain("the audit log records only the outcome");
+      expect(line).toContain("buying unlock credits, sponsoring a role and ATS connections stay in the person's own signed-in session");
+      expect(line).not.toContain("opening an employer account");
     }
   });
 
@@ -1213,6 +1773,30 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the screen name, company, link path, counts or stats");
   });
 
+  it("documents the agent referrer Slack webhook routes and the truthful acting sentence in both files (D-443, D-430000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading and changing that person's own referrer Slack review-alert delivery through the grant surface (any live grant reads the connection status; connecting or disconnecting needs the `send` scope; a verified work email is required; the webhook URL is never returned or audited)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/slack-webhook"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/slack-webhook`, `/impact-card`, `/referrer-record`");
+      expect(line).toContain("The referrer Slack webhook routes cover the person's own referrer Slack review-alert delivery");
+      expect(line).toContain("`GET /api/agent/v1/referrer/slack-webhook` returns the grant owner's own connection status as `{ connected, active }`");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("`PUT /api/agent/v1/referrer/slack-webhook` needs the `send` scope");
+      expect(line).toContain("`DELETE /api/agent/v1/referrer/slack-webhook` needs the `send` scope");
+      expect(line).toContain("isValidSlackIncomingWebhookUrl");
+      expect(line).toContain("403 `referrerSlackWebhookUnverified`");
+      expect(line).toContain("403 `referrerSlackWebhookScope`");
+      expect(line).toContain("Use a valid Slack incoming-webhook URL (https://hooks.slack.com/...)");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerSlackWebhookUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the webhook URL, hint, company or review link");
+    }
+  });
+
   it("documents the agent referrer-record route and the truthful acting sentence in both files (D-443, D-300000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -1229,7 +1813,27 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("403 `referrerRecordUnverified`");
       expect(line).toContain("404 when the agent switch is off");
       expect(line).toContain("503 `referrerRecordUnavailable`");
-      expect(line).toContain("the audit log records only the outcome, never a request id, role title, company, state, outcome, bonus or waiting demand");
+      expect(line).toContain("never a request id, role title, company, state, outcome, bonus or waiting demand");
+    }
+  });
+
+  it("documents the agent referrer thank-you wall route and the truthful acting sentence in both files (D-443, D-410000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own private thank-you wall through the grant surface (any live grant; the same `referrerThankYouWallSchema` the `/referrer-home` wall reads: only notes seekers chose to share, blocked pairs hidden, verified work email required; read-only, private to that referrer)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/referrer/thank-yous"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/referrer/thank-yous`");
+      expect(line).toContain("The referrer thank-you wall routes cover the person's own private thank-you wall");
+      expect(line).toContain("`GET /api/agent/v1/referrer/thank-yous` returns the grant owner's own thank-you wall");
+      expect(line).toContain("any live grant");
+      expect(line).toContain("referrerThankYouWallSchema");
+      expect(line).toContain("403 `referrerThankYousUnverified`");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `referrerThankYousUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the note text, seeker name, role title, count or total");
     }
   });
 
@@ -1282,6 +1886,37 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is posted to LinkedIn");
     expect(line).toContain("no counts, requests or seekers appear");
     expect(line).toContain("the person's own public-sharing setting, not a referrer review action");
+  });
+
+  it("documents the agent referral-drive routes and the truthful acting sentence (D-443, D-87000)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("publishing, reading, co-hosting and closing that person's own referral drives through the grant surface");
+    expect(acting).toContain("any live grant lists and reads the public drives");
+    expect(acting).toContain("publishing one, joining a colleague as co-host and closing the drive need the `send` scope");
+    expect(acting).toContain("the same verified work email, company-employee and attestation rules as the person's /api/drives routes");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/drives/<slug>/close"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/drives`, `/drives/<slug>`, `/drives/co-host`, `/drives/<slug>/close`");
+    expect(line).toContain("The referral-drive routes cover the person's own 30-day referral drives");
+    expect(line).toContain("`GET /api/agent/v1/drives` returns the same public active drives as the public wall read");
+    expect(line).toContain("`GET /api/agent/v1/drives/<slug>` returns one public drive");
+    expect(line).toContain("`POST /api/agent/v1/drives` needs the `send` scope");
+    expect(line).toContain("`referralDriveCreateSchema` body (title, team summary, 1-10 roles, `publishAttestation: true` and a versioned RFC-UUID `idempotencyKey`)");
+    expect(line).toContain("409 `referralDriveConflict`");
+    expect(line).toContain("400 `referralDriveInvalid`");
+    expect(line).toContain("403 `referralDriveVerifiedOnly`");
+    expect(line).toContain("`POST /api/agent/v1/drives/co-host` needs the `send` scope");
+    expect(line).toContain("201 `{ slug, coHost: true }`");
+    expect(line).toContain("`POST /api/agent/v1/drives/<slug>/close` needs the `send` scope");
+    expect(line).toContain("200 `{ slug, state: \"closed\" }`");
+    expect(line).toContain("404 `referralDriveNotFound`");
+    expect(line).toContain("503 `referralDriveUnavailable`");
+    expect(line).toContain("404 when the agent switch or the referral-drives switch is off");
+    expect(line).toContain("never the title, team summary, roles, person, email, token or URL");
+    expect(line).toContain("no actor ids, emails, co-host list or money fields");
+    expect(line).toContain("never another person's drive");
+    expect(fullText).toContain("The referral-drive routes cover the person's own 30-day referral drives");
   });
 
   it("documents the agent referral-link routes and the truthful acting sentence (D-443, D-80001)", () => {
@@ -1358,6 +1993,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("404 when the agent switch is off");
     expect(line).toContain("never card counts or the share URL");
     expect(line).toContain("never reaches another person's card and never writes the public card");
+  });
+
+  it("documents the agent giving-card request route and the truthful acting sentence (D-443, D-675000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting).toContain("reading the giving card beside the referrer's name on that person's own accepted referral request through the grant surface");
+      expect(acting).toContain("givingCardPublicResponseSchema");
+      expect(acting).toContain("404 `givingCardNotAvailable`");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/giving-card"));
+      expect(line, name).toBeDefined();
+      expect(line).toContain("`/requests/<id>/giving-card`");
+      expect(line).toContain("The giving-card request route covers the card beside the referrer's name");
+      expect(line).toContain("`GET /api/agent/v1/requests/<requestId>/giving-card` returns the same strict `givingCardPublicResponseSchema`");
+      expect(line).toContain("the request must be the grant owner's own post-approval request");
+      expect(line).toContain("enabled && showBesideName");
+      expect(line).toContain("404 `givingCardNotAvailable`");
+      expect(line).toContain("400 `Invalid referral reference`");
+      expect(line).toContain("503 `givingCardUnavailable`");
+      expect(line).toContain("the audit log records only the outcome and the request id, never the card counts or `asOf`");
+      expect(line).toContain("never reaches another person's card and never writes the public card");
+    }
   });
 
   it("documents the agent opportunity-wall routes and the truthful acting sentence (D-443, D-49500)", () => {
@@ -1478,6 +2135,84 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`GET /api/agent/v1/assistants/activity` returns the grant owner's own assistant activity");
     expect(line).toContain("Connecting an assistant, creating a personal API token and the approvals queue stay in the person's own signed-in session");
     expect(line).toContain("the audit log records only the operation and the connection or token id, never a token prefix or plaintext");
+  });
+
+  it("documents the agent assistant access route and the truthful acting sentence in both files (D-443, D-630000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading that person's own assistant access and plan readout through the grant surface (any live grant; the same read model the `/assistants` page reads: `plan`, `planLabel`, `tier` and `hasAccess`; read-only)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/assistants/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/assistants/activity`, `/assistants/access`");
+      expect(line).toContain("The assistant access route covers the person's own assistant access and plan readout");
+      expect(line).toContain("`GET /api/agent/v1/assistants/access` returns the grant owner's own assistant access readout");
+      expect(line).toContain("`agentAssistantAccessResponseSchema`");
+      expect(line).toContain("read-only, no `send` scope");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `assistantAccessUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the plan, planLabel, tier or hasAccess");
+    }
+  });
+
+  it("documents the agent payment-grant route and the truthful acting sentence in both files (D-443, D-770000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the calling grant's own payment-grant state through the grant surface (the paid-spend and checkout-prepare settings, the cap, the allowed referral levels and plans and the lifetime spent count the `/agents` payment controls show; any live grant; read-only, never changing the settings or spending)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/payment-grant"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/me`, `/events`, `/payment-grant`, `/requests`");
+      expect(line).toContain("The agent payment-grant route covers the grant owner's own payment grant for the calling agent");
+      expect(line).toContain("`GET /api/agent/v1/payment-grant` returns the calling grant's own payment-grant state");
+      expect(line).toContain("`agentPaymentGrantStateSchema`");
+      expect(line).toContain("read-only, no `send` scope, never another agent's or another person's");
+      expect(line).toContain("404 when the agent switch or `AGENT_PAYMENT_GRANTS_ENABLED` is off");
+      expect(line).toContain("503 `paymentGrantUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the settings, scopes, cap, spent count or key prefix");
+    }
+  });
+
+  it("documents the agent activity-events route and the truthful acting sentence in both files (D-443, D-21000000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading the calling grant's own activity events through the grant surface (the same event rows the `/agents` Activity panel shows: `id`, `agentName`, `action`, `outcome`, `detail`, `createdAt`; any live grant; read-only, never another grant's or another person's)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/events"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/me`, `/events`, `/payment-grant`, `/requests`");
+      expect(line).toContain("The agent events route covers the calling grant's own activity events");
+      expect(line).toContain("`GET /api/agent/v1/events` returns the calling grant's own activity events");
+      expect(line).toContain("`agentAgentEventsResponseSchema`");
+      expect(line).toContain("read-only, no scope, newest first, never another grant's or another person's");
+      expect(line).toContain("404 when the agent switch is off");
+      expect(line).toContain("503 `agentEventsUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never an event's detail, action, request id or company domain");
+    }
+  });
+
+  it("documents the agent extend-referred-deadline route and the truthful acting sentence in both files (D-443, D-2600000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("extending the grant owner's own accepted referral deadline once before it passes through the grant surface (a verified work email and the `send` scope are required; the same one-extension-per-acceptance, before-the-deadline and replay rules the referrer's conversation uses)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/extend-referred-deadline"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/requests/<id>/confirm-referred`, `/requests/<id>/extend-referred-deadline`");
+      expect(line).toContain("The referrer extend-deadline route covers extending the Referred deadline on the grant owner's own accepted referral");
+      expect(line).toContain("`POST /api/agent/v1/requests/<id>/extend-referred-deadline` needs the `send` scope and a verified work email");
+      expect(line).toContain("`extendReferredDeadlineForUser`");
+      expect(line).toContain("`agentExtendReferredDeadlineResponseSchema`");
+      expect(line).toContain("404 `extendDeadlineNotAvailable`");
+      expect(line).toContain("403 `extendDeadlineScope`");
+      expect(line).toContain("403 `extendDeadlineUnverified`");
+      expect(line).toContain("503 `extendDeadlineUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never the company domain, seeker id, role, note or deadline value");
+    }
   });
 
   it("documents the agent feedback routes and the truthful acting sentence (D-443, D-981)", () => {
@@ -1648,6 +2383,27 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
   });
 
+  it("documents the agent Skippy access route and the truthful acting sentence in both files (D-443, D-740000)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("reading whether that person can use Skippy through the grant surface (any live grant; the same switch and allow-list verdict the account menu, `/explore` Skippy entry and `/requests` read; read-only, never session, resumes, cards or another account's verdict)");
+      expect(acting).toContain("never acts as a referrer");
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/skippie/access"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/skippie`, `/skippie/access`, `/skippie/turn`");
+      expect(line).toContain("The Skippy access route covers whether the grant owner can use seeker Skippy");
+      expect(line).toContain("`GET /api/agent/v1/skippie/access` returns the `{ available: boolean }` verdict");
+      expect(line).toContain("the same `SKIPPIE_SEEKER_ENABLED` and `skippieSeekerAllowed` answer the person's `GET /api/skippie/access` route");
+      expect(line).toContain("the strict `skippyAccessSchema`");
+      expect(line).toContain("`private, no-store`");
+      expect(line).toContain("read-only, no `send` scope");
+      expect(line).toContain("returns 404 when the agent switch is off");
+      expect(line).toContain("503 `skippieAccessUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never allow-list ids, user id, session or resumes");
+    }
+  });
+
   it("documents the agent radar route and the truthful acting sentence (D-443, D-61000)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
@@ -1744,20 +2500,51 @@ describe("llms-full.txt (D-1367)", () => {
 
     for (const sentence of [
       "The wall-link routes cover",
+      "The referral-drive routes cover",
       "The referral-link routes cover",
       "The own-employer-domains route covers",
       "The giving-card routes cover",
       "The opportunity-wall routes cover",
       "The impact-card routes cover",
+      "The referrer Slack webhook routes cover",
       "The referrer-record routes cover",
       "The referrer bonus-tracker routes cover",
+      "The referrer thank-you wall routes cover",
+      "The request evidence route covers",
+      "The employer account-open route covers",
+      "The employer talent-unlock route covers",
+      "The referrer ATS-submit route covers",
+      "The request detail route covers",
+      "The request readiness-tag route covers",
       "The follow routes cover",
       "The connected-assistants routes cover",
+      "The moderation appeal route covers",
+      "The request prep-note route covers",
+      "The request review decision routes cover",
+      "The request preview route covers",
+      "The referrer claim route covers",
+      "The referrer step-back route covers",
+      "The referral invite claim route covers",
+      "The referrer handoff route covers",
+      "The shared-request resolve route covers",
+      "The request fit-packet route covers",
+      "The assistant access route covers",
+      "The agent payment-grant route covers",
+      "The agent events route covers",
+      "The referrer extend-deadline route covers",
+      "The Skippy access route covers",
       "The both-roles-prompt routes cover",
       "The personal-invite routes cover",
       "The open-referrals referrer routes cover",
       "The referrer preferences routes cover",
+      "The referrer candidate search routes cover",
       "The referrer home routes cover",
+      "The referrer inbox routes cover",
+      "The referrer save route covers",
+      "The referrer availability route covers",
+      "The referrer access routes cover",
+      "The referrer private impact routes cover",
+      "The referrer impact summary routes cover",
       "Device push notifications:",
     ]) {
       expect(text, `llms.txt carries ${sentence}`).toContain(sentence);

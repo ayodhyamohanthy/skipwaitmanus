@@ -15,7 +15,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/ShellClaimOffer";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
-import { isReferrerSurfaceLocation, referDoorHref, referrerDoorReturnTo } from "@/lib/referrerSignIn";
+import { isReferrerSurfaceLocation, referDoorHref, referrerDoorReturnTo, sharedPageReferrerReturnTo } from "@/lib/referrerSignIn";
 import { signInRedirectTarget } from "@/lib/signInRedirect";
 import { useMemo, type ReactNode } from "react";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
@@ -59,6 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // keeps the /referrer-setup default (GoalAppShell.tsx does the same for the goal shell).
   // REFER-coverage-invite-header-return (D-1340): it also keeps a coverage invite's company and invite code.
   const referrerDoorHref = referDoorHref(referrerDoorReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`));
+  // REFER-shared-pages-give-referral-return (D-2800000): on the shared /inbox and /conversation/<n> pages the
+  // shell's Refer / Give a referral control keeps the page through the door, the same target the page's own
+  // work-email link carries (D-716); seeker routes keep today's bare /refer (D-1340).
+  const sharedPageReturnTo = onReferrerSurface ? null : sharedPageReferrerReturnTo(`${path}${typeof window === "undefined" ? "" : window.location.search}`);
   // SHELL-appshell-signin-return: on seeker routes the signed-out Sign in keeps the page the person is on,
   // the same rule GoalAppShell carries (signInRedirectTarget with the current location); referrer routes
   // keep the employer-policy door (REFER-request-verify-return owns their return target).
@@ -73,7 +77,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // One person-owned balance query for the whole app; the existing hook owns
   // its fetch, error and retry. A failed load says so, never 0 (D-222).
   // PERF-phone-budget-2500-next: a referrer surface hides the credits pill (D-055), so it does not read it.
-  const credits = useCreditBalance(Boolean(isSignedIn) && !onReferrerSurface);
+  // D-222 over D-467: the balance is read on every signed-in surface, so the seeker and referrer headers cannot
+  // disagree about the same number. The pill decides how it renders, not whether it has a number to render.
+  const credits = useCreditBalance(Boolean(isSignedIn));
   const { active, pageTitle } = useGoalShellMeta(path);
 
   const account = useMemo(() => {
@@ -112,7 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       alertsHref="/alerts"
       // REFER-coverage-invite-header-return (D-1340): on a referrer surface the shell's Refer / Give a
       // referral control opens the same door with the same safe return target as the header Sign in.
-      giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined}
+      // REFER-shared-pages-give-referral-return (D-2800000): the shared /inbox and /conversation/<n> pages
+      // keep their own return target too, while seeker routes keep the bare /refer default.
+      giveReferralHref={onReferrerSurface ? referrerDoorHref : sharedPageReturnTo === null ? undefined : referDoorHref(sharedPageReturnTo)}
       radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >

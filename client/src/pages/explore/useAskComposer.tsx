@@ -39,13 +39,13 @@ import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
 import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
 import {
-  ResumeAutofillBanner, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
+  ResumeAutofillBanner, ResumeAutofillFailure, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
 } from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugFromDomain, companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
 import type { AskJobSelection } from "./askJobSelection";
-import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
+import { ADD_CREDITS_HREF, askCostLine, askCostLineWhenShort, CREDIT_ENDED_CAVEAT, creditUsedPhrase, topUpHref, type AskCostLine } from "@shared/moneyCopy";
 import { revealSendProblemField, sendProblemFieldFor, type SendProblemField } from "./sendProblemField";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -306,7 +306,7 @@ export type AskComposer = {
   draftState: "idle" | "saving" | "saved";
   sendError: ReactNode;
   sent: AskSentView | null;
-  /** MOBILE-both-prompt (D-414, switch off): the "Where do you work now?" sheet, mounted only in the sent state; null
+  /** MOBILE-both-prompt (D-414; on: shared/bothRolesPrompt.ts:12, BOTH_ROLES_PROMPT = true): the "Where do you work now?" sheet, mounted only in the sent state; null
    * unless the switch is on and a request was just sent. It portals: /ask renders it on the page, the Find pages pass
    * it into AskDrawer so it sits inside the drawer's React tree. */
   bothRolesPrompt: ReactNode;
@@ -325,7 +325,7 @@ export type AskComposer = {
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
   /** KEYWORD-ask: the catalog job this ask names, from a search row or a posted role. */
   jobSelection: AskJobSelection | null;
-  /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
+  /** D-094 item 2 (on: client/src/pages/explore/jobLinkPrefill.ts:14, JOB_LINK_PREFILL_ENABLED = true): the preview for the current link, read by /ask's company rule (§4.5). */
   jobLinkPreview: JobLinkPreview | null;
   /** PINNED-fast-link: the link and the pasted job name different companies, or the link was dropped. */
   fastLinkNotice: { kind: "mismatch"; linkCompanyDomain: string; jobCompanySlug: string; drop(): void; keepLink(): void } | { kind: "dropped"; restore(): void } | null;
@@ -754,7 +754,13 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const priceBlocked = quoteRequired && !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
-  const quoteLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1), balanceUnavailable: quote ? quote.totalAvailable === null : false });
+  const pricedLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1), balanceUnavailable: quote ? quote.totalAvailable === null : false });
+  // P0 zero-balance: when the quote is above an empty wallet, the sheet shows "You have no referral
+  // to use for this request yet" right below this line, so the line cannot say a balance is being
+  // used. It says what happens once one is added; the refund clause after it still applies.
+  const quoteLine: AskCostLine = quote && quote.shortfall > 0
+    ? { ...pricedLine, line: askCostLineWhenShort(quote.cost ?? 1) }
+    : pricedLine;
   const cost: AskCostLine = discoveredCompany
     ? askCostLine({ open: false, balance: null })
     : quoteState.status === "pending" || quoteFailed?.retrying
@@ -919,7 +925,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setAttempted(true);
     setSendError(null);
     if (sent) return;
-    if (missing || blocked || sendStage !== "idle") {
+    if (sendStage !== "idle") return;
+    if (!isSignedIn) {
+      // ASK-signin-label (30 Dec 2026): the primary says "Sign in and send", so a signed-out press signs
+      // in. It used to fall into the validation branch below whenever anything was still missing, so a
+      // deep-linked sheet - which carries a company and not a job - answered a promise of sign-in with two
+      // validation alerts, no network request and no navigation. Signing in is a legitimate step on an
+      // incomplete ask; what is still missing is said at the field, by the same branch, once the person is
+      // back. Offline still stops here: a sign-in round trip that cannot complete is not a next step.
+      if (!online) { announceSendProblem(blocked ?? "You’re offline. Sending needs a connection."); return; }
+      // Save the seeker's work even when the directory cannot resolve the company.
+      const savedBeforeSignIn = saveAskPrefill({
+        companySlug: company?.slug ?? null,
+        discoveredCompany: discoveredCompany ?? undefined,
+        targetRoleUrl: jobUrl,
+        note: composeWhyMe(reasons),
+        opportunityId: postSelection?.opportunityId,
+        ...draftPrefillFields(resumeDoc),
+      }, device());
+      if (discoveredCompany && !savedBeforeSignIn) {
+        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+      return;
+    }
+    if (missing || blocked) {
       if (missing) {
         setSendError(missing);
         announceSendProblem(missing);
@@ -934,25 +967,6 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(reveal); else setTimeout(reveal, 0);
       }
       else if (blocked) announceSendProblem(blocked);
-      return;
-    }
-    if (!isSignedIn) {
-      // Save the seeker's work even when the directory cannot resolve the company.
-      const saved = saveAskPrefill({
-        companySlug: company?.slug ?? null,
-        discoveredCompany: discoveredCompany ?? undefined,
-        targetRoleUrl: jobUrl,
-        note: composeWhyMe(reasons),
-        opportunityId: postSelection?.opportunityId,
-        ...draftPrefillFields(resumeDoc),
-      }, device());
-      if (discoveredCompany && !saved) {
-        const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
-        setSendError(message);
-        announceSendProblem(message);
-        return;
-      }
-      goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
       return;
     }
     try {
@@ -1230,7 +1244,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         onApply={() => { if (applyResumeAutofill()) setAutofillApplied(true); }}
         onDismiss={() => setAutofillDismissed(true)}
       />
-    : null;
+    : RESUME_AUTOFILL_ENABLED && resumeAutofill.state === "failed" && !autofillDismissed
+      ? <ResumeAutofillFailure fileName={autofillAttachment?.fileName} onRetry={resumeAutofill.retry} />
+      : null;
 
   // D-626: the evidence block's sign-in button keeps the seeker's draft before sending them to seeker sign-in,
   // exactly like the signed-out Send button does; nothing is fetched for past employers while signed out.

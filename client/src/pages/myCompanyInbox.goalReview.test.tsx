@@ -286,7 +286,7 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(vibrate).not.toHaveBeenCalled();
   });
 
@@ -401,7 +401,7 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
   });
 
   it("hands a successful acceptance to its private conversation even while the inbox refresh is still pending", async () => {
@@ -410,7 +410,7 @@ describe("Quillmint company inbox goal review", () => {
     acceptThroughStep();
 
     await waitFor(() =>
-      expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox")
+      expect(go).toHaveBeenCalledWith("/conversation/41")
     );
     expect(
       fetchMock.mock.calls.filter(([url]) =>
@@ -432,7 +432,10 @@ describe("Quillmint company inbox goal review", () => {
     })));
     const decision = fetchMock.mock.calls.find(([url]) => String(url).includes("/one-click-review"));
     expect(JSON.parse(String(decision?.[1]?.body))).not.toHaveProperty("ethicsConfirmed");
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/credits/"))).toBe(false);
+    // D-222: the shell now reads the balance on this route, so a pass is judged on what it must
+    // never do - spend, buy or open a purchase. Only the read is allowed through.
+    const creditCalls = fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes("/credits/"));
+    expect(creditCalls.filter(url => !url.startsWith("/api/credits/summary"))).toEqual([]);
     expect(vibrate).not.toHaveBeenCalled();
   });
 

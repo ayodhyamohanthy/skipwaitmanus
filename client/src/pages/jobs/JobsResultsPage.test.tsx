@@ -12,7 +12,7 @@ import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.
 import { resetJobPagePreloadForTest } from "./jobPagePreload";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
-// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+// ALERTS-ui: the digest switch is read live so one file covers off and on; the shipped value is on (ALERTS_DIGEST_ENABLED = true, shared/seekerJobAlerts.ts:7).
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
@@ -332,6 +332,30 @@ describe("catalog jobs goal page", () => {
     // The panel offers no way out of its own: "choose another role" only means something if the roles are there.
     await screen.findByText("This job is not in these results. Choose another role or reset your search.");
     expect(document.querySelectorAll('[data-testid="goal-list-row"]').length).toBeGreaterThan(1);
+  });
+
+  it("commits the pager with the rows, so it cannot insert on its own behind an open phone sheet (PERF-jobs-detail-rows)", async () => {
+    // A second layout-shift session window came from the pager alone: nav[aria-label="Job results pages"] inserting
+    // 0,0 -> 425,48 at 14.3s, after the cookie notice had already moved, reading 0.0522 on a 0.0698 page. Tied to the
+    // rows, the insert cannot happen without the person seeing it.
+    desktop = false;
+    const user = userEvent.setup();
+    respond(resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 100, nextOffset: 50 }));
+    mount();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Details for Platform Engineer 1/ }).length).toBeGreaterThan(0));
+    const row = screen.getAllByRole("button", { name: /^Details for Platform Engineer 1/ })[0];
+    const pagerInDom = () => document.querySelectorAll('nav[aria-label="Job results pages"]').length;
+    const rowsInDom = () => document.querySelectorAll('[data-testid="goal-list-row"]').length;
+    expect(pagerInDom()).toBe(1);
+    expect(rowsInDom()).toBeGreaterThan(1);
+    row.focus(); await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    expect(rowsInDom()).toBe(0);
+    expect(pagerInDom()).toBe(0);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(pagerInDom()).toBe(1));
+    expect(rowsInDom()).toBeGreaterThan(1);
   });
 
   it("names the phone detail back control with its visible label (WCAG 2.5.3 label in name, #5055)", async () => {

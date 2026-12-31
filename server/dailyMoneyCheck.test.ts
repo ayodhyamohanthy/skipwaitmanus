@@ -5,7 +5,7 @@ import { ASK_TTL_MS, COVERAGE_WAIT_MS, REFERRAL_TIMERS_SINCE } from "../shared/r
 import { listRecentPayments, PROVIDER_RECON_MAX_PAGES, type ProviderPayment } from "./chargebeeAccountApi";
 import { currentChargebeeSite } from "./chargebeeApi";
 import { bandedRuntime, type BandedCheckoutDeps } from "./bandedCheckout";
-import { runMoneyCheckNow, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDemoTestLedgerRows, listDoublyReversedSpends, listLegacyPlanWallets, listParkedPayments, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, listUnmatchedRefunds, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+import { runMoneyCheckNow, readMoneyCheckFindings, createDailyMoneyCheck, compareProviderPayments, PROVIDER_RECON_ENABLED, RECEIPT_RECON_BATCH, FINDINGS_EMAIL_LINE_LIMIT, FINDINGS_PREVIEW_LIMIT, MONEY_CHECK_BATCH, listAllocatedPendingAsks, listAskDeliverySpendsWhileWaiting, listDemoTestLedgerRows, listDoublyReversedSpends, listLegacyPlanWallets, listParkedPayments, listRefundsAfterPickup, listReferredPastDeadline, listStaleCheckouts, listUnmatchedRefunds, type AllocatedAskRow, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
 import { DEMO_TEST_BILLING_EMAIL } from "./demoTestBilling";
 import { DAY_MS, LINK_OWNER, NOW as KIT_NOW, allocatedSlot, askRow, claimEvent, daysAgo, seedHeldAsks, spendRow, store } from "./heldAsk.testkit";
 
@@ -731,6 +731,31 @@ describe("runMoneyCheckNow (on-demand admin run)", () => {
     const result = await runMoneyCheckNow(NOW.getTime(), deps);
     expect(result).toEqual({ emailSent: false, findingsEmailed: false, subject: null, text: null });
     expect(sent).toEqual([]);
+  });
+});
+
+// MONEY-check-skippie-readonly-write (D-11400000): the admin Skippie `money_check` tool is documented as
+// read-only ("no email is sent"; "Nothing here writes"), so the read-only findings call must never send an
+// email or write the billing.daily_money_check_alert row the admin money-check panel reads.
+describe("readMoneyCheckFindings (read-only admin Skippie money check)", () => {
+  it("returns the findings without sending an email or writing an alert-status row", async () => {
+    const { deps, sent, activity } = makeDeps({
+      listParkedPayments: vi.fn(async () => [{ id: 7, amount: 99, currency: "INR", reconciliationReason: "unmatched", createdAt: NOW } as never]),
+    });
+    const result = await readMoneyCheckFindings(NOW.getTime(), deps);
+    expect(result.findingsFound).toBe(true);
+    expect(result.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(result.text).toContain("parked payment: #7");
+    expect(sent).toEqual([]);
+    expect(activity).toEqual([]);
+  });
+
+  it("a clean ledger returns no findings and calls neither email nor activity", async () => {
+    const { deps, sent, activity } = makeDeps();
+    const result = await readMoneyCheckFindings(NOW.getTime(), deps);
+    expect(result).toEqual({ findingsFound: false, subject: null, text: null });
+    expect(sent).toEqual([]);
+    expect(activity).toEqual([]);
   });
 });
 

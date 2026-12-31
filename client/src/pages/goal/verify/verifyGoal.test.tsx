@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { trackClarityEvent } from "@/lib/clarity";
 import Verify from "@/pages/Verify";
 
 const { authState } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const { authState } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
@@ -96,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
   sessionStorage.clear();
   window.history.replaceState({}, "", "/verify");
 });
@@ -151,6 +154,7 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(enrolls).toHaveLength(1);
     expect(enrolls[0]?.body).toEqual({ email: "name@tcs.com", receipt: "receipt-2" });
     expect(screen.queryByText(JOINED)).toBeNull();
+    expect(vi.mocked(trackClarityEvent)).not.toHaveBeenCalled();
   });
 
   it("shows the v2 pending-first-decision line and not the v1 line for a pending reward", async () => {
@@ -171,6 +175,21 @@ describe("REFER-coverage-invite-signed-in: /verify keeps the coverage invite", (
     expect(screen.queryByText(JOINED)).toBeNull();
     expect(screen.queryByText(JOINED_PENDING)).toBeNull();
     expect(screen.queryByText(/You joined from an invite/)).toBeNull();
+    expect(vi.mocked(trackClarityEvent)).not.toHaveBeenCalled();
+  });
+
+  // REFER-coverage-invite-funnel-events (D-3500): verify emits its funnel step once for an invite
+  // outcome, with no code, email or domain, and nothing when there is no invite outcome.
+  it("emits journey_coverage_invite_verified with no identifiers for a pending-first-decision outcome", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: false, reason: "pending_first_decision" } }));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_verified"]]);
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("cov-tcs-1");
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("tcs.com");
+  });
+
+  it("emits journey_coverage_invite_verified for the legacy rewarded outcome", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com", reward: { rewarded: true, tokenCount: 1 } }));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_verified"]]);
   });
 
   it("ignores an unsafe company param and preselects no company (D-997)", async () => {
@@ -341,5 +360,15 @@ describe("REFER-home-reverify-context: /verify offers the signed-in account's ow
     await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access")).toBe(true));
     await waitFor(() => expect(screen.getByRole("radio", { name: /TCS/ }).getAttribute("aria-checked")).toBe("true"));
     expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
+  });
+});
+
+describe("REFER-verify-result-hidden-copy: the verified-result panel states the real boundary", () => {
+  it("says the work email stays hidden from seekers and the name and title show only after acceptance", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }));
+    const copy = document.body.textContent ?? "";
+    expect(copy).toContain("Your work email stays hidden from seekers; they see your name and title only after you accept one.");
+    expect(copy).not.toMatch(/name and address/i);
+    expect(copy).not.toMatch(/stay hidden until you accept one/i);
   });
 });

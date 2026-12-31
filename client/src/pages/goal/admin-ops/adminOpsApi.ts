@@ -6,6 +6,7 @@
 // renders as undefined; a failed or absent list still reads as empty, exactly
 // as the kit page reads it.
 import { z } from "zod";
+import { ADMIN_COMPANY_REFERRAL_DEMAND_PATH, adminCompanyReferralDemandResponseSchema } from "@shared/companyReferralDemand";
 import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
 import { signupAttributionSplitSchema, type SignupAttributionSplit } from "@shared/signupAttribution";
@@ -134,6 +135,8 @@ export {
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
+  // ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list; optional so older answers still parse.
+  coverageGapsAll: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).optional(),
   /** D-820: counts over the full uncovered-gap list before the top-12 slice; optional so older API answers still parse. */
   coverageGapsSummary: z.object({ totalCompanies: z.number().int().nonnegative(), shownCompanies: z.number().int().nonnegative() }).optional(),
   instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional(), windowDays: z.number().int().positive().optional() }),
@@ -175,6 +178,21 @@ export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthR
   const revenue = revenueSummarySchema.safeParse(revenuePayload.revenue);
   if (!revenue.success) throw new Error(REVENUE_FALLBACK);
   return { health: health.data, baseline: baseline.success ? baseline.data : null, revenue: revenue.data };
+}
+
+// ---------- /admin/company-referral-demand (D-1700000) ----------
+
+export const COMPANY_REFERRAL_DEMAND_FALLBACK = "We could not load company referral demand";
+export type AdminCompanyReferralDemandResponse = z.infer<typeof adminCompanyReferralDemandResponseSchema>;
+
+/** The D-064 wish-demand ranking: companies people asked about while no verified employee exists. Admin only; aggregate rows only. */
+export async function loadCompanyReferralDemand(getToken: TokenSource): Promise<AdminCompanyReferralDemandResponse> {
+  const response = await fetch(ADMIN_COMPANY_REFERRAL_DEMAND_PATH, { headers: await bearer(getToken), credentials: "include" });
+  const payload = await readPayload(response, COMPANY_REFERRAL_DEMAND_FALLBACK);
+  if (!response.ok) throw new Error(errorFrom(payload, COMPANY_REFERRAL_DEMAND_FALLBACK));
+  const parsed = adminCompanyReferralDemandResponseSchema.safeParse(payload);
+  if (!parsed.success) throw new Error(COMPANY_REFERRAL_DEMAND_FALLBACK);
+  return parsed.data;
 }
 
 // ---------- /admin/signup-attribution (D-1245) ----------

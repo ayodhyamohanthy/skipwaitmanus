@@ -64,7 +64,7 @@ it("Deploy Web stamps an older target with the workflow's tools, even without a 
     }
     // BUG-6129: every local import of a staged .mjs tool must be staged too, or the deploy step fails at
     // startup with ERR_MODULE_NOT_FOUND (classifyCiChange.mjs and deployDispatchGuard.mjs were missing).
-    for (const tool of ["classifyCiChange.mjs", "deployDispatchGuard.mjs", "rollbackTarget.mjs", "require-green-release.mjs", "writeBuildInfo.mjs", "deployApiCatchUp.mjs", "deployWebCatchUp.mjs", "provenanceGitOutput.mjs"]) {
+    for (const tool of ["classifyCiChange.mjs", "deployDispatchGuard.mjs", "rollbackTarget.mjs", "releaseTarget.mjs", "require-green-release.mjs", "writeBuildInfo.mjs", "deployApiCatchUp.mjs", "deployWebCatchUp.mjs", "provenanceGitOutput.mjs"]) {
       const source = readFileSync(join(root, "scripts", tool), "utf8");
       for (const match of source.matchAll(/(?:from|import\()\s*["']\.\/([^"']+)["']/g)) {
         const stagedImport = join(temp, "pages-tools", match[1]);
@@ -111,6 +111,10 @@ it("publishes nothing when the live web already carries the resolved target", ()
   expect(wrangler).toBeGreaterThan(stop);
   expect(step).toContain("nothing owed");
   expect(step).toContain("this run published nothing");
+  // DEPLOY-verdict-names-what-happened (30 Dec 2026): the no-op names its own verdict, in the same words the API
+  // half uses, so a converged run does not read like a ship. The guard's phrases above stay: they are what this
+  // test is really about, and the verdict line carries them.
+  expect(step).toContain("Deploy verdict: converged, nothing new");
   // An unreadable live build-info never blocks a real publish: the read is allowed to fail and an empty value
   // falls through to the deploy.
   expect(step).toContain("|| true)");

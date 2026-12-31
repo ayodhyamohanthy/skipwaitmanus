@@ -216,9 +216,11 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   }, [decidingPending, request, claimForReview]);
 
   const active = returnPath === "/inbox" ? "inbox" : "queue";
+  // D-11000 (REFER-queue-conversation-back-link): the queue is not the inbox, so its return link says so.
+  const returnLabel = returnPath === "/inbox" ? "Inbox" : returnPath === "/queue" ? "Referral queue" : "All requests";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-      <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "All requests"}
+      <ArrowLeft aria-hidden="true" className="size-4" />{returnLabel}
     </Link>
   );
   const offlineLine = online ? null : <p role="status" className="mt-2 text-g-meta text-g-ink-2">You’re offline. Your decision and messages can send once you’re back online.</p>;
@@ -299,6 +301,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           {request.targetRoleUrl ? (
             <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 max-gdesk:min-h-11">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
           ) : null}
+          {/* SKIPPY-6 (D-142): the same label the queue detail shows, so a claimed ask keeps it here (QA-live-agent-seeker-approves). */}
+          {request.sentViaAssistant ? <span>Sent via the seeker&apos;s assistant</span> : null}
         </p>
         {decisionDue ? <p data-testid="conversation-decision-due" className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{decisionDue}</GoalNum></p> : null}
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
@@ -315,7 +319,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
-              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
+              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>{returnLabel}</Link></GoalButton>
             ) : null}
             {deciding ? (
               <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />

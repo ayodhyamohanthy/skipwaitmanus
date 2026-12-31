@@ -360,7 +360,27 @@ if (mode === "prepare") {
   prepare().then(() => log("database ready")).catch(error => { console.error(`[e2e-server] ${describeThrown(error)}`); process.exit(1); });
 } else if (mode === "start") {
   start().catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
+} else if (mode === "env") {
+  // DEPLOY-journeys-gate (31 Dec 2026): the deploy gate runs the journeys against the container image the deploy will
+  // serve, so the container has to get the same environment this harness gives the local server rather than a second
+  // set invented in the workflow. `--out` names the file; docker --env-file reads this format.
+  const at = process.argv.indexOf("--out");
+  const out = at >= 0 ? process.argv[at + 1] ?? "" : "";
+  if (!out) {
+    console.error("usage: node scripts/e2e-server.mjs env --out FILE");
+    process.exit(2);
+  }
+  const env = serverEnv();
+  // The company SEO directory cache holds a 60-second copy in the server process and a journey seeds a row and reads
+  // it on the next request, so the container gets the same zero lifetime the webServer block gives the local server.
+  env.COMPANY_SEO_DIRECTORY_TTL_MS = "0";
+  writeFileSync(out, `${Object.entries(env).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => `${key}=${value}`).join("\n")}\n`);
+  log(`wrote the server environment to ${out}`);
+} else if (mode === "seed") {
+  // The seeder writes the session cookies the journeys sign in with. It runs against the same database the container
+  // uses, and it must run before the journeys: `start` used to do both, and the gate runs the image instead of `start`.
+  seed(serverEnv()).then(() => process.exit(0)).catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
 } else if (mode) {
-  console.error("usage: node scripts/e2e-server.mjs prepare|start");
+  console.error("usage: node scripts/e2e-server.mjs prepare|start|seed|env --out FILE");
   process.exit(2);
 }

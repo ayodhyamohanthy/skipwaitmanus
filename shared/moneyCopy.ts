@@ -89,6 +89,16 @@ export const ASK_CHARGE_SENTENCE = "You are charged only when a verified employe
 export const ASK_REFUND_CLAUSE = "You get it back if you withdraw before someone picks it up.";
 
 /**
+ * P0 zero-balance: the charge line when the quote is above an empty wallet. The sheet prints
+ * "You have no referral to use for this request yet. Add referrals" directly under this line, so
+ * "Uses 1 from your balance" contradicted the sentence beneath it at the moment of deciding to
+ * spend. This says what happens once one is added instead, and the refund clause that follows still
+ * carries the return promise.
+ */
+export const askCostLineWhenShort = (cost: number): string =>
+  `Uses ${cost} ${cost === 1 ? "referral" : "referrals"} once you add ${cost === 1 ? "one" : "them"}, spent only when a verified employee can see it`;
+
+/**
  * SPEC-first-ask C follow-up (owner, 23 Dec 2026): the only clause of the money sentence worth keeping above
  * Send, now that the charge sentence above it says what asking costs and when. The allowance and the balance
  * are billing mechanics the cost line already states; this is the trust fact a nervous person needs, because
@@ -243,11 +253,21 @@ export const creditUsedPhrase = (levelCost: boolean): string => (levelCost ? "it
 /** Administrator-only copy (approval queue/record), not a public surface: left as-is by D-180. */
 export const creditReservedPhrase = (levelCost: boolean): string => (levelCost ? "Credits reserved" : "1 credit reserved");
 
+/**
+ * D-720000 (MONEY-free-card-claims-how-it-works, D-079, D-1259): the two landing cost sentences carry the
+ * verified-card condition the other public claims carry while the production mirror requires it; with the
+ * mirror off both are byte-identical to the earlier words. The flag parameter exists for the mirror-off pin.
+ */
+export const landingReferralCostCopy = (verifiedCard: boolean = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD): { stepBody: string; fairRule: string } => ({
+  stepBody: `See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance${verifiedCard ? " with a verified card" : ""}, then one you purchased.`,
+  fairRule: `A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies${verifiedCard ? ", with a verified card" : ""}.`,
+});
+
 /** Current request-level allowances (D-219/D-367), shared by mounted and prerendered landing pages. */
 export const LANDING_REFERRAL_COST = {
-  stepBody: "See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.",
+  stepBody: landingReferralCostCopy().stepBody,
   waitBody: "A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
-  fairRule: "A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.",
+  fairRule: landingReferralCostCopy().fairRule,
 } as const;
 
 /**

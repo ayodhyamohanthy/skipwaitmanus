@@ -61,6 +61,7 @@
 // RELEASE_GATE_TIMEOUT_MINUTES (45), RELEASE_GATE_APPEAR_MINUTES (10),
 // RELEASE_GATE_INTERVAL_SECONDS (120). Smaller values only make it refuse sooner.
 // It needs no packages, so it runs before `pnpm install`; responses are checked by hand.
+import { journeyEvidenceFor } from "./journeyEvidence.mjs";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { posix as posixPath } from "node:path";
@@ -262,7 +263,15 @@ export function unitProblem(jobs, sha, label) {
 export async function prJourneyEvidence({ gh, sha, jobsByRun }) {
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) {
-    return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys` };
+    // RELEASE-same-tree-is-evidence (30 Dec 2026): a squash commit has one parent, so parentage cannot name the pull
+    // request that tested it - but its tree can, and this module already owns that check. It is the same evidence the
+    // deploy resolver accepts (identical tree, journeys executed in that run), not a weaker one. It does not remove
+    // the rebase-first rule: a squash of a stale branch has a tree no pull-request run tested and is still refused.
+    const sameTree = await sameTreeVerdict({ gh, sha, jobsByRun });
+    if (sameTree?.state === "green") {
+      return { state: "green", prJourney: true, repairs: [], reason: `${sameTree.reason}; ${sha} has ${parents.length} parent${parents.length === 1 ? "" : "s"}, so the evidence comes from the identical tree rather than from merge parentage` };
+    }
+    return { state: "none", detail: `${sha} is not a merge commit (${parents.length} parent${parents.length === 1 ? "" : "s"}), so no pull-request run identifies its journeys, and no green run of an identical tree executed them either` };
   }
   const [first, head] = parents;
   const run = await prJourneyRun({ gh, head, jobsByRun });
@@ -516,47 +525,18 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
  * release is standing on.
  */
 export async function sameTreeVerdict({ gh, sha, jobsByRun }) {
-  const target = await gh.commitTree(sha);
-  if (!target) return null;
-  const green = (await gh.greenMainRuns(SAME_TREE_CANDIDATES))
-    .filter(r => r.status === "completed" && r.conclusion === "success" && r.head_sha !== sha && r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
-    .sort((a, b) => b.id - a.id)
-    .slice(0, SAME_TREE_CANDIDATES);
-  for (const r of green) {
-    if ((await gh.commitTree(r.head_sha)) !== target) continue;
-    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
-    const tested = REQUIRED_JOBS.every(name => {
-      const named = jobs.filter(j => j.name === name);
-      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
-    });
-    if (!tested) continue;
-    // The substitute run has to have executed the journeys too: the same bytes are only evidence if the run
-    // that tested them actually ran the tests.
-    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
-    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to ${r.head_sha}, which ${runName(r)} tested green (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
-  }
-  // QUEUE-pr-same-tree-evidence (28 Dec 2026): main can move faster than a push CI run finishes, so the newest
-  // merge commit often has no completed run of its own yet and the resolver has to ship something ten merges old.
-  // The merge commit's tree IS the tree the pull request's merge ref tested, though, so when that tree sha is
-  // identical AND that run executed the journeys, the evidence is the same bytes, actually tested. A run whose
-  // journeys were skipped (the ui_relevant filter, a docs-only diff) is NOT evidence: journeyProblem is the same
-  // rule the main-run loop above applies, unchanged, so a green that ran nothing can never stand in here.
-  const prCandidates = (await gh.prRuns(PR_SAME_TREE_CANDIDATES))
-    .filter(r => r.path === CI_WORKFLOW && r.event === "pull_request" && r.status === "completed" && r.conclusion === "success")
-    .sort((a, b) => b.id - a.id)
-    .slice(0, PR_SAME_TREE_CANDIDATES);
-  for (const r of prCandidates) {
-    if ((await gh.commitTree(r.head_sha)) !== target) continue;
-    const jobs = jobsByRun.get(r.id) ?? (await gh.ciJobs(r.id));
-    const tested = REQUIRED_JOBS.every(name => {
-      const named = jobs.filter(j => j.name === name);
-      return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === r.head_sha);
-    });
-    if (!tested) continue;
-    if (journeyProblem(jobs, r.head_sha, runName(r))) continue;
-    return { state: "green", sameTree: true, reason: `no CI run of ${sha} reached a verdict, but its tree ${target} is byte-identical to the pull request's merge ref ${r.head_sha}, which ${runName(r)} tested green with the journeys executed (${REQUIRED_JOBS.join(", ")} on ${r.head_sha}); releasing ${sha} on that run's evidence` };
-  }
-  return null;
+  // RELEASE-evidence-one-function (owner, 31 Dec 2026): this used to be one of three copies of the same question -
+  // main runs of an identical tree here, pull-request runs in the resolver, and a flat refusal of single-parent
+  // commits in the resolver's other copy. It is now one implementation in scripts/journeyEvidence.mjs, imported by
+  // both, and this function is the gate's adapter: a verdict, or null when nothing qualified.
+  const evidence = await journeyEvidenceFor({ gh, sha, jobsByRun, mainCap: SAME_TREE_CANDIDATES, prCap: PR_SAME_TREE_CANDIDATES });
+  if (!evidence.qualified) return null;
+  return {
+    state: "green",
+    sameTree: true,
+    verdict: evidence.verdict,
+    reason: `no CI run of ${sha} reached a verdict, but ${evidence.why}; releasing ${sha} on that run's evidence`,
+  };
 }
 
 /**

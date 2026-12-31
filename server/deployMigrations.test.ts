@@ -44,7 +44,8 @@ describe("deploy-time migration gate", () => {
     const workflow = readFileSync(".github/workflows/deploy-api.yml", "utf8");
     expect(workflow).toMatch(/migrate-db:\n[\s\S]*apply-deploy-migrations\.sh/);
     // DEPLOY-newest-tested: deploy also needs resolve-target, whose outputs it reads for the shipped commit.
-    expect(workflow).toMatch(/deploy:\n    needs: \[migrate-db, resolve-target\]/);
+    // DEPLOY-journeys-gate (31 Dec 2026): deploy also needs journey-gate, which tests the image being shipped.
+    expect(workflow).toMatch(/deploy:\n    needs: \[migrate-db, resolve-target, journey-gate\]/);
     expect(workflow).toContain("secrets.SKIPWAIT_NEWDB_PASSWORD");
   });
 });

@@ -197,6 +197,29 @@ export function referrerDoorReturnTo(currentPath: string): string {
 }
 
 /**
+ * REFER-shared-pages-give-referral-return (D-2800000): the shared `/inbox` and `/conversation/<n>`
+ * pages whose shell give-referral link keeps the page through the door, the same target the page's
+ * own work-email link carries. `/inbox` drops its query and hash; a `/conversation/<n>` with a positive
+ * safe-integer id (`referDoorRequestId`'s acceptance) keeps `from=inbox` only when it is exactly inbox
+ * (D-716/D-853) and drops every other query parameter and the hash. Any other path (including
+ * `/requests`) or unsafe value returns null, so seeker routes keep the bare `/refer` (D-1340).
+ */
+export function sharedPageReferrerReturnTo(currentPath: string): string | null {
+  const safe = safeReturnTo(currentPath, "");
+  if (!safe) return null;
+  const hashAt = safe.indexOf("#");
+  const withoutHash = hashAt === -1 ? safe : safe.slice(0, hashAt);
+  const queryAt = withoutHash.indexOf("?");
+  const path = queryAt === -1 ? withoutHash : withoutHash.slice(0, queryAt);
+  if (path === "/inbox") return "/inbox";
+  if (!path.startsWith("/conversation/")) return null;
+  const request = referDoorRequestId(path.slice("/conversation/".length));
+  if (request === null) return null;
+  const query = new URLSearchParams(queryAt === -1 ? "" : withoutHash.slice(queryAt + 1));
+  return query.get("from") === "inbox" ? `/conversation/${request}?from=inbox` : `/conversation/${request}`;
+}
+
+/**
  * Paths that are referrer surfaces (D-030, D-055, D-222, D-467, D-947): the shell's signed-out
  * Sign in opens the work-email sign-in, and the seeker allowance pill and early-bird claim offer
  * stay hidden. `/drive/:slug` (a public drive page for seekers too) and `/invite` (a seeker

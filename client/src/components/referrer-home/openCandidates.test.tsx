@@ -179,6 +179,14 @@ describe("OpenCandidates: role-tied interest and idempotent retry", () => {
     expect(screen.queryByRole("button", { name: "Interested" })).toBeNull();
   });
 
+  it("gives the composer's role search input the 48 px phone height (max-gdesk:h-12)", async () => {
+    stubFetch();
+    renderCandidates();
+    fireEvent.click(await screen.findByRole("button", { name: "Interested" }));
+    const input = screen.getByRole("searchbox", { name: "Search open roles at Acme" });
+    expect(input.className).toContain("max-gdesk:h-12");
+  });
+
   it("reuses the same idempotency key when retrying a lost response, and rotates it for a new role", async () => {
     let attempt = 0;
     const fetchMock = stubFetch({

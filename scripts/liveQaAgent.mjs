@@ -1,12 +1,16 @@
 // Pure, consumed-field projections for AGENT-release live proof (D-178.release section 8, D-444, D-544).
 // This module never constructs URLs with secrets and never reads credentials; it only validates the
 // public response shapes the live runner consumes.
-import { moneyProblems } from "./liveQaJourneyContracts.mjs";
+import { ledgerFor, moneyProblems } from "./liveQaJourneyContracts.mjs";
 
 /** A loopback-free https callback owned by the QA client; Playwright fulfils it locally without a network call. */
 export const AGENT_REDIRECT_URI = "https://qa-agent-live.invalid/callback";
 export const AGENT_KEY_PATTERN = /^swa_[0-9a-f]{64}$/;
-export const REQUIRED_MCP_TOOLS = ["search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes", "propose_ask"];
+export const REQUIRED_MCP_TOOLS = [
+  "search_jobs", "list_my_requests", "list_my_alerts", "list_my_resumes",
+  "get_my_allowance", "get_my_profile", "list_my_notifications", "list_my_job_alerts", "list_my_saved_roles",
+  "propose_ask",
+];
 /** D-178.screen: the one-time OAuth code is 32 random bytes base64url plus its `.expiresInDays` suffix (1-30). */
 export const isOAuthAuthCode = value => typeof value === "string" && /^[A-Za-z0-9_-]{20,}\.(?:[1-9]|[12]\d|30)$/.test(value);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -51,6 +55,84 @@ export function decisionApproval(response, expectedStatus) {
   if (!positiveId(approval.id) || approval.status !== expectedStatus) return null;
   if (approval.requestId !== undefined && !positiveId(approval.requestId)) return null;
   return approval;
+}
+
+const DECISION_CODE = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+const decisionReason = value => String(value)
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+  .replace(/https?:\/\/[^\s]+/gi, "[link]")
+  .replace(/swa_[0-9a-f]{64}/gi, "[redacted]")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, 120);
+
+/** QA-live-agent-seeker-approves: the ids in a fresh mine read that the baseline read did not hold. An older
+ * request dropping out of the list (expiry reconcile on read) never changes this count. */
+export function newRequestIds(rows, baselineIds) {
+  if (!Array.isArray(rows) || !(baselineIds instanceof Set)) return [];
+  return rows.filter(row => object(row) && positiveId(row.id) && !baselineIds.has(row.id)).map(row => row.id);
+}
+
+/**
+ * QA-live-agent-seeker-approves: a short redacted detail for a decision answer that is not the expected
+ * approval. It names the HTTP status and the server's code/error and never echoes any other body field
+ * (token, cookie, email, job link, note text or raw body dump). Null when decisionApproval accepts it.
+ */
+export function decisionFailure(response, expectedStatus = "approved") {
+  if (decisionApproval(response, expectedStatus)) return null;
+  const status = object(response) && Number.isInteger(response.status) ? response.status : null;
+  const label = status === null ? "no decision response" : `HTTP ${status}`;
+  if (status === 200) {
+    const approval = object(response.body) && object(response.body.approval) ? response.body.approval : null;
+    const state = approval && typeof approval.status === "string" && DECISION_CODE.test(approval.status) ? approval.status : "missing";
+    return `${label}, approval ${state}, expected ${expectedStatus}`;
+  }
+  const body = object(response) && object(response.body) ? response.body : null;
+  if (!body) return label;
+  const code = typeof body.code === "string" && DECISION_CODE.test(body.code) ? ` ${body.code}` : "";
+  const error = typeof body.error === "string" && body.error.trim() ? ` — ${decisionReason(body.error)}` : "";
+  return `${label}${code}${error}`;
+}
+
+/** QA-live-agent-seeker-approves: the bounded paid-spend consent the run saves on a grant it created. */
+export function sandboxSpendGrantSettings(maxReferralsPerGrant = 1) {
+  return {
+    settings: {
+      scopes: ["spend:referrals"],
+      allowPaidBalanceSpend: true,
+      maxReferralsPerGrant,
+      allowedBands: ["early", "mid", "senior", "executive"],
+      allowedPlanIds: [],
+    },
+  };
+}
+
+/** True only for a 200 payment-grant answer that enables bounded paid-referral spending. */
+export function paymentGrantEnabled(response) {
+  if (!object(response) || response.status !== 200 || !object(response.body) || !object(response.body.settings)) return false;
+  const settings = response.body.settings;
+  return Array.isArray(settings.scopes) && settings.scopes.includes("spend:referrals")
+    && settings.allowPaidBalanceSpend === true
+    && Number.isSafeInteger(settings.maxReferralsPerGrant) && settings.maxReferralsPerGrant > 0
+    && Array.isArray(settings.allowedBands) && settings.allowedBands.length > 0
+    && Array.isArray(settings.allowedPlanIds) && settings.allowedPlanIds.length === 0;
+}
+
+/** QA-live-agent-seeker-approves: a short redacted reason a REST send-request stayed pending or failed. */
+export function autoSendFailure(response) {
+  const status = object(response) && Number.isInteger(response.status) ? response.status : null;
+  const label = status === null ? "no response" : `HTTP ${status}`;
+  const body = object(response) && object(response.body) ? response.body : null;
+  const request = body && object(body.request) ? body.request : null;
+  if (status === 201 && request) {
+    const state = typeof request.status === "string" && DECISION_CODE.test(request.status) ? request.status : "missing";
+    const note = typeof request.note === "string" && request.note.trim() ? ` — ${decisionReason(request.note)}` : "";
+    return `${label}, ${state}${note}`;
+  }
+  if (!body) return label;
+  const code = typeof body.code === "string" && DECISION_CODE.test(body.code) ? ` ${body.code}` : "";
+  const error = typeof body.error === "string" && body.error.trim() ? ` — ${decisionReason(body.error)}` : "";
+  return `${label}${code}${error}`;
 }
 
 /** A 201 auto-send request response: approved immediately with one new request id. */
@@ -157,4 +239,51 @@ export function resumeAutofillAuditProblem(events, attachmentId) {
   const bad = rows.find(event => event.detail !== undefined && event.detail !== null && !/^attachment [1-9]\d*$/.test(String(event.detail)));
   if (bad) return `audit detail carries more than the attachment id: ${String(bad.detail).slice(0, 60)}`;
   return null;
+}
+
+/**
+ * QA-live-agent-seeker-approves: the resume-autofill 20/hour budget is one fixed UTC-hour window for the
+ * D-393 demo seeker and a full proof spends all 20, so a later live run in the same hour finds it spent.
+ * This is the redacted reason the section records when the budget answers 429.
+ */
+export function resumeBudgetSpentNote(response) {
+  const retryAfter = object(response) && typeof response.retryAfter === "string" && /^[1-9]\d*$/.test(response.retryAfter) ? `, Retry-After ${response.retryAfter}` : "";
+  return `shared 20/hour resume-check budget already spent this hour (HTTP 429${retryAfter}); an earlier run this hour proved this section`;
+}
+
+/** The shared 20/hour resume-check budget verdict after the four shape calls (4 used, 16 left at most). */
+export function resumeBudgetVerdict(admittedAfterFour, sawRateLimit) {
+  if (!Number.isInteger(admittedAfterFour) || admittedAfterFour < 0) return { ok: false, detail: "the admitted resume-check count is invalid" };
+  if (admittedAfterFour > 16) return { ok: false, detail: `admitted ${4 + admittedAfterFour} calls this hour, over the 20/hour cap` };
+  if (!sawRateLimit) return { ok: false, detail: `no 429 after ${4 + admittedAfterFour} admitted calls` };
+  return { ok: true, detail: `${4 + admittedAfterFour} calls admitted this hour before the shared limit${admittedAfterFour < 16 ? " (earlier calls this hour used the rest)" : ""}; next on the agent path 429 with Retry-After` };
+}
+
+/**
+ * QA-live-agent-seeker-approves: the queue label capture opens the ask, which claims it for the demo
+ * referrer, and a claimed ask cannot be withdrawn by its seeker (D-050). The run's own referrer releases
+ * the claim with the real pass action (a valid pass reason and decline reason) so the seeker can withdraw.
+ */
+export function referrerClaimReleaseBody() {
+  return { decision: "declined", declineReason: "cannot_support", passReason: "only_refer_known" };
+}
+
+// QA-live-account-exclusivity (D-150000000): the demo-account lease lives in scripts/liveQaAccountLease.mjs, a
+// dependency-free module the demo-accounts-lease jobs run before pnpm install; these re-exports keep the
+// existing helpers importable from here.
+export {
+  DEMO_ACCOUNT_LEASE_POLL_MS, DEMO_ACCOUNT_LEASE_REF, DEMO_ACCOUNT_LEASE_TAG, DEMO_ACCOUNT_LEASE_TTL_MS,
+  DEMO_ACCOUNT_LEASE_WAIT_MS, leaseBlocksRun, leaseHolderFromMessage,
+} from "./liveQaAccountLease.mjs";
+
+/** QA-live-account-exclusivity: the seeker request rows carrying this run's own note text only. */
+export function requestsWithNote(rows, note) {
+  if (!Array.isArray(rows) || typeof note !== "string" || !note.trim()) return [];
+  return rows.filter(row => object(row) && row.pitch === note);
+}
+
+/** QA-live-account-exclusivity: this run's own request ledger rows are identical across two ledger reads. */
+export function ownLedgerUnchanged(before, after, requestId) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return false;
+  return JSON.stringify(ledgerFor(before, requestId)) === JSON.stringify(ledgerFor(after, requestId));
 }

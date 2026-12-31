@@ -410,6 +410,56 @@ describe("activation funnel real-ask scope (D-807)", () => {
   });
 });
 
+describe("activation funnel sign-in account scope (ADMIN-activation-signin-scope, D-1000000000)", () => {
+  const scopedSignIn = (actorUserId: number, overrides: Partial<ActivationFunnelAuthEventRow> = {}): ActivationFunnelAuthEventRow => authEvent({
+    action: "auth.password_sign_in",
+    actorUserId,
+    createdAt: at(3),
+    metadata: JSON.stringify({ plane: "seeker" }),
+    role: "job_seeker",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("excludes admin-role, suspended-user and suspended-person seeker-plane sign-ins from sign_in and conversion", () => {
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      scopedSignIn(5, { role: "admin" }),
+      scopedSignIn(6, { userSuspended: true }),
+      scopedSignIn(7, { personSuspended: true }),
+      scopedSignIn(8),
+    ];
+    const requests: ActivationFunnelRequestRow[] = [requestRow({ id: 1, jobSeekerId: 8, createdAt: at(1) })];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(1);
+    expect(funnel.requestConversion).toEqual(conversion(1, 1, 100));
+  });
+
+  it("still counts normal seeker and anonymous sign-ins and still ignores referrer-plane events", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        scopedSignIn(21),
+        authEvent({ action: "auth.password_sign_in", actorUserId: null, metadata: JSON.stringify({ plane: "seeker", maskedEmail: "a***@example.test" }) }),
+        scopedSignIn(22, { metadata: JSON.stringify({ plane: "referrer" }) }),
+        scopedSignIn(23, { metadata: JSON.stringify({ plane: "admin" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(2);
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
+  });
+
+  it("keeps legacy seeker-only sign-ins without joined scope fields", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [authEvent({ action: "auth.social_sign_in", actorUserId: 31, createdAt: at(2) })],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(1);
+    expect(funnel.requestConversion).toEqual(conversion(1, 0, 0));
+  });
+});
+
 describe("admin flow-health activation funnel route (D-054)", () => {
   const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
     const server = express();
@@ -473,7 +523,7 @@ describe("activation funnel visit counts by source and device (D-937)", () => {
     // FUNNEL-drawer-open: the set gained the three self-reported steps; it stays a closed set, and
     // every label in it is a label the server validates before a row is written.
     expect([...FUNNEL_COUNTER_STEPS]).toEqual([
-      "landing_link_valid", "ask_link_valid", "search_executed", "ask_drawer_opened", "ask_drafted_from_search",
+      "landing_link_valid", "ask_link_valid", "search_executed", "ask_drawer_opened", "ask_drafted_from_search", "demand_saved",
     ]);
   });
 
@@ -752,12 +802,12 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
   ) => buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], visitCounts, ...extra });
 
   it("keeps the drawer counter step list closed and outside the visit counter labels", () => {
-    expect([...DRAWER_COUNTER_STEPS]).toEqual(["search_executed", "ask_drawer_opened", "ask_drafted_from_search"]);
+    expect([...DRAWER_COUNTER_STEPS]).toEqual(["search_executed", "ask_drawer_opened", "ask_drafted_from_search", "demand_saved"]);
     for (const step of DRAWER_COUNTER_STEPS) expect(FUNNEL_COUNTER_STEPS).toContain(step);
     for (const step of VISIT_COUNTER_STEPS) expect(DRAWER_COUNTER_STEPS as readonly string[]).not.toContain(step);
   });
 
-  it("keeps the visit total on previews only and reports the three drawer counts with their source/device breakdown", () => {
+  it("keeps the visit total on previews only and reports the four drawer counts with their source/device breakdown", () => {
     const funnel = build([
       row({ step: "landing_link_valid", source: "search", device: "mobile", count: 2 }),
       row({ step: "landing_link_valid", source: "direct", device: "desktop", count: 1 }),
@@ -766,6 +816,8 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       row({ step: "ask_drawer_opened", source: "search", device: "mobile", count: 4 }),
       row({ step: "ask_drawer_opened", source: "direct", device: "desktop", count: 1 }),
       row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 2 }),
+      row({ step: "demand_saved", source: "internal", device: "desktop", count: 4 }),
+      row({ step: "demand_saved", source: "direct", device: "mobile", count: 1 }),
     ]);
     expect(funnel.visitCounts).toEqual({
       total: 3,
@@ -791,6 +843,11 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
           bySource: [{ source: "search", count: 2 }],
           byDevice: [{ device: "mobile", count: 2 }],
         },
+        {
+          key: "demand_saved", count: 5,
+          bySource: [{ source: "direct", count: 1 }, { source: "internal", count: 4 }],
+          byDevice: [{ device: "desktop", count: 4 }, { device: "mobile", count: 1 }],
+        },
       ],
     });
   });
@@ -808,6 +865,7 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
         { key: "search_executed", count: 0, bySource: [], byDevice: [] },
         { key: "ask_drawer_opened", count: 0, bySource: [], byDevice: [] },
         { key: "ask_drafted_from_search", count: 0, bySource: [], byDevice: [] },
+        { key: "demand_saved", count: 0, bySource: [], byDevice: [] },
       ],
     });
   });
@@ -821,11 +879,13 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 0 }),
       row({ step: "ask_drawer_opened", source: "search", device: "mobile", count: 50, day: day(40) }),
       row({ step: "ask_drafted_from_search", source: "search", device: "mobile", count: 2, day: day(-2) }),
+      row({ step: "demand_saved", source: "search", device: "mobile", count: 0 }),
     ]);
     expect(funnel.drawerCounts?.steps).toEqual([
       { key: "search_executed", count: 4, bySource: [{ source: "search", count: 4 }], byDevice: [{ device: "mobile", count: 4 }] },
       { key: "ask_drawer_opened", count: 0, bySource: [], byDevice: [] },
       { key: "ask_drafted_from_search", count: 0, bySource: [], byDevice: [] },
+      { key: "demand_saved", count: 0, bySource: [], byDevice: [] },
     ]);
   });
 
@@ -852,6 +912,7 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       row({ step: "search_executed", count: 9 }),
       row({ step: "ask_drawer_opened", count: 5 }),
       row({ step: "ask_drafted_from_search", count: 2 }),
+      row({ step: "demand_saved", count: 4 }),
     ]);
     expect(activationFunnelSchema.parse(measured).drawerCounts).toEqual(measured.drawerCounts);
     expect(activationFunnelSchema.safeParse({

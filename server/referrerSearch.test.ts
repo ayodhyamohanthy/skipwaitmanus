@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { REFERRER_SEARCH_LIMITS, REFERRER_SEARCH_POLICY_VERSION, referrerSearchSendInputSchema, type ReferrerSearchProfile } from "../shared/referrerSearch";
 import {
   REFERRER_SEARCH_CARD_LIFETIME_MS, REFERRER_SEARCH_WEEKLY_NOTE_KIND, createDrizzleReferrerSearchStore, createReferrerSearchCursorCodec, createWeeklyNoteOffToken,
@@ -21,6 +21,7 @@ import type { AcceptedAskCost } from "../shared/acceptedAskCost";
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 const VERIFIED_AT = new Date("2026-12-01T12:00:00.000Z");
 const SECRET = "referrer-search-test-secret";
+afterEach(() => vi.unstubAllEnvs());
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 let refCounter = 100;
@@ -364,10 +365,40 @@ describe("referrer search visibility and card privacy", () => {
     await expect(searchReferrerCandidates(optionsFor(state), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
   });
 
+  it("refuses a viewer whose work email is older than 30 days or bounced (D-494, D-173000000)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const gate = (state: State) => ({ store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: () => true });
+    const stale = await visibleSetup();
+    stale.profiles[0] = { ...stale.profiles[0]!, workEmailVerifiedAt: new Date(NOW.getTime() - 31 * 86_400_000) };
+    await expect(searchReferrerCandidates(optionsFor(stale), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
+    await expect(referrerSearchAggregate(optionsFor(stale), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    await expect(listReferrerSearchSentInterests(optionsFor(stale), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    expect(await referrerSearchViewerAvailable(101, gate(stale))).toBe(false);
+
+    const fresh = await visibleSetup();
+    const found = await search(fresh);
+    if (found.state !== "ok") throw new Error("expected ok");
+    const input = referrerSearchSendInputSchema.parse({
+      cardRef: found.response.cards[0]!.cardRef, job: { kind: "catalog", catalogJobId: 11 },
+      note: "Checking freshness.", idempotencyKey: nextRef(),
+    });
+    stale.cardGrants.push(...fresh.cardGrants);
+    await expect(sendReferrerSearchInterest(optionsFor(stale), { userId: 101 }, input)).resolves.toEqual({ state: "denied" });
+
+    const bounced = await visibleSetup();
+    bounced.profiles[0] = { ...bounced.profiles[0]!, workEmailBouncedAt: new Date(NOW.getTime() - 86_400_000) };
+    await expect(searchReferrerCandidates(optionsFor(bounced), { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).resolves.toEqual({ state: "denied" });
+    await expect(referrerSearchAggregate(optionsFor(bounced), { userId: 101 })).resolves.toEqual({ state: "denied" });
+    expect(await referrerSearchViewerAvailable(101, gate(bounced))).toBe(false);
+
+    const allowed = await visibleSetup();
+    expect(await referrerSearchViewerAvailable(101, gate(allowed))).toBe(true);
+  });
+
   it("answers viewer availability on the exact candidate-search gate for the referrer home (BUG-3347)", async () => {
     const eligibleState = await visibleSetup();
     const gate = (state: State, overrides: { enabled?: () => boolean } = {}) => ({
-      store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: overrides.enabled ?? (() => true),
+      store: storeFor(state), operatorDomains: () => ["skipwait.me"], enabled: overrides.enabled ?? (() => true), now: () => NOW,
     });
     expect(await referrerSearchViewerAvailable(101, gate(eligibleState))).toBe(true);
     expect(await referrerSearchViewerAvailable(101, gate(eligibleState, { enabled: () => false }))).toBe(false);
@@ -747,13 +778,16 @@ describe("seeker acceptance through the existing creator", () => {
 });
 
 describe("referrer search weekly note and one-click off", () => {
+  const weeklyRecipient = (overrides: Partial<ReferrerSearchWeeklyRecipient> = {}): ReferrerSearchWeeklyRecipient => ({
+    userId: 101, canonicalPersonId: 1, email: "viewer@acme.test", companyId: 7, companyName: "Acme",
+    domains: ["acme.test"], notifyDigest: true, paused: false, accountType: "referrer",
+    workEmailDomain: "acme.test", workEmailVerifiedAt: VERIFIED_AT, workEmailBouncedAt: null,
+    userSuspended: false, personSuspended: false, ...overrides,
+  });
+
   it("sends counts only at k >= 3, once per week, only to opted-in verified referrers", async () => {
     const state = baseState();
-    state.weeklyRecipients = [{
-      userId: 101, canonicalPersonId: 1, email: "viewer@acme.test", companyId: 7, companyName: "Acme",
-      domains: ["acme.test"], notifyDigest: true, paused: false, accountType: "referrer",
-      workEmailDomain: "acme.test", workEmailVerifiedAt: VERIFIED_AT, userSuspended: false, personSuspended: false,
-    }];
+    state.weeklyRecipients = [weeklyRecipient()];
     state.weeklyMatchingCount = 2;
     const sent: Array<{ to: string; subject: string; text: string }> = [];
     const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
@@ -774,6 +808,42 @@ describe("referrer search weekly note and one-click off", () => {
     const nextWeek = optionsFor(state, { now: () => new Date(NOW.getTime() + 7 * 86_400_000), sendEmail: async input => { sent.push(input); return { sent: true }; } });
     expect(await runReferrerSearchWeeklyNote(nextWeek, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  it("skips a stale work email under REVERIFY_ENFORCE: no claim and no email", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient({ workEmailVerifiedAt: new Date(NOW.getTime() - 31 * 86_400_000) })];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(state.notifications).toHaveLength(0);
+  });
+
+  it("skips a bounced work email even when verified recently: no claim and no email", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient({ workEmailBouncedAt: new Date(NOW.getTime() - 86_400_000) })];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toHaveLength(0);
+    expect(state.notifications).toHaveLength(0);
+  });
+
+  it("still sends once to a fresh opted-in recipient with REVERIFY_ENFORCE=true", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const state = baseState();
+    state.weeklyRecipients = [weeklyRecipient()];
+    state.weeklyMatchingCount = 3;
+    const sent: Array<{ to: string; subject: string; text: string }> = [];
+    const options = optionsFor(state, { sendEmail: async input => { sent.push(input); return { sent: true }; } });
+    expect(await runReferrerSearchWeeklyNote(options, "jwt-secret")).toEqual({ processed: 1, failed: 0 });
+    expect(sent).toHaveLength(1);
+    expect(state.notifications).toHaveLength(1);
   });
 
   it("writes the weekly note as a referral alert so a referrer's alert opens Find candidates", async () => {

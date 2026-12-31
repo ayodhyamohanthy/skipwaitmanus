@@ -259,7 +259,7 @@ describe("released goal assistants", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/assistants/approvals/5", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ note: editedNote }) }));
     fireEvent.click(screen.getByRole("button", { name: "Send referral" }));
     expect(await screen.findByText("Decision recorded")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open requests" }).getAttribute("href")).toBe("/requests");
+    expect(screen.getByRole("link", { name: "Open referrals" }).getAttribute("href")).toBe("/requests");
     const decision = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/assistants/approvals/5/decision") && init?.method === "POST");
     expect(JSON.parse(String(decision?.[1]?.body))).toEqual({ decision: "approved", kind: "ask_send", expectedCost: { level: 5, cost: 5 } });
   });

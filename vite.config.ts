@@ -240,8 +240,11 @@ function swBuildStampPlugin(): Plugin {
 export default defineConfig(({ mode }) => ({
   define: {
     // D-174-seeker-journey-build.typeahead-flip: the only define this row adds. Feeds the
-    // env-gated switch from the pure resolver - on for Workers Builds branch previews,
-    // forced off on every CI build of main (see vite.typeahead-flag.ts).
+    // env-gated switch from the pure resolver - on for Workers Builds branch previews and
+    // for CI builds of main since the 2026-11-18 flip (vite.typeahead-flag.ts:26 returns
+    // "true" for main; deploy-pages.yml:160 sets VITE_COMPANY_TYPEAHEAD: "true";
+    // .env.example:304-310 records the same); the resolver keeps the explicit
+    // VITE_COMPANY_TYPEAHEAD=false rollback.
     "import.meta.env.VITE_COMPANY_TYPEAHEAD": JSON.stringify(resolveCompanyTypeaheadFlag(process.env)),
   },
   plugins: mode === "development" ? developmentPlugins : productionPlugins,
