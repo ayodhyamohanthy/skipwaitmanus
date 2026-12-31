@@ -1,5 +1,5 @@
 // FIRSTVISIT-preference-routing (packet §2.5): referrers' saved preferAreas/preferLevels guide creation
-// notifications and waiting-ask hand-off through REFERRER_PREFERENCE_ROUTING_ENABLED ("true" in wrangler.jsonc:138; the local default false is the rollback). Real server/db.ts calls over the
+// notifications and waiting-ask hand-off through REFERRER_PREFERENCE_ROUTING_ENABLED ("true" in wrangler.jsonc:142; the local default false is the rollback). Real server/db.ts calls over the
 // in-memory drizzle client; synthetic identifiers only.
 import { getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
