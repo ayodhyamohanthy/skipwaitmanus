@@ -11,6 +11,7 @@ import { useAuth } from "@/_core/auth";
 import { notificationListSchema, type NotificationItem } from "@/components/alerts/notifications";
 import { countNewSince, readAlertsLastSeen } from "@/components/alerts/lastSeen";
 import { readApiJson, serverFailureMessage } from "@/lib/apiResponse";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 /** The same sentence the alerts page shows when the list could not be read (ALERTS-badge-error-overwrite). */
 const LOAD_ERROR = "We could not load your alerts";
@@ -24,9 +25,12 @@ export function useAlertsNewCount(): number {
   const isLoaded = auth?.isLoaded ?? false;
   const isSignedIn = auth?.isSignedIn ?? false;
   const userId = auth?.userId ?? null;
+  // EXPLORE-first-paint-wave (31 Dec 2026): the badge numeral is decoration on the tab, so its read starts
+  // after the first paint rather than competing with the page's own first-paint assets.
+  const afterFirstPaint = useAfterFirstPaint();
   const query = useQuery({
     queryKey: ["alerts", "notifications", userId ?? "session"] as const,
-    enabled: isLoaded && isSignedIn,
+    enabled: isLoaded && isSignedIn && afterFirstPaint,
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: true,

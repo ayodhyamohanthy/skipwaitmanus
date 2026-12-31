@@ -1206,6 +1206,14 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
 
+/** D-443 (2), AGENT-ACT-company-referral-demand (D-900000000): strict body for `POST /api/agent/v1/company-referral-demand`; no `source` key, the route records "agent". */
+export const agentCompanyReferralDemandInputSchema = z.strictObject({
+  companySlug: z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  companyName: z.string().trim().min(1).max(120).optional(),
+  roleUrl: z.string().url().max(2_048).optional(),
+});
+export type AgentCompanyReferralDemandInput = z.infer<typeof agentCompanyReferralDemandInputSchema>;
+
 /**
  * D-443 (2), D-17000000 (AGENT-ACT-request-share-resolve): strict body for
  * `POST /api/agent/v1/request-shares/resolve`. The token travels only in this body, never a URL,
@@ -1954,6 +1962,8 @@ export const AGENT_ERROR = {
   alertChannelScope: "This agent cannot change your alert channel",
   /** D-443 (2), D-874 (AGENT-ACT-company-suggestions): suggesting a company needs the `send` scope. */
   companySuggestionScope: "This agent cannot suggest companies",
+  /** D-443 (2), D-900000000 (AGENT-ACT-company-referral-demand): saving a "Refer me here" company wish needs the `send` scope. */
+  companyReferralDemandScope: "This agent cannot save referral wishes",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): sending or confirming a company claim needs the `send` scope. */
   companyClaimScope: "This agent cannot manage a company claim",
   /** D-443 (2), D-1032 (AGENT-ACT-company-claim): the company-claim store is unavailable right now. */

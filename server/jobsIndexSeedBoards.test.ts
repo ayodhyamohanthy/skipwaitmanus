@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { jobsIndexCandidateSchema } from "../shared/jobsIndex";
+import { JOBS_INDEX_PROVIDERS, jobsIndexCandidateSchema } from "../shared/jobsIndex";
 import { registrableDomain } from "./discoveredCompanyJobs";
 import { recordedSeedBoard } from "./jobsIndex";
 import { JOBS_INDEX_SEED_ENTRIES } from "./jobsIndexSeed";
@@ -38,7 +38,10 @@ describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
 
   it("records a readable board as its canonical target for every entry", () => {
     for (const entry of JOBS_INDEX_SEED_BOARD_ENTRIES) {
-      expect(["greenhouse", "ashby", "lever"]).toContain(entry.board.provider);
+      // D-1105 removed the hand-kept trio from the type; this assertion was the second copy of it, so a provider the
+      // index can read (smartrecruiters, D-1095) could not be recorded here without editing a test that was not about
+      // providers at all. It follows the shared list for the same reason the type does.
+      expect(JOBS_INDEX_PROVIDERS).toContain(entry.board.provider);
       expect(recordedSeedBoard(entry), `${entry.domain}: ${entry.board.provider}/${entry.board.token}`).not.toBeNull();
       expect(JOBS_INDEX_SEED_BOARD_BY_DOMAIN.get(entry.domain)).toBe(entry.board);
     }

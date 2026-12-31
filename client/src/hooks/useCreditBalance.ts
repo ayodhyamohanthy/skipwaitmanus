@@ -9,6 +9,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedCreditsForBalance } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 export const CREDIT_BALANCE_ERROR = "We could not load your credits";
 
@@ -26,13 +27,18 @@ export const creditBalanceKey = (userId: string | null) => ["credit-balance", "j
  * `enabled` is false for a verified referrer (no credits pill, D-055) and while
  * the referrer verdict is still being checked, so the pill never flashes on a
  * referrer surface. Signed-out readers get null without a request.
+ *
+ * EXPLORE-first-paint-wave (31 Dec 2026): the balance is not needed to render a page's own rows, so the
+ * read starts after the first paint (useAfterFirstPaint) instead of competing with the page's first-paint
+ * assets for the pipe and the main thread. The pill keeps its loading state until the read is allowed to run.
  */
 export function useCreditBalance(enabled: boolean): CreditBalanceState {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  const afterFirstPaint = useAfterFirstPaint();
   const query = useQuery({
     queryKey: creditBalanceKey(userId ?? null),
-    enabled: enabled && isSignedIn,
+    enabled: enabled && isSignedIn && afterFirstPaint,
     retry: 1,
     staleTime: 30_000,
     queryFn: async () => {
@@ -52,6 +58,7 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
     },
   });
   if (!enabled || !isSignedIn) return null;
+  if (!afterFirstPaint) return { state: "loading" };
   if (query.isError) return { state: "error", onRetry: () => { void query.refetch(); } };
   if (query.data === undefined) return { state: "loading" };
   return { state: "ready", count: query.data };
