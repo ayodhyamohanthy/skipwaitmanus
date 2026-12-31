@@ -21,7 +21,7 @@ import { SUPPLY_REWARD_V2_ENABLED } from "../shared/supplyReward";
 import { WorkOS } from "@workos-inc/node";
 import { configuredWorkosClientId, workosConfigured } from "./_core/workosAuth";
 import { createAccountSessionService } from "./accountSessions";
-import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById } from "./db";
+import { getSupplyRewardSummary, askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, resolveAskJobContext, confirmReferredBySeekerForUser, stepBackFromReferralForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getOrCreatePersonalReferralInvite, claimPersonalReferralInvite, clearUnattachedResumeUploads, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, getReferrerPreferences, updateReferrerPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, followState, followUser, unfollowUser, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview, listAssistantConnections, disconnectAssistant, listAssistantTokens, revokeAssistantToken, listAssistantActivity, getAssistantAccess, listSeekerTalentHides, addSeekerTalentHide, removeSeekerTalentHide, getTalentConsentState, listTalentAccessHistory, grantTalentDiscoveryConsent, revokeTalentDiscoveryConsent, revokeTalentEmployerAccess, listNotifications, markNotificationRead, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, createSafetyReport, listMySafetyReports, listMyPrivacyRequests, listMyPaymentReceipts, listActiveCoverageInviteCodesForRequests, getEmployerAccount, listAnonymizedSeekerProfiles, listEmployerOpportunities, listEmployerSpendHistory, isEmployer, publishEmployerOpportunity, resolveEmployerTalentRef, getUnlockedProfile, requestEmployerTalentIntro, createNotification, ensureEmployerAccount, getUserEmailById, spendEmployerUnlockCredit } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
@@ -1837,6 +1837,9 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
      * D-800000000 (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount`
      * transaction the person's `POST /api/employer/account` calls, and `primaryEmail`, the same
      * `getUserEmailById` primary email the person route uses as the verified billing email.
+     * D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
+     * `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
+     * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls.
      * A missing database is a store failure (503), never a false empty answer.
      */
     employerTools: {
@@ -1883,6 +1886,17 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         if (!result.created) return { status: "existing" as const };
         await createNotification(seekerUserId, "referral", "An employer requested an introduction", "An employer on skipwait.me requested an introduction. You choose whether to respond.");
         return { status: "created" as const };
+      },
+      unlockTalent: async (userId: number, displayRef: string) => {
+        await requireDb();
+        const seekerUserId = await resolveEmployerTalentRef(userId, displayRef);
+        if (seekerUserId === undefined) return { ok: false as const, reason: "not_found" as const };
+        const result = await spendEmployerUnlockCredit(userId, seekerUserId);
+        if (!result.ok) return { ok: false as const, reason: result.reason, credits: result.credits };
+        if (!result.alreadyUnlocked) {
+          await createNotification(seekerUserId, "referral", "An employer unlocked your profile", "An employer on skipwait.me unlocked your anonymized profile. You stay in control of contact requests.");
+        }
+        return { ok: true as const, remaining: result.remaining, alreadyUnlocked: result.alreadyUnlocked === true };
       },
     },
     /**

@@ -1,0 +1,370 @@
+name: Deploy journeys (the gate)
+
+# DEPLOY-journeys-gate (owner, 31 Dec 2026): a commit ships only when a run tested the bytes that will be served.
+#
+# Why this exists: the deploy resolver accepts a commit whose own tree a run tested with the journeys executed, and on
+# a main that merges every few minutes almost no tree is tested by the time it lands - a squash onto a moved tip, or a
+# merge whose merge tree GitHub built after the pull request's run, produces bytes nobody ran. On 31 Dec 2026 that
+# refused 25 consecutive commits and production stopped moving. The answer is not to loosen the resolver; it is to test
+# the bytes at deploy time, which does not depend on main being quiet.
+#
+# It is not QUEUE-main-light undone. That decision (27 Dec 2026) removed the journey lane from every push to main
+# because four shards were the bulk of every main run. This workflow runs once per deploy that needs it, runs only the
+# four shards, and is never started when the resolver already found a qualified tip.
+#
+# WHAT IS TESTED, AND WHY IT IS THE SERVED BYTES. The image is built from the target commit with the same Dockerfile
+# `wrangler deploy` uses (wrangler.jsonc: image "./Dockerfile", default scheduling policy) and pushed to the Cloudflare
+# registry; `wrangler containers build -p` is the documented build-and-push, and with the default policy a pushed
+# registry reference is a valid image source. The journeys then run against that image with `docker run`, so the browser
+# hits the same binary (`node dist/index.js`) and the same static files (`dist/public`) that get served. The deploy job
+# ships that reference instead of letting wrangler rebuild, so the image the journeys ran is the image production runs,
+# digest-pinned, and there is only one build.
+#
+# ONE HALF, NOT BOTH. The container serves both the API and the client from one process, which is what makes the
+# journeys meaningful at all - but production serves the site from Cloudflare Pages (wrangler.jsonc routes only
+# skipwait.me/api/* to the Worker). So this gate covers the API half and the client code that ships inside the image;
+# the Pages half keeps its own literal proof in deploy-pages.yml: the built dist/public is uploaded as a preview
+# deployment, smoked at its own URL, and the same directory is then uploaded to production. Nobody should read this
+# workflow as gating the Pages upload.
+#
+# FAIL CLOSED. There is no `if:` on any job here that a classifier can satisfy, and no docs-only or ui_relevant
+# shortcut: those are exactly the paths that produced the refusals this gate exists to answer. The caller must also
+# assert this workflow's result equals success, because a cancelled job concludes neither success nor failure and
+# `needs:` alone would let the deploy through.
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit this deploy resolved. The image and the journeys are both this sha.
+        required: true
+        type: string
+      target:
+        description: The target name the deploy resolved (api), for the evidence line only.
+        required: false
+        type: string
+        default: api
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+    outputs:
+      # The caller ships this reference instead of letting wrangler build a second image, so the image the journeys
+      # ran is the image production runs. Empty when the build failed, and the caller refuses on empty.
+      reference:
+        description: The digest-pinned registry reference of the image the journeys ran against.
+        value: ${{ jobs.image.outputs.reference }}
+      # What the gate found, for the caller's decision (scripts/journeyGateDeployDecision.mjs): passed, journeys-failed,
+      # gate-could-not-run, gate-ran-nothing. Empty when the gate never reached its evidence step.
+      kind:
+        description: The gate's verdict kind.
+        value: ${{ jobs.evidence.outputs.kind }}
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: build the image this deploy would serve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      reference: ${{ steps.build.outputs.reference }}
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 1
+
+      - name: The checked-out commit is the resolved target
+        env:
+          EXPECTED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse HEAD)
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "::error::checked out $actual but the deploy resolved $EXPECTED_SHA; refusing to test bytes nobody asked for"
+            exit 1
+          fi
+          echo "checked out $actual, which is the resolved target"
+
+      - name: Write the commit this image bakes
+        # DEPLOY-journeys-gate-image (31 Dec 2026): the Dockerfile's last instruction is `COPY commit-sha.txt
+        # ./commit-sha.txt`, and that file is generated, not committed (.gitignore:121). The deploy job has always
+        # created it in its own workspace before building; this job did not, so its first real run died on that COPY -
+        # "failed to calculate checksum of ref ...: /commit-sha.txt: not found" - with a bare exit 1 and no wrangler
+        # error to read, because the failure is docker's and the cause is a file nobody wrote.
+        #
+        # It carries the sha THIS JOB is testing, not the resolver's target: the gate tests main's tip, and the journeys
+        # then check that the baked sha is the one the deploy would serve. Writing the target here would make the image
+        # claim to be a commit it was not built from.
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$SHA" > commit-sha.txt
+          echo "baking $(cat commit-sha.txt) into the image"
+
+      - name: Build and push the image for this commit
+        id: build
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          # The tag carries the sha, so an image built for one commit can never be read as another's.
+          tag="skipwait-api-gate:${TARGET_SHA:0:12}"
+          echo "building $tag from $TARGET_SHA"
+          npx wrangler containers build -p -t "$tag" . 2>&1 | tee /tmp/image-build.log
+          reference=$(grep -Eo 'registry\.cloudflare\.com/[^[:space:]]+' /tmp/image-build.log | tail -1 || true)
+          if [ -z "$reference" ]; then
+            echo "::error::the build printed no registry reference, so there is no image to test or to ship"
+            exit 1
+          fi
+          echo "image $reference"
+          {
+            echo "reference=$reference"
+            echo "sha=$TARGET_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+  journeys:
+    name: journeys (shard ${{ matrix.shard }}/4)
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+
+      - name: Start MySQL (retry the pull, never fail a shard on the registry)
+        id: mysql
+        env:
+          MYSQL_IMAGE: mysql:8.0
+        run: |
+          set -euo pipefail
+          echo "infra-database" > "$RUNNER_TEMP/gate-stage"
+          pulled=0
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then pulled=1; break; fi
+            delay=$(( attempt * 10 ))
+            echo "::warning::docker pull $MYSQL_IMAGE failed (attempt $attempt of 5); retrying in ${delay}s"
+            sleep "$delay"
+          done
+          # GATE-e2e-infra-vs-journey: a shard that cannot start is not a journey failure. The conclusion is the same
+          # - a shard that did not run is not green - but the reason is named where a person looks.
+          if [ "$pulled" != 1 ]; then
+            echo "::error title=Infrastructure, not a journey failure::docker pull $MYSQL_IMAGE failed after 5 attempts"
+            exit 1
+          fi
+          docker run -d --name e2e-mysql \
+            -e MYSQL_ROOT_PASSWORD=e2e -e MYSQL_DATABASE=skipwait \
+            -p 3306:3306 \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -pe2e" --health-interval=5s --health-timeout=5s --health-retries=30 \
+            "$MYSQL_IMAGE"
+          for i in $(seq 1 60); do
+            if docker exec e2e-mysql mysqladmin ping -h 127.0.0.1 -pe2e --silent >/dev/null 2>&1; then echo "MySQL is ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error title=Infrastructure, not a journey failure::MySQL did not become ready within 120s"
+          docker logs e2e-mysql | tail -50
+          exit 1
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # The schema the image expects is the schema this commit's migrations produce. `prepare` applies drizzle/deploy
+      # twice and checks for drift, exactly as CI does, so the gate cannot pass on a database the image would not run on.
+      - name: Base schema, deploy migrations applied twice, drift check
+        env:
+          E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+        run: node scripts/e2e-server.mjs prepare
+
+      - name: The environment the image runs with
+        env:
+          E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+          E2E_PORT: "3100"
+        run: node scripts/e2e-server.mjs env --out "$RUNNER_TEMP/e2e.env"
+
+      - name: Run the image this deploy would serve
+        id: image
+        env:
+          REFERENCE: ${{ needs.image.outputs.reference }}
+        run: |
+          set -euo pipefail
+          echo "infra-image" > "$RUNNER_TEMP/gate-stage"
+          # --network host so 127.0.0.1 inside the container is the runner: the MySQL above and the port the journeys
+          # dial are both on the host. The env file is the harness's own environment, so the container is configured
+          # exactly as the local server would be rather than by a second list that can drift.
+          docker run -d --name deploy-journeys-api --network host \
+            --env-file "$RUNNER_TEMP/e2e.env" "$REFERENCE"
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:3100/api/health" >/tmp/health.json 2>/dev/null; then
+              echo "the image answers /api/health: $(cat /tmp/health.json)"
+              echo "served=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||""))}catch{process.stdout.write("")}})' < /tmp/health.json)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error title=Infrastructure, not a journey failure::the image never answered /api/health"
+          docker logs deploy-journeys-api | tail -80
+          exit 1
+
+      - name: The image serves the commit this deploy resolved
+        env:
+          SERVED: ${{ steps.image.outputs.served }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          echo "infra-image-identity" > "$RUNNER_TEMP/gate-stage"
+          # The image bakes commit-sha.txt at build time; if that disagrees with the resolved target, the journeys
+          # below would be evidence about a different commit than the one that ships.
+          if [ -z "$SERVED" ]; then
+            echo "::error::the image answered /api/health without a commitSha; cannot show it is the resolved target"
+            exit 1
+          fi
+          if [ "$SERVED" != "$EXPECTED_SHA" ]; then
+            echo "::error::the image serves $SERVED but the deploy resolved $EXPECTED_SHA"
+            exit 1
+          fi
+          echo "the image serves $SERVED, which is the resolved target"
+
+      - name: Seed the test accounts
+        env:
+          E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+          E2E_PORT: "3100"
+        run: |
+          echo "infra-seed" > "$RUNNER_TEMP/gate-stage"
+          node scripts/e2e-server.mjs seed
+
+      - name: Journeys against the image
+        id: journeys
+        env:
+          # The browser is pointed at the container, so Playwright does not start its own server (see
+          # e2e/playwright.config.ts, E2E_BASE_URL). Without this the gate would test a local build, not the image.
+          E2E_BASE_URL: http://127.0.0.1:3100
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/journeys.json
+        run: |
+          set -uo pipefail
+          echo "journeys" > "$RUNNER_TEMP/gate-stage"
+          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json --reporter=list
+          status=$?
+          # How many journeys actually ran. A shard that concludes green having started no browser is the failure this
+          # gate exists to stop, so the count is read from Playwright's own report and published, not inferred.
+          RAN=$(node -e '
+            const fs = require("node:fs");
+            const file = process.env.PLAYWRIGHT_JSON_OUTPUT_NAME;
+            const raw = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+            if (!raw.trim().startsWith("{")) { process.stdout.write("0"); process.exit(0); }
+            const report = JSON.parse(raw);
+            const stats = report.stats ?? {};
+            const ran = Number(stats.expected ?? 0) + Number(stats.unexpected ?? 0) + Number(stats.flaky ?? 0);
+            process.stdout.write(String(Number.isFinite(ran) ? ran : 0));
+          ' || echo 0)
+          echo "journeys ran: $RAN"
+          echo "ran=$RAN" >> "$GITHUB_OUTPUT"
+          exit $status
+
+      - name: Record what this shard actually did
+        if: always()
+        env:
+          SHARD: ${{ matrix.shard }}
+          TARGET_SHA: ${{ inputs.sha }}
+          IMAGE_REFERENCE: ${{ needs.image.outputs.reference }}
+          JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
+        run: |
+          set -uo pipefail
+          # The stage file is written before each step that can fail, so it names what was being attempted even when the
+          # step died without printing anything. That is the difference between "the journeys ran and failed" and "the
+          # gate could not run": one is a broken site, the other a broken pipeline.
+          stage=$(cat "$RUNNER_TEMP/gate-stage" 2>/dev/null || echo "not-started")
+          cat > "$RUNNER_TEMP/gate-outcome.json" <<JSON
+          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}}
+          JSON
+          cat "$RUNNER_TEMP/gate-outcome.json"
+
+      - name: Publish this shard's outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-outcome-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-outcome.json
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Upload the Playwright trace and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-journeys-${{ inputs.sha }}-shard${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            e2e/.results
+            e2e/.report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  evidence:
+    name: gate evidence
+    needs: [image, journeys]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.verdict.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 1
+
+      - name: Collect what each shard did
+        uses: actions/download-artifact@v4
+        with:
+          pattern: gate-outcome-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/gate-outcomes
+
+      - name: Say what ran, and refuse when nothing did
+        id: verdict
+        env:
+          TARGET: ${{ inputs.target }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+          IMAGE: ${{ needs.image.outputs.reference }}
+          JOURNEYS_RESULT: ${{ needs.journeys.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+          OUTCOMES: ${{ runner.temp }}/gate-outcomes
+        run: |
+          set -uo pipefail
+          # Two different incidents, named apart by scripts/journeyGateVerdict.mjs (pinned by its tests): "the journeys
+          # ran and failed" is a broken site, "the gate could not run" is a broken pipeline. The step exits non-zero on
+          # either and the annotation says which, because a refusal that does not say which reads like the other one.
+          verdict=$(node scripts/journeyGateVerdict.mjs --summary "$GITHUB_STEP_SUMMARY")
+          status=$?
+          # The kind goes to the caller even when this step exits non-zero: the deploy decides what to ship from it.
+          kind=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).kind||""))}catch{process.stdout.write("")}})' || true)
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          exit $status

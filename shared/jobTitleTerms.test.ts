@@ -191,6 +191,60 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     expect(rank("Designated Driver", "design")).toBeUndefined();
   });
 
+  // BUG-7438: "intern" was read as the start of any word, so it listed Internal Audit and International Sales roles
+  // (292 of 1,374 live results), and "internship" missed every title written "Intern" or "Interns".
+  it("reads intern as an intern or internship role, never Internal or International", () => {
+    for (const query of ["intern", "interns", "internship"]) {
+      expect(rank("Software Engineering Intern", query), query).toBeDefined();
+      expect(rank("Interns - Marketing", query), query).toBeDefined();
+      expect(rank("Summer Internship 2026", query), query).toBeDefined();
+      expect(rank("Data Science Internships", query), query).toBeDefined();
+      expect(rank("[SO] Internship_Translation Support", query), query).toBeDefined();
+      expect(rank("Staff, Internal Audit", query), query).toBeUndefined();
+      expect(rank("Software Engineer, Internal AI Tools", query), query).toBeUndefined();
+      expect(rank("International Sales Manager", query), query).toBeUndefined();
+      expect(rank("Internationalization Engineer", query), query).toBeUndefined();
+    }
+    expect(rank("Intern", "intern")).toBe(0);
+    expect(rank("Internship", "internship")).toBe(0);
+  });
+
+  // BUG-7477: a role word read as the start of any word listed a different job: "mechanic" gave Mechanical
+  // Engineers (346 of 367 live results), "office" gave Chief Technology Officers (131 of 303), "care" gave
+  // Career roles (62 of 219) and "bar" gave titles naming Barcelona, Bareilly and Barueri.
+  it("reads mechanic, office, care and bar as their own roles, never Mechanical, Officer, Career or a place name", () => {
+    for (const query of ["mechanic", "mechanics"]) {
+      expect(rank("Diesel Mechanic", query), query).toBeDefined();
+      expect(rank("Aircraft Mechanics - Night Shift", query), query).toBeDefined();
+      expect(rank("Senior Mechanical Design Engineer", query), query).toBeUndefined();
+      expect(rank("Engineer I, Mechanical", query), query).toBeUndefined();
+    }
+    for (const query of ["office"]) {
+      expect(rank("Office Manager", query), query).toBeDefined();
+      expect(rank("Front Office Assistant", query), query).toBeDefined();
+      expect(rank("Back Offices Analyst", query), query).toBeDefined();
+      expect(rank("Chief Technology Officer", query), query).toBeUndefined();
+      expect(rank("Security Officer", query), query).toBeUndefined();
+    }
+    for (const query of ["care"]) {
+      expect(rank("Home Care Assistant", query), query).toBeDefined();
+      expect(rank("Carer - Live In", query), query).toBeDefined();
+      expect(rank("Caregiver (Part Time)", query), query).toBeDefined();
+      expect(rank("Career Advisor", query), query).toBeUndefined();
+      expect(rank("Careers Events Coordinator", query), query).toBeUndefined();
+    }
+    for (const query of ["bar"]) {
+      expect(rank("Bar Supervisor", query), query).toBeDefined();
+      expect(rank("Bartender", query), query).toBeDefined();
+      expect(rank("Barback - Weekends", query), query).toBeDefined();
+      expect(rank("Software Engineer - Barcelona", query), query).toBeUndefined();
+      expect(rank("Junior ASM - QR - Bareilly", query), query).toBeUndefined();
+      expect(rank("Store Associate, Barueri", query), query).toBeUndefined();
+    }
+    expect(rank("Mechanic", "mechanic")).toBe(0);
+    expect(rank("Office Manager", "office")).toBeDefined();
+  });
+
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
     expect(rank("Product Designer", "product design")).toBe(1);
     expect(rank("Product Design Manager", "product design")).toBe(1);

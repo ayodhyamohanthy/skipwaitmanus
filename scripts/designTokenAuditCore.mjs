@@ -77,7 +77,7 @@ export const G_VARS = {
   "--g-primary": "#0a0a0a", "--g-primary-hover": "#262626", "--g-primary-pressed": "#404040", "--g-on-primary": "#ffffff", "--g-on-primary-edge": "rgb(255 255 255 / 0.4)",
   "--g-trust": "#1d4ed8", "--g-emerald": "#047857", "--g-amber": "#b45309", "--g-crimson": "#b91c1c",
   "--g-dot": "8px",
-  "--g-font-sans": '"Instrument Sans", system-ui, sans-serif', "--g-font-mono": '"JetBrains Mono", ui-monospace, monospace',
+  "--g-font-sans": '"Instrument Sans", "Instrument Sans Fallback Arial", "Instrument Sans Fallback Roboto", "Instrument Sans Fallback DejaVu", system-ui, sans-serif', "--g-font-mono": '"JetBrains Mono", ui-monospace, monospace',
   "--g-shadow-popover": "0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06)",
   "--g-shadow-drawer": "-1px 0 0 var(--g-hairline), -16px 0 32px -24px rgb(0 0 0 / 0.16)",
   "--g-focus-ring": "0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-ink)",

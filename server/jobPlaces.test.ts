@@ -720,4 +720,24 @@ describe("JOBS-place-word-inside-name: a place word inside another place's name 
     expect(resolver.matcher("New York, NY")(["New York"])).toBe(true);
     expect(resolver.matcher("New York City")(["New York City"])).toBe(true);
   });
+
+  // BUG-7481: after #7418 the "York, England, United Kingdom" filter went from 4,294 jobs to 52, and 51 of those
+  // were still New York or North York text whose part names no known place as a whole (API a4a5d436d, 31 Dec 2026).
+  it("pins every live New York / North York string the York, England filter slipped through", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    for (const location of [
+      "New York City Metropolitan Area",
+      "3409-G LLC: New York City",
+      "New York Metropolitan Area",
+      "North York (Toronto)",
+      "New York City Metro",
+      "New York hubs.",
+      "global hubs (London, New York or San Francisco)",
+    ]) expect(match([location]), location).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    // The parenthetical names Toronto, so North York never matches even the shared "York" name.
+    expect(resolver.matcher("York")(["North York (Toronto)"])).toBe(false);
+    expect(resolver.matcher("York")(["York"])).toBe(true);
+  });
 });
