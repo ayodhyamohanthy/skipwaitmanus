@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-coverage-gaps-full-list",
   "branch": "agent/queue/admin-coverage-gaps-full-list",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-11000000001",
   "dependsOn": [],
   "epic": "ROADMAP",
