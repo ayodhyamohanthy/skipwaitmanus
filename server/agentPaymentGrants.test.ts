@@ -254,6 +254,30 @@ describe("seeker payment-grant endpoint", () => {
     expect(dbStore.rows(seekerAgentGrants)[0]).toMatchObject({ paidReferralsSpent: 2, allowPaidBalanceSpend: false, maxReferralsPerGrant: 0 });
   });
 
+  it("refuses a cap below the referrals already spent, and accepts one equal to it", async () => {
+    resetDb({ grants: [grantRow({ paidReferralsSpent: 2 })] });
+    const payments = createAgentPaymentRouteDeps(async () => dbStore.db as never, { enabled: () => true });
+    const { app } = makeApp({ payments });
+
+    const belowCap: AgentPaymentGrantSettings = {
+      scopes: ["spend:referrals"], allowPaidBalanceSpend: true,
+      maxReferralsPerGrant: 1, allowedBands: ["mid"], allowedPlanIds: [],
+    };
+    const refused = await request(app).post(`/api/seeker/agents/${GRANT}/payment-grant`).send({ settings: belowCap });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toEqual({
+      code: "invalid_settings",
+      error: "You have already used 2 referrals from this cap. Choose 2 or more, or turn paid spending off.",
+    });
+    expect(dbStore.rows(seekerAgentGrants)[0]).toMatchObject({ allowPaidBalanceSpend: false, maxReferralsPerGrant: 0, paidReferralsSpent: 2 });
+
+    const equalCap: AgentPaymentGrantSettings = { ...belowCap, maxReferralsPerGrant: 2 };
+    const saved = await request(app).post(`/api/seeker/agents/${GRANT}/payment-grant`).send({ settings: equalCap });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({ settings: equalCap, spentReferrals: 2 });
+    expect(dbStore.rows(seekerAgentGrants)[0]).toMatchObject({ allowPaidBalanceSpend: true, maxReferralsPerGrant: 2, paidReferralsSpent: 2 });
+  });
+
   it("refuses invalid or authority-widening settings before any write", async () => {
     const payments = createAgentPaymentRouteDeps(async () => dbStore.db as never, { enabled: () => true });
     const { app } = makeApp({ payments });
