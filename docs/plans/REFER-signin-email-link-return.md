@@ -19,7 +19,7 @@ The full evidence is in the decision, recorded on origin/main `e21370c0dd` (31 D
 
 ## What to do (`owns`)
 
-`server/_core/otpLogin.ts`, `server/_core/otpLogin.test.ts`, `server/workEmailOtp.ts`, `server/workEmailOtp.test.ts`, `client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx`, `client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx`, `client/src/pages/goal/sign-in/codeResend.test.tsx`, this packet and its row file.
+`server/_core/otpLogin.ts`, `server/_core/otpLogin.test.ts`, `server/workEmailOtp.ts`, `server/workEmailOtp.test.ts`, `client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx`, `client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx`, `client/src/pages/goal/sign-in/codeResend.test.tsx`, `client/src/pages/goal/sign-in/mobileSignIn.test.tsx` (the existing referrer send-body pin with `?returnTo=%2Fqueue`), this packet and its row file.
 
 1. **Server send route (`server/_core/otpLogin.ts`).** In `POST /api/auth/otp/send`, read `req.body?.returnTo` and validate it with `safeSignInReturnTo(value, origin)` from `@shared/authReturnTo` (the same helper and origin the seeker route uses at `server/_core/seekerEmailCode.ts:76-77`); pass `...(returnTo ? { returnTo } : {})` to `workEmailOtpService.sendCode`. An absent, malformed or external value is ignored and never shown as an error.
 2. **OTP service and message (`server/workEmailOtp.ts`).** Let `sendCode` forward a validated `returnTo` to `sendEmail` for the referrer plane too (`:270`), and let `signInEmailMessage` pass it to `emailSignInLink` for both planes (`:335`). `emailSignInLink` already validates and encodes it. Keep `workEmailConfirmMessage` (the D-494 day-25 / renewal confirm email) unchanged: no returnTo.
