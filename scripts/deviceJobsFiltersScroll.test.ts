@@ -3,8 +3,13 @@
 // read `window.scrollY` synchronously right after `window.scrollTo(0, 600)` while the app's
 // `html { scroll-behavior: smooth }` (client/src/index.css:30) animated the scroll, and the same programmatic
 // scroll could not test the open-sheet lock either way (`overflow: hidden` does not block a programmatic scroll).
-// The open-sheet check reads the lock state directly; the after-close check scrolls instantly; the product's CSS
-// is untouched. These tests read the journey and the stylesheet from source, red first.
+// ASK-assertion-method (31 Dec 2026, amends D-260000 section 2): the after-close scroll was kept as a failing
+// condition then, and it is a reading now. D-260000's own live probe is why: with the sheet open and the lock on, an
+// instant `window.scrollTo` moved scrollY to 600, so "did not move" says nothing about the lock, and an unlocked
+// page with nothing to scroll does not move either. The release is asserted on the lock's own write: the marker the
+// dialog's scroll lock sets on the body (`data-scroll-locked`, react-remove-scroll-bar) and the overflow hidden that
+// marker applies. The product's CSS is untouched. These tests read the journey and the stylesheet from source, red
+// first.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,7 +20,7 @@ const indexCss = readFileSync(path.join(root, "client/src/index.css"), "utf8");
 
 /** The jobs-filters scroll block: the open-sheet lock read, the after-close probe and the problems it raises. */
 function jobsFiltersBlock(source: string): string {
-  const start = source.indexOf("// The scroll lock:");
+  const start = source.indexOf("// The scroll lock, read at the two points");
   const end = source.indexOf("if (problems.length) throw new Error(`jobs filters sheet:", start);
   return start >= 0 && end > start ? source.slice(start, end) : "";
 }
@@ -55,10 +60,25 @@ describe("the device journey's jobs-filters scroll probe (QA-device-filters-scro
     expect(block).toContain('{ name: "jobs-filters.scroll_lock_flag", value: lockedState.locked ?? "none" }');
   });
 
-  it("fails the after-close check when the page did not scroll or the lock was not released", () => {
+  it("asserts the open-sheet lock on the marker the dialog writes and the overflow it applies", () => {
+    // The marker is written by the dialog's scroll lock (react-remove-scroll-bar sets `data-scroll-locked` on body and
+    // injects `body[data-scroll-locked] { overflow: hidden }`), so both halves of this are readings of a real signal and
+    // both can fail. The `||` that preceded them read as two signals when they are one mechanism, and let a missing
+    // marker pass on the overflow alone.
+    expect(openBlock).toContain('document.body.getAttribute("data-scroll-locked")');
+    expect(openBlock).not.toContain('documentElement.getAttribute("data-scroll-locked")');
+    expect(openBlock).toContain('lockApplied: Boolean(locked) && bodyOverflow === "hidden"');
+    expect(openBlock).not.toMatch(/lockApplied:[^\n]*\|\|/);
+  });
+
+  it("fails the after-close check on the released lock, and records the scroll instead of asserting it", () => {
     expect(block).toMatch(/const lockReleased = bodyScrollLocked === "none" && body\.overflow !== "hidden";/);
-    expect(block).toMatch(/if \(!closedAfter\.scrollMoved \|\| !closedAfter\.lockReleased\) \{/);
-    expect(block).toContain("the page could not scroll after the sheet closed, so the lock was not released");
+    expect(block).toMatch(/if \(!closedAfter\.lockReleased\) \{/);
+    // The scroll is a reading: a programmatic one moves a locked page (D-260000's live probe: scrollY 600 with the
+    // lock on) and fails to move an unlocked page with nothing to scroll, so it cannot be a failing condition either way.
+    expect(block).not.toMatch(/scrollMoved \|\|/);
+    expect(block).not.toContain("the page could not scroll after the sheet closed");
+    expect(block).toContain('{ name: "jobs-filters.scroll_restored", value: closedAfter.scrollMoved ? "yes" : "no" }');
   });
 
   it("has no two-argument window.scrollTo call and every window.scrollTo uses behavior instant", () => {

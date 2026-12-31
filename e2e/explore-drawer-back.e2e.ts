@@ -71,6 +71,13 @@ for (const width of [1280, 390]) {
     await firstAsk.click();
     const drawer = page.getByTestId("goal-drawer");
     await expect(drawer.getByRole("heading", { name: "Request a referral" })).toBeVisible();
+    // ASK-focus-attribution (31 Dec 2026): the tap above focuses firstAsk, so "focus is back on the row" after Back
+    // would read as a pass even if the drawer had never taken focus and the app restored nothing. The mechanism, from
+    // the dependency source: GoalDrawer renders Dialog.Content, whose FocusScope mount effect focuses the first tabbable
+    // candidate or the content itself when the previously focused element is outside it (@radix-ui/react-focus-scope
+    // 1.1.7), and GoalDrawer does not override onOpenAutoFocus. So focus must have left the trigger here, and the Back
+    // assertion below then measures a restore rather than the click.
+    await expect(firstAsk, "the drawer takes focus away from the row it opened from").not.toBeFocused();
     await expect(drawer.getByText("Stripe · Staff Platform Engineer")).toBeVisible();
     expect(await page.evaluate(() => new URLSearchParams(window.location.search).get("company"))).toBe("stripe");
     expect(await page.evaluate(() => new URLSearchParams(window.location.search).get("q"))).toBe("stripe");
