@@ -56,3 +56,4 @@ The raw-message sites on `/queue`:
 ## Status
 
 - REFER-queue-network-copy: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-queue-network-error-20270101`. `todo`, no claim or build yet.
+- REFER-queue-network-copy: in progress — DeepSeek · 9c28 — 2027-01-01 — branch agent/queue/refer-queue-network-copy
