@@ -31,6 +31,10 @@ const notFoundStreakMigration = readFileSync(new URL("../drizzle/deploy/0195_job
 // consecutiveRefusals, so this isolated database replays 0196 too. The guard below fails loudly when the list
 // falls behind the schema, which is how the pull request before this line found the missing replay.
 const attemptRecordMigration = readFileSync(new URL("../drizzle/deploy/0196_job_source_attempt_record.sql", import.meta.url), "utf8");
+// JOBS-source-failure-state (31 Dec 2026): the sync selects and writes companyJobSources.lastFailureText and
+// lastFailureAt, so this isolated database replays 0197 too. The guard below fails loudly when the list falls behind
+// the schema.
+const failureStateMigration = readFileSync(new URL("../drizzle/deploy/0197_job_source_failure_state.sql", import.meta.url), "utf8");
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
@@ -76,6 +80,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query(lastFullReadMigration);
       await pool.query(notFoundStreakMigration);
       await pool.query(attemptRecordMigration);
+      await pool.query(failureStateMigration);
       // The list above is hand-kept, so check it against the schema drizzle actually selects: a column the sync
       // reads but this fixture never creates used to surface as "Failed query" on every test in the file, three
       // CI rounds after the migration landed (0185 on 23 Dec 2026, 0188 on 25 Dec 2026).
