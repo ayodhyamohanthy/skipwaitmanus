@@ -50,6 +50,16 @@ describe("PROCESS-id-check", () => {
     expect(violations[0]).toContain("D-004");
   });
 
+  it("names the true next free ID when the register runs past 2^53 (D-7663)", () => {
+    // Number("5000000000000000000001") === Number("5000000000000000000000"): the old next-id message read D-5e+21.
+    const big = row("D-5000000000000000000001", "**A big decision on main.**");
+    const bigOther = row("D-5000000000000000000001", "**A different big decision on this branch.**");
+    const violations = check({ main: register(D1, D2, big), head: register(D1, D2, bigOther) });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("D-5000000000000000000001");
+    expect(violations[0]).toContain("D-5000000000000000000002");
+  });
+
   it("passes the same row merged twice (same first 120 characters on main and the head)", () => {
     const sameStart = `${D3.slice(0, 120)} a later wording past the first 120 characters, which may differ. |`;
     expect(check({ main: register(D1, D2, D3), head: register(D1, D2, sameStart) })).toEqual([]);

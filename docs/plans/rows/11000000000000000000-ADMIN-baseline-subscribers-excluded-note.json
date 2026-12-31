@@ -5,7 +5,7 @@
   "packet": "docs/plans/ADMIN-baseline-subscribers-excluded-note.md",
   "tier": 2,
   "lane": "admin-baseline-subscribers-excluded-note",
-  "branch": "agent/queue/admin-baseline-subscribers-excluded-note",
+  "branch": "agent/queue/admin-baseline-subscribers-excluded-note-20261231",
   "status": "todo",
   "syncedTo": "D-11000000000000000000",
   "dependsOn": [],
