@@ -221,7 +221,7 @@ export function stripTechnicalSkillTerms(rawQuery: string): string {
 /** Role/title words used to prevent loose worldwide discovery hits (e.g. "SOFEL" or "Salesforce") from turning a title query into `company-name`. */
 export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "engineer", "engineering", "developer", "dev", "software", "sde", "swe",
-  "frontend", "backend", "fullstack", "product", "manager", "mgr", "pm",
+  "frontend", "backend", "fullstack", "product", "project", "manager", "mgr", "pm",
   "designer", "design", "ux", "ui", "data", "scientist", "analyst", "analytics",
   "ba", "ml", "ai", "machine", "learning", "artificial", "intelligence",
   "qa", "quality", "assurance", "test", "testing", "sdet",
