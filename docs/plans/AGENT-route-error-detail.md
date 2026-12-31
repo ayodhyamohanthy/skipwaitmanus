@@ -37,3 +37,4 @@
 ## Status
 
 - AGENT-route-error-detail: registered by CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows focus) on `docs/ceo-review-agent-route-error-detail-20261231`. `todo`, no claim or build yet.
+- AGENT-route-error-detail: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f280 — 2026-12-31 — branch agent/queue/agent-route-error-detail
