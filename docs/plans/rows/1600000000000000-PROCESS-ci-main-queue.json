@@ -12,6 +12,7 @@
   "epic": "ROADMAP",
   "owns": [
     ".github/workflows/ci.yml",
+    "scripts/ciMarkerSkip.test.ts",
     "scripts/require-green-release.mjs",
     "scripts/requireGreenRelease.test.ts",
     "scripts/releaseTarget.mjs",
