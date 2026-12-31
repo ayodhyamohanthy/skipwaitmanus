@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bugsFromSummary, planIssueActions } from "./qa-file-bugs.mjs";
 import {
-  ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, SIGNED_IN_RELEASE_ATTEMPTS, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, releaseStable, runLiveQa, shouldRetrySignedIn, signInMessage,
+  ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, SIGNED_IN_RELEASE_ATTEMPTS, SIGNED_IN_RUN_BUDGET_MS, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, releaseStable, runLiveQa, shouldRetrySignedIn, signInMessage,
 } from "./live-qa-signed-in.mjs";
 
 const root = path.resolve(__dirname, "..");
@@ -371,6 +371,59 @@ describe("runLiveQa", () => {
     expect(bugsFromSummary(written)).toEqual([]);
     expect(h.outputs).toEqual([]);
     expect(h.summaries.join("")).toMatch(/Inconclusive: the live release changed during the run/);
+  });
+
+  // #7693: run 53009236047 retried a 15-minute walk after a mid-run web deploy and the job hit its 30-minute
+  // timeout at the 63rd seeker page, so the run was cancelled with no verdict. A retry starts only when another
+  // pass as long as the last one still fits the run's budget; otherwise the run records the inconclusive verdict.
+  it("#7693: retries only while another full pass fits the run budget", () => {
+    const start = { api: API_SHA, web: WEB_SHA };
+    const changed = { api: API_SHA, web: "c".repeat(40) };
+    const minute = 60_000;
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1, elapsedMs: 15 * minute, lastAttemptMs: 15 * minute })).toBe(false);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1, elapsedMs: 2 * minute, lastAttemptMs: 2 * minute })).toBe(true);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1, elapsedMs: SIGNED_IN_RUN_BUDGET_MS / 2, lastAttemptMs: SIGNED_IN_RUN_BUDGET_MS / 2 })).toBe(true);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1, elapsedMs: SIGNED_IN_RUN_BUDGET_MS / 2, lastAttemptMs: SIGNED_IN_RUN_BUDGET_MS / 2 + 1 })).toBe(false);
+  });
+
+  it("#7693: the run budget leaves the job room to start and to write and upload its evidence", () => {
+    // Read the live-qa job block by indentation (comments skipped), never a phrase anywhere in the file.
+    const lines = WORKFLOW.split("\n");
+    const head = lines.indexOf("  live-qa:");
+    expect(head).toBeGreaterThan(0);
+    const block: string[] = [];
+    for (const line of lines.slice(head + 1)) {
+      if (/^  \S/.test(line)) break;
+      if (!/^\s*#/.test(line)) block.push(line);
+    }
+    const timeout = block.map(line => /^    timeout-minutes: (\d+)\s*$/.exec(line)?.[1]).find(Boolean);
+    expect(timeout).toBeDefined();
+    // About 4 minutes of checkout, install and settle run before the walk, and about 2 to write and upload after it.
+    expect(SIGNED_IN_RUN_BUDGET_MS).toBeLessThanOrEqual((Number(timeout) - 6) * 60_000);
+    expect(SIGNED_IN_RUN_BUDGET_MS).toBeGreaterThanOrEqual(15 * 60_000);
+  });
+
+  it("#7693: a mid-run release change with no time for another pass records an inconclusive verdict instead of running out the job", async () => {
+    const h = harness();
+    let webReads = 0;
+    let clock = 0;
+    const fetchText = async (url: string) => {
+      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+      if (url === `${ORIGIN}/`) {
+        webReads += 1;
+        // Each pass reads the release before and after; the after-read lands 15 minutes later, as in run 53009236047.
+        if (webReads % 2 === 0) clock += 15 * 60_000;
+        return `<html><head><meta name="git-commit" content="${webReads === 1 ? WEB_SHA : "c".repeat(40)}"></head></html>`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+    const { code, summary } = await run(h, { fetchText, now: () => clock });
+    expect(code).toBe(0);
+    expect(summary.inconclusive).toBe(true);
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 3);
+    expect(h.lines.join("\n")).not.toMatch(/retrying/);
+    expect(h.lines.join("\n")).toMatch(/would not fit the run's time budget/);
+    expect(bugsFromSummary(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}"))).toEqual([]);
   });
 
   it("captures all four assistant routes in a seeker-only run without assistant actions", async () => {
