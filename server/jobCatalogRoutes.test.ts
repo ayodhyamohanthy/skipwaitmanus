@@ -481,7 +481,7 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
   // samsung are live examples: rows verified, Workday refused every read, pages indistinguishable from unadded.
   it("distinguishes a source that has never published from a company nobody has added", async () => {
     const { app, store } = appWith({
-      findSourceForCompany: async () => ({ lastFetchedAt: null, lastAttemptAt: new Date("2026-12-31T12:00:27Z") }),
+      findSourceForCompany: async () => ({ lastFetchedAt: null, lastAttemptAt: new Date("2026-12-31T12:00:27Z"), consecutiveRefusals: 1 }),
     });
     store.getSourceForCompany.mockResolvedValue(null);
     const res = await request(app).get("/api/companies/acme/jobs");
@@ -489,6 +489,8 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(res.body.source).toBeNull();
     expect(res.body.sourceState).toBe("never-read");
     expect(res.body.lastAttemptAt).toBe("2026-12-31T12:00:27.000Z");
+    // A recent attempt on its own reads as healthy; the refusal count is what says the board never answered.
+    expect(res.body.consecutiveRefusals).toBe(1);
   });
 
   it("keeps a company with no row at all answering exactly what it answered before", async () => {

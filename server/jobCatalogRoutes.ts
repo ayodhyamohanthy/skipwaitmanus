@@ -122,7 +122,12 @@ export type JobCatalogRouteDeps = {
    * deliberately hides a row that has never published - there is nothing behind it to list - but the answer it hides
    * behind is byte-identical to a company nobody has ever touched. With this, the route can say which it is.
    */
-  findSourceForCompany?: (companyId: number) => Promise<{ lastFetchedAt?: Date | null; lastAttemptAt?: Date | null } | null>;
+  findSourceForCompany?: (companyId: number) => Promise<{
+    lastFetchedAt?: Date | null;
+    lastAttemptAt?: Date | null;
+    /** How many reads in a row have been refused: with lastAttemptAt it says "tried and turned away", not "fine". */
+    consecutiveRefusals?: number | null;
+  } | null>;
   maybeRefresh: (source: CatalogSourceRow) => void;
   now?: () => Date;
   /** Reads the board once before a source is created, the same reader the catalog sync uses. */
@@ -322,7 +327,14 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         // "nobody has ever added this company" are different answers and the page could not tell them apart (#7566).
         const hidden = deps.findSourceForCompany ? await deps.findSourceForCompany(company.id).catch(() => null) : null;
         if (!hidden) return res.json(unavailable);
-        return res.json({ ...unavailable, sourceState: "never-read" as const, lastAttemptAt: hidden.lastAttemptAt ?? null });
+        // lastAttemptAt alone would read as "it tried recently, so it is fine". The refusal count is what makes the
+        // pair honest: three Workday rows were attempted at 12:00:27Z and refused, and 0 versus 3 says which.
+        return res.json({
+          ...unavailable,
+          sourceState: "never-read" as const,
+          lastAttemptAt: hidden.lastAttemptAt ?? null,
+          consecutiveRefusals: hidden.consecutiveRefusals ?? 0,
+        });
       }
       // Fetch on open: a source stale for over an hour refreshes, at most one
       // trigger per minute. An unverified row is never synced (the catalog reads only verified and failing), so
