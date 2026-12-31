@@ -721,6 +721,22 @@ describe("JOBS-place-word-inside-name: a place word inside another place's name 
     expect(resolver.matcher("New York City")(["New York City"])).toBe(true);
   });
 
+  // BUG-7547: live API 74fda109b (31 Dec 2026 11:35Z) returned 3 jobs for location=York, England, two of them at
+  // "North York" / "Ontario, Canada". The sibling entry names a known place outside every area York, England names,
+  // so the unresolved "North York" part belongs there; text with no sibling evidence still matches by its words.
+  it("BUG-7547: North York beside Ontario, Canada never takes York, England jobs", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    expect(match(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York", "Toronto"])).toBe(false);
+    expect(match(["North York", "Ontario"])).toBe(false);
+    expect(resolver.matcher("York")(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York"])).toBe(true);
+    expect(resolver.matcher("York")(["North York"])).toBe(true);
+    expect(match(["North York (Toronto)"])).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+  });
+
   // BUG-7481: after #7418 the "York, England, United Kingdom" filter went from 4,294 jobs to 52, and 51 of those
   // were still New York or North York text whose part names no known place as a whole (API a4a5d436d, 31 Dec 2026).
   it("pins every live New York / North York string the York, England filter slipped through", () => {

@@ -9,10 +9,23 @@
 import { and, desc, eq, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { jobRuns } from "../drizzle/schema";
+import { JOB_RUN_ERROR_MAX } from "../shared/scheduledJobs";
 import { getDb } from "./db";
-import { isDuplicateEntryError } from "./schemaReconcile";
+import { isDuplicateEntryError, redactReconcileLogText } from "./schemaReconcile";
 
 export type JobRunRecord = typeof jobRuns.$inferSelect;
+
+/** A running row whose lease expired before any runner recorded its outcome (OPS-run-record-honest). */
+export type AbandonedJobRun = {
+  id: number;
+  jobName: string;
+  windowKey: string;
+  attempt: number;
+  processedCount: number;
+  failedCount: number;
+  leaseOwner: string;
+  leaseExpiresAt: Date;
+};
 
 export type JobRunClaim = {
   jobName: string;
@@ -49,6 +62,12 @@ export interface JobRunStore {
    * health probe holds one pool connection instead of one per job.
    */
   latestSucceededByName?(jobNames: readonly string[]): Promise<Map<string, Date>>;
+  /**
+   * Settles every running row whose lease expired before `now` as failed by compare-and-set, returning only the
+   * rows this call changed. A run whose process died otherwise stays running forever and is invisible to the
+   * daily ops job_exhausted finding.
+   */
+  abandonExpired?(now: Date): Promise<AbandonedJobRun[]>;
 }
 
 export class JobRunStoreUnavailableError extends Error {
@@ -107,6 +126,22 @@ export function createMysqlJobRunStore(): JobRunStore {
         .set({ status: completion.status, finishedAt: completion.finishedAt, processedCount: completion.processedCount, failedCount: completion.failedCount, error: completion.error })
         .where(and(eq(jobRuns.jobName, completion.jobName), eq(jobRuns.windowKey, completion.windowKey), eq(jobRuns.leaseOwner, completion.leaseOwner), eq(jobRuns.status, "running")));
       return result.affectedRows === 1;
+    },
+    async abandonExpired(now) {
+      const db = await requireDb();
+      const stale = await db.select({
+        id: jobRuns.id, jobName: jobRuns.jobName, windowKey: jobRuns.windowKey, attempt: jobRuns.attempt,
+        processedCount: jobRuns.processedCount, failedCount: jobRuns.failedCount, leaseOwner: jobRuns.leaseOwner, leaseExpiresAt: jobRuns.leaseExpiresAt,
+      }).from(jobRuns).where(and(eq(jobRuns.status, "running"), lt(jobRuns.leaseExpiresAt, now)));
+      const abandoned: AbandonedJobRun[] = [];
+      for (const row of stale) {
+        const error = redactReconcileLogText(`abandoned: lease expired at ${row.leaseExpiresAt.toISOString()} before the run recorded an outcome`).slice(0, JOB_RUN_ERROR_MAX);
+        const [result] = await db.update(jobRuns)
+          .set({ status: "failed", finishedAt: now, error })
+          .where(and(eq(jobRuns.id, row.id), eq(jobRuns.status, "running"), lt(jobRuns.leaseExpiresAt, now)));
+        if (result.affectedRows === 1) abandoned.push(row);
+      }
+      return abandoned;
     },
     async latest(jobName, status) {
       const db = await requireDb();

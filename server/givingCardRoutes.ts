@@ -9,13 +9,15 @@
 // no user id, email, name, rank, sort key or badge. A non-opted-in referrer answers 404 and is never
 // shown or compared. Every count says verified (ATS receipt D-179 or both-side reports) or reported.
 import type { Express, Request, Response } from "express";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import {
-  accountPreferences, atsReferralProofs, profiles, referralOutcomeReports, referralRequests,
-  referralTransitionEvents, referrerFastTrackLinks,
+  accountPreferences, atsReferralProofs, canonicalPeople, profiles, referralOutcomeReports, referralRequests,
+  referralTransitionEvents, referrerFastTrackLinks, users,
 } from "../drizzle/schema";
 import { companySlugFromDomain } from "../shared/companies";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
+import { isSandboxAccount } from "../shared/sandboxRequests";
 import { referralOutcomeValueSchema } from "../shared/referralOutcomes";
 import {
   GIVING_CARD_DEFAULT_SETTINGS, GIVING_CARD_LOAD_ERROR, GIVING_CARD_SIGN_IN_ERROR, GIVING_CARD_UNVERIFIED_ERROR,
@@ -207,12 +209,14 @@ async function resolveShareUrlFromDb(userId: number, origin: string): Promise<st
 }
 
 async function verifyFastTrackReferrer(link: {
-  referrerId: number; companyDomain: string; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null;
-}): Promise<boolean> {
+  referrerId: number; companyDomain: string; accountType: string | null; workEmailDomain: string | null;
+  workEmailVerifiedAt: Date | null; workEmailBouncedAt: Date | null; ownerEmail: string | null;
+}, nowMs: number = Date.now()): Promise<boolean> {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const family = await resolveListedCompanyDomainFamily(db, link.companyDomain);
-  return isVerifiedEmployeeOfCompany(link, family.domains);
+  if (!isVerifiedEmployeeOfCompany(link, family.domains)) return false;
+  return isReferrerReverifyCurrent(link.workEmailVerifiedAt, nowMs, link.workEmailBouncedAt) || isSandboxAccount(link.ownerEmail);
 }
 
 async function resolveLinkReferrerFromDb(linkCode: string): Promise<number | null> {
@@ -223,8 +227,14 @@ async function resolveLinkReferrerFromDb(linkCode: string): Promise<number | nul
   const [link] = await db.select({
     referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain,
     accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+    workEmailBouncedAt: profiles.workEmailBouncedAt, ownerEmail: users.email,
   }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId))
-    .where(and(eq(referrerFastTrackLinks.linkCode, normalized), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+    .innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .where(and(
+      eq(referrerFastTrackLinks.linkCode, normalized), eq(referrerFastTrackLinks.isActive, true),
+      eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)),
+    )).limit(1);
   return link && await verifyFastTrackReferrer(link) ? link.referrerId : null;
 }
 
@@ -237,8 +247,14 @@ async function resolveVanityReferrerFromDb(companySlug: string, vanityAlias: str
   const [link] = await db.select({
     referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain,
     accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+    workEmailBouncedAt: profiles.workEmailBouncedAt, ownerEmail: users.email,
   }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId))
-    .where(and(eq(referrerFastTrackLinks.vanityAlias, alias), eq(referrerFastTrackLinks.isActive, true))).limit(1);
+    .innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .where(and(
+      eq(referrerFastTrackLinks.vanityAlias, alias), eq(referrerFastTrackLinks.isActive, true),
+      eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)),
+    )).limit(1);
   if (!link || companySlugFromDomain(link.companyDomain) !== slug) return null;
   return await verifyFastTrackReferrer(link) ? link.referrerId : null;
 }
@@ -250,10 +266,17 @@ async function resolveHandleReferrerFromDb(handle: string): Promise<number | nul
   if (!db) throw new Error("Database unavailable");
   const [profile] = await db.select({
     userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
-    workEmailVerifiedAt: profiles.workEmailVerifiedAt, visibility: profiles.profileVisibility,
-  }).from(profiles).where(eq(profiles.handle, normalized)).limit(1);
+    workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt,
+    visibility: profiles.profileVisibility, ownerEmail: users.email,
+  }).from(profiles).innerJoin(users, eq(users.id, profiles.userId))
+    .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+    .where(and(
+      eq(profiles.handle, normalized), eq(users.suspended, false),
+      or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)),
+    )).limit(1);
   if (!profile || profile.visibility === "private") return null;
   if (!isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain ?? "")) return null;
+  if (!isReferrerReverifyCurrent(profile.workEmailVerifiedAt, Date.now(), profile.workEmailBouncedAt) && !isSandboxAccount(profile.ownerEmail)) return null;
   return profile.userId;
 }
 

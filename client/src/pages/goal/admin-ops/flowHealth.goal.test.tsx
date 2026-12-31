@@ -237,7 +237,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText("Signal quality behind the numbers above.")).toBeTruthy();
   });
 
-  it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
+  it("counts the 3+ supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
     // 12 waiting companies in the table, none with 3 available referrers; the summary counts
     // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.
     const truncated = {
@@ -252,6 +252,18 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
     expect(screen.getByText(/top 12 of 15 verified companies/)).toBeTruthy();
+  });
+
+  // D-50000000000000000000 / ADMIN-supply-bar-copy: the supply line states the current rule - the
+  // 3x3 bar is the D-064 supply sprint target, not a pass gate (D-046 removed the supply gate);
+  // the superseded D-037 "turning passes on" sentence must not come back.
+  it("states the D-064 3x3 supply sprint target instead of the superseded D-037 pass bar", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.getByText(/The 3×3 bar is the D-064 supply sprint target: three outside companies with at least three available verified referrers each\. It does not gate checkout; what is on sale is decided in the pricing path\./)).toBeTruthy();
+    expect(screen.queryByText(/D-037 supply bar/i)).toBeNull();
+    expect(screen.queryByText(/turning passes on/i)).toBeNull();
   });
 
   it("shows the D-064 1+ and 2+ available counts beside the 3+ supply bar when the API provides them (D-805)", async () => {

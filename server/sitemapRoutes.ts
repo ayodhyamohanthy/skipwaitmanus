@@ -190,10 +190,29 @@ async function listStoreJobsSitemap(nowMs: number, childIndex = 0): Promise<{ jo
   if (!JOBS_RESULTS_V2) return { jobs: [], note: "unavailable" };
   const store = createJobExplorerStore({ now: () => new Date(nowMs) });
   const start = childIndex * JOB_SITEMAP_MAX_URLS;
+  const capacity = SITEMAP_JOB_CHILD_PATHS.length * JOB_SITEMAP_MAX_URLS;
+  const noteFor = (eligible: number, listedTotal: number, found: number, jobs: number): string => {
+    const capped = eligible - listedTotal;
+    const titlesMissing = found - jobs;
+    return [
+      capped > 0 ? `capped=${capped}` : null,
+      titlesMissing > 0 ? `titles_missing=${titlesMissing}` : null,
+    ].filter(Boolean).join(", ") || "ok";
+  };
+  if (typeof store.sitemapSlice === "function") {
+    const slice = await store.sitemapSlice(start, JOB_SITEMAP_MAX_URLS);
+    const eligible = slice.total;
+    const listedTotal = Math.min(eligible, capacity);
+    const end = Math.min(start + JOB_SITEMAP_MAX_URLS, listedTotal);
+    const want = Math.max(0, end - start);
+    const found = want > 0 ? slice.jobs.slice(0, want) : [];
+    const jobs = found.flatMap(job => typeof job.title === "string" && job.title.trim().length > 0 ? [{ id: job.id, title: job.title, lastmod: job.lastmod }] : []);
+    return { jobs, note: noteFor(eligible, listedTotal, found.length, jobs.length) };
+  }
+  // Compatibility for callers whose store predates the bounded slice read: same old page + title-chunk path.
   const firstPage = Math.floor(start / JOB_SITEMAP_PAGE_SIZE);
   const first = await store.sitemapPage(firstPage);
   const eligible = first.total;
-  const capacity = SITEMAP_JOB_CHILD_PATHS.length * JOB_SITEMAP_MAX_URLS;
   const listedTotal = Math.min(eligible, capacity);
   const end = Math.min(start + JOB_SITEMAP_MAX_URLS, listedTotal);
   const want = Math.max(0, end - start);
@@ -221,13 +240,7 @@ async function listStoreJobsSitemap(nowMs: number, childIndex = 0): Promise<{ jo
     const title = titles.get(job.id);
     return typeof title === "string" && title.trim().length > 0 ? [{ id: job.id, title, lastmod: job.lastmod }] : [];
   });
-  const capped = eligible - listedTotal;
-  const titlesMissing = found.length - jobs.length;
-  const note = [
-    capped > 0 ? `capped=${capped}` : null,
-    titlesMissing > 0 ? `titles_missing=${titlesMissing}` : null,
-  ].filter(Boolean).join(", ") || "ok";
-  return { jobs, note };
+  return { jobs, note: noteFor(eligible, listedTotal, found.length, jobs.length) };
 }
 
 function originOf(req: Request): string {

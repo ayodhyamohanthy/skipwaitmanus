@@ -26,9 +26,9 @@ function reset(rows: Row[]) {
       { id: 3, suspended: false },
     ]],
     [users, [
-      { id: 1, role: "job_seeker", suspended: false, canonicalPersonId: 1 },
-      { id: 2, role: "admin", suspended: true, canonicalPersonId: 2 },
-      { id: 3, role: "job_seeker", suspended: true, canonicalPersonId: 3 },
+      { id: 1, role: "job_seeker", suspended: false, canonicalPersonId: 1, email: "seeker@acme.com" },
+      { id: 2, role: "admin", suspended: true, canonicalPersonId: 2, email: "admin@skipwait.me" },
+      { id: 3, role: "job_seeker", suspended: true, canonicalPersonId: 3, email: "qa@reviewer.skipwait.me" },
     ]],
     [operationalActivityLogs, rows],
   ]);
@@ -70,10 +70,10 @@ describe("activation funnel window reads (D-1483, ADMIN-activation-funnel-window
     const db = store.db as unknown as Parameters<typeof readActivationAuthEventsSince>[0];
     const rows = await readActivationAuthEventsSince(db, new Date(SINCE), 2);
     expect(rows.map(row => row.actorUserId)).toEqual([1, 2, 3, 9]);
-    expect(rows[0]).toMatchObject({ role: "job_seeker", userSuspended: false, personSuspended: false });
-    expect(rows[1]).toMatchObject({ role: "admin", userSuspended: true, personSuspended: true });
-    expect(rows[2]).toMatchObject({ role: "job_seeker", userSuspended: true, personSuspended: false });
-    expect(rows[3]).toMatchObject({ role: null, userSuspended: null, personSuspended: null });
+    expect(rows[0]).toMatchObject({ role: "job_seeker", userSuspended: false, personSuspended: false, email: "seeker@acme.com" });
+    expect(rows[1]).toMatchObject({ role: "admin", userSuspended: true, personSuspended: true, email: "admin@skipwait.me" });
+    expect(rows[2]).toMatchObject({ role: "job_seeker", userSuspended: true, personSuspended: false, email: "qa@reviewer.skipwait.me" });
+    expect(rows[3]).toMatchObject({ role: null, userSuspended: null, personSuspended: null, email: null });
     expect(rows.every(row => !("id" in row))).toBe(true);
   });
 
@@ -93,9 +93,9 @@ describe("activation funnel window reads (D-1483, ADMIN-activation-funnel-window
     const db = store.db as unknown as Parameters<typeof readActivationDraftSavesSince>[0];
     const rows = await readActivationDraftSavesSince(db, new Date(SINCE), 2);
     expect(rows.map(row => row.actorUserId)).toEqual([1, 2, 1, 1, 9]);
-    expect(rows[0]).toMatchObject({ role: "job_seeker", userSuspended: false, personSuspended: false });
-    expect(rows[1]).toMatchObject({ role: "admin", userSuspended: true, personSuspended: true });
-    expect(rows[4]).toMatchObject({ role: null, userSuspended: null, personSuspended: null });
+    expect(rows[0]).toMatchObject({ role: "job_seeker", userSuspended: false, personSuspended: false, email: "seeker@acme.com" });
+    expect(rows[1]).toMatchObject({ role: "admin", userSuspended: true, personSuspended: true, email: "admin@skipwait.me" });
+    expect(rows[4]).toMatchObject({ role: null, userSuspended: null, personSuspended: null, email: null });
     expect(rows.every(row => !("id" in row))).toBe(true);
   });
 

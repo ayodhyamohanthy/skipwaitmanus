@@ -29,6 +29,13 @@ export const TARGET_CAP = 25;
 /** How many green pull-request runs the same-tree search reads before giving up (QUEUE-pr-same-tree-target). */
 export const PR_TREE_CANDIDATES = 20;
 /**
+ * PROCESS-ci-main-queue (31 Dec 2026): main pushes share one serialised concurrency group, so most of main's
+ * newest runs are superseded (cancelled pending) before they start. The walk must still reach the newest completed
+ * green main run even when more superseded pushes than the cap sit above it, so the green runs are always
+ * candidates and only this many newest non-green runs are added for the identical-tree borrow.
+ */
+export const RECENT_UNTESTED_CANDIDATES = 5;
+/**
  * RELEASE-walk-has-a-budget (28 Dec 2026): the walk costs several API reads per candidate, so a cap of 25 does not
  * fit in the step that runs it - measured 28 Dec, cap 8 took 37 s, cap 10 took 45 s, and cap 25 never finished: the
  * step was killed at 2m02s with a bare exit 1 and no output at all, which reads like a decision and is not one. The
@@ -42,6 +49,31 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 
 const runLabel = r => `CI run ${r.id} (${r.head_sha.slice(0, 9)})`;
 
+/** Every required job ran on this head and passed. The same rule scripts/journeyEvidence.mjs applies to an own run. */
+const requiredJobsPassed = (jobs, head) => REQUIRED_JOBS.every(name => {
+  const named = jobs.filter(j => j.name === name);
+  return named.length > 0 && named.every(j => j.status === "completed" && j.conclusion === "success" && j.head_sha === head);
+});
+
+/**
+ * PROCESS-ci-main-queue (31 Dec 2026): CI-main-journeys made a push to main run the full suite and the journeys in
+ * one shard (e2e journeys (shard 1/1)), so a completed green main push run of this commit is complete evidence about
+ * its own tree - the same own-run rule the release gate reads. Under serialised main pushes most landed merges have
+ * no pull-request chain of green intervening commits any more, and this own run is what makes them deployable.
+ */
+async function ownPushRunEvidence({ gh, sha, ownRuns }) {
+  const candidates = (ownRuns ?? await gh.ciRunsOf(sha))
+    .filter(r => r.path === CI_WORKFLOW && (r.event === "push" || r.event === "workflow_dispatch") && r.status === "completed" && r.conclusion === "success" && r.head_sha === sha)
+    .sort((a, b) => b.id - a.id);
+  for (const run of candidates) {
+    const jobs = await gh.ciJobs(run.id);
+    if (!requiredJobsPassed(jobs, sha)) continue;
+    if (journeyProblem(jobs, sha, `CI run ${run.id}`)) continue;
+    return { qualified: true, run, head: sha, why: `its own CI run ${run.id} tested this exact tree with the required jobs and the journeys executed` };
+  }
+  return null;
+}
+
 /** Why this merge commit's own tree did not execute the journeys, in one clause. */
 async function skipReason({ gh, sha, first }) {
   const files = await gh.compareFiles(first, sha);
@@ -52,8 +84,10 @@ async function skipReason({ gh, sha, first }) {
 }
 
 /**
- * Did this commit's own tree actually run the journeys? For a merge commit the only run that can have done so is the
- * pull-request run of its second parent: a push to main has no journey lane at all.
+ * Did this commit's own tree actually run the journeys? Its own completed CI run is asked first - a merge-queue run
+ * of the merged tree, or a main push run (which runs the full suite and the journeys in one shard since
+ * CI-main-journeys). An older merge commit whose push run predates that may still answer with the pull-request run
+ * of its second parent.
  */
 export async function journeyEvidence({ gh, sha }) {
   // MERGE-QUEUE-evidence (29 Dec 2026): with a merge queue, GitHub tests the merged tree on a gh-readonly-queue
@@ -72,6 +106,8 @@ export async function journeyEvidence({ gh, sha }) {
       return { qualified: true, run: queued, head: sha, why: `its own merge-queue CI run ${queued.id} tested this exact tree with the journeys executed` };
     }
   }
+  const ownPush = await ownPushRunEvidence({ gh, sha, ownRuns: own });
+  if (ownPush) return ownPush;
   const parents = await gh.commitParents(sha);
   if (parents.length !== 2) {
     // RELEASE-evidence-one-function (owner, 31 Dec 2026): a squash commit has no pull request to name it, but its
@@ -202,14 +238,18 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
   const recent = (await gh.recentMainRuns(cap))
     .filter(r => r.path === CI_WORKFLOW && r.head_branch === RELEASE_BRANCH)
     .sort((a, b) => b.id - a.id);
+  // PROCESS-ci-main-queue (31 Dec 2026): with serialised main pushes most of main's newest runs are superseded
+  // (cancelled pending) before they start, so slicing the union of recent and green to `cap` dropped the newest
+  // completed green run behind them. Green runs are always kept; only the newest few non-green runs join them for
+  // the identical-tree borrow.
+  const untestedRecent = recent.filter(r => !greenHeads.has(r.head_sha)).slice(0, RECENT_UNTESTED_CANDIDATES);
   const candidates = [];
   const seen = new Set();
-  for (const r of [...recent, ...green].sort((a, b) => b.id - a.id)) {
+  for (const r of [...green, ...untestedRecent].sort((a, b) => b.id - a.id)) {
     if (seen.has(r.head_sha)) continue;
     seen.add(r.head_sha);
     candidates.push({ sha: r.head_sha, green: greenHeads.has(r.head_sha) });
   }
-  candidates.splice(cap);
   const gap = [];
   const startedAt = now();
   const expired = () => now() - startedAt >= budgetMs;
@@ -255,7 +295,10 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
         walk: { examined: gap.length + 1, candidates: candidates.length, reads, elapsedMs: now() - startedAt, budgetMs },
       };
     }
-    gap.push({ sha, why: evidence.why });
+    const noVerdict = own.length > 0 && own.every(r => r.status === "completed" && NO_VERDICT.has(r.conclusion ?? ""));
+    gap.push({ sha, why: noVerdict
+      ? `its own CI run reached no verdict (${own.map(r => r.conclusion ?? "no verdict").join(", ")}); it is stepped over, not refused: a later completed green main run tests a tree that includes it`
+      : evidence.why });
   }
   // The budget stopped the walk: name what it never reached, so a slow walk is never mistaken for a verdict.
   if (stoppedAt !== null) {

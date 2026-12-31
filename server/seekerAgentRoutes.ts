@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import type { EmployerUnlockCheckoutAnswer } from "./employerRoutes";
 import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
 import { skippyAccessSchema } from "../shared/skippyAccess";
@@ -95,6 +96,7 @@ import { RESUME_AUTOFILL_ENABLED, resumeAutofillInputSchema, resumeAutofillRespo
 import type { ResumeAutofillRunResult } from "./resumeAutofillRoutes";
 import type { ReasonsCoachBudgetAdmission, ReasonsCoachCapability } from "./reasonsCoachBudgetStore";
 import type { ReasonsCoachCallResult } from "./reasonsCoachProvider";
+import type { JobLinkPreviewRequestOutcome } from "./jobLinkPreviewRoutes";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -234,11 +236,13 @@ import {
   type AgentEmployerAtsConnection,
   agentEmployerTalentUnlockResultSchema,
   agentEmployerTalentUnlockInsufficientSchema,
+  agentEmployerUnlockCreditsPurchaseResponseSchema,
   agentEmployerOpportunitiesResponseSchema,
   agentEmployerOpportunityPostSchema,
   agentEmployerOpportunityPostResponseSchema,
   type AgentEmployerOpportunityPostInput,
   type AgentEmployerOpportunityPostResponse,
+  agentEmployerSponsorResponseSchema,
   agentEmployerSpendResponseSchema,
   agentPrivacyRequestSchema,
   agentPrivacyRequestsResponseSchema,
@@ -328,6 +332,7 @@ import {
   agentReferrerSlackWebhookDisconnectResponseSchema,
   agentPaymentGrantStateSchema,
   agentAgentEventsResponseSchema,
+  agentJobLinkPreviewResponseSchema,
   agentReferrerReviewBodySchema,
   agentReferrerOneClickReviewBodySchema,
   agentReferrerReviewResponseSchema,
@@ -424,7 +429,7 @@ import { parsePreferencesPatch } from "./accountPreferences";
 import type { AccountPreferences } from "../shared/accountPreferences";
 import type { LanguageCode } from "../shared/languages";
 import { AskInviteCapReachedError, AskInviteClaimError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
-import { DocumentValidationError } from "./documentValidation";
+import { DocumentValidationError, validatePrivateDocument } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
@@ -546,6 +551,16 @@ export type SeekerAgentStore = {
   countDraftsSince: (grantId: number, since: Date) => Promise<number>;
   listEvents: (userId: number, grantId: number, limit: number) => Promise<EventRow[]>;
   recordEvent: (input: { userId: number; grantId: number | null; agentName: string; action: string; outcome: "success" | "denied" | "failure"; detail?: string | null }) => Promise<void>;
+};
+
+/** The document row the agent download route serves: the same attachment fields the person route reads. */
+export type AgentAccessibleDocument = {
+  id: number;
+  ownerId: number;
+  fileName: string;
+  mimeType: string;
+  fileKey?: string;
+  referralRequestId?: number | null;
 };
 
 export type SeekerAgentRouteDeps = {
@@ -944,6 +959,18 @@ export type SeekerAgentRouteDeps = {
   requestResumes?: {
     list: (userId: number, requestId: number) => Promise<Array<{ id: number; fileName: string; createdAt: Date }> | null>;
     remove: (userId: number, requestId: number, attachmentId: number) => Promise<{ removed: true } | undefined>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the grant owner's own readable referral document,
+   * through the same `getAccessibleReferralAttachment` access check (owner, or accepted referrer while document access
+   * is active), block rule, document validation and storage readers the person's GET /api/documents/:attachmentId
+   * route uses, always on the grant owner's own user id. Optional so an older caller answers 503.
+   */
+  documents?: {
+    getAccessible: (userId: number, attachmentId: number) => Promise<AgentAccessibleDocument | undefined>;
+    blockedRequestIds: (userId: number, requestIds: number[]) => Promise<Set<number>>;
+    storageGetBytes?: (key: string) => Promise<Buffer | Uint8Array | undefined>;
+    storageGetSignedUrl: (key: string) => Promise<string>;
   };
   /**
    * D-443 (2), AGENT-ACT-resume-autofill: the person's own resume-based profile and
@@ -1416,12 +1443,18 @@ export type SeekerAgentRouteDeps = {
    * seeker notification the person's `POST /api/employer/talent/:displayRef/intro` calls. D-800000000
    * (AGENT-ACT-employer-account) adds `openAccount`, the same `ensureEmployerAccount` transaction the
    * person's `POST /api/employer/account` calls, and `primaryEmail`, the verified sign-in email it
-   * uses as the billing email. D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`,
-   * the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
+   * uses as the billing email. D-7000000000 (AGENT-ACT-employer-sponsor) adds `sponsorOpportunity`,
+   * the same `sponsorCompanyOpportunity` transaction the person's
+   * `POST /api/employer/opportunities/:opportunityId/sponsor` calls, and `sponsorEnabled`, the D-040
+   * paid-placement pause switch (nothing is charged while paused). D-100000000
+   * (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`, the same
+   * `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
    * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. D-2000000000
    * (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below (`employerAts`).
-   * Buying unlock credits and sponsoring a role stay person-only. Optional so an older caller
-   * answers 503 until wired.
+   * D-200000000000 (AGENT-ACT-employer-unlock-credits) adds `purchaseUnlockCredits`, the same
+   * unlock-credit checkout helper the person's `POST /api/employer/unlock-credits/purchase` calls
+   * (pack catalog, Idempotency-Key intent binding, replay/busy/blocked/reconcile and Razorpay order).
+   * Optional so an older caller answers 503 until wired.
    */
   employerTools?: {
     account: (userId: number) => Promise<AgentEmployerAccountSourceRow | undefined>;
@@ -1432,9 +1465,19 @@ export type SeekerAgentRouteDeps = {
     spendHistory: (userId: number) => Promise<AgentEmployerSpendSourceRow[]>;
     isEmployer: (userId: number) => Promise<boolean>;
     publishOpportunity: (userId: number, input: AgentEmployerOpportunityPostInput) => Promise<AgentEmployerOpportunityPostResponse["opportunity"]>;
+    sponsorOpportunity?: (userId: number, opportunityId: number, input: { tier: "featured" | "spotlight"; idempotencyKey: string }) => Promise<{
+      opportunityId: number;
+      tier: "featured" | "spotlight";
+      sponsoredUntil: Date | string;
+      creditsSpent: number;
+      credits: number;
+      replayed: boolean;
+    }>;
+    sponsorEnabled?: () => boolean;
     talentProfile?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentProfileLookup | undefined>;
     talentIntro?: (userId: number, displayRef: string) => Promise<{ status: "created" | "existing" | "requires_unlock" | "not_found" }>;
     unlockTalent?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentUnlockResult>;
+    purchaseUnlockCredits?: (userId: number, input: { pack: "starter" | "growth" | "scale"; idempotencyKey: string }) => Promise<EmployerUnlockCheckoutAnswer>;
   };
   /**
    * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
@@ -1875,6 +1918,15 @@ export type SeekerAgentRouteDeps = {
     renew: (userId: number, opportunityId: number, nowMs: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
     close: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
   };
+  /**
+   * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): a pasted job link's preview through the
+   * same `previewJobLinkRequest` pipeline the person's POST /api/job-link/preview route uses (the
+   * same URL validation, own-job-page, permitted-board, Workday, SmartRecruiters and SuccessFactors
+   * catalog branches, forbidden-host rules, previewJobLink and employer-suggestion defaults), never
+   * recording a browser visit funnel count. Optional so an older caller answers 503 typed and never
+   * calls the preview.
+   */
+  jobLinkPreview?: (url: string) => Promise<JobLinkPreviewRequestOutcome>;
   now?: () => number;
 };
 
@@ -2102,6 +2154,15 @@ async function authenticateAgent(req: Request, deps: SeekerAgentRouteDeps, nowMs
   if (await deps.store.isPaused(grant.userId)) return { ok: false, status: 403, error: AGENT_ERROR.paused, grant };
   if (agentCallLimited(grant.id, nowMs)) return { ok: false, status: 429, error: AGENT_ERROR.rateLimited, grant };
   return { ok: true, grant };
+}
+
+/**
+ * D-494 (REFER-action-freshness): a work-email access verdict that still needs re-verifying is treated as
+ * unverified, so the route answers its existing 403 unverified error instead of acting on the grant owner's behalf.
+ */
+function referrerAccessUnverified(access: unknown): boolean {
+  return !access || (typeof access === "object" && access !== null
+    && (access as { reverifyRequired?: unknown }).reverifyRequired === true);
 }
 
 export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDeps) {
@@ -2470,7 +2531,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.referrerClaimUnverified });
     }
@@ -2556,7 +2617,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.referrerHandoffUnverified });
     }
@@ -2658,7 +2719,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
       }
@@ -2713,7 +2774,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.referrerDecision) return unavailable();
     try {
       const access = await deps.referrerDecision.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerDecisionUnverified });
       }
@@ -2781,7 +2842,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
     }
@@ -2841,7 +2902,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       return unavailable();
     }
-    if (!access) {
+    if (referrerAccessUnverified(access)) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
       return noStore(res).status(403).json({ error: AGENT_ERROR.prepNoteUnverified });
     }
@@ -4345,7 +4406,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerImpactMe.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactMeUnverified });
       }
@@ -4378,7 +4439,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerImpactSummary.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerImpactUnverified });
       }
@@ -4419,7 +4480,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerInbox.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerInboxUnverified });
       }
@@ -4529,7 +4590,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await availabilityDep.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAvailabilityUnverified });
       }
@@ -6396,6 +6457,55 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-job-link-preview (D-443 (2), D-110000000000): a pasted job link's preview ----
+  // The same `previewJobLinkRequest` pipeline the person's POST /api/job-link/preview route uses
+  // (URL validation, own-job-page/permitted-board/Workday/SmartRecruiters/SuccessFactors catalog
+  // branches, forbidden-host rules, previewJobLink and employer suggestion), always read-only. Any
+  // live grant may call it (no scope needed); the strict `{ url }` body refuses missing, non-string
+  // or telemetry fields, an invalid link answers the person route's own 400 sentence, and a missing
+  // dep or failure answers 503 typed. Every answer is `private, no-store`; the audit event carries
+  // only the outcome — never the URL, company domain/name, role title, suggestion or status detail —
+  // and no browser visit funnel count is recorded.
+  const jobLinkPreviewLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const jobLinkPreviewBody = z.strictObject({ url: z.string() });
+  app.post("/api/agent/v1/job-link/preview", jobLinkPreviewLimit, async (req, res) => {
+    const action = "agent.job_link_previewed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = jobLinkPreviewBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.jobLinkPreviewUnavailable });
+    };
+    if (typeof deps.jobLinkPreview !== "function") return unavailable();
+    let outcome: JobLinkPreviewRequestOutcome | undefined;
+    try {
+      outcome = await deps.jobLinkPreview(parsed.data.url);
+    } catch {
+      outcome = undefined;
+    }
+    if (!outcome) return unavailable();
+    if (!outcome.ok) {
+      if (outcome.kind === "invalid_url") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+      }
+      return unavailable();
+    }
+    try {
+      const view = agentJobLinkPreviewResponseSchema.parse(outcome.result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(view);
+    } catch {
+      return unavailable();
+    }
+  });
+
   // ---- D-443 (2), AGENT-ACT-quote: the pre-send quote the person's ask form shows ----
   // Same strict quote, pricing and balance functions the person's /api/company-referrals/quote
   // route calls, always on the grant owner's own wallet. Needs the `lookup` scope; read-only —
@@ -7277,6 +7387,92 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-document-download (D-443 (2), D-13000000000000000000): the grant owner's own readable document ----
+  // Same `getAccessibleReferralAttachment` access check, block rule, document validation and storage readers the
+  // person's GET /api/documents/:attachmentId route uses, always on the grant owner's own id. Any live grant may
+  // read (read-only, no scope): it is the exact document the person can already open. The audit detail carries only
+  // the attachment id - never the file name, file key, MIME type, company, request id or storage URL.
+  const documentDownloadLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const documentAccessIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+
+  app.get("/api/agent/v1/documents/:attachmentId", documentDownloadLimit, async (req, res) => {
+    const action = "agent.document_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const attachmentId = documentAccessIdOf(req.params.attachmentId);
+    if (attachmentId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid attachment id" });
+      return noStore(res).status(400).json({ error: "Invalid document reference" });
+    }
+    const detail = `attachment ${attachmentId}`;
+    if (!deps.documents) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+    }
+    try {
+      const attachment = await deps.documents.getAccessible(grant.userId, attachmentId);
+      if (!attachment) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+      }
+      // A referrer blocked with the seeker, either way, gets the same 404 as no access (blocks stay unenumerable);
+      // the seeker always keeps their own file - the person route's own rule.
+      const askId = attachment.ownerId === grant.userId ? null : attachment.referralRequestId ?? null;
+      if (askId !== null) {
+        const blocked = await deps.documents.blockedRequestIds(grant.userId, [askId]);
+        if (blocked.has(askId)) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+        }
+      }
+      const inline = req.query.view === "inline";
+      if (inline && attachment.mimeType !== "application/pdf") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(415).json({ error: "Only PDFs can be opened here. Use Download for this file." });
+      }
+      if (inline && !deps.documents.storageGetBytes) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+      }
+      noStore(res);
+      res.set("X-Content-Type-Options", "nosniff");
+      const safeName = String(attachment.fileName || "document").replace(/[\r\n"\\]/g, "_");
+      const disposition = `${inline ? "inline" : "attachment"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
+      if (deps.documents.storageGetBytes) {
+        const bytes = await deps.documents.storageGetBytes(attachment.fileKey || "").catch(() => undefined);
+        if (!bytes) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.documentNotAvailable });
+        }
+        const buffer = Buffer.from(bytes);
+        if (inline) {
+          // Only a validated PDF may be opened inline; a signed storage URL is never handed out for preview.
+          try { validatePrivateDocument({ fileName: safeName, mimeType: "application/pdf", buffer }); }
+          catch {
+            event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+            return noStore(res).status(415).json({ error: "We could not open this PDF. Use Download for this file." });
+          }
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+        res.set("Content-Disposition", disposition);
+        res.set("Content-Type", attachment.mimeType || "application/octet-stream");
+        return res.send(buffer);
+      }
+      const url = await deps.documents.storageGetSignedUrl(attachment.fileKey || "");
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      res.set("Content-Disposition", disposition);
+      return res.redirect(307, url);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.documentUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-resume-autofill (D-443 (2)): the grant owner's own resume-based suggestions ----
   // Same owned-PDF flow, deterministic derive and shared per-person 20/hour `resume-autofill-user:<id>`
   // budget as the person's POST /api/profile/resume-autofill; needs the existing `draft` scope. The
@@ -7840,7 +8036,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.referrerPreview.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId} unverified` });
         return noStore(res).status(403).json({ error: AGENT_ERROR.referrerPreviewUnverified });
       }
@@ -7896,7 +8092,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.fitPacket.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.fitPacketUnverified });
       }
@@ -7974,7 +8170,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
     try {
       const access = await deps.requestDetail.access(grant.userId);
-      if (!access) {
+      if (referrerAccessUnverified(access)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
         return noStore(res).status(403).json({ error: AGENT_ERROR.requestDetailUnverified });
       }
@@ -10395,15 +10591,19 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // (AGENT-ACT-employer-account) adds opening or updating the grant owner's own employer account
   // (`POST /api/agent/v1/employer/account`): the `send` scope, the person route's own company-name and
   // verified-email validation, the same `ensureEmployerAccount` transaction (a changed company
-  // re-opens approval and revokes active unlocks), and an outcome-only audit event. D-100000000
-  // (AGENT-ACT-employer-talent-unlock) adds unlocking an anonymized talent profile
-  // (`POST /api/agent/v1/employer/talent/:displayRef/unlock`): the `send` scope, approved employer
-  // only, the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time
-  // seeker notification the person's route calls, and the person route's own refusal mapping.
-  // D-2000000000 (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below.
-  // Buying unlock credits and sponsoring a role stay person-only. The audit detail carries only the
-  // outcome — never a company name, billing email, talent row, profile field, unlock date,
-  // opportunity title or spend amount — plus the remaining credit count on an unlock.
+  // re-opens approval and revokes active unlocks), and an outcome-only audit event. D-7000000000
+  // (AGENT-ACT-employer-sponsor) adds sponsoring the grant owner's own role
+  // (`POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor`): the `send` scope, the
+  // person route's own Idempotency-Key, tier and D-040 pause rules, the same `sponsorCompanyOpportunity`
+  // store, and an outcome-and-tier-only audit event. D-100000000 (AGENT-ACT-employer-talent-unlock)
+  // adds unlocking an anonymized talent profile (`POST /api/agent/v1/employer/talent/:displayRef/unlock`):
+  // the `send` scope, approved employer only, the same `resolveEmployerTalentRef` +
+  // `spendEmployerUnlockCredit` transaction and one-time seeker notification the person's route
+  // calls, and the person route's own refusal mapping. D-2000000000 (AGENT-ACT-employer-ats-connections)
+  // adds the employer ATS connections below. D-200000000000 (AGENT-ACT-employer-unlock-credits) adds preparing an unlock-credit Razorpay order below. The audit
+  // detail carries only the outcome — never a company name, billing email, talent row, profile
+  // field, unlock date, opportunity title or spend amount — plus the remaining credit count on an
+  // unlock, the tier on a sponsorship and the provider on an ATS connect.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
     const out: { query?: string; location?: string } = {};
@@ -10757,9 +10957,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // D-45000 (AGENT-ACT-employer-post-role): the grant owner's own urgent (hiring_now) role through
   // the same `publishEmployerOpportunity` store the person's `POST /api/employer/opportunities`
   // calls — the approved employer account names the company, the link must sit on its domains and
-  // the D-022 posting allowance and expiry clock apply. Posting debits no credits; buying unlock
-  // credits and sponsorship stay person-only. Needs the `send` scope; the audit event names only
-  // the outcome, never a role title, link, location, compensation or company domain.
+  // the D-022 posting allowance and expiry clock apply. Posting debits no credits. Needs the
+  // `send` scope; the audit event names only the outcome, never a role title, link, location,
+  // compensation or company domain.
   app.post("/api/agent/v1/employer/opportunities", employerToolsLimit, async (req, res) => {
     const action = "agent.employer_opportunity_posted";
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
@@ -10804,6 +11004,96 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerPostUnavailable });
+    }
+  });
+
+  // D-7000000000 (AGENT-ACT-employer-sponsor): the grant owner's own urgent role sponsorship through
+  // the same `sponsorCompanyOpportunity` transaction the person's
+  // `POST /api/employer/opportunities/:opportunityId/sponsor` calls — the same Idempotency-Key
+  // replay, owner-wallet, credit-debt, allowance, expiry and D-040 labeled-placement rules.
+  // Sponsoring spends prepaid unlock credits, so it needs the `send` scope and an approved employer
+  // account; nothing is charged while the D-040 pause switch is off (503), and the person route's
+  // own validation and closed refusal sentences are kept. The audit event carries only the outcome
+  // and the tier — never the opportunity id, title, company domain, credits, owner id or
+  // idempotency key.
+  const employerSponsorRefusalSentence = /^(?:This opportunity is not active and publishable|Sponsoring costs \d+ unlock credits; you have \d+|Refunded credit debt must be resolved before further spending|Not enough unlock credits for this sponsorship|The opportunity owner wallet must fund this sponsorship|Idempotency-Key is already bound to a different sponsorship|A valid Idempotency-Key header is required|This opportunity changed while sponsorship was being purchased)$/;
+  app.post("/api/agent/v1/employer/opportunities/:opportunityId/sponsor", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_opportunity_sponsored";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerSponsorScope });
+    }
+    const employerTools = deps.employerTools;
+    if (!employerTools?.sponsorEnabled) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    if (!employerTools.sponsorEnabled()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorPaused });
+    }
+    const opportunityId = Number(req.params.opportunityId);
+    if (!Number.isInteger(opportunityId) || opportunityId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalidReference });
+    }
+    const rawTier = req.body?.tier;
+    if (rawTier !== "featured" && rawTier !== "spotlight") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerSponsorInvalid });
+    }
+    const tier: "featured" | "spotlight" = rawTier;
+    const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+    }
+    if (!employerTools.sponsorOpportunity) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    try {
+      if (!(await employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+    }
+    try {
+      const result = await employerTools.sponsorOpportunity(grant.userId, opportunityId, { tier, idempotencyKey });
+      const view = agentEmployerSponsorResponseSchema.parse({
+        sponsorship: {
+          opportunityId: result.opportunityId,
+          tier: result.tier,
+          sponsoredUntil: isoOf(result.sponsoredUntil) ?? String(result.sponsoredUntil),
+          creditsSpent: result.creditsSpent,
+          credits: result.credits,
+          replayed: result.replayed,
+        },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: tier });
+      return noStore(res).status(view.sponsorship.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Database unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
+      }
+      if (/owner or an administrator|employer account|not currently|could not be found|tier/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: message });
+      }
+      if (employerSponsorRefusalSentence.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(402).json({ error: message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerSponsorUnavailable });
     }
   });
 
@@ -10949,6 +11239,67 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AtsSubmitError && error.code !== "temporarily_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure" });
       return employerAtsFail(res, error);
+    }
+  });
+
+  // D-200000000000 (AGENT-ACT-employer-unlock-credits): the grant owner's own prepaid
+  // unlock-credit Razorpay order through the same `startEmployerUnlockCreditCheckout` helper the
+  // person's `POST /api/employer/unlock-credits/purchase` calls — same pack catalog (`starter`,
+  // `growth`, `scale`), Idempotency-Key intent binding, replay/busy/blocked/reconcile rules and
+  // Razorpay order call, always on the grant owner's approved employer account. Needs the `send`
+  // scope; the body is only `{ pack }` and every other field and query parameter is ignored. The
+  // route only prepares the order: the person completes payment on Razorpay's hosted page, no card
+  // data reaches the route or the agent, and the audit event carries only the outcome and pack —
+  // never the order id, key id, amount, credits, owner id or idempotency key.
+  app.post("/api/agent/v1/employer/unlock-credits/purchase", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_unlock_credits_purchase";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerUnlockCreditsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerUnlockCreditsScope });
+    }
+    const employerTools = deps.employerTools;
+    if (!employerTools?.purchaseUnlockCredits) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    }
+    try {
+      if (!(await employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    }
+    const pack = req.body?.pack;
+    if (pack !== "starter" && pack !== "growth" && pack !== "scale") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Choose the starter, growth, or scale credit pack" });
+    }
+    const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `pack ${pack}` });
+      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+    }
+    try {
+      const answer = await employerTools.purchaseUnlockCredits(grant.userId, { pack, idempotencyKey });
+      if (answer.status === 200) {
+        const view = agentEmployerUnlockCreditsPurchaseResponseSchema.parse(answer.body);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `pack ${pack}` });
+        return noStore(res).status(200).json(view);
+      }
+      if (answer.status === 202 || answer.status === 409 || answer.status === 502 || answer.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: answer.status === 202 || answer.status === 409 ? "denied" : "failure", detail: `pack ${pack}` });
+        return noStore(res).status(answer.status).json(answer.body);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
     }
   });
 
@@ -12061,7 +12412,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings.
-  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:124 and
+  // AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc:128 and
   // VITE_AGENT_PAYMENT_GRANTS_ENABLED is "true" in deploy-pages.yml:184; the runtime
   // flag default false (shared/agentPaymentGrants.ts:14) is the rollback; AGENT-PAY-release
   // (row 0192, owner) is the remaining sandbox release proof. The lifetime spend

@@ -382,9 +382,18 @@ async function measureA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdi
           try {
             await page.setViewportSize(viewport);
             await navigate(page, "/sign-in", entry);
-            if (await walk(page, entry, "Select work-email sign-in without sending a code", '[role="group"][aria-label="I am here to"] > button:nth-child(2)', "Space")) {
-              await page.locator('[data-testid="referrer-work-email-otp"]').waitFor({ state: "visible", timeout: TIMEOUT });
-            }
+            if (!await walk(page, entry, "Choose Give a referral", '[role="group"][aria-label="I am here to"] > button:nth-child(2)', "Space")) continue;
+            const keepsDestination = url => url.origin === ORIGIN && url.searchParams.get("returnTo") === "/referrer-setup";
+            await page.waitForURL(url => keepsDestination(url) && url.pathname === "/refer", { timeout: TIMEOUT });
+            // #7480: /refer prerenders the policy before it handles keys. ReferDoor applies SEO on mount.
+            const policy = '[data-testid="refer-policy"]';
+            await page.locator(`html[data-skipwait-seo-build] ${policy}`).waitFor({ state: "visible", timeout: TIMEOUT });
+            if (!await walk(page, entry, "Answer Yes to the employer policy question", `${policy} button:text-is("Yes")`, "Space")) continue;
+            // The link is also present before any answer, so prove the choice took effect first.
+            await page.locator(`${policy}[data-answer="yes"]`).waitFor({ state: "visible", timeout: TIMEOUT });
+            if (!await walk(page, entry, "Open work-email sign-in without sending a code", 'a[data-testid="refer-commit"]', "Enter")) continue;
+            await page.waitForURL(url => keepsDestination(url) && url.pathname === "/sign-in" && url.searchParams.get("intent") === "referrer", { timeout: TIMEOUT });
+            await page.locator('[data-testid="referrer-work-email-otp"] input[type="email"]').waitFor({ state: "visible", timeout: TIMEOUT });
           } catch { entry.fails.push("work-email sign-in screen could not be reached"); }
           finally { await scan(page, role, entry, "/sign-in", "referrer-intent"); await page.close(); }
         }

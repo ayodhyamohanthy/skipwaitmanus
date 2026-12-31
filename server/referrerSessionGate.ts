@@ -18,6 +18,7 @@ import type { SessionPayload } from "./_core/sdk";
 import { markTiming, timingMarksFor, type TimingMark } from "./_core/apiTiming";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
+import { isReferrerReverifyCurrent, reverifyEnforceEnabled } from "../shared/reverify";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
 import type { ContinuityTx } from "./identityEmailOwnership";
 import { readCurrentReferrerEmploymentTx, type CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
@@ -122,6 +123,10 @@ export const REFERRER_ACTION_FUNCTIONS: readonly string[] = [
   "getPrivateReferrerImpactSummary", "getReferrerImpactSummary", "getReferrerRecord", "getFitPacket",
   // D-089.server (§5.1 step 4): naming and resuming the referral link are referrer actions too.
   "setReferrerScreenName", "resumeReferrerFastTrackLink",
+  // REFER-gate-missing-routes (D-100000000000000): the accepted referral's actions, the private conversation,
+  // pausing the link and editing a post's rules, so the route pin can see a route that calls any of them.
+  "stepBackFromReferral", "extendReferredDeadlineTx", "listReferralConversation", "sendReferralConversationMessage",
+  "deactivateReferrerFastTrackLink", "updatePosterOpportunityAskRules",
 ];
 
 /** Every referrer action route (§4.4), pinned against the routers' source by referrerSessionGate.test.ts. */
@@ -162,6 +167,19 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   // work-email-code proof; the token itself is never that proof.
   { method: "post", path: "/api/request-shares/:token/resolve" },
   { method: "put", path: "/api/referrer-preferences" },
+  // REFER-gate-missing-routes (D-100000000000000, D-057, D-245): six referrer actions that answered a personal-login
+  // session with no fresh work-email proof. Step-back and the deadline extension belong to the ask's referrer alone
+  // (the service refuses anyone else), so they are gated for every caller like claim. The conversation is shared
+  // with the seeker, so it is gated only when the caller is the ask's referrer; the seeker's own thread and any
+  // other caller keep the route's participant check.
+  { method: "post", path: "/api/company-referrals/:requestId/step-back" },
+  { method: "post", path: "/api/company-referrals/:requestId/extend-referred-deadline" },
+  { method: "get", path: "/api/company-referrals/:requestId/conversation", when: "referrer_actor" },
+  { method: "post", path: "/api/company-referrals/:requestId/conversation", when: "referrer_actor" },
+  // Pausing the link, beside its gated siblings (GET /me, PUT /me/screen-name, POST /me/resume).
+  { method: "post", path: "/api/referrer-fast-track/me/deactivate" },
+  // The handler's own res.locals check read values only the /access verdict sets, so it never refused.
+  { method: "put", path: "/api/opportunities/:id/rules" },
 ];
 
 /** Routes that call one of those functions but stay open, each with its reason. */
@@ -181,7 +199,15 @@ function appSessionCookie(req: Request): string | undefined {
 /** (A): this session itself is a work-email code session of this same account and its current employment. */
 export async function hasWorkEmailCodeSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment?: EmploymentLookup): Promise<boolean> {
   const current = employment ?? await employmentFor(identity, deps);
-  if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId);
+  // D-494: a work-email code session only counts while the work email is current (inside 30 days, not bounced);
+  // a stale or bounced session gets the gate's existing 403 and the confirm step renews it via renewVerifiedWorkEmail.
+  const freshWorkEmail = async (): Promise<boolean> => {
+    const profile = await deps.getProfile(identity.account.id);
+    // A missing profile is not a verified work email while the switch is on; off keeps today's rollback behaviour.
+    if (!profile) return !reverifyEnforceEnabled();
+    return isReferrerReverifyCurrent(profile.workEmailVerifiedAt, (deps.now ?? Date.now)(), profile.workEmailBouncedAt);
+  };
+  if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId) && await freshWorkEmail();
   const token = appSessionCookie(req);
   if (!token) return false;
   const session = await deps.verifySessionCookie(token);
@@ -189,7 +215,7 @@ export async function hasWorkEmailCodeSession(req: Request, identity: GateIdenti
   // A cookie of a different account never counts (§0 item 8): it must resolve to this account id.
   const account = await deps.getAccountByOpenId(session.openId);
   return Boolean(account && !account.suspended && account.id === identity.account.id
-    && matchesEmployment(current, session.credentialOpenId ?? session.openId));
+    && matchesEmployment(current, session.credentialOpenId ?? session.openId)) && await freshWorkEmail();
 }
 
 /** (B): a fresh step-up proof for this account id and this session key, under the current employment. */

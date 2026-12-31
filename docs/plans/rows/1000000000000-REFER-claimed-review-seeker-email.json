@@ -1,0 +1,22 @@
+{
+  "id": "REFER-claimed-review-seeker-email",
+  "title": "A referrer who accepts or passes a request from the /referrer?request=<id> email landing sends the seeker no decision email: POST /api/company-referrals/:requestId/review (server/privateReferralRoutes.ts:2037-2054) calls neither notifyInApp nor notifyEmail, while the /one-click-review (:2074) and /referrer-review-links/:token/decision (:2122) routes email the seeker 'Your referral was accepted' / 'Update on your referral request' - so after the 'claimed' email (:2333) the seeker hears silence when the referrer decides from the request email",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-claimed-review-seeker-email.md",
+  "tier": 2,
+  "lane": "refer-claimed-review-seeker-email",
+  "branch": "agent/queue/refer-claimed-review-seeker-email-20261231",
+  "status": "done",
+  "syncedTo": "D-1000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/REFER-claimed-review-seeker-email.md",
+    "docs/plans/rows/1000000000000-REFER-claimed-review-seeker-email.json",
+    "server/privateReferralRoutes.ts",
+    "server/db.ts",
+    "server/statusNotifications.test.ts",
+    "server/privateReferralRoutes.review.test.ts"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus), 31 Dec 2026, origin/main b029f94a6e; code, rows and open PRs read. Entry: shared/referrerRequestEmail.ts:51-72 builds /refer?company=<company>&request=<id>&role=... and :74-108 says 'Open your referrer page to accept or pass'; shared/referDoorArrival.ts:87-90 yields /referrer?request=<n>; GoalReferrer.tsx:505-521 claims the pending request on arrival and the claim route emails the seeker 'Your referral request was claimed' (server/privateReferralRoutes.ts:2333); GoalReferrer.tsx:536-546 decide posts to POST /api/company-referrals/:id/review (:540). The /review route (server/privateReferralRoutes.ts:2037-2054) answers res.json(result) and calls neither notifyInApp nor notifyEmail (helpers :408-412); reviewReferralRequest (server/db.ts:5972-6009) writes only the in-app notification (approve :6009, decline through passReferralRequestTx :3899-3902 / passSeekerNotice shared/alertCopy.ts:132), and transitionReferralRequestTx inserts the notifications row only (:5941-5949). The sibling decision routes do email the seeker with the copy to mirror: /one-click-review (:2056-2075, notifyInApp + notifyEmail :2073-2074) and /referrer-review-links/:token/decision (:2101-2123, :2121-2122): approved 'Your referral was accepted - <company>', rules decline with declineMessage, reopened pass PASS_REOPENED_EMAIL_LINE, plain pass 'remains visible to other verified employees'. Tests today: server/statusNotifications.test.ts:55-66 (claim email) and :69-103 (one-click approve/decline) pin those; server/privateReferralRoutes.review.test.ts:35-86 has no notification/email case for /review. Fix per packet docs/plans/REFER-claimed-review-seeker-email.md: have reviewReferralRequest return jobSeekerId/companyDomain/declineMessage/reopened internally, send the same notifyInApp + notifyEmail branches from the /review route only when !result.replayed, strip the internal fields before res.json so the client contract and D-019(e) stay unchanged; red-first tests in server/statusNotifications.test.ts; no change to the other routes, schema, switch, env key, dependency, price, money, login, identity, privacy or legal text. Not covered: rows 1377, 1639, 1621, 1576, 1078, 1323, 2100000000; open PRs #7463 and all others checked; open PRs on server/privateReferralRoutes.ts are #7462 (line 291) and #6473 (lines 69, 665), not near :2037-2075. D-1000000000000."
+}

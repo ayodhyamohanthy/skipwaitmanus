@@ -62,6 +62,57 @@ type GateError = { status: 401 | 403; body: { error: string } };
 type Gate = { error: GateError } | { identity: EmployerIdentity };
 type PartnerModulePatch = { partnerName?: string; category?: PartnerCategory; headline?: string; description?: string | null; targetRoles?: string | null; ctaLabel?: string; ctaUrl?: string; isActive?: boolean };
 
+export type EmployerUnlockCheckoutDeps = Pick<EmployerRouteDeps, "unlockCreditPacks" | "createRazorpayUnlockOrder" | "prepareUnlockCreditCheckout" | "bindUnlockCreditProviderOrder" | "markUnlockCheckoutRequiresReview" | "findRazorpayOrdersByReceipt" | "recordActivity">;
+export type EmployerUnlockCheckoutAnswer = { status: number; body: Record<string, unknown> };
+
+/**
+ * AGENT-ACT-employer-unlock-credits (D-443 (2), D-200000000000): the one unlock-credit checkout
+ * orchestration both the person's `POST /api/employer/unlock-credits/purchase` and the agent's
+ * `POST /api/agent/v1/employer/unlock-credits/purchase` call. Same pack catalog, intent binding,
+ * busy/blocked/reconcile rules and Razorpay order call; returns the route's exact status and body.
+ */
+export async function startEmployerUnlockCreditCheckout(
+  deps: EmployerUnlockCheckoutDeps,
+  input: { userId: number; pack: unknown; idempotencyKey?: string | null },
+): Promise<EmployerUnlockCheckoutAnswer> {
+  try {
+    const pack = input.pack;
+    if (!isUnlockPack(pack)) return { status: 400, body: { error: "Choose the starter, growth, or scale credit pack" } };
+    const packs = deps.unlockCreditPacks ?? UNLOCK_CREDIT_PACKS;
+    const selected = packs[pack];
+    const createOrder = deps.createRazorpayUnlockOrder ?? (razorpayConfigured() ? razorpayOrderInPaise : undefined);
+    if (!createOrder) return { status: 503, body: { error: "Razorpay is not configured" } };
+    const checkoutKey = input.idempotencyKey?.trim() ?? "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(checkoutKey)) return { status: 428, body: { error: "A valid Idempotency-Key header is required" } };
+    if (!deps.prepareUnlockCreditCheckout || !deps.bindUnlockCreditProviderOrder) throw new Error("Payment intent storage is unavailable");
+    const intent = await deps.prepareUnlockCreditCheckout({ checkoutKey, userId: input.userId, pack, amount: selected.amountInPaise, currency: "INR" });
+    const intentId = intent.intentId ?? intent.id;
+    if (intent.action === "bound" && intent.providerOrderId) return { status: 200, body: { orderId: intent.providerOrderId, amount: intent.amount, currency: intent.currency, keyId: process.env.RAZORPAY_KEY_ID, pack, credits: selected.credits, replayed: true } };
+    if (intent.action === "busy") return { status: 202, body: { status: "creating", retryAfterSeconds: 5 } };
+    if (intent.action === "blocked") return { status: 409, body: { error: "Checkout requires review before retry" } };
+    if (intent.action === "reconcile") {
+      const matches = await (deps.findRazorpayOrdersByReceipt ?? findRazorpayOrdersByReceipt)(intent.providerReceipt);
+      if (matches.length > 1) {
+        await deps.markUnlockCheckoutRequiresReview?.(intentId, "multiple_provider_orders_for_receipt");
+        return { status: 409, body: { error: "Checkout requires payment reconciliation" } };
+      }
+      if (matches.length === 1) {
+        const found = matches[0];
+        await deps.bindUnlockCreditProviderOrder({ intentId, orderId: found.id, amount: found.amount, currency: found.currency, leaseOwner: intent.createLeaseOwner ?? undefined });
+        return { status: 200, body: { orderId: found.id, amount: found.amount, currency: found.currency, keyId: process.env.RAZORPAY_KEY_ID, pack, credits: selected.credits, reconciled: true } };
+      }
+    }
+    const correlationId = intent.providerReceipt.slice(3);
+    const order = await createOrder({ amountInPaise: selected.amountInPaise, receipt: intent.providerReceipt, notes: { userId: String(input.userId), kind: "unlock_credits", pack, intentId: String(intentId), correlationId } });
+    await deps.bindUnlockCreditProviderOrder({ intentId, orderId: order.id, amount: order.amount, currency: order.currency, leaseOwner: intent.createLeaseOwner ?? undefined });
+    void deps.recordActivity?.({ actorUserId: input.userId, action: "employer.unlock_credits_order_created", outcome: "success", resourceType: "payment", resourceId: order.id, metadata: { pack, amountInPaise: selected.amountInPaise, credits: selected.credits } }).catch(() => undefined);
+    return { status: 200, body: { orderId: order.id, amount: order.amount, currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID, pack, credits: selected.credits } };
+  } catch (error) {
+    console.warn("[Employer] unlock-credit order error:", error);
+    return { status: 502, body: { error: "We could not start the Razorpay checkout. Try again shortly." } };
+  }
+}
+
 export function registerEmployerRoutes(app: Express, deps: EmployerRouteDeps) {
   const record = (input: ActivityInput) => { void deps.recordActivity?.(input).catch(() => undefined); };
   const requireIdentity = async (req: Request): Promise<Gate> => {
@@ -113,22 +164,8 @@ export function registerEmployerRoutes(app: Express, deps: EmployerRouteDeps) {
     try {
       const gate = await requireEmployer(req);
       if ("error" in gate) return res.status(gate.error.status).json(gate.error.body);
-      const pack = req.body?.pack;
-      if (!isUnlockPack(pack)) return res.status(400).json({ error: "Choose the starter, growth, or scale credit pack" });
-      const packs = deps.unlockCreditPacks ?? UNLOCK_CREDIT_PACKS;
-      const selected = packs[pack];
-      const createOrder = deps.createRazorpayUnlockOrder ?? (razorpayConfigured() ? razorpayOrderInPaise : undefined);
-      if (!createOrder) return res.status(503).json({ error: "Razorpay is not configured" });
-      const checkoutKey=req.get("Idempotency-Key")?.trim()??""; if(!/^[\x21-\x7E]{16,64}$/.test(checkoutKey))return res.status(428).json({error:"A valid Idempotency-Key header is required"});
-      if(!deps.prepareUnlockCreditCheckout||!deps.bindUnlockCreditProviderOrder)throw new Error("Payment intent storage is unavailable");
-      const intent=await deps.prepareUnlockCreditCheckout({checkoutKey,userId:gate.identity.account.id,pack,amount:selected.amountInPaise,currency:"INR"});
-      const intentId=intent.intentId??intent.id;if(intent.action==="bound"&&intent.providerOrderId)return res.json({orderId:intent.providerOrderId,amount:intent.amount,currency:intent.currency,keyId:process.env.RAZORPAY_KEY_ID,pack,credits:selected.credits,replayed:true});
-      if(intent.action==="busy")return res.status(202).json({status:"creating",retryAfterSeconds:5}); if(intent.action==="blocked")return res.status(409).json({error:"Checkout requires review before retry"});
-      if(intent.action==="reconcile"){const matches=await (deps.findRazorpayOrdersByReceipt??findRazorpayOrdersByReceipt)(intent.providerReceipt);if(matches.length>1){await deps.markUnlockCheckoutRequiresReview?.(intentId,"multiple_provider_orders_for_receipt");return res.status(409).json({error:"Checkout requires payment reconciliation"});}if(matches.length===1){const found=matches[0];await deps.bindUnlockCreditProviderOrder({intentId,orderId:found.id,amount:found.amount,currency:found.currency,leaseOwner:intent.createLeaseOwner??undefined});return res.json({orderId:found.id,amount:found.amount,currency:found.currency,keyId:process.env.RAZORPAY_KEY_ID,pack,credits:selected.credits,reconciled:true});}}
-      const correlationId=intent.providerReceipt.slice(3); const order = await createOrder({ amountInPaise: selected.amountInPaise, receipt: intent.providerReceipt, notes: { userId: String(gate.identity.account.id), kind: "unlock_credits", pack, intentId:String(intentId), correlationId } });
-      await deps.bindUnlockCreditProviderOrder({intentId,orderId:order.id,amount:order.amount,currency:order.currency,leaseOwner:intent.createLeaseOwner??undefined});
-      record({ actorUserId: gate.identity.account.id, action: "employer.unlock_credits_order_created", outcome: "success", resourceType: "payment", resourceId: order.id, metadata: { pack, amountInPaise: selected.amountInPaise, credits: selected.credits } });
-      res.json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: process.env.RAZORPAY_KEY_ID, pack, credits: selected.credits });
+      const answer = await startEmployerUnlockCreditCheckout(deps, { userId: gate.identity.account.id, pack: req.body?.pack, idempotencyKey: req.get("Idempotency-Key") });
+      res.status(answer.status).json(answer.body);
     } catch (error) {
       console.warn("[Employer] unlock-credit order error:", error);
       res.status(502).json({ error: "We could not start the Razorpay checkout. Try again shortly." });

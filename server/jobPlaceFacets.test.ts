@@ -156,6 +156,19 @@ describe("JOBS-place-word-inside-name: facet counts never count a place inside a
     expect(orleans?.[1]).toBe(1);
   });
 
+  // BUG-7547: the live job with "North York" and "Ontario, Canada" as separate location entries counted under
+  // "York, England, United Kingdom" (API 74fda109b, 31 Dec 2026); the facet must count exactly what the filter shows.
+  it("BUG-7547: never counts North York beside Ontario, Canada under York, England", () => {
+    const resolver = places();
+    const entries = [entry(["North York", "Ontario, Canada"], 2), entry(["York, England, United Kingdom"], 1)];
+    const facets = jobPlaceFacets(entries, resolver);
+    expect(facets["York, England, United Kingdom"]).toBe(1);
+    for (const [label, count] of Object.entries(facets)) {
+      const matches = resolver.matcher(label);
+      expect(count, label).toBe(entries.filter(item => matches(item.locations, item.workMode)).reduce((sum, item) => sum + item.count, 0));
+    }
+  });
+
   // BUG-7481: the live strings that still counted under "York, England, United Kingdom" after #7418
   // (API a4a5d436d, 31 Dec 2026: 51 New York / North York jobs of 52).
   it("never counts the live New York / North York strings under York, England", () => {

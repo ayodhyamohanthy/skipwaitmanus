@@ -208,7 +208,7 @@ export type PrivateReferralRouteDeps = {
   getClaimedCompanyReferralDetail: (userId: number, requestId: number) => Promise<({ attachments: Attachment[] } & Record<string, unknown>) | undefined>;
   /** REFER-claimed-review-passed-state (D-4250): this account's own pass row on a request; only whether it is still open. */
   getReferrerPassedRequestState?: (userId: number, requestId: number) => Promise<{ stillOpen: boolean } | undefined>;
-  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string }>;
+  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; revision?: number; replayed?: boolean; vouchBasis?: VouchBasis | null; jobSeekerId?: number; companyDomain?: string; declineMessage?: string; reopened?: boolean }>;
   oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; declineMessage?: string; revision?: number; replayed?: boolean; reopened?: boolean; vouchBasis?: VouchBasis | null }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
   listReferralLedger?: () => Promise<Array<{ id: number; ref: string; status: string; company: string; jobTitle: string; jobLocation: string | null; seekerEmail: string | null; referrerEmail: string | null; createdAt: Date | string; updatedAt: Date | string }>>;
@@ -291,7 +291,7 @@ export type PrivateReferralRouteDeps = {
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
   reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
-  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:117; runtime default false) and the database-backed run. */
+  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:127; runtime default false) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
   /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
@@ -2050,7 +2050,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!deps.reviewReferralRequest) return res.status(501).json({ error: "Reviewing requests is not available yet" });
       const result = await deps.reviewReferralRequest(identity.account.id, { requestId, decision, message, ...(vouchBasis ? { vouchBasis } : {}), ...(decision === "declined" && req.body?.declineRuleIndex !== undefined ? { declineRuleIndex: req.body.declineRuleIndex } : {}) });
       record({ actorUserId: identity.account.id, action: `company_referral.${decision}`, outcome: "success", resourceType: "referral_request", resourceId: requestId });
-      res.json(result);
+      // REFER-claimed-review-seeker-email: the claimed-review page (/referrer?request=<id>) sends the seeker the
+      // same notice the one-click and email-link paths send (D-060). The facts the notice needs stay internal and
+      // are stripped from the response below, so the client contract and D-019(e) are unchanged.
+      const companyDomain = result.companyDomain ?? "";
+      const rulesDeclined = decision === "declined" && result.declineMessage !== undefined;
+      if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${companyDomain}` : `Update on your referral request — ${companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : rulesDeclined ? `The poster declined your request. ${result.declineMessage}` : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
+      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${companyDomain}` : `Update on your referral request — ${companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(companyDomain)}</strong> accepted your private referral request.</p>` : rulesDeclined ? `<p>The poster declined your request at <strong>${escapeHtml(companyDomain)}</strong>. ${escapeHtml(result.declineMessage ?? "")}</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(companyDomain)}</strong> remains visible to other verified employees.</p>`);
+      const { jobSeekerId: _jobSeekerId, companyDomain: _companyDomain, declineMessage: _declineMessage, reopened: _reopened, ...publicResult } = result;
+      res.json(publicResult);
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(409).json({ error: error instanceof Error ? error.message : "This referral request can no longer be reviewed", currentState }); }
   });
   app.post("/api/company-referrals/:requestId/one-click-review", async (req, res) => {

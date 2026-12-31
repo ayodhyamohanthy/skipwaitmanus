@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-baseline-subscribers-excluded-note",
+  "title": "The D-018 baseline Paying subscribers panel counts only market wallets since D-1300000000 but does not say so: client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:85-95 renders 'Paying subscribers', 'Wallets on a paid plan.' and 'A paid plan in force now: an active plan or a cancelled one still inside its paid term.' with nothing naming excluded account kinds, while the sibling Signup attribution panel on the same page says 'Sandbox, operator, admin and suspended accounts are excluded.' (GoalSignupAttributionPanel.tsx:77) - add the same one-line note to the Paying subscribers panel and pin it red-first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-subscribers-excluded-note.md",
+  "tier": 2,
+  "lane": "admin-baseline-subscribers-excluded-note",
+  "branch": "agent/queue/admin-baseline-subscribers-excluded-note",
+  "status": "todo",
+  "syncedTo": "D-11000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-baseline-subscribers-excluded-note.md",
+    "docs/plans/rows/11000000000000000000-ADMIN-baseline-subscribers-excluded-note.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows focus), 31 Dec 2026, origin/main e21370c0dd; code, tests, rows and open pull requests read. Board start: the one red is main CI (running-after-red) owned by DeepSeek-V4.1-Flash 97b1 on agent/queue/fix-main-7dd6d9c2 (PR #7575); no row carries a blocked status; no standing blocked report (the two recent ones - ADMIN-baseline-subscriber-scope and AGENT-ACT-employer-talent-unlock - were cleared by landed/green reports); zero open rows trail a decision that names them (syncedTo against every decision affects); the two landed-report-not-done rows already carry open PRs (#7574 MONEY-check-employer-unlock-payments, #7588 DM-block-enforcement). Gap: client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:85-95 renders the Paying subscribers panel ('Wallets on a paid plan.', 'A paid plan in force now: an active plan or a cancelled one still inside its paid term.' :87, the trial metric :88, plan-mix chips :89-93, 'No paid plan is active yet.' :94) with nothing saying sandbox, operator, admin or suspended wallets are excluded, while server/flowBaselineSource.ts isMarketSubscriberWallet/loadSubscriberWallets (D-1300000000, merged PR #7432 982fd78e5, live verified 31 Dec, row ADMIN-baseline-subscriber-scope done) drops admin-role, suspended-user, suspended-person, fixed-sandbox and operator-domain wallets, and the sibling Signup attribution panel (GoalSignupAttributionPanel.tsx:77, D-400000000, merged a7197d352b) already says 'Sandbox, operator, admin and suspended accounts are excluded.'; GoalFlowBaselinePanel.tsx:64 says 'Operator domains excluded.' and :96-98 explains the external-referrer rule. Rows naming the panel: ADMIN-revenue-banded (1095), ADMIN-baseline-subscriber-scope (1300000000), ADMIN-baseline-paid-subscribers (1604), ADMIN-baseline-paid-plans-copy (1621), ADMIN-baseline-plan-mix-labels (2800), all done; none names the exclusion note; no open pull request touches GoalFlowBaselinePanel.tsx. Fix per packet docs/plans/ADMIN-baseline-subscribers-excluded-note.md: add 'Sandbox, operator, admin and suspended accounts are excluded.' in the Paying subscribers OpsPanel content when the baseline renders and over the empty plan-mix line, red-first pin in client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx, keep title/subtitle/metrics/plan mix/empty copy/layout/accessibility/loading/error/offline states unchanged; no server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/ADMIN-baseline-subscribers-excluded-note.md."
+}

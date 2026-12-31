@@ -143,16 +143,23 @@ describe("a cancelled gate cannot reach production", () => {
     expect(decision.reason).toContain("no verdict");
   });
 
-  it("runs the decision job whatever the gate did, so a cancelled gate still gets a decision", () => {
-    // Without `always()` a cancelled gate skips this job, and a skipped job leaves no refusal to read.
-    expect(block("gate-decision")).toContain("    if: always() && needs.resolve-target.outputs.is_tip == 'true'");
-    expect(block("gate-decision")).toContain("needs: [resolve-target, journey-gate]");
+  // REVERT-journeys-gate (owner, 31 Dec 2026): the gate is off the deploy path, so there is no decision job for a
+  // cancelled gate to reach. These two keep the property by pinning the absence instead of the wiring: the deploy
+  // path must not read a gate decision at all, and if anyone puts one back, the cancelled-gate clauses below have to
+  // come back with it - a gate whose decision the deploy reads without `always()` and `result == 'success'` is the
+  // silent pass these tests existed to prevent.
+  it("has no gate decision on the deploy path, so no cancelled gate can reach production", () => {
+    expect(block("deploy")).not.toContain("gate-decision");
+    expect(block("deploy")).not.toContain("journey-gate");
   });
 
-  it("stops the deploy on anything but a successful decision, not merely on a failure", () => {
-    // `result == 'success'` is the clause that covers cancelled and skipped; `!= 'failure'` would let both through.
-    expect(block("deploy")).toContain("needs.gate-decision.result == 'success'");
-    expect(block("deploy")).not.toContain("needs.gate-decision.result != 'failure'");
+  it("keeps the cancelled-gate clauses out of the deploy while the gate is off the path", () => {
+    // The two clauses that made a cancelled gate safe. Absent together is correct; present without both is not.
+    const deploy = block("deploy");
+    const hasResult = deploy.includes("needs.gate-decision.result == 'success'");
+    const hasWeak = deploy.includes("needs.gate-decision.result != 'failure'");
+    expect(hasWeak).toBe(false);
+    expect(hasResult).toBe(false);
   });
 
   it("makes the refusal red rather than a green run with a skipped deploy", () => {

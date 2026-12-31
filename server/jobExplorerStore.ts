@@ -1,5 +1,6 @@
 // Read-only catalog projection. No provider, refresh, saved-role or billing path; D-979 uses the cached
 // company-discovery lookup only to keep a whole company name ("goldman sachs") unsplit.
+import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
@@ -64,12 +65,20 @@ export interface JobSitemapPage {
   jobs: Array<{ id: number; lastmod: string | null }>;
 }
 
+/** JOBS-sitemap-latency: one bounded read of a child slice with titles joined in the same query. */
+export interface JobSitemapSlice {
+  total: number;
+  jobs: Array<{ id: number; title: string | null; lastmod: string | null }>;
+}
+
 export interface JobExplorerStore {
   results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
   /** One eligible open job by id, or null when it is closed, unlisted or unverified. */
   job(id: number): Promise<JobsResultsJob | null>;
   /** A slice of every eligible open job id, newest first, for the sitemap. */
   sitemapPage(page: number): Promise<JobSitemapPage>;
+  /** JOBS-sitemap-latency: total and one bounded slice (offset/limit) with the title, newest first. */
+  sitemapSlice?(offset: number, limit: number): Promise<JobSitemapSlice>;
 }
 export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
@@ -111,7 +120,9 @@ function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: str
   if (!facetCacheLoggingOn()) return;
   const line = {
     state,
-    key: key.length > 240 ? `${key.slice(0, 240)}...` : key,
+    // JOBS-cache-log-key-privacy (D-160000000000): a short stable fingerprint of the full cache key, so the same
+    // query still matches across reads without writing any search word, location or company filter to the logs.
+    key: createHash("sha256").update(key, "utf8").digest("hex").slice(0, 12),
     // sizeBefore is the map as this read found it, size as this read leaves it. Both, because the map is
     // shared: with awaits between the lookup and the write another request can insert the same key, and a
     // miss_absent that reports size 1 would otherwise read as "two Maps in play" when it was one request
@@ -124,7 +135,8 @@ function logFacetCacheRead(state: "hit" | "miss_stale" | "miss_absent", key: str
     pid: process.pid,
     uptimeMs: Math.round(process.uptime() * 1000),
   };
-  // One structured line, no query words beyond the cache key that was already computed, and nothing per row.
+  // One structured line, a fingerprint in place of the cache key (it carries no query words, location or
+  // company filter), and nothing per row.
   console.log(`[jobs-cache] ${JSON.stringify(line)}`);
 }
 
@@ -649,6 +661,7 @@ const sitemapRow = z.strictObject({
     z.null(),
   ]).transform(value => (value === null ? null : value.slice(0, 10))),
 });
+const sitemapSliceRow = sitemapRow.extend({ title: z.string().nullable() });
 
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
   return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
@@ -1560,6 +1573,27 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           WHERE ${predicates(query, now)}
           ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
           LIMIT ${JOB_SITEMAP_PAGE_SIZE} OFFSET ${offset}`));
+        if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
+        return { total, jobs };
+      });
+    },
+
+    async sitemapSlice(inputOffset, inputLimit) {
+      const offset = z.number().int().nonnegative().parse(inputOffset);
+      const limit = z.number().int().positive().max(JOB_SITEMAP_MAX_URLS).parse(inputLimit);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
+        const total = totals[0].total;
+        if (offset >= total) return { total, jobs: [] };
+        const jobs = rows(sitemapSliceRow, await snapshot.execute(sql`SELECT j.id AS id, j.title AS title, j.publishedAt AS lastmod ${source}
+          WHERE ${predicates(query, now)}
+          ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
+          LIMIT ${limit} OFFSET ${offset}`));
         if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
         return { total, jobs };
       });

@@ -1,8 +1,12 @@
 // GIVING-card (D-557): the opt-in public giving card routes, privacy and cross-user tests.
 import { readFileSync } from "node:fs";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
 import express from "express";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { accountPreferences, canonicalPeople, companies, companyDomains, profiles, referrerFastTrackLinks, users } from "../drizzle/schema";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import {
   GIVING_CARD_DEFAULT_SETTINGS, buildGivingCard, givingCardBackingText, givingCardHeadline,
   givingCardLinkPath, givingCardOwnerResponseSchema, givingCardProfilePath, givingCardPublicResponseSchema,
@@ -13,6 +17,10 @@ import {
   type GivingCardOutcomeRow, type GivingCardRouteDeps, type GivingCardRequestRow,
 } from "./givingCardRoutes";
 import { DESIRED_COLUMNS } from "./schemaReconcile";
+
+const dbMocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: dbMocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: dbMocks.createPool }));
 
 const NOW = new Date("2026-12-18T10:00:00.000Z");
 const CARD: GivingCard = {
@@ -284,6 +292,66 @@ describe("giving card public routes (D-557)", () => {
       interviews: { total: 1, verified: 1, reported: 0 },
       hired: { total: 1, verified: 1, reported: 0 },
     });
+  });
+});
+
+describe("giving card public resolvers apply suspension and D-494 freshness (D-66000000000)", () => {
+  const store = createInMemoryDrizzle();
+  const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const staleVerifiedAt = () => new Date(Date.now() - 31 * DAY_MS);
+  const appForDb = () => {
+    const app = express();
+    app.use(express.json());
+    registerGivingCardRoutes(app, { resolveIdentity: async () => undefined, now: () => new Date(), origin: () => "https://skipwait.me" });
+    return app;
+  };
+  const seed = (options: { email?: string; suspended?: boolean; personSuspended?: boolean; workEmailVerifiedAt?: Date; workEmailBouncedAt?: Date | null } = {}) => {
+    store.reset([
+      [canonicalPeople, [full(canonicalPeople, { id: 1, suspended: options.personSuspended ?? false })]],
+      [users, [full(users, { id: 7, openId: "u7", email: options.email ?? "asia@acme.com", suspended: options.suspended ?? false, canonicalPersonId: 1 })]],
+      [profiles, [full(profiles, {
+        id: 1, userId: 7, accountType: "referrer", workEmailDomain: "acme.com",
+        workEmailVerifiedAt: options.workEmailVerifiedAt ?? new Date(), workEmailBouncedAt: options.workEmailBouncedAt ?? null,
+        handle: "asia", profileVisibility: "public",
+      })]],
+      [accountPreferences, [full(accountPreferences, { id: 1, userId: 7, givingCardEnabled: true, givingCardShowOnLink: true, givingCardShowOnLinkedIn: true, givingCardShowBesideName: true })]],
+      [referrerFastTrackLinks, [full(referrerFastTrackLinks, { id: 1, referrerId: 7, companyDomain: "acme.com", linkCode: "code7", vanityAlias: "asia", isActive: true })]],
+      [companies, [full(companies, { id: 5, slug: "acme", name: "Acme", initials: "AC", industry: "Software", location: "Remote", functions: "[]", blurb: "", status: "listed", sortOrder: 0 })]],
+      [companyDomains, [full(companyDomains, { id: 1, companyId: 5, domain: "acme.com", isPrimary: true })]],
+    ]);
+  };
+  const publicPaths = () => [givingCardLinkPath("code7"), givingCardVanityPath("acme", "asia"), givingCardProfilePath("asia")];
+  const statuses = async (app: express.Express) => Promise.all(publicPaths().map(async path => (await request(app).get(path)).status));
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    dbMocks.createPool.mockResolvedValue({});
+    dbMocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it("answers 200 on the link, vanity and profile routes for a fresh verified owner (control)", async () => {
+    seed();
+    expect(await statuses(appForDb())).toEqual([200, 200, 200]);
+  });
+
+  it("answers 404 on all three routes for a suspended owner, a suspended canonical person, a stale work email and a bounced work email", async () => {
+    for (const options of [
+      { suspended: true },
+      { personSuspended: true },
+      { workEmailVerifiedAt: staleVerifiedAt() },
+      { workEmailBouncedAt: new Date() },
+    ]) {
+      seed(options);
+      expect(await statuses(appForDb()), JSON.stringify(options)).toEqual([404, 404, 404]);
+    }
+  });
+
+  it("keeps the fixed D-393 sandbox referrer's card visible with an old verification date (control)", async () => {
+    seed({ email: "referrer@reviewer.skipwait.me", workEmailVerifiedAt: staleVerifiedAt() });
+    expect(await statuses(appForDb())).toEqual([200, 200, 200]);
   });
 });
 

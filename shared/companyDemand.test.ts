@@ -34,7 +34,9 @@ import {
   demandFewLine,
   demandHelpLine,
   demandLine,
+  isDemandEligibleSeeker,
   isLiveDemandRow,
+  isOperatorAccountEmail,
   orderDemandList,
   publicDemandSchema,
   toPublicDemand,
@@ -75,8 +77,43 @@ const globex: DemandCompany = { slug: "globex", name: "Globex", domains: ["globe
 const operator: DemandCompany = { slug: "skipwait", name: "SkipWait", domains: ["skipwait.me"] };
 const directory: DemandCompany[] = [acme, globex, operator];
 
-const peopleAt = (rows: readonly DemandRow[], slug: string, nowMs = NOW) =>
-  countDemandPeople(rows, directory, nowMs).find(entry => entry.slug === slug)?.people ?? 0;
+const peopleAt = (rows: readonly DemandRow[], slug: string, nowMs = NOW, operatorDomains: readonly string[] = []) =>
+  countDemandPeople(rows, directory, nowMs, operatorDomains).find(entry => entry.slug === slug)?.people ?? 0;
+
+describe("isOperatorAccountEmail (D-900000000000)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  it("matches an exact operator domain or one of its subdomains, case-insensitively, and never guesses", () => {
+    expect(isOperatorAccountEmail("ops@skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail(" OPS@SkipWait.ME ", operator)).toBe(true);
+    expect(isOperatorAccountEmail("qa@reviewer.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("someone@careers.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("seeker@acme.com", operator)).toBe(false);
+    expect(isOperatorAccountEmail("not-an-email", operator)).toBe(false);
+    expect(isOperatorAccountEmail(null, operator)).toBe(false);
+    expect(isOperatorAccountEmail("ops@skipwait.me")).toBe(false);
+  });
+});
+
+describe("isOperatorAccountEmail (D-9000000000000000)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  it("matches an exact operator domain or one of its subdomains, case-insensitively, and never guesses", () => {
+    expect(isOperatorAccountEmail("ops@skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail(" OPS@SkipWait.ME ", operator)).toBe(true);
+    expect(isOperatorAccountEmail("qa@reviewer.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("someone@careers.skipwait.me", operator)).toBe(true);
+    expect(isOperatorAccountEmail("seeker@acme.com", operator)).toBe(false);
+    expect(isOperatorAccountEmail("not-an-email", operator)).toBe(false);
+    expect(isOperatorAccountEmail(null, operator)).toBe(false);
+    expect(isOperatorAccountEmail("ops@skipwait.me")).toBe(false);
+  });
+
+  it("keeps the existing demand eligibility contract for callers passing no operator domains", () => {
+    expect(isDemandEligibleSeeker({ role: "user", email: "ops@skipwait.me" })).toBe(true);
+    expect(isDemandEligibleSeeker({ role: "user", email: "ops@skipwait.me" }, operator)).toBe(false);
+    expect(isDemandEligibleSeeker({ role: "admin", email: "seeker@acme.com" }, operator)).toBe(false);
+    expect(isDemandEligibleSeeker({ role: "user", userSuspended: true, email: "seeker@acme.com" }, operator)).toBe(false);
+  });
+});
 
 describe("toPublicDemand", () => {
   it.each([
@@ -127,6 +164,20 @@ describe("countDemandPeople", () => {
     expect(peopleAt([row({ role: "admin" })], "acme")).toBe(0);
     expect(peopleAt([row({ company: "unlisted.example" })], "acme")).toBe(0);
     expect(peopleAt([row({ company: "skipwait.me" })], "skipwait")).toBe(0);
+  });
+
+  it("excludes operator-domain account emails when operator domains are given, and keeps rows without an email (D-900000000000)", () => {
+    const operatorDomains = ["skipwait.me", "reviewer.skipwait.me"];
+    const rows = [
+      row({ userId: 1, email: "seeker@acme.com" }),
+      row({ userId: 2, email: "ops@skipwait.me" }),
+      row({ userId: 3, email: "qa@reviewer.skipwait.me" }),
+      row({ userId: 4, email: "sub@careers.skipwait.me" }),
+      row({ userId: 5 }),
+    ];
+    expect(peopleAt(rows, "acme", NOW, operatorDomains)).toBe(2);
+    // One-argument callers keep their behaviour: the email is ignored without an operator list.
+    expect(peopleAt(rows, "acme")).toBe(5);
   });
 
   it("counts a waiting, a held, a delivered and a claimed pending request", () => {
@@ -236,6 +287,17 @@ describe("countUnlistedDemand", () => {
 
   it("excludes a hidden company's domain too, because a company owns it", () => {
     expect(countUnlistedDemand([row({ company: "hidden.example" })], ["hidden.example"], NOW)).toEqual([]);
+  });
+
+  it("excludes operator-domain account emails from the unlisted queue (D-900000000000)", () => {
+    const rows = [
+      row({ company: "wishco.com", userId: 1, email: "seeker@acme.com" }),
+      row({ company: "wishco.com", userId: 2, email: "ops@skipwait.me" }),
+      row({ company: "wishco.com", userId: 3, email: "qa@reviewer.skipwait.me" }),
+      row({ company: "wishco.com", userId: 4 }),
+    ];
+    expect(countUnlistedDemand(rows, [], NOW, ["skipwait.me", "reviewer.skipwait.me"])).toEqual([{ domain: "wishco.com", people: 2 }]);
+    expect(countUnlistedDemand(rows, [], NOW)).toEqual([{ domain: "wishco.com", people: 4 }]);
   });
 
   it("is capped at the maximum number of rows, keeping the busiest domains", () => {
