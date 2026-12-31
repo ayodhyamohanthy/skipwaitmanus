@@ -23,6 +23,7 @@ import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { readOneSource } from "./jobSources/sync";
 import { refusedSourceHost } from "./jobSources/sourceAdmission";
+import { sourceReadState, sourceUnreadForMs } from "./jobSources/sourceReadState";
 
 export type StoredCatalogJob = {
   id: number;
@@ -373,6 +374,8 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       // showed the cost: the page said complete over 1,185 postings at 05:00:25Z and the same board had given 1,274 two
       // hours later. A cap end says partial, with no coverage claim, because there is no resume point to report.
       const endedAtCap = boardEndedAtCap(source.etag);
+      const servedAt = now();
+      const servedState = sourceReadState(source, servedAt);
       const body = {
         // The public API contract carries only these fields; storage-only catalog columns stay out.
         jobs: page.map((job) => ({
@@ -384,7 +387,18 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         nextCursor,
         ...(cursor === null ? {} : { total: filtered.length }),
         facets,
-        source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status, ...(refused ? { refused: true as const } : {}) },
+        // JOBS-unread-state (owner, 31 Dec 2026): the page says what the row can prove. A verified row whose last
+        // successful read is past the twelve-hour clock is served as `stale` with the row's own status beside it, so a
+        // board nobody has managed to read stops claiming it was checked. Nothing is written here: the sweep's
+        // selection and retry clocks are untouched, and a row that is not stale serves exactly the payload it served
+        // before (storedStatus and unreadForMs are absent unless the state differs).
+        source: {
+          companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl,
+          status: servedState,
+          ...(servedState === source.status ? {} : { storedStatus: source.status }),
+          ...(servedState === "stale" ? { unreadForMs: sourceUnreadForMs(source, servedAt) } : {}),
+          ...(refused ? { refused: true as const } : {}),
+        },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
         // D-175 honesty (owner, 21 Dec 2026): a verified source that has written no rows yet is not "complete".
         // Verified plus complete plus jobs: [] told an admin the wiring worked while a seeker saw nothing to ask

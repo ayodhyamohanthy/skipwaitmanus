@@ -1075,6 +1075,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
 
+  it("documents the agent company-referral-demand route and its rules (D-443, D-900000000)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-referral-demand"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/company-referral-demand`");
+      expect(line, name).toContain("The company-referral-demand route covers the person's own \"Refer me here\" company wish");
+      expect(line, name).toContain("`POST /api/agent/v1/company-referral-demand` needs the `send` scope");
+      expect(line, name).toContain("records the grant owner's own wish at a company with no verified employee yet through the same idempotent store as the person's own `/api/company-referral-demand` route");
+      expect(line, name).toContain("takes `{ companySlug, companyName?, roleUrl? }`");
+      expect(line, name).toContain("answers `200 { companySlug, alreadySaved, message }` with the person control's own promise sentence");
+      expect(line, name).toContain("no referral is promised and no money moves");
+      expect(line, name).toContain("`400 Pick a company first.`");
+      expect(line, name).toContain("`403 This agent cannot save referral wishes`");
+      expect(line, name).toContain("`503 We could not save that right now. Please try again.`");
+      expect(line, name).toContain("the agent switch off answers `404`");
+      expect(line, name).toContain("the audit log records only `alreadySaved`, never the company name, company slug or role link");
+    }
+  });
+
   it("documents the agent company-claim routes and the truthful acting sentence (D-443, D-1032)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
