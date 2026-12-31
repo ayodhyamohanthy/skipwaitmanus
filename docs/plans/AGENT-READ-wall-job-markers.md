@@ -41,4 +41,4 @@
 
 ## Status
 
-- AGENT-READ-wall-job-markers: todo — registered by CEO review D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 (D-085, D-515 stand-in) on origin/main `ac890e9c15`, 1 Jan 2027; packet and row only, no runtime change.
+- AGENT-READ-wall-job-markers: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/agent-read-wall-job-markers
