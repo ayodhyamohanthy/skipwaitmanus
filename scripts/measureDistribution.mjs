@@ -30,6 +30,8 @@ export const DEFAULT_BASE_URL = "https://skipwait.me";
 export const METRIC_DOMAINS = ["distribution", "channels", "markets"];
 export const SEARCH_ENGINES = ["google", "bing", "duckduckgo"];
 export const MARKETS = ["India", "United States", "United Kingdom", "Germany", "Canada", "Australia", "Singapore", "United Arab Emirates"];
+/** JOBS-sitemap-latency: every jobs child the index names; mirrors shared/sitemapChildren.ts (test pins parity). */
+export const SITEMAP_JOB_CHILD_PATHS = ["/sitemap-jobs.xml", "/sitemap-jobs-2.xml"];
 
 /**
  * The comparison set is named, not ad hoc (owner's measurement rule): the top three in the
@@ -122,17 +124,43 @@ async function measureSitemaps({ baseUrl, date, fetchImpl }) {
     ];
   }
   const metrics = [];
-  for (const [label, suffix] of [["sitemap pages", "sitemap-pages.xml"], ["sitemap jobs", "sitemap-jobs.xml"]]) {
-    const child = children.find(loc => loc.endsWith(`/${suffix}`)) ?? `${baseUrl}/${suffix}`;
+  const pagesChild = children.find(loc => loc.endsWith("/sitemap-pages.xml")) ?? `${baseUrl}/sitemap-pages.xml`;
+  try {
+    const count = countSitemapLocs(await readText(fetchImpl, pagesChild));
+    metrics.push(makeMetric({
+      domain: "distribution", metric: "sitemap pages", ourValue: count, comparableValue: null,
+      source: pagesChild, date, sample: `sitemap XML, ${count} <loc> entries`,
+    }));
+  } catch (error) {
+    metrics.push(unmeasured("distribution", "sitemap pages", pagesChild, date, error));
+  }
+  const namedJobChildren = children.filter(loc => {
+    try { return SITEMAP_JOB_CHILD_PATHS.includes(new URL(loc).pathname); } catch { return false; }
+  });
+  const jobChildren = namedJobChildren.length > 0 ? namedJobChildren : [`${baseUrl}/sitemap-jobs.xml`];
+  let totalJobs = 0;
+  let jobsError = null;
+  let failedChild = null;
+  for (const child of jobChildren) {
     try {
-      const count = countSitemapLocs(await readText(fetchImpl, child));
-      metrics.push(makeMetric({
-        domain: "distribution", metric: label, ourValue: count, comparableValue: null,
-        source: child, date, sample: `sitemap XML, ${count} <loc> entries`,
-      }));
+      totalJobs += countSitemapLocs(await readText(fetchImpl, child));
     } catch (error) {
-      metrics.push(unmeasured("distribution", label, child, date, error));
+      jobsError = error;
+      failedChild = child;
+      break;
     }
+  }
+  if (jobsError) {
+    metrics.push(unmeasured("distribution", "sitemap jobs", failedChild ?? indexUrl, date, jobsError));
+  } else {
+    const source = jobChildren.length === 1 ? jobChildren[0] : jobChildren.join(", ");
+    const sample = jobChildren.length === 1
+      ? `sitemap XML, ${totalJobs} <loc> entries`
+      : `sitemap XML across ${jobChildren.length} job children, ${totalJobs} <loc> entries`;
+    metrics.push(makeMetric({
+      domain: "distribution", metric: "sitemap jobs", ourValue: totalJobs, comparableValue: null,
+      source, date, sample,
+    }));
   }
   return metrics;
 }

@@ -505,7 +505,7 @@ describe("jobs sitemap splits across child files above the per-file cap (JOBS-si
     const app = appFor({ listCompanySlugs: async () => [], enabled: false });
     const second = await request(app).get("/sitemap-jobs-2.xml").set("Host", "skipwait.me");
     expect(second.status).toBe(200);
-    expect(jobsStub.slicesRead).toEqual([{ offset: JOB_SITEMAP_MAX_URLS, limit: 51_778 - JOB_SITEMAP_MAX_URLS }]);
+    expect(jobsStub.slicesRead).toEqual([{ offset: JOB_SITEMAP_MAX_URLS, limit: JOB_SITEMAP_MAX_URLS }]);
     expect(jobsStub.pagesRead).toEqual([]);
     expect(jobsStub.titleReads).toBe(0);
   });
