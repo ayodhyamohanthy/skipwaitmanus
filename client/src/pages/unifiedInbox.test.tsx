@@ -42,7 +42,7 @@ function bundleReply(): Reply {
   if (access === "network" || (access.status ?? 200) >= 400) return access;
   const verified = (access.body as { verifiedCompanyAccess?: boolean }).verifiedCompanyAccess === true;
   const list = (reply: Reply) => (verified && reply !== "network" && (reply.status ?? 200) < 400 ? reply.body : null);
-  return { body: { access: access.body, inboxNew: list(fresh), inboxCompleted: list(done), failed: [] } };
+  return { body: { access: access.body, inboxNew: list(fresh), inboxSaved: { requests: [] }, inboxCompleted: list(done), failed: [] } };
 }
 const fetchMock = vi.fn(async (url: string) => {
   const key = String(url).endsWith("/access") ? "access" : String(url).endsWith("/mine") ? "mine" : String(url).includes("home-bundle") ? "bundle" : String(url).includes("scope=new") ? "fresh" : String(url).includes("scope=completed") ? "done" : null;
