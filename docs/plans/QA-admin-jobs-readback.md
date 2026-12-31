@@ -62,4 +62,4 @@ No other files are owned. No change to the job-source, company-import, jobs-cove
 
 ## Status
 
-- QA-admin-jobs-readback: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 31 Dec 2026, origin/main `c070a8d8c7071077edd67c2d2d8c2d86b8f6ef78`.
+- QA-admin-jobs-readback: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 1ab7 — 2026-12-31 — branch agent/queue/qa-admin-jobs-readback
