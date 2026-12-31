@@ -509,7 +509,18 @@ export default function GoalReferrer() {
     if (claimAttempted.current.has(requestId)) return;
     claimAttempted.current.add(requestId);
     void companyFetch(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
-      .then(() => { setClaimState("claimed"); })
+      .then(async () => {
+        setClaimState("claimed");
+        // REFER-claim-deadline-refresh (D-200000000000000000000): the claim starts the 48-hour decision
+        // clock (D-038-A), so re-read the request once it resolves and show the server's own deadline.
+        // A failed or empty re-read invents no deadline and never blocks deciding.
+        try {
+          const payload = await companyFetch(`/api/company-referrals/${requestId}`);
+          if (payload.request) setClaimedRequest(payload.request);
+        } catch {
+          /* the claim stands; without a re-read no deadline is shown */
+        }
+      })
       .catch((reason: unknown) => {
         setClaimState("refused");
         setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
