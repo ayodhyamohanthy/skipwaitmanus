@@ -99,6 +99,43 @@ describe("D-193 pool nudges: waiting count", () => {
     expect(off.status).toBe(200);
     expect(off.body).not.toHaveProperty("waitingCount");
   });
+
+  it("counts only real waiting people: excludes admin, suspended, sandbox, blocked and same-person waiters", async () => {
+    const ADMIN = 101, SUSPENDED = 102, SUSPENDED_PERSON = 103, SANDBOX = 104, BLOCKER = 105, BLOCKED_BY_VIEWER = 106, SAME_PERSON = 107, NORMAL = 108;
+    const VIEWER_PERSON = 601, SUSPENDED_CANONICAL = 602;
+    await store.db.insert(canonicalPeople).values([
+      full(canonicalPeople, { id: VIEWER_PERSON, suspended: false }),
+      full(canonicalPeople, { id: SUSPENDED_CANONICAL, suspended: true }),
+    ]);
+    await store.db.update(users).set({ canonicalPersonId: VIEWER_PERSON }).where(eq(users.id, RELEASER));
+    await store.db.insert(users).values([
+      full(users, { id: ADMIN, openId: "admin-waiter", role: "admin", suspended: false }),
+      full(users, { id: SUSPENDED, openId: "suspended-waiter", suspended: true }),
+      full(users, { id: SUSPENDED_PERSON, openId: "suspended-person-waiter", suspended: false, canonicalPersonId: SUSPENDED_CANONICAL }),
+      full(users, { id: SANDBOX, openId: "sandbox-waiter", email: SANDBOX_SEEKER_EMAIL, suspended: false }),
+      full(users, { id: BLOCKER, openId: "blocker-waiter", suspended: false }),
+      full(users, { id: BLOCKED_BY_VIEWER, openId: "blocked-by-viewer-waiter", suspended: false }),
+      full(users, { id: SAME_PERSON, openId: "same-person-waiter", suspended: false, canonicalPersonId: VIEWER_PERSON }),
+      full(users, { id: NORMAL, openId: "normal-waiter", suspended: false }),
+    ]);
+    await store.db.insert(userBlocks).values([
+      { blockerUserId: BLOCKER, blockedUserId: RELEASER },
+      { blockerUserId: RELEASER, blockedUserId: BLOCKED_BY_VIEWER },
+    ]);
+    const waiting = (id: number, jobSeekerId: number) => full(referralRequests, {
+      id, jobId: 11, jobSeekerId, referrerId: null, status: "pending", revision: 0, waitingForCoverage: true,
+      coverageVisibleAt: null, createdAt: NOW, updatedAt: NOW,
+    });
+    await store.db.insert(referralRequests).values([
+      waiting(701, ADMIN), waiting(702, SUSPENDED), waiting(703, SUSPENDED_PERSON), waiting(704, SANDBOX),
+      waiting(705, BLOCKER), waiting(706, BLOCKED_BY_VIEWER), waiting(707, SAME_PERSON), waiting(708, RELEASER),
+      waiting(709, NORMAL),
+    ]);
+    expect(await db.countWaitingPoolRequestsForReferrer(RELEASER)).toBe(2);
+    const on = await request(appForInbox()).get("/api/company-referrals/inbox").set("x-test-user", String(RELEASER));
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ waitingCount: 2 });
+  });
 });
 
 describe("D-490 pool nudges: exact listed colleagues", () => {
