@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "ask-company-door-foreign-link-copy",
   "branch": "agent/queue/ask-company-door-foreign-link-copy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-10000000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
