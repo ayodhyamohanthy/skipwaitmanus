@@ -51,4 +51,4 @@ The new `shared/activationFunnel.test.ts` operator-email case fails before the c
 
 ## Status
 
-- ADMIN-activation-operator-email-scope: in progress — DeepSeek · 5bbd — 2026-12-31 — branch agent/queue/admin-activation-operator-email-scope.
+- ADMIN-activation-operator-email-scope: done — 101cc6ba5c — DeepSeek · 5bbd — 2026-12-31 — branch agent/queue/admin-activation-operator-email-scope. Evidence — docs/plans/ADMIN-activation-operator-email-scope.md — DeepSeek · 5bbd — 2026-12-31. Branch agent/queue/admin-activation-operator-email-scope @ 101cc6ba5c, merged with origin/main 0b1a614ba3. Red first: 3 failing before the fix in shared/activationFunnel.test.ts (sign_in/request_sent expected 1, got 4) and server/activationFunnelReads.test.ts (email missing). Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · focused 88 passed · related flow-health/configContract 190 passed · full local vitest 2009 files / 37,369 passed with the 3 known macOS script-env failures and 5 flaky server files that passed serially · build 0. Live readback pending after merge.
