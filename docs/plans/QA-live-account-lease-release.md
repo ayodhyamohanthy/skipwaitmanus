@@ -51,4 +51,4 @@
 
 ## Status
 
-- QA-live-account-lease-release: registered 2026-12-31 — `todo` — DeepSeek · 70d7 — CEO review stand-in, decision D-10000000000000000000000; build not started.
+- QA-live-account-lease-release: done — 179c574b87 — DeepSeek V4.1 Flash 1214 · 7b07 — 2026-12-31 — branch agent/queue/qa-live-account-lease-release — holderUsageConcluded + queued-holder jobs read; red-first 6 failed then liveQaAccountLease 17/17 and liveQaWorkflows 32/32 pass; pnpm check, design-token-audit, lint-deploy-migrations and check-deploy-triggers pass; post-merge live lease-contention observation follows landing.
