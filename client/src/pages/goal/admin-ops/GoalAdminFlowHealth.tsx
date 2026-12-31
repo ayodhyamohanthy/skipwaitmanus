@@ -285,7 +285,7 @@ export default function GoalAdminFlowHealth() {
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
                 <>
-                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests])} />
                   {health.coverageGapsSummary && health.coverageGapsSummary.totalCompanies > health.coverageGaps.length ? (
                     <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {health.coverageGaps.length} of {health.coverageGapsSummary.totalCompanies} uncovered companies by waiting requests.</p>
                   ) : null}

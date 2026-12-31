@@ -457,6 +457,19 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
   });
 
+  // ADMIN-coverage-gaps-zero-column (D-11000000000): every gap row is zero-coverage by construction
+  // (listCoverageGaps keeps only verifiedCoverage === 0), so the table shows only the columns that vary.
+  it("shows the coverage-gaps table with only the company corridor and waiting requests columns", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const table = await screen.findByRole("table", { name: "Company coverage gaps" });
+    const headers = within(table).getAllByRole("columnheader").map(header => header.textContent?.trim());
+    expect(headers).toEqual(["Company corridor", "Private requests waiting"]);
+    expect(within(table).queryByRole("columnheader", { name: "Verified coverage" })).toBeNull();
+    const rows = within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell").map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual([["acme.example", "11"], ["wipro.example", "6"]]);
+  });
+
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);
