@@ -340,6 +340,13 @@ export const GROUPS_READ_31DEC = [
           COALESCE(SUM(r.status = 'pending'), 0) AS pendingRows
         FROM referralRequests r
         WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'`],
+      ["ask.referral_status", `SELECT r.status AS status,
+          COUNT(*) AS rows,
+          COALESCE(SUM(r.coverageVisibleAt IS NOT NULL), 0) AS coverageVisible,
+          COALESCE(SUM(r.waitingForCoverage = 1), 0) AS waitingForCoverage
+        FROM referralRequests r
+        WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'
+        GROUP BY r.status`],
       ["ask.activity_created", `SELECT COUNT(*) AS activityRows,
           COALESCE(SUM(l.metadata LIKE '%c7168ccf-282a-4a24-a5d3-436b86d74cc6%'), 0) AS rowsNamingSession,
           COALESCE(SUM(l.action LIKE '%referral%'), 0) AS referralActions
