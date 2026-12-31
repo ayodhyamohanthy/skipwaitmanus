@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  companies, companyDomains, companyOpportunities, jobs, notifications, profiles,
+  canonicalPeople, companies, companyDomains, companyOpportunities, jobs, notifications, profiles,
   referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralRequestSaves,
   referralTransitionEvents, referrerFastTrackLinks, userBlocks, users,
 } from "../drizzle/schema";
@@ -99,6 +99,45 @@ describe("listed secondary-domain employees", () => {
     await expectUnavailable(EMPLOYEE, 102);
     await expectUnavailable(POSTER, 103);
     for (const viewer of [SUBDOMAIN, OUTSIDER]) expect(await countWaitingPoolRequestsForReferrer(viewer)).toBe(0);
+  });
+
+  it("excludes admin, suspended, sandbox, blocked and same-person waiters at the secondary domain", async () => {
+    const ADMIN = 201, SUSPENDED = 202, SUSPENDED_PERSON = 203, SANDBOX = 204, BLOCKER = 205, BLOCKED_BY_VIEWER = 206, SAME_PERSON = 207, NORMAL = 208;
+    const VIEWER_PERSON = 701, SUSPENDED_CANONICAL = 702;
+    await store.db.insert(jobs).values({ id: 12, company: SECONDARY, title: "Engineer" });
+    await store.db.insert(canonicalPeople).values([
+      { id: VIEWER_PERSON, suspended: false },
+      { id: SUSPENDED_CANONICAL, suspended: true },
+    ]);
+    await store.db.update(users).set({ canonicalPersonId: VIEWER_PERSON }).where(eq(users.id, EMPLOYEE));
+    await store.db.insert(users).values([
+      { id: ADMIN, email: "admin@example.invalid", role: "admin", suspended: false },
+      { id: SUSPENDED, email: "suspended@example.invalid", suspended: true },
+      { id: SUSPENDED_PERSON, email: "suspended-person@example.invalid", suspended: false, canonicalPersonId: SUSPENDED_CANONICAL },
+      { id: SANDBOX, email: SANDBOX_SEEKER_EMAIL, suspended: false },
+      { id: BLOCKER, email: "blocker@example.invalid", suspended: false },
+      { id: BLOCKED_BY_VIEWER, email: "blocked@example.invalid", suspended: false },
+      { id: SAME_PERSON, email: "same-person@example.invalid", suspended: false, canonicalPersonId: VIEWER_PERSON },
+      { id: NORMAL, email: "normal@example.invalid", suspended: false },
+    ]);
+    await store.db.insert(userBlocks).values([
+      { blockerUserId: BLOCKER, blockedUserId: EMPLOYEE },
+      { blockerUserId: EMPLOYEE, blockedUserId: BLOCKED_BY_VIEWER },
+    ]);
+    const waiting = { ...request, waitingForCoverage: true, coverageVisibleAt: null, coverageQueuedAt: NOW, jobId: 12 };
+    await store.db.insert(referralRequests).values([
+      { ...waiting, id: 301, jobSeekerId: ADMIN },
+      { ...waiting, id: 302, jobSeekerId: SUSPENDED },
+      { ...waiting, id: 303, jobSeekerId: SUSPENDED_PERSON },
+      { ...waiting, id: 304, jobSeekerId: SANDBOX },
+      { ...waiting, id: 305, jobSeekerId: BLOCKER },
+      { ...waiting, id: 306, jobSeekerId: BLOCKED_BY_VIEWER },
+      { ...waiting, id: 307, jobSeekerId: SAME_PERSON },
+      { ...waiting, id: 308, jobSeekerId: EMPLOYEE },
+      { ...waiting, id: 309, jobSeekerId: NORMAL },
+    ]);
+    expect(await countWaitingPoolRequestsForReferrer(EMPLOYEE)).toBe(1);
+    expect(await countWaitingPoolRequestsForReferrer(POSTER)).toBe(2);
   });
 
   it.each([SUBDOMAIN, OUTSIDER])("denies an unlisted employee (%i) even with a known request id", async viewer => {
