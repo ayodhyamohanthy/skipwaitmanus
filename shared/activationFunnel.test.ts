@@ -460,6 +460,71 @@ describe("activation funnel sign-in account scope (ADMIN-activation-signin-scope
   });
 });
 
+describe("activation funnel operator-email account scope (ADMIN-activation-operator-email-scope, D-40000000000)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const scopedAsk = (id: number, jobSeekerId: number, email: string | null): ActivationFunnelRequestRow => requestRow({
+    id, jobSeekerId, companyDomain: "acme.com", role: "user", userSuspended: false, personSuspended: false,
+    status: "pending", coverageVisibleAt: at(1), createdAt: at(2), email,
+  });
+  const scopedSignIn = (actorUserId: number, email: string | null): ActivationFunnelAuthEventRow => authEvent({
+    action: "auth.password_sign_in", actorUserId, createdAt: at(3),
+    metadata: JSON.stringify({ plane: "seeker" }),
+    role: "job_seeker", userSuspended: false, personSuspended: false, email,
+  });
+  const scopedDraft = (actorUserId: number, email: string | null): ActivationFunnelDraftSaveRow => ({
+    actorUserId, createdAt: at(1), role: "job_seeker", userSuspended: false, personSuspended: false, email,
+  });
+
+  it("excludes operator-domain seeker requests, sign-ins and drafts while the market seeker counts", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      scopedAsk(1, 101, "seeker@acme.com"),
+      scopedAsk(2, 102, "ops@skipwait.me"),
+      scopedAsk(3, 103, "qa@reviewer.skipwait.me"),
+      scopedAsk(4, 104, "dev@sub.skipwait.me"),
+    ];
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      scopedSignIn(101, "seeker@acme.com"),
+      scopedSignIn(102, "ops@skipwait.me"),
+      scopedSignIn(103, "qa@reviewer.skipwait.me"),
+      scopedSignIn(104, "dev@sub.skipwait.me"),
+    ];
+    const draftSaves: ActivationFunnelDraftSaveRow[] = [
+      scopedDraft(101, "seeker@acme.com"),
+      scopedDraft(102, "ops@skipwait.me"),
+      scopedDraft(103, "qa@reviewer.skipwait.me"),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions: [], authEvents, draftSaves, viewedRequestIds: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(1);
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.ask_drafted.count).toBe(1);
+    expect(funnel.requestConversion).toEqual(conversion(1, 1, 100));
+  });
+
+  it("keeps counting rows without the email field (older callers) and lookalike or malformed emails", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      requestRow({ id: 1, jobSeekerId: 201, companyDomain: "acme.com", role: "user", userSuspended: false, personSuspended: false }),
+      scopedAsk(2, 202, "seeker@acme.com"),
+      scopedAsk(3, 203, "seeker@notskipwait.me"),
+      scopedAsk(4, 204, null),
+      scopedAsk(5, 205, "skipwait.me"),
+      scopedAsk(6, 206, "ops@"),
+    ];
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      authEvent({ action: "auth.password_sign_in", actorUserId: 201, createdAt: at(3), metadata: JSON.stringify({ plane: "seeker" }) }),
+      scopedSignIn(202, "seeker@acme.com"),
+      scopedSignIn(203, "seeker@notskipwait.me"),
+      scopedSignIn(204, null),
+      scopedSignIn(205, "skipwait.me"),
+      scopedSignIn(206, "ops@"),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions: [], authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(6);
+    expect(byKey.sign_in.count).toBe(6);
+  });
+});
+
 describe("admin flow-health activation funnel route (D-054)", () => {
   const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
     const server = express();
