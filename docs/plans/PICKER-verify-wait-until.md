@@ -1,6 +1,6 @@
 # PICKER-verify-wait-until: a verification-only row waiting on a known future UTC readback is re-handed and re-blocked every 24 hours
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000.md) · `agent/queue/picker-verify-wait-until` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-50000000000000000000000000.md) · `agent/queue/picker-verify-wait-until` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a session handed a verification-only row whose live readback cannot happen until a known future UTC time reads the same unchanged state, reports blocked, and after the 24-hour block clock (or a report from another session) another session repeats the same loop. The row file has no way to say "do not hand this out before <time>", so several sessions spend their first minutes re-reading one unchanged live response.
 
@@ -42,8 +42,8 @@ The new `scripts/nextTaskVerifyWaitUntil.test.ts` case fails before the change: 
 ## Sources
 
 - Code on origin/main `c3ccd8b15e`: `scripts/nextTaskCore.mjs:51,55,1057,1100,1342,1404,1414,1797,1806-1810`; `docs/plans/JOBS-workday-count-unobservable.md` Status section (20 entries); live `GET https://skipwait.me/api/companies/genpact/jobs?cursor=0` at 16:00Z 31 Dec (`boardCoverage.published: 2016`, `resumesAt: 720`); picker status board 16:00Z 31 Dec (`JOBS-workday-count-unobservable … blocked 0h · waiting for new evidence or 24h`).
-- Decisions: D-100000000000000000000000, D-346, D-085, D-515, D-986, D-200, D-153, D-437, D-434.
+- Decisions: D-50000000000000000000000000, D-346, D-085, D-515, D-986, D-200, D-153, D-437, D-434.
 
 ## Status
 
-- PICKER-verify-wait-until: todo — registered 31 Dec 2026 by CEO review D-100000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- PICKER-verify-wait-until: todo — registered 31 Dec 2026 by CEO review D-50000000000000000000000000 (D-085, D-515 stand-in). No build yet.
