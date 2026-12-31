@@ -12,6 +12,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import type { EmployerUnlockCheckoutAnswer } from "./employerRoutes";
 import { z } from "zod";
 import { pitchCardPrefillResponseSchema, type PitchCardPrefill } from "../shared/pitchCard";
 import { skippyAccessSchema } from "../shared/skippyAccess";
@@ -234,6 +235,7 @@ import {
   type AgentEmployerAtsConnection,
   agentEmployerTalentUnlockResultSchema,
   agentEmployerTalentUnlockInsufficientSchema,
+  agentEmployerUnlockCreditsPurchaseResponseSchema,
   agentEmployerOpportunitiesResponseSchema,
   agentEmployerOpportunityPostSchema,
   agentEmployerOpportunityPostResponseSchema,
@@ -1420,7 +1422,10 @@ export type SeekerAgentRouteDeps = {
    * the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
    * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. D-2000000000
    * (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below (`employerAts`).
-   * Buying unlock credits and sponsoring a role stay person-only. Optional so an older caller
+   * D-200000000000 (AGENT-ACT-employer-unlock-credits) adds `purchaseUnlockCredits`, the same
+   * unlock-credit checkout helper the person's `POST /api/employer/unlock-credits/purchase` calls
+   * (pack catalog, Idempotency-Key intent binding, replay/busy/blocked/reconcile and Razorpay order).
+   * Sponsoring a role stays person-only. Optional so an older caller
    * answers 503 until wired.
    */
   employerTools?: {
@@ -1435,6 +1440,7 @@ export type SeekerAgentRouteDeps = {
     talentProfile?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentProfileLookup | undefined>;
     talentIntro?: (userId: number, displayRef: string) => Promise<{ status: "created" | "existing" | "requires_unlock" | "not_found" }>;
     unlockTalent?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentUnlockResult>;
+    purchaseUnlockCredits?: (userId: number, input: { pack: "starter" | "growth" | "scale"; idempotencyKey: string }) => Promise<EmployerUnlockCheckoutAnswer>;
   };
   /**
    * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
@@ -10401,7 +10407,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // only, the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time
   // seeker notification the person's route calls, and the person route's own refusal mapping.
   // D-2000000000 (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below.
-  // Buying unlock credits and sponsoring a role stay person-only. The audit detail carries only the
+  // D-200000000000 (AGENT-ACT-employer-unlock-credits) adds preparing an unlock-credit Razorpay
+  // order below. Sponsoring a role stays person-only. The audit detail carries only the
   // outcome — never a company name, billing email, talent row, profile field, unlock date,
   // opportunity title or spend amount — plus the remaining credit count on an unlock.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
@@ -10949,6 +10956,67 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AtsSubmitError && error.code !== "temporarily_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure" });
       return employerAtsFail(res, error);
+    }
+  });
+
+  // D-200000000000 (AGENT-ACT-employer-unlock-credits): the grant owner's own prepaid
+  // unlock-credit Razorpay order through the same `startEmployerUnlockCreditCheckout` helper the
+  // person's `POST /api/employer/unlock-credits/purchase` calls — same pack catalog (`starter`,
+  // `growth`, `scale`), Idempotency-Key intent binding, replay/busy/blocked/reconcile rules and
+  // Razorpay order call, always on the grant owner's approved employer account. Needs the `send`
+  // scope; the body is only `{ pack }` and every other field and query parameter is ignored. The
+  // route only prepares the order: the person completes payment on Razorpay's hosted page, no card
+  // data reaches the route or the agent, and the audit event carries only the outcome and pack —
+  // never the order id, key id, amount, credits, owner id or idempotency key.
+  app.post("/api/agent/v1/employer/unlock-credits/purchase", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_unlock_credits_purchase";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerUnlockCreditsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerUnlockCreditsScope });
+    }
+    const employerTools = deps.employerTools;
+    if (!employerTools?.purchaseUnlockCredits) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    }
+    try {
+      if (!(await employerTools.isEmployer(grant.userId))) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.employerAccessRequired });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    }
+    const pack = req.body?.pack;
+    if (pack !== "starter" && pack !== "growth" && pack !== "scale") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Choose the starter, growth, or scale credit pack" });
+    }
+    const idempotencyKey = req.get("Idempotency-Key")?.trim() ?? "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `pack ${pack}` });
+      return noStore(res).status(428).json({ error: "A valid Idempotency-Key header is required" });
+    }
+    try {
+      const answer = await employerTools.purchaseUnlockCredits(grant.userId, { pack, idempotencyKey });
+      if (answer.status === 200) {
+        const view = agentEmployerUnlockCreditsPurchaseResponseSchema.parse(answer.body);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `pack ${pack}` });
+        return noStore(res).status(200).json(view);
+      }
+      if (answer.status === 202 || answer.status === 409 || answer.status === 502 || answer.status === 503) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: answer.status === 202 || answer.status === 409 ? "denied" : "failure", detail: `pack ${pack}` });
+        return noStore(res).status(answer.status).json(answer.body);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `pack ${pack}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerUnlockCreditsUnavailable });
     }
   });
 

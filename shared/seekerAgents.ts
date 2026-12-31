@@ -1455,6 +1455,24 @@ export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
   credits: z.number().int().nonnegative(),
 });
 export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
+/**
+ * D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): what
+ * `POST /api/agent/v1/employer/unlock-credits/purchase` answers on success — the person route's own
+ * Razorpay order body (`orderId`, `amount` in paise, `currency: "INR"`, optional `keyId`, `pack`,
+ * `credits`), plus `replayed: true` for an already-bound intent and `reconciled: true` for one bound
+ * from a single provider order. Never a user id, email, card or intent field.
+ */
+export const agentEmployerUnlockCreditsPurchaseResponseSchema = z.strictObject({
+  orderId: z.string().min(1),
+  amount: z.number().int().positive(),
+  currency: z.literal("INR"),
+  keyId: z.string().optional(),
+  pack: z.enum(["starter", "growth", "scale"]),
+  credits: z.number().int().positive(),
+  replayed: z.boolean().optional(),
+  reconciled: z.boolean().optional(),
+});
+export type AgentEmployerUnlockCreditsPurchaseResponse = z.infer<typeof agentEmployerUnlockCreditsPurchaseResponseSchema>;
 
 /**
  * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
@@ -2308,6 +2326,10 @@ export const AGENT_ERROR = {
   employerTalentUnlockScope: "This agent cannot unlock talent profiles",
   /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
   employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): buying unlock-credit packs needs the `send` scope. */
+  employerUnlockCreditsScope: "Buying unlock credits needs the send scope.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): the unlock-credit checkout is unavailable right now. */
+  employerUnlockCreditsUnavailable: "Buying unlock credits is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
