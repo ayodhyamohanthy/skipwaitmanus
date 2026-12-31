@@ -546,6 +546,33 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true
 
+      - name: Say whether production still serves what this run deployed
+        # DEPLOY-drift-in-the-deploy (owner, 31 Dec 2026): drift-watch reads production on a clock, so a container
+        # that moves backwards is noticed late and never tied to the run that put it there. This run knows which
+        # commit production was meant to be on, so it says in its own summary whether production still answers with
+        # it. The comparison is against the commit THIS RUN deployed, never main's tip: main moves while a deploy
+        # runs, and a check that reported drift every time main advanced would be answering the wrong question.
+        # It never redeploys. A backwards or unrelated move is a warning in the log and a line in the summary;
+        # drift-watch owns the incident, because a deploy that redeployed on drift would fight whatever moved
+        # production without knowing why.
+        #
+        # The script is read from the workflow's own commit, not from the target: this job checks out the resolved
+        # target, which can predate this step. Two files, because the check reuses the served-commit reader the
+        # assertion above already uses rather than carrying a second copy of it.
+        if: steps.changes.outputs.classification == 'runtime'
+        env:
+          DEPLOYED_SHA: ${{ needs.resolve-target.outputs.target }}
+        run: |
+          set -euo pipefail
+          # main's newer commits, so a production that moved forward can be placed in history instead of read as
+          # unplaceable.
+          git fetch --no-tags origin main
+          git fetch --no-tags origin "$GITHUB_SHA"
+          mkdir -p .deploy-drift
+          git show "$GITHUB_SHA:scripts/deployDriftAfterShip.mjs" > .deploy-drift/deployDriftAfterShip.mjs
+          git show "$GITHUB_SHA:scripts/assertDeployShipped.mjs" > .deploy-drift/assertDeployShipped.mjs
+          node .deploy-drift/deployDriftAfterShip.mjs
+
       # DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): the reconcile listened for a completed Deploy API run and
       # that event never arrives for a deploy this repo starts itself. Every automatic deploy comes from a catch-up or
       # the reconcile through `gh workflow run`, so the run's triggering actor is the Actions bot, and a workflow_run
