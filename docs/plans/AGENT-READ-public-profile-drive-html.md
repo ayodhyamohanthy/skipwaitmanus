@@ -1,6 +1,6 @@
 # AGENT-READ-public-profile-drive-html: the public profile page (`/p/:handle`) and the public referral drive page (`/drive/:driveSlug`) answer a plain fetch with the home landing shell
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000000.md) · `agent/queue/agent-read-public-profile-drive-html` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-1000000000000000000000000000000000.md) · `agent/queue/agent-read-public-profile-drive-html` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a verified employee copies their public profile link `https://skipwait.me/p/<handle>` and sends it to someone, or shares a 30-day referral drive at `https://skipwait.me/drive/<slug>`. In a browser the app hydrates and shows the profile (name, headline, verified company, work items) or the drive (company, title, team summary, roles). A plain HTTP fetch of either URL — an assistant asked "who can refer me at this company?", an LLM reading the shared link, a crawler — gets the home landing page's document instead: the home title, canonical `https://skipwait.me/` and home JSON-LD, with none of the page's facts. The edge keeps both routes indexable (`functions/_middleware.ts`), so every profile and drive URL tells a crawler it is the home page.
 
@@ -52,7 +52,7 @@
 - Live, 31 Dec 2026: `https://skipwait.me/p/zz-probe-none`; `https://skipwait.me/drive/zz-probe-none`; `https://skipwait.me/explore/openai`; `https://skipwait.me/wall`; `https://skipwait.me/api/p/zz-probe-none`; `https://skipwait.me/api/drives/zz-probe-none`; `https://skipwait.me/api/drives`.
 - Code on origin/main `74e131eecd`: `client/src/App.tsx:246,341-343`; `client/src/pages/PublicProfile.tsx`; `client/src/pages/goal/public-profile/GoalPublicProfile.tsx:55,76-82`; `client/src/pages/goal/drives/GoalReferralDrive.tsx:43-44,48-49,62`; `shared/clientRouteFlags.ts:9`; `functions/_middleware.ts:207-213,607-614`; `functions/explore/[slug].ts`; `functions/explore/index.ts`; `shared/publicPageRead.ts:3-63`; `shared/companyPageHtml.ts`; `shared/exploreQueryHtml.ts`; `server/profileRoutes.ts:208-220`; `server/db.ts:1330-1356`; `server/referralDrivesRoutes.ts:245-266`; `shared/referralDrives.ts:81-97`; `wrangler.jsonc:11-35`; `wrangler.toml:8-11`; `scripts/prerender-public-pages.tsx:687-752`.
 - Tests: `scripts/companyPageFunction.test.ts`; `scripts/exploreQueryFunction.test.ts`; `shared/companyPageHtml.test.ts`; `shared/exploreQueryHtml.test.ts`.
-- Decisions: D-100000000000000000000000000, D-443, D-153, D-437, D-434, D-200, D-085, D-515, D-019(e), D-1392, D-1082.
+- Decisions: D-1000000000000000000000000000000000, D-443, D-153, D-437, D-434, D-200, D-085, D-515, D-019(e), D-1392, D-1082.
 
 ## Status
 
