@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-cache-log-key-privacy",
   "branch": "agent/queue/jobs-cache-log-key-privacy",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-160000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
