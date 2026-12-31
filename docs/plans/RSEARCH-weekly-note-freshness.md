@@ -50,4 +50,4 @@ New cases in `server/referrerSearch.test.ts` fail on main `dc0ad713e0` (with `RE
 
 ## Status
 
-- RSEARCH-weekly-note-freshness: todo — registered by CEO review (D-085, D-515 stand-in — referrer candidate-search weekly note and the D-494 work-email freshness rule), 31 Dec 2026, origin/main `dc0ad713e0a63bfbe92a839f3023ac91b8fac856`.
+- RSEARCH-weekly-note-freshness: in progress — ZCode DeepSeek V4.1 · d95d — 2026-12-31 — branch agent/queue/rsearch-weekly-note-freshness
