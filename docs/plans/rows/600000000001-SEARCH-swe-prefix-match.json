@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "search-swe-prefix-match",
   "branch": "agent/queue/search-swe-prefix-match",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-600000000001",
   "dependsOn": [],
   "epic": "ROADMAP",
