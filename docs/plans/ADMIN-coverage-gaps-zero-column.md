@@ -50,4 +50,4 @@ The new header pin fails before the change (the third header `Verified coverage`
 
 ## Status
 
-- ADMIN-coverage-gaps-zero-column: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 31 Dec 2026, origin/main `4ce2d28b4f046d89b33e9ea67d5df5aa523a547f`.
+- ADMIN-coverage-gaps-zero-column: in progress — Claude Code · db76 — 2026-12-31 — branch agent/queue/admin-coverage-gaps-zero-column
