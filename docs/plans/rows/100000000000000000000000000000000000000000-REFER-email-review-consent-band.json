@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-email-review-consent-band.md",
   "tier": 2,
   "lane": "refer-email-review-consent-band",
-  "branch": "agent/queue/refer-email-review-consent-band",
+  "branch": "agent/queue/refer-email-review-consent-band-20270101",
   "status": "todo",
   "syncedTo": "D-100000000000000000000000000000000000000000",
   "dependsOn": [],

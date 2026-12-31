@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-check-agent-cap-below-spent.md",
   "tier": 2,
   "lane": "money-check-agent-cap-below-spent",
-  "branch": "agent/queue/money-check-agent-cap-below-spent",
+  "branch": "agent/queue/money-check-agent-cap-below-spent-20270101",
   "status": "todo",
   "syncedTo": "D-5000000000000000000000000000",
   "dependsOn": [],
