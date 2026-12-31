@@ -4776,3 +4776,46 @@ describe("JOBS-cache-log-key-privacy (D-160000000000): the JOBS_CACHE_LOG line c
     }
   });
 });
+
+describe("JOBS-sitemap-latency: bounded sitemap slice read", () => {
+  it("reads the total and one joined id/title/lastmod slice in two statements, preserving order and the cap", async () => {
+    const replies: object[] = [
+      [[{ total: "51778" }], []],
+      [[
+        { id: 9001, title: "Senior Engineer", lastmod: "2026-12-11 10:00:00" },
+        { id: 9002, title: null, lastmod: null },
+      ], []],
+    ];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const sitemapSlice = store.sitemapSlice;
+    if (!sitemapSlice) throw new Error("sitemapSlice missing");
+    const slice = await sitemapSlice(50_000, 50_000);
+    expect(slice).toEqual({
+      total: 51_778,
+      jobs: [
+        { id: 9001, title: "Senior Engineer", lastmod: "2026-12-11" },
+        { id: 9002, title: null, lastmod: null },
+      ],
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    const statements = execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT COUNT(*) AS total");
+    expect(statements[1]?.sql).toContain("SELECT j.id AS id, j.title AS title, j.publishedAt AS lastmod");
+    expect(statements[1]?.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC");
+    expect(statements[1]?.sql).toContain("LIMIT ? OFFSET ?");
+    expect(statements[1]?.params.slice(-2)).toEqual([50_000, 50_000]);
+  });
+});

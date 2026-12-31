@@ -95,6 +95,7 @@ import { RESUME_AUTOFILL_ENABLED, resumeAutofillInputSchema, resumeAutofillRespo
 import type { ResumeAutofillRunResult } from "./resumeAutofillRoutes";
 import type { ReasonsCoachBudgetAdmission, ReasonsCoachCapability } from "./reasonsCoachBudgetStore";
 import type { ReasonsCoachCallResult } from "./reasonsCoachProvider";
+import type { JobLinkPreviewRequestOutcome } from "./jobLinkPreviewRoutes";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -329,6 +330,7 @@ import {
   agentReferrerSlackWebhookDisconnectResponseSchema,
   agentPaymentGrantStateSchema,
   agentAgentEventsResponseSchema,
+  agentJobLinkPreviewResponseSchema,
   agentReferrerReviewBodySchema,
   agentReferrerOneClickReviewBodySchema,
   agentReferrerReviewResponseSchema,
@@ -1888,6 +1890,15 @@ export type SeekerAgentRouteDeps = {
     renew: (userId: number, opportunityId: number, nowMs: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
     close: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
   };
+  /**
+   * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): a pasted job link's preview through the
+   * same `previewJobLinkRequest` pipeline the person's POST /api/job-link/preview route uses (the
+   * same URL validation, own-job-page, permitted-board, Workday, SmartRecruiters and SuccessFactors
+   * catalog branches, forbidden-host rules, previewJobLink and employer-suggestion defaults), never
+   * recording a browser visit funnel count. Optional so an older caller answers 503 typed and never
+   * calls the preview.
+   */
+  jobLinkPreview?: (url: string) => Promise<JobLinkPreviewRequestOutcome>;
   now?: () => number;
 };
 
@@ -6406,6 +6417,55 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.prices", outcome: "failure" });
       noStore(res).status(503).json({ error: "Prices are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-job-link-preview (D-443 (2), D-110000000000): a pasted job link's preview ----
+  // The same `previewJobLinkRequest` pipeline the person's POST /api/job-link/preview route uses
+  // (URL validation, own-job-page/permitted-board/Workday/SmartRecruiters/SuccessFactors catalog
+  // branches, forbidden-host rules, previewJobLink and employer suggestion), always read-only. Any
+  // live grant may call it (no scope needed); the strict `{ url }` body refuses missing, non-string
+  // or telemetry fields, an invalid link answers the person route's own 400 sentence, and a missing
+  // dep or failure answers 503 typed. Every answer is `private, no-store`; the audit event carries
+  // only the outcome — never the URL, company domain/name, role title, suggestion or status detail —
+  // and no browser visit funnel count is recorded.
+  const jobLinkPreviewLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const jobLinkPreviewBody = z.strictObject({ url: z.string() });
+  app.post("/api/agent/v1/job-link/preview", jobLinkPreviewLimit, async (req, res) => {
+    const action = "agent.job_link_previewed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const parsed = jobLinkPreviewBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.jobLinkPreviewUnavailable });
+    };
+    if (typeof deps.jobLinkPreview !== "function") return unavailable();
+    let outcome: JobLinkPreviewRequestOutcome | undefined;
+    try {
+      outcome = await deps.jobLinkPreview(parsed.data.url);
+    } catch {
+      outcome = undefined;
+    }
+    if (!outcome) return unavailable();
+    if (!outcome.ok) {
+      if (outcome.kind === "invalid_url") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+        return noStore(res).status(400).json({ error: AGENT_ERROR.jobLinkPreviewInvalid });
+      }
+      return unavailable();
+    }
+    try {
+      const view = agentJobLinkPreviewResponseSchema.parse(outcome.result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(200).json(view);
+    } catch {
+      return unavailable();
     }
   });
 

@@ -1,7 +1,7 @@
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import express, { type Express, type Request } from "express";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
-import { DirectMessageFollowRequiredError, dmRecipientExists, dmThreadExists, getDb, isMutualFollow, listDmThread, listDmThreads, sendDirectMessage } from "./db";
+import { DirectMessageFollowRequiredError, DirectMessageUnavailableError, dmRecipientExists, dmThreadExists, getDb, isMutualFollow, listDmThread, listDmThreads, sendDirectMessage } from "./db";
 import { DirectMessageReferrerGateError, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_WINDOW_MS, DM_SEND_ACTION, countRecentDmRefusals, isDmRefusalLimited } from "./dmRefusalLimit";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
@@ -124,6 +124,11 @@ export function registerDmRoutes(app: Express, deps: DmRouteDeps) {
       if (error instanceof DirectMessageReferrerGateError || error instanceof DirectMessageFollowRequiredError) {
         record({ actorUserId, action: "dm.sent", outcome: "denied", resourceType: "direct_message", metadata: { reason: error.block.reason } });
         return res.status(403).json(error.block);
+      }
+      // DM-block-enforcement (D-600000000000): a block is never revealed — the same neutral 404 an unknown member gets.
+      if (error instanceof DirectMessageUnavailableError) {
+        record({ actorUserId, action: "dm.sent", outcome: "denied", resourceType: "direct_message", metadata: { reason: "member_unavailable" } });
+        return res.status(404).json({ error: "This member is not available" });
       }
       const message = error instanceof Error ? error.message : "We could not send this direct message";
       record({ actorUserId, action: "dm.sent", outcome: "failure", resourceType: "direct_message" });

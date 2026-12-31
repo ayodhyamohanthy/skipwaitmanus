@@ -334,12 +334,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # CI-main-one-shard (23 Dec 2026): a push to main runs the whole suite in ONE job instead of
-        # three. Three shards per merge is what starved the account's 20 concurrent slots tonight: with
-        # 25 runs waiting, main's own tip never got a runner, so the deploy gate never saw a green
-        # commit and production sat on a build from hours earlier. Pull requests keep the three-way
-        # split, where the parallelism actually helps a person waiting on their own branch.
-        include: ${{ github.event_name == 'push' && fromJSON('[{"shard":1,"total":1}]') || fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
+        # CI-main-unit-three-shards (owner, 31 Dec 2026): a push to main runs the unit suite in THREE jobs, the
+        # same as a pull request. CI-main-one-shard (23 Dec 2026) made it one, to stop three shards per merge
+        # starving the account's 20 concurrent slots - a real problem, and the fix outlived its reason. Measured
+        # 31 Dec: the single unit shard on push took over 24 minutes and had not finished, while the journeys on
+        # the same run finished in 16m33s. The run cannot conclude until every required job does, so a commit
+        # whose own push run is still waiting on one unit job qualifies nothing - the deploy resolver correctly
+        # walked back eight commits and shipped c460f7d52 while the tip's journeys sat green. The long pole is the
+        # unit suite, not the journeys, and splitting it is the fix; the push-path timeout is a separate change
+        # that buys headroom without shortening anything.
+        include: ${{ fromJSON('[{"shard":1,"total":3},{"shard":2,"total":3},{"shard":3,"total":3}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

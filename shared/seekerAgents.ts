@@ -2369,6 +2369,10 @@ export const AGENT_ERROR = {
   appealSubmitted: "Your appeal was already submitted.",
   /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the appeal store or dependency is unavailable right now. */
   appealUnavailable: "We could not submit this appeal right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link is missing, malformed or too long. */
+  jobLinkPreviewInvalid: "Paste a complete public HTTP(S) job link.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the preview pipeline is unavailable right now. */
+  jobLinkPreviewUnavailable: "We could not preview this job link right now. Try again in a moment.",
 } as const;
 
 /**
@@ -3022,3 +3026,28 @@ export const agentReferrerSearchInterestsResponseSchema = z.strictObject({
 });
 export type AgentReferrerSearchInterestsResponse = z.infer<typeof agentReferrerSearchInterestsResponseSchema>;
 export type AgentReferrerSearchSenderInterest = z.infer<typeof referrerSearchSenderInterestSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link's preview as the
+ * agent route answers it — the same strict public preview fields the person's
+ * POST /api/job-link/preview route returns (canonical URL, status, employer confidence, optional
+ * company domain/name, role title, fetched, catalog-listed flag, employer suggestion, reason and
+ * recovery action), never a URL token, user id or other account data.
+ */
+export const agentJobLinkPreviewResponseSchema = z.strictObject({
+  canonicalUrl: z.string().min(1),
+  status: z.enum(["fresh", "unreachable"]),
+  employerConfidence: z.enum(["verified", "direct-domain", "ambiguous", "unreachable"]),
+  companyDomain: z.string().min(1).optional(),
+  companyName: z.string().min(1).optional(),
+  roleTitle: z.string().min(1).optional(),
+  fetched: z.boolean().optional(),
+  catalogListed: z.boolean().optional(),
+  companySuggestion: z.strictObject({
+    name: z.string().min(1),
+    domain: z.string().min(1),
+  }).optional(),
+  reason: z.string().min(1),
+  recoveryAction: z.string().min(1),
+});
+export type AgentJobLinkPreviewResponse = z.infer<typeof agentJobLinkPreviewResponseSchema>;

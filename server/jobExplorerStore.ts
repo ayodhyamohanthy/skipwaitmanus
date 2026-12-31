@@ -65,12 +65,20 @@ export interface JobSitemapPage {
   jobs: Array<{ id: number; lastmod: string | null }>;
 }
 
+/** JOBS-sitemap-latency: one bounded read of a child slice with titles joined in the same query. */
+export interface JobSitemapSlice {
+  total: number;
+  jobs: Array<{ id: number; title: string | null; lastmod: string | null }>;
+}
+
 export interface JobExplorerStore {
   results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
   /** One eligible open job by id, or null when it is closed, unlisted or unverified. */
   job(id: number): Promise<JobsResultsJob | null>;
   /** A slice of every eligible open job id, newest first, for the sitemap. */
   sitemapPage(page: number): Promise<JobSitemapPage>;
+  /** JOBS-sitemap-latency: total and one bounded slice (offset/limit) with the title, newest first. */
+  sitemapSlice?(offset: number, limit: number): Promise<JobSitemapSlice>;
 }
 export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
@@ -653,6 +661,7 @@ const sitemapRow = z.strictObject({
     z.null(),
   ]).transform(value => (value === null ? null : value.slice(0, 10))),
 });
+const sitemapSliceRow = sitemapRow.extend({ title: z.string().nullable() });
 
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
   return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
@@ -1564,6 +1573,27 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           WHERE ${predicates(query, now)}
           ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
           LIMIT ${JOB_SITEMAP_PAGE_SIZE} OFFSET ${offset}`));
+        if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
+        return { total, jobs };
+      });
+    },
+
+    async sitemapSlice(inputOffset, inputLimit) {
+      const offset = z.number().int().nonnegative().parse(inputOffset);
+      const limit = z.number().int().positive().max(JOB_SITEMAP_MAX_URLS).parse(inputLimit);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
+        const total = totals[0].total;
+        if (offset >= total) return { total, jobs: [] };
+        const jobs = rows(sitemapSliceRow, await snapshot.execute(sql`SELECT j.id AS id, j.title AS title, j.publishedAt AS lastmod ${source}
+          WHERE ${predicates(query, now)}
+          ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
+          LIMIT ${limit} OFFSET ${offset}`));
         if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
         return { total, jobs };
       });
