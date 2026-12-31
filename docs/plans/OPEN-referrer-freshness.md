@@ -56,3 +56,4 @@ New cases fail on main `5a23fc5cac` (a stale or bounced referrer is admitted by 
 ## Status
 
 - OPEN-referrer-freshness: todo — registered by CEO review (D-085, D-515 stand-in — referrer journey and the D-494 work-email freshness rule), 31 Dec 2026, origin/main `5a23fc5cacf11162d2882fb168af3366b6062113`.
+- OPEN-referrer-freshness: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/open-referrer-freshness
