@@ -399,3 +399,49 @@ describe("a merge-queue run is evidence about the commit it tested", () => {
     expect(got.target).toBeNull();
   });
 });
+
+// PROCESS-ci-main-queue (31 Dec 2026): ci.yml serialises main pushes in one concurrency group, so the main push
+// run that completes is the evidence about its own tree (main always runs the full suite and the journeys in one
+// shard) and pushes queued behind it are superseded. The resolver must read that own run as evidence instead of
+// walking back to a pull-request run, and must still reach the newest completed green run when more superseded
+// pushes than the cap sit above it.
+describe("a main push run is evidence about its own tree, and superseded pushes are stepped over", () => {
+  const REQUIRED = ["typecheck", "unit + component + route tests", "production build"];
+  const pushJobs = (head: string): Job[] => [
+    ...REQUIRED.map(name => ({ name, status: "completed", conclusion: "success", head_sha: head })),
+    { name: "e2e journeys (shard 1/1)", status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", conclusion: "success" }] },
+  ];
+
+  it("selects a main tip whose own push run executed the journeys in one shard", async () => {
+    const gh = fake({
+      green: [mainRun(60, TIP)],
+      recentRuns: [mainRun(60, TIP)],
+      prRuns: { [TIP]: [mainRun(60, TIP)] },
+      jobs: { 60: pushJobs(TIP) },
+      parents: { [TIP]: [ANCESTOR, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(TIP);
+    expect(got.gap).toEqual([]);
+  });
+
+  it("finds the newest completed green main run behind more no-verdict pushes than the cap, and names them as stepped over", async () => {
+    const GREEN = "3".repeat(40);
+    const superseded = Array.from({ length: TARGET_CAP + 5 }, (_, i) => {
+      const sha = (i + 10).toString(16).padStart(40, "0");
+      return { sha, run: { ...mainRun(200 + i, sha), status: "completed", conclusion: "cancelled" } };
+    }).reverse();
+    const gh = fake({
+      green: [mainRun(100, GREEN)],
+      recentRuns: superseded.map(s => s.run),
+      prRuns: { [GREEN]: [mainRun(100, GREEN)], ...Object.fromEntries(superseded.map(s => [s.sha, [s.run]])) },
+      jobs: { 100: pushJobs(GREEN) },
+      parents: { [GREEN]: [DEPLOYED, TIP_HEAD] },
+    });
+    const got = await journeyTestedMainTarget({ gh, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.target).toBe(GREEN);
+    expect(got.gap.length).toBeGreaterThan(0);
+    expect(got.gap.some(g => g.sha === superseded[0].sha && /stepped over/.test(g.why) && /no verdict/.test(g.why))).toBe(true);
+    expect(got.refused).toBeUndefined();
+  });
+});

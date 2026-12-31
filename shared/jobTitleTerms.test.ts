@@ -305,6 +305,21 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     expect(rank("Firefighter", "firefighter")).toBe(0);
   });
 
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" was read as the start of any word, so live
+  // GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or Swedish (Swedish Speaking, Sweden),
+  // while JOB_TITLE_VOCABULARY and TECH_WORD_PLACE_ALIASES already treat "swe" as a software-engineer word.
+  it("reads swe as software engineer roles, never Swedish or Sweden", () => {
+    expect(rank("Software Engineer", "swe")).toBeDefined();
+    expect(rank("Site Reliability Engineer - SWE", "swe")).toBeDefined();
+    expect(rank("Technical Lead, SWE", "swe")).toBeDefined();
+    expect(rank("Business Development Representative - Swedish Speaking", "swe")).toBeUndefined();
+    expect(rank("Senior Regulatory Counsel, Sweden", "swe")).toBeUndefined();
+    expect(rank("Freelance Learning Content Reviewer: Swedish for English Speakers", "swe")).toBeUndefined();
+    expect(rank("Software Engineer", "swe engineer")).toBeDefined();
+    expect(rank("Enterprise Solutions Engineer - Sweden", "swe engineer")).toBeUndefined();
+    expect(rank("Lead - Solution Engineer(Dutch/Swedish speaking)", "swe engineer")).toBeUndefined();
+  });
+
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
     expect(rank("Product Designer", "product design")).toBe(1);
     expect(rank("Product Design Manager", "product design")).toBe(1);

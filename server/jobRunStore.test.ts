@@ -25,7 +25,7 @@ beforeEach(() => {
   state.db = {
     insert: () => ({ values: async (values: Record<string, unknown>) => { state.captured.push({ kind: "insert", values }); if (state.insertError) throw state.insertError; return [{ affectedRows: 1, insertId: 1 }]; } }),
     update: () => ({ set: (set: Record<string, unknown>) => ({ where: async (where: SQL) => { state.captured.push({ kind: "update", set, where }); return [{ affectedRows: state.affectedRows }]; } }) }),
-    select: () => ({ from: () => ({ where: (where: SQL) => { state.captured.push({ kind: "select", where }); const chain = { orderBy: () => chain, limit: async () => state.selectRows }; return chain; } }) }),
+    select: () => ({ from: () => ({ where: (where: SQL) => { state.captured.push({ kind: "select", where }); const chain = { orderBy: () => chain, limit: async () => state.selectRows, then: (resolve: (rows: unknown[]) => void) => resolve(state.selectRows) }; return chain; } }) }),
   };
 });
 
@@ -126,5 +126,40 @@ describe("MySQL job run store", () => {
     state.db = null;
     await expect(createMysqlJobRunStore().insertRunning(claim)).rejects.toBeInstanceOf(JobRunStoreUnavailableError);
     await expect(createMysqlJobRunStore().latest("ask-expiry-sweep")).rejects.toBeInstanceOf(JobRunStoreUnavailableError);
+  });
+
+  // OPS-run-record-honest: a run whose process died leaves its row running forever; any later tick settles it by lease.
+  describe("abandonExpired", () => {
+    const expired = { id: 12, jobName: "job-catalog-sync", windowKey: "2026-10-14T09:00Z", attempt: 1, processedCount: 0, failedCount: 0, leaseOwner: "dead-runner", leaseExpiresAt: new Date("2026-10-14T09:05:00.000Z") };
+    const now = new Date("2026-10-14T10:15:00.000Z");
+
+    it("selects every running row whose lease expired, with no window or attempt guard, and settles it by compare-and-set", async () => {
+      state.selectRows = [expired];
+      expect(await createMysqlJobRunStore().abandonExpired?.(now)).toEqual([expired]);
+      const select = state.captured.find(item => item.kind === "select") as Captured;
+      const selected = compiled(select.where);
+      expect(selected.sql).toContain("`jobRuns`.`status` = ?");
+      expect(selected.sql).toContain("`jobRuns`.`leaseExpiresAt` < ?");
+      expect(selected.sql).not.toContain("`jobRuns`.`windowKey`");
+      expect(selected.sql).not.toContain("`jobRuns`.`attempt`");
+      expect(selected.params).toEqual(["running", "2026-10-14 10:15:00.000"]);
+      const update = last();
+      const { sql, params } = compiled(update.where);
+      expect(sql).toContain("`jobRuns`.`id` = ?");
+      expect(sql).toContain("`jobRuns`.`status` = ?");
+      expect(sql).toContain("`jobRuns`.`leaseExpiresAt` < ?");
+      expect(params).toEqual([12, "running", "2026-10-14 10:15:00.000"]);
+      expect(update.set).toMatchObject({
+        status: "failed",
+        finishedAt: now,
+        error: "abandoned: lease expired at 2026-10-14T09:05:00.000Z before the run recorded an outcome",
+      });
+    });
+
+    it("returns only the rows its compare-and-set settled", async () => {
+      state.selectRows = [expired];
+      state.affectedRows = 0;
+      await expect(createMysqlJobRunStore().abandonExpired?.(now)).resolves.toEqual([]);
+    });
   });
 });

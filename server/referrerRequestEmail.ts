@@ -9,7 +9,7 @@
 // document, and nothing personal in the logs.
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
-import { canonicalPeople, jobs, referralRequests, referrerRequestEmailOutbox, users } from "../drizzle/schema";
+import { canonicalPeople, jobs, profiles, referralRequests, referrerRequestEmailOutbox, users } from "../drizzle/schema";
 import {
   REFERRER_REQUEST_EMAIL_BATCH, REFERRER_REQUEST_EMAIL_LEASE_MS, REFERRER_REQUEST_EMAIL_MAX_ATTEMPTS,
   REFERRER_REQUEST_EMAIL_MAX_RETRY_DELAY_MS, REFERRER_REQUEST_EMAIL_RETRY_DELAY_MS,
@@ -100,6 +100,12 @@ export function createReferrerRequestEmailSweep(db: ReferrerRequestEmailDb, deps
         const [person] = account?.canonicalPersonId != null
           ? await db.select({ suspended: canonicalPeople.suspended }).from(canonicalPeople).where(eq(canonicalPeople.id, account.canonicalPersonId)).limit(1)
           : [undefined];
+        // REFER-new-request-email-preferences (D-1000000000000000000): re-read the recipient's current preferences on
+        // every attempt, because either switch can change between delivery and the hourly sweep. A missing profile
+        // keeps today's defaults (not paused, email on).
+        const [profile] = await db.select({
+          paused: profiles.paused, notifyNewAsk: profiles.notifyNewAsk,
+        }).from(profiles).where(eq(profiles.userId, candidate.recipientUserId)).limit(1);
         const email = account?.email?.trim() ?? "";
         const decision = decideReferrerRequestEmail({
           status: request.status,
@@ -109,7 +115,8 @@ export function createReferrerRequestEmailSweep(db: ReferrerRequestEmailDb, deps
           withdrawn: request.status === "withdrawn",
           closed: request.status === "closed",
           alreadySent: candidate.status === "sent",
-          paused: false,
+          paused: profile?.paused === true,
+          notifyNewAsk: profile?.notifyNewAsk !== false,
           suspended: Boolean(account?.suspended) || person?.suspended === true,
           erased: Boolean(account && account.email === null),
           hasEmail: email !== "",

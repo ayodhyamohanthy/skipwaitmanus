@@ -15,7 +15,8 @@ export const referrerRequestEmailStatusSchema = z.enum(REFERRER_REQUEST_EMAIL_ST
 export type ReferrerRequestEmailStatus = z.infer<typeof referrerRequestEmailStatusSchema>;
 
 export const REFERRER_REQUEST_EMAIL_SKIP_REASONS = [
-  "already_sent", "not_visible", "closed", "withdrawn", "no_longer_the_referrer", "paused", "suspended", "erased", "no_email",
+  "already_sent", "not_visible", "closed", "withdrawn", "no_longer_the_referrer", "paused", "notify_new_ask_off",
+  "suspended", "erased", "no_email",
 ] as const;
 export const referrerRequestEmailSkipReasonSchema = z.enum(REFERRER_REQUEST_EMAIL_SKIP_REASONS);
 export type ReferrerRequestEmailSkipReason = z.infer<typeof referrerRequestEmailSkipReasonSchema>;
@@ -98,6 +99,8 @@ export const referrerRequestEmailStateSchema = z.strictObject({
   closed: z.boolean(),
   alreadySent: z.boolean(),
   paused: z.boolean(),
+  /** profiles.notifyNewAsk: the referrer's own "Email when a new referral request arrives" switch. */
+  notifyNewAsk: z.boolean(),
   suspended: z.boolean(),
   erased: z.boolean(),
   hasEmail: z.boolean(),
@@ -123,6 +126,7 @@ export function decideReferrerRequestEmail(state: ReferrerRequestEmailState): Re
   if (state.erased) return { action: "skip", reason: "erased" };
   if (state.suspended) return { action: "skip", reason: "suspended" };
   if (state.paused) return { action: "skip", reason: "paused" };
+  if (!state.notifyNewAsk) return { action: "skip", reason: "notify_new_ask_off" };
   if (!state.hasEmail) return { action: "skip", reason: "no_email" };
   return { action: "send" };
 }

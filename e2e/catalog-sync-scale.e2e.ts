@@ -33,9 +33,12 @@ const lastFullReadMigration = readFileSync(new URL("../drizzle/deploy/0191_catal
 // "Unknown column" on every test here - which is what 0195 did on the pull request before this line existed.
 const notFoundStreakMigration = readFileSync(new URL("../drizzle/deploy/0195_job_source_not_found_streak.sql", import.meta.url), "utf8");
 // JOBS-refusal-record (31 Dec 2026): the sync selects and writes companyJobSources.lastAttemptAt and
-// consecutiveRefusals, so this isolated database replays 0196 too. The guard below fails loudly when the list
-// falls behind the schema, which is how the pull request before this line found the missing replay.
-const attemptRecordMigration = readFileSync(new URL("../drizzle/deploy/0196_job_source_attempt_record.sql", import.meta.url), "utf8");
+// consecutiveRefusals, and BUG-7566 (31 Dec 2026) adds lastFailureText and lastFailureAt, so this isolated
+// database replays 0196 and 0197 too. The guard below fails loudly when the list falls behind the schema.
+const attemptRecordMigration = [
+  readFileSync(new URL("../drizzle/deploy/0196_job_source_attempt_record.sql", import.meta.url), "utf8"),
+  readFileSync(new URL("../drizzle/deploy/0197_job_source_failure_history.sql", import.meta.url), "utf8"),
+].join("");
 const BEFORE = new Date("2026-12-10T10:00:00.000Z");
 const NOW = new Date("2026-12-10T12:00:00.000Z");
 type Fixture = { pool: Pool; store: CatalogSyncStore };
@@ -255,7 +258,7 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   let started = Date.now();
   const first = await createJobCatalogSync(store, () => true, { read: firstRead, gapMs: 0 })({ nowMs: BEFORE.getTime(), windowKey: "2026-12-10T10:00Z" });
   const firstMs = Date.now() - started;
-  expect(first).toEqual({ processed: 300, failed: 0 });
+  expect(first).toEqual({ processed: 300, failed: 0, notes: ["publish: 300 read, 300 published, 0 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
   expect(await written(pool)).toEqual({ inserted: 6000, updated: 0 });
 
   // An hour later: every tenth board changed one job and dropped one; the rest answer 304.
@@ -272,7 +275,7 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   started = Date.now();
   const second = await createJobCatalogSync(store, () => true, { read: secondRead, gapMs: 0 })({ nowMs: NOW.getTime(), windowKey: "2026-12-10T12:00Z" });
   const secondMs = Date.now() - started;
-  expect(second).toEqual({ processed: 300, failed: 0 });
+  expect(second).toEqual({ processed: 300, failed: 0, notes: ["publish: 300 read, 30 published, 270 unchanged (304), 0 superseded, 0 failed, 30 closed"] });
   // 30 boards changed: one edit and one close each, and their 18 unchanged postings marked seen and full-read. The 270
   // boards that answered 304 write no job content, but they do sight their 20 postings each: a 304 is the board's list
   // unchanged, and without that sighting those postings keep a lastSeenAt from before the retire window and are

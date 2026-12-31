@@ -159,6 +159,11 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
     try {
       const results = await runScheduledJobs(tickJobs, { store, now, capture });
       tick.finish(tickHeartbeatOutcome(results));
+      // OPS-run-record-honest (D-707): a run's notes are recorded where a person can read them, one bounded row per job.
+      for (const result of results) {
+        if (!result.notes || result.notes.length === 0) continue;
+        record({ action: "scheduled_job.run_notes", outcome: "success", resourceType: "scheduled_job", resourceId: result.job, metadata: { windowKey: result.windowKey, notes: result.notes.join(" | ").slice(0, 1500) } });
+      }
       res.json(jobsTickResponseSchema.parse({ tickedAt: new Date(nowMs).toISOString(), results }));
     } catch (error) {
       tick.finish("error");
