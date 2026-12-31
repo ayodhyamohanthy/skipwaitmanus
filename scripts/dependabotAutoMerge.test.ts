@@ -65,11 +65,24 @@ describe("Dependabot auto-merge workflow (SEC-deps-nov24)", () => {
     expect(text()).toMatch(/uses: dependabot\/fetch-metadata@[0-9a-f]{40}\n/);
   });
 
-  it("turns on auto-merge with a merge commit and never merges directly", () => {
+  // DEPLOY-merge-tree-identity (31 Dec 2026): the merge is decided when a check suite completes, against the
+  // tree GitHub would build then, not armed at open time against a tree that has not run.
+  it("merges only on a tested tree, with a merge commit, and never with --admin", () => {
     const source = text();
-    expect(source).toContain('gh pr merge --auto --merge "$PR_URL"');
+    expect(source).toContain('gh pr merge --merge --match-head-commit "$HEAD" "$PR"');
+    expect(source).not.toMatch(/--auto/);
     expect(source).not.toMatch(/--squash|--rebase|--admin/);
     expect(source.match(/gh pr merge/g)).toHaveLength(1);
+    expect(source).toContain("if: steps.gate.outputs.act == 'true'");
+    expect(source).toContain("node scripts/dependabotMergeGate.mjs");
+  });
+
+  it("records eligibility as a label and decides the merge on a completed suite", () => {
+    const source = text();
+    expect(source).toContain("gh pr edit --add-label dependabot-automerge");
+    expect(source).toMatch(/^on:\n {2}pull_request:/m);
+    expect(source).toMatch(/^ {2}check_suite:\n {4}types: \[completed\]/m);
+    expect(source).toContain("github.event.check_suite.app.slug == 'github-actions'");
   });
 
   it("allows semver-patch updates of any dependency", () => {
