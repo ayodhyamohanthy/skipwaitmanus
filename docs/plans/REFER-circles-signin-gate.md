@@ -50,4 +50,4 @@
 
 ## Status
 
-- REFER-circles-signin-gate: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey), 31 Dec 2026, origin/main `8cdd429431`.
+- REFER-circles-signin-gate: in progress — DeepSeek · 7f83 — 2026-12-31 — branch agent/queue/refer-circles-signin-gate
