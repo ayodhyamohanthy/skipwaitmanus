@@ -203,6 +203,7 @@ import {
   agentCompanySuggestionCreateResponseSchema,
   agentCompanySuggestionInputSchema,
   type AgentCompanySuggestion,
+  agentCompanyReferralDemandInputSchema,
   agentCompanyClaimSendResponseSchema,
   agentCompanyClaimConfirmResponseSchema,
   agentCompanyClaimDashboardSchema,
@@ -333,6 +334,11 @@ import {
   type AgentReferrerOneClickReviewInput,
   type AgentReferrerDecisionServiceResult,
 } from "../shared/seekerAgents";
+import {
+  companyReferralDemandDisplayName,
+  companyReferralDemandMessage,
+  companyReferralDemandResponseSchema,
+} from "../shared/companyReferralDemand";
 import {
   BOTH_ROLES_PROMPT,
   bothRolesPromptDismissRequestSchema,
@@ -1306,6 +1312,16 @@ export type SeekerAgentRouteDeps = {
       jobFunction: string | null;
       alreadyRecorded: boolean;
     }>;
+  };
+  /**
+   * D-443 (2), D-900000000 (AGENT-ACT-company-referral-demand): the person's own "Refer me here"
+   * company-wish store (`createLazyCompanyReferralDemandStore`), always on the grant owner's user
+   * id; the strict input, per-person-and-company idempotent record and the promise sentence stay
+   * single-sourced with the person's own /api/company-referral-demand route. Optional so an older
+   * caller answers 503 until wired.
+   */
+  companyReferralDemand?: {
+    record: (userId: number, input: { companySlug: string; companyName: string; roleUrl?: string }) => Promise<{ alreadySaved: boolean }>;
   };
   /**
    * D-443 (2), D-1032 (AGENT-ACT-company-claim): the person's own company-claim store and feature
@@ -9679,6 +9695,51 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+  });
+
+  // ---- AGENT-ACT-company-referral-demand (D-443 (2), D-900000000): the person's own "Refer me here" wish ----
+  // Same idempotent company-wish store, strict input, display-name rule and promise sentence as the
+  // person's own POST /api/company-referral-demand route, always on the grant owner's user id; saving
+  // needs the `send` scope. One audit event records only `alreadySaved` (or "invalid input"), never the
+  // company name, slug or role link.
+  const companyReferralDemandLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const COMPANY_REFERRAL_DEMAND_UNAVAILABLE = "We could not save that right now. Please try again.";
+  app.post("/api/agent/v1/company-referral-demand", companyReferralDemandLimit, async (req, res) => {
+    const action = "agent.company_referral_demand_saved";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companyReferralDemandScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companyReferralDemandScope });
+    }
+    const parsed = agentCompanyReferralDemandInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Pick a company first." });
+    }
+    if (!deps.companyReferralDemand) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_REFERRAL_DEMAND_UNAVAILABLE });
+    }
+    try {
+      const companyName = companyReferralDemandDisplayName(parsed.data.companySlug, parsed.data.companyName);
+      const { alreadySaved } = await deps.companyReferralDemand.record(grant.userId, {
+        companySlug: parsed.data.companySlug,
+        companyName,
+        roleUrl: parsed.data.roleUrl,
+      });
+      const view = companyReferralDemandResponseSchema.parse({
+        companySlug: parsed.data.companySlug,
+        alreadySaved,
+        message: companyReferralDemandMessage(companyName),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `alreadySaved ${alreadySaved}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_REFERRAL_DEMAND_UNAVAILABLE });
     }
   });
 
