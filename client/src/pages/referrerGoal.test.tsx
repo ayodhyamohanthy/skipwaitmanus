@@ -427,7 +427,7 @@ describe("REFER-coverage-invite-signed-out: a valid coverage invite shows the in
     stubWorkspace();
     renderWithQuery(<Referrer />);
     const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your work email never appears to job seekers; they see your name and title only after you accept.");
     expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: /Preview incoming referral requests/ })).toBeNull();
     expect(screen.getByText("Help at acme.com, on your terms.")).toBeTruthy();
@@ -444,7 +444,7 @@ describe("REFER-coverage-invite-signed-out: a valid coverage invite shows the in
     stubWorkspace();
     renderWithQuery(<Referrer />);
     const banner = await screen.findByRole("region", { name: "Strengthen private coverage at acme.com" });
-    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your name and work email stay private.");
+    expect(banner.textContent).toContain("A colleague at acme.com invited you to verify your work email and choose whether to help. Your work email never appears to job seekers; they see your name and title only after you accept.");
     expect(screen.getAllByRole("region", { name: "Strengthen private coverage at acme.com" })).toHaveLength(1);
     expect(screen.queryByRole("link", { name: /Preview incoming referral requests/ })).toBeNull();
     expect(screen.getByText("Help at acme.com, on your terms.")).toBeTruthy();

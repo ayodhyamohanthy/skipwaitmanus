@@ -1455,6 +1455,24 @@ export const agentEmployerTalentUnlockInsufficientSchema = z.strictObject({
   credits: z.number().int().nonnegative(),
 });
 export type AgentEmployerTalentUnlockInsufficient = z.infer<typeof agentEmployerTalentUnlockInsufficientSchema>;
+/**
+ * D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): what
+ * `POST /api/agent/v1/employer/unlock-credits/purchase` answers on success — the person route's own
+ * Razorpay order body (`orderId`, `amount` in paise, `currency: "INR"`, optional `keyId`, `pack`,
+ * `credits`), plus `replayed: true` for an already-bound intent and `reconciled: true` for one bound
+ * from a single provider order. Never a user id, email, card or intent field.
+ */
+export const agentEmployerUnlockCreditsPurchaseResponseSchema = z.strictObject({
+  orderId: z.string().min(1),
+  amount: z.number().int().positive(),
+  currency: z.literal("INR"),
+  keyId: z.string().optional(),
+  pack: z.enum(["starter", "growth", "scale"]),
+  credits: z.number().int().positive(),
+  replayed: z.boolean().optional(),
+  reconciled: z.boolean().optional(),
+});
+export type AgentEmployerUnlockCreditsPurchaseResponse = z.infer<typeof agentEmployerUnlockCreditsPurchaseResponseSchema>;
 
 /**
  * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
@@ -1965,6 +1983,10 @@ export const AGENT_ERROR = {
   resumeClearScope: "This agent cannot clear saved resumes",
   /** D-443 (2), D-1321 (AGENT-ACT-resume-remove): removing a resume attached to a referral request needs the `send` scope. */
   resumeRemoveScope: "This agent cannot remove a resume from a request",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the neutral 404 the person route answers for an unknown, foreign, passed or blocked document. */
+  documentNotAvailable: "Document not found",
+  /** D-443 (2), AGENT-ACT-document-download (D-13000000000000000000): the document could not be retrieved right now. */
+  documentUnavailable: "We could not retrieve that document. Please try again.",
   /** D-443 (2), D-995 (AGENT-ACT-resume-clear): the resume clear store is unavailable right now. */
   resumeClearUnavailable: "Saved resumes could not be cleared right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-resume-autofill: generating resume-based suggestions needs the `draft` scope. */
@@ -2335,6 +2357,10 @@ export const AGENT_ERROR = {
   employerTalentUnlockScope: "This agent cannot unlock talent profiles",
   /** D-443 (2), D-100000000 (AGENT-ACT-employer-talent-unlock): the unlock store is unavailable right now. */
   employerTalentUnlockUnavailable: "Unlocking this talent profile is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): buying unlock-credit packs needs the `send` scope. */
+  employerUnlockCreditsScope: "Buying unlock credits needs the send scope.",
+  /** D-443 (2), D-200000000000 (AGENT-ACT-employer-unlock-credits): the unlock-credit checkout is unavailable right now. */
+  employerUnlockCreditsUnavailable: "Buying unlock credits is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the person route's own neutral 404 sentence for a malformed, foreign or unavailable request. */
   requestEvidenceNotAvailable: "This private request is not available to your verified employee account.",
   /** D-443 (2), AGENT-ACT-request-evidence (D-640000): the request's vouch evidence is unavailable right now. */
@@ -2369,6 +2395,10 @@ export const AGENT_ERROR = {
   appealSubmitted: "Your appeal was already submitted.",
   /** D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the appeal store or dependency is unavailable right now. */
   appealUnavailable: "We could not submit this appeal right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link is missing, malformed or too long. */
+  jobLinkPreviewInvalid: "Paste a complete public HTTP(S) job link.",
+  /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the preview pipeline is unavailable right now. */
+  jobLinkPreviewUnavailable: "We could not preview this job link right now. Try again in a moment.",
 } as const;
 
 /**
@@ -3022,3 +3052,28 @@ export const agentReferrerSearchInterestsResponseSchema = z.strictObject({
 });
 export type AgentReferrerSearchInterestsResponse = z.infer<typeof agentReferrerSearchInterestsResponseSchema>;
 export type AgentReferrerSearchSenderInterest = z.infer<typeof referrerSearchSenderInterestSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the pasted job link's preview as the
+ * agent route answers it — the same strict public preview fields the person's
+ * POST /api/job-link/preview route returns (canonical URL, status, employer confidence, optional
+ * company domain/name, role title, fetched, catalog-listed flag, employer suggestion, reason and
+ * recovery action), never a URL token, user id or other account data.
+ */
+export const agentJobLinkPreviewResponseSchema = z.strictObject({
+  canonicalUrl: z.string().min(1),
+  status: z.enum(["fresh", "unreachable"]),
+  employerConfidence: z.enum(["verified", "direct-domain", "ambiguous", "unreachable"]),
+  companyDomain: z.string().min(1).optional(),
+  companyName: z.string().min(1).optional(),
+  roleTitle: z.string().min(1).optional(),
+  fetched: z.boolean().optional(),
+  catalogListed: z.boolean().optional(),
+  companySuggestion: z.strictObject({
+    name: z.string().min(1),
+    domain: z.string().min(1),
+  }).optional(),
+  reason: z.string().min(1),
+  recoveryAction: z.string().min(1),
+});
+export type AgentJobLinkPreviewResponse = z.infer<typeof agentJobLinkPreviewResponseSchema>;

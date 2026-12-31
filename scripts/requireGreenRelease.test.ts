@@ -109,6 +109,21 @@ describe("CI verdict for the exact commit", () => {
     expect(verdict([pass, run({ id: 2, conclusion: "failure" }), run({ id: 3, conclusion: "cancelled" })], { 1: jobs(), 2: jobs() }).state).toBe("red");
   });
 
+  // PROCESS-ci-main-queue (31 Dec 2026): a push to main runs the full suite and the journeys in one shard
+  // (e2e journeys (shard 1/1)); the gate must accept that own run as the release's evidence, so the resolver and
+  // the gate read one rule on the commits serialised main CI completes.
+  it("accepts a main push run whose own one-shard journey lane executed the journeys", async () => {
+    const oneShard = [
+      ...REQUIRED_JOBS.map((name: string) => ({ name, status: "completed", conclusion: "success", head_sha: T })),
+      ...unitJobs(),
+      { name: "e2e journeys (shard 1/1)", status: "completed", conclusion: "success", head_sha: T, steps: [{ name: "Journeys", status: "completed", conclusion: "success" }] },
+    ];
+    const gh = fake({ runs: [run({ id: 7 })], jobsOf: { 7: oneShard } });
+    const v = await evaluateRelease({ gh, sha: T, target: "api", runId: "999" });
+    expect(v.state).toBe("green");
+    expect(v.reason).not.toContain("differs");
+  });
+
   it("refuses a run whose required job was skipped, failed, missing or ran on another commit", () => {
     expect(verdict([run()], { 1: jobs({ "production build": { conclusion: "skipped" } }) }).state).toBe("red");
     expect(verdict([run()], { 1: jobs({ typecheck: { conclusion: "failure" } }) }).state).toBe("red");

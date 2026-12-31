@@ -97,6 +97,37 @@ describe("sign-in code funnel (D-490 A3)", () => {
     const funnel = buildSignInCodeFunnel([suspendedSend, adminOnly, normal, normalVerify], NOW);
     expect(funnel).toMatchObject({ sent: 1, resent: 0, verified: 1, peopleSent: 1, peopleFinished: 1, completionPct: 100 });
   });
+
+  // D-9000000000000000 / ADMIN-ops-signin-operator-email-scope: an account whose email is on an
+  // operator domain (or one of its subdomains) is excluded like the sibling funnel panels; an
+  // ordinary account and a row with no email count exactly as before.
+  it("excludes operator-domain accounts' code sends and verifies, counting ordinary and no-email rows", () => {
+    const withScope = (base: SignInCodeRow, actorUserId: number, email: string | null): SignInCodeRow => ({ ...base, actorUserId, role: "user", userSuspended: false, personSuspended: false, email });
+    const funnel = buildSignInCodeFunnel([
+      withScope(seekerSend("o1", NOW - 4 * HOUR), 1, "ops@skipwait.me"),
+      withScope(seekerVerify("o1", NOW - 4 * HOUR + MIN), 1, "ops@skipwait.me"),
+      withScope(referrerSend("q1", NOW - 3 * HOUR), 2, "qa@reviewer.skipwait.me"),
+      withScope(referrerVerify("q1", NOW - 3 * HOUR + MIN), 2, "qa@reviewer.skipwait.me"),
+      withScope(seekerSend("d1", NOW - 2 * HOUR), 3, "dev@sub.skipwait.me"),
+      withScope(seekerVerify("d1", NOW - 2 * HOUR + MIN), 3, "dev@sub.skipwait.me"),
+      withScope(seekerSend("n1", NOW - HOUR), 4, "seeker@acme.com"),
+      withScope(seekerVerify("n1", NOW - HOUR + MIN), 4, "seeker@acme.com"),
+      withScope(referrerSend("legacy", NOW - 30 * MIN), 5, null),
+      withScope(referrerVerify("legacy", NOW - 29 * MIN), 5, null),
+    ], NOW, 30, ["skipwait.me", "reviewer.skipwait.me"]);
+    expect(funnel).toMatchObject({ sent: 2, resent: 0, verified: 2, peopleSent: 2, peopleFinished: 2, completionPct: 100 });
+  });
+
+  it("excludes operator-domain accounts by default for the production call path", () => {
+    const withScope = (base: SignInCodeRow, actorUserId: number, email: string): SignInCodeRow => ({ ...base, actorUserId, role: "user", userSuspended: false, personSuspended: false, email });
+    const funnel = buildSignInCodeFunnel([
+      withScope(seekerSend("o1", NOW - HOUR), 1, "ops@skipwait.me"),
+      withScope(seekerVerify("o1", NOW - HOUR + MIN), 1, "ops@skipwait.me"),
+      withScope(seekerSend("n1", NOW - HOUR), 2, "seeker@acme.com"),
+      withScope(seekerVerify("n1", NOW - HOUR + MIN), 2, "seeker@acme.com"),
+    ], NOW);
+    expect(funnel).toMatchObject({ sent: 1, resent: 0, verified: 1, peopleSent: 1, peopleFinished: 1, completionPct: 100 });
+  });
 });
 
 describe("readSignInCodeEventsSince (D-1420, ADMIN-signin-code-funnel-window)", () => {
@@ -160,10 +191,10 @@ describe("readSignInCodeEventsSince joined account scope (D-4000000000, ADMIN-si
         { id: 2, suspended: true },
       ]],
       [users, [
-        { id: 11, role: "user", suspended: false, canonicalPersonId: 1 },
-        { id: 12, role: "admin", suspended: false, canonicalPersonId: 1 },
-        { id: 13, role: "user", suspended: true, canonicalPersonId: 1 },
-        { id: 14, role: "user", suspended: false, canonicalPersonId: 2 },
+        { id: 11, role: "user", suspended: false, canonicalPersonId: 1, email: "seeker@acme.com" },
+        { id: 12, role: "admin", suspended: false, canonicalPersonId: 1, email: "ops@skipwait.me" },
+        { id: 13, role: "user", suspended: true, canonicalPersonId: 1, email: "suspended@acme.com" },
+        { id: 14, role: "user", suspended: false, canonicalPersonId: 2, email: "person-suspended@acme.com" },
       ]],
       [operationalActivityLogs, [
         event("auth.seeker_email_code", NOW - 5 * HOUR, 11, { plane: "seeker", emailKey: "n1", reason: "check_email" }),
@@ -176,13 +207,13 @@ describe("readSignInCodeEventsSince joined account scope (D-4000000000, ADMIN-si
     ]);
     const read = store.db as unknown as Parameters<typeof readSignInCodeEventsSince>[0];
     const rows = await readSignInCodeEventsSince(read, new Date(SINCE), 2);
-    expect(rows.map(row => ({ actorUserId: row.actorUserId, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended }))).toEqual([
-      { actorUserId: 11, role: "user", userSuspended: false, personSuspended: false },
-      { actorUserId: 12, role: "admin", userSuspended: false, personSuspended: false },
-      { actorUserId: 13, role: "user", userSuspended: true, personSuspended: false },
-      { actorUserId: 14, role: "user", userSuspended: false, personSuspended: true },
-      { actorUserId: null, role: null, userSuspended: null, personSuspended: null },
-      { actorUserId: 999, role: null, userSuspended: null, personSuspended: null },
+    expect(rows.map(row => ({ actorUserId: row.actorUserId, email: row.email, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended }))).toEqual([
+      { actorUserId: 11, email: "seeker@acme.com", role: "user", userSuspended: false, personSuspended: false },
+      { actorUserId: 12, email: "ops@skipwait.me", role: "admin", userSuspended: false, personSuspended: false },
+      { actorUserId: 13, email: "suspended@acme.com", role: "user", userSuspended: true, personSuspended: false },
+      { actorUserId: 14, email: "person-suspended@acme.com", role: "user", userSuspended: false, personSuspended: true },
+      { actorUserId: null, email: null, role: null, userSuspended: null, personSuspended: null },
+      { actorUserId: 999, email: null, role: null, userSuspended: null, personSuspended: null },
     ]);
     expect(rows.every(row => !("id" in row))).toBe(true);
     // The read feeds the builder: the admin and the two suspended accounts drop out, the normal and

@@ -64,4 +64,9 @@
 
 ## Status
 
-- AGENT-ACT-job-link-preview: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `331dd07427`.
+- AGENT-ACT-job-link-preview: in progress — DeepSeek V4.1 Flash 1214 · 5ae9 — 2026-12-31 — branch agent/queue/agent-act-job-link-preview
+- Evidence — AGENT-ACT-job-link-preview — DeepSeek V4.1 Flash 1214 · 5ae9 — 2026-12-31
+  Branch agent/queue/agent-act-job-link-preview @ 09a8b1fbcf (merged with origin/main 577f501f73)
+  Red first: server/seekerAgentJobLinkPreview.test.ts 13 failed / 2 passed before the change (agent route absent 404; schema not exported)
+  Gate: check 0 · design-token audit OK · migration lint OK · deploy triggers OK · vitest 6 files 336 passed / 0 failed (server/seekerAgentJobLinkPreview.test.ts, server/jobLinkPreview.test.ts, server/jobLinkPreview.roleTitle.test.ts, server/jobLinkPreviewSuggestion.test.ts, server/seekerAgents.test.ts, scripts/llmsTxt.test.ts) · build 0
+  Left out / follow-ups: live readback after release (POST /api/agent/v1/job-link/preview with an unknown key answers 401; /llms.txt and /llms-full.txt name the route and its rules)

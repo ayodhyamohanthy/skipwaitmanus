@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SUCCESS_FACTORS_MAX_PAGES,
   SUCCESS_FACTORS_PAGE_SIZE,
+  SUCCESS_FACTORS_SWEEP_PAGE_BUDGET,
   fetchSuccessFactorsJobBoard,
   successFactorsHostOf,
   decodeHtmlText,
@@ -10,6 +11,7 @@ import {
   successFactorsPageUrl,
   successFactorsTotal,
 } from "./successFactors";
+import { boardCursorOffset, boardCursorValue, boardPassCompletion, boardPassStartedAt, publicationReadWhole } from "./boardCursor";
 import { publishOneRead, type CatalogSourceRow, type CatalogSyncStore } from "./sync";
 
 // Shape taken verbatim from southasiacareers.deloitte.com/search/?q=&startrow=0 on 21 Dec 2026: each row carries
@@ -224,5 +226,129 @@ describe("SuccessFactors partial reads fail closed (D-175)", () => {
       expect(outcome.ok).toBe(false);
     }
     expect(calls.applyFetch).toHaveLength(0);
+  });
+});
+
+
+// JOBS-successfactors-page-cap (D-33000000000000, issue #7586): the ceiling holds the largest carried board with
+// margin, and a board larger than one sweep's page budget resumes from its stored cursor across sweeps instead of
+// failing every sweep - while a failed page, a shifting-list stop or a board bigger than the ceiling still fails
+// closed (D-175 stays whole).
+describe("SuccessFactors page ceiling and cross-sweep resume (D-33000000000000, issue #7586)", () => {
+  const rowsFor = (start: number) => Array.from({ length: 25 }, (_, i) => `<tr class="data-row"><td class="colTitle"><span class="jobTitle hidden-phone"><a href="/job/Role-${start + i}/9000${start + i}/" class="jobTitle-link">Role ${start + i}</a></span></td><td class="colLocation"><span class="jobLocation">Bengaluru, IN</span></td><td class="colDate"><span class="jobDate">Dec 21, 2026</span></td></tr>`).join("");
+  const pageBody = (rows: string, start: number, total: number) =>
+    `<html><body><table><tbody>${rows}</tbody></table><span class="paginationLabel">Results <b>${start + 1} – ${start + 25}</b> of <b>${total}</b></span></body></html>`;
+  const source = { provider: "successfactors", boardToken: "southasiacareers.deloitte.com" };
+  const board = (total: number, seen: number[]) => (async (url: string) => {
+    const start = Number(new URL(url).searchParams.get("startrow"));
+    seen.push(start);
+    return new Response(pageBody(rowsFor(start), start, total), { status: 200, headers: { "content-type": "text/html" } });
+  }) as never;
+
+  it("holds EY's 394-page board with margin and still lands the 2,487-posting Deloitte board in one sweep", () => {
+    const eyPages = Math.ceil(9842 / SUCCESS_FACTORS_PAGE_SIZE);
+    expect(eyPages).toBe(394);
+    expect(SUCCESS_FACTORS_MAX_PAGES).toBeGreaterThanOrEqual(eyPages * 2);
+    expect(SUCCESS_FACTORS_SWEEP_PAGE_BUDGET).toBeGreaterThanOrEqual(Math.ceil(2487 / SUCCESS_FACTORS_PAGE_SIZE));
+    expect(SUCCESS_FACTORS_SWEEP_PAGE_BUDGET).toBeLessThan(SUCCESS_FACTORS_MAX_PAGES);
+  });
+
+  it("stops at the sweep budget with a cursor, resumes from it with the same pass stamp, and completes the pass at the total without closing postings", async () => {
+    const total = 75;
+    const seen: number[] = [];
+    const fetchImpl = board(total, seen);
+    const first = await fetchSuccessFactorsJobBoard({ ...source }, { fetchImpl, pageBudget: 1, now: () => Date.parse("2026-12-31T10:00:00.000Z") });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.jobs).toHaveLength(25);
+    expect(first.whole).toBe(false);
+    expect(first.etag).toBe(boardCursorValue(25, new Date("2026-12-31T10:00:00.000Z")));
+    expect(boardCursorOffset(first.etag)).toBe(25);
+    expect(publicationReadWhole({ notModified: false, whole: first.whole })).toBe(false);
+
+    const second = await fetchSuccessFactorsJobBoard({ ...source, etag: first.etag }, { fetchImpl, pageBudget: 1, now: () => Date.parse("2026-12-31T11:00:00.000Z") });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.jobs[0]?.externalId).toBe("900025");
+    expect(boardCursorOffset(second.etag)).toBe(50);
+    expect(boardPassStartedAt(second.etag)?.toISOString()).toBe("2026-12-31T10:00:00.000Z");
+    expect(second.whole).toBe(false);
+
+    const third = await fetchSuccessFactorsJobBoard({ ...source, etag: second.etag }, { fetchImpl, pageBudget: 1, now: () => Date.parse("2026-12-31T12:00:00.000Z") });
+    expect(third.ok).toBe(true);
+    if (!third.ok) return;
+    expect(third.jobs).toHaveLength(25);
+    expect(third.etag).toBeNull();
+    expect(third.whole).toBe(false);
+    expect(third.passComplete).toBe(true);
+    expect(boardPassCompletion(second.etag, { notModified: false, etag: third.etag, passComplete: third.passComplete }).completed).toBe(true);
+    expect(publicationReadWhole({ notModified: false, whole: third.whole })).toBe(false);
+    const ids = [...first.jobs, ...second.jobs, ...third.jobs].map(job => job.externalId);
+    expect(ids).toHaveLength(75);
+    expect(new Set(ids).size).toBe(75);
+    expect(seen).toEqual([0, 25, 50]);
+  });
+
+  it("reads a board that fits one sweep whole in a single pass", async () => {
+    const total = 75;
+    const seen: number[] = [];
+    const result = await fetchSuccessFactorsJobBoard({ ...source }, { fetchImpl: board(total, seen), pageBudget: 3 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.jobs).toHaveLength(75);
+    expect(result.etag).toBeNull();
+    expect(result.whole).toBe(true);
+    expect(result.passComplete).toBe(true);
+    expect(seen).toEqual([0, 25, 50]);
+  });
+
+  it("re-reads the portal's total on the resumed slice, so postings added between sweeps are read", async () => {
+    const seen: number[] = [];
+    let total = 75;
+    const fetchImpl = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      seen.push(start);
+      return new Response(pageBody(rowsFor(start), start, total), { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const first = await fetchSuccessFactorsJobBoard({ ...source }, { fetchImpl, pageBudget: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    total = 100;
+    const second = await fetchSuccessFactorsJobBoard({ ...source, etag: first.etag }, { fetchImpl, pageBudget: 1 });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.jobs[0]?.externalId).toBe("900025");
+    expect(boardCursorOffset(second.etag)).toBe(50);
+    expect(second.whole).toBe(false);
+  });
+
+  it("fails closed when a page fails mid-resume and publishes nothing", async () => {
+    const calls = { applyFetch: [] as unknown[][] };
+    const store: CatalogSyncStore = {
+      async loadSources() { return []; },
+      async applyFetch(...args) { calls.applyFetch.push(args); return { applied: true, closed: 0, count: 0 }; },
+      async markFetchFailed() {},
+    };
+    const expected: CatalogSourceRow = { id: 9, companyId: 4, provider: "successfactors", boardToken: "southasiacareers.deloitte.com", status: "verified" };
+    const first = await fetchSuccessFactorsJobBoard({ ...source }, { fetchImpl: board(75, []), pageBudget: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const resumedFailed = (async (url: string) => {
+      const start = Number(new URL(url).searchParams.get("startrow"));
+      if (start > 0) return new Response("upstream unavailable", { status: 503 });
+      return new Response(pageBody(rowsFor(start), start, 75), { status: 200, headers: { "content-type": "text/html" } });
+    }) as never;
+    const failed = await fetchSuccessFactorsJobBoard({ ...source, etag: first.etag }, { fetchImpl: resumedFailed, pageBudget: 1 });
+    expect(failed).toEqual({ ok: false, reason: "http_error" });
+    const outcome = await publishOneRead({ expected, result: failed }, store, new Date("2026-12-31T10:00:00.000Z"));
+    expect(outcome.ok).toBe(false);
+    expect(calls.applyFetch).toHaveLength(0);
+  });
+
+  it("still fails closed for a board bigger than the ceiling (D-175)", async () => {
+    const total = 100;
+    const fetchImpl = board(total, []);
+    const capped = await fetchSuccessFactorsJobBoard(source, { fetchImpl, maxPages: 2, pageBudget: 5 });
+    expect(capped).toEqual({ ok: false, reason: "invalid_payload" });
   });
 });
