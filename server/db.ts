@@ -5021,7 +5021,7 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsAll: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
@@ -5080,6 +5080,8 @@ export async function getReferralFlowHealth() {
   return {
     funnel: buildFlowHealthFunnel(requests, funnelTransitions, operatorDomains()),
     coverageGaps,
+    // ADMIN-coverage-gaps-full-list (D-11000000001): every uncovered company, beside the unchanged top-12 slice.
+    coverageGapsAll: allCoverageGaps,
     coverageGapsSummary,
     instrumentation: {
       ...instrumentationCounts,
