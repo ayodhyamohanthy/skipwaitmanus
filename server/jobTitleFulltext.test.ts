@@ -67,6 +67,18 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
     }
     expect(buildTitleFulltext("mechanic")).toEqual({ mode: "fulltext", booleanQuery: "+(mechanic mechanics*)", phraseQuery: '"mechanic"' });
     expect(buildTitleFulltext("office")).toEqual({ mode: "fulltext", booleanQuery: "+(office offices*)", phraseQuery: '"office"' });
+    // BUG-7490: car, art, pet, law, fire, web and tax end where a word ends (not Care, Artificial, Petaling, Lawrence, Firefly, Webex, Taxonomy).
+    for (const [query, prefix] of [["car", "car*"], ["art", "art*"], ["pet", "pet*"], ["law", "law*"], ["fire", "fire*"], ["web", "web*"], ["tax", "tax*"]] as const) {
+      const plan = buildTitleFulltext(query);
+      expect(plan.mode === "fulltext" ? plan.booleanQuery.split(/[\s()+]+/) : [], query).not.toContain(prefix);
+    }
+    expect(buildTitleFulltext("car")).toEqual({ mode: "fulltext", booleanQuery: "+(car cars*)", phraseQuery: '"car"' });
+    expect(buildTitleFulltext("art")).toEqual({ mode: "fulltext", booleanQuery: "+(art arts* artist*)", phraseQuery: '"art"' });
+    expect(buildTitleFulltext("pet")).toEqual({ mode: "fulltext", booleanQuery: "+(pet pets*)", phraseQuery: '"pet"' });
+    expect(buildTitleFulltext("law")).toEqual({ mode: "fulltext", booleanQuery: "+(law lawyer*)", phraseQuery: '"law"' });
+    expect(buildTitleFulltext("fire")).toEqual({ mode: "fulltext", booleanQuery: "+(fire firefighter*)", phraseQuery: '"fire"' });
+    expect(buildTitleFulltext("web")).toEqual({ mode: "fulltext", booleanQuery: "+(web website*)", phraseQuery: '"web"' });
+    expect(buildTitleFulltext("tax")).toEqual({ mode: "fulltext", booleanQuery: "+(tax taxation*)", phraseQuery: '"tax"' });
     expect(buildTitleFulltext("product design")).toEqual({
       mode: "fulltext",
       booleanQuery: '+product* +(design designer*)',

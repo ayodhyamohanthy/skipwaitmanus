@@ -52,3 +52,5 @@ With `REVERIFY_ENFORCE=true`, the stale and bounced owner cases fail before the 
 ## Status
 
 - REFER-stale-link-unavailable: todo — registered by CEO review (D-085, D-515) on origin/main `6d1b18c84c0a05b6c326fdf136bcae09c89056fc`, 31 Dec 2026; packet and row only, no runtime change yet.
+- REFER-stale-link-unavailable: in progress — Claude Code · f62e — 2026-12-31 — branch agent/queue/refer-stale-link-unavailable
+- REFER-stale-link-unavailable: done — PR #7496 merged into main as `e25f18535`, 31 Dec 2026; row marked done by RESYNC after the landed report (D-942, D-27000000001).

@@ -90,7 +90,10 @@ export function classifyNewestFinished(run) {
 
 /** Pure decision. `notice: true` marks a skip a person should look at. */
 export function decideApiCatchUp(c) {
-  const skip = (reason, notice = false) => ({ deploy: false, notice, reason });
+  // DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): a refusal that only a person can clear has to say so in a
+  // place a person reads. `waiting` marks those, so the workflow writes a run summary naming the state and the one
+  // command that ends it - a silent skip left production frozen behind a green-looking catch-up.
+  const skip = (reason, notice = false, waiting = false) => ({ deploy: false, notice, reason, waiting });
   // DEPLOY-red-tip-still-deploys (D-1106): a red head is not a reason to leave an earlier green commit
   // undeployed. The dispatch builds the newest green main commit, so that is what decides; only a red head with
   // no green commit under it skips. This is the half the target resolver left open on 22 Dec 2026: the resolver
@@ -130,7 +133,7 @@ export function decideApiCatchUp(c) {
   if (c.rollback === "under-way") return skip(`a rollback is queued or running; its outcome decides`, true);
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running (${c.activeDeployReason}); its outcome decides and the next green main CI checks again`);
-  if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
+  if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry, and one successful dispatch is the look that clears it`, true, true);
   // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
   // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
   if (!api.length) {
@@ -241,7 +244,7 @@ async function main(env = process.env) {
   // stdout is $GITHUB_OUTPUT, so the workflow's next step prints the annotation from `reason` and `notice`.
   console.error(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### ${line}\n`);
-  process.stdout.write(`deploy=${decision.deploy}\nnotice=${decision.notice}\nreason=${reason}\n`);
+  process.stdout.write(`deploy=${decision.deploy}\nnotice=${decision.notice}\nwaiting=${decision.waiting === true}\nreason=${reason}\n`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

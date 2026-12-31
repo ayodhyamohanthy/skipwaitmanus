@@ -11,6 +11,10 @@
 //      company and read back /api/jobs/results and the company page. Those two rows are real production directory
 //      rows left in place; the leg is idempotent (existing company or 409 already_registered is read back, never
 //      duplicated) and records the ids.
+//   5. D-50000000000 / D-36000000: GET /api/admin/company-referral-demand answers 200 parsed by the strict schema,
+//      the /admin/flow-health wish-demand panel renders signed in at 1280, 390 and 320 matching the API, and every
+//      listed company has no joined verified employee (a wished company whose verified employee joined is absent;
+//      when production holds none the exclusion check is recorded unproven, never failed).
 // The browser sends only GET and HEAD to the canonical origin; the admin writes go through the signed-in context
 // request. Never prints the admin email or password: evidence is redacted before it is written or summarised.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
@@ -35,6 +39,18 @@ export const JOBS_COVERAGE_API = "/api/admin/jobs-coverage";
 export const ADMIN_COMPANIES_API = "/api/admin/companies";
 export const JOBS_RESULTS_API = "/api/jobs/results";
 export const COMPANY_PAGE_API = "/api/companies";
+export const COMPANY_REFERRAL_DEMAND_API = "/api/admin/company-referral-demand";
+export const ADMIN_ACTIVITY_API = "/api/admin/activity";
+export const DEMAND_PAGE_PATH = "/admin/flow-health";
+export const DEMAND_ACTIVITY_ACTION = "company_referral_demand.request";
+// The product's words (client/src/pages/goal/admin-ops/CompanyReferralDemandPanel.tsx); the test pins them.
+export const COMPANY_REFERRAL_DEMAND_TITLE = "Companies people asked to be referred at — no verified employee yet";
+export const DEMAND_LIST_LABEL = "Companies where people asked to be referred";
+export const DEMAND_LOADING = "Loading company referral demand…";
+export const DEMAND_UNAVAILABLE = "Company referral demand is unavailable. Nothing is shown as zero.";
+export const DEMAND_RETRY_LABEL = "Reload company referral demand";
+export const DEMAND_EMPTY = "No one has asked to be referred at a company without a verified employee yet. Nothing here is estimated or filled in.";
+export const DEMAND_LEAVES_NOTE = "A company leaves this list when a verified employee joins.";
 export const VIEWPORTS = Object.freeze([
   Object.freeze({ width: 1280, height: 900 }),
   Object.freeze({ width: 390, height: 844 }),
@@ -199,6 +215,16 @@ export const coverageReportSchema = z.strictObject({
   (value.topSearched.state !== "ok" || (value.catalog.state === "ok" && value.topSearched.matchingCompanies <= value.catalog.freshMatchingCompanies)),
 "A completed-week cohort and its matching subset require current catalog evidence");
 
+/** A local mirror of shared/companyReferralDemand.ts adminCompanyReferralDemandResponseSchema (the test proves agreement). */
+export const demandResponseSchema = z.strictObject({
+  companies: z.array(z.strictObject({
+    companySlug: z.string(),
+    seekers: z.number().int().nonnegative(),
+    firstAskedAt: z.string(),
+    lastAskedAt: z.string(),
+  })),
+});
+
 /** A valid report to derive the simulated empty state from when the live read itself did not answer. */
 const FALLBACK_REPORT = Object.freeze({
   version: 1,
@@ -360,7 +386,102 @@ export function screenReaderProblems(aria) {
   return problems;
 }
 
-/** Every leg and every panel state at every width: only the bounded refusal may be unproven (D-1200000000 (3)). */
+/** The demand API: 200 parsed by the strict schema, private, no-store recorded, a 403 named as the admin role gate. */
+export function demandApiVerdict({ httpStatus, cacheControl = "", body } = {}) {
+  const problems = [];
+  const tokens = String(cacheControl ?? "").toLowerCase().split(",").map(value => value.trim()).filter(Boolean);
+  const noStore = tokens.includes("private") && tokens.includes("no-store");
+  const verdict = {
+    status: "failed", httpStatus: httpStatus ?? null, cacheControl: noStore ? "private, no-store" : String(cacheControl ?? ""),
+    companies: 0, problems,
+  };
+  if (httpStatus === 403) { problems.push("expected 200, saw 403 (the admin role was not reached)"); return verdict; }
+  if (httpStatus !== 200) { problems.push(`expected 200, saw ${httpStatus ?? "no answer"}`); return verdict; }
+  if (!noStore) problems.push("Cache-Control is not private, no-store");
+  const parsed = demandResponseSchema.safeParse(body);
+  if (!parsed.success) problems.push("the demand ranking answer failed the strict schema");
+  else verdict.companies = parsed.data.companies.length;
+  if (!problems.length) verdict.status = "verified";
+  return verdict;
+}
+
+/** D-36000000 exclusion: no listed company has a joined employee, and a joined wished company is absent from the ranking. */
+export function demandExclusionVerdict({ listedSlugs = [], wishedSlugs = [], presence = {} } = {}) {
+  const norm = slug => String(slug ?? "").trim().toLowerCase();
+  const listed = Array.from(new Set(listedSlugs.map(norm).filter(Boolean)));
+  const wished = Array.from(new Set(wishedSlugs.map(norm).filter(Boolean)));
+  const listedSet = new Set(listed);
+  const presenceOf = slug => {
+    const value = presence?.[slug];
+    return value === "present" || value === "none" ? value : "unknown";
+  };
+  const listedPresent = listed.filter(slug => presenceOf(slug) === "present");
+  const listedUnknown = listed.filter(slug => presenceOf(slug) === "unknown");
+  const joinedWished = wished.filter(slug => presenceOf(slug) === "present");
+  const joinedInRanking = joinedWished.filter(slug => listedSet.has(slug));
+  const problems = [];
+  if (listedPresent.length > 0) problems.push(`${listedPresent.length} listed compan${listedPresent.length === 1 ? "y has" : "ies have"} a joined verified employee`);
+  if (listedUnknown.length > 0) problems.push(`public presence could not be read for ${listedUnknown.length} listed compan${listedUnknown.length === 1 ? "y" : "ies"}`);
+  if (joinedInRanking.length > 0) problems.push(`${joinedInRanking.length} wished compan${joinedInRanking.length === 1 ? "y" : "ies"} with a joined verified employee ${joinedInRanking.length === 1 ? "is" : "are"} still in the ranking`);
+  const base = {
+    status: "failed", listedCount: listed.length, listedPresentCount: listedPresent.length, listedUnknownCount: listedUnknown.length,
+    wishedCount: wished.length, joinedWishedCount: joinedWished.length,
+    joinedWishedAbsent: joinedWished.length > 0 ? joinedInRanking.length === 0 : null, problems,
+  };
+  if (problems.length) return base;
+  if (joinedWished.length > 0) return { ...base, status: "verified" };
+  return {
+    ...base, status: "unproven",
+    unprovenReason: "no wished company with a joined verified employee was found; every listed company shows no joined verified employee",
+  };
+}
+
+const demandUtc = value => `${String(value ?? "").slice(0, 16).replace("T", " ")} UTC`;
+
+/** What is wrong with the wish-demand panel's text for this API answer: heading, error state, rows, counts and dates. */
+export function demandPanelProblems(text, report) {
+  const shown = squash(text);
+  const problems = [];
+  if (!shown.includes(squash(COMPANY_REFERRAL_DEMAND_TITLE))) problems.push("the demand panel heading is missing");
+  if (shown.includes(squash(DEMAND_UNAVAILABLE))) problems.push("the panel shows the unavailable sentence");
+  if (shown.includes(squash(DEMAND_LOADING))) problems.push("the panel shows the loading sentence");
+  const rows = Array.isArray(report?.companies) ? report.companies : [];
+  if (rows.length === 0) {
+    if (!shown.includes(squash(DEMAND_EMPTY))) problems.push("the empty demand sentence is missing");
+    return problems;
+  }
+  for (const row of rows) {
+    const slug = String(row.companySlug ?? "");
+    if (!shown.includes(squash(slug))) { problems.push(`company row is missing: ${slug}`); continue; }
+    const asked = `${number(row.seekers)} ${row.seekers === 1 ? "person asked" : "people asked"}`;
+    if (!shown.includes(squash(asked))) problems.push(`seeker count for ${slug} is not "${asked}"`);
+    if (!shown.includes(squash(`first asked ${demandUtc(row.firstAskedAt)}`))) problems.push(`first-asked date for ${slug} is missing`);
+    if (!shown.includes(squash(`last asked ${demandUtc(row.lastAskedAt)}`))) problems.push(`last-asked date for ${slug} is missing`);
+  }
+  if (!shown.includes(squash(DEMAND_LEAVES_NOTE))) problems.push("the note that a company leaves this list is missing");
+  return problems;
+}
+
+function panelChecksProblems(checks, label) {
+  const problems = [];
+  for (const viewport of VIEWPORTS) {
+    for (const state of PANEL_STATES) {
+      const check = checks.find(entry => entry?.viewport === viewport.width && entry?.state === state);
+      const where = `${label} ${state} at ${viewport.width}`;
+      if (!check) { problems.push(`${where}: missing`); continue; }
+      if (check.status !== "verified") problems.push(`${where}: ${check.status}${check.problems?.length ? ` (${check.problems.join("; ")})` : ""}`);
+      if (check.simulated !== SIMULATED.has(state)) problems.push(`${where}: simulated flag wrong`);
+      if (check.signedIn !== true) problems.push(`${where}: not signed in`);
+      if (check.horizontalScroll !== false) problems.push(`${where}: horizontal scroll or unknown`);
+      if (!Array.isArray(check.pageErrors) || check.pageErrors.length) problems.push(`${where}: page error`);
+      if (typeof check.capture !== "string" || !check.capture || typeof check.snapshot !== "string" || !check.snapshot) problems.push(`${where}: evidence missing`);
+      if (Array.isArray(check.problems) && check.problems.length && check.status === "verified") problems.push(`${where}: problems on a verified check`);
+    }
+  }
+  return problems;
+}
+
+/** Every leg and every panel state at every width: only the bounded refusal and a data-dependent demand exclusion may be unproven. */
 export function completenessProblems(summary) {
   const problems = [];
   if (!summary?.signIn?.identityVerified) problems.push("admin demo identity not verified");
@@ -378,21 +499,15 @@ export function completenessProblems(summary) {
     if (!leg) problems.push(`${key} leg missing`);
     else if (leg.status !== "verified") problems.push(`${key}: ${leg.status}${leg.problems?.length ? ` (${leg.problems.join("; ")})` : ""}`);
   }
-  const checks = Array.isArray(summary?.panel?.checks) ? summary.panel.checks : [];
-  for (const viewport of VIEWPORTS) {
-    for (const state of PANEL_STATES) {
-      const check = checks.find(entry => entry?.viewport === viewport.width && entry?.state === state);
-      const where = `coverage panel ${state} at ${viewport.width}`;
-      if (!check) { problems.push(`${where}: missing`); continue; }
-      if (check.status !== "verified") problems.push(`${where}: ${check.status}${check.problems?.length ? ` (${check.problems.join("; ")})` : ""}`);
-      if (check.simulated !== SIMULATED.has(state)) problems.push(`${where}: simulated flag wrong`);
-      if (check.signedIn !== true) problems.push(`${where}: not signed in`);
-      if (check.horizontalScroll !== false) problems.push(`${where}: horizontal scroll or unknown`);
-      if (!Array.isArray(check.pageErrors) || check.pageErrors.length) problems.push(`${where}: page error`);
-      if (typeof check.capture !== "string" || !check.capture || typeof check.snapshot !== "string" || !check.snapshot) problems.push(`${where}: evidence missing`);
-      if (Array.isArray(check.problems) && check.problems.length && check.status === "verified") problems.push(`${where}: problems on a verified check`);
-    }
+  const demand = legs.demandRanking;
+  if (!demand) problems.push("demandRanking leg missing");
+  else if (demand.status !== "verified" && demand.status !== "unproven") {
+    problems.push(`demandRanking: ${demand.status}${demand.problems?.length ? ` (${demand.problems.join("; ")})` : ""}`);
+  } else if (demand.status === "unproven" && !demand.unprovenReason) {
+    problems.push("demandRanking: unproven without a reason");
   }
+  problems.push(...panelChecksProblems(Array.isArray(summary?.panel?.checks) ? summary.panel.checks : [], "coverage panel"));
+  problems.push(...panelChecksProblems(Array.isArray(summary?.demandPanel?.checks) ? summary.demandPanel.checks : [], "demand panel"));
   return problems;
 }
 
@@ -431,9 +546,17 @@ function markdownOf(summary) {
   const registry = summary.legs.registryPreview;
   const coverage = summary.legs.coverage;
   const jobtech = summary.legs.jobTech;
+  const demand = summary.legs.demandRanking;
   const panelRows = VIEWPORTS.map(viewport => {
     const cells = PANEL_STATES.map(state => {
       const check = summary.panel.checks.find(entry => entry.viewport === viewport.width && entry.state === state);
+      return check?.status === "verified" ? "pass" : check ? "FAIL" : "not run";
+    });
+    return `| ${viewport.width} | ${cells.join(" | ")} |`;
+  });
+  const demandPanelRows = VIEWPORTS.map(viewport => {
+    const cells = PANEL_STATES.map(state => {
+      const check = summary.demandPanel?.checks?.find(entry => entry.viewport === viewport.width && entry.state === state);
       return check?.status === "verified" ? "pass" : check ? "FAIL" : "not run";
     });
     return `| ${viewport.width} | ${cells.join(" | ")} |`;
@@ -449,12 +572,18 @@ function markdownOf(summary) {
     `| Registry import preview | ${legCell("registryPreview")} | status ${registry?.httpStatus ?? "none"} · decision ${registry?.decision ?? "none"} · matches ${registry?.matches ?? 0} · Companies House ${registry?.companiesHouse ?? "unknown"} · degraded ${registry?.degraded ?? "unknown"} |`,
     `| Jobs coverage API | ${legCell("coverage")} | status ${coverage?.httpStatus ?? "none"} · catalog ${coverage?.catalogState ?? "unknown"} · most-searched ${coverage?.topSearchedState ?? "unknown"} |`,
     `| JobTech live readback | ${legCell("jobTech")} | company #${jobtech?.companyId ?? "?"}${jobtech?.companyCreated ? " (created)" : " (existing)"} · source #${jobtech?.sourceId ?? "?"}${jobtech?.sourceCreated ? " (created)" : " (existing)"} · results jobs ${jobtech?.resultsJobs ?? 0} · company page jobs ${jobtech?.companyJobs ?? 0} |`,
+    `| Admin wish-demand ranking | ${legCell("demandRanking")} | status ${demand?.httpStatus ?? "none"} · ${demand?.cacheControl ?? "cache-control unknown"} · companies ${demand?.companies ?? 0} · listed ${demand?.listedCount ?? 0} (present ${demand?.listedPresentCount ?? 0}, unknown ${demand?.listedUnknownCount ?? 0}) · wished ${demand?.wishedCount ?? "unknown"} · joined wished ${demand?.joinedWishedCount ?? 0} · absent ${demand?.joinedWishedAbsent === true ? "yes" : demand?.joinedWishedAbsent === false ? "no" : "unproven"} |`,
     "",
-    "| Width | Ready | Empty (simulated) | Error (simulated) | Retry |",
-    "|---|---|---|---|---|",
-    ...panelRows,
+    "| Width | Jobs ready | Jobs empty (simulated) | Jobs error (simulated) | Jobs retry | Demand ready | Demand empty (simulated) | Demand error (simulated) | Demand retry |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...VIEWPORTS.map((viewport, index) => {
+      const jobs = panelRows[index]?.replace(/^\| \d+ \| /, "").replace(/ \|$/, "");
+      const demandCells = demandPanelRows[index]?.replace(/^\| \d+ \| /, "").replace(/ \|$/, "");
+      return `| ${viewport.width} | ${jobs} | ${demandCells} |`;
+    }),
     "",
     bounded?.status === "unproven" && bounded?.unprovenReason ? `Bounded refusal recorded unproven: ${bounded.unprovenReason}.` : "",
+    demand?.status === "unproven" && demand?.unprovenReason ? `Demand exclusion recorded unproven: ${demand.unprovenReason}.` : "",
     summary.failures.length ? summary.failures.map(value => `- FAIL: ${value}`).join("\n") : "Every leg passed and every panel state passed at every width.",
     "",
     summary.certification,
@@ -635,15 +764,193 @@ export function coveragePanelProver({ outDir = CAPTURE_DIR, persist = writeFile,
   return { runViewport };
 }
 
+/** The wish-demand panel's four states at one width, against the signed-in /admin/flow-health page. */
+export function demandPanelProver({ outDir = CAPTURE_DIR, persist = writeFile, sanitize = text => sanitizeEvidence(text), checks = [] } = {}) {
+  const isDemandPath = url => samePath(String(url), COMPANY_REFERRAL_DEMAND_API);
+  const isDemandRead = (url, method) => method === "GET" && isDemandPath(url);
+  const regionOf = page => page.getByRole("region", { name: COMPANY_REFERRAL_DEMAND_TITLE, exact: true });
+
+  const settle = async (page, region, settled) => {
+    const deadline = Date.now() + TIMEOUT;
+    let text = "";
+    for (;;) {
+      text = await region.evaluate(element => element.getAttribute("aria-busy") === "true" ? "" : element.textContent ?? "").catch(() => "");
+      if (text && settled(text)) return text;
+      if (Date.now() > deadline) return text;
+      await page.waitForTimeout(SETTLE_MS);
+    }
+  };
+
+  const tabTo = async (page, match, limit = 400) => {
+    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }).catch(() => {});
+    for (let index = 0; index < limit; index += 1) {
+      await page.keyboard.press("Tab").catch(() => {});
+      const active = await page.evaluate(() => {
+        const element = document.activeElement;
+        return element ? { tag: element.tagName, text: (element.textContent ?? "").replace(/\s+/g, " ").trim() } : null;
+      }).catch(() => null);
+      if (active && match(active)) return true;
+    }
+    return false;
+  };
+
+  const gotoFlowHealth = async page => {
+    const response = await page.goto(`${ORIGIN}${DEMAND_PAGE_PATH}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT }).catch(() => null);
+    if (response?.status() !== 200 || !samePath(page.url(), DEMAND_PAGE_PATH)) fail("page_load_failed");
+  };
+
+  const record = async (page, errors, viewport, state, { problems = [], ...extra } = {}) => {
+    const check = {
+      viewport: viewport.width, state, status: "failed", simulated: SIMULATED.has(state), signedIn: null,
+      horizontalScroll: null, pageErrors: [...errors], capture: null, snapshot: null, problems: [...problems], ...extra,
+    };
+    checks.push(check);
+    const region = regionOf(page);
+    const shown = await region.first().isVisible().catch(() => false);
+    if (!shown) { check.problems.push("the demand panel is missing"); return check; }
+    const promptCount = await page.getByText(ADMIN_SIGN_IN_PROMPT).count().catch(() => 0);
+    check.signedIn = promptCount === 0;
+    if (!check.signedIn) check.problems.push("the page shows the administrator sign-in prompt");
+    const bounds = await page.evaluate(() => ({ innerWidth: window.innerWidth, documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth })).catch(() => null);
+    check.horizontalScroll = bounds ? bounds.documentWidth > bounds.innerWidth || bounds.bodyWidth > bounds.innerWidth : null;
+    if (check.horizontalScroll !== false) check.problems.push("the page scrolls horizontally");
+    if (check.pageErrors.length) check.problems.push(`page error: ${check.pageErrors[0]}`);
+    const snapshot = await region.first().ariaSnapshot({ timeout: TIMEOUT }).catch(() => "");
+    if (!String(snapshot).includes(COMPANY_REFERRAL_DEMAND_TITLE)) check.problems.push("the demand panel region is missing from the accessibility tree");
+    const name = `demand-${state}-${viewport.width}`;
+    try {
+      await region.first().screenshot({ path: path.join(outDir, `${name}.png`), timeout: TIMEOUT, animations: "disabled" });
+      check.capture = `${name}.png`;
+      await persist(path.join(outDir, `${name}.yml`), sanitize(snapshot));
+      check.snapshot = `${name}.yml`;
+    } catch {
+      check.problems.push("capture failed");
+    }
+    if (!check.problems.length) check.status = "verified";
+    return check;
+  };
+
+  const runViewport = async (context, viewport) => {
+    const open = async () => {
+      const page = await context.newPage();
+      await page.setViewportSize(viewport);
+      const errors = [];
+      page.on("pageerror", error => errors.push(sanitize(error?.message ?? String(error))));
+      return { page, errors };
+    };
+    let liveReport = null;
+
+    // ready: the live answer, held briefly so the honest loading state is observed first.
+    const ready = await open();
+    try {
+      await ready.page.route(url => isDemandPath(url), async route => {
+        if (route.request().method() !== "GET") return route.continue().catch(() => {});
+        await new Promise(resolve => setTimeout(resolve, LOADING_HOLD_MS));
+        await route.continue().catch(() => {});
+      });
+      const responseWait = ready.page.waitForResponse(response => isDemandRead(response.url(), response.request().method()), { timeout: TIMEOUT }).catch(() => null);
+      await gotoFlowHealth(ready.page);
+      const region = regionOf(ready.page);
+      await region.first().waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {});
+      let loadingSeen = false;
+      const holdDeadline = Date.now() + LOADING_HOLD_MS;
+      while (Date.now() < holdDeadline) {
+        const busy = await region.first().evaluate((element, loading) => element.getAttribute("aria-busy") === "true" || (element.textContent ?? "").includes(loading), DEMAND_LOADING).catch(() => false);
+        if (busy) { loadingSeen = true; break; }
+        await ready.page.waitForTimeout(100);
+      }
+      const response = await responseWait;
+      const problems = [];
+      if (response?.status() !== 200) problems.push(`the company referral demand read answered ${response?.status() ?? "nothing"}`);
+      else {
+        const parsed = demandResponseSchema.safeParse(await response.json().catch(() => null));
+        if (!parsed.success) problems.push("the live demand answer failed the strict schema");
+        else liveReport = parsed.data;
+      }
+      const readyText = await settle(ready.page, region.first(), text => !squash(text).includes(squash(DEMAND_LOADING)) && (squash(text).includes(squash(DEMAND_EMPTY)) || squash(text).includes(squash(DEMAND_LEAVES_NOTE)) || squash(text).includes(squash(DEMAND_UNAVAILABLE))));
+      const panelProblems = liveReport ? demandPanelProblems(readyText, liveReport) : [];
+      problems.push(...panelProblems);
+      if (!loadingSeen) problems.push("the loading state was not observed while the read was held");
+      let reachable = true;
+      if (liveReport && liveReport.companies.length > 0) {
+        const links = await region.first().getByRole("link").allTextContents().catch(() => []);
+        if (JSON.stringify(links.map(value => value.trim())) !== JSON.stringify(liveReport.companies.map(row => row.companySlug))) problems.push("the panel links do not match the API rows in order");
+        reachable = await tabTo(ready.page, active => active.tag === "A" && active.text === liveReport.companies[0].companySlug);
+        if (!reachable) problems.push("the first demand row link was not reachable by keyboard");
+      }
+      await record(ready.page, ready.errors, viewport, "ready", { problems, figuresMatch: Boolean(liveReport) && panelProblems.length === 0, keyboardReachable: reachable });
+    } finally {
+      await ready.page.close().catch(() => {});
+    }
+
+    // empty (simulated in this browser only): an empty ranking reads as nothing asked yet, never as zeroes.
+    const empty = await open();
+    try {
+      await empty.page.route(url => isDemandPath(url), route => {
+        if (route.request().method() !== "GET") return route.continue().catch(() => {});
+        return route.fulfill({ status: 200, contentType: "application/json", headers: { "cache-control": "private, no-store" }, body: JSON.stringify({ companies: [] }) }).catch(() => {});
+      });
+      await gotoFlowHealth(empty.page);
+      const region = regionOf(empty.page);
+      await region.first().waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {});
+      const text = await settle(empty.page, region.first(), value => squash(value).includes(squash(DEMAND_EMPTY)) || squash(value).includes(squash(DEMAND_UNAVAILABLE)));
+      const problems = demandPanelProblems(text, { companies: [] });
+      const links = await region.first().getByRole("link").allTextContents().catch(() => []);
+      if (links.length) problems.push("the empty panel shows company rows");
+      await record(empty.page, empty.errors, viewport, "empty", { problems, figuresMatch: demandPanelProblems(text, { companies: [] }).length === 0 });
+    } finally {
+      await empty.page.close().catch(() => {});
+    }
+
+    // error (simulated in this browser only): a failed read shows the unavailable sentence and a retry, never rows or zeroes;
+    // retry: Reload company referral demand, activated by keyboard, reads the live answer and the panel recovers.
+    const failed = await open();
+    try {
+      const refuse = url => isDemandPath(url);
+      await failed.page.route(refuse, route => route.request().method() === "GET" ? route.abort("failed").catch(() => {}) : route.continue().catch(() => {}));
+      await gotoFlowHealth(failed.page);
+      const region = regionOf(failed.page);
+      await region.first().waitFor({ state: "visible", timeout: TIMEOUT }).catch(() => {});
+      const errorText = await settle(failed.page, region.first(), value => squash(value).includes(squash(DEMAND_UNAVAILABLE)) || squash(value).includes(squash(DEMAND_EMPTY)));
+      const errorProblems = [];
+      if (!squash(errorText).includes(squash(DEMAND_UNAVAILABLE))) errorProblems.push("the failed read did not show the unavailable sentence");
+      if (squash(errorText).includes(squash(DEMAND_LEAVES_NOTE))) errorProblems.push("rows are shown after a failed read");
+      await record(failed.page, failed.errors, viewport, "error", { problems: errorProblems });
+      await failed.page.unroute(refuse);
+      const retryWait = failed.page.waitForResponse(response => isDemandRead(response.url(), response.request().method()), { timeout: TIMEOUT }).catch(() => null);
+      const reachable = await tabTo(failed.page, active => active.tag === "BUTTON" && active.text === DEMAND_RETRY_LABEL);
+      if (reachable) await failed.page.keyboard.press("Enter").catch(() => {});
+      const response = reachable ? await retryWait : null;
+      const retryProblems = [];
+      if (!reachable) retryProblems.push(`the ${DEMAND_RETRY_LABEL} button was not reachable by keyboard`);
+      if (response?.status() !== 200) retryProblems.push(`the retry read answered ${response?.status() ?? "nothing"}`);
+      let retried = null;
+      if (response?.status() === 200) {
+        const parsed = demandResponseSchema.safeParse(await response.json().catch(() => null));
+        if (parsed.success) retried = parsed.data;
+        else retryProblems.push("the retried demand answer failed the strict schema");
+      }
+      const retryText = await settle(failed.page, region.first(), value => squash(value).includes(squash(DEMAND_EMPTY)) || squash(value).includes(squash(DEMAND_LEAVES_NOTE)) || squash(value).includes(squash(DEMAND_UNAVAILABLE)));
+      const retryFigureProblems = retried ? demandPanelProblems(retryText, retried) : [];
+      retryProblems.push(...retryFigureProblems);
+      await record(failed.page, failed.errors, viewport, "retry", { problems: retryProblems, keyboardActivated: reachable, figuresMatch: Boolean(retried) && retryFigureProblems.length === 0 });
+    } finally {
+      await failed.page.close().catch(() => {});
+    }
+  };
+
+  return { runViewport };
+}
+
 async function apiJson(context, method, pathname, { body, timeout = TIMEOUT } = {}) {
   const url = `${ORIGIN}${pathname}`;
   try {
     const response = method === "POST"
       ? await context.request.post(url, { timeout, maxRedirects: 0, failOnStatusCode: false, data: body })
       : await context.request.get(url, { timeout, maxRedirects: 0, failOnStatusCode: false });
-    return { status: response.status(), body: await response.json().catch(() => null) };
+    return { status: response.status(), body: await response.json().catch(() => null), headers: response.headers() };
   } catch {
-    return { status: null, body: null };
+    return { status: null, body: null, headers: {} };
   }
 }
 
@@ -747,6 +1054,68 @@ async function jobTechLeg(context) {
   });
 }
 
+async function wishDemandSlugs(context) {
+  const slugs = new Set();
+  let before = null;
+  for (let page = 0; page < 10; page += 1) {
+    const query = `?action=${encodeURIComponent(DEMAND_ACTIVITY_ACTION)}&limit=250${before ? `&before=${before}` : ""}`;
+    const got = await apiJson(context, "GET", `${ADMIN_ACTIVITY_API}${query}`);
+    if (got.status !== 200) return { slugs: null, status: got.status ?? null };
+    const events = Array.isArray(got.body?.events) ? got.body.events : [];
+    for (const event of events) {
+      if (typeof event?.action === "string" && event.action !== DEMAND_ACTIVITY_ACTION) continue;
+      if (typeof event?.resourceId === "string" && event.resourceId.trim()) slugs.add(event.resourceId.trim().toLowerCase());
+    }
+    const next = got.body?.nextBefore;
+    if (events.length === 0 || !Number.isInteger(next) || next <= 0 || next === before) break;
+    before = next;
+  }
+  return { slugs: Array.from(slugs), status: 200 };
+}
+
+async function publicCompanyPresence(context, slug) {
+  const got = await apiJson(context, "GET", `${COMPANY_PAGE_API}/${encodeURIComponent(slug)}`);
+  if (got.status === 200) {
+    const presence = got.body?.company?.referrerPresence;
+    return presence === "present" || presence === "none" ? presence : "unknown";
+  }
+  if (got.status === 404) return "none";
+  return "unknown";
+}
+
+async function demandRankingLeg(context) {
+  const got = await apiJson(context, "GET", COMPANY_REFERRAL_DEMAND_API);
+  const cacheControl = got.headers?.["cache-control"] ?? "";
+  const api = demandApiVerdict({ httpStatus: got.status ?? 0, cacheControl, body: got.body });
+  if (api.status !== "verified") {
+    return {
+      ...api, listedCount: 0, listedPresentCount: 0, listedUnknownCount: 0,
+      wishedCount: 0, joinedWishedCount: 0, joinedWishedAbsent: null,
+    };
+  }
+  const listedSlugs = (got.body?.companies ?? []).map(row => String(row.companySlug ?? "").trim().toLowerCase()).filter(Boolean);
+  const activity = await wishDemandSlugs(context);
+  const wishedSlugs = activity.slugs ?? [];
+  const presence = {};
+  const unique = Array.from(new Set([...listedSlugs, ...wishedSlugs]));
+  await Promise.all(unique.map(async slug => {
+    presence[slug] = await publicCompanyPresence(context, slug);
+  }));
+  const exclusion = demandExclusionVerdict({ listedSlugs, wishedSlugs, presence });
+  const problems = [...api.problems, ...exclusion.problems];
+  if (activity.slugs === null) {
+    const listedProblems = exclusion.problems.filter(problem => !problem.includes("wished company") && !problem.includes("wished compan"));
+    const status = listedProblems.length > 0 || exclusion.listedPresentCount > 0 || exclusion.listedUnknownCount > 0 ? "failed" : "unproven";
+    return {
+      httpStatus: api.httpStatus, cacheControl: api.cacheControl, companies: api.companies,
+      ...exclusion, status, wishedCount: null, joinedWishedCount: 0, joinedWishedAbsent: null,
+      problems: [...api.problems, ...listedProblems],
+      ...(status === "unproven" ? { unprovenReason: `the wished-company list could not be read (status ${activity.status ?? "none"}); listed companies all show no joined verified employee` } : {}),
+    };
+  }
+  return { ...api, ...exclusion, problems };
+}
+
 export async function runAdminJobsQa({
   env = process.env,
   launch = async () => (await import("playwright")).chromium.launch(),
@@ -767,9 +1136,10 @@ export async function runAdminJobsQa({
     signIn: { ok: false, identityVerified: false, status: null },
     legs: {},
     panel: { checks: [] },
+    demandPanel: { checks: [] },
     failureCode: null,
     failures: [],
-    certification: "Manual-dispatch Live QA proof as the fixed QA admin demo: bounded job-source refusal (422 board_unproven inside the 20 s bound, nothing written), registry import preview (registryMatches and the Companies House state), the jobs coverage API and the signed-in /admin Jobs coverage panel at 1280, 390 and 320 in its ready, simulated empty, simulated error and retry states, and the JobTech live readback. The JobTech company and source rows are real production directory rows left in place. Captures show the panel alone and are redacted.",
+    certification: "Manual-dispatch Live QA proof as the fixed QA admin demo: bounded job-source refusal (422 board_unproven inside the 20 s bound, nothing written), registry import preview (registryMatches and the Companies House state), the jobs coverage API and the signed-in /admin Jobs coverage panel at 1280, 390 and 320 in its ready, simulated empty, simulated error and retry states, the JobTech live readback, and the admin wish-demand ranking readback (GET /api/admin/company-referral-demand, the signed-in /admin/flow-health demand panel at 1280, 390 and 320 in its four states, and the D-36000000 joined-employee exclusion cross-checked against the public company read). The JobTech company and source rows are real production directory rows left in place. Captures show the panel alone and are redacted.",
   };
   let browser;
   try {
@@ -798,6 +1168,7 @@ export async function runAdminJobsQa({
       ["registryPreview", () => registryPreviewLeg(context)],
       ["coverage", () => coverageLeg(context)],
       ["jobTech", () => jobTechLeg(context)],
+      ["demandRanking", () => demandRankingLeg(context)],
     ]) {
       try { summary.legs[key] = await run(); }
       catch (error) { summary.legs[key] = { status: "failed", problems: [sanitize(error?.message ?? String(error))] }; }
@@ -812,6 +1183,23 @@ export async function runAdminJobsQa({
         for (const state of PANEL_STATES) {
           if (!summary.panel.checks.some(check => check.viewport === viewport.width && check.state === state)) {
             summary.panel.checks.push({
+              viewport: viewport.width, state, status: "not_run", simulated: SIMULATED.has(state), signedIn: null,
+              horizontalScroll: null, pageErrors: [], capture: null, snapshot: null, problems: [sanitize(error?.message ?? code)],
+            });
+          }
+        }
+      }
+    }
+
+    const demandProver = demandPanelProver({ outDir, persist, sanitize: text => sanitize(text), checks: summary.demandPanel.checks });
+    for (const viewport of VIEWPORTS) {
+      try { await demandProver.runViewport(context, viewport); }
+      catch (error) {
+        const code = error instanceof AdminJobsQaError ? error.code : "journey_failed";
+        summary.failureCode ??= code;
+        for (const state of PANEL_STATES) {
+          if (!summary.demandPanel.checks.some(check => check.viewport === viewport.width && check.state === state)) {
+            summary.demandPanel.checks.push({
               viewport: viewport.width, state, status: "not_run", simulated: SIMULATED.has(state), signedIn: null,
               horizontalScroll: null, pageErrors: [], capture: null, snapshot: null, problems: [sanitize(error?.message ?? code)],
             });
@@ -843,7 +1231,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       appendSummary: text => process.env.GITHUB_STEP_SUMMARY ? appendFile(process.env.GITHUB_STEP_SUMMARY, text) : Promise.resolve(),
       setOutput: text => process.env.GITHUB_OUTPUT ? appendFile(process.env.GITHUB_OUTPUT, `${text}\n`) : Promise.resolve(),
     });
-    console.log(`admin-jobs-readback QA: ${result.code ? `FAIL (${result.summary.failures.join("; ")})` : "PASS (four admin jobs legs and the /admin Jobs coverage panel at 1280, 390 and 320)"}`);
+    console.log(`admin-jobs-readback QA: ${result.code ? `FAIL (${result.summary.failures.join("; ")})` : "PASS (five admin jobs legs and the /admin Jobs coverage and demand panels at 1280, 390 and 320)"}`);
     process.exitCode = result.code;
   } catch {
     console.error("Admin jobs readback QA could not persist complete sanitized evidence");

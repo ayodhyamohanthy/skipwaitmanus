@@ -229,6 +229,9 @@ import {
   agentEmployerTalentProfileResponseSchema,
   type AgentEmployerTalentProfile,
   agentEmployerTalentIntroResponseSchema,
+  agentEmployerAtsConnectionResponseSchema,
+  agentEmployerAtsConnectionsResponseSchema,
+  type AgentEmployerAtsConnection,
   agentEmployerTalentUnlockResultSchema,
   agentEmployerTalentUnlockInsufficientSchema,
   agentEmployerOpportunitiesResponseSchema,
@@ -384,8 +387,8 @@ import {
   type LandedJourneyState,
   type ReferrerThankYouWall,
 } from "../shared/landedJourney";
-import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
-import { AtsSubmitError, atsConsentInputSchema, type AtsReferrerSubmitView, type AtsSeekerConsentView } from "./atsEmployerSubmit";
+import { ATS_EMPLOYER_SUBMIT_ENABLED, atsEmployerProviderSchema } from "../shared/atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectionPublicView, type AtsReferrerSubmitView, type AtsSeekerConsentView } from "./atsEmployerSubmit";
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
@@ -1415,8 +1418,9 @@ export type SeekerAgentRouteDeps = {
    * person's `POST /api/employer/account` calls, and `primaryEmail`, the verified sign-in email it
    * uses as the billing email. D-100000000 (AGENT-ACT-employer-talent-unlock) adds `unlockTalent`,
    * the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time seeker
-   * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. Buying unlock
-   * credits, sponsoring a role and ATS connections stay person-only. Optional so an older caller
+   * notification the person's `POST /api/employer/talent/:displayRef/unlock` calls. D-2000000000
+   * (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below (`employerAts`).
+   * Buying unlock credits and sponsoring a role stay person-only. Optional so an older caller
    * answers 503 until wired.
    */
   employerTools?: {
@@ -1431,6 +1435,20 @@ export type SeekerAgentRouteDeps = {
     talentProfile?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentProfileLookup | undefined>;
     talentIntro?: (userId: number, displayRef: string) => Promise<{ status: "created" | "existing" | "requires_unlock" | "not_found" }>;
     unlockTalent?: (userId: number, displayRef: string) => Promise<AgentEmployerTalentUnlockResult>;
+  };
+  /**
+   * D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ATS
+   * connections through the same `createAtsEmployerSubmitService()` connection methods the person's
+   * `/api/employer/ats/connections` routes call (`listConnections`, `connect`, `disconnect`), always
+   * on the grant owner's own user id; the company, approved-account, verified-work-email, scope,
+   * consent and vault rules stay single-sourced in the service. Optional so an older caller answers
+   * 503 until wired; `enabled` defaults to ATS_EMPLOYER_SUBMIT_ENABLED.
+   */
+  employerAts?: {
+    enabled?: () => boolean;
+    listConnections?: (actor: AtsActor) => Promise<AtsConnectionPublicView[]>;
+    connect?: (actor: AtsActor, body: unknown) => Promise<AtsConnectionPublicView>;
+    disconnect?: (actor: AtsActor, connectionId: number) => Promise<AtsConnectionPublicView>;
   };
   /**
    * D-443 (2), AGENT-ACT-trust-score: the grant owner's own private seeker score summary through
@@ -10382,9 +10400,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // (`POST /api/agent/v1/employer/talent/:displayRef/unlock`): the `send` scope, approved employer
   // only, the same `resolveEmployerTalentRef` + `spendEmployerUnlockCredit` transaction and one-time
   // seeker notification the person's route calls, and the person route's own refusal mapping.
-  // Buying unlock credits, sponsoring a role and ATS connections stay person-only. The audit detail
-  // carries only the outcome — never a company name, billing email, talent row, profile field,
-  // unlock date, opportunity title or spend amount — plus the remaining credit count on an unlock.
+  // D-2000000000 (AGENT-ACT-employer-ats-connections) adds the employer ATS connections below.
+  // Buying unlock credits and sponsoring a role stay person-only. The audit detail carries only the
+  // outcome — never a company name, billing email, talent row, profile field, unlock date,
+  // opportunity title or spend amount — plus the remaining credit count on an unlock.
   const employerToolsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const employerToolsQueryOf = (query: Request["query"]): { query?: string; location?: string } | undefined => {
     const out: { query?: string; location?: string } = {};
@@ -10809,6 +10828,127 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: AGENT_ERROR.employerToolsUnavailable });
+    }
+  });
+
+  // ---- D-443 (2), D-2000000000 (AGENT-ACT-employer-ats-connections): the grant owner's own employer ----
+  // ATS connections — the same createAtsEmployerSubmitService() connection methods the person's
+  // /api/employer/ats/connections routes call, always on the grant owner's own user id; the company,
+  // approved-account, verified-work-email, scope, consent and vault rules stay single-sourced in the
+  // service. Any live grant lists; connecting and disconnecting need the `send` scope. Off (either
+  // switch) answers 404 before identity or store work. The response is the strict public connection
+  // view (never credentialRef, companyId or the credential), and the audit detail records only the
+  // outcome and, for a connect, the provider — never the credential, workspace id, company domain,
+  // consent email or connection id.
+  const employerAtsOn = () => (deps.employerAts?.enabled ? deps.employerAts.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
+  const employerAtsConnectionId = (req: Request): number | null => {
+    const raw = req.params.connectionId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const employerAtsProviderOf = (body: unknown): string | undefined => {
+    if (typeof body !== "object" || body === null || !("provider" in body)) return undefined;
+    const parsed = atsEmployerProviderSchema.safeParse((body as { provider?: unknown }).provider);
+    return parsed.success ? parsed.data : undefined;
+  };
+  const employerAtsConnectionView = (connection: AtsConnectionPublicView): AgentEmployerAtsConnection => ({
+    id: connection.id,
+    provider: connection.provider,
+    workspaceId: connection.workspaceId,
+    companyDomain: connection.companyDomain,
+    scopes: connection.scopes,
+    consent: {
+      connectedByEmail: connection.consent.connectedByEmail,
+      agreedAt: connection.consent.agreedAt,
+      agreementVersion: connection.consent.agreementVersion,
+    },
+    status: connection.status,
+    lastVerifiedAt: connection.lastVerifiedAt,
+    createdAt: connection.createdAt,
+    updatedAt: connection.updatedAt,
+    capability: connection.capability,
+    missingScopes: connection.missingScopes,
+  });
+  const employerAtsFail = (res: Response, error: unknown): Response => {
+    if (error instanceof AtsSubmitError) return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+    return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+  };
+
+  app.get("/api/agent/v1/employer/ats/connections", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_ats_connections_read";
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const employerAts = deps.employerAts;
+    if (!employerAts?.listConnections) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+    }
+    try {
+      const connections = await employerAts.listConnections({ userId: grant.userId, role: "user" });
+      const view = agentEmployerAtsConnectionsResponseSchema.parse({ connections: connections.map(employerAtsConnectionView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure" });
+      return employerAtsFail(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/employer/ats/connections", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_ats_connection_connected";
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAtsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAtsScope });
+    }
+    const provider = employerAtsProviderOf(req.body);
+    if (!deps.employerAts?.connect) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", ...(provider ? { detail: `provider ${provider}` } : {}) });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+    }
+    try {
+      const connection = await deps.employerAts.connect({ userId: grant.userId, role: "user" }, req.body);
+      const view = agentEmployerAtsConnectionResponseSchema.parse({ connection: employerAtsConnectionView(connection) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `provider ${view.connection.provider}` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      const denied = error instanceof AtsSubmitError && error.code !== "temporarily_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", ...(provider ? { detail: `provider ${provider}` } : {}) });
+      return employerAtsFail(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/employer/ats/connections/:connectionId/disconnect", employerToolsLimit, async (req, res) => {
+    const action = "agent.employer_ats_connection_disconnected";
+    if (!deps.enabled() || !employerAtsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.employerAtsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.employerAtsScope });
+    }
+    const connectionId = employerAtsConnectionId(req);
+    if (connectionId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.employerAtsInvalid });
+    }
+    if (!deps.employerAts?.disconnect) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.employerAtsUnavailable });
+    }
+    try {
+      const connection = await deps.employerAts.disconnect({ userId: grant.userId, role: "user" }, connectionId);
+      const view = agentEmployerAtsConnectionResponseSchema.parse({ connection: employerAtsConnectionView(connection) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof AtsSubmitError && error.code !== "temporarily_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure" });
+      return employerAtsFail(res, error);
     }
   });
 
