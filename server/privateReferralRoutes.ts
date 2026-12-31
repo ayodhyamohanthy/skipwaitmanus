@@ -291,7 +291,7 @@ export type PrivateReferralRouteDeps = {
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
   reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
-  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:117; runtime default false) and the database-backed run. */
+  /** PRIVACY-erasure-workflow (D-436): uses ERASURE_COMPLETION_ENABLED (on: wrangler.jsonc:123; runtime default false) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
   /** PRIVACY-self-serve-account-deletion (D-2023): defaults to the database-backed erasure on the same workflow. */
