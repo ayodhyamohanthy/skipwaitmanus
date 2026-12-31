@@ -47,4 +47,4 @@ The full evidence is in the decision, recorded on origin/main `43180a14ec` (31 D
 
 ## Status
 
-- REFER-verify-done-return: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-verify-done-return-20261231`. `todo`, no claim or build yet.
+- REFER-verify-done-return: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 64dd — 2027-01-01 — branch agent/queue/refer-verify-done-return.
