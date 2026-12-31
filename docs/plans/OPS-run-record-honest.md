@@ -61,3 +61,4 @@ New `jobRunStore.test.ts` settle pins fail before the method exists; `scheduledJ
 ## Status
 
 - OPS-run-record-honest: todo — registered 31 Dec 2026 by CEO review D-150000000000 (D-085, D-515 stand-in). No build yet.
+- OPS-run-record-honest: in progress — DeepSeek V4.1 Flash 1214 · 1158 — 2026-12-31 — branch agent/queue/ops-run-record-honest
