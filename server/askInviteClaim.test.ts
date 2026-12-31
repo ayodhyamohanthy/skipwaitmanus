@@ -254,3 +254,40 @@ describe("D-090 C3 claim and delivery", () => {
     expect(spends()).toEqual([]);
   });
 });
+
+describe("D-494 BYOR invite freshness and bounce", () => {
+  beforeEach(() => { vi.stubEnv("REVERIFY_ENFORCE", "true"); });
+
+  it("refuses a bounced same-domain referrer and hides the private note from them", async () => {
+    seed({ referrer: { workEmailBouncedAt: new Date(NOW.getTime() - 86_400_000) } });
+    await expect(callLanding(TOKEN, REFERRER)).resolves.toMatchObject({ invite: { note: null, lockedFileCount: null } });
+    await expect(callClaim(TOKEN, REFERRER)).rejects.toMatchObject({ code: "company_email_required" });
+    expect(inviteById()).toMatchObject({ status: "active", claimedByUserId: null, reservationExpiresAt: null });
+    expect(askById()).toMatchObject({ referrerId: null, waitingForCoverage: true });
+    expect(spends()).toEqual([]);
+  });
+
+  it("refuses a same-domain referrer whose effective work email is 31 days old and hides the note", async () => {
+    const staleNow = new Date("2026-12-15T12:00:00.000Z");
+    seed({
+      referrer: { workEmailVerifiedAt: new Date(staleNow.getTime() - 31 * 86_400_000) },
+      invite: invite({ expiresAt: new Date(staleNow.getTime() + ASK_INVITE_TTL_MS) }),
+    });
+    await expect(callLanding(TOKEN, REFERRER, staleNow.getTime())).resolves.toMatchObject({ invite: { note: null, lockedFileCount: null } });
+    await expect(callClaim(TOKEN, REFERRER, staleNow.getTime())).rejects.toMatchObject({ code: "company_email_required" });
+    expect(inviteById()).toMatchObject({ status: "active", claimedByUserId: null, reservationExpiresAt: null });
+    expect(askById()).toMatchObject({ referrerId: null, waitingForCoverage: true });
+    expect(spends()).toEqual([]);
+  });
+
+  it("shows no private note to a paused same-domain employee", async () => {
+    seed({ referrer: { paused: true } });
+    await expect(callLanding(TOKEN, REFERRER)).resolves.toMatchObject({ invite: { note: null, lockedFileCount: null } });
+  });
+
+  it("still shows the note and delivers to a fresh same-domain employee", async () => {
+    seed();
+    await expect(callLanding(TOKEN, REFERRER)).resolves.toMatchObject({ invite: { note: "I led two launches.", lockedFileCount: 1 } });
+    await expect(callClaim(TOKEN, REFERRER)).resolves.toMatchObject({ outcome: "delivered" });
+  });
+});
