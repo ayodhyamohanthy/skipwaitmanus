@@ -40,3 +40,11 @@ Red-first tests pass, the workflow pins hold, and a dispatched `mode=admin-jobs-
 ## Status
 
 - Registered by CEO review D-50000000000 (31 Dec 2026, main `6d1b18c84c`): new Tier 2 row; releases `ADMIN-demand-ranking-joined` from `needsAccess: "admin-session"` to `todo` depending on this row.
+- QA-admin-demand-readback: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31 — branch agent/queue/qa-admin-demand-readback
+- Evidence — QA-admin-demand-readback — DeepSeek V4.1 Flash 1214 · 18f3 — 2026-12-31
+  Branch agent/queue/qa-admin-demand-readback @ 33c8a8d196 (merged with origin/main 1076a7dec1)
+  Red first: scripts/liveQaAdminJobs.test.ts 11 failed before the leg; 36 tests pass after
+  Added: demandRanking leg (GET /api/admin/company-referral-demand strict schema + private, no-store; 403 role-gate failure; D-36000000 exclusion cross-checked with the public company read for every listed slug and wished slug from the admin activity read; unproven when no joined wished company exists), /admin/flow-health demand panel at 1280/390/320 in ready/empty/error/retry states with panel-only redacted captures, summary completeness/markdown, workflow mode description
+  Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest focused 88 pass (liveQaAdminJobs 36, ciMarkerSkip 52) · build 0
+  Live: not dispatched yet; mode=admin-jobs-readback runs on main after landing; row left todo for verification re-sync
+  Left out / follow-ups: live dispatch; ADMIN-demand-ranking-joined closes against that run

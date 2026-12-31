@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { adminCompanyCreateSchema } from "../shared/companies";
+import { adminCompanyReferralDemandResponseSchema } from "../shared/companyReferralDemand";
 import { companyImportRequestSchema } from "../shared/companyImport";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { DIRECTORY_EXPANSION_SEED, DIRECTORY_EXPANSION_SEED_2 } from "../shared/companyDirectoryExpansionSeed";
@@ -13,13 +14,16 @@ import { jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobsCoverageReportSchema } from "../shared/jobsCoverage";
 import { adminIdentityProblem } from "./live-qa-admin-ops.mjs";
 import {
-  ADMIN_EMAIL, AdminJobsConfigError, BOARD_BOUND_MS, BOARD_NETWORK_ALLOWANCE_MS, CAPTURE_DIR, COVERAGE_ACCESS_DENIED,
+  ADMIN_EMAIL, AdminJobsConfigError, BOARD_BOUND_MS, BOARD_NETWORK_ALLOWANCE_MS, CAPTURE_DIR, COMPANY_IMPORT_API,
+  COMPANY_REFERRAL_DEMAND_API, COMPANY_REFERRAL_DEMAND_TITLE, COVERAGE_ACCESS_DENIED,
   COVERAGE_LOAD_FAILED, COVERAGE_LOADING, COVERAGE_NETWORK_ERROR, COVERAGE_NO_COUNTRIES, COVERAGE_NO_OPEN_JOBS,
-  COVERAGE_NO_READS, COVERAGE_NO_SOURCES, COVERAGE_UNAVAILABLE_CATALOG, COMPANY_IMPORT_API, JOB_SOURCES_API,
+  COVERAGE_NO_READS, COVERAGE_NO_SOURCES, COVERAGE_UNAVAILABLE_CATALOG, DEMAND_EMPTY, DEMAND_LEAVES_NOTE,
+  DEMAND_LIST_LABEL, DEMAND_LOADING, DEMAND_PAGE_PATH, DEMAND_RETRY_LABEL, DEMAND_UNAVAILABLE, JOB_SOURCES_API,
   JOBTECH_COMPANY, JOBTECH_EMPLOYER, JOBTECH_SOURCE, JOBS_COVERAGE_API, JOBS_COVERAGE_TITLE, JOBS_RESULTS_API, MODE,
   PANEL_STATES, PAGE_PATH, RECHECK_LABEL, REGISTRY_PREVIEW_ROW, SEARCH_STATES, SIGN_IN_API, SLOW_BOARD, SUMMARY_PATH,
   VIEWPORTS, adminJobsConfig, boundedRefusalVerdict, completenessProblems, coveragePanelProblems, coverageReportSchema,
-  emptyCoverageReport, jobTechVerdict, registryPreviewVerdict, sanitizeEvidence, runAdminJobsQa,
+  demandApiVerdict, demandExclusionVerdict, demandPanelProblems, demandResponseSchema, emptyCoverageReport,
+  jobTechVerdict, registryPreviewVerdict, sanitizeEvidence, runAdminJobsQa,
 } from "./liveQaAdminJobs.mjs";
 
 const FIXTURE_SECRET = ["fixture", "only"].join("-");
@@ -275,6 +279,137 @@ describe("jobs coverage panel", () => {
   });
 });
 
+describe("admin wish-demand ranking readback (D-50000000000, D-36000000)", () => {
+  const DEMAND = {
+    companies: [
+      { companySlug: "acme", seekers: 12, firstAskedAt: "2026-12-01T10:00:00.000Z", lastAskedAt: "2026-12-29T11:30:00.000Z" },
+      { companySlug: "globex", seekers: 1, firstAskedAt: "2026-12-10T08:15:00.000Z", lastAskedAt: "2026-12-28T09:45:00.000Z" },
+    ],
+  };
+
+  it("names the demand route, the flow-health panel path and its exact panel words", () => {
+    expect(COMPANY_REFERRAL_DEMAND_API).toBe("/api/admin/company-referral-demand");
+    expect(DEMAND_PAGE_PATH).toBe("/admin/flow-health");
+    expect(COMPANY_REFERRAL_DEMAND_TITLE).toBe("Companies people asked to be referred at — no verified employee yet");
+    expect(DEMAND_LOADING).toBe("Loading company referral demand…");
+    expect(DEMAND_UNAVAILABLE).toBe("Company referral demand is unavailable. Nothing is shown as zero.");
+    expect(DEMAND_RETRY_LABEL).toBe("Reload company referral demand");
+    expect(DEMAND_EMPTY).toBe("No one has asked to be referred at a company without a verified employee yet. Nothing here is estimated or filled in.");
+    expect(DEMAND_LEAVES_NOTE).toBe("A company leaves this list when a verified employee joins.");
+    expect(DEMAND_LIST_LABEL).toBe("Companies where people asked to be referred");
+  });
+
+  it("mirrors the shared admin demand schema exactly", () => {
+    const samples: unknown[] = [
+      DEMAND,
+      { companies: [] },
+      { companies: [{ ...DEMAND.companies[0], email: "person@example.com" }] },
+      { companies: [{ ...DEMAND.companies[0], seekers: -1 }] },
+      { companies: [{ ...DEMAND.companies[0], seekers: 1.5 }] },
+      { companies: [{ companySlug: "acme", seekers: 1, firstAskedAt: "x" }] },
+      { companies: DEMAND.companies, extra: true },
+      {},
+    ];
+    for (const sample of samples) {
+      const where = JSON.stringify(sample).slice(0, 120);
+      expect(demandResponseSchema.safeParse(sample).success, where).toBe(adminCompanyReferralDemandResponseSchema.safeParse(sample).success);
+    }
+    expect(adminCompanyReferralDemandResponseSchema.safeParse(DEMAND).success).toBe(true);
+  });
+
+  it("verifies a 200 strict answer with private, no-store, records the company count and fails a 403 role gate", () => {
+    const verified = demandApiVerdict({ httpStatus: 200, cacheControl: "private, no-store", body: DEMAND });
+    expect(verified.status).toBe("verified");
+    expect(verified.httpStatus).toBe(200);
+    expect(verified.cacheControl).toBe("private, no-store");
+    expect(verified.companies).toBe(2);
+    expect(verified.problems).toEqual([]);
+
+    const denied = demandApiVerdict({ httpStatus: 403, cacheControl: "private, no-store", body: { error: "Not allowed." } });
+    expect(denied.status).toBe("failed");
+    expect(denied.httpStatus).toBe(403);
+    expect(denied.problems.join(" ")).toContain("403");
+    expect(denied.problems.join(" ")).toContain("admin role");
+
+    const wrong = demandApiVerdict({ httpStatus: 503, cacheControl: "private, no-store", body: { error: "down" } });
+    expect(wrong.status).toBe("failed");
+    const badSchema = demandApiVerdict({ httpStatus: 200, cacheControl: "private, no-store", body: { companies: [{ companySlug: "acme", seekers: 1, firstAskedAt: "x", lastAskedAt: "y", email: "a@b.test" }] } });
+    expect(badSchema.status).toBe("failed");
+    const noStore = demandApiVerdict({ httpStatus: 200, cacheControl: "public, max-age=60", body: DEMAND });
+    expect(noStore.status).toBe("failed");
+    expect(noStore.problems.join(" ")).toContain("private, no-store");
+  });
+
+  it("verifies listed companies without a joined employee and a joined wished company absent from the ranking", () => {
+    const verified = demandExclusionVerdict({
+      listedSlugs: ["acme", "globex"],
+      wishedSlugs: ["acme", "globex", "joined-co"],
+      presence: { acme: "none", globex: "none", "joined-co": "present" },
+    });
+    expect(verified.status).toBe("verified");
+    expect(verified.listedCount).toBe(2);
+    expect(verified.listedPresentCount).toBe(0);
+    expect(verified.listedUnknownCount).toBe(0);
+    expect(verified.wishedCount).toBe(3);
+    expect(verified.joinedWishedCount).toBe(1);
+    expect(verified.joinedWishedAbsent).toBe(true);
+    expect(verified.problems).toEqual([]);
+    expect(JSON.stringify(verified)).not.toMatch(/acme|globex|joined-co/);
+  });
+
+  it("fails a listed company with a joined employee, a joined wished company still listed, or an unread listed presence", () => {
+    const listedJoined = demandExclusionVerdict({ listedSlugs: ["acme"], wishedSlugs: ["acme"], presence: { acme: "present" } });
+    expect(listedJoined.status).toBe("failed");
+    expect(listedJoined.listedPresentCount).toBe(1);
+    expect(listedJoined.problems.join(" ")).toContain("listed");
+    const stillListed = demandExclusionVerdict({ listedSlugs: ["acme"], wishedSlugs: ["acme"], presence: { acme: "present" } });
+    expect(stillListed.joinedWishedAbsent).toBe(false);
+    const unknown = demandExclusionVerdict({ listedSlugs: ["acme"], wishedSlugs: [], presence: { acme: "unknown" } });
+    expect(unknown.status).toBe("failed");
+    expect(unknown.listedUnknownCount).toBe(1);
+    expect(unknown.problems.join(" ")).toContain("presence");
+  });
+
+  it("records no joined wished company as unproven, never failed, while the listed rows are clean", () => {
+    const unproven = demandExclusionVerdict({ listedSlugs: ["acme"], wishedSlugs: ["acme", "globex"], presence: { acme: "none", globex: "none" } });
+    expect(unproven.status).toBe("unproven");
+    expect(unproven.joinedWishedCount).toBe(0);
+    expect(unproven.joinedWishedAbsent).toBeNull();
+    expect(unproven.problems).toEqual([]);
+    expect(unproven.unprovenReason).toMatch(/no wished company with a joined verified employee/i);
+  });
+
+  it("checks the demand panel text against the API rows, counts, dates, empty state and error states", () => {
+    const good = [
+      COMPANY_REFERRAL_DEMAND_TITLE, "acme", "12 people asked", "first asked 2026-12-01 10:00 UTC", "last asked 2026-12-29 11:30 UTC",
+      "globex", "1 person asked", "first asked 2026-12-10 08:15 UTC", "last asked 2026-12-28 09:45 UTC", DEMAND_LEAVES_NOTE,
+    ].join(" ");
+    expect(demandPanelProblems(good, DEMAND)).toEqual([]);
+    expect(demandPanelProblems(good.replace(COMPANY_REFERRAL_DEMAND_TITLE, ""), DEMAND).join(" ")).toContain("heading is missing");
+    expect(demandPanelProblems(good.replace("12 people asked", "13 people asked"), DEMAND).join(" ")).toContain("acme");
+    expect(demandPanelProblems(good.replace(DEMAND_LEAVES_NOTE, ""), DEMAND).join(" ")).toContain("leaves this list");
+    expect(demandPanelProblems(`${good} ${DEMAND_UNAVAILABLE}`, DEMAND).join(" ")).toContain("unavailable");
+    expect(demandPanelProblems(`${good} ${DEMAND_LOADING}`, DEMAND).join(" ")).toContain("loading");
+    expect(demandPanelProblems(COMPANY_REFERRAL_DEMAND_TITLE, DEMAND).join(" ")).toContain("globex");
+    expect(demandPanelProblems(`${COMPANY_REFERRAL_DEMAND_TITLE} ${DEMAND_EMPTY}`, { companies: [] })).toEqual([]);
+    expect(demandPanelProblems(COMPANY_REFERRAL_DEMAND_TITLE, { companies: [] }).join(" ")).toContain("empty");
+  });
+
+  it("pins the demand panel words to the real component and the /admin/flow-health mount", () => {
+    const source = (file: string) => readFileSync(path.resolve(process.cwd(), file), "utf8");
+    const panel = source("client/src/pages/goal/admin-ops/CompanyReferralDemandPanel.tsx");
+    expect(panel).toContain(`"${COMPANY_REFERRAL_DEMAND_TITLE}"`);
+    expect(panel).toContain(DEMAND_LOADING);
+    expect(panel).toContain(DEMAND_UNAVAILABLE);
+    expect(panel).toContain(`>${DEMAND_RETRY_LABEL}<`);
+    expect(panel).toContain(DEMAND_EMPTY);
+    expect(panel).toContain(DEMAND_LEAVES_NOTE);
+    expect(panel).toContain(`aria-label="${DEMAND_LIST_LABEL}"`);
+    expect(source("client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx")).toContain("<CompanyReferralDemandPanel");
+    expect(source("client/src/App.tsx")).toContain('<Route path="/admin/flow-health" component={AdminFlowHealth} />');
+  });
+});
+
 function complete() {
   return {
     origin: "https://skipwait.me",
@@ -287,6 +422,10 @@ function complete() {
       registryPreview: { status: "verified", httpStatus: 200, decision: "add", matches: 2, degraded: true, companiesHouse: "no_key", problems: [] },
       coverage: { status: "verified", httpStatus: 200, catalogState: "ok", topSearchedState: "ok", problems: [] },
       jobTech: { status: "verified", companyId: 42, companyCreated: true, sourceId: 7, sourceCreated: true, resultsJobs: 3, companyJobs: 3, problems: [] },
+      demandRanking: {
+        status: "verified", httpStatus: 200, cacheControl: "private, no-store", companies: 2,
+        listedCount: 2, listedPresentCount: 0, listedUnknownCount: 0, wishedCount: 3, joinedWishedCount: 1, joinedWishedAbsent: true, problems: [],
+      },
     },
     panel: {
       checks: VIEWPORTS.flatMap(viewport => PANEL_STATES.map(state => ({
@@ -295,26 +434,36 @@ function complete() {
         capture: `coverage-${state}-${viewport.width}.png`, snapshot: `coverage-${state}-${viewport.width}.yml`, problems: [],
       }))),
     },
+    demandPanel: {
+      checks: VIEWPORTS.flatMap(viewport => PANEL_STATES.map(state => ({
+        viewport: viewport.width, state, status: "verified", simulated: state === "empty" || state === "error",
+        signedIn: true, horizontalScroll: false, pageErrors: [],
+        capture: `demand-${state}-${viewport.width}.png`, snapshot: `demand-${state}-${viewport.width}.yml`, problems: [],
+      }))),
+    },
     failureCode: null,
     failures: [],
   };
 }
 
 describe("summary completeness", () => {
-  it("passes with the bounded refusal verified or unproven, the other three verified and every panel state at every width", () => {
+  it("passes with the bounded refusal verified or unproven, the demand ranking verified or unproven, the other legs verified and every panel state at every width", () => {
     expect(completenessProblems(complete())).toEqual([]);
     const verifiedBounded = complete();
     verifiedBounded.legs.boundedRefusal = { status: "verified", exceededBound: true, elapsedMs: BOARD_BOUND_MS + 40, boundMs: BOARD_BOUND_MS, problems: [] };
     expect(completenessProblems(verifiedBounded)).toEqual([]);
+    const unprovenDemand = complete();
+    unprovenDemand.legs.demandRanking = { ...unprovenDemand.legs.demandRanking, status: "unproven", joinedWishedCount: 0, joinedWishedAbsent: null, unprovenReason: "no wished company with a joined verified employee was found" };
+    expect(completenessProblems(unprovenDemand)).toEqual([]);
   });
 
   it("never accepts a missing or failed leg, or an unproven registry, coverage or JobTech leg", () => {
-    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech"] as const) {
+    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking"] as const) {
       const missing = complete();
       delete (missing.legs as Record<string, unknown>)[key];
       expect(completenessProblems(missing).join(" "), key).toContain(`${key} leg missing`);
     }
-    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech"] as const) {
+    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking"] as const) {
       const failed = complete();
       (failed.legs as Record<string, { status: string; problems: string[] }>)[key]!.status = "failed";
       expect(completenessProblems(failed).length, key).toBeGreaterThan(0);
@@ -339,6 +488,12 @@ describe("summary completeness", () => {
     const noCapture = complete();
     noCapture.panel.checks[1] = { ...noCapture.panel.checks[1], capture: null as unknown as string };
     expect(completenessProblems(noCapture).length).toBeGreaterThan(0);
+    const missingDemand = complete();
+    missingDemand.demandPanel.checks = missingDemand.demandPanel.checks.filter(check => !(check.viewport === 390 && check.state === "error"));
+    expect(completenessProblems(missingDemand).join(" ")).toContain("demand panel error at 390");
+    const failedDemand = complete();
+    failedDemand.demandPanel.checks[0] = { ...failedDemand.demandPanel.checks[0], status: "failed" };
+    expect(completenessProblems(failedDemand).length).toBeGreaterThan(0);
     expect(completenessProblems({ ...complete(), stableRelease: false }).length).toBeGreaterThan(0);
     expect(completenessProblems({ ...complete(), failureCode: "leg_failed" }).length).toBeGreaterThan(0);
     expect(completenessProblems({ ...complete(), signIn: { ok: true, identityVerified: false, status: 200 } }).length).toBeGreaterThan(0);
@@ -425,6 +580,7 @@ describe("live QA workflow wiring", () => {
   it("adds admin-jobs-readback as a manual-only dispatch mode the default job never runs", () => {
     const options = workflow.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim()) ?? [];
     expect(options).toContain("admin-jobs-readback");
+    expect(workflow).toContain("admin demand ranking readback");
     expect(workflow).toContain("inputs.mode != 'admin-jobs-readback'");
     expect(workflow).toContain("needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing]");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-jobs-readback'");
