@@ -24,7 +24,9 @@ describe("DEPLOY-tip-only", () => {
     expect(workflow).toMatch(/release-gate:\n {4}needs: resolve-target\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true' && needs\.resolve-target\.outputs\.target != needs\.resolve-target\.outputs\.live\n/);
     expect(workflow).not.toContain("if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'");
     // The deploy job itself must carry the same condition, or a dispatched run with nothing to deploy still deploys.
-    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
+    // DEPLOY-journeys-gate (31 Dec 2026): the deploy also waits on journey-gate, which carries the same is_tip
+    // condition, so a run with nothing to deploy skips the gate and the deploy together.
+    expect(workflow).toMatch(/\n  deploy:\n {4}needs: \[migrate-db, resolve-target, journey-gate\]\n(?: {4}#[^\n]*\n)* {4}if: needs\.resolve-target\.outputs\.is_tip == 'true'\n/);
     // DEPLOY-served-is-not-a-target (owner, 28 Dec 2026): the gate now also stops when the resolved target is the
     // commit production already serves, so a run that owes nothing never builds or gates. The deploy job keeps the
     // is_tip condition alone and inherits that stop through migrate-db, so the chain has to be pinned - a gate that
@@ -121,9 +123,21 @@ describe("DEPLOY-newest-tested: a job that reads the resolved target needs the j
   });
 
   it("every needs.<job> reference is a declared need, and every step output names a real step", () => {
+    // DEPLOY-journeys-gate (31 Dec 2026): a job that calls a reusable workflow (`uses: ./.github/workflows/...`)
+    // declares no outputs of its own - its outputs are the called workflow's `on.workflow_call.outputs` - so the map
+    // reads them from the called file rather than reporting them as missing.
+    const calledOutputs = (block: string): string[] => {
+      const called = /\n    uses: \.\/(\.github\/workflows\/[A-Za-z0-9._-]+)/.exec(block)?.[1];
+      if (!called) return [];
+      const text = readFileSync(called, "utf8");
+      return [...text.matchAll(/\n {6}([a-zA-Z0-9_-]+):\n {8}description:/g)].map(match => match[1]);
+    };
     const outputs = new Map(jobs.map(block => [
       /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1],
-      [...block.matchAll(/\n      ([a-zA-Z0-9_-]+): \$\{\{ steps\.[a-zA-Z0-9_-]+\.outputs\.[a-zA-Z0-9_-]+ \}\}/g)].map(match => match[1]),
+      [
+        ...[...block.matchAll(/\n      ([a-zA-Z0-9_-]+): \$\{\{ steps\.[a-zA-Z0-9_-]+\.outputs\.[a-zA-Z0-9_-]+ \}\}/g)].map(match => match[1]),
+        ...calledOutputs(block),
+      ],
     ]));
     for (const block of jobs) {
       const key = /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1] as string;
