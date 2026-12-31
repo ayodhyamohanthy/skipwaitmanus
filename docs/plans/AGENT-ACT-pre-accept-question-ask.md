@@ -66,3 +66,4 @@
 ## Status
 
 - AGENT-ACT-pre-accept-question-ask: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 1 Jan 2027, origin/main `ac890e9c15`.
+- AGENT-ACT-pre-accept-question-ask: in progress — DeepSeek · 290c — 2027-01-01 — branch agent/queue/agent-act-pre-accept-question-ask
