@@ -2190,6 +2190,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // Explicit route-level limiters on the new payment handlers (CodeQL sees them on the chain);
   // the agent-key routes also keep the existing per-grant call cap inside authenticateAgent.
   const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
+  // CodeQL js/missing-rate-limiting (31 Dec 2026): the base grant routes below answer under a per-route limiter like
+  // every other agent read; the per-grant hourly call cap inside agentGuard stays the outer bound.
+  const agentBaseLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit, skip: () => !deps.enabled() });
   const checkoutIntentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // Explicit route-level limiter on the withdraw handler, beside the per-grant call cap inside agentGuard.
@@ -2225,7 +2228,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   // ---- Agent surface (key only; never a session) ----
 
-  app.get("/api/agent/v1/me", async (req, res) => {
+  app.get("/api/agent/v1/me", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.me");
     if (!grant) return;
@@ -2290,7 +2293,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * owner's own rows only, and never referrer identity (D-019(e)). Any live
    * grant may read it, as with the MCP tool; no scope is required.
    */
-  app.get("/api/agent/v1/requests", async (req, res) => {
+  app.get("/api/agent/v1/requests", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.requests");
     if (!grant) return;
@@ -6538,7 +6541,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  app.get("/api/agent/v1/companies", async (req, res) => {
+  app.get("/api/agent/v1/companies", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.companies");
     if (!grant) return;
@@ -6556,7 +6559,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  app.get("/api/agent/v1/prices", async (req, res) => {
+  app.get("/api/agent/v1/prices", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.prices");
     if (!grant) return;
@@ -6668,7 +6671,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  app.post("/api/agent/v1/drafts", async (req, res) => {
+  app.post("/api/agent/v1/drafts", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.draft_create");
     if (!grant) return;
@@ -6851,7 +6854,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  app.get("/api/agent/v1/drafts", async (req, res) => {
+  app.get("/api/agent/v1/drafts", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.draft_list");
     if (!grant) return;
@@ -6867,7 +6870,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * keeps its status, no credit moves and no ask exists until the seeker
    * approves in their own session.
    */
-  app.post("/api/agent/v1/drafts/:id/send-request", async (req, res) => {
+  app.post("/api/agent/v1/drafts/:id/send-request", agentBaseLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.send_request");
     if (!grant) return;
@@ -8068,12 +8071,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
       return noStore(res).status(400).json({ error: "Invalid referral request" });
     }
-    const body: unknown = req.body;
-    if (!Buffer.isBuffer(body) || body.length === 0) {
+    const body: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!body || body.byteLength === 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid email" });
       return noStore(res).status(400).json({ error: "Upload an ATS email receipt (.eml)" });
     }
-    if (body.length > MAX_ATS_RECEIPT_BYTES) {
+    if (body.byteLength > MAX_ATS_RECEIPT_BYTES) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "email too large" });
       return noStore(res).status(413).json({ error: "That email is too large" });
     }

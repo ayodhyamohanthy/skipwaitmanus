@@ -73,7 +73,7 @@ function makeApp(options: {
   return { app, seen };
 }
 
-const post = (app: express.Express, body: unknown = { attachmentId: 55 }) =>
+const post = (app: express.Express, body: object = { attachmentId: 55 }) =>
   request(app).post(ROUTE).set("Authorization", `Bearer ${KEY}`).send(body);
 
 beforeEach(() => vi.mocked(captureServerError).mockClear());
