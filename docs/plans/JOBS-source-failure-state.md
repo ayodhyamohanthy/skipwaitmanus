@@ -46,4 +46,4 @@
 
 ## Status
 
-- JOBS-source-failure-state: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `c731dfe478`, 31 Dec 2026; packet and row only, no runtime change yet.
+- JOBS-source-failure-state: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 10b7 — 2026-12-31 — branch agent/queue/jobs-source-failure-state
