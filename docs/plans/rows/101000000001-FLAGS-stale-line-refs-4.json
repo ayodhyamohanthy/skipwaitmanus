@@ -1,0 +1,40 @@
+{
+  "id": "FLAGS-stale-line-refs-4",
+  "title": "The JOBS_CACHE_LOG insertion at wrangler.jsonc:103-106 (PR #7511 a876260407) shifted every later wrangler.jsonc line by 4, so all 26 code-comment wrangler.jsonc:<line> citations now point at the wrong line in 20 files: e.g. BANDED_SALES_ENABLED cited at :109/:115 is at :119 (shared/planFamily.ts:17,208, client/src/lib/planFamilyFlag.ts:8, server/bandedCheckout.ts:3, shared/subscriptionManagement.ts:105), ERASURE_COMPLETION_ENABLED cited at :117/:123 is at :127 (server/privateReferralRoutes.ts:294, client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx:6,235,335, shared/privacyErasure.ts:10), REFERRER_CONTINUITY_ENABLED cited at :127/:127-128 is at :131-132 (client/src/components/continuity/ReferrerFindNudge.tsx:2,39, client/src/components/goal/goalBoundary.test.ts:192,206, client/src/pages/goal/settings/AccountSection.tsx:2, client/src/test/goalPagesBoundary.test.ts:160,166), AGENT_PAYMENT_GRANTS_ENABLED :124->:128 (server/seekerAgentRoutes.ts:12064), REASONS_COACH_ENABLED :126->:130 (shared/reasonsCoach.ts:8), FREE_CREDITS_REQUIRE_CARD_VALIDATION :130->:134 (server/billingSettings.ts:50), BYOR_LINK_ENABLED :131->:135 (shared/askInvites.ts:9), COMPANY_CLAIM_ENABLED :133->:137 (client/src/pages/explore.test.tsx:951), REFERRER_PREFERENCE_ROUTING_ENABLED :138->:142 (server/db.preferenceRouting.test.ts:2, server/db.ts:6841), FIRSTVISIT_EMAIL_STEPS_ENABLED :148->:152 (server/referrerAskView.ts:194, server/scheduledJobsContract.test.ts:81) - including the 3 sites open PR #7462 / FLAGS-stale-line-refs-3 corrects to :115/:123 which are now comments - re-point all 26 comment-only (D-101000000000, D-481, D-2500000, D-6000000, D-15000000, D-50000000000, D-7413999999, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLAGS-stale-line-refs-4.md",
+  "tier": 2,
+  "lane": "flags-stale-line-refs-4",
+  "branch": "agent/queue/flags-stale-line-refs-4",
+  "status": "todo",
+  "syncedTo": "D-101000000000",
+  "dependsOn": [
+    "FLAGS-stale-line-refs-3"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/continuity/ReferrerFindNudge.tsx",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/lib/planFamilyFlag.ts",
+    "client/src/pages/explore.test.tsx",
+    "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+    "client/src/pages/goal/settings/AccountSection.tsx",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "server/bandedCheckout.ts",
+    "server/billingSettings.ts",
+    "server/db.preferenceRouting.test.ts",
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/referrerAskView.ts",
+    "server/scheduledJobsContract.test.ts",
+    "server/seekerAgentRoutes.ts",
+    "shared/askInvites.ts",
+    "shared/planFamily.ts",
+    "shared/privacyErasure.ts",
+    "shared/reasonsCoach.ts",
+    "shared/subscriptionManagement.ts",
+    "docs/plans/FLAGS-stale-line-refs-4.md",
+    "docs/plans/rows/101000000001-FLAGS-stale-line-refs-4.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main 0f0ff991d5; code and config read. Evidence: PR #7511 (a876260407) inserted wrangler.jsonc:103-106 (three comment lines and \"JOBS_CACHE_LOG\": \"false\"), which pushed every wrangler.jsonc line at or after the old :107 down by 4; line numbers above the insertion are unchanged. A scan of every .ts/.tsx file on 0f0ff991d5 finds 26 code-comment wrangler.jsonc:<line> citations in 20 files and none points at the switch it names: BANDED_SALES_ENABLED now at wrangler.jsonc:119 (shared/planFamily.ts:17,208 cite :109; client/src/lib/planFamilyFlag.ts:8, server/bandedCheckout.ts:3, shared/subscriptionManagement.ts:105 cite :115); ERASURE_COMPLETION_ENABLED now at :127 (client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx:6,235,335 and shared/privacyErasure.ts:10 cite :123; server/privateReferralRoutes.ts:294 cites :117); REFERRER_CONTINUITY_ENABLED now at :131 and REFERRER_EMPLOYMENT_CHANGE_ENABLED at :132 (client/src/components/continuity/ReferrerFindNudge.tsx:2,39, client/src/components/goal/goalBoundary.test.ts:192,206, client/src/pages/goal/settings/AccountSection.tsx:2, client/src/test/goalPagesBoundary.test.ts:160,166 cite :127/:127-128); AGENT_PAYMENT_GRANTS_ENABLED now at :128 (server/seekerAgentRoutes.ts:12064 cites :124); REASONS_COACH_ENABLED now at :130 (shared/reasonsCoach.ts:8 cites :126); FREE_CREDITS_REQUIRE_CARD_VALIDATION now at :134 (server/billingSettings.ts:50 cites :130); BYOR_LINK_ENABLED now at :135 (shared/askInvites.ts:9 cites :131); COMPANY_CLAIM_ENABLED now at :137 (client/src/pages/explore.test.tsx:951 cites :133); REFERRER_PREFERENCE_ROUTING_ENABLED now at :142 (server/db.preferenceRouting.test.ts:2, server/db.ts:6841 cite :138); FIRSTVISIT_EMAIL_STEPS_ENABLED now at :152 (server/referrerAskView.ts:194, server/scheduledJobsContract.test.ts:81 cite :148). Not stale: every deploy-pages.yml:<line> citation (9 sites: 162, 166, 183, 184, 191, 192, 160) resolves because that file did not grow; the shared/planFamily.ts this file:115 self-reference resolves to BANDED_SALES_ON = true. Open PR #7462 (FLAGS-stale-line-refs-3, D-7413999999, in progress) corrects shared/planFamily.ts:17,208 to :115 and server/privateReferralRoutes.ts:294 to :123, which are now a BILLING_ENV comment and the Group Plan comment; this row re-points all 26 sites including those three. Not covered: no other row, packet, decision or open PR names these citations. Fix per packet docs/plans/FLAGS-stale-line-refs-4.md: comment-only, re-point each citation to :119, :127, :128, :130, :131, :132, :134, :135, :137, :142 or :152 as listed, keeping the switch name beside each; the dependsOn FLAGS-stale-line-refs-3 exists because both rows edit the same three sites in shared/planFamily.ts and server/privateReferralRoutes.ts. Out of scope: any runtime code, switch value, config, .env.example, schema, migration, env key, dependency, price, money, login, identity, privacy, legal text or ranking order. Packet docs/plans/FLAGS-stale-line-refs-4.md."
+}
