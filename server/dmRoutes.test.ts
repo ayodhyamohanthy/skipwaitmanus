@@ -3,7 +3,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
-import { DirectMessageFollowRequiredError } from "./db";
+import { DirectMessageFollowRequiredError, DirectMessageUnavailableError } from "./db";
 import { registerDmRoutes, type DmRouteDeps } from "./dmRoutes";
 import { decideReferrerDmGate } from "./dmReferrerGate";
 
@@ -92,6 +92,20 @@ describe("member direct messages: an existing thread or a mutual follow (D-067)"
     const app = buildApp({ mutualFollows: [[11, 22]] });
     expect((await request(app).post("/api/dms/threads/99").set("Idempotency-Key","dm-test-key-00000002").set("x-test-user", "11").send({ body: "Hi" })).status).toBe(404);
     expect((await request(app).post("/api/dms/threads/11").set("Idempotency-Key","dm-test-key-00000003").set("x-test-user", "11").send({ body: "Hi" })).status).toBe(400);
+  });
+
+  it("answers a block-refused member with the same neutral 404 an unknown recipient gets, revealing no block", async () => {
+    const activity: Activity[] = [];
+    const app = buildApp({
+      mutualFollows: [[11, 22]],
+      recordActivity: async input => { activity.push(input); },
+      sendDirectMessage: async () => { throw new DirectMessageUnavailableError(); },
+    });
+    const response = await request(app).post("/api/dms/threads/22").set("Idempotency-Key","dm-test-key-00000004").set("x-test-user", "11").send({ body: "Hi" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "This member is not available" });
+    expect(JSON.stringify(response.body)).not.toMatch(/block/i);
+    expect(JSON.stringify(activity)).not.toMatch(/block/i);
   });
 
   it("validates the message body before anything else", async () => {
