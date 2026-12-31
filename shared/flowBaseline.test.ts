@@ -101,3 +101,19 @@ describe("D-820 coverage gaps summary", () => {
     expect(summarizeCoverageGaps(referrers, mixed, operator)).toEqual({ totalCompanies: 15, shownCompanies: 12 });
   });
 });
+
+describe("operator-email seeker accounts are not demand (D-900000000000)", () => {
+  it("excludes an operator-domain account's waiting request from coverage gaps", () => {
+    const operator = ["skipwait.me", "reviewer.skipwait.me"];
+    const requests = [
+      { companyDomain: "acme.example", status: "pending", referrerId: null, email: "seeker@acme.com" },
+      { companyDomain: "acme.example", status: "pending", referrerId: null, email: "ops@skipwait.me" },
+      { companyDomain: "acme.example", status: "pending", referrerId: null, email: "qa@reviewer.skipwait.me" },
+      { companyDomain: "acme.example", status: "pending", referrerId: null, email: "sub@careers.skipwait.me" },
+      { companyDomain: "acme.example", status: "pending", referrerId: null },
+    ];
+    expect(listCoverageGaps([], requests, operator)).toEqual([{ companyDomain: "acme.example", waitingRequests: 2, verifiedCoverage: 0 }]);
+    // Without operator domains the email is ignored, exactly as before.
+    expect(listCoverageGaps([], requests, [])).toEqual([{ companyDomain: "acme.example", waitingRequests: 5, verifiedCoverage: 0 }]);
+  });
+});
