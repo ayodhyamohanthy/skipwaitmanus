@@ -44,4 +44,4 @@ The code path is deterministic on main:
 
 ## Status
 
-- AUTH-session-transient-503: registered by CEO review (D-085, D-515 stand-in, open GitHub issues labelled bug or incident that no queue row covers yet) on `docs/ceo-review-session-transient-503-20270101-47ce`. `todo`, no claim or build yet.
+- AUTH-session-transient-503: in progress — DeepSeek V4.1 Flash · 8712 — 2027-01-01 — branch agent/queue/auth-session-transient-503
