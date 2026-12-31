@@ -6,6 +6,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { canonicalPeople, jobs, referralRequests, users } from "../drizzle/schema";
 import { countDemandPeople, countUnlistedDemand, type DemandCompany, type DemandRow } from "../shared/companyDemand";
+import { outcomeOperatorDomains } from "./companyOutcomeCounts";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb, sandboxSeekerUserId } from "./db";
 
@@ -17,6 +18,7 @@ const demandRowColumns = {
   role: users.role,
   userSuspended: users.suspended,
   personSuspended: canonicalPeople.suspended,
+  email: users.email,
   status: referralRequests.status,
   referrerId: referralRequests.referrerId,
   createdAt: referralRequests.createdAt,
@@ -45,7 +47,7 @@ export async function loadCompanyDemand(companies: readonly DemandCompany[], now
   const db = dbOverride ?? await getDb();
   if (!db) throw new CompanyDirectoryUnavailableError();
   const rows = (await liveRequestsAt(domains, db, await sandboxSeekerUserId(db))) as DemandRow[];
-  return countDemandPeople(rows, companies, nowMs);
+  return countDemandPeople(rows, companies, nowMs, outcomeOperatorDomains());
 }
 
 /**
@@ -66,5 +68,5 @@ export async function loadUnlistedDemand(ownedDomains: readonly string[], nowMs:
     .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
     // D-393 (a): a sandbox request is invisible to every real count, demand included.
     .where(and(eq(referralRequests.status, "pending"), ...(sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)])))) as DemandRow[];
-  return countUnlistedDemand(rows, ownedDomains, nowMs);
+  return countUnlistedDemand(rows, ownedDomains, nowMs, outcomeOperatorDomains());
 }

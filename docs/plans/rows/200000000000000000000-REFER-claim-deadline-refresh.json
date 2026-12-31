@@ -1,0 +1,22 @@
+{
+  "id": "REFER-claim-deadline-refresh",
+  "title": "Opening a pending request on /conversation/:id from /inbox — or a directly assigned pending ask on /referrer?request=<id> — auto-claims it and starts the 48-hour decision clock, but the page never re-reads the request after the claim, so the 'Decide within N hours' line stays missing until a reload: the preview computed only when the viewer already holds the ask carries no decisionDueAt, the claim response carries none, and /queue already re-reads its preview after the same auto-claim (D-50000000)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-claim-deadline-refresh.md",
+  "tier": 2,
+  "lane": "refer-claim-deadline-refresh",
+  "branch": "agent/queue/refer-claim-deadline-refresh",
+  "status": "todo",
+  "syncedTo": "D-200000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/pages/goal/referrer/GoalReferrer.tsx",
+    "client/src/pages/conversation/referralConversation.claimDeadline.test.tsx",
+    "client/src/pages/goal/referrer/goalReferrer.claimDeadline.test.tsx",
+    "docs/plans/REFER-claim-deadline-refresh.md",
+    "docs/plans/rows/200000000000000000000-REFER-claim-deadline-refresh.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main da07d5e686; code, rows and 157 open PRs read. Auto-claim: ReferrerConversation.tsx:202 decidingPending and :204-216 effect call onClaim -> ReferralConversation.tsx:118-120 claimForReview -> claimReferralRequest (POST /api/company-referrals/:requestId/claim, threadApi.ts:295-297); on success only setClaimState (ReferrerConversation.tsx:208-210), no re-read. First read: loadThread reads GET /api/company-referrals/:id/preview first (threadApi.ts:236-256) and copies decisionDueAt ?? null (:253); getUnclaimedCompanyReferralPreview (server/db.ts:4085) computes decisionDueAt only when holder is true, holder requiring referrerId === userId (:4111-4112, :4113); a pool ask has referrerId null, listCompanyReferralInboxByState scope new includes !row.referrerId (server/db.ts:4005) and /inbox links /conversation/<id>?from=inbox (inboxThreads.ts:142). After claim the server has it: claimCompanyReferralRequest (server/db.ts:5196) writes the claim event (:5246), decisionDueAtForHolder (:5275-5292) returns 48 h from the latest claim, but claimResponseView (server/referrerAskView.ts:189-191) carries no due time and ReferrerConversation renders the deadline only from request.decisionDueAt (:287, :307 data-testid conversation-decision-due). /queue re-reads after its auto-claim (D-50000000, MyCompanyInbox.tsx:321-333, setting preview.decisionDueAt :327-331). Claimed review: GoalReferrer.tsx:472-499 loads GET /api/company-referrals/:id (getClaimedCompanyReferralDetail server/db.ts:5737, decisionDueAt :5792); for a pending ask directly assigned by a personal link (referrerId === userId, no claim, no allocated slot) decisionDueAtForHolder returns null (:5277-5290); the claim effect (GoalReferrer.tsx:506-517) claims and only sets claimState (:512), no re-read; ClaimedReview renders deadline only from request.decisionDueAt (ClaimedReview.tsx:33-36,83,108). Covered elsewhere: D-25000 carries decisionDueAt through the preview for the viewer's own claim/allocation and shows it on /conversation/:id; D-4700 added it to /referrer?request=<id>; D-50000000 added the queue line and post-claim re-read; D-2100000000 added it to /email-review/:linkToken; none refreshes after the auto-claim on these two pages. Not covered (rows, decisions, all 157 open PRs checked): no row, decision or open PR covers this; the one open PR touching GoalReferrer.tsx (#4173) changes other lines. Fix per packet docs/plans/REFER-claim-deadline-refresh.md: after the claim resolves re-read the preview on /conversation/:id and the claimed detail on /referrer?request=<id> and update the rendered request's decisionDueAt, with red-first referralConversation.claimDeadline.test.tsx and goalReferrer.claimDeadline.test.tsx. No change to server deadline computation, claim route/response, /queue, copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking order. D-200000000000000000000."
+}
