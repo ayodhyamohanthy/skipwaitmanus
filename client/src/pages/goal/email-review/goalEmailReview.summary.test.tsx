@@ -26,7 +26,7 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); getToken.mockClear(); authState.isSignedIn = true; authState.isLoaded = true; });
 
 describe("Goal /email-review pre-acceptance request summary", () => {
-  it("shows role, company, note and locked file count before the decision controls", async () => {
+  it("shows role, company, note and locked file count below the decision controls", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true, ask: {
       roleTitle: "Product Designer", companyDomain: "acme.com", note: "I led two launches.", lockedFileCount: 2, targetRoleUrl: null,
     } } })));
@@ -36,7 +36,8 @@ describe("Goal /email-review pre-acceptance request summary", () => {
     expect(summary.textContent).toContain("acme.com");
     expect(summary.textContent).toContain("I led two launches.");
     expect(summary.textContent).toContain("2 files stay locked until you accept");
-    expect(summary.compareDocumentPosition(screen.getByRole("button", { name: "Decline - not now" })) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    // D-700000000000 (REFER-email-review-phone-decision): the decision block comes first; the summary follows it.
+    expect(screen.getByRole("button", { name: "Decline - not now" }).compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(() => assertGoalPage(container, GOAL_PAGE)).not.toThrow();
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
