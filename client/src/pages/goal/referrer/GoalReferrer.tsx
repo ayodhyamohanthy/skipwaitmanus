@@ -59,14 +59,17 @@ function markWorkEmailHandoff(marker: typeof WORK_EMAIL_PENDING_LANDING | typeof
 
 type CompanyFetchFailure = Error & { status?: number };
 
-/** REFER-claimed-review-load-error (D-1345): an honest sentence for a failed request read (never "not available"). */
-function claimedReadFailureMessage(reason: unknown): string {
+/**
+ * REFER-claimed-review-load-error (D-1345) and REFER-claimed-review-network-error-copy: an honest sentence for a
+ * failed request (never "not available" or a raw browser "Failed to fetch"/"Load failed"); callers keep their own fallback.
+ */
+function claimedReadFailureMessage(reason: unknown, fallback = "We could not load this private request. Try again."): string {
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   if (offline) return "You are currently offline. Check your connection and try again.";
   const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror/i.test(reason.message));
   if (network) return "Unable to reach the server. Please check your connection and try again.";
   const message = reason instanceof Error ? reason.message.trim() : "";
-  return message || "We could not load this private request. Try again.";
+  return message || fallback;
 }
 
 function Kicker({ children }: { children: string }) {
@@ -263,7 +266,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
             <Kicker>REFERRER SETUP</Kicker>
             <div className="mt-5">
               {access.status === "error" ? (
-                <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
+                <GoalErrorState title="We could not check your verification." body={claimedReadFailureMessage(access.error, "Check your connection and try again.")} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />
               ) : access.status === "code_required" ? (
                 <GoalWorkEmailStepUp access={access.access} />
               ) : (
@@ -465,7 +468,7 @@ export default function GoalReferrer() {
       setWorkEmailError("");
       // The enrollment is what makes this person verified: re-read the server verdict.
       void queryClient.invalidateQueries({ queryKey: ["referrer-access"] });
-    }).catch(error => { if (active) setWorkEmailError(error instanceof Error ? error.message : "We could not confirm this company email for private referral access."); }).finally(() => { if (active) setEmployeeEnrollmentReady(true); });
+    }).catch(error => { if (active) setWorkEmailError(claimedReadFailureMessage(error, "We could not confirm this company email for private referral access.")); }).finally(() => { if (active) setEmployeeEnrollmentReady(true); });
     return () => { active = false; };
   }, [isSignedIn, employeeSignInEmail, queryClient]);
 
@@ -493,7 +496,7 @@ export default function GoalReferrer() {
           setClaimedRetryable(true);
           setInboxError(claimedReadFailureMessage(error));
         }
-      } else setInboxError(error instanceof Error ? error.message : "We could not load private company requests.");
+      } else setInboxError(claimedReadFailureMessage(error, "We could not load private company requests."));
     }).finally(() => { if (active) setInboxReady(true); });
     return () => { active = false; };
   }, [isSignedIn, verified, claimedRequest, claimedRequestId, employeeEnrollmentReady, hasClaimedRequestId, view, claimedAttempt]);
@@ -523,7 +526,7 @@ export default function GoalReferrer() {
       })
       .catch((reason: unknown) => {
         setClaimState("refused");
-        setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
+        setInboxError(claimedReadFailureMessage(reason, "We could not claim this request for review."));
       });
   }, [isSignedIn, verified, claimedRequest]);
 
@@ -559,7 +562,7 @@ export default function GoalReferrer() {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
       if (recovered) setDecision("approved");
-      else setInboxError(error instanceof Error ? error.message : "We could not record this referral decision");
+      else setInboxError(claimedReadFailureMessage(error, "We could not record this referral decision"));
     }
     finally { setDeciding(false); }
   };
@@ -609,7 +612,7 @@ export default function GoalReferrer() {
       return <><div className="mt-6 max-w-[640px]"><ReferralCoverageInviteBanner companyDomain={safeInviteCompany} inviteCode={safeInviteCode || undefined} /></div>{signedOut}</>;
     }
     if (access.status === "checking") return <div className="mt-6 max-w-[640px]"><GoalSkeletonRows density="company" count={3} /></div>;
-    if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
+    if (access.status === "error") return <div className="mt-6 max-w-[640px]"><GoalErrorState title="We could not check your verification." body={claimedReadFailureMessage(access.error, "Check your connection and try again.")} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
     if (access.status === "unverified") return <GoalVerifyGate inviteCompany={safeInviteCompany || undefined} inviteCode={safeInviteCode || undefined} returnTo={verifyReturnTo === "/referrer-setup" ? undefined : verifyReturnTo} />;
     // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
     if (access.status === "code_required") return <GoalWorkEmailStepUp access={access.access} />;
