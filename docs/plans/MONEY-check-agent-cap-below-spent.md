@@ -46,4 +46,4 @@
 
 ## Status
 
-- MONEY-check-agent-cap-below-spent: todo — registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows) on `docs/ceo-review-money-check-agent-cap-20261231`, decision D-5000000000000000000000000000; implementation needs a separate assignment.
+- MONEY-check-agent-cap-below-spent: in progress — DeepSeek V4 Flash · c8ee — 2027-01-01 — branch agent/queue/money-check-agent-cap-below-spent
