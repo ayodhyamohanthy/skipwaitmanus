@@ -70,4 +70,4 @@ No new runtime test is required; the check is a grep that each cited line holds 
 
 ## Status
 
-- FLAGS-stale-line-refs-4: todo — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `331dd0742`.
+- FLAGS-stale-line-refs-4: in progress — DeepSeek · 8ffa — 2026-12-31 — branch agent/queue/flags-stale-line-refs-4 — registered by CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row), 31 Dec 2026, origin/main `331dd0742`.
