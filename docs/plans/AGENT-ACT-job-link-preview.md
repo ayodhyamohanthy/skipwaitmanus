@@ -64,4 +64,4 @@
 
 ## Status
 
-- AGENT-ACT-job-link-preview: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `331dd07427`.
+- AGENT-ACT-job-link-preview: in progress — DeepSeek V4.1 Flash 1214 · 5ae9 — 2026-12-31 — branch agent/queue/agent-act-job-link-preview
