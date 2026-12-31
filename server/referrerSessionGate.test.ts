@@ -11,7 +11,7 @@ import type { ReferrerSessionEmployment } from "./referrerSessionGate";
 import { sha256Hex } from "./referrerStepUp";
 import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerPasskeyAccount, ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
-import { createMemoryStepUpStore } from "./referrerStepUp";
+import { createMemoryStepUpStore, stepUpProofRefusal } from "./referrerStepUp";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { registerProfileRoutes } from "./profileRoutes";
 
@@ -359,4 +359,78 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     expect(await referrerSessionPasses(req, identity, legacyDeps)).toBe(true);
   });
 
+});
+
+describe("D-494: a stale or bounced work-email-code session is refused on every listed route", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const nowMs = Date.UTC(2026, 11, 31, 12, 0, 0);
+  const DAY_MS = 86_400_000;
+  const sessionKey = "app:7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  type ProfileSeed = { workEmailVerifiedAt: Date; workEmailBouncedAt?: Date | null };
+  function harness(profile: ProfileSeed) {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const spies = new Map<string, ReturnType<typeof vi.fn>>();
+    const spy = (name: string) => { let fn = spies.get(name); if (!fn) { fn = vi.fn(async () => { throw new Error(`${name} reached`); }); spies.set(name, fn); } return fn; };
+    const identity = { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionKey, sessionAmr: "work_email_otp" as const };
+    const resolveIdentity = async () => identity;
+    const deps = new Proxy({ resolveIdentity } as Record<string, unknown>, { get: (target, key: string) => key in target ? target[key] : key === "then" ? undefined : spy(key) });
+    const gate: ReferrerSessionGateDeps = {
+      store: createMemoryStepUpStore(),
+      now: () => nowMs,
+      verifySessionCookie: async () => null,
+      getAccountByOpenId: async () => ({ id: 2, suspended: false, sessionsValidAfter: new Date(0) }),
+      getProfile: async () => ({ accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: profile.workEmailVerifiedAt, workEmailBouncedAt: profile.workEmailBouncedAt ?? null }),
+      isReferrerOfRequest: async () => true,
+    };
+    const app = express();
+    app.use(express.json());
+    installReferrerSessionGate(app, { resolveIdentity, gate });
+    registerPrivateReferralRoutes(app, deps as unknown as PrivateReferralRouteDeps);
+    registerProfileRoutes(app, deps as unknown as Parameters<typeof registerProfileRoutes>[1]);
+    return { app, spies };
+  }
+  const concrete = (path: string) => path.replace(":requestId", "701").replace(":linkToken", "tok_abcdefghijklmnop").replace(":token", "tok_abcdefghijklmnop").replace(":id", "9");
+  const stale = { workEmailVerifiedAt: new Date(nowMs - 31 * DAY_MS), workEmailBouncedAt: null };
+  const bounced = { workEmailVerifiedAt: new Date(nowMs - DAY_MS), workEmailBouncedAt: new Date(nowMs - 60_000) };
+  const fresh = { workEmailVerifiedAt: new Date(nowMs - DAY_MS), workEmailBouncedAt: null };
+
+  it.each(REFERRER_ACTION_ROUTES.map(route => [route.method, route.path] as const))("%s %s answers 403 work_email_code_required for a 31-day-old code session", async (method, path) => {
+    const { app, spies } = harness(stale);
+    const response = await request(app)[method](concrete(path)).send({});
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" });
+    for (const [name, fn] of spies) expect(fn, name).not.toHaveBeenCalled();
+  });
+
+  it.each(REFERRER_ACTION_ROUTES.map(route => [route.method, route.path] as const))("%s %s answers 403 work_email_code_required for a bounced code session with a recent verification", async (method, path) => {
+    const { app, spies } = harness(bounced);
+    const response = await request(app)[method](concrete(path)).send({});
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" });
+    for (const [name, fn] of spies) expect(fn, name).not.toHaveBeenCalled();
+  });
+
+  it.each(REFERRER_ACTION_ROUTES.map(route => [route.method, route.path] as const))("%s %s still passes a fresh code session", async (method, path) => {
+    const { app } = harness(fresh);
+    const response = await request(app)[method](concrete(path)).send({});
+    expect(response.body?.code).not.toBe("work_email_code_required");
+  });
+
+  it("refuses a step-up proof whose work email aged out or bounced as work_email_not_current", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const proof = {
+      id: 1, challengeIdHash: sha256Hex("challenge"), userId: 2, sessionKeyHash: sha256Hex(sessionKey),
+      purpose: "referrer_actions" as const, emailFingerprint: workEmailStorageKeys("ref@acme.com").write, workEmailDomain: "acme.com",
+      codeHash: "code", codeExpiresAt: new Date(nowMs - 1_000), attempts: 0, verifiedAt: new Date(nowMs - 60_000),
+      proofExpiresAt: new Date(nowMs + 60_000), revokedAt: null, revokedReason: null, createdAt: new Date(nowMs - 90_000),
+    };
+    const context = {
+      userId: 2, sessionKeyHash: sha256Hex(sessionKey), account: { id: 2, suspended: false, sessionsValidAfter: new Date(0) },
+      profile: { accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: fresh.workEmailVerifiedAt, workEmailBouncedAt: null },
+      now: nowMs,
+    };
+    expect(stepUpProofRefusal(proof, context)).toBeNull();
+    expect(stepUpProofRefusal(proof, { ...context, profile: { ...context.profile, workEmailVerifiedAt: stale.workEmailVerifiedAt } })).toBe("work_email_not_current");
+    expect(stepUpProofRefusal(proof, { ...context, profile: { ...context.profile, workEmailBouncedAt: bounced.workEmailBouncedAt } })).toBe("work_email_not_current");
+  });
 });

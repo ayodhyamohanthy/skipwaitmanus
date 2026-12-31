@@ -381,6 +381,39 @@ describe("authorized resolve states without delivery or side effects", () => {
   });
 });
 
+describe("D-494: resolve refuses a stale or bounced work email", () => {
+  const DAY_MS = 86_400_000;
+  const seedProfiles = (viewer: Row) => [[profiles, [profile(3, "acme.example", viewer),
+    profile(6, "acme.example", { workEmailVerifiedAt: new Date(BASE - 10 * DAY_MS) }),
+    profile(4, "beta.example", { workEmailVerifiedAt: new Date(BASE - 10 * DAY_MS) })]]] as Seed;
+
+  it("answers not_available for a viewer whose work email was verified 31+ days ago, and review for a fresh one", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    try {
+      const f = fixture(seedProfiles({ workEmailVerifiedAt: new Date(BASE - 31 * DAY_MS), workEmailBouncedAt: null }));
+      const { created } = await createShare(f.store);
+      const token = tokenOf(created);
+      expect(await f.store.resolve({ token, viewerUserId: 3 }))
+        .toMatchObject({ shareId: expect.any(Number), response: { state: "not_available" } });
+      expect(await f.store.resolve({ token, viewerUserId: 6 }))
+        .toMatchObject({ response: { state: "review", nextHref: "/queue?request=1" } });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("answers not_available for a bounced viewer even with a recent verification", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    try {
+      const f = fixture(seedProfiles({ workEmailVerifiedAt: new Date(BASE - DAY_MS), workEmailBouncedAt: new Date(BASE - 1_000) }));
+      const { created } = await createShare(f.store);
+      const token = tokenOf(created);
+      expect(await f.store.resolve({ token, viewerUserId: 3 }))
+        .toMatchObject({ shareId: expect.any(Number), response: { state: "not_available" } });
+      expect(await f.store.resolve({ token, viewerUserId: 6 }))
+        .toMatchObject({ response: { state: "review" } });
+    } finally { vi.unstubAllEnvs(); }
+  });
+});
+
 describe("request-sharing models and readiness match immutable migrations 0134 and 0160", () => {
   const statements = [readFileSync(new URL("../drizzle/deploy/0134_request_sharing.sql", import.meta.url), "utf8"),
     readFileSync(new URL("../drizzle/deploy/0160_request_share_publications.sql", import.meta.url), "utf8")].join(";");
