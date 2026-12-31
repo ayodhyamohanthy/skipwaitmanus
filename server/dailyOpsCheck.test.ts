@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTableColumns, type SQL } from "drizzle-orm";
 import { MySqlDialect, type MySqlTable } from "drizzle-orm/mysql-core";
-import { jobs, jobRuns, notifications, operationalActivityLogs, profiles, referralRequests, referralReviewDeliveries, referrerReviewEmailLinks, userBlocks, users, workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts } from "../drizzle/schema";
+import { canonicalPeople, jobs, jobRuns, notifications, operationalActivityLogs, profiles, referralRequests, referralReviewDeliveries, referrerReviewEmailLinks, userBlocks, users, workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts } from "../drizzle/schema";
 import { jobWindowKey } from "../shared/scheduledJobs";
 import { claimReferralReviewDelivery, completeReferralReviewDelivery, createReferralRequest, getDb, prepareReferrerReviewEmailNotifications, recordOperationalActivity } from "./db";
 import { createDailyOpsCheck } from "./dailyOpsCheck";
@@ -76,9 +76,29 @@ function fixtureDb(base: typeof store.db = store.db) {
             vi.setSystemTime(NOW);
           }
           const databaseNow = Date.now() + fixture.databaseClockSkewMs;
+          const jobsById = new Map(store.rows(jobs).map(row => [Number(row.id), row]));
+          const usersById = new Map(store.rows(users).map(row => [Number(row.id), row]));
+          const peopleById = new Map(store.rows(canonicalPeople).map(row => [Number(row.id), row]));
+          // The fake applies only the exclusions the compiled aggregate carries, so a query that
+          // drops one of the real-ask conditions lets excluded rows count and the pins go red.
+          const excludesOperatorDomains = text.includes("lower(`jobs`.`company`) not in");
+          const excludedDomains = excludesOperatorDomains
+            ? new Set(compiled.params.slice(4).map(value => String(value).trim().toLowerCase()))
+            : new Set<string>();
+          const excludesAdmin = text.includes("`users`.`role`") && text.includes("'admin'");
+          const excludesSuspendedUser = text.includes("`users`.`suspended` = false");
+          const excludesSuspendedPerson = text.includes("`canonicalpeople`.`suspended` = false");
           const recent = store.rows(referralRequests).filter(row => {
             const createdAt = new Date(String(row.createdAt)).getTime();
-            return createdAt >= databaseNow - 7 * DAY && createdAt <= databaseNow;
+            if (!(createdAt >= databaseNow - 7 * DAY && createdAt <= databaseNow)) return false;
+            const seeker = usersById.get(Number(row.jobSeekerId));
+            const person = seeker?.canonicalPersonId == null ? undefined : peopleById.get(Number(seeker.canonicalPersonId));
+            if (excludesAdmin && seeker?.role === "admin") return false;
+            if (excludesSuspendedUser && seeker?.suspended === true) return false;
+            if (excludesSuspendedPerson && person?.suspended === true) return false;
+            const company = String(jobsById.get(Number(row.jobId))?.company ?? "").trim().toLowerCase();
+            if (excludesOperatorDomains && excludedDomains.has(company)) return false;
+            return true;
           });
           return [[{ last24Hours: recent.filter(row => new Date(String(row.createdAt)).getTime() >= databaseNow - DAY).length, last7Days: recent.length }], []];
         }
@@ -126,9 +146,31 @@ async function runOps(at = NOW, sendEmail: (input: Email) => Promise<boolean> = 
   return { emails, output };
 }
 
-async function newAsk(at = NOW, referrerId = REFERRER): Promise<number> {
+async function newAsk(at = NOW, referrerId = REFERRER, seekerId = SEEKER, jobId = JOB_ID): Promise<number> {
   vi.setSystemTime(at);
-  return (await createReferralRequest(SEEKER, { jobId: JOB_ID, referrerId, personalPitch: "Synthetic private pitch" })).id;
+  return (await createReferralRequest(seekerId, { jobId, referrerId, personalPitch: "Synthetic private pitch" })).id;
+}
+
+type ExcludedAskKind = "skipwait.me" | "admin mailbox domain" | "admin account" | "suspended user" | "suspended canonical person";
+const EXCLUDED_ASK_KINDS: readonly ExcludedAskKind[] = ["skipwait.me", "admin mailbox domain", "admin account", "suspended user", "suspended canonical person"];
+const EXCLUDED_SEEKER_IDS: Record<"admin account" | "suspended user" | "suspended canonical person", number> = { "admin account": 41, "suspended user": 42, "suspended canonical person": 43 };
+
+/** One request that is never market demand: operator domain, admin account or suspended person. */
+async function excludedAsk(kind: ExcludedAskKind, at: number): Promise<number> {
+  if (kind === "skipwait.me" || kind === "admin mailbox domain") {
+    const company = kind === "skipwait.me" ? "skipwait.me" : "operator.test";
+    const operatorJobId = kind === "skipwait.me" ? JOB_ID + 1 : JOB_ID + 2;
+    await store.db.insert(jobs).values(full(jobs, { id: operatorJobId, company, title: "Synthetic role", targetRoleUrl: `https://${company}/jobs/1` }));
+    return newAsk(at, REFERRER, SEEKER, operatorJobId);
+  }
+  const seekerId = EXCLUDED_SEEKER_IDS[kind];
+  if (kind === "suspended canonical person") {
+    await store.db.insert(canonicalPeople).values(full(canonicalPeople, { id: seekerId, suspended: true }));
+    await store.db.insert(users).values({ ...person(seekerId, `person${seekerId}@example.com`), canonicalPersonId: seekerId });
+  } else {
+    await store.db.insert(users).values({ ...person(seekerId, `user${seekerId}@example.com`), role: kind === "admin account" ? "admin" : "user", suspended: kind === "suspended user" });
+  }
+  return newAsk(at, REFERRER, seekerId, JOB_ID);
 }
 
 async function reviewDelivery(status: "failed" | "unknown" | "sent", attempts = 1, at = NOW) {
@@ -182,6 +224,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+  vi.stubEnv("SKIPWAIT_ADMIN_EMAIL", "admin@operator.test");
   fixture.databaseClockSkewMs = 0;
   fixture.failActivityInsert = false;
   fixture.interleaveRequest = false;
@@ -233,6 +276,22 @@ describe("daily ops invariants", () => {
     expect((await runOps()).emails).toEqual([]);
   });
 
+  it.each(EXCLUDED_ASK_KINDS)("does not count a %s request as market demand in the drought alert", async kind => {
+    for (let index = 0; index < 21; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
+    await excludedAsk(kind, NOW - HOUR);
+    vi.setSystemTime(NOW);
+    const { emails } = await runOps();
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain(`request_drought ${JSON.stringify({ last24Hours: 0, last7Days: 21, dailyAverage: 3 })}`);
+  });
+
+  it.each(EXCLUDED_ASK_KINDS)("does not raise the weekly request average with a %s request inside the week", async kind => {
+    for (let index = 0; index < 20; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
+    await excludedAsk(kind, NOW - 26 * HOUR);
+    vi.setSystemTime(NOW);
+    expect((await runOps()).emails).toEqual([]);
+  });
+
   it("uses the database clock for database-generated request timestamps", async () => {
     for (let index = 0; index < 21; index += 1) await newAsk(NOW - 25 * HOUR - index * 6 * HOUR);
     await newAsk(NOW + HOUR);
@@ -248,8 +307,18 @@ describe("daily ops invariants", () => {
     expect(requestAggregateReads).toBe(1);
     expect(requestAggregateSql).toMatch(/count\(case when .*createdat.* >= \? then 1 end\) as last24hours/);
     expect(requestAggregateSql).toMatch(/where [\s\S]*createdat[\s\S]* >= \?\s+and\s+[\s\S]*createdat[\s\S]* <= \?/);
-    // D-393 (a): the sandbox seeker's requests never count, so its email is the query's fourth parameter.
-    expect(requestAggregateParams).toEqual([new Date(NOW - DAY), new Date(NOW - 7 * DAY), new Date(NOW), "seeker@reviewer.skipwait.me"]);
+    expect(requestAggregateSql).toContain("inner join `jobs` on `jobs`.`id` = `referralrequests`.`jobid`");
+    expect(requestAggregateSql).toContain("left join `users` on `users`.`id` = `referralrequests`.`jobseekerid`");
+    expect(requestAggregateSql).toContain("left join `canonicalpeople` on `canonicalpeople`.`id` = `users`.`canonicalpersonid`");
+    expect(requestAggregateSql).toContain("lower(`jobs`.`company`) not in (?, ?, ?)");
+    expect(requestAggregateSql).toContain("(`users`.`role` is null or `users`.`role` <> 'admin')");
+    expect(requestAggregateSql).toContain("(`users`.`suspended` is null or `users`.`suspended` = false)");
+    expect(requestAggregateSql).toContain("(`canonicalpeople`.`suspended` is null or `canonicalpeople`.`suspended` = false)");
+    // D-393 (a) / D-807: the sandbox seeker's requests and the operator domains never count.
+    expect(requestAggregateParams).toEqual([
+      new Date(NOW - DAY), new Date(NOW - 7 * DAY), new Date(NOW), "seeker@reviewer.skipwait.me",
+      "skipwait.me", "reviewer.skipwait.me", "operator.test",
+    ]);
     expect(emails).toEqual([]);
   });
 

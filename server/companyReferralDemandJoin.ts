@@ -3,12 +3,15 @@
 // A saved wish (`company_referral_demand.request`, one row per person and company) is told once when a
 // verified employee of that company exists. The eligible-employee rule is the digest's watched-company
 // reachable-insider read: a referrer profile with a verified work email, not paused, whose account and
-// canonical person are not suspended or under review; sandbox accounts and operator domains never count.
+// canonical person are not suspended or under review, whose work email is current under the live D-494
+// freshness rule while REVERIFY_ENFORCE=true (`isReferrerReverifyCurrent`); sandbox accounts and operator
+// domains never count.
 // The daily digest keeps the only send path and the only cap; this module only answers "who is joined
 // since last told" and records the notified marker when the email actually sends. It never logs an
 // email, a user id or request text, and a failed read returns nothing so the sweep keeps working.
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { canonicalPeople, companies, companyDomains, operationalActivityLogs, profiles, users } from "../drizzle/schema";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isSandboxAccount } from "../shared/sandboxRequests";
 import { COMPANY_REFERRAL_DEMAND_ACTION, COMPANY_REFERRAL_DEMAND_RESOURCE } from "./companyReferralDemandRoutes";
 import { outcomeOperatorDomains } from "./companyOutcomeCounts";
@@ -24,6 +27,7 @@ export type CompanyReferralDemandJoinUser = { id: number; email?: string | null 
 export type CompanyReferralDemandJoinEmployee = {
   workEmailDomain?: string | null;
   workEmailVerifiedAt?: Date | string | null;
+  workEmailBouncedAt?: Date | string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
   reviewReason?: string | null;
@@ -67,9 +71,11 @@ export function selectCompanyReferralDemandJoinNotices(input: {
   employees: readonly CompanyReferralDemandJoinEmployee[];
   notified?: readonly { userId: number; companySlug: string }[];
   operatorDomains?: readonly string[];
+  nowMs?: number;
 }): CompanyReferralDemandJoinNotice[] {
   const operator = (input.operatorDomains ?? outcomeOperatorDomains()).map(domain => domain.trim().toLowerCase()).filter(Boolean);
   const excluded = (domain: string) => operator.some(entry => domain === entry || domain.endsWith(`.${entry}`));
+  const nowMs = input.nowMs ?? Date.now();
 
   const usersById = new Map(input.users.map(user => [user.id, user]));
   const companiesBySlug = new Map(input.companies.map(company => [company.slug.trim().toLowerCase(), company]));
@@ -86,6 +92,7 @@ export function selectCompanyReferralDemandJoinNotices(input: {
     if (!Number.isFinite(verifiedMs)) continue;
     if (employee.userSuspended || employee.personSuspended || employee.reviewReason) continue;
     if (isSandboxAccount(employee.accountEmail)) continue;
+    if (!isReferrerReverifyCurrent(employee.workEmailVerifiedAt, nowMs, employee.workEmailBouncedAt)) continue;
     joinedDomains.add(domain);
   }
 
@@ -117,7 +124,7 @@ export function selectCompanyReferralDemandJoinNotices(input: {
 /** Reads the saved wishes and returns the unnotified ones whose company now has a verified employee. */
 export async function readCompanyReferralDemandJoinNotices(
   db: CompanyReferralDemandJoinDb,
-  options: { operatorDomains?: readonly string[] } = {},
+  options: { operatorDomains?: readonly string[]; nowMs?: number } = {},
 ): Promise<CompanyReferralDemandJoinNotice[]> {
   try {
     const demandRows = await db.select({
@@ -156,6 +163,7 @@ export async function readCompanyReferralDemandJoinNotices(
     const employeeRows = allDomains.length === 0 ? [] : await db.select({
       workEmailDomain: profiles.workEmailDomain,
       workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+      workEmailBouncedAt: profiles.workEmailBouncedAt,
       userSuspended: users.suspended,
       accountEmail: users.email,
       personSuspended: canonicalPeople.suspended,
@@ -178,6 +186,7 @@ export async function readCompanyReferralDemandJoinNotices(
         ? [{ userId: row.userId, companySlug: row.companySlug }]
         : []),
       operatorDomains: options.operatorDomains ?? outcomeOperatorDomains(),
+      nowMs: options.nowMs ?? Date.now(),
     });
   } catch {
     // A failed read never fails the sweep: the rest of the digest still sends, and nothing duplicates.

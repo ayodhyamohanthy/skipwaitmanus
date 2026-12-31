@@ -39,7 +39,7 @@ import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
 import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
 import {
-  ResumeAutofillBanner, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
+  ResumeAutofillBanner, ResumeAutofillFailure, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
 } from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
@@ -1244,7 +1244,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         onApply={() => { if (applyResumeAutofill()) setAutofillApplied(true); }}
         onDismiss={() => setAutofillDismissed(true)}
       />
-    : null;
+    : RESUME_AUTOFILL_ENABLED && resumeAutofill.state === "failed" && !autofillDismissed
+      ? <ResumeAutofillFailure fileName={autofillAttachment?.fileName} onRetry={resumeAutofill.retry} />
+      : null;
 
   // D-626: the evidence block's sign-in button keeps the seeker's draft before sending them to seeker sign-in,
   // exactly like the signed-out Send button does; nothing is fetched for past employers while signed out.
