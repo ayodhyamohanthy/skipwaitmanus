@@ -3,7 +3,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billingReviewOutbox } from "../drizzle/schema";
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
-import { enqueueBillingReviewTx, listBillingReviewOutboxRows, type BillingReviewOutboxRow } from "./billingReviewOutbox";
+import { enqueueBillingReviewTx, listBillingReviewOutboxRows, type BillingReview0187Summary, type BillingReviewOutboxRow } from "./billingReviewOutbox";
 import { registerAdminBillingReviewOutboxRoutes, REVIEW_OUTBOX_DEFAULT_LIMIT, REVIEW_OUTBOX_MAX_LIMIT } from "./adminBillingReviewOutbox";
 
 const admin = { account: { id: 1, role: "admin" as const } };
@@ -23,10 +23,18 @@ const row = (over: Partial<BillingReviewOutboxRow> = {}): BillingReviewOutboxRow
   ...over,
 });
 
-function appFor(rows: BillingReviewOutboxRow[] | undefined, identity: typeof admin | typeof member | null = admin, loadRows = vi.fn(async () => rows)) {
+const summary: BillingReview0187Summary = {
+  tombstoned: 1,
+  survivingOnEventKey: 1,
+  candidatesRemaining: 0,
+  duplicateLiveEventIds: 0,
+  tombstonedEventIds: ["ev_16Bl2NVeO6l702cEJ"],
+};
+
+function appFor(rows: BillingReviewOutboxRow[] | undefined, identity: typeof admin | typeof member | null = admin, loadRows = vi.fn(async () => rows), load0187Summary = vi.fn(async (): Promise<BillingReview0187Summary | undefined> => summary)) {
   const app = express();
-  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity: async () => identity ?? undefined, loadRows });
-  return { app, loadRows };
+  registerAdminBillingReviewOutboxRoutes(app, { resolveIdentity: async () => identity ?? undefined, loadRows, load0187Summary });
+  return { app, loadRows, load0187Summary };
 }
 
 describe("admin billing-review outbox read", () => {
@@ -77,6 +85,42 @@ describe("admin billing-review outbox read", () => {
     const failing = appFor([row()], admin, vi.fn(async () => { throw new Error("boom"); }));
     const res = await request(failing.app).get("/api/admin/billing/review-outbox").expect(500);
     expect(res.body).toEqual({ error: "Review outbox query failed" });
+  });
+});
+
+describe("admin billing-review outbox 0187 verification read", () => {
+  it("rejects non-admins and anonymous callers without touching the database", async () => {
+    for (const who of [member, null]) {
+      const { app, loadRows, load0187Summary } = appFor([row()], who);
+      const res = await request(app).get("/api/admin/billing/review-outbox/0187-verification").expect(403);
+      expect(res.body).toEqual({ error: "Administrator access is required" });
+      expect(load0187Summary).not.toHaveBeenCalled();
+      expect(loadRows).not.toHaveBeenCalled();
+    }
+  });
+
+  it("returns only the summary counts and tombstoned event ids with no-store caching", async () => {
+    const { app, load0187Summary } = appFor([row()]);
+    const res = await request(app).get("/api/admin/billing/review-outbox/0187-verification").expect(200);
+    expect(load0187Summary).toHaveBeenCalledTimes(1);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(Object.keys(res.body).sort()).toEqual([
+      "candidatesRemaining", "duplicateLiveEventIds", "generatedAt", "survivingOnEventKey", "tombstoned", "tombstonedEventIds",
+    ]);
+    expect(res.body).toMatchObject({ tombstoned: 1, survivingOnEventKey: 1, candidatesRemaining: 0, duplicateLiveEventIds: 0, tombstonedEventIds: ["ev_16Bl2NVeO6l702cEJ"] });
+    expect(new Date(res.body.generatedAt).toISOString()).toBe(res.body.generatedAt);
+    const body = JSON.stringify(res.body);
+    for (const forbidden of ["payload", "envelope", "subject", "recipient", "obligationKey", "resolution", "superseded:", "ayodhya@skipwait.me"]) {
+      expect(body).not.toContain(forbidden);
+    }
+  });
+
+  it("answers 503 when the database is unavailable and 500 on an unexpected failure", async () => {
+    const unavailable = appFor([row()], admin, vi.fn(async () => [row()]), vi.fn(async () => undefined));
+    await request(unavailable.app).get("/api/admin/billing/review-outbox/0187-verification").expect(503);
+    const failing = appFor([row()], admin, vi.fn(async () => [row()]), vi.fn(async () => { throw new Error("boom"); }));
+    const res = await request(failing.app).get("/api/admin/billing/review-outbox/0187-verification").expect(500);
+    expect(res.body).toEqual({ error: "Review outbox 0187 verification failed" });
   });
 });
 

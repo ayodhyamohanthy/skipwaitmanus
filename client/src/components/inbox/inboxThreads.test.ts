@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { referralStatuses } from "@shared/referral";
-import { askingListSchema, askingThread, buildInboxThreads, companyIdentity, filterInboxThreads, kitStatusFor, referringListSchema, referringThread, timeAgo, type AskingRow, type ReferringRow } from "./inboxThreads";
+import { askingListSchema, askingThread, buildInboxThreads, companyIdentity, fetchReferringRows, fetchReferringRowsWithVerdict, filterInboxThreads, kitStatusFor, referringListSchema, referringThread, timeAgo, type AskingRow, type ReferringRow } from "./inboxThreads";
 
 const NOW = Date.parse("2026-10-08T04:30:00.000Z");
 // Rows carry the server company directory's name and initials (GET /mine, /inbox).
@@ -75,5 +75,81 @@ describe("inbox thread derivation", () => {
     expect(askingListSchema.safeParse({ requests: [{ ...asking(), companyInitials: "TOOLONG" }] }).success).toBe(false);
     expect(referringListSchema.safeParse({ requests: [{ id: 0, companyDomain: "wipro.com", status: "pending", updatedAt: "x" }] }).success).toBe(false);
     expect(referringListSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+// REFER-inbox-saved-ask: a pending ask the referrer saved moves from scope=new to scope=saved (server/db.ts:4025-4026).
+// The server's home bundle already carries inboxSaved; the inbox must read it (or the saved scope) so a saved ask is
+// not dropped from /inbox.
+describe("referring rows with saved pending asks", () => {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const verifiedAccess = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
+  const token = async () => "t";
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("carries the saved pending asks the bundle's inboxSaved section sends", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(String(url));
+      return json({
+        access: verifiedAccess,
+        inboxNew: { requests: [referring({ id: 2 })] },
+        inboxSaved: { requests: [referring({ id: 4 })] },
+        inboxCompleted: { requests: [referring({ id: 3, status: "approved" })] },
+        failed: [],
+      });
+    }));
+    const rows = await fetchReferringRowsWithVerdict(token);
+    expect(rows.fresh.map(row => row.id)).toEqual([2]);
+    expect(rows.completed.map(row => row.id)).toEqual([3]);
+    expect(rows.saved.map(row => row.id)).toEqual([4]);
+    expect(calls).toEqual(["/api/referrer/home-bundle?parts=inbox"]);
+  });
+
+  it("reads the saved scope directly when the bundle carries no inboxSaved section, never inventing an empty list", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(String(url));
+      if (String(url).includes("home-bundle")) return json({ access: verifiedAccess, inboxNew: { requests: [referring({ id: 2 })] }, inboxCompleted: { requests: [] }, failed: [] });
+      if (String(url).includes("scope=saved")) return json({ requests: [referring({ id: 4 })] });
+      return json({ requests: [] });
+    }));
+    const rows = await fetchReferringRowsWithVerdict(token);
+    expect(rows.fresh.map(row => row.id)).toEqual([2]);
+    expect(rows.saved.map(row => row.id)).toEqual([4]);
+    expect(calls).toEqual(["/api/referrer/home-bundle?parts=inbox", "/api/company-referrals/inbox?scope=saved"]);
+  });
+
+  it("falls back to the direct saved read when the bundle's inboxSaved section failed, and fails honestly if that read fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("home-bundle")) return json({ access: verifiedAccess, inboxNew: { requests: [referring({ id: 2 })] }, inboxSaved: null, inboxCompleted: { requests: [] }, failed: ["inboxSaved"] });
+      return json({ requests: [referring({ id: 4 })] });
+    }));
+    expect((await fetchReferringRowsWithVerdict(token)).saved.map(row => row.id)).toEqual([4]);
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("home-bundle")) return json({ access: verifiedAccess, inboxNew: { requests: [referring({ id: 2 })] }, inboxSaved: null, inboxCompleted: { requests: [] }, failed: ["inboxSaved"] });
+      return json({ error: "Referrer inbox unavailable" }, 503);
+    }));
+    await expect(fetchReferringRowsWithVerdict(token)).rejects.toThrow("Referrer inbox unavailable");
+  });
+
+  it("reads new, completed and saved in the direct reads", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      calls.push(String(url));
+      if (String(url).endsWith("scope=saved")) return json({ requests: [referring({ id: 4 })] });
+      if (String(url).endsWith("scope=completed")) return json({ requests: [referring({ id: 3, status: "approved" })] });
+      return json({ requests: [referring({ id: 2 })] });
+    }));
+    const rows = await fetchReferringRows(token);
+    expect(rows.fresh.map(row => row.id)).toEqual([2]);
+    expect(rows.completed.map(row => row.id)).toEqual([3]);
+    expect(rows.saved.map(row => row.id)).toEqual([4]);
+    expect(calls.sort()).toEqual([
+      "/api/company-referrals/inbox?scope=new",
+      "/api/company-referrals/inbox?scope=completed",
+      "/api/company-referrals/inbox?scope=saved",
+    ].sort());
   });
 });

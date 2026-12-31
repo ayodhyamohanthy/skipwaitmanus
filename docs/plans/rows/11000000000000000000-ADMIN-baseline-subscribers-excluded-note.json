@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-baseline-subscribers-excluded-note",
   "branch": "agent/queue/admin-baseline-subscribers-excluded-note-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-11000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

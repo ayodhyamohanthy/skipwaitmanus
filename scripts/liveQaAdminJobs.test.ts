@@ -12,18 +12,19 @@ import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { DIRECTORY_EXPANSION_SEED, DIRECTORY_EXPANSION_SEED_2 } from "../shared/companyDirectoryExpansionSeed";
 import { jobCatalogProviderSchema } from "../shared/jobCatalog";
 import { jobsCoverageReportSchema } from "../shared/jobsCoverage";
-import { adminIdentityProblem } from "./live-qa-admin-ops.mjs";
+import { adminIdentityProblem, allowedBrowserRequest } from "./live-qa-admin-ops.mjs";
 import {
-  ADMIN_EMAIL, AdminJobsConfigError, BOARD_BOUND_MS, BOARD_NETWORK_ALLOWANCE_MS, CAPTURE_DIR, COMPANY_IMPORT_API,
+  ADMIN_EMAIL, ADMIN_JOBS_API, AdminJobsConfigError, BOARD_BOUND_MS, BOARD_NETWORK_ALLOWANCE_MS, CAPTURE_DIR, COMPANY_IMPORT_API,
   COMPANY_REFERRAL_DEMAND_API, COMPANY_REFERRAL_DEMAND_TITLE, COVERAGE_ACCESS_DENIED,
   COVERAGE_LOAD_FAILED, COVERAGE_LOADING, COVERAGE_NETWORK_ERROR, COVERAGE_NO_COUNTRIES, COVERAGE_NO_OPEN_JOBS,
   COVERAGE_NO_READS, COVERAGE_NO_SOURCES, COVERAGE_UNAVAILABLE_CATALOG, DEMAND_EMPTY, DEMAND_LEAVES_NOTE,
   DEMAND_LIST_LABEL, DEMAND_LOADING, DEMAND_PAGE_PATH, DEMAND_RETRY_LABEL, DEMAND_UNAVAILABLE, JOB_SOURCES_API,
-  JOBTECH_COMPANY, JOBTECH_EMPLOYER, JOBTECH_SOURCE, JOBS_COVERAGE_API, JOBS_COVERAGE_TITLE, JOBS_RESULTS_API, MODE,
-  PANEL_STATES, PAGE_PATH, RECHECK_LABEL, REGISTRY_PREVIEW_ROW, SEARCH_STATES, SIGN_IN_API, SLOW_BOARD, SUMMARY_PATH,
+  JOBTECH_COMPANY, JOBTECH_EMPLOYER, JOBTECH_SOURCE, JOBS_COVERAGE_API, JOBS_COVERAGE_TITLE, JOBS_RESULTS_API, JOB_CATALOG_SYNC_JOB, MODE,
+  PANEL_STATES, PAGE_PATH, RECHECK_LABEL, REGISTRY_PREVIEW_ROW, RUN_NOTES_ACTIVITY_ACTION, RUN_RECORD_MIN_WINDOW, SEARCH_STATES, SIGN_IN_API, SLOW_BOARD, SUMMARY_PATH,
   VIEWPORTS, adminJobsConfig, boundedRefusalVerdict, completenessProblems, coveragePanelProblems, coverageReportSchema,
   demandApiVerdict, demandExclusionVerdict, demandPanelProblems, demandResponseSchema, emptyCoverageReport,
   jobTechVerdict, registryPreviewVerdict, sanitizeEvidence, runAdminJobsQa,
+  runRecordJobsVerdict, runRecordNotesVerdict,
 } from "./liveQaAdminJobs.mjs";
 
 const FIXTURE_SECRET = ["fixture", "only"].join("-");
@@ -410,6 +411,136 @@ describe("admin wish-demand ranking readback (D-50000000000, D-36000000)", () =>
   });
 });
 
+describe("job-catalog-sync run record readback (#7519, D-707)", () => {
+  const jobsBody = (lastRun: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => ({
+    cron: "0 * * * *",
+    checkedAt: "2027-01-01T00:05:00.000Z",
+    jobs: [{
+      name: JOB_CATALOG_SYNC_JOB,
+      description: "Syncs the job catalog",
+      windowMinutes: 60,
+      lastRun,
+      lastSucceededAt: "2027-01-01T00:01:00.000Z",
+      overdue: false,
+      ...extra,
+    }],
+  });
+  const succeededRun = {
+    windowKey: "2027-01-01T00:00Z", status: "succeeded", attempt: 1,
+    startedAt: "2027-01-01T00:00:00.000Z", finishedAt: "2027-01-01T00:01:00.000Z",
+    processed: 12, failed: 0, error: null,
+  };
+  const notesEvent = (overrides: Record<string, unknown> = {}) => ({
+    id: 91,
+    action: RUN_NOTES_ACTIVITY_ACTION,
+    outcome: "success",
+    resourceType: "scheduled_job",
+    resourceId: JOB_CATALOG_SYNC_JOB,
+    metadata: JSON.stringify({
+      windowKey: "2027-01-01T00:00Z",
+      notes: "publish: 12 read, 2 published, 9 unchanged (304), 1 superseded, 0 failed, 4 closed | per-org cadence: 1 board not read this sweep",
+    }),
+    createdAt: "2027-01-01T00:02:00.000Z",
+    ...overrides,
+  });
+
+  it("names the two admin GET routes and accepts both in the browser route allow-list", () => {
+    expect(ADMIN_JOBS_API).toBe("/api/admin/jobs");
+    expect(RUN_NOTES_ACTIVITY_ACTION).toBe("scheduled_job.run_notes");
+    expect(JOB_CATALOG_SYNC_JOB).toBe("job-catalog-sync");
+    expect(RUN_RECORD_MIN_WINDOW).toBe("2026-12-31T18:00Z");
+    expect(allowedBrowserRequest({ method: "GET", url: `https://skipwait.me${ADMIN_JOBS_API}` })).toBe(true);
+    expect(allowedBrowserRequest({ method: "GET", url: `https://skipwait.me/api/admin/activity?action=${RUN_NOTES_ACTIVITY_ACTION}&limit=250` })).toBe(true);
+    expect(allowedBrowserRequest({ method: "POST", url: `https://skipwait.me${ADMIN_JOBS_API}` })).toBe(false);
+  });
+
+  it("verifies a terminal job-catalog-sync latest run and records its measured values", () => {
+    const verdict = runRecordJobsVerdict({ httpStatus: 200, cacheControl: "private, no-store", body: jobsBody(succeededRun) });
+    expect(verdict.status).toBe("verified");
+    expect(verdict.problems).toEqual([]);
+    expect(verdict).toMatchObject({
+      httpStatus: 200, cacheControl: "private, no-store", jobStatus: "succeeded",
+      finishedAt: "2027-01-01T00:01:00.000Z", windowKey: "2027-01-01T00:00Z",
+      processed: 12, failed: 0, abandoned: false, overdue: false,
+    });
+  });
+
+  it("accepts a failed latest run only when it carries an abandoned: error from an abandoned run", () => {
+    const abandoned = runRecordJobsVerdict({
+      httpStatus: 200, cacheControl: "private, no-store",
+      body: jobsBody({ ...succeededRun, status: "failed", error: "abandoned: lease expired at 2027-01-01T00:05:00.000Z before the run recorded an outcome", processed: 0 }),
+    });
+    expect(abandoned.status).toBe("verified");
+    expect(abandoned.abandoned).toBe(true);
+    expect(abandoned.jobStatus).toBe("failed");
+    const ordinary = runRecordJobsVerdict({
+      httpStatus: 200, cacheControl: "private, no-store",
+      body: jobsBody({ ...succeededRun, status: "failed", error: "database unavailable" }),
+    });
+    expect(ordinary.status).toBe("failed");
+    expect(ordinary.problems.join(" ")).toContain("abandoned");
+  });
+
+  it("fails a latest row still running or without finishedAt, and fails a missing job, 401/403 or cacheable answer", () => {
+    const running = runRecordJobsVerdict({
+      httpStatus: 200, cacheControl: "private, no-store",
+      body: jobsBody({ ...succeededRun, status: "running", finishedAt: null }),
+    });
+    expect(running.status).toBe("failed");
+    expect(running.problems.join(" ")).toContain("running");
+    expect(running.problems.join(" ")).toContain("finishedAt");
+    const noFinish = runRecordJobsVerdict({ httpStatus: 200, cacheControl: "private, no-store", body: jobsBody({ ...succeededRun, finishedAt: null }) });
+    expect(noFinish.status).toBe("failed");
+    expect(noFinish.problems.join(" ")).toContain("finishedAt");
+    expect(runRecordJobsVerdict({ httpStatus: 401, cacheControl: "private, no-store", body: { error: "Sign in to continue" } }).status).toBe("failed");
+    expect(runRecordJobsVerdict({ httpStatus: 403, cacheControl: "private, no-store", body: { error: "Administrator access is required" } }).status).toBe("failed");
+    expect(runRecordJobsVerdict({ httpStatus: 200, cacheControl: "private, no-store", body: { cron: "0 * * * *", checkedAt: "2027-01-01T00:05:00.000Z", jobs: [] } }).problems.join(" ")).toContain(JOB_CATALOG_SYNC_JOB);
+    expect(runRecordJobsVerdict({ httpStatus: 200, cacheControl: "public, max-age=60", body: jobsBody(succeededRun) }).status).toBe("failed");
+  });
+
+  it("verifies a job-catalog-sync run-notes row after the fix window with the publish: counts and records only measured values", () => {
+    const verdict = runRecordNotesVerdict({
+      httpStatus: 200, cacheControl: "private, no-store", events: [notesEvent()], pagesRead: 1, bounded: false,
+    });
+    expect(verdict.status).toBe("verified");
+    expect(verdict.problems).toEqual([]);
+    expect(verdict).toMatchObject({
+      httpStatus: 200, cacheControl: "private, no-store", windowKey: "2027-01-01T00:00Z",
+      publish: { read: 12, published: 2, unchanged304: 9, superseded: 1, failed: 0, closed: 4 },
+      notesCreatedAt: "2027-01-01T00:02:00.000Z", pagesRead: 1, bounded: false,
+    });
+    const serialized = JSON.stringify(verdict);
+    expect(serialized).not.toContain(ADMIN_EMAIL);
+    expect(serialized).not.toContain(FIXTURE_SECRET);
+    expect(serialized).not.toContain("per-org cadence");
+  });
+
+  it("fails a missing publish: run-notes row, a missing publish line, a pre-fix window and a bounded scan that found nothing", () => {
+    const empty = runRecordNotesVerdict({ httpStatus: 200, cacheControl: "private, no-store", events: [], pagesRead: 3, bounded: true });
+    expect(empty.status).toBe("failed");
+    expect(empty.problems.join(" ")).toContain("publish");
+    const noPublish = runRecordNotesVerdict({
+      httpStatus: 200, cacheControl: "private, no-store", pagesRead: 1, bounded: false,
+      events: [notesEvent({ metadata: JSON.stringify({ windowKey: "2027-01-01T00:00Z", notes: "per-org cadence: 1 board not read this sweep" }) })],
+    });
+    expect(noPublish.status).toBe("failed");
+    expect(noPublish.problems.join(" ")).toContain("publish:");
+    const oldWindow = runRecordNotesVerdict({
+      httpStatus: 200, cacheControl: "private, no-store", pagesRead: 1, bounded: false,
+      events: [notesEvent({ metadata: JSON.stringify({ windowKey: "2026-12-31T17:00Z", notes: "publish: 1 read, 0 published, 1 unchanged (304), 0 superseded, 0 failed, 0 closed" }) })],
+    });
+    expect(oldWindow.status).toBe("failed");
+    expect(oldWindow.problems.join(" ")).toContain(RUN_RECORD_MIN_WINDOW);
+    const badMetadata = runRecordNotesVerdict({
+      httpStatus: 200, cacheControl: "private, no-store", pagesRead: 1, bounded: false,
+      events: [notesEvent({ metadata: "{not json" })],
+    });
+    expect(badMetadata.status).toBe("failed");
+    expect(runRecordNotesVerdict({ httpStatus: 403, cacheControl: "private, no-store", events: [], pagesRead: 1, bounded: false }).status).toBe("failed");
+    expect(runRecordNotesVerdict({ httpStatus: 200, cacheControl: "public, max-age=60", events: [notesEvent()], pagesRead: 1, bounded: false }).status).toBe("failed");
+  });
+});
+
 function complete() {
   return {
     origin: "https://skipwait.me",
@@ -425,6 +556,13 @@ function complete() {
       demandRanking: {
         status: "verified", httpStatus: 200, cacheControl: "private, no-store", companies: 2,
         listedCount: 2, listedPresentCount: 0, listedUnknownCount: 0, wishedCount: 3, joinedWishedCount: 1, joinedWishedAbsent: true, problems: [],
+      },
+      runRecord: {
+        status: "verified", httpStatus: 200, cacheControl: "private, no-store",
+        jobStatus: "succeeded", finishedAt: "2027-01-01T00:01:00.000Z", windowKey: "2027-01-01T00:00Z", processed: 12, failed: 0,
+        abandoned: false, overdue: false, notesHttpStatus: 200, notesCacheControl: "private, no-store",
+        notesWindowKey: "2027-01-01T00:00Z", publish: { read: 12, published: 2, unchanged304: 9, superseded: 1, failed: 0, closed: 4 },
+        notesCreatedAt: "2027-01-01T00:02:00.000Z", pagesRead: 1, bounded: false, problems: [],
       },
     },
     panel: {
@@ -458,12 +596,12 @@ describe("summary completeness", () => {
   });
 
   it("never accepts a missing or failed leg, or an unproven registry, coverage or JobTech leg", () => {
-    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking"] as const) {
+    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking", "runRecord"] as const) {
       const missing = complete();
       delete (missing.legs as Record<string, unknown>)[key];
       expect(completenessProblems(missing).join(" "), key).toContain(`${key} leg missing`);
     }
-    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking"] as const) {
+    for (const key of ["boundedRefusal", "registryPreview", "coverage", "jobTech", "demandRanking", "runRecord"] as const) {
       const failed = complete();
       (failed.legs as Record<string, { status: string; problems: string[] }>)[key]!.status = "failed";
       expect(completenessProblems(failed).length, key).toBeGreaterThan(0);

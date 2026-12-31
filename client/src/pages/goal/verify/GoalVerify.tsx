@@ -208,7 +208,13 @@ function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = 
         ) : preferences.isError ? (
           <>
             <p role="alert" className="mb-3 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{preferences.error.message}</p>
-            <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+            {/* REFER-verify-done-return: the verification succeeded and the carried destination is computed from
+                returnTo alone, so a failed preferences read never drops it. With no returnTo the failed read decides
+                the default destination, so the branch stays as it was. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+              {returnTo ? <GoalButton variant="outline" touch="large" asChild><Link href={finishHref}>{finishLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton> : null}
+            </div>
           </>
         ) : (
           <>

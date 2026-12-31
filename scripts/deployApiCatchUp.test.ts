@@ -63,6 +63,12 @@ describe("the owed-deploy decision", () => {
   it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
     expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
   });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): live run 53010093764 shipped and verified 8d3245d67 but
+  // concluded failure on the deliberately non-blocking red-fallback-check job; the catch-up must not read that as
+  // a person-only failure.
+  it("deploys after a shipped run whose only failure was the red-fallback-check warning", () => {
+    expect(decideApiCatchUp({ ...base, newestFinished: "shipped-with-warning" })).toMatchObject({ deploy: true, notice: false });
+  });
   // DEPLOY-throttle was removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys, so a deploy
   // that finished three minutes ago no longer holds the next one back.
   it("deploys three minutes after the last shipped deploy, because the ten-minute window is gone", () => {
@@ -230,6 +236,29 @@ describe("classifyNewestFinished", () => {
   it("is failed-after-gate when the gate passed and the run then failed or was cancelled", () => {
     expect(classifyNewestFinished({ conclusion: "failure", jobs: jobs("success", "failure") })).toBe("failed-after-gate");
     expect(classifyNewestFinished({ conclusion: "cancelled", jobs: jobs("success", "cancelled") })).toBe("failed-after-gate");
+  });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): run 53010093764 shipped and verified 8d3245d67 (release-gate,
+  // reviewer-reset-preflight, source-retirement, migrate-db and deploy all success) and concluded failure only on
+  // the deliberately non-blocking red-fallback-check alarm. That is a shipped run, not failed-after-gate.
+  it("is shipped-with-warning when the gate and deploy succeeded and only red-fallback-check failed", () => {
+    const shipped = [
+      { name: "resolve-target", conclusion: "success" },
+      { name: "red-fallback-check", conclusion: "failure" },
+      { name: "release-gate", conclusion: "success" },
+      { name: "reviewer-reset-preflight", conclusion: "success" },
+      { name: "source-retirement", conclusion: "success" },
+      { name: "migrate-db", conclusion: "success" },
+      { name: "deploy", conclusion: "success" },
+      { name: "behind-check / behind", conclusion: "success" },
+    ];
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: shipped })).toBe("shipped-with-warning");
+  });
+  it("stays failed-after-gate when a blocking job after the gate failed or was cancelled beside the warning", () => {
+    const warning = { name: "red-fallback-check", conclusion: "failure" };
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "migrate-db", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "source-retirement", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "reviewer-reset-preflight", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: [...jobs("success", "success"), { name: "deploy", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
   });
 });
 
