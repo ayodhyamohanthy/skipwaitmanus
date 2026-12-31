@@ -52,6 +52,7 @@ import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/comp
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { SkippyEntry } from "./explore/SkippyEntry";
+import { markSearchSettled } from "@/lib/jobRowsPainted";
 
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
@@ -217,6 +218,12 @@ export default function Explore() {
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
   const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network", defaultSettling);
+  // EXPLORE-rows-gate (31 Dec 2026): the shell's widget reads wait for the rows, and the ceiling that keeps
+  // them reachable is measured from here - the moment the search has an answer - not from first paint, so the
+  // gate never opens ahead of a list that is about to arrive.
+  useEffect(() => {
+    if (companySearch.status === "ready" || companySearch.status === "error" || companySearch.status === "invalid") markSearchSettled();
+  }, [companySearch.status]);
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;

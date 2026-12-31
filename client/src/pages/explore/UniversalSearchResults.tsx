@@ -6,6 +6,7 @@
 // the title as the posting link and "Ask for a referral" as the one action (owner, Dec 17 2026, issue 3031).
 // An empty job list while no source is live says so instead of claiming no
 // such job (D-175).
+import { useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { isBareJobSearchQuery, type JobsResultsResponse } from "@shared/jobsResults";
@@ -19,6 +20,7 @@ import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { WALL_JOB_MARKER_TEXT, wallJobAskHref } from "@shared/wallJobMarker";
 import { cityEmptyNotice, JobList, ListUpdatedLine, LocatedJobs } from "./SearchJobList";
 import { SearchJobsPaged, readExplorePage } from "./SearchJobsPaged";
+import { markJobRowsPainted } from "@/lib/jobRowsPainted";
 // PERF-phone-budget-2500-next: namedCompany and AliasCaption live in their own small modules so
 // searchCommit.ts and /explore's typeahead do not pull this results chunk and the job-posting place
 // tables into the route graph; re-exported here unchanged.
@@ -92,6 +94,10 @@ export function UniversalSearchResults({ state, onOpenJobLink, onChangeSearch }:
     enabled: false,
     staleTime: 60_000,
   });
+  // EXPLORE-rows-gate (31 Dec 2026): a resolved posting with no list still puts a row on screen, so it opens
+  // the same gate the job lists do. Runs before the early return below, so the hook order never changes.
+  const rowsOnScreen = state.status === "ready" && (state.jobs.length > 0 || Boolean(state.jobLink));
+  useEffect(() => { if (rowsOnScreen) markJobRowsPainted(); }, [rowsOnScreen]);
   if (state.status !== "ready") return null;
   const { jobLink, jobs } = state;
   // A marked job's ask opens that post's own link (/ask?post=<id>&job=<link>), so the request carries the

@@ -9,7 +9,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedCreditsForBalance } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
-import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
+import { useJobRowsPainted } from "@/lib/jobRowsPainted";
 
 export const CREDIT_BALANCE_ERROR = "We could not load your credits";
 
@@ -28,17 +28,18 @@ export const creditBalanceKey = (userId: string | null) => ["credit-balance", "j
  * the referrer verdict is still being checked, so the pill never flashes on a
  * referrer surface. Signed-out readers get null without a request.
  *
- * EXPLORE-first-paint-wave (31 Dec 2026): the balance is not needed to render a page's own rows, so the
- * read starts after the first paint (useAfterFirstPaint) instead of competing with the page's first-paint
- * assets for the pipe and the main thread. The pill keeps its loading state until the read is allowed to run.
+ * EXPLORE-rows-gate (31 Dec 2026): the balance is not needed to render a page's own rows, and on
+ * /explore it was competing with the results chunk that the rows do wait for, so the read starts once a
+ * job list has painted (useJobRowsPainted) rather than at mount or at first paint. The pill keeps its
+ * loading state until the read is allowed to run.
  */
 export function useCreditBalance(enabled: boolean): CreditBalanceState {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const afterFirstPaint = useAfterFirstPaint();
+  const rowsPainted = useJobRowsPainted();
   const query = useQuery({
     queryKey: creditBalanceKey(userId ?? null),
-    enabled: enabled && isSignedIn && afterFirstPaint,
+    enabled: enabled && isSignedIn && rowsPainted,
     retry: 1,
     staleTime: 30_000,
     queryFn: async () => {
@@ -58,7 +59,7 @@ export function useCreditBalance(enabled: boolean): CreditBalanceState {
     },
   });
   if (!enabled || !isSignedIn) return null;
-  if (!afterFirstPaint) return { state: "loading" };
+  if (!rowsPainted) return { state: "loading" };
   if (query.isError) return { state: "error", onRetry: () => { void query.refetch(); } };
   if (query.data === undefined) return { state: "loading" };
   return { state: "ready", count: query.data };

@@ -8,7 +8,7 @@ import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { readApiJson } from "@/lib/apiResponse";
 import { saveAskPrefill } from "@/lib/askPrefill";
 import { withTimeBound } from "@/lib/abortSignals";
-import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
+import { useJobRowsPainted } from "@/lib/jobRowsPainted";
 import { BEST_BETS_ENABLED, BEST_BETS_PATH, bestBetsResponseSchema, type BestBet } from "@shared/bestBets";
 
 export const BEST_BETS_LOAD_ERROR = "We could not load your best bets. Try again.";
@@ -96,12 +96,12 @@ export const BEST_BETS_TIMEOUT_MS = 5_000;
 function BestBetsSection() {
   const { isSignedIn, userId, getToken } = useAuth();
   const online = useOnlineStatus();
-  // EXPLORE-first-paint-wave (31 Dec 2026): this section sits below the fold and never gates the page's own
-  // rows, so its read starts after the first paint instead of competing with them for the pipe.
-  const afterFirstPaint = useAfterFirstPaint();
+  // EXPLORE-rows-gate (31 Dec 2026): this section sits below the fold and never gates the page's own rows,
+  // so its read starts once a job list has painted instead of competing with the results chunk for the pipe.
+  const rowsPainted = useJobRowsPainted();
   const best = useQuery({
     queryKey: ["best-bets", userId],
-    enabled: isSignedIn && online && afterFirstPaint,
+    enabled: isSignedIn && online && rowsPainted,
     retry: false, staleTime: 5 * 60_000, gcTime: 5 * 60_000, refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const token = await getToken();

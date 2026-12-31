@@ -368,7 +368,9 @@ describe("Find a referral directory", () => {
     }));
     renderWithQuery(<Explore />);
     await screen.findByTestId("goal-directory-summary");
-    await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toContain("Balance didn't load"), { timeout: 3000 });
+    // EXPLORE-rows-gate (31 Dec 2026): the balance read now starts once a job list has painted (or after
+    // its ceiling), so the pill reaches its error state later than it used to. Same assertion, longer budget.
+    await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toContain("Balance didn't load"), { timeout: 8000 });
     expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).not.toMatch(/\b0\b/);
   });
 
