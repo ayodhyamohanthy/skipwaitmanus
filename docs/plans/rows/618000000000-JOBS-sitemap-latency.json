@@ -1,0 +1,27 @@
+{
+  "id": "JOBS-sitemap-latency",
+  "title": "The live jobs sitemap is rebuilt from MySQL on every crawler fetch: /sitemap-jobs.xml answers TTFB 10.3-12.2 s warm (total 11.6-14.3 s; 29-43 s cold) for 50,000 URLs and 10.0 MB (786 KB gzip), /sitemap-jobs-2.xml answers TTFB 2.1-2.3 s for 4,225 URLs, and repeated fetches are not cached; the distribution measure counts only child 0 (50,000 of 54,225) - make the jobs sitemap children cheap and cacheable and count every job child (D-618000000000)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-sitemap-latency.md",
+  "tier": 2,
+  "lane": "jobs-sitemap-latency",
+  "branch": "agent/queue/jobs-sitemap-latency",
+  "status": "todo",
+  "syncedTo": "D-618000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/sitemapRoutes.ts",
+    "server/jobExplorerStore.ts",
+    "shared/sitemapChildProxy.ts",
+    "functions/sitemap-jobs.xml.ts",
+    "functions/sitemap-jobs-2.xml.ts",
+    "server/sitemapRoutes.test.ts",
+    "server/jobExplorerStore.test.ts",
+    "scripts/measureDistribution.mjs",
+    "scripts/measureDistribution.test.ts",
+    "docs/plans/JOBS-sitemap-latency.md",
+    "docs/plans/rows/618000000000-JOBS-sitemap-latency.json"
+  ],
+  "note": "Registered by CEO review (D-085, D-515 stand-in, search and crawl coverage), 31 Dec 2026, origin/main 577f501f73; live readings ~11:10-11:25 UTC from this Mac over the public internet (live API a44293fc13 during the first reads, 74fda109b5 at the last check). D-618000000000. Evidence: GET https://skipwait.me/sitemap-jobs.xml 200, 10,046,271 bytes uncompressed (785,916 gzip), note live: jobs=50000 (ok), source=api-container; total 43.3 s and 28.8 s (cold), then 16.35 s, 15.77 s, 16.12 s, TTFB 11.58 s; gzip TTFB 11.44 / 12.20 / 10.28 / 10.82 s, totals 14.32 / 11.64 / 12.64 s. GET /sitemap-jobs-2.xml 200, 632,863 bytes uncompressed, note jobs=4135 (ok) at 11:15 UTC and jobs=4225 (ok) at 11:23 UTC; gzip TTFB 2.32 / 2.14 / 2.27 s, total 2.75 / 2.46 / 2.70 s. GET /sitemap-pages.xml 200, 62,897 bytes, TTFB 3.80 s. Responses carry cache-control: public, max-age=3600 but no cf-cache-status or age; three consecutive child-0 fetches each took 11-14 s. Code: listStoreJobsSitemap (server/sitemapRoutes.ts:189-231) takes sitemapPage(0) (:194) and pages 1..4 (:205-210) for child 0; each sitemapPage (server/jobExplorerStore.ts:1545-1566) opens a snapshot transaction with SELECT COUNT(*) (:1552) and ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT 10000 OFFSET n (:1559-1562) (JOB_SITEMAP_PAGE_SIZE 10_000 at :58, JOB_SITEMAP_MAX_URLS 50_000 at :60); titles come from JOB_TITLE_LOOKUP_CHUNK 500 (server/sitemapRoutes.ts:36) sequential inArray reads (:215-219): 100 for child 0 and 9 for child 1; jobPageSitemapEntries/buildSitemapXml build the whole body before sendXml (:239-242, :292-303). shared/sitemapChildProxy.ts:29-42 fetches through the API binding, awaits the whole body (:37) and returns it with the cache-control header, with no Cache API read or write; functions/sitemap-jobs.xml.ts and functions/sitemap-jobs-2.xml.ts are thin handlers over it. Precedent: row 0270-P0-2835-sitemap-scan (incident #2835) had /sitemap.xml at 7-10 s times out the release smoke's 15 s request limit (scripts/release-smoke.mjs:56 REQUEST_TIMEOUT_MS 15_000) and the fix note says no cache; the smoke reads only the index (scripts/release-smoke.mjs:103-119, scripts/releaseSmokeCore.mjs:144-173). Distribution measure: scripts/measureDistribution.mjs:125-133 counts sitemap-pages.xml and sitemap-jobs.xml only, so its sitemap jobs metric reports 50,000 while the two job children list 54,225; scripts/measureDistribution.test.ts:149 pins the single-child read. The D-481 recount is already in flight on open PRs #7525 (D-100000000000) and #7530 (D-101000000000), issue #7519 on #7534 (D-150000000000), JOBS_CACHE_LOG on D-160000000000, and is not duplicated. Not covered (31 Dec 2026, origin/main 577f501f73; rows, decisions, packets, open PR files/titles and open issues checked): no row, packet, decision, issue or open PR names the jobs sitemap response time, query count, title loop or caching; PR #6780 touches server/jobSources/sitemapJobs.ts only; JOBS-sitemap-split (D-60000, done) is not reopened. Fix per packet docs/plans/JOBS-sitemap-latency.md: (1) read each child in a bounded single pass (keyset/one statement returning id, title and publishedAt, or one page read plus joined title read) so child 0 costs a small constant number of DB round trips instead of ~105, keeping the exact URL set/order (publishedAt IS NULL ASC, publishedAt DESC, id DESC), slice, per-file cap and note (ok/capped/titles_missing); (2) cache a child no staler than the existing max-age=3600 (Cache API keyed by path, deploy-invalidated, ETag/304 where practical) keeping the index, child list, response type and headers unchanged; (3) count sitemap jobs in scripts/measureDistribution.mjs as the sum of every job child named by the index (SITEMAP_JOB_CHILD_PATHS); red-first tests in server/sitemapRoutes.test.ts, server/jobExplorerStore.test.ts and scripts/measureDistribution.test.ts; target TTFB <= the 2.2 s sibling child answers in and a repeat fetch from cache, with live readback (>=3 runs) and all three children unchanged. Out of scope: server/jobSources/**, job eligibility predicates, job page URLs/markup, robots.txt, index/child list, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text, ranking order. Packet docs/plans/JOBS-sitemap-latency.md."
+}
