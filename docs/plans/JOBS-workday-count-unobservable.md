@@ -88,3 +88,21 @@ board's true size beyond what a read can prove.
   - 08:17:57Z, after that read started the stale-on-open refresh: `total: 2049`, `resumesAt: 1920`, `syncedAt` 08:15:18Z.
 
   With `WORKDAY_TOTAL_CAP = 2000` and 120 postings per pass, the next refresh (from 09:15Z) reads 1920 to 2000 and ends at the cap. The readback that closes the row is due then.
+- JOBS-workday-count-unobservable: **the capped-pass readback failed, and the reason is a defect, not timing.** Claude Code · db76 · 2026-12-31. Live cache-busted read of `GET https://skipwait.me/api/companies/genpact/jobs?cursor=0`:
+  - 09:29:27Z (this read started the refresh): `total: 2049`, `boardCoverage: {published: 2049, resumesAt: 1920}`.
+  - 09:31:27Z: `total: 2006`, `boardCoverage` absent, `passEndedAt` absent, `syncedAt` 09:29:27Z. The pass ended, but as an ordinary end: no cap flag, and 43 postings closed.
+
+  **Cause (code read, `server/jobSources/workday.ts`):**
+  - The cap end (`offset >= WORKDAY_TOTAL_CAP` → `passComplete: "cap"`) is checked only before the walk.
+  - The cursor moves 120 postings a sweep (… 1800 → 1920 → 2040), so a resumed read never starts at 2000. It crosses the cap inside the walk.
+  - Past the cap, Workday answers with an empty or repeated window. Its `total` is 0 after the first page (`workday.ts:11`), so `endedAtCap` (which needs `boardTotal >= 2000`) can never be true on a resumed read.
+  - The read therefore ends with `passComplete: true`. The store reads that as the end of the pass, records `wholePassAt` (so `boardEndedAtCap` is false) and closes the postings the pass never reached. For genpact the cap end was unreachable, which is why seven takeovers waited for a flag that could not appear.
+
+  **Fix (red first):**
+  - The same cap rule now also runs at the top of each walk step: once the offset reaches the cap, the read ends as `cap` with no request past it.
+  - New test `server/jobSources/workday.test.ts` "ends at the cap when a resumed read crosses it inside the walk, without asking past it", which resumes at 1920 with total 0. It was red on the old code (it requested offset 2000 and returned `passComplete: true`) and passes now.
+  - Focused job-source suites: 38 files, 1,217 tests passed. `tsc --noEmit` exit 0.
+
+  **Scope.** The packet's "do not change the reader's paging or what the sweep writes" assumed the existing cap end fired. It never did for a resumed read, so this one check is the minimum that makes the packet's own acceptance reachable. It brings the in-walk end into line with the pre-walk rule (JOBS-accumulate, JOBS-cap-repeat: at the cap there is no page left to ask for, and a cap end closes nothing). The cap, page size, budget, cursor format and store are unchanged.
+
+  **Remaining leg:** after the API deploys this, the next genpact pass that reaches 2000 must read `passEndedAt: "cap"` on the listing.
