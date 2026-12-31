@@ -235,6 +235,21 @@ export function boardGone(result: FailedBoardRead): boolean {
 }
 
 /** OPS-source-failure-record: the sentence a failed read leaves on its row. Truncated to the column (500). */
+/**
+ * JOBS-refusal-record: the host a board is read from, so a throttle can back off that host alone. The evidence URL is
+ * the host the reader asks (a Workday token is a host plus a site, a careers page is its own host); a board without one
+ * falls back to the leading host in its token. Only used to group boards within one run.
+ */
+export function hostOfBoard(source: { boardToken?: string | null; evidenceUrl?: string | null }): string {
+  const evidence = typeof source.evidenceUrl === "string" ? source.evidenceUrl : "";
+  try {
+    const host = new URL(evidence).hostname;
+    if (host) return host.toLowerCase();
+  } catch { /* not a URL: fall through to the token */ }
+  const token = typeof source.boardToken === "string" ? source.boardToken : "";
+  return token.split("/")[0].toLowerCase();
+}
+
 export function describeCatalogFailure(kind: CatalogFailureKind, result: FailedBoardRead): string {
   const status = "status" in result && typeof result.status === "number" ? ` (status ${result.status})` : "";
   const detail = "detail" in result && typeof result.detail === "string" && result.detail.trim() ? ` - ${result.detail.trim()}` : "";
@@ -454,6 +469,11 @@ export function createJobCatalogSync(
     let processed = 0;
     let failed = 0;
     let attempted = 0;
+    // JOBS-refusal-record: boards this run did not read at all - a throttled host's remaining boards, and everything
+    // behind a lane that stopped on a provider refusal. Reported in the run's notes so a sweep that leaves work says so.
+    let unread = 0;
+    let stoppedLane: string | undefined;
+    const throttledHosts = new Set<string>();
     // Postings a published board had to leave out (an id or a link over its column): item failures, never the verdict.
     let leftOut = 0;
     let firstError: unknown;
@@ -479,6 +499,7 @@ export function createJobCatalogSync(
     const runLane = async (queue: CatalogSourceRow[]) => {
       let refusals = 0;
       let lastRequestAt: number | undefined;
+      let stoppedAt: CatalogSourceRow | undefined;
       for (const source of queue) {
         // Boards left over are still due, busy first, in the next hourly run.
         if (clock() - started >= budgetMs) break;
@@ -486,6 +507,8 @@ export function createJobCatalogSync(
           const wait = gapMs - (Date.now() - lastRequestAt);
           if (wait > 0) await sleep(wait);
         }
+        // JOBS-refusal-record: a host that throttled us is not asked again in this run; its boards stay due.
+        if (throttledHosts.has(hostOfBoard(source))) { unread += 1; continue; }
         lastRequestAt = Date.now();
         attempted += 1;
         let board: CatalogBoardRead;
@@ -505,10 +528,28 @@ export function createJobCatalogSync(
         }
         const kind = board.result.ok ? undefined : catalogFailureKind(board.result);
         if (kind === "throttled" || kind === "refused") {
-          // The host's answer to us, not the board's state: nothing is written, and the provider is left alone.
+          // JOBS-refusal-record (31 Dec 2026): the host's answer to us is not the board's state, so the row keeps its
+          // status, lastCount and lastFetchedAt - but the attempt is recorded. Before this, a refused board was left
+          // byte-identical to a healthy one: Intuit's radancy board sat verified, lastFailure null and timestamps frozen
+          // for 21h48m while 753 other boards were written, and nothing anywhere said "we tried and were turned away".
           failed += 1;
           refusals += 1;
-          if (kind === "throttled" || refusals >= 2) break;
+          if (resolved.noteFetchFailure) {
+            try { await resolved.noteFetchFailure(source, describeCatalogFailure(kind, board.result), now); }
+            catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: source.id }); }
+          }
+          // A throttle backs off THIS host for the rest of the run and the lane carries on: one host answering 429 must
+          // not stop every board behind it in the same provider lane, which is what `break` did here before.
+          if (kind === "throttled") { throttledHosts.add(hostOfBoard(source)); continue; }
+          // A refusal is different: two in a row is the provider turning us away, not one board's answer, so the lane
+          // stops - but it says where, and how many boards it left.
+          if (refusals >= 2) {
+            // The provider is turning us away, not one board: stop the lane, and count what it left behind.
+            stoppedAt = source;
+            stoppedLane = `${source.provider} ${source.boardToken} after ${refusals} refusals`;
+            unread += Math.max(0, queue.length - queue.indexOf(source) - 1);
+            break;
+          }
           continue;
         }
         refusals = 0;
@@ -529,6 +570,13 @@ export function createJobCatalogSync(
     };
     await Promise.all(Array.from(lanes.values(), runLane));
     await writers.idle();
+    // JOBS-refusal-record: a run that did not read every due board says so, with the host it backed off and the board a
+    // lane stopped at. Silence here is what let a refused board look healthy for a day.
+    if (unread > 0) {
+      readNotes.push(`unread boards: ${unread} due board${unread === 1 ? "" : "s"} not read`
+        + `${throttledHosts.size > 0 ? ` (throttled hosts backed off: ${Array.from(throttledHosts).slice(0, 5).join(", ")})` : ""}`
+        + `${stoppedLane ? ` (lane stopped at ${stoppedLane})` : ""}`);
+    }
     // P0-catalog-sync-overdue (JOBS-engine §3.4): each board's failure is already kept on its own source row (the last
     // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
     // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
