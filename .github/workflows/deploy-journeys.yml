@@ -129,6 +129,45 @@ jobs:
           fi
           grep -E "digest: sha256:" /tmp/image-build.log | tail -1
 
+      # GATE-artifact-not-registry (owner, 31 Dec 2026): the shards do not pull from the registry, because a runner
+      # cannot: run 52959183510 proved it with the reference arriving intact end to end and docker refusing with
+      # "no basic auth credentials" (exit 125, stage infra-image, journeysRan 0, all four shards, 40ms in). The fix for
+      # that is a pull-capable credential in every shard, which is a long-lived secret in the widest possible place.
+      # This carries the built image as a build artifact instead: no registry, no login anywhere, and the shards run the
+      # bytes this job built rather than a second pull of them.
+      - name: Save the built image for the shards
+        env:
+          TARGET_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          tag="skipwait-api-gate:${TARGET_SHA}"
+          # wrangler containers build -p pushes through the Cloudflare builder, which may leave nothing in this
+          # runner's daemon. Saving needs a local image, so fall back to one local build of the same Dockerfile and
+          # the same context - the same bytes in, not a different recipe.
+          if docker image inspect "$tag" >/dev/null 2>&1; then
+            echo "the build left $tag in this runner's daemon; saving that image"
+          else
+            echo "::warning title=One local build for the shards::the push kept no local image, so this builds the same Dockerfile and context once to have something to save"
+            docker build -t "$tag" .
+          fi
+          # gzip -1: the shards are the only consumer and they run within the same run, so compression is spent on
+          # artifact transfer size only. A saved image is uncompressed layers, so this is a real multiple, not a few
+          # percent.
+          docker save "$tag" | gzip -1 > "$RUNNER_TEMP/gate-image.tar.gz"
+          bytes=$(stat -c %s "$RUNNER_TEMP/gate-image.tar.gz")
+          echo "gate image archive: $bytes bytes ($(( bytes / 1024 / 1024 )) MiB)"
+          docker image inspect --format 'image size (uncompressed): {{.Size}} bytes' "$tag"
+
+      - name: Publish the image for the shards
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-image-${{ inputs.sha }}
+          path: ${{ runner.temp }}/gate-image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+          # Already gzipped above; compressing a gzip again costs minutes and saves nothing.
+          compression-level: 0
+
   journeys:
     name: journeys (shard ${{ matrix.shard }}/4)
     needs: image
@@ -208,18 +247,41 @@ jobs:
           E2E_PORT: "3100"
         run: node scripts/e2e-server.mjs env --out "$RUNNER_TEMP/e2e.env"
 
+      # The image arrives as the artifact the build job published. No registry reference is built here and no
+      # credential is present: the account id is not needed on this runner at all.
+      - name: Take the image the build job produced
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-image-${{ inputs.sha }}
+          path: ${{ runner.temp }}
+
       - name: Run the image this deploy would serve
         id: image
         env:
-          REFERENCE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
+          IMAGE_TAG: skipwait-api-gate:${{ inputs.sha }}
         run: |
           set -euo pipefail
           echo "infra-image" > "$RUNNER_TEMP/gate-stage"
+          archive="$RUNNER_TEMP/gate-image.tar.gz"
+          if [ ! -f "$archive" ]; then
+            echo "::error title=Infrastructure, not a journey failure::the build job published no image archive, so there is nothing to run"
+            exit 1
+          fi
+          echo "loading $(stat -c %s "$archive") bytes from the build job's artifact"
+          gunzip -c "$archive" | docker load
+          # The tag came from the artifact, not from this job's own string: if the build job published a different
+          # commit's image, the run below names a tag that does not exist and fails here rather than testing bytes
+          # nobody asked for.
+          if ! docker image inspect "$IMAGE_TAG" >/dev/null 2>&1; then
+            echo "::error title=Infrastructure, not a journey failure::the archive holds no $IMAGE_TAG"
+            docker image ls --format '{{.Repository}}:{{.Tag}}' | head -20
+            exit 1
+          fi
           # --network host so 127.0.0.1 inside the container is the runner: the MySQL above and the port the journeys
           # dial are both on the host. The env file is the harness's own environment, so the container is configured
           # exactly as the local server would be rather than by a second list that can drift.
           docker run -d --name deploy-journeys-api --network host \
-            --env-file "$RUNNER_TEMP/e2e.env" "$REFERENCE"
+            --env-file "$RUNNER_TEMP/e2e.env" "$IMAGE_TAG"
           for i in $(seq 1 60); do
             if curl -fsS "http://127.0.0.1:3100/api/health" >/tmp/health.json 2>/dev/null; then
               echo "the image answers /api/health: $(cat /tmp/health.json)"
@@ -292,7 +354,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           TARGET_SHA: ${{ inputs.sha }}
-          IMAGE_REFERENCE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
+          IMAGE_REFERENCE: skipwait-api-gate:${{ inputs.sha }} (from the build job's artifact)
           JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
         run: |
           set -uo pipefail
@@ -352,7 +414,7 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           EXPECTED_SHA: ${{ inputs.sha }}
-          IMAGE: registry.cloudflare.com/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/skipwait-api-gate:${{ inputs.sha }}
+          IMAGE: skipwait-api-gate:${{ inputs.sha }} (from the build job's artifact)
           JOURNEYS_RESULT: ${{ needs.journeys.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
           OUTCOMES: ${{ runner.temp }}/gate-outcomes

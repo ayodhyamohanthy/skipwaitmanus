@@ -59,7 +59,7 @@ jobs:
             exit 1
           fi
           # The same construction as deploy-journeys.yml's shard step and the same tag the image job was told to push.
-          REFERENCE="registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/skipwait-api-gate:${SHA:0:12}"
+          REFERENCE="registry.cloudflare.com/${CLOUDFLARE_ACCOUNT_ID}/skipwait-api-gate:${SHA}"
           echo "reference=$REFERENCE" >> "$GITHUB_OUTPUT"
           echo "the reference this proves: $REFERENCE"
 
