@@ -1,7 +1,9 @@
 // D-1483 (ADMIN-activation-funnel-window-caps): the activation funnel's sign-in and draft reads.
 // Both page through every row inside the 30-day window by ascending id instead of taking the
 // newest 5,000 rows; a page that does not move past the last id throws rather than returning a
-// partial window. Counts only: no address, code, link or id leaves this module.
+// partial window. Counts only: the account scope columns (role, suspension and the operator-domain
+// email check, D-40000000000) are returned for the funnel builder; no address, code, link or id
+// enters the response.
 import { and, asc, eq, gt, gte, inArray } from "drizzle-orm";
 import { canonicalPeople, operationalActivityLogs, users } from "../drizzle/schema";
 import {
@@ -39,6 +41,7 @@ export async function readActivationAuthEventsSince(
       role: users.role,
       userSuspended: users.suspended,
       personSuspended: canonicalPeople.suspended,
+      email: users.email,
     }).from(operationalActivityLogs)
       .leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId))
       .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
@@ -52,7 +55,7 @@ export async function readActivationAuthEventsSince(
     if (page.length === 0) break;
     let lastId = afterId;
     for (const row of page) {
-      rows.push({ action: row.action, outcome: row.outcome, actorUserId: row.actorUserId, metadata: row.metadata, createdAt: row.createdAt, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended });
+      rows.push({ action: row.action, outcome: row.outcome, actorUserId: row.actorUserId, metadata: row.metadata, createdAt: row.createdAt, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended, email: row.email });
       if (row.id > lastId) lastId = row.id;
     }
     if (page.length < pageSize) break;
@@ -79,6 +82,7 @@ export async function readActivationDraftSavesSince(
       role: users.role,
       userSuspended: users.suspended,
       personSuspended: canonicalPeople.suspended,
+      email: users.email,
     }).from(operationalActivityLogs)
       .leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId))
       .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
@@ -92,7 +96,7 @@ export async function readActivationDraftSavesSince(
     if (page.length === 0) break;
     let lastId = afterId;
     for (const row of page) {
-      rows.push({ actorUserId: row.actorUserId, createdAt: row.createdAt, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended });
+      rows.push({ actorUserId: row.actorUserId, createdAt: row.createdAt, role: row.role, userSuspended: row.userSuspended, personSuspended: row.personSuspended, email: row.email });
       if (row.id > lastId) lastId = row.id;
     }
     if (page.length < pageSize) break;

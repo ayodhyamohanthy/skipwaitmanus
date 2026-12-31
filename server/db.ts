@@ -5066,7 +5066,8 @@ export async function getReferralFlowHealth() {
     readSignInCodeEventsSince(db, new Date(nowMs - DEFAULT_CODE_FUNNEL_DAYS * 86_400_000)),
     // D-054: the aggregate activation funnel reads only existing rows/events in the window (counts only).
     // D-807: the request cohort carries the real-ask scope fields (operator domain, admin role, suspension).
-    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+    // D-40000000000: the seeker's account email joins the same scope for the operator-domain check.
+    db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
     db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
