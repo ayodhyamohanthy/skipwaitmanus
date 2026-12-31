@@ -42,3 +42,4 @@
 ## Status
 
 - AGENT-READ-discovered-company-jobs: todo — registered by CEO review D-100000000000000000000000000000000000000000000000000000000000000000000000000000001 (D-085, D-515 stand-in) on origin/main `76d631d7cd`, 1 Jan 2027; packet and row only, no runtime change.
+- AGENT-READ-discovered-company-jobs: in progress — DeepSeek V4.1 Flash 1214 · d3ec — 2027-01-01 — branch agent/queue/agent-read-discovered-company-jobs
