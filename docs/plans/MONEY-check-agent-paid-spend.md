@@ -1,6 +1,6 @@
 # MONEY-check-agent-paid-spend: the daily money check has no line for the agent paid-spend slice
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-11000000001.md) · `agent/queue/money-check-agent-paid-spend` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-30000000000.md) · `agent/queue/money-check-agent-paid-spend` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** the owner's daily money check is the payments bar (D-065): every wallet against its ledger, one purchase credit per payment, parked refunds, stale checkouts, and one check per money-rule slice as each ships. The agent paid-spend slice is live (`AGENT_PAYMENT_GRANTS_ENABLED` is `"true"` in `wrangler.jsonc:124` and `VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"` in `.github/workflows/deploy-pages.yml:184`), and it keeps its own durable record — each grant's lifetime `paidReferralsSpent` counter, its `maxReferralsPerGrant` cap and one `agentReferralSpends` row per spend. The daily job reads neither table, so a counter that drifted from its spends, a counter above its own cap, or a charged spend with no request behind it would never reach him.
 
@@ -51,7 +51,7 @@
 
 - Code on origin/main `d5a039c4bb4f7613eb7d08de6f3861f13d675863`: `server/dailyMoneyCheck.ts:4-21`, `:48`, `:56`, `:130-163`, `:890`, `:1116`, `:1318-1330`, `:1338-1345`, `:1468-1482`; `server/agentPaymentGrants.ts:102-140`, `:263-272`, `:332-338`, `:351-376`, `:378-396`, `:401-419`; `server/agentSendApproval.ts:170`, `:221`, `:232`; `server/db.ts:4758`, `:4771-4774`; `drizzle/schema.ts:2748-2756`, `:2797-2813`; `shared/agentPaymentGrants.ts:14`; `wrangler.jsonc:124`; `.github/workflows/deploy-pages.yml:184`.
 - Tests: `server/dailyMoneyCheck.banded.test.ts`, `server/dailyMoneyCheck.group.test.ts` (the shape a new suite follows).
-- Decisions: D-11000000001, D-065, D-058, D-443, D-475, D-219, D-031, D-200, D-437.
+- Decisions: D-30000000000, D-065, D-058, D-443, D-475, D-219, D-031, D-200, D-437.
 
 ## Status
 
