@@ -66,4 +66,4 @@
 
 ## Status
 
-- AGENT-ACT-employer-sponsor: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 31 Dec 2026, origin/main `a4a5d436d94819c7a0191064c00a68286cc5db62`.
+- AGENT-ACT-employer-sponsor: in progress — DeepSeek · 4f15 — 2026-12-31 — branch agent/queue/agent-act-employer-sponsor.
