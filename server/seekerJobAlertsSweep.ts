@@ -22,6 +22,7 @@ import {
 } from "../shared/seekerJobAlerts";
 import { companyReferralDemandJoinedLine } from "../shared/companyReferralDemand";
 import { rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { configuredPublicOrigin } from "./_core/authPostGuard";
 import {
   createAlertChannelDelivery, type AlertChannelDeliveryDeps,
@@ -78,7 +79,7 @@ export type SeekerAlertsDigestDeps = {
   deliverChannel?: (input: ChannelDigestDeliveryInput) => Promise<unknown>;
   channelDeliveryDeps?: AlertChannelDeliveryDeps;
   /** KEYWORD-demand-join-email (D-1700000): the saved-wish reader; a failure leaves the rest of the digest working. */
-  readDemandJoins?: (db: Db) => Promise<readonly CompanyReferralDemandJoinNotice[]>;
+  readDemandJoins?: (db: Db, nowMs?: number) => Promise<readonly CompanyReferralDemandJoinNotice[]>;
 };
 
 type AlertCandidate = {
@@ -309,7 +310,7 @@ async function ownVerifiedDomains(db: Db, accountIds: readonly number[]): Promis
 }
 
 async function companyArrivalItems(
-  db: Db, candidate: DigestCandidate, origin: string,
+  db: Db, candidate: DigestCandidate, origin: string, nowMs: number,
 ): Promise<DigestCompanyItem[]> {
   if (candidate.watches.length === 0) return [];
   const ownDomains = await ownVerifiedDomains(db, candidate.accountIds);
@@ -333,7 +334,7 @@ async function companyArrivalItems(
     }
     if (domainsOverlap(familyDomains, ownDomains)) continue;
     const referrerRows = await db.select({
-      userId: profiles.userId, verifiedAt: profiles.workEmailVerifiedAt,
+      userId: profiles.userId, verifiedAt: profiles.workEmailVerifiedAt, bouncedAt: profiles.workEmailBouncedAt,
       userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason,
     }).from(profiles)
       .innerJoin(users, eq(users.id, profiles.userId))
@@ -347,7 +348,8 @@ async function companyArrivalItems(
       if (!row.verifiedAt) return false;
       if (row.userSuspended || row.personSuspended || row.reviewReason) return false;
       const verifiedAtMs = new Date(row.verifiedAt).getTime();
-      return Number.isFinite(verifiedAtMs) && verifiedAtMs > notifiedAtMs;
+      if (!Number.isFinite(verifiedAtMs) || verifiedAtMs <= notifiedAtMs) return false;
+      return isReferrerReverifyCurrent(row.verifiedAt, nowMs, row.bouncedAt);
     });
     if (!reachable) continue;
     const companyUrl = companySlug ? `${origin}/explore/${encodeURIComponent(companySlug)}` : `${origin}/jobs?q=${encodeURIComponent(companyName)}`;
@@ -540,7 +542,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
       db: input.db, canonicalPersonId: input.canonicalPersonId, utcDay: input.utcDay,
       companyItems: input.companyItems, jobItems: input.jobItems, nowMs: input.nowMs,
     }));
-  const readDemandJoins = deps.readDemandJoins ?? ((database: Db) => readCompanyReferralDemandJoinNotices(database));
+  const readDemandJoins = deps.readDemandJoins ?? ((database: Db, nowMs?: number) => readCompanyReferralDemandJoinNotices(database, { nowMs }));
 
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "alerts digest disabled" };
@@ -555,7 +557,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
     const origin = originOf();
     let demandNotices: readonly CompanyReferralDemandJoinNotice[] = [];
     try {
-      demandNotices = await readDemandJoins(db as unknown as Db);
+      demandNotices = await readDemandJoins(db as unknown as Db, nowMs);
     } catch {
       // A demand read failure leaves the rest of the digest working (D-1700000).
       demandNotices = [];
@@ -572,7 +574,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
       try {
         const candidate = await loadCandidate(db as unknown as Db, personId);
         if (!candidate) continue;
-        const companyItems = await companyArrivalItems(db as unknown as Db, candidate, origin);
+        const companyItems = await companyArrivalItems(db as unknown as Db, candidate, origin, nowMs);
         const jobItems = await jobDigestItems(db as unknown as Db, candidate, origin, placeMatcher);
         const matchedDemandNotices = candidate.pausedDigestOptOut
           ? []

@@ -13,9 +13,11 @@
  * helpers add no transport of their own, so the consent gate and the
  * sensitive-path guard stay the only gates.
  *
- * A work-email sign-in finished is known only after the verify call accepts
- * the code (REFER-fears-signin, D-511): the finish counter lives beside this
- * one and fires once per successful verify, never on send, selection or error.
+ * A referrer sign-in finished is known only after a successful completion
+ * (REFER-fears-signin, D-511): the finish counter lives beside this one and
+ * fires once per successful work-email code verify, password, passkey or
+ * referrer-plane emailed link, never on send, selection, cancellation, error or
+ * the save-password / save-passkey steps.
  */
 import { trackClarityEvent } from "./clarity";
 import type { ReferDoorAnswer } from "@shared/referDoorContent";
@@ -45,7 +47,7 @@ export function recordReferDoorSignInStart(): void {
   trackClarityEvent(REFER_DOOR_EVENTS.signInStart);
 }
 
-/** A work-email sign-in finished: only after the verify call accepted the code. No identity, no attributes. */
+/** A referrer sign-in finished: once after a successful code, password, passkey or referrer-plane link completion. No identity, no attributes. */
 export function recordReferDoorSignInFinish(): void {
   trackClarityEvent(REFER_DOOR_EVENTS.signInFinish);
 }
