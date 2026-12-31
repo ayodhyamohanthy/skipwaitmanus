@@ -331,6 +331,20 @@ export const GROUPS_READ_31DEC = [
     ],
   },
   {
+    name: "source.queue_position",
+    statements: [
+      ["queue.intuit_position", `SELECT
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.status IN ('verified','failing')
+             AND (s.lastFetchedAt IS NULL OR s.lastFetchedAt < '2026-12-31 05:00:00')) AS dueAtRead,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.status IN ('verified','failing')
+             AND s.lastFetchedAt IS NOT NULL AND s.lastFetchedAt < '2026-12-30 08:00:25') AS aheadOfIntuit,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.status IN ('verified','failing')
+             AND s.lastFetchedAt IS NULL) AS neverFetched,
+          (SELECT COUNT(*) FROM companyJobSources s WHERE s.status IN ('verified','failing')
+             AND s.lastFetchedAt >= '2026-12-30 08:00:25') AS atOrAfterIntuit`],
+    ],
+  },
+  {
     name: "ask.window_2026_12_30T2018Z",
     statements: [
       ["ask.referrals_created", `SELECT COUNT(*) AS rowsInWindow,
