@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, ne, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import type { Express, Request } from "express";
@@ -8,6 +8,7 @@ import { companyDomainSchema } from "../shared/companies";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { getDb, getVerifiedWorkEmailAccess } from "./db";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { defaultReferrerSessionGateDeps, referrerSessionPasses } from "./referrerSessionGate";
 import type { GateIdentity, ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { captureServerError } from "./sentry";
@@ -29,6 +30,9 @@ export async function countColleagueWaitingRequests(userId: number, companyDomai
   if (!database) throw new Error("Colleague invite database unavailable");
   const [viewer] = await database.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1);
   if (!viewer) throw new Error("Colleague invite account unavailable");
+  // D-828 / REFER-colleague-invite-count-family (D-20000000000000000000000): a listed company's exact registered
+  // domains count as one company, matching the inbox waiting-pool count and the admin corridor lists.
+  const { domains } = await resolveListedCompanyDomainFamily(database, companyDomain);
   const [result] = await database.select({ waitingCount: count(referralRequests.id) }).from(referralRequests)
     .innerJoin(jobs, eq(jobs.id, referralRequests.jobId))
     .innerJoin(users, eq(users.id, referralRequests.jobSeekerId))
@@ -36,7 +40,7 @@ export async function countColleagueWaitingRequests(userId: number, companyDomai
     .leftJoin(blockedByViewer, and(eq(blockedByViewer.blockerUserId, userId), eq(blockedByViewer.blockedUserId, users.id)))
     .leftJoin(blockedViewer, and(eq(blockedViewer.blockedUserId, userId), eq(blockedViewer.blockerUserId, users.id)))
     .where(and(
-      eq(jobs.company, companyDomain), eq(referralRequests.status, "pending"),
+      inArray(jobs.company, [...domains]), eq(referralRequests.status, "pending"),
       eq(referralRequests.waitingForCoverage, true), isNull(referralRequests.referrerId),
       ne(users.id, userId), ne(users.role, "admin"), eq(users.suspended, false),
       or(isNull(canonicalPeople.id), eq(canonicalPeople.suspended, false)),

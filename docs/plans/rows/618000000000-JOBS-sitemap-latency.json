@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "jobs-sitemap-latency",
   "branch": "agent/queue/jobs-sitemap-latency-20261231",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-618000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
