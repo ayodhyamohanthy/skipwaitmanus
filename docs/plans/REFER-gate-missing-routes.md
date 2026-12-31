@@ -75,4 +75,5 @@ The full evidence is in the decision, recorded on origin/main `99a93f3e2a` (31 D
 
 ## Status
 
+- REFER-gate-missing-routes: in progress — Claude Code · db76 — 2026-12-31 — branch agent/queue/refer-gate-missing-routes
 - REFER-gate-missing-routes: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-gate-missing-routes-20261231`. `todo`, no claim or build yet.
