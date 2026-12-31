@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-admin-jobs-run-record-readback",
   "branch": "agent/queue/qa-admin-jobs-run-record-readback",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-300000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
