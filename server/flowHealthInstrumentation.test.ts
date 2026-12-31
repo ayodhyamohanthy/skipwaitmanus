@@ -1,7 +1,10 @@
 // D-1406 (ADMIN-instrumentation-health-window): the flow-health instrumentation counts are real
 // COUNT(*) queries over the last 30 days, not a filter over the newest 1,000 activity rows.
+// D-712 / D-393 (a) (ADMIN-instrumentation-sandbox-exclusion): the two fixed sandbox accounts never
+// count in those numbers; null-actor and real-user rows keep counting.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { operationalActivityLogs } from "../drizzle/schema";
+import { operationalActivityLogs, users } from "../drizzle/schema";
+import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
 
@@ -10,8 +13,8 @@ const SINCE = new Date("2026-11-28T00:00:00.000Z");
 const BEFORE_WINDOW = new Date(SINCE.getTime() - 1);
 
 let nextId = 1;
-function activity(action: string, outcome: "success" | "failure" | "denied", createdAt: Date): Row {
-  return { id: nextId++, action, outcome, createdAt };
+function activity(action: string, outcome: "success" | "failure" | "denied", createdAt: Date, actorUserId: number | null = null): Row {
+  return { id: nextId++, actorUserId, action, outcome, createdAt };
 }
 
 describe("countInstrumentationHealth (D-1406)", () => {
@@ -56,6 +59,60 @@ describe("countInstrumentationHealth (D-1406)", () => {
     store.reset([[operationalActivityLogs, [activity("admin.view", "success", new Date(SINCE.getTime() + DAY_MS))]]]);
     const counts = await countInstrumentationHealth(store.db as unknown as Parameters<typeof countInstrumentationHealth>[0], SINCE);
     expect(counts).toEqual({ uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 });
+  });
+
+  it("excludes the two fixed sandbox accounts from all three counts, keeping null-actor and real-user rows (D-712, D-393 (a))", async () => {
+    const SANDBOX_SEEKER = 101;
+    const SANDBOX_REFERRER = 102;
+    const REAL_USER = 103;
+    const inWindow = new Date(SINCE.getTime() + DAY_MS);
+    store.reset([
+      [users, [
+        { id: SANDBOX_SEEKER, email: SANDBOX_SEEKER_EMAIL },
+        { id: SANDBOX_REFERRER, email: SANDBOX_REFERRER_EMAIL },
+        { id: REAL_USER, email: "real@example.test" },
+      ]],
+      [operationalActivityLogs, [
+        // Sandbox rows: same predicates and window, excluded from every count.
+        activity("document.uploaded", "success", inWindow, SANDBOX_SEEKER),
+        activity("sign_in.code", "failure", inWindow, SANDBOX_SEEKER),
+        activity("admin.export", "denied", inWindow, SANDBOX_REFERRER),
+        activity("chat.money_request_detected", "success", inWindow, SANDBOX_SEEKER),
+        activity("chat.money_request_detected", "failure", inWindow, SANDBOX_REFERRER),
+        // Real-user rows with the same predicates still count.
+        activity("document.uploaded", "success", inWindow, REAL_USER),
+        activity("sign_in.code", "failure", inWindow, REAL_USER),
+        activity("admin.export", "denied", inWindow, REAL_USER),
+        activity("chat.money_request_detected", "success", inWindow, REAL_USER),
+        // A row with no actor still counts.
+        activity("document.uploaded", "success", inWindow, null),
+        activity("sign_in.code", "failure", inWindow, null),
+        activity("chat.money_request_detected", "success", inWindow, null),
+        // An out-of-window sandbox row stays outside the window like any other row.
+        activity("document.uploaded", "success", BEFORE_WINDOW, SANDBOX_SEEKER),
+        activity("chat.money_request_detected", "success", BEFORE_WINDOW, SANDBOX_SEEKER),
+      ]],
+    ]);
+
+    const counts = await countInstrumentationHealth(store.db as unknown as Parameters<typeof countInstrumentationHealth>[0], SINCE);
+    expect(counts).toEqual({ uploadedDocuments: 2, recordedFailures: 3, moneyRequestsDetected: 2 });
+  });
+
+  it("keeps counting every matching row when the sandbox account rows do not exist", async () => {
+    const REAL_USER = 103;
+    const inWindow = new Date(SINCE.getTime() + DAY_MS);
+    store.reset([
+      [users, [{ id: REAL_USER, email: "real@example.test" }]],
+      [operationalActivityLogs, [
+        activity("document.uploaded", "success", inWindow, REAL_USER),
+        activity("document.uploaded", "success", inWindow, null),
+        activity("sign_in.code", "denied", inWindow, REAL_USER),
+        activity("chat.money_request_detected", "success", inWindow, REAL_USER),
+      ]],
+    ]);
+
+    const counts = await countInstrumentationHealth(store.db as unknown as Parameters<typeof countInstrumentationHealth>[0], SINCE);
+    expect(counts).toEqual({ uploadedDocuments: 2, recordedFailures: 1, moneyRequestsDetected: 1 });
   });
 
   it("uses the 30-day window and keeps zeros plus the window in the no-database flow-health answer", async () => {

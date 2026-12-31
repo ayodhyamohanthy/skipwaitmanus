@@ -1,7 +1,7 @@
 // AUTOFILL-ui (D-475 (6)(b)): one-tap editable suggestions from an uploaded PDF
 // resume, on /onboarding and /ask. Suggestions never save themselves: the
 // seeker applies them into normal form fields and can edit every field after.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RESUME_AUTOFILL_ENABLED, resumeAutofillResponseSchema, type ResumeAutofillSuggestions } from "@shared/resumeAutofill";
 import { LEVELS, MAX_ROLES, ROLES } from "@shared/seekerSetup";
 import { WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
@@ -86,15 +86,28 @@ export function resumeAutofillPreview(suggestions: ResumeAutofillSuggestions): R
 }
 
 export type ResumeAutofillState =
-  | { readonly state: "idle" | "loading" | "unavailable" }
+  | { readonly state: "idle" | "loading" | "failed" }
   | { readonly state: "ready"; readonly suggestions: ResumeAutofillSuggestions };
 
-/** One bounded suggestion request for an owned PDF attachment; any failure hides the banner. */
+/** The state plus the one lever the visitor has after a failure. */
+export type ResumeAutofillHandle = ResumeAutofillState & { readonly retry: () => void };
+
+/**
+ * AUTOFILL-honest-failure: the request answers two different questions that used to look the same.
+ * `ok: false` means the upload happened but the suggestions could not be read this time - a 503, a
+ * timeout, or a body that did not match the schema - and the step says so instead of hiding the
+ * banner as though no suggestions had been offered.
+ */
+export type ResumeAutofillResult =
+  | { readonly ok: true; readonly suggestions: ResumeAutofillSuggestions }
+  | { readonly ok: false };
+
+/** One bounded suggestion request for an owned PDF attachment. */
 export async function requestResumeAutofill(
   attachmentId: number,
   getToken: () => Promise<string | null>,
   signal?: AbortSignal,
-): Promise<ResumeAutofillSuggestions | null> {
+): Promise<ResumeAutofillResult> {
   try {
     const token = await getToken();
     const response = await fetch("/api/profile/resume-autofill", {
@@ -105,11 +118,11 @@ export async function requestResumeAutofill(
       body: JSON.stringify({ attachmentId }),
       ...(signal ? { signal } : {}),
     });
-    if (!response.ok) return null;
+    if (!response.ok) return { ok: false };
     const parsed = resumeAutofillResponseSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : null;
+    return parsed.success ? { ok: true, suggestions: parsed.data } : { ok: false };
   } catch {
-    return null;
+    return { ok: false };
   }
 }
 
@@ -117,8 +130,12 @@ export function useResumeAutofillSuggestions(
   attachment: { readonly id: number; readonly fileName: string } | null,
   getToken: () => Promise<string | null>,
   enabled: boolean = RESUME_AUTOFILL_ENABLED,
-): ResumeAutofillState {
+): ResumeAutofillHandle {
   const [state, setState] = useState<ResumeAutofillState>({ state: "idle" });
+  // AUTOFILL-honest-failure: a failure is a state the visitor can leave, so a retry re-runs the same
+  // bounded request against the same attachment rather than asking them to upload again.
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
   const id = attachment?.id ?? null;
@@ -130,12 +147,13 @@ export function useResumeAutofillSuggestions(
     }
     const controller = new AbortController();
     setState({ state: "loading" });
-    void requestResumeAutofill(id, getTokenRef.current, controller.signal).then(suggestions => {
-      if (!controller.signal.aborted) setState(suggestions ? { state: "ready", suggestions } : { state: "unavailable" });
+    void requestResumeAutofill(id, getTokenRef.current, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setState(result.ok ? { state: "ready", suggestions: result.suggestions } : { state: "failed" });
     });
     return () => controller.abort();
-  }, [enabled, id, fileName]);
-  return state;
+  }, [enabled, id, fileName, attempt]);
+  return { ...state, retry } as ResumeAutofillHandle;
 }
 
 const LINK_BUTTON = "inline-flex min-h-11 items-center rounded-g-control px-3 text-g-label text-g-ink underline underline-offset-[3px] hover:bg-g-surface-hover focus-visible:shadow-g-focus";
@@ -194,5 +212,27 @@ export function ResumeAutofillBanner({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * AUTOFILL-honest-failure (D-475 (6)(b)): the upload worked, the reading did not. One quiet line in
+ * the banner's place, the manual fields untouched, and a retry that re-runs the same request. It does
+ * not promise the retry will work, because a 503 is not a promise either.
+ */
+export function ResumeAutofillFailure({
+  fileName,
+  onRetry,
+}: {
+  readonly fileName?: string | null;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <p role="status" className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-g-meta text-g-ink-2">
+      <span className="min-w-0 text-pretty">
+        {fileName ? `${fileName} was uploaded, but we couldn't read suggestions from it this time.` : "Your resume was uploaded, but we couldn't read suggestions from it this time."}
+      </span>
+      <button type="button" className={LINK_BUTTON} onClick={onRetry}>Try again</button>
+    </p>
   );
 }

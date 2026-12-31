@@ -77,6 +77,8 @@ import { ReferHandoffError } from "./referHandoffRoutes";
 import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { InsiderPrepNoteError, type InsiderPrepNoteStore } from "./insiderPrepNote";
 import { insiderPrepNoteReadSchema, insiderPrepNoteRequestSchema, insiderPrepNoteSendSchema } from "../shared/insiderPrepNote";
+import { moderationAppealPreviewSchema } from "../shared/appeals";
+import type { AppealResolution, SubmitAppealResult } from "./appeals";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { AccountSessionServiceError, LAG_NOTE } from "./accountSessions";
 import { noShowBanEnabled } from "./noShowGate";
@@ -293,6 +295,9 @@ import {
   agentReferrerInboxResponseSchema,
   agentReferrerSaveRequestSchema,
   agentReferrerSaveResultSchema,
+  agentAppealBodySchema,
+  agentAppealPreviewBodySchema,
+  agentAppealSubmittedSchema,
   agentReferrerAvailabilityRequestSchema,
   agentReferrerAvailabilityResponseSchema,
   agentRequestDetailResponseSchema,
@@ -1650,6 +1655,17 @@ export type SeekerAgentRouteDeps = {
    * answers the store's own `{ requestId, saved }` shape. Optional so an older caller answers 503.
    */
   saveReferralRequest?: (userId: number, requestId: number, saved: boolean) => Promise<{ requestId: number; saved: boolean }>;
+  /**
+   * D-443 (2), AGENT-ACT-moderation-appeal (D-18000000): the grant owner's own moderation appeal
+   * through the same `resolveAppealToken`, `viewerIsDecisionPerson` and `submitModerationAppeal`
+   * store functions the person's /appeal/:token routes call, always on the grant owner's own id;
+   * another person's decision is answered as `{ status: "invalid" }`. Optional so an older caller
+   * answers 503 typed and never calls the store.
+   */
+  appeal?: {
+    preview: (userId: number, token: string) => Promise<AppealResolution>;
+    submit: (userId: number, token: string, statement: string) => Promise<SubmitAppealResult>;
+  };
   /**
    * D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening the grant owner's own referral
    * capacity through the same verified-work-email check, `openCompanyReferralAvailability` store,
@@ -11696,6 +11712,88 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(error.status).json({ error: error.message, code: error.code });
       }
       return noStore(res).status(503).json({ error: "Those payment limits did not save. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-moderation-appeal (D-443 (2), D-18000000): the grant owner's own moderation appeal ----
+  // The same notice token, 14-day window, one-appeal-per-decision and decision-person rules the
+  // person's /appeal/:token routes use, always on the grant owner's own id. The token and statement
+  // travel only in the strict JSON body (never a URL path or query), so they cannot reach an access
+  // log; the audit event carries the outcome only — never the token, its hash, the statement, the
+  // decision kind/id, appeal id or reason.
+  const appealLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+
+  app.post("/api/agent/v1/appeals", appealLimit, async (req, res) => {
+    const action = "agent.appeal_submitted";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.appealScope });
+    }
+    const parsed = agentAppealBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.appealStatement });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.appealUnavailable });
+    };
+    if (!deps.appeal) return unavailable();
+    try {
+      const result = await deps.appeal.submit(grant.userId, parsed.data.token, parsed.data.statement);
+      if (result.status === "invalid") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.appealInvalid });
+      }
+      if (result.status === "expired") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "appeal window closed" });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.appealExpired });
+      }
+      if (result.status === "already_submitted") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "already submitted" });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.appealSubmitted });
+      }
+      const view = agentAppealSubmittedSchema.parse({ appeal: { status: "submitted", submittedAt: result.submittedAt.toISOString() } });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(201).json(view);
+    } catch {
+      return unavailable();
+    }
+  });
+
+  app.post("/api/agent/v1/appeals/preview", appealLimit, async (req, res) => {
+    const action = "agent.appeal_previewed";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.appealScope });
+    }
+    const parsed = agentAppealPreviewBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal body" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.appealStatement });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.appealUnavailable });
+    };
+    if (!deps.appeal) return unavailable();
+    try {
+      const resolved = await deps.appeal.preview(grant.userId, parsed.data.token);
+      if (resolved.status === "invalid" || !resolved.preview) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid appeal" });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.appealInvalid });
+      }
+      const view = moderationAppealPreviewSchema.parse(resolved.preview);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      return unavailable();
     }
   });
 }
