@@ -47,4 +47,4 @@
 
 ## Status
 
-- ADMIN-activation-signin-scope: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check) — 31 Dec 2026, origin/main `636ee9dda7`.
+- ADMIN-activation-signin-scope: in progress — ZCode deepseek-v4.1 · 0bc9 — 2026-12-31 — branch agent/queue/admin-activation-signin-scope.
