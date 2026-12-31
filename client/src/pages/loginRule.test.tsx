@@ -213,6 +213,16 @@ describe("login rule: referrer", () => {
     expect(report, "GoalReport.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
     expect(report).toMatch(/<ReferrerPasskeySignInLink returnTo="\/report" primary=\{false\} \/>/);
     expect(report).toContain("Give referrals? You can");
+    // REFER-circles-signin-gate (D-160000000): the signed-out /circles and /circles/join/:code gates carry the same
+    // referrer work-email door link and passkey link beside the seeker Sign in, and never the hosted AuthKit page.
+    const circles = readFileSync("client/src/pages/goal/circles/GoalCircles.tsx", "utf8");
+    expect(circles, "GoalCircles.tsx must not use the hosted AuthKit page or SignInButton").not.toMatch(/SignInButton|auth\/workos/);
+    expect(circles, "GoalCircles.tsx must use referDoorHref for the referrer work-email sign-in").toContain('referDoorHref("/circles")');
+    expect(circles, "GoalCircles.tsx must keep the invite code in the join gate's work-email door").toContain("referDoorHref(`/circles/join/${code}`)");
+    expect(circles, "GoalCircles.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
+    expect(circles).toMatch(/<ReferrerPasskeySignInLink returnTo="\/circles" primary=\{false\} \/>/);
+    expect(circles).toMatch(/<ReferrerPasskeySignInLink returnTo=\{`\/circles\/join\/\$\{code\}`\} primary=\{false\} \/>/);
+    expect(circles).toContain("Give referrals? You can");
   });
 
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.

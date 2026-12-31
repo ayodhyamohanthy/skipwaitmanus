@@ -1,6 +1,6 @@
 # MONEY-check-status-alert-scan: the money-check alert status reads only the 100 newest alert rows
 
-**Registration only · 31 Dec 2026 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-19000000.md) · `agent/queue/money-check-status-alert-scan` · no dependencies. Implementation needs a separate assignment.
+**Implementation · 31 Dec 2026 · Tier 2 · ROADMAP.** [Decision](../decisions/D-19000000.md) · `agent/queue/money-check-status-alert-scan` · no dependencies.
 
 **Human:** the founder reads `/admin/money-check` ("Keep the money truthful.") to see whether the daily money check's owner alert went out: "Latest attempt", "Last successful delivery" and "Failed sends in the last 7 days". `GET /api/admin/money-check/status` computes those from only the 100 newest `billing.daily_money_check_alert` rows, so after 100 newer failure rows the count caps at 100 and an earlier real success falls outside the slice, showing "Not recorded".
 
@@ -36,7 +36,7 @@ Before the change the helper does not exist and the route reads one page: a fake
 ## Acceptance
 
 - Red-first tests fail before the change (count capped at 100, `lastSuccessAt` null) and pass after; existing status route tests stay green; a page that does not move throws.
-- `pnpm check` and the affected Vitest files (`server/scheduledJobsRoutes.test.ts`) pass; docs-only PR with every check green on the exact head (D-082).
+- `pnpm check` and `server/scheduledJobsRoutes.test.ts` pass. The implementation PR needs green checks on its exact head (D-082).
 
 ## Sources
 
@@ -45,4 +45,4 @@ Before the change the helper does not exist and the route reads one page: a fake
 
 ## Status
 
-- MONEY-check-status-alert-scan: todo — registered by CEO review (D-085, D-515 stand-in — the money and funnel numbers), 31 Dec 2026, origin/main `eecce05d7f`.
+- MONEY-check-status-alert-scan: done — be9569f6ae — GPT-6 · 392d — 2026-12-31 — agent/queue/money-check-status-alert-scan with main ff8c507594. Before the fix, 7 new tests failed and 33 passed. With 120 failures and a prior delivery, the status route reported 100 and null. After the fix, all 40 passed and the same two-page fixture returned 120 and 2026-10-14T08:15:00.300Z. At the real page size of 250, all 560 generated histories matched the full-history summary (up to 2,750 attempts and 12 reads). Type check, token audit, migration lint, deploy triggers and production build passed. Full suite, required CI and live verification pending at handoff. No UI changes.

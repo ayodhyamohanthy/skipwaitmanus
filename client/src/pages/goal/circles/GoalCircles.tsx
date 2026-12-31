@@ -5,7 +5,7 @@
 // themselves; SkipWait never messages anyone (D-087). Mounted only while REFERRAL_CIRCLES_ENABLED.
 // REST routes served by CIRCLE-backend: GET/POST /api/circles, POST /api/circles/join,
 // POST /api/circles/:circleId/invite/revoke.
-import { useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ import {
 } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
 import {
   REFERRAL_CIRCLE_KIND_LABELS, REFERRAL_CIRCLE_KINDS, extractReferralCircleInviteCode,
@@ -43,6 +44,10 @@ const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and
 const NAME_ERROR = "Use a plain circle name of 80 characters or fewer.";
 const CODE_ERROR = "Enter a circle invite link from skipwait.me or its 43-character code.";
 const COPY_FALLBACK = "Copy is unavailable in this browser. Select the link or message text and copy it.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+// PERF-phone-budget-2500-next: the passkey sign-in UI only renders on the signed-out gates; loading it on demand
+// keeps its chunk out of the signed-in circles' first-paint graph.
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 
 type TokenSource = () => Promise<string | null | undefined>;
 
@@ -328,11 +333,21 @@ function CirclesHub() {
       </form>
     </GoalNextStep>
   ) : (
-    <GoalNextStep reason="Sign in to create a circle for your alumni, cohort, friends or laid-off team, or to join one with an invite link.">
-      <div className="mt-4">
-        <GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton>
+    <>
+      <GoalNextStep reason="Sign in to create a circle for your alumni, cohort, friends or laid-off team, or to join one with an invite link.">
+        <div className="mt-4">
+          <GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton>
+        </div>
+      </GoalNextStep>
+      {/* D-716 / D-160000000: a referrer reading /circles gets the work-email-only sign-in, never only the seeker default. */}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="text-g-meta leading-relaxed text-g-ink-3">
+          Give referrals? You can <a href={referDoorHref("/circles")} className={INLINE_LINK}>sign in with your work email</a>.
+        </p>
+        {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+        <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/circles" primary={false} /></Suspense>
       </div>
-    </GoalNextStep>
+    </>
   );
 
   return (
@@ -463,9 +478,19 @@ function JoinCircleView({ code }: { code: string }) {
         ) : !isLoaded ? (
           <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
         ) : !signedIn ? (
-          <GoalNextStep reason="Sign in to join the circle you were invited to. This invite link stays in the address bar until you are signed in.">
-            <div className="mt-4"><GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton></div>
-          </GoalNextStep>
+          <>
+            <GoalNextStep reason="Sign in to join the circle you were invited to. This invite link stays in the address bar until you are signed in.">
+              <div className="mt-4"><GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton></div>
+            </GoalNextStep>
+            {/* D-716 / D-160000000: a referrer opening a circle invite gets the work-email-only sign-in, keeping the invite code in the return target. */}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <p className="text-g-meta leading-relaxed text-g-ink-3">
+                Give referrals? You can <a href={referDoorHref(`/circles/join/${code}`)} className={INLINE_LINK}>sign in with your work email</a>.
+              </p>
+              {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+              <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo={`/circles/join/${code}`} primary={false} /></Suspense>
+            </div>
+          </>
         ) : (
           <GoalNextStep reason="You were invited to join a private circle on SkipWait. Members see only aggregate company coverage — never who works where or who is job-hunting.">
             <div className="mt-4 flex flex-wrap items-center gap-3">

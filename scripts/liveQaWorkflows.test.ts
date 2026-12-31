@@ -240,8 +240,16 @@ describe("live QA referrer-prefs mode", () => {
     expect(job).not.toMatch(/github\.ref }}|schedule|workflow_run|cancel-in-progress|concurrency:/);
   });
 
-  it("keeps the workflow-wide live-qa concurrency without cancelling a run in progress", () => {
-    expect(LIVE_QA).toMatch(/^concurrency:\n {2}group: live-qa\n {2}cancel-in-progress: false\n/m);
+  it("keys the concurrency group by trigger and dispatch mode so a deploy run cannot cancel a pending scheduled run", () => {
+    const block = LIVE_QA.match(/^concurrency:\n(?: {2}.*\n)+/m)?.[0] ?? "";
+    expect(block).toContain("  group: live-qa-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-%s', inputs.mode) || '' }}\n");
+    expect(block).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(block).toContain("  cancel-in-progress: false\n");
+  });
+
+  it("keeps a11y and network on schedule or their own dispatch mode only", () => {
+    expect(LIVE_QA).toContain("\n  a11y:\n    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')\n");
+    expect(LIVE_QA).toContain("\n  network:\n    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')\n");
   });
 
   it("masks both demo passwords first and hands them to the runner only through env", () => {
@@ -292,5 +300,67 @@ describe("live QA referrer-prefs mode", () => {
     // The job and step names the gate reads in earlier runs (scripts/liveQaReferrerPrefs.mjs).
     expect(job).toContain("- name: Prepare, capture and restore\n");
     expect(job).toContain("- name: Recover from the journal\n");
+  });
+});
+
+// QA-live-account-exclusivity (D-150000000): the workflows that sign in as the fixed D-393 demo seeker and
+// referrer share one account lease job, every demo job waits for it, and it is released always.
+const DEVICES_LIVE = readFileSync(path.join(root, ".github/workflows/live-qa-devices-live.yml"), "utf8");
+const jobsBody = (yaml: string) => yaml.slice(yaml.indexOf("\njobs:\n"));
+const jobNamesIn = (yaml: string) => [...jobsBody(yaml).matchAll(/\n {2}([a-z0-9-]+):\n/g)].map(match => match[1]);
+function jobSection(yaml: string, name: string): string {
+  const body = jobsBody(yaml).slice(1);
+  const start = body.indexOf(`  ${name}:\n`);
+  if (start < 0) return "";
+  const rest = body.slice(start);
+  const next = rest.slice(1).search(/\n {2}[a-z0-9-]+:\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+describe("demo-account exclusivity across live-QA workflows (QA-live-account-exclusivity)", () => {
+  const workflows: Array<[string, string]> = [["live-qa.yml", LIVE_QA], ["live-qa-devices-live.yml", DEVICES_LIVE]];
+
+  it("carries a shared demo-accounts-lease job that takes the lease through one contract", () => {
+    for (const [name, yaml] of workflows) {
+      expect(jobNamesIn(yaml), name).toContain("demo-accounts-lease");
+      const leaseJob = jobSection(yaml, "demo-accounts-lease");
+      expect(leaseJob, name).toContain("node scripts/liveQaAccountLease.mjs --account-lease acquire");
+      expect(leaseJob, name).toMatch(/contents: write/);
+    }
+  });
+
+  it("takes and releases the lease with a script that needs no installed package (the lease job runs before pnpm install)", () => {
+    for (const [name, yaml] of workflows) {
+      const leaseJob = jobSection(yaml, "demo-accounts-lease");
+      expect(leaseJob, name).not.toContain("pnpm install");
+      expect(leaseJob, name).not.toContain("scripts/liveQaAgent.mjs");
+    }
+    const leaseScript = readFileSync(path.join(root, "scripts/liveQaAccountLease.mjs"), "utf8");
+    const imports = [...leaseScript.matchAll(/(?:^|\n)\s*import\s+(?:[^"']*?\s+from\s+)?["']([^"']+)["']/g)].map(match => match[1]);
+    expect(imports.filter(specifier => !specifier.startsWith("node:"))).toEqual([]);
+    expect(leaseScript).toContain("--account-lease");
+  });
+
+  it("makes every demo job wait for the lease and releases it with if: always()", () => {
+    for (const [name, yaml] of workflows) {
+      const jobs = jobNamesIn(yaml).filter(job => job !== "demo-accounts-lease" && job !== "demo-accounts-lease-release");
+      expect(jobs.length, name).toBeGreaterThan(0);
+      for (const job of jobs) {
+        expect(jobSection(yaml, job), `${name} ${job}`).toMatch(/needs: (demo-accounts-lease|\[[^\]]*demo-accounts-lease[^\]]*\])/);
+      }
+      const release = jobSection(yaml, "demo-accounts-lease-release");
+      expect(release, name).toContain("if: always()");
+      expect(release, name).toContain("node scripts/liveQaAccountLease.mjs --account-lease release");
+      expect(release, name).toMatch(/contents: write/);
+    }
+  });
+
+  it("keeps each workflow's own concurrency group (the lease is the account contract, not the run queue)", () => {
+    // QA-live-schedule-concurrency (D-70000000): live-qa.yml keys its group by trigger and dispatch mode, so the
+    // deploy trigger can no longer cancel a pending scheduled run; the account lease is the cross-workflow contract.
+    expect(LIVE_QA).toMatch(/concurrency:\n {2}group: live-qa-\$\{\{ github\.event_name \}\}/);
+    expect(LIVE_QA).not.toMatch(/^ {2}group: live-qa$/m);
+    expect(LIVE_QA).toMatch(/concurrency:\n(?: {2}.*\n)+ {2}cancel-in-progress: false/);
+    expect(DEVICES_LIVE).toMatch(/concurrency:\n {2}group: live-qa-devices\n {2}cancel-in-progress: false/);
   });
 });

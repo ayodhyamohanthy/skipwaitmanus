@@ -24,7 +24,7 @@ import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest,
   createdDraft, createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload,
-  newRequestIds, paymentGrantEnabled, pendingSendRequest, proposalFromTool, referrerClaimReleaseBody, resumeAutofillAuditProblem,
+  newRequestIds, ownLedgerUnchanged, paymentGrantEnabled, pendingSendRequest, proposalFromTool, referrerClaimReleaseBody, requestsWithNote, resumeAutofillAuditProblem,
   resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
@@ -446,7 +446,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     summary.ledger.approved = { requestId: request1, entries: spendRows1 };
     const retry1 = await api(seekerCtx, "POST", `/api/assistants/approvals/${approvalId1}/decision`, { decision: "approved", kind: "ask_send" });
     const ledgerAfterRetry = await ledger();
-    requireStep("approval-retry-single-debit", retry1.status >= 400 && ledgerFor(ledgerAfterRetry, request1).spend.length === 1 && JSON.stringify(ledgerAfterRetry) === JSON.stringify(ledgerAfterApprove), `retry HTTP ${retry1.status}; spend rows ${ledgerFor(ledgerAfterRetry, request1).spend.length}`);
+    requireStep("approval-retry-single-debit", retry1.status >= 400 && ledgerFor(ledgerAfterRetry, request1).spend.length === 1 && ownLedgerUnchanged(ledgerAfterApprove, ledgerAfterRetry, request1), `retry HTTP ${retry1.status}; spend rows ${ledgerFor(ledgerAfterRetry, request1).spend.length}; own ledger unchanged ${ownLedgerUnchanged(ledgerAfterApprove, ledgerAfterRetry, request1)}`);
 
     // 5) Decline: an MCP proposal declined at /approve creates no request and spends nothing.
     const attachment2 = await uploadResume();
@@ -480,7 +480,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("grant-revoke-create", Boolean(revokeGrant), `HTTP ${revokeGrantRes.status}`);
     const revokeGrantId = revokeGrant.grantId;
     state.createdGrantIds.add(revokeGrantId);
-    const revokeDraftRes = await agentRequest(revokeGrant.key, "/api/agent/v1/drafts", { method: "POST", data: { companySlug: SANDBOX_COMPANY.slug, targetRoleUrl: SANDBOX_COMPANY.jobUrl, note: `${tag} revoke in flight` } });
+    const revokeNote = `${tag} revoke in flight`;
+    const revokeDraftRes = await agentRequest(revokeGrant.key, "/api/agent/v1/drafts", { method: "POST", data: { companySlug: SANDBOX_COMPANY.slug, targetRoleUrl: SANDBOX_COMPANY.jobUrl, note: revokeNote } });
     const revokeDraft = createdDraft(revokeDraftRes);
     requireStep("draft-revoke", Boolean(revokeDraft), `HTTP ${revokeDraftRes.status}`);
     const revokeSendRes = await agentRequest(revokeGrant.key, `/api/agent/v1/drafts/${revokeDraft.id}/send-request`, { method: "POST", data: {} });
@@ -501,7 +502,6 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const grantsAfterRevoke = await api(seekerCtx, "GET", "/api/seeker/agents");
     const revokedRow = Array.isArray(grantsAfterRevoke.body?.agents) ? grantsAfterRevoke.body.agents.find(agent => agent.id === revokeGrantId) : null;
     requireStep("grant-revoked-status", revokedRow?.status === "revoked", `status ${revokedRow?.status ?? "missing"}`);
-    const revokedBefore = await mine();
     const ledgerBeforeRevoked = await ledger();
     for (const viewport of VIEWPORTS) {
       const page = await seekerCtx.newPage();
@@ -526,7 +526,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const mineAfterRevoked = await mine();
     const ledgerAfterRevoked = await ledger();
     const approval3State = await refreshApproval(approvalId3);
-    requireStep("revoke-no-side-effect", mineAfterRevoked.length === revokedBefore.length && JSON.stringify(ledgerAfterRevoked) === JSON.stringify(ledgerBeforeRevoked) && approval3State?.status === "pending", `requests ${mineAfterRevoked.length}, approval ${approval3State?.status ?? "missing"}`);
+    const revokeOwnRequests = requestsWithNote(mineAfterRevoked, revokeNote);
+    const revokeApprovedRequests = requestsWithNote(mineAfterRevoked, note1);
+    requireStep("revoke-no-side-effect", revokeOwnRequests.length === 0 && revokeApprovedRequests.length === 1 && revokeApprovedRequests[0].id === request1 && ownLedgerUnchanged(ledgerBeforeRevoked, ledgerAfterRevoked, request1) && approval3State?.status === "pending", `new with note ${revokeOwnRequests.length}, own request ${revokeApprovedRequests.length}, own ledger unchanged ${ownLedgerUnchanged(ledgerBeforeRevoked, ledgerAfterRevoked, request1)}, approval ${approval3State?.status ?? "missing"}`);
     const declineRevoked = await api(seekerCtx, "POST", `/api/assistants/approvals/${approvalId3}/decision`, { decision: "declined" });
     requireStep("revoke-approval-cleanup", declineRevoked.status === 200, `HTTP ${declineRevoked.status}`);
     summary.approvals.revoked = approvalId3;
