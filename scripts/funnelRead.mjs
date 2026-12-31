@@ -320,6 +320,33 @@ export const GROUPS = [
  * Counts, statuses and one source row. No account row, no email, no name - the referral read is a
  * count and a status breakdown, never a row per person.
  */
+export const GROUPS_READ_31DEC_D = [
+  {
+    name: "sweep.short_run_shape",
+    statements: [
+      // A run that processed 324 boards and one that processed 753, by provider: which provider's boards are missing
+      // from the short hour. lastFetchedAt only moves when a read publishes, so a provider absent here was not read
+      // successfully in that hour at all.
+      ["sweep.provider_by_hour", `SELECT CASE
+            WHEN s.lastFetchedAt >= '2026-12-31 03:00:25' AND s.lastFetchedAt < '2026-12-31 04:00:25' THEN 'short_0300_324'
+            WHEN s.lastFetchedAt >= '2026-12-31 09:00:25' AND s.lastFetchedAt < '2026-12-31 10:00:25' THEN 'healthy_0900_753'
+            WHEN s.lastFetchedAt >= '2026-12-30 20:00:28' AND s.lastFetchedAt < '2026-12-30 21:00:28' THEN 'short_2000_315'
+            ELSE NULL END AS hourBucket,
+          s.provider AS provider, COUNT(*) AS boards
+        FROM companyJobSources s
+        WHERE s.lastFetchedAt >= '2026-12-30 20:00:28' AND s.lastFetchedAt < '2026-12-31 10:00:25'
+          AND (s.lastFetchedAt < '2026-12-30 21:00:28'
+            OR (s.lastFetchedAt >= '2026-12-31 03:00:25' AND s.lastFetchedAt < '2026-12-31 04:00:25')
+            OR (s.lastFetchedAt >= '2026-12-31 09:00:25' AND s.lastFetchedAt < '2026-12-31 10:00:25'))
+        GROUP BY hourBucket, s.provider
+        ORDER BY hourBucket, boards DESC`],
+      ["sweep.reads_per_hour", `SELECT DATE_FORMAT(s.lastFetchedAt, '%Y-%m-%d %H') AS hourUtc, COUNT(*) AS boardsRead
+        FROM companyJobSources s
+        WHERE s.lastFetchedAt >= '2026-12-30 00:00:00'
+        GROUP BY hourUtc ORDER BY hourUtc`],
+    ],
+  },
+];
 export const GROUPS_READ_31DEC_C = [
   {
     name: "sweep.intuit_detail",
@@ -603,7 +630,7 @@ export async function main() {
       line(`schema.${table}`, missing.length ? `missing:${missing.join(",")}` : "ok");
     }
 
-    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C]) {
+    for (const group of [...GROUPS, ...GROUPS_READ_31DEC, ...GROUPS_READ_31DEC_B, ...GROUPS_READ_31DEC_C, ...GROUPS_READ_31DEC_D]) {
       console.log(`== group ${group.name} ==`);
       for (const [label, sql] of group.statements) {
       assertReadOnly(sql);
