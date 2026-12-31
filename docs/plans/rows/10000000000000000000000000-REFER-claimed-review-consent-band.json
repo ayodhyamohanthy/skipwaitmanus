@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "refer-claimed-review-consent-band",
   "branch": "agent/queue/refer-claimed-review-consent-band-20270101",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-10000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
