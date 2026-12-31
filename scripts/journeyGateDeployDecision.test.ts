@@ -3,6 +3,8 @@
 // branches that matter are "the journeys ran and failed" (broken code: refuse) and "the gate could not run" (broken
 // pipeline: ship the newest qualified commit and name both shas). Collapsing them is the failure this file exists to
 // prevent, so each one is pinned on its own.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GATE_DECISION, journeyGateDeployDecision, main } from "./journeyGateDeployDecision.mjs";
 
@@ -121,5 +123,42 @@ describe("the run summary explains why the tip shipped", () => {
     expect(text).toContain("What this deploy ships: refuse");
     expect(text).toContain("broken pipeline, not broken code");
     expect(text).not.toContain("newest commit a run already qualified");
+  });
+});
+
+// DEPLOY-journeys-gate-decision (owner, 31 Dec 2026): a cancelled gate must not deploy. This is the shape the whole row
+// was opened for - a job that concludes neither success nor failure, and a `needs:` that lets the deploy through because
+// it only ever checked for failure. The reasoning is three links and each one is pinned separately, so a reader sees
+// which link broke rather than only that the chain did.
+describe("a cancelled gate cannot reach production", () => {
+  const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-api.yml"), "utf8");
+  // A job block runs from its own `  name:` line to the next job's, which is the next line at two spaces that starts a
+  // job key. Comment lines sit at two spaces too, so the boundary is a key, not any indented line.
+  const block = (name: string): string => new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z][a-z0-9-]*:\\n|$)`).exec(workflow)?.[0] ?? "";
+
+  it("refuses when the gate was cancelled and reported no verdict", () => {
+    const decision = journeyGateDeployDecision({ gateResult: "cancelled", gateKind: "", tip: TIP, target: TARGET });
+    expect(decision.action).toBe(GATE_DECISION.REFUSE);
+    expect(decision.ship).toBeNull();
+    expect(decision.reason).toContain("no verdict");
+  });
+
+  it("runs the decision job whatever the gate did, so a cancelled gate still gets a decision", () => {
+    // Without `always()` a cancelled gate skips this job, and a skipped job leaves no refusal to read.
+    expect(block("gate-decision")).toContain("    if: always() && needs.resolve-target.outputs.is_tip == 'true'");
+    expect(block("gate-decision")).toContain("needs: [resolve-target, journey-gate]");
+  });
+
+  it("stops the deploy on anything but a successful decision, not merely on a failure", () => {
+    // `result == 'success'` is the clause that covers cancelled and skipped; `!= 'failure'` would let both through.
+    expect(block("deploy")).toContain("needs.gate-decision.result == 'success'");
+    expect(block("deploy")).not.toContain("needs.gate-decision.result != 'failure'");
+  });
+
+  it("makes the refusal red rather than a green run with a skipped deploy", () => {
+    // A skipped deploy that concludes success is the failure shape this row was opened for, so the decision job has to
+    // fail. The exit code is the only thing that turns it red.
+    const decisionScript = readFileSync(path.join(process.cwd(), "scripts", "journeyGateDeployDecision.mjs"), "utf8");
+    expect(decisionScript).toContain("process.exitCode = decision.action === GATE_DECISION.REFUSE ? 1 : 0");
   });
 });
