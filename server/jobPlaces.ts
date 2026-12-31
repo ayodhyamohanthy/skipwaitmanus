@@ -425,8 +425,26 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     // "Washington, D.C." resolves to a place whose own name is Washington, so "Washington" still finds it. The place
     // match itself already happened in `matcher` before this is reached.
     const resolvedIds = resolve([location]).placeIds;
-    const carried = (term: string): boolean =>
-      resolvedIds.length === 0 || resolvedIds.some(id => contexts.get(id)?.terms.has(term) === true);
+    // Carried means the place the value resolved to names it: either the whole term ("washington" for
+    // "Washington, D.C.") or every word of it ("austin tx" for Austin, TX, where the state code is part of the name).
+    // Without the word form, a space-qualified query stopped matching its own place once the value resolved.
+    const carried = (term: string): boolean => {
+      if (resolvedIds.length === 0) return true;
+      const words = term.split(/\s+/).filter(Boolean);
+      const carries = (id: number): boolean => {
+        const terms = contexts.get(id)?.terms;
+        return Boolean(terms && (terms.has(term) || (words.length > 1 && words.every(word => terms.has(word)))));
+      };
+      if (resolvedIds.some(carries)) return true;
+      // A bare name that resolved to a country only is ambiguous, not elsewhere: "Austin" on a board is the city the
+      // reader means even though the gazetteer also holds a dozen others, so the words still decide. Suppressing the
+      // fallback is for a value that resolved to a specific place which does not carry the term ("North York" is
+      // Toronto), never for one that resolved to nothing more specific than a country.
+      return !resolvedIds.some(id => {
+        const kind = contexts.get(id)?.place.kind;
+        return kind === "city" || kind === "region";
+      });
+    };
     if (query.rawTerms.some(term => carried(term) && termIn(term, location))) return true;
     // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
     // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
