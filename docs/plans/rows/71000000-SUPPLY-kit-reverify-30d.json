@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "supply-kit-reverify-30d",
   "branch": "agent/queue/supply-kit-reverify-30d",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-71000000",
   "dependsOn": [],
   "epic": "ROADMAP",
