@@ -135,6 +135,7 @@ export type ReferrerSearchWeeklyRecipient = {
   userId: number; canonicalPersonId: number; email: string | null; companyId: number; companyName: string;
   domains: readonly string[]; notifyDigest: boolean; paused: boolean;
   accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null;
+  workEmailBouncedAt: Date | null;
   userSuspended: boolean; personSuspended: boolean;
 };
 
@@ -1053,6 +1054,7 @@ export async function runReferrerSearchWeeklyNote(
         if (recipient.paused || !recipient.notifyDigest) continue;
         if (recipient.userSuspended || recipient.personSuspended) continue;
         if (recipient.accountType !== "referrer" || !recipient.workEmailDomain || recipient.workEmailVerifiedAt === null) continue;
+        if (!isReferrerReverifyCurrent(recipient.workEmailVerifiedAt, now.getTime(), recipient.workEmailBouncedAt)) continue;
         const count = await tx.countNewMatchingSeekers({ referrer: recipient, since });
         if (count < REFERRER_SEARCH_LIMITS.aggregateMinPeople) continue;
         const eventKey = `referrer-search-weekly:${recipient.canonicalPersonId}:${week}`;
@@ -1385,6 +1387,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
         const rows = await tx.select({
           userId: tables.profiles.userId, accountType: tables.profiles.accountType,
           workEmailDomain: tables.profiles.workEmailDomain, workEmailVerifiedAt: tables.profiles.workEmailVerifiedAt,
+          workEmailBouncedAt: tables.profiles.workEmailBouncedAt,
           notifyDigest: tables.profiles.notifyDigest, paused: tables.profiles.paused,
           email: tables.users.email, userSuspended: tables.users.suspended, canonicalPersonId: tables.users.canonicalPersonId,
           personSuspended: tables.canonicalPeople.suspended,
@@ -1415,6 +1418,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
             userId: row.userId, canonicalPersonId: row.canonicalPersonId, email: row.email, companyId: row.companyId,
             companyName: row.companyName, domains, notifyDigest: row.notifyDigest, paused: row.paused,
             accountType: row.accountType, workEmailDomain: row.workEmailDomain, workEmailVerifiedAt: row.workEmailVerifiedAt,
+            workEmailBouncedAt: row.workEmailBouncedAt ?? null,
             userSuspended: row.userSuspended, personSuspended: Boolean(row.personSuspended),
           });
         }
