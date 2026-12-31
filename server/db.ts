@@ -3395,7 +3395,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     if (input.directReferrerId !== undefined) {
       // D-480: the interested referrer is bound here from the locked interest (never a request body), and must still be a verified employee of this company.
       const direct = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.directReferrerId)).limit(1).for("share"))[0];
-      if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
+      if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains) || !referrerReverifyCurrent(direct.workEmailVerifiedAt, nowMs, direct.workEmailBouncedAt)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
       fastTrackLink = { referrerId: input.directReferrerId, companyDomain };
       directReferral = true;
     }

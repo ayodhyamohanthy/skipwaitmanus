@@ -5,7 +5,7 @@
 // rollback/replay proof lives in server/db.opportunityFirstLook.test.ts.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalPeople, catalogJobs, companies, companyDomains, openReferralConsents,
   openReferralInterests, openReferralOutbox, openReferralTargets, profiles,
@@ -105,7 +105,8 @@ async function refusal(run: () => Promise<unknown>): Promise<OpenReferralInteres
   throw new Error("Expected an OpenReferralInterestError");
 }
 
-afterEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.stubEnv("REVERIFY_ENFORCE", "true"); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 describe("OPEN interest inbox", () => {
   it("lists only this seeker's interests with strict fields and only unattached owned resumes", async () => {

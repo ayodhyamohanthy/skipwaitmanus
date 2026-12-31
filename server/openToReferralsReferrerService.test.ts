@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { OPEN_REFERRAL_POLICY_VERSION, openReferralWeekStart } from "../shared/openToReferrals";
 import { createOpenReferralCursorCodec } from "./openToReferralsCursor";
 import {
@@ -331,20 +331,25 @@ describe("OPEN referrer cards: privacy gates, k-anonymity and the D-471 ceiling"
 
   it("denies a stale or bounced work email on cards, roles and createInterest while a fresh one stays allowed", async () => {
     const DAY = 86_400_000;
-    for (const [name, change] of [
-      ["stale", (state: StoreState) => { state.profiles[0]!.workEmailVerifiedAt = new Date(NOW.getTime() - 31 * DAY); }],
-      ["bounced", (state: StoreState) => { state.profiles[0]!.workEmailBouncedAt = new Date(NOW.getTime() - DAY); }],
-    ] as const) {
-      const { h, service } = harness(3, change);
-      expect((await service.cards(VIEWER, {})).state, name).toBe("denied");
-      expect((await service.roles(VIEWER, {})).state, name).toBe("denied");
-      expect((await service.createInterest(VIEWER, interestBody("unused-card-ref"))).state, name).toBe("denied");
-      expect(h.state.cardGrants, name).toEqual([]);
-      expect(h.state.interests, name).toEqual([]);
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    try {
+      for (const [name, change] of [
+        ["stale", (state: StoreState) => { state.profiles[0]!.workEmailVerifiedAt = new Date(NOW.getTime() - 31 * DAY); }],
+        ["bounced", (state: StoreState) => { state.profiles[0]!.workEmailBouncedAt = new Date(NOW.getTime() - DAY); }],
+      ] as const) {
+        const { h, service } = harness(3, change);
+        expect((await service.cards(VIEWER, {})).state, name).toBe("denied");
+        expect((await service.roles(VIEWER, {})).state, name).toBe("denied");
+        expect((await service.createInterest(VIEWER, interestBody(randomUUID()))).state, name).toBe("denied");
+        expect(h.state.cardGrants, name).toEqual([]);
+        expect(h.state.interests, name).toEqual([]);
+      }
+      const fresh = harness(3, state => { state.profiles[0]!.workEmailVerifiedAt = new Date(NOW.getTime() - 29 * DAY); });
+      expect((await cardsOk(fresh.service)).cards).toHaveLength(3);
+      expect((await fresh.service.roles(VIEWER, {})).state).toBe("ok");
+    } finally {
+      vi.unstubAllEnvs();
     }
-    const fresh = harness(3, state => { state.profiles[0]!.workEmailVerifiedAt = new Date(NOW.getTime() - 29 * DAY); });
-    expect((await cardsOk(fresh.service)).cards).toHaveLength(3);
-    expect((await fresh.service.roles(VIEWER, {})).state).toBe("ok");
   });
 
   it("is released on by default and the rollback switch denies without opening a transaction", async () => {
