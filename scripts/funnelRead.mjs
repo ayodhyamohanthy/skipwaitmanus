@@ -355,9 +355,9 @@ export const GROUPS_READ_31DEC = [
         FROM referralRequests r
         WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'`],
       ["ask.referral_status", `SELECT r.status AS status,
-          COUNT(*) AS rows,
+          COUNT(*) AS rowCount,
           COALESCE(SUM(r.coverageVisibleAt IS NOT NULL), 0) AS coverageVisible,
-          COALESCE(SUM(r.waitingForCoverage = 1), 0) AS waitingForCoverage
+          COALESCE(SUM(r.waitingForCoverage), 0) AS waitingForCoverage
         FROM referralRequests r
         WHERE r.createdAt BETWEEN '2026-12-30 20:17:00' AND '2026-12-30 20:20:00'
         GROUP BY r.status`],
