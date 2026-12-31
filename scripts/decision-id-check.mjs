@@ -20,7 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { parseDecisionFile } from "./nextTaskCore.mjs";
+import { nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
 
 const DECISIONS = "docs/DECISIONS.md";
 const DECISIONS_DIR = "docs/decisions";
@@ -42,11 +42,11 @@ const git = args => execFileSync("git", args, { encoding: "utf8", stdio: ["ignor
 export function decisionRows(text, files = []) {
   const rows = String(text ?? "").split("\n").flatMap(line => {
     const m = ROW_ID.exec(line);
-    return m ? [{ id: m[1], num: Number(m[2]), prefix: line.slice(0, SAME_ROW_PREFIX) }] : [];
+    return m ? [{ id: m[1], prefix: line.slice(0, SAME_ROW_PREFIX) }] : [];
   });
   for (const file of Array.isArray(files) ? files : []) {
     if (!file?.id) continue;
-    rows.push({ id: file.id, num: Number(file.number ?? String(file.id).slice(2)), prefix: `**${file.title ?? ""}**`.slice(0, SAME_ROW_PREFIX) });
+    rows.push({ id: file.id, prefix: `**${file.title ?? ""}**`.slice(0, SAME_ROW_PREFIX) });
   }
   return rows;
 }
@@ -57,7 +57,6 @@ const migrationsOf = paths => (Array.isArray(paths) ? paths : []).flatMap(path =
 });
 
 const maxOf = nums => nums.reduce((max, n) => (n > max ? n : max), 0);
-const decisionId = n => `D-${String(n).padStart(3, "0")}`;
 const migrationNumber = n => String(n).padStart(4, "0");
 
 /**
@@ -69,7 +68,8 @@ export function decisionIdViolations({ head = "", main = "", base = "", headFile
   const headRows = decisionRows(head, headFiles);
   const mainRows = decisionRows(main, mainFiles);
   const baseIds = new Set(decisionRows(base, baseFiles).map(r => r.id));
-  const nextId = decisionId(maxOf([...mainRows, ...headRows].map(r => r.num)) + 1);
+  // D-7663: the next free id is computed from the ids' exact digit order, not from floats two large ids share.
+  const nextId = nextDecisionId([...mainRows, ...headRows].map(r => r.id));
 
   const counts = new Map();
   for (const r of headRows) counts.set(r.id, (counts.get(r.id) ?? 0) + 1);

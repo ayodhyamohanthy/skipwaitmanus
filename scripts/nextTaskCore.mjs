@@ -1019,13 +1019,49 @@ export function decisionFilesIn(dir = "docs/decisions") {
   return names.filter(name => /^D-\d{3,}\.md$/.test(name)).sort().map(name => parseDecisionFile(readFileSync(`${dir}/${name}`, "utf8")));
 }
 
+/**
+ * D-7663: a decision id's canonical digits (no leading zeros), or null when it is not D-<digits>. Above 2^53
+ * Number() collapses distinct ids (Number("5000000000000000000001") === Number("5000000000000000000000")), so
+ * every decision-id comparison goes through the helpers below, never through `entry.number`.
+ */
+export function decisionIdDigits(id) {
+  const match = /^D-(\d+)$/.exec(String(id ?? ""));
+  return match ? match[1].replace(/^0+(?=\d)/, "") : null;
+}
+
+/** D-7663: exact order of two decision ids for any length: more digits is larger, equal length compares lexically. */
+export function compareDecisionIds(a, b) {
+  const left = decisionIdDigits(a);
+  const right = decisionIdDigits(b);
+  if (left === null || right === null) return left === right ? 0 : left === null ? -1 : 1;
+  return left.length - right.length || (left < right ? -1 : left > right ? 1 : 0);
+}
+
+/** D-7663: the next free D-<id> `step` (default 1) above the largest of `ids`, computed with BigInt so ids past 2^53 stay exact. */
+export function nextDecisionId(ids, step = 1) {
+  let max = null;
+  for (const id of ids) if (compareDecisionIds(id, max) > 0) max = id;
+  const digits = max === null ? "0" : decisionIdDigits(max) ?? "0";
+  return `D-${(BigInt(digits) + BigInt(step)).toString().padStart(3, "0")}`;
+}
+
+/** D-7663: a decision magnitude (a BigInt, a safe number, a digit string or a D-<id>) as a non-negative BigInt; 0n when unreadable. */
+export function decisionIdMagnitude(value) {
+  if (typeof value === "bigint") return value > 0n ? value : 0n;
+  if (typeof value === "number") return Number.isSafeInteger(value) && value > 0 ? BigInt(value) : 0n;
+  const text = String(value ?? "");
+  const digits = /^D-/.test(text) ? decisionIdDigits(text) : (/^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, "") : null);
+  return digits === null ? 0n : BigInt(digits);
+}
+
 export function mergeDecisionRegister(entries) {
   const seen = new Set();
   for (const entry of entries) {
     if (seen.has(entry.id)) throw new Error(`duplicate ${entry.id} in the decision register`);
     seen.add(entry.id);
   }
-  return [...entries].sort((a, b) => a.number - b.number);
+  // D-7663: order by the id's exact digit order, not by the float `number` two large ids can share.
+  return [...entries].sort((a, b) => compareDecisionIds(a.id, b.id));
 }
 
 /**
