@@ -213,6 +213,21 @@ export type CatalogFailureKind = "throttled" | "refused" | "passing" | "lasting"
  * cut short or not the board's shape) may clear by itself. Everything else is `lasting`: the board is gone or
  * cannot be read as asked.
  */
+/**
+ * JOBS-refusal-record (31 Dec 2026): how many distinct hosts must refuse us in a row before a provider lane stops.
+ *
+ * A refusal is one board's HTTP answer, so it is host-scoped - for a per-org provider like radancy, two boards refusing
+ * is two employers' own sites refusing, and stopping there starves every employer behind them. But a lane that never
+ * stops, against a provider that is turning us away, spends its whole four-minute budget sending refused requests as
+ * fast as it can, every hour, indefinitely: a 429 is the provider asking us to slow down, and answering it with hundreds
+ * more requests is how a soft block becomes a hard ban, which is the one failure we cannot fix in code.
+ *
+ * Three distinct hosts is the chosen heuristic for "the provider is turning us away" rather than "three employers
+ * decided independently". It is a judgement, not a measurement, and it is a constant so the next person can argue with
+ * it in one place. The streak is per run and resets on any board that answers.
+ */
+export const JOB_CATALOG_REFUSAL_BREAK_HOSTS = 3;
+
 export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind {
   const status = "status" in result ? result.status : undefined;
   if (result.reason === "http_error") {
@@ -549,7 +564,7 @@ export function createJobCatalogSync(
           // The one genuine provider-wide signal is refusals from several different hosts in a row: an auth wall or a
           // revoked key answers the same way for every board behind it, whatever host they sit on. Three distinct hosts
           // is that signal, and only then does the lane stop - saying where, and how many boards it left.
-          if (refusedHosts.size >= 3) {
+          if (refusedHosts.size >= JOB_CATALOG_REFUSAL_BREAK_HOSTS) {
             stoppedAt = source;
             stoppedLane = `${source.provider} ${source.boardToken} after ${refusedHosts.size} hosts refused`;
             unread += Math.max(0, queue.length - queue.indexOf(source) - 1);
@@ -581,7 +596,8 @@ export function createJobCatalogSync(
     if (unread > 0) {
       readNotes.push(`unread boards: ${unread} due board${unread === 1 ? "" : "s"} not read`
         + `${throttledHosts.size > 0 ? ` (throttled hosts backed off: ${Array.from(throttledHosts).slice(0, 5).join(", ")})` : ""}`
-        + `${stoppedLane ? ` (lane stopped at ${stoppedLane})` : ""}`);
+        + `${stoppedLane ? ` (lane stopped at ${stoppedLane})` : ""}`
+        + `${refusedHosts.size > 0 ? ` (refused hosts: ${Array.from(refusedHosts).slice(0, 5).join(", ")})` : ""}`);
     }
     // P0-catalog-sync-overdue (JOBS-engine §3.4): each board's failure is already kept on its own source row (the last
     // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
