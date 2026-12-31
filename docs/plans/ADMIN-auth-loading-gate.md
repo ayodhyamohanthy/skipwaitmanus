@@ -53,3 +53,4 @@ The new pin fails before the change: with `{ isLoaded: false, isSignedIn: false 
 ## Status
 
 - ADMIN-auth-loading-gate: todo — registered 1 Jan 2027 by CEO review D-100000000000000000000000000000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- ADMIN-auth-loading-gate: in progress — DeepSeek · 6b97 — 2027-01-01 — branch agent/queue/admin-auth-loading-gate.
