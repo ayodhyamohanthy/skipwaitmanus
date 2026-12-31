@@ -67,10 +67,28 @@ jobs:
         run: gh pr edit --add-label dependabot-automerge "$PR_URL"
 
   merge-when-tested:
-    if: github.event_name == 'check_suite' && github.event.check_suite.app.slug == 'github-actions'
+    # The payload, not the REST view. On 31 Dec 2026 this job was filtered out of five consecutive check-suite
+    # runs, both jobs skipped with zero steps, while GET /check-suites/<id> for the same suite reported
+    # app.slug = github-actions. Whatever the runner receives does not carry that field, so a condition on it
+    # cannot be trusted: it was removed rather than corrected. Do not put it back.
+    #
+    # What is left is the fact the job needs: a suite that belongs to a pull request. Main-only suites carry
+    # none and skip here by design. Everything else - open, labelled, Dependabot-authored, required jobs
+    # present, head unchanged - is decided by the gate itself, which fails closed.
+    if: github.event_name == 'check_suite' && github.event.check_suite.pull_requests[0] != null
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The payload on the record, so nobody has to reason from the REST view again. A skipped job produces no
+      # log at all, which is why the failure above was invisible: five runs, zero steps, nothing written down.
+      - name: What this event carries
+        run: |
+          echo "event=${{ github.event_name }}"
+          echo "suite=${{ github.event.check_suite.id }} status=${{ github.event.check_suite.status }}"
+          echo "app=${{ github.event.check_suite.app.slug }}"
+          echo "head=${{ github.event.check_suite.head_sha }}"
+          echo "pull_requests=${{ toJSON(github.event.check_suite.pull_requests) }}"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
