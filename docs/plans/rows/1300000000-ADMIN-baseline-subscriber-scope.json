@@ -5,7 +5,7 @@
   "packet": "docs/plans/ADMIN-baseline-subscriber-scope.md",
   "tier": 2,
   "lane": "admin-baseline-subscriber-scope",
-  "branch": "agent/queue/admin-baseline-subscriber-scope",
+  "branch": "agent/queue/admin-baseline-subscriber-scope-20261231",
   "status": "todo",
   "syncedTo": "D-1300000000",
   "dependsOn": [],

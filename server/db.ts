@@ -2143,13 +2143,25 @@ export async function getOrCreateReferrerFastTrackLink(userId: number): Promise<
   throw new Error("We could not create your link");
 }
 
+/**
+ * D-27000000001 (D-494): a personal referral link is unavailable while its owner's work email is stale (>30 days)
+ * or bounced. The fixed sandbox identities stay exempt, as in the create-path eligibility filter (`:3444`); the
+ * sandbox email is read only when the freshness check fails, so the public resolver's projection stays free of
+ * users columns.
+ */
+async function fastTrackOwnerCurrent(db: Pick<LedgerTx, "select">, link: { referrerId: number; workEmailVerifiedAt: Date | string | null; workEmailBouncedAt: Date | string | null }, nowMs: number = Date.now()): Promise<boolean> {
+  if (referrerReverifyCurrent(link.workEmailVerifiedAt, nowMs, link.workEmailBouncedAt)) return true;
+  const [owner] = await db.select({ email: users.email }).from(users).where(eq(users.id, link.referrerId)).limit(1);
+  return isSandboxAccount(owner?.email);
+}
+
 export async function getPublicReferrerFastTrackLink(linkCode: string): Promise<PublicReferralLinkPayload | undefined> {
   const normalizedCode = linkCode.trim().slice(0, 64);
   if (!normalizedCode) return undefined;
   const db = await getDb(); if (!db) return undefined;
-  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
+  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
-  if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
+  if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains) || !(await fastTrackOwnerCurrent(db, link))) return undefined;
   return publicReferralLinkPayload(link.companyDomain, link.vanityAlias);
 }
 
@@ -2158,9 +2170,9 @@ export async function getPublicReferrerFastTrackVanityLink(companySlug: string, 
   const normalizedAlias = vanityAlias.trim().toLowerCase();
   if (!normalizedSlug || !isSafeFastTrackAlias(normalizedAlias)) return undefined;
   const db = await getDb(); if (!db) return undefined;
-  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
+  const result = await db.select({ companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, vanityAlias: referrerFastTrackLinks.vanityAlias, referrerId: referrerFastTrackLinks.referrerId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
-  if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
+  if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains) || !(await fastTrackOwnerCurrent(db, link))) return undefined;
   return publicReferralLinkPayload(link.companyDomain, link.vanityAlias);
 }
 
@@ -2168,9 +2180,9 @@ async function getActiveReferrerFastTrackLink(linkCode: string, queryable?: Pick
   const normalizedCode = linkCode.trim().slice(0, 64);
   if (!normalizedCode) return undefined;
   const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
-  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
+  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
-  if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
+  if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains) || !(await fastTrackOwnerCurrent(db, link))) return undefined;
   return { referrerId: link.referrerId, companyDomain: link.companyDomain };
 }
 
@@ -2179,9 +2191,9 @@ async function getActiveReferrerFastTrackVanityLink(companySlug: string, vanityA
   const normalizedAlias = vanityAlias.trim().toLowerCase();
   if (!normalizedSlug || !isSafeFastTrackAlias(normalizedAlias)) return undefined;
   const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
-  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
+  const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).innerJoin(users, eq(users.id, referrerFastTrackLinks.referrerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true), eq(users.suspended, false), or(isNull(canonicalPeople.id), ne(canonicalPeople.suspended, true)))).limit(1);
   const link = result[0];
-  if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
+  if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains) || !(await fastTrackOwnerCurrent(db, link))) return undefined;
   return { referrerId: link.referrerId, companyDomain: link.companyDomain };
 }
 
@@ -3439,6 +3451,12 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       if (existingForPost) throw new DuplicatePostRequestError();
     }
     const eligibleCandidates=fastTrackLink?await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,workEmailBouncedAt:profiles.workEmailBouncedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(profiles.userId,fastTrackLink.referrerId)):await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,workEmailBouncedAt:profiles.workEmailBouncedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(and(eq(profiles.accountType,"referrer"),inArray(profiles.workEmailDomain,domains),isNotNull(profiles.workEmailVerifiedAt)));
+    // D-27000000001 (D-494): a personal-link owner whose work email went stale or bounced after the resolver read is
+    // refused before any write, so no waiting ask is created pinned to an owner nothing can route to.
+    if (fastTrackLink && !sandbox) {
+      const linkOwner = eligibleCandidates[0];
+      if (linkOwner && !isSandboxAccount(linkOwner.email) && !referrerReverifyCurrent(linkOwner.workEmailVerifiedAt, nowMs, linkOwner.workEmailBouncedAt)) throw new Error(PERSONAL_LINK_UNAVAILABLE);
+    }
     // D-393 (a): a sandbox request reaches the demo referrer alone. The demo referrer is a verified employee of
     // whatever company the request names, for sandbox requests only, so the company-domain and capacity rules
     // that pick real employees do not apply to it — and a missing demo referrer reaches nobody, never a real one.
