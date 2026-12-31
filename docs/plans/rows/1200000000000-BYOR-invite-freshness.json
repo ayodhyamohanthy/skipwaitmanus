@@ -7,7 +7,7 @@
   "lane": "byor-invite-freshness",
   "branch": "agent/queue/byor-invite-freshness-20261231",
   "status": "done",
-  "syncedTo": "D-1200000000000",
+  "syncedTo": "D-100000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
