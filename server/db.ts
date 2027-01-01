@@ -69,6 +69,8 @@ import { readActivationAuthEventsSince, readActivationDraftSavesSince } from "./
 import { buildSandboxFunnelFilter, withoutSandboxAuthEvents } from "./funnelSandboxExclusion";
 import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS } from "./flowHealthFunnel";
 import { countInstrumentationHealth, INSTRUMENTATION_WINDOW_DAYS } from "./flowHealthInstrumentation";
+import { readMonthlySupplyRewardShare } from "./supplyReward";
+import { supplyRewardMonthKey } from "../shared/supplyReward";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { ENV } from "./_core/env";
 import { canAddAlert, normalizeAlertDomain } from "../shared/alerts";
@@ -5071,7 +5073,7 @@ async function readFunnelDailyRows(db: NonNullable<Awaited<ReturnType<typeof get
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsAll: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsAll: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0, windowDays: INSTRUMENTATION_WINDOW_DAYS }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel(), supplyRewardShare: null };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
@@ -5116,6 +5118,19 @@ export async function getReferralFlowHealth() {
     // D-937: aggregate valid job-link preview counts by source and device for the same window.
     readFunnelDailyRows(db, activationSince, nowMs),
   ]);
+  // ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the current UTC month's supply-reward sends
+  // against paid extra-referral sends, from the existing ledger reader. A failed read is null (not
+  // measured), never zero, and never fails the rest of the health answer.
+  const supplyRewardMonth = supplyRewardMonthKey(new Date(nowMs));
+  const supplyRewardShare = await readMonthlySupplyRewardShare(db, supplyRewardMonth)
+    .then(share => ({
+      monthKey: supplyRewardMonth,
+      supplyRewardSends: share.supplyRewardSends,
+      paidExtraSends: share.paidExtraSends,
+      ratio: Number.isFinite(share.ratio) ? share.ratio : null,
+      exceedsTenPercent: share.exceedsTenPercent,
+    }))
+    .catch(() => null);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-1405: only positive safe integers are request ids; anything else in resourceId is ignored.
   const viewedRequestIds = activationRequestViews
@@ -5141,6 +5156,7 @@ export async function getReferralFlowHealth() {
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
     activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
+    supplyRewardShare,
   };
 }
 
