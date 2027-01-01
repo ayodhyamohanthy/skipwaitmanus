@@ -59,3 +59,4 @@ No code, schema, migration, route, switch, environment key, dependency, price, m
 ## Status
 
 - QA-close-fixed-script-fixes: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `a322201971`, 1 Jan 2027; packet and row only, no runtime change.
+- QA-close-fixed-script-fixes: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8679 — 2027-01-02 — branch agent/queue/qa-close-fixed-script-fixes; verifying #7998, #7994 and #7996 on main.
