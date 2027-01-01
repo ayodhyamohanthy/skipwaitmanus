@@ -99,8 +99,10 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
     const slug = pr.head.ref.split("/").at(-1);
     const refs = tryGit("for-each-ref", "--format=%(refname)", `refs/remotes/origin/${pr.head.ref}`,
       `refs/remotes/origin/agent/review/${slug}`, `refs/remotes/origin/agent/heartbeat/${slug}`);
+    // DEPLOY-squash-only: the released commit is one parent (a GitHub squash) or two (a historical merge commit).
+    const parentCount = parents === null ? null : parents.trim().split(/\s+/).length;
     const landed = parents === null || refs === null || ancestry === null ? "unknown"
-      : parents.trim().split(/\s+/).length === 3 && !refs ? "green" : "red";
+      : (parentCount === 2 || parentCount === 3) && !refs ? "green" : "red";
     const prRuns = runs.parse(await get(`/actions/workflows/ci.yml/runs?head_sha=${pr.head.sha}&event=pull_request&per_page=10`));
     const ci = newest(prRuns.workflow_runs.filter(r => r.head_sha === pr.head.sha));
     // D-370 + REL-light2: the required checks on the exact released PR head decide light 2; a failed non-required job
