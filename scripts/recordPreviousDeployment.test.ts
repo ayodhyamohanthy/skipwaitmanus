@@ -94,13 +94,41 @@ describe("the pointer keeps the last generations, not one", () => {
     expect(pointer).toEqual({ origins: [{ origin: "https://ffff6666.skipwait.pages.dev", until: NOW - 60_000 + DEFAULT_GRACE_MS }] });
   });
 
-  it("keeps at most the configured number of generations", async () => {
+  // OPS-asset-retention-window (30 Dec 2026): the window is time, and the count is only a valve. Eighteen deploys
+  // landed in 95 minutes, so an 18-entry cap silently shrank the window to about 95 minutes on exactly the days it
+  // mattered. This is the test that would have caught it: 40 deployments, all inside the window, all kept.
+  it("keeps every deployment inside the window, not the first eighteen", async () => {
     const dir = outDir();
-    const many = Array.from({ length: 30 }, (_, index) => deployment(`gen${String(index).padStart(4, "0")}`, index));
+    const many = Array.from({ length: 40 }, (_, index) => deployment(`gen${String(index).padStart(4, "0")}`, index));
+    const fetchImpl = vi.fn(async () => json({ result: many }));
+    const pointer = await recordPreviousDeployment({ fetchImpl, outDir: dir, accountId: "acct", project: "skipwait", token: "t", now: NOW });
+    expect(pointer.origins).toHaveLength(40);
+    expect(pointer.origins[0].origin).toBe("https://gen0000.skipwait.pages.dev");
+    expect(pointer.origins[39].origin).toBe("https://gen0039.skipwait.pages.dev");
+    expect(String(fetchImpl.mock.calls[0][0])).toContain("per_page=25");
+  });
+
+  it("reads past the first page so the window is not cut at twenty-five deployments", async () => {
+    const dir = outDir();
+    // Two pages of 25, then a short page: 55 production deployments, all inside the window.
+    const pages: Record<string, unknown[]> = {
+      "1": Array.from({ length: 25 }, (_, index) => deployment(`pag${String(index).padStart(4, "0")}`, index)),
+      "2": Array.from({ length: 25 }, (_, index) => deployment(`pag${String(index + 25).padStart(4, "0")}`, index + 25)),
+      "3": Array.from({ length: 5 }, (_, index) => deployment(`pag${String(index + 50).padStart(4, "0")}`, index + 50)),
+    };
+    const fetchImpl = vi.fn(async (url: string) => json({ result: pages[new URL(url).searchParams.get("page") ?? "1"] ?? [] }));
+    const pointer = await recordPreviousDeployment({ fetchImpl, outDir: dir, accountId: "acct", project: "skipwait", token: "t", now: NOW });
+    expect(pointer.origins).toHaveLength(55);
+    expect(pointer.origins[54].origin).toBe("https://pag0054.skipwait.pages.dev");
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("still caps at the configured number, as a valve rather than a window", async () => {
+    const dir = outDir();
+    const many = Array.from({ length: PREVIOUS_DEPLOYMENT_COUNT + 20 }, (_, index) => deployment(`cap${String(index).padStart(4, "0")}`, index));
     const fetchImpl = vi.fn(async () => json({ result: many }));
     const pointer = await recordPreviousDeployment({ fetchImpl, outDir: dir, accountId: "acct", project: "skipwait", token: "t", now: NOW });
     expect(pointer.origins).toHaveLength(PREVIOUS_DEPLOYMENT_COUNT);
-    expect(pointer.origins[0].origin).toBe("https://gen0000.skipwait.pages.dev");
-    expect(String(fetchImpl.mock.calls[0][0])).toContain("per_page=25");
+    expect(pointer.origins[0].origin).toBe("https://cap0000.skipwait.pages.dev");
   });
 });
