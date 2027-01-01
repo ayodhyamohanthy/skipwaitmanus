@@ -1,0 +1,20 @@
+{
+  "id": "DEVICE-MATRIX-ios-small-fallback",
+  "title": "Full-tier device-matrix runs refuse before dispatch since PR #8028: resolveDevices applies the MIN_CDP_IOS_MAJOR filter to the whole webkit pool instead of per class, so the account's only small iPhone (iPhone SE 2022, OS 15) is dropped whenever a modern large iPhone exists and every run fails at resolve with 'the account offers no device for ios-small' (six runs, issue #8067) - fall back per class, prefer a startable modern non-large iPhone when offered, red-first",
+  "row": "QUEUE",
+  "packet": "docs/plans/DEVICE-MATRIX-ios-small-fallback.md",
+  "tier": 2,
+  "lane": "device-matrix-ios-small-fallback",
+  "branch": "agent/queue/device-matrix-ios-small-fallback",
+  "status": "todo",
+  "syncedTo": "D-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270104",
+  "dependsOn": [],
+  "epic": "QUEUE",
+  "owns": [
+    "scripts/browserstack-devices.mjs",
+    "scripts/browserstackDevices.test.ts",
+    "docs/plans/DEVICE-MATRIX-ios-small-fallback.md",
+    "docs/plans/rows/202701020400-DEVICE-MATRIX-ios-small-fallback.json"
+  ],
+  "note": "Refs #8067\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 1 Jan 2027, origin/main 2357abec3d770c5f5384a01482569ea07d998921. Evidence: every open bug issue is carried and no incident is open; issue #8067 (device-matrix, opened 20:46:17Z, six failed-run comments through 22:25:28Z) has no row, packet, decision, branch or open PR. Run 53185686466 (head d1ae9c4a58) resolved ios-small iPhone SE 2022 (OS 15) and ios-large iPhone 16 Pro Max (OS 27) (3 webkit devices); its iOS CDP step then refused the iOS 15 SE. PR #8028 (172b5553de, merged 20:45:22Z) added the MIN_CDP_IOS_MAJOR = 16 webkit filter in scripts/browserstack-devices.mjs:116,129 but applied the old-device fallback globally at :130 (const pool = modern.length ? modern : all) instead of per class, although its comment at :112-115 promises the old device is still resolved when nothing newer is offered. Since then runs 53197191908, 53198295896, 53199107897, 53206360143, 53207970344 and 53208903398 all failed in the resolve step with 'Real-device run refused: the account offers no device for ios-small' - zero devices dispatched. Reproduced on a worktree at 2357abec3d with the account-shaped pool (iPhone SE 2022 ios 15, iPhone 16 Pro Max ios 27, iPad 9th ipados 18, Galaxy S23, Galaxy S23 Ultra): resolveDevices returns four classes and missing [ios-small]; existing test :174-177 passes only [pool[0]] with no modern iOS device. Fix: class-level fallback in resolveDevices, prefer a startable modern non-large iPhone for ios-small when the account lists one, red-first mixed-pool pins in scripts/browserstackDevices.test.ts; verify on the next full-tier device-matrix run after merge and do not close #8067 unless every class is measured. Packet docs/plans/DEVICE-MATRIX-ios-small-fallback.md."
+}
