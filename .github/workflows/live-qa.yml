@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), request-sharing (D-507 dark pre-release probe; reads only), admin-ops (QA admin demo on /admin/flow-health first-answers section at 1280/390/320; reads only), admin-flow-health (QA admin demo on the /admin/flow-health panel sections at 1280/390/320; reads only), or admin-jobs-readback (QA admin demo; bounded job-source refusal, registry import preview, jobs coverage API and /admin panel at 1280/390/320, JobTech readback, and admin demand ranking readback: GET /api/admin/company-referral-demand, /admin/flow-health demand panel at 1280/390/320 and the D-36000000 exclusion check)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), chat-money-guard (fixed demo seeker and referrer chat money-request guard: sandbox conversation, matching notice under the matching message only at 1280/390, sender reminder, one-tap Report to the admin safety queue and dismissal), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), request-sharing (D-507 dark pre-release probe; reads only), admin-ops (QA admin demo on /admin/flow-health first-answers section at 1280/390/320; reads only), admin-flow-health (QA admin demo on the /admin/flow-health panel sections at 1280/390/320; reads only), or admin-jobs-readback (QA admin demo; bounded job-source refusal, registry import preview, jobs coverage API and /admin panel at 1280/390/320, JobTech readback, and admin demand ranking readback: GET /api/admin/company-referral-demand, /admin/flow-health demand panel at 1280/390/320 and the D-36000000 exclusion check)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push, admin-ops, admin-flow-health, admin-jobs-readback]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, referrer-prefs, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push, admin-ops, admin-flow-health, admin-jobs-readback, chat-money-guard]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -56,7 +56,7 @@ jobs:
         run: node scripts/liveQaAccountLease.mjs --account-lease acquire
 
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health' && inputs.mode != 'admin-jobs-readback') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'referrer-prefs' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing' && inputs.mode != 'admin-ops' && inputs.mode != 'admin-flow-health' && inputs.mode != 'admin-jobs-readback' && inputs.mode != 'chat-money-guard') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     needs: demo-accounts-lease
@@ -103,7 +103,7 @@ jobs:
         run: node scripts/liveQaWaitForDeploys.mjs
       - name: Sign in and capture
         id: qa
-        if: ${{ steps.settle.outputs.settled == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ steps.settle.outputs.settled == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'chat-money-guard' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -134,7 +134,7 @@ jobs:
       # Issue #3372: when the settle bound cleanly skipped capture (settled=false), there is no summary by design —
       # never file the misleading run:no-summary bug for a skipped run; a real crash or timeout keeps filing it.
       - name: File bugs for failures
-        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'chat-money-guard' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -1136,8 +1136,66 @@ jobs:
           path: live-qa/request-sharing/
           retention-days: 14
 
+  # QA-live-chat-money-guard (D-12000000000): manual dispatch only. Signs in as the fixed D-393 demo seeker and
+  # referrer and the QA admin demo, opens one sandbox conversation, sends one matching money-request message and one
+  # clean message through the composer, proves the recipient chat-money-notice with its copy under the matching
+  # message only and the sender chat-money-reminder at 1280x900 and 390x844, clicks the notice's one-tap Report,
+  # reads GET /api/admin/safety-reports for the new report (reason "Asked for or offered money", tied to the message
+  # and request) and dismisses it with the existing admin decision payload. Never the founder account; fails closed
+  # without the demo and admin secrets; masks them first.
+  chat-money-guard:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'chat-money-guard'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    needs: demo-accounts-lease
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the chat money guard
+        id: chat_money_guard
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-chat-money-guard.mjs
+      - name: Upload redacted chat money guard evidence
+        if: ${{ always() && hashFiles('live-qa/chat-money-guard/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-chat-money-guard-${{ steps.chat_money_guard.outputs.web_sha || github.run_id }}
+          path: live-qa/chat-money-guard/
+          retention-days: 14
+
   demo-accounts-lease-release:
-    needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing]
+    needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing, chat-money-guard]
     if: always()
     runs-on: ubuntu-latest
     permissions:
