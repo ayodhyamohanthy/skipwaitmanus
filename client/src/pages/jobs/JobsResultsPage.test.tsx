@@ -459,6 +459,64 @@ describe("a link to one role", () => {
     await screen.findByText(/This job is not in these results/);
     expect(screen.queryByText(/We could not load this role/)).toBeNull();
   });
+
+  it("puts a missing role's message before the list and pager on a phone (JOBS-missing-role-phone)", async () => {
+    desktop = false;
+    window.history.replaceState(null, "", "/jobs/999001-missing-role");
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 100, nextOffset: 50 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/jobs/999001") return new Response("null", { status: 404, headers: { "content-type": "application/json" } });
+      return jsonResponse(page);
+    }));
+    mount();
+    const message = await screen.findByText("This job is not in these results. Choose another role or reset your search.");
+    const list = screen.getByRole("list", { name: "Job results" });
+    const pager = document.querySelector('nav[aria-label="Job results pages"]');
+    expect(pager).toBeTruthy();
+    expect(list).toBeTruthy();
+    expect(message.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.compareDocumentPosition(pager as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts an outage's message and retry ahead of the list and pager on a phone (JOBS-missing-role-phone)", async () => {
+    desktop = false;
+    window.history.replaceState(null, "", "/jobs/999002-missing-role");
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 100, nextOffset: 50 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/jobs/999002") return jsonResponse({ error: "unavailable" }, 503);
+      return jsonResponse(page);
+    }));
+    mount();
+    const message = await screen.findByText("We could not load this role. It may still be open.");
+    const retry = screen.getByRole("button", { name: "Try again" });
+    const list = screen.getByRole("list", { name: "Job results" });
+    const pager = document.querySelector('nav[aria-label="Job results pages"]');
+    expect(pager).toBeTruthy();
+    expect(message.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(retry.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(message.compareDocumentPosition(pager as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the missing-role block in the desktop grid's right-hand column (JOBS-missing-role-phone)", async () => {
+    desktop = true;
+    window.history.replaceState(null, "", "/jobs/999003-missing-role");
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 100, nextOffset: 50 });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/jobs/999003") return new Response("null", { status: 404, headers: { "content-type": "application/json" } });
+      return jsonResponse(page);
+    }));
+    mount();
+    const message = await screen.findByText("This job is not in these results. Choose another role or reset your search.");
+    const list = screen.getByRole("list", { name: "Job results" });
+    const grid = message.parentElement;
+    expect(grid?.className).toContain("gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
+    expect(grid?.children[1]).toBe(message);
+    expect(grid?.firstElementChild?.contains(list)).toBe(true);
+    expect(list.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("D-755/D-452 (8): list freshness line", () => {
