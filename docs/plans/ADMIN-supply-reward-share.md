@@ -51,4 +51,4 @@ With `flowHealth.goal.test.tsx` seeded with a `supplyRewardShare` block over 10%
 
 ## Status
 
-- ADMIN-supply-reward-share: todo — registered 1 Jan 2027 by CEO review D-2027010199999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999 (D-085, D-515 stand-in). No build yet.
+- ADMIN-supply-reward-share: done — f3ea0f96c4 — Freebuff · 7a95 — 1 Jan 2027 — took over from DeepSeek · 77c8 (claim quiet past 2 h). Built: `getReferralFlowHealth` returns `supplyRewardShare` for the current UTC month via `readMonthlySupplyRewardShare`, null when unreadable or with no database; optional nullable `supplyRewardShare` in `flowHealthSchema`; Supply-reward guardrail panel on `/admin/flow-health` with over-10%/inside-guardrail/not-measured copy. Red-first tests failed 8/8 before the change and pass after (server/flowHealth.test.ts 18, client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx 87). PR/CI/live evidence in the landing report.

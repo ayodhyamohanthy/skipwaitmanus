@@ -1248,3 +1248,62 @@ describe("admin ops auth loading gate (ADMIN-auth-loading-gate)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the supply-reward guardrail panel
+// states the month's reward sends against paid extra-referral sends and whether the 10%
+// review trigger has been met; absent or null reads as not measured, never zero.
+describe("supply-reward guardrail panel (ADMIN-supply-reward-share)", () => {
+  const SHARE = { monthKey: "2026-12", supplyRewardSends: 2, paidExtraSends: 10, ratio: 0.2, exceedsTenPercent: true };
+  const panel = async () => {
+    const heading = await screen.findByRole("heading", { level: 2, name: "Supply-reward guardrail" });
+    return within(heading.closest("section") as HTMLElement);
+  };
+  const NOTE = "Counts are sends, from the ledger; a month with no paid extra-referral sends with a reward send counts as over.";
+
+  it("shows the review-trigger copy when reward sends exceeded 10% of paid extra-referral sends", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: SHARE }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText(/2026-12/)).toBeTruthy();
+    expect(section.getByText("2")).toBeTruthy();
+    expect(section.getByText("10")).toBeTruthy();
+    expect(section.getByText("20%")).toBeTruthy();
+    expect(section.getByText(/exceeded 10% of paid extra-referral sends/)).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/)).toBeTruthy();
+    expect(section.getByText(NOTE)).toBeTruthy();
+    // The existing panels stay on the page with the new block present.
+    expect(screen.getByText("Requests created")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+  });
+
+  it("shows the inside-guardrail copy at or under 10%", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, ratio: 0.1, exceedsTenPercent: false } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("10%")).toBeTruthy();
+    expect(section.getByText(/inside the 10% guardrail/i)).toBeTruthy();
+    expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+  });
+
+  it("shows the review trigger and Not computable share when paid sends are zero and a reward send exists", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, paidExtraSends: 0, ratio: null, exceedsTenPercent: true } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("Not computable")).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/i)).toBeTruthy();
+  });
+
+  it("shows not measured, never a zero, when the block is absent or null", async () => {
+    for (const supplyRewardShare of [undefined, null]) {
+      const health = supplyRewardShare === undefined ? HEALTH : { ...HEALTH, supplyRewardShare };
+      stub({ health: reply({ health, baseline: BASELINE }) });
+      renderPage(<GoalAdminFlowHealth />);
+      const section = await panel();
+      expect(section.getByText(/Not measured/)).toBeTruthy();
+      expect(section.queryByText("0")).toBeNull();
+      expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+      expect(screen.getByText("Requests created")).toBeTruthy();
+      cleanup();
+    }
+  });
+});

@@ -91,6 +91,8 @@ describe("llms.txt (D-443)", () => {
       "/api/public-proof$",
       "/api/safety-report-reasons$",
       "/api/search",
+      "/api/wall/job-markers$",
+      "/api/wall/job-markers?",
     ]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
@@ -594,6 +596,7 @@ describe("llms.txt (D-443)", () => {
       "/api/landing/wordmarks",
       "/api/safety-report-reasons",
       "/api/mcp/public",
+      "/api/wall/job-markers",
     ]) {
       expect(crawlerMayRead(target), target).toBe(true);
     }
@@ -606,11 +609,30 @@ describe("llms.txt (D-443)", () => {
       "/api/privacy/requests",
       "/api/notifications",
       "/api/admin",
+      "/api/wall/careers-jobs",
+      "/api/wall/job-markers-private",
       "/api/discovered-companies",
       "/api/discovered-companies/jobs/extra",
     ]) {
       expect(crawlerMayRead(target), target).toBe(false);
     }
+  });
+
+  // AGENT-READ-wall-job-markers (D-443, D-568): the public batch marker read is documented and crawler-readable.
+  it("documents the public wall job-markers read, its limits and response shape in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/wall/job-markers"));
+      expect(line, name).toBeDefined();
+      for (const detail of ["public, read-only", "public, max-age=30", "40", "markers", "url", "opportunityId", "closed or expired", "{ \"markers\": [] }", "500", "/ask?post="]) {
+        expect(line, `${name} missing ${detail}`).toContain(detail);
+      }
+      expect(line, name).toContain("no person");
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(crawlerMayRead("/api/wall/job-markers")).toBe(true);
+    expect(crawlerMayRead("/api/wall/job-markers?url=https%3A%2F%2Fexample.test%2Fjob")).toBe(true);
+    expect(crawlerMayRead("/api/wall/careers-jobs")).toBe(false);
+    expect(crawlerMayRead("/api/wall/job-markers-private")).toBe(false);
   });
 
   // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented
