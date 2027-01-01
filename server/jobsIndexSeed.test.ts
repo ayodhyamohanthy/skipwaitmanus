@@ -67,8 +67,13 @@ describe("JOBS_INDEX_SEED_ENTRIES", () => {
     expect(JOBS_INDEX_SEED_PROVEN_COUNT).toBeLessThanOrEqual(JOBS_INDEX_SEED_ENTRIES.length);
   });
 
-  it("keeps every company of the earlier curated list", () => {
-    const domains = new Set(JOBS_INDEX_SEED_ENTRIES.map(entry => entry.domain));
+  // JOBS-seed-accounted-for (owner, 1 Jan 2027): this guarded against a curated company silently disappearing from the
+  // candidate set. A company that moves from the curated list to a recorded board with its own token has not
+  // disappeared - it became strictly more real - and the old assertion could not tell the two apart, so it blocked the
+  // only move that improves coverage. It now asks the question it was protecting: every earlier company is accounted
+  // for, either still curated or present as a recorded board. A company that quietly vanishes from both still fails.
+  it("keeps every company of the earlier curated list, curated or recorded as a board", () => {
+    const domains = new Set([...JOBS_INDEX_SEED_ENTRIES, ...JOBS_INDEX_SEED_BOARD_ENTRIES].map(entry => entry.domain));
     for (const domain of EARLIER_SEED_DOMAINS) expect(domains.has(domain), domain).toBe(true);
   });
 });

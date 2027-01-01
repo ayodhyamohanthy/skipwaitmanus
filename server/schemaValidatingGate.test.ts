@@ -20,9 +20,20 @@ describe("schema validating gate", () => {
   it("answers a retryable 503 for a product route while the schema is validating", async () => {
     const response = await request(appWith(true)).get("/api/company-referrals/1/preview");
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({ ok: false, state: "validating", service: "skipwait-api" });
+    expect(response.body).toEqual({ ok: false, state: "validating", service: "skipwait-api", path: "/api/company-referrals/1/preview" });
     expect(response.headers["retry-after"]).toBe("1");
     expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  // DEPLOY-validating-503-identifiable (1 Jan 2027): the gate answers before routing, so this body is the only thing
+  // an alert or a trace carries. Without the path nobody could say whether the lost request was a person's form or
+  // our own automation. A query string is dropped so a token in one never reaches an alert.
+  it("names the request path, with no query string, and gates a POST like any other method", async () => {
+    const app = appWith(true);
+    app.post("/api/company-referrals/1/review", (_req, res) => res.status(200).json({ ok: true }));
+    const response = await request(app).post("/api/company-referrals/1/review?token=secret-value");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ ok: false, state: "validating", service: "skipwait-api", path: "/api/company-referrals/1/review" });
   });
 
   it("leaves product routes alone when nothing is validating", async () => {

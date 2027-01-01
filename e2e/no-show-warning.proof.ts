@@ -53,13 +53,25 @@ test("the no-show consequence is on the screen where a seeker commits, at 390 an
       if (!line || !button) return null;
       const lineRect = line.getBoundingClientRect();
       const buttonRect = button.getBoundingClientRect();
+      // NO-SHOW-visible-not-merely-present (owner, 1 Jan 2027): a bounding box is not a thing a person can see. A button
+      // with opacity 0 or visibility hidden still has one, so inView and above both passed on a Send nobody could see -
+      // the same family as an assertion that passes on an absent field and a green that means the steps were skipped.
+      const shown = (element: Element) => {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
+      };
       return {
         inView: lineRect.top >= 0 && lineRect.bottom <= window.innerHeight,
         above: lineRect.bottom <= buttonRect.top + 1,
+        sendVisible: shown(button),
+        warningVisible: shown(line),
       };
     });
     expect(placement?.inView, `the warning must be on screen with Send at ${viewport.width}`).toBe(true);
     expect(placement?.above, `the warning must sit above Send at ${viewport.width}`).toBe(true);
+    expect(placement?.sendVisible, `Send must actually be visible, not merely present, at ${viewport.width}`).toBe(true);
+    expect(placement?.warningVisible, `the warning must actually be visible, not merely present, at ${viewport.width}`).toBe(true);
 
     const file = path.join(CAPTURES, `ask-${viewport.width}-at-send.png`);
     const png = await page.screenshot({ path: file, fullPage: false });
