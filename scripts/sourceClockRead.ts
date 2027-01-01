@@ -91,6 +91,17 @@ export async function main() {
     }
     if (report.overdue.length === 0) line("overdue.rows", 0);
 
+    // JOBS-dead-reprobe-visibility (owner, 1 Jan 2027): every non-syncable row, named. A dead or unverified row is
+    // never read by the sweep, so "how many are there and which" is the question a reader asks next and could not
+    // answer from this printout: it listed only the ten nearest their clock. Whether a dead board still publishes is
+    // a separate question, answered by reading the board itself.
+    console.log("== non-syncable rows (never read by the sweep; dead rows wait a week for a re-probe) ==");
+    const nonSyncable = report.entries.filter(entry => entry.status === "dead" || entry.status === "unverified");
+    for (const entry of nonSyncable.sort((a, b) => (a.nextProbeAtMs ?? 0) - (b.nextProbeAtMs ?? 0))) {
+      line(`nonsyncable.${entry.provider}/${entry.boardToken}`, `id=${entry.id} ${describeSourceVisibility(entry, nowMs)}`);
+    }
+    if (nonSyncable.length === 0) line("nonsyncable.rows", 0);
+
     // The rows nearest their clock, so a reader can see what is about to become the next failure rather than only the
     // one that already has.
     const upcoming = report.entries
