@@ -128,7 +128,23 @@ export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN
   }
   const { index, count } = parseShard(shard);
   const sharded = count === 1 ? entries : entries.filter((_, position) => position % count === index - 1);
-  return { scope: wanted, shard: `${index}/${count}`, total: entries.length, count: sharded.length, routes: sharded };
+  // `expected` is the whole set this scope should cover and `count` is this shard's slice. A run that enumerates fewer
+  // pages than the sources hold is the same defect as a shard that silently skipped its steps, so both numbers travel
+  // with the list and the workflow compares them.
+  return {
+    scope: wanted,
+    shard: `${index}/${count}`,
+    expected: entries.length,
+    total: entries.length,
+    count: sharded.length,
+    sources: {
+      router: entries.filter(entry => entry.source === "router").length,
+      sitemap: entries.filter(entry => entry.source === "sitemap").length,
+      sitemapUrls: sitemapPaths(sitemapUrls, origin).length,
+      sitemapLines: sitemapUrls.length,
+    },
+    routes: sharded,
+  };
 }
 
 function main(argv) {
@@ -147,10 +163,11 @@ function main(argv) {
   const out = args.get("out");
   const sitemapUrls = sitemapFile ? readFileSync(sitemapFile, "utf8").split("\n").map(line => line.trim()).filter(Boolean) : [];
   const built = buildMatrixRoutes({ appSource: readFileSync(appPath, "utf8"), sitemapUrls, origin, scope, shard });
-  console.log(`device matrix: scope=${built.scope} shard=${built.shard} total=${built.total} this run=${built.count}`);
+  console.log(`device matrix: scope=${built.scope} shard=${built.shard} expected=${built.expected} this run=${built.count}`);
+  console.log(`device matrix: sources router=${built.sources.router} sitemap=${built.sources.sitemap} (sitemap lines=${built.sources.sitemapLines}, accepted=${built.sources.sitemapUrls})`);
   for (const entry of built.routes) console.log(`  ${entry.path}  (${entry.source})`);
   if (out) {
-    const payload = { origin, scope: built.scope, shard: built.shard, total: built.total, count: built.count, routes: built.routes };
+    const payload = { origin, scope: built.scope, shard: built.shard, expected: built.expected, total: built.total, count: built.count, sources: built.sources, routes: built.routes };
     writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`);
     console.log(`device matrix: wrote ${built.count} route(s) to ${out}`);
   }

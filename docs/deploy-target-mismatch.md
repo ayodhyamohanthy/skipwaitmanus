@@ -149,13 +149,24 @@ Compare the three shas: the run's `head_sha`, the resolved `deploy target`, and 
 ## Witness workflow (1 Jan 2027)
 
 The requested-vs-shipped verdict is its own workflow, `.github/workflows/deploy-verdict.yml`, running
-`scripts/deployVerdict.mjs` on every completed `Deploy API (Cloudflare Containers)` run (`workflow_run`).
-It never deploys and never stops a deploy. It reads the completed run's `head_sha` and the resolve-target
-job log's `deploy requested:` / `deploy target:` pair, asks the compare API for their ancestry, reads the
-live API commit from `/api/health/ready`, and fails its own run loudly naming both shas, the ancestry and
-the live sha when they differ. A run whose resolve-target output carries no target (cancelled before it ran,
-never started, or a refused head) is red naming that fact rather than passing silently. After
-`DEPLOY-honour-dispatched-head` (PR #7924) every run that ships prints `deploy requested` equal to `deploy target`,
-so the witness passes it; the pair is printed by `resolve-target`
-in `.github/workflows/deploy-api.yml`; the in-workflow step added by PR #7840 was removed because every
-mismatched run failed there instead of only reporting the verdict.
+`scripts/deployVerdict.mjs` for every `Deploy API (Cloudflare Containers)` run. It never deploys and never stops a
+deploy. It reads the run's `head_sha` and the resolve-target job log's `deploy requested:` / `deploy target:` pair,
+asks the compare API for their ancestry, reads the live API commit from `/api/health/ready`, and fails its own run
+loudly naming both shas, the ancestry and the live sha when they differ. A run whose resolve-target output carries
+no target (cancelled before it ran, never started, or a refused head) is red naming that fact rather than passing
+silently.
+
+The witness is raised explicitly by `verdict-witness` in `deploy-api.yml` (`needs: [deploy]`, `if: always()`,
+no production step, no checkout) with `gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"`
+under `GH_REPO: ${{ github.repository }}`, for every run - shipped, skipped, refused or cancelled. `GH_REPO` is the
+repository context gh needs because this job has no checkout: Deploy API run 53192209234's verdict-witness log (1 Jan
+2027) answered `failed to run git: fatal: not a git repository` and raised no verdict run, while `continue-on-error`
+kept the job green. It cannot wait for `workflow_run`: every automatic deploy comes
+through `gh workflow run` with the Actions bot's own token, and a `workflow_run` caused by the bot's token raises no
+run (the same finding `DEPLOY-reconcile-on-deploy-completion` records in `deploy-api.yml`). `workflow_run` stays
+for runs that do emit it (a manual dispatch), and `workflow_dispatch` takes a run id for a person.
+
+After `DEPLOY-honour-dispatched-head` (PR #7924) every run that ships prints `deploy requested` equal to
+`deploy target`, so the witness passes it; the pair is printed by `resolve-target` in `.github/workflows/deploy-api.yml`.
+The in-workflow step added by PR #7840 was removed because every mismatched run failed there instead of only
+reporting the verdict.

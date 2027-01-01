@@ -202,8 +202,14 @@ export default function GoalCreateDrive() {
   };
 
   const pageClass = "g-scope mx-auto w-full max-w-xl pb-10";
+  // DRIVE-create-consent-band: on a first-visit phone the pinned consent card sits over the gate's only
+  // commit at 320x568, so the gate's phone spacing collapses by the published band (--sw-consent-height)
+  // and the block pays the band as its scroll margin and bottom reserve; a stored choice (0px band)
+  // leaves today's spacing exactly.
+  const gateClass = "mx-4 my-5 gdesk:mx-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[var(--sw-consent-height,0px)] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:[&>section]:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p]:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>div]:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]";
+  const commitClass = "max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
   const header = (
-    <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
+    <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
       <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
       <p className="mt-2 text-g-meta text-g-ink-2">A public page with 1–10 roles at your own company, open for 30 days. No payment, bonus or guaranteed referral is offered.</p>
     </header>
@@ -222,9 +228,9 @@ export default function GoalCreateDrive() {
     return (
       <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
         {header}
-        <div className="mx-4 my-5 gdesk:mx-5">
+        <div className={gateClass}>
           <GoalNextStep reason="Verify your work email to publish roles for your own company. Colleagues can then co-host the drive.">
-            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><a href={referDoorHref("/drives/new")}>Verify your work email</a></GoalButton></div>
+            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild className={commitClass}><a href={referDoorHref("/drives/new")}>Verify your work email</a></GoalButton></div>
           </GoalNextStep>
         </div>
       </main>
@@ -287,9 +293,9 @@ export default function GoalCreateDrive() {
     return (
       <main data-skipwait-screen="create-drive" data-testid="goal-create-drive" className={pageClass}>
         {header}
-        <div className="mx-4 my-5 gdesk:mx-5">
+        <div className={gateClass}>
           <GoalNextStep reason="Verify your work email to publish roles for your own company. Colleagues can then co-host the drive.">
-            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/drives/new")}`}>Verify your work email</Link></GoalButton></div>
+            <div className="mt-4"><GoalButton variant="primary" touch="large" asChild className={commitClass}><Link href={`/verify?returnTo=${encodeURIComponent("/drives/new")}`}>Verify your work email</Link></GoalButton></div>
           </GoalNextStep>
         </div>
       </main>

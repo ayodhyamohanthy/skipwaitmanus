@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { androidYaml, main, missingDeviceSecrets, planVerdict, sessionsForBuild } from "./browserstack-devices.mjs";
+import { androidYaml, main, missingDeviceSecrets, planVerdict, resolveDevices, sessionsForBuild } from "./browserstack-devices.mjs";
 
 const root = path.resolve(__dirname, "..");
 const workflow = readFileSync(path.join(root, ".github/workflows/live-qa-devices-live.yml"), "utf8");
@@ -128,30 +128,51 @@ describe("QA-device-cloud: the sessions summary reads builds then sessions", () 
   });
 });
 
-// OWNER-PLAN (1 Jan 2027): the account is Automate Desktop and Mobile, a free trial with testing time unlimited to
-// 9 June 2027. That plan reports no minute balance, and before this case the money verdict refused it as "neither a
-// minute balance nor a free/student name" - which would have blocked a run that costs nothing.
+// DEVICE-PLAN: the account's own plan name is "automate mobile", which the free-plan rule already accepts with no
+// minute balance. A plan that reports minutes is decided by the balance, whatever it is called, and a billing marker
+// still refuses - so the name can never outrank a reading.
 describe("the money verdict on the account's own plan", () => {
-  const base = { parallel_sessions_max_allowed: 2, automate_plan: "Automate Desktop and Mobile" };
+  const base = { parallel_sessions_max_allowed: 2, automate_plan: "Automate Mobile" };
 
-  it("accepts the owner's unlimited trial plan, which reports no minute balance", () => {
+  it("accepts the account's plan, which reports no minute balance", () => {
     const verdict = planVerdict(base, 5);
     expect(verdict.ok).toBe(true);
     expect(verdict.reason).toContain("no billing path");
   });
 
-  it("accepts the same state spelled as unlimited", () => {
-    expect(planVerdict({ ...base, automate_plan: "Automate Desktop and Mobile - Unlimited" }, 5).ok).toBe(true);
-  });
-
-  it("still refuses a metered plan that has too few minutes", () => {
+  it("lets a finite balance win over the plan name", () => {
     const verdict = planVerdict({ ...base, automate_minutes_left: 12 }, 5);
     expect(verdict.ok).toBe(false);
     expect(verdict.reason).toContain("12 minutes left");
   });
 
-  it("still refuses a plan it cannot read, and any plan carrying a billing marker", () => {
+  it("refuses a plan it cannot read, and any plan carrying a billing marker", () => {
     expect(planVerdict({ ...base, automate_plan: "Automate Pro" }, 5).ok).toBe(false);
     expect(planVerdict({ ...base, billing_cycle: "monthly" }, 5).ok).toBe(false);
+  });
+});
+
+// DEVICE-CDP-VERSIONS: the provider's Playwright CDP endpoint refuses older iOS outright (iPhone SE 2022 on iOS 15,
+// "Invalid Command", matrix run 53185686466), so a small iPhone comes from a version the transport serves.
+describe("resolving a device the transport can start", () => {
+  const pool = [
+    { id: 1, device: "iPhone SE 2022", os: "ios", version: "15", realMobile: true },
+    { id: 2, device: "iPhone SE 3rd", os: "ios", version: "17", realMobile: true },
+    { id: 3, device: "iPhone 16 Pro Max", os: "ios", version: "18", realMobile: true },
+    { id: 4, device: "iPad 9th", os: "ipados", version: "18", realMobile: true },
+    { id: 5, device: "Samsung Galaxy S23", os: "android", version: "13.0", realMobile: true },
+    { id: 6, device: "Samsung Galaxy S23 Ultra", os: "android", version: "13.0", realMobile: true },
+  ];
+
+  it("picks the newest-supported small iPhone rather than the oldest one offered", () => {
+    const { resolved, missing } = resolveDevices(pool);
+    const small = resolved.find(entry => entry.id === "ios-small");
+    expect(small?.device).toBe("iPhone SE 3rd");
+    expect(missing).toEqual([]);
+  });
+
+  it("still resolves the class when only an old device exists, so the matrix can record it as unavailable", () => {
+    const { resolved } = resolveDevices([pool[0]]);
+    expect(resolved.find(entry => entry.id === "ios-small")?.device).toBe("iPhone SE 2022");
   });
 });

@@ -28,3 +28,22 @@ export function isAdministratorEmail(email: string | null | undefined, configure
   const value = normalize(email);
   return Boolean(value) && administratorEmails(configured).includes(value);
 }
+
+/** D-400: the administrator copy mailbox an operational alert uses when SKIPWAIT_ADMIN_EMAIL names no seat. */
+export const DEFAULT_ADMINISTRATOR_EMAIL = "admin@skipwait.me";
+
+/**
+ * The mailbox(es) an operational alert sends its administrator copy to: the configured seat (SKIPWAIT_ADMIN_EMAIL),
+ * or DEFAULT_ADMINISTRATOR_EMAIL when no seat is configured. The founder receives every alert as its primary, so
+ * the founder address is never returned as a copy.
+ */
+export function administratorCopyRecipients(configured: string | null | undefined = process.env.SKIPWAIT_ADMIN_EMAIL): readonly string[] {
+  const seat = normalize(configured);
+  if (!seat) return [DEFAULT_ADMINISTRATOR_EMAIL];
+  return seat === FOUNDER_SUPER_ADMIN_EMAIL ? [] : [seat];
+}
+
+/** Every recipient of an operational alert: the founder primary first, then the administrator copy mailbox(es), de-duplicated. */
+export function operationalAlertRecipients(configured: string | null | undefined = process.env.SKIPWAIT_ADMIN_EMAIL): readonly string[] {
+  return [FOUNDER_SUPER_ADMIN_EMAIL, ...administratorCopyRecipients(configured)];
+}
