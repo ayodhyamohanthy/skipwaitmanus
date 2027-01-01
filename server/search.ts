@@ -29,7 +29,8 @@ import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
-import { resolveCompanySource } from "./companyDirectorySource";
+import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord } from "./companyDirectorySource";
+import { createDirectoryListCache, DIRECTORY_LIST_MAX_AGE_MS } from "./companyDirectoryListCache";
 import { correctedMixedCompanyQuery, correctedRoleQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
@@ -1582,15 +1583,49 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   });
 }
 
-/** The live directory read: listed rows plus the presence ids, one read of each table. */
+/** What the cache holds: the listed companies, assembled, and the domains that belong to them. */
+type ListedDirectory = { companies: AdminCompany[]; domains: CompanyDomainRecord[] };
+
+/**
+ * The live directory read, built from a cached listing plus one live referrer read.
+ *
+ * DIRECTORY-list-cache (2 Jan 2027): this used to read both whole directory tables on every search, which is what made a
+ * bounded pool refuse thirty concurrent searches. The two whole-table reads now happen at most once per
+ * DIRECTORY_LIST_MAX_AGE_MS per process (companyDirectoryListCache.ts); the referrer read that decides presence stays
+ * live, so presence is as fresh as it was before. `invalidate` is exposed for a caller in this process that has just
+ * written the directory and should not wait out the bound.
+ */
+export function createDirectorySnapshotLoader(resolveSource: () => Promise<CompanyDirectorySource>, options: { maxAgeMs?: number; now?: () => number; log?: (line: string) => void } = {}) {
+  const cache = createDirectoryListCache<ListedDirectory>({
+    maxAgeMs: options.maxAgeMs ?? DIRECTORY_LIST_MAX_AGE_MS,
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.log ? { log: options.log } : {}),
+    load: async () => {
+      const source = await resolveSource();
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const listed = records.filter(record => record.status === "listed");
+      const ids = new Set(listed.map(record => record.id));
+      const own = domains.filter(row => ids.has(row.companyId));
+      return { companies: assembleCompanies(listed, own, new Set<number>()), domains: own };
+    },
+  });
+  return {
+    async load(): Promise<DirectorySnapshot> {
+      const listed = await cache.get();
+      const source = await resolveSource();
+      const candidates = await source.loadReferrerCandidates(Array.from(new Set(listed.domains.map(row => row.domain.trim().toLowerCase()))));
+      return { companies: listed.companies, presentIds: computePresentCompanyIds(listed.domains, candidates) };
+    },
+    invalidate: () => cache.invalidate(),
+    state: () => cache.state(),
+  };
+}
+
+const liveDirectory = createDirectorySnapshotLoader(resolveCompanySource);
+
+/** The live directory read: cached listed rows plus the presence ids from one live referrer read. */
 async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
-  const source = await resolveCompanySource();
-  const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
-  const listed = records.filter(record => record.status === "listed");
-  const ids = new Set(listed.map(record => record.id));
-  const own = domains.filter(row => ids.has(row.companyId));
-  const candidates = await source.loadReferrerCandidates(Array.from(new Set(own.map(row => row.domain.trim().toLowerCase()))));
-  return { companies: assembleCompanies(listed, own, new Set<number>()), presentIds: computePresentCompanyIds(own, candidates) };
+  return liveDirectory.load();
 }
 
 /** MySQL's ICU class for "a letter or digit". Every pattern is a bound parameter, never SQL text. */
