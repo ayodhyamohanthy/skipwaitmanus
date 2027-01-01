@@ -18,6 +18,21 @@ quoted from the run's own output or from production at the time of reading.
 - **5f3a4353 is not an ancestor of 3cbd0d76.** 3cbd0d76 is 24 commits behind main's tip at the time of
   reading. So the commit the run was dispatched for never shipped, and the run said success.
 
+## Second instance, the same shape, later the same morning
+
+- Deploy API run **53090281008**, `workflow_dispatch`, dispatched 2027-01-01T04:45:59Z (10:15:59 IST)
+  for head **82ebecc231306afe8b3b7349dfecaa41b4827d91** (PR #7830).
+- Its `resolve-target` job printed, at 04:47:36Z (10:17:36 IST):
+  `deploy target: c9a9d57fd44588385f7688d1e8922f556911979d`
+- At the time of writing the run was still in flight (deploy job running) and production answered
+  `3cbd0d767dd53d0f6474745dcc767aa15b1522ca`, the previous run's target.
+- c9a9d57f is 26 commits behind main's tip; the dispatched head 82ebecc2 is 15 behind. 3cbd0d76 is an
+  ancestor of c9a9d57f, so this run moves production forward - and still ships a commit that is not the
+  one it was dispatched for, which is the point: the run will report success for a target nobody asked
+  for, and a reader will conclude the head shipped.
+
+Two dispatches in under an hour, two different heads, the same substitution. This is not one bad run.
+
 ## Why it is worse than a plain bug
 
 The run is internally consistent. It resolved a target, built that target, shipped that target, and every
