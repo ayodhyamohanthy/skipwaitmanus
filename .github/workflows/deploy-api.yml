@@ -699,4 +699,8 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # gh resolves the repository from the working directory or GH_REPO; this job has no checkout, so without
+          # GH_REPO it fails "failed to run git: fatal: not a git repository" (Deploy API run 53192209234's
+          # verdict-witness log, 1 Jan 2027) and no verdict run is raised.
+          GH_REPO: ${{ github.repository }}
         run: gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"

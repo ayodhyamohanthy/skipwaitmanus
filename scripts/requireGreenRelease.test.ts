@@ -905,6 +905,10 @@ describe.each([
       const verdictWitnessLines = (wf.jobs.get(verdictWitness) ?? []).join("\n");
       expect(verdictWitnessLines).toContain("if: always()");
       expect(verdictWitnessLines).toContain("gh workflow run deploy-verdict.yml");
+      // Run 53192209234's verdict-witness log (1 Jan 2027): without a checkout gh answers "failed to run git:
+      // fatal: not a git repository" and raises no verdict run, while continue-on-error keeps the job green. The
+      // dispatch must carry GH_REPO so the repo context never depends on a working tree this job does not have.
+      expect(verdictWitnessLines).toContain("GH_REPO: ${{ github.repository }}");
       expect(verdictWitnessLines).toContain("continue-on-error: true");
       for (const s of wf.steps(verdictWitness)) expect(has(s, PRODUCTION)).toBe(false);
     }

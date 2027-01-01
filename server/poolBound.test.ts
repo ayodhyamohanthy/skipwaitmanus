@@ -6,14 +6,15 @@
 //
 // It runs against a socket that accepts and never speaks MySQL, so every connection stays pending and the pool is
 // saturated deterministically with no database, no credentials and no network. The limits are the production ones -
-// ten connections and REQUEST_POOL_QUEUE_LIMIT waiters - so the test saturates the same shape the site runs.
+// REQUEST_POOL_CONNECTION_LIMIT connections and REQUEST_POOL_QUEUE_LIMIT waiters, both derived in dbPoolSizing.ts - so
+// the test saturates the same shape the site runs rather than a shape it used to run.
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import mysql from "mysql2/promise";
 import { describe, expect, it } from "vitest";
-import { isPoolQueueFull, REQUEST_POOL_QUEUE_LIMIT } from "./db";
+import { isPoolQueueFull, REQUEST_POOL_CONNECTION_LIMIT, REQUEST_POOL_QUEUE_LIMIT } from "./db";
 import { POOL_BUSY_MSG, poolBusyError } from "./_core/trpc";
 
-const CONNECTION_LIMIT = 10;
+const CONNECTION_LIMIT = REQUEST_POOL_CONNECTION_LIMIT;
 
 async function silentServer(): Promise<{ port: number; close: () => void }> {
   const sockets: Socket[] = [];
@@ -69,6 +70,8 @@ describe("the request pool's queue bound", () => {
     const busy = poolBusyError(new Error("Queue limit reached"));
     expect(busy?.code).toBe("SERVICE_UNAVAILABLE");
     expect(busy?.message).toBe(POOL_BUSY_MSG);
+    // Drizzle wraps the driver's refusal in a DrizzleQueryError whose cause is the mysql2 error (BUG-8041).
+    expect(isPoolQueueFull(new Error("Failed query: select 1", { cause: new Error("Queue limit reached.") }))).toBe(true);
     // Anything that is not the pool's refusal is left exactly as it was.
     expect(poolBusyError(new Error("connect ECONNREFUSED 127.0.0.1:3306"))).toBeNull();
     expect(poolBusyError(undefined)).toBeNull();

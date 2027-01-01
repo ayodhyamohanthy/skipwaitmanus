@@ -1,0 +1,4 @@
+{
+  "expected404": [],
+  "_comment": "Routes the product genuinely does not serve, where a 404 is the correct answer. Deliberately empty: a route the router declares and the product refuses is a break (the /groups pages while GROUP_PLAN_PAGES_ENABLED is off), and it stays red until the router stops declaring it."
+}

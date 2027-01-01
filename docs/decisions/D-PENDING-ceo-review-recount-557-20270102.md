@@ -1,0 +1,31 @@
+---
+id: D-PENDING
+date: 2027-01-02
+status: active
+affects: none
+---
+**CEO review (D-085, D-515 stand-in — the D-481 final-version list: a switched-off feature with no finishing row): the January 2 recount on main `790ee579a3` (117 commits after §5.56's `a97fbd5a4e`) finds no dark switch, no new switch, no switch value change, no stale switch citation and no new stale switch-state comment; the §0 inventory holds and all 43 code/env `wrangler.jsonc` citations and all 17 `deploy-pages.yml` citations resolve. It registers no row and changes no code.**
+
+CEO review under D-085 and D-515 (stand-in, the D-481 final-version list: a switched-off feature with no finishing row), with D-481, D-31415926535897932384626433832795028841971693993, D-1732050807568877293527446341505872366942805253810380628, D-1414213562373095048801688724209698078569671875376948, D-27182818284590452353602874713526624977, D-3141592653589793238462643383279503, D-77777777777777777777, D-100000000000000000, D-50000000000000000000, D-500000000000, D-153, D-437, D-434 and D-200. Records a clean recount; registers no row and changes no code.
+
+## (1) Evidence, 2 Jan 2027 (origin/main `790ee579a3763a629eb4724e33fabd1a1836bd18`; code, config, rows and open PR files read)
+
+- **No dark switch — the recount.** On main `790ee579a3`, 117 commits after §5.56's `a97fbd5a4e` (272 after §5.55's `03c469f2e0`, 658 after §5.54's `95d711bef6`, 682 after §5.53's `ac890e9c15`, 721 after §5.52's `497ac0df5a`, 790 after §5.51's `3587d8a48`, 880 after §5.50's `f08c89345b`, 1043 after §5.49's `2e1c1722f`), over the same switch set as §5.11–§5.56 — the `= false` constants in `shared/`, `server/` and `client/src/`, the `wrangler.jsonc` vars, the `.github/workflows/deploy-pages.yml` build env, the `.env.example` switches, `server/billingSettings.ts`, every `ENABLED`/`ENABLE` env name read in code, every `runtimeFlag` declaration, every client `VITE_*` flag read and the `%VITE_*%` placeholders in `client/index.html` — there is still no switched-off feature without a finishing row or a recorded deliberate-off decision.
+- **No switch added and no switch value changed since §5.56.** A diff of `wrangler.jsonc`, `.github/workflows/deploy-pages.yml`, `.env.example`, `server/billingSettings.ts`, `shared/runtimeFlag.ts`, `client/index.html`, `shared/clientRouteFlags.ts`, `shared/flagReport.ts` and `server/flagsRoute.ts` over `a97fbd5a4e..790ee579a3` is empty; no new `= false` switch constant, `runtimeFlag` default-false declaration or `VITE_*` flag was added in production code (the added `= false` lines are test state mocks such as `auth.isSignedIn = false` in the new `/drives/new` consent-band test and the `proceed=false` workflow output echo, not switches). One new env read was added, `BRANCH_CLEANUP_RETRY_MS` (`scripts/branch-cleanup.mjs:71`), a retry-delay knob in the branch-cleanup script, not a feature switch.
+- **All 43 code/env citations and all 17 `deploy-pages.yml` citations resolve; §0 Inventory holds.** A re-scan of every `wrangler.jsonc:<line>` citation on `790ee579a3` returns 43 occurrences across 22 files, all resolving to a line holding the named switch; the 17 `deploy-pages.yml:<line>` citation occurrences across 9 files resolve; the §0 inventory citations `wrangler.jsonc:144-146`, `:127`, `:134`, `server/creditCycles.ts:34`, `server/db.ts:6900`, `shared/planFamily.ts:102` and `shared/referrerPasskeys.ts:4` all resolve (no line re-point needed this pass).
+- **Off in production and deliberately off — the same sets as §5.43–§5.56.** `ENABLE_ADMIN_BOOTSTRAP` off by design (`wrangler.jsonc:96`); `GROUP_PLAN_ENABLED` (`wrangler.jsonc:124`) and `VITE_GROUP_PLAN` (`deploy-pages.yml:180`) under `GROUP-release` (owner); `VITE_REASONS_COACH_ENABLED` (`deploy-pages.yml:191`) under `REASONS-coach-release` (owner; server `REASONS_COACH_ENABLED` `:130`); `WHATSAPP_ALERTS_ENABLED`, `PAY_FORWARD_INSIDER_ENABLED`, `GROUP_PLAN_PAGES_ENABLED`, `REACH_TELEMETRY_ENABLED` and `JOIN_COVERAGE_NOTICE_ENABLED` under their rows; the six `RELEASE-nine-switches` flags stay `"true"` (`wrangler.jsonc:127-132`); `JOBS_CACHE_LOG` `"false"` at `wrangler.jsonc:106` is the diagnostic log gate §5.44 recorded; the deliberate-off list is unchanged.
+- **No new stale switch-state comment.** The 117 commits after `a97fbd5a4e` add no production comment calling an on switch off or dark.
+- **Why no new row (rated 3/10).** 117 commits after §5.56 changed no switch, no switch value, no citation and no switch-state comment; the record already holds. **Strongest counterargument:** a clean recount changes nothing a reader needs; it is a spot-check that the D-481 list stays true while the queue had no eligible build for this session (D-515).
+- **No row note needed correction this pass.** §5.44's, §5.45's, §5.48's, §5.49's, §5.50's, §5.51's, §5.52's, §5.53's, §5.54's, §5.55's and §5.56's notes stand; no new sites, no new row.
+
+## (2) What to register
+
+Nothing. No new row and no code change; this PR only adds this decision and the §5.57 recount section.
+
+## Read receipt
+
+- Current main at registration: `790ee579a3763a629eb4724e33fabd1a1836bd18` (2 Jan 2027; `DRIVE-create-consent-band` PR #8030); code, config, rows and open PR files read. No live probe needed; the finding is in code comments and config.
+- Read `AGENTS.md`, `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, `docs/plans/FINAL-open-all.md` (§0, §5.43–§5.56), the newest decisions shown by the picker, and the D-481 list sources (`wrangler.jsonc`, `deploy-pages.yml`, `.env.example`, `server/billingSettings.ts`, `shared/runtimeFlag.ts`, `shared/clientRouteFlags.ts`, `shared/flagReport.ts`, `server/flagsRoute.ts`, `client/index.html`).
+- Previous outcome (repo-only): `DRIVE-create-consent-band` PR #8030 merged as `790ee579a3` (2 Jan 2027); the row's live verification stays with the picker.
+- Goal contribution: the D-481 final-version list's switch record and its inventory stay accurate (D-481, D-068, D-153).
+- Conflicts or missing evidence: none; the decision id is D-PENDING and is assigned at land by `scripts/decision-id-assign.mjs`. `docs/plans/FINAL-open-all.md` overlaps open PRs #7780, #7530, #7305, #5561, #4905 and #3491 in other lines and dated §5.x sections; if another lands first, the next recount re-checks the section numbering and inventory lines against current main.
