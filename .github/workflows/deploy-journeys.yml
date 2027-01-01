@@ -313,6 +313,29 @@ jobs:
           fi
           echo "the image serves $SERVED, which is the resolved target"
 
+      # GATE-fixture-dist (owner, 1 Jan 2027): several journeys start their own `node dist/index.js` from this
+      # checkout on their own port - agent-ask-draft, agent-request-review-state, open-referrals-release,
+      # referrer-search-release, csp-eval-report, bothRolesPromptRelease. The build happens inside the image, so the
+      # runner had no dist at all, and on 1 Jan 2027 every one of those failed with "Cannot find module .../dist/
+      # index.js" or a connection refused to its own port. The gate then reported "the commit is broken" for 62
+      # journeys that had never been given a server.
+      # The image's own dist is copied out rather than rebuilt here: same bytes, the same env the image was built
+      # with, and no second build that could differ from the artifact under test.
+      - name: Give the fixtures the image's own build
+        env:
+          REFERENCE: ${{ needs.image.outputs.reference }}
+        run: |
+          set -euo pipefail
+          echo "infra-dist" > "$RUNNER_TEMP/gate-stage"
+          cid=$(docker create "$REFERENCE")
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          docker cp "$cid:/app/dist" ./dist
+          if [ ! -f dist/index.js ]; then
+            echo "::error title=Gate could not run::the image has no /app/dist/index.js, so the journeys that start their own server cannot run and this shard has no verdict about the site"
+            exit 1
+          fi
+          echo "dist/index.js came from the image: $(du -sh dist | cut -f1), $(find dist -type f | wc -l) files"
+
       - name: Seed the test accounts
         env:
           E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
