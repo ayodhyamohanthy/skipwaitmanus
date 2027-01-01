@@ -1,6 +1,6 @@
 # FINAL-open-all: open every unbuilt or switched-off feature, in priority order (Dec 9 2026)
 
-Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "we are going all in for a final version app so open anything which is not built yet. including Skippy and agent access (both switched off), employer tools, publishing an opening, suggesting a company, reporting a user, data export, account deletion and passkeys.. let agents build priority wise"). Rows live in `docs/plans/assignments.json`. Each row lands alone on green required CI (D-370). Every switch flip still proves itself on the D-393 sandbox first. Real payments, spend, prices, legal text and the founder-locked sign-in rule stay with the owner (D-434).
+Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "we are going all in for a final version app so open anything which is not built yet. including Skippy and agent access (both switched off), employer tools, publishing an opening, suggesting a company, reporting a user, data export, account deletion and passkeys.. let agents build priority wise"). Rows live in `docs/plans/rows/`, one file per row (D-1267). Each row lands alone on green required CI (D-370). Every switch flip still proves itself on the D-393 sandbox first. Real payments, spend, prices, legal text and the founder-locked sign-in rule stay with the owner (D-434).
 
 ## Status
 
@@ -148,7 +148,7 @@ D-516 resolves the mailbox binding within D-393/D-482: the account remains the f
 
 #### 4.2.1 `QA-sandbox-email-transport` (Tier 1, D-516)
 
-The implementation is confined to the row's exact `owns` in `assignments.json`.
+The implementation is confined to the row's exact `owns` in its row file under `docs/plans/rows/` (D-1267).
 
 - Add server-only `server/sandboxEmailTransport.ts` with source constant `SANDBOX_EMAIL_TRANSPORT_ENABLED = false`. Resolve only the normalized exact `SANDBOX_SEEKER_EMAIL` and `SANDBOX_REFERRER_EMAIL` to distinct deterministic tags under `TESTMAIL_NAMESPACE` at `inbox.testmail.app`, using Testmail's documented `{namespace}.{tag}@inbox.testmail.app` format. Strictly validate namespace syntax and length against the official contract before building any address. The namespace is not a full email/URL; no arbitrary domain, display name, CR/LF, delimiter injection or destination override is accepted. No client/body/header/query/account flag selects or changes the route.
 - Change only the provider envelope recipient. Code hashes/storage keys, OTP limits and purposes, original `to` passed to code/link generation, D-406 URL-fragment email, verified aliases, canonical account/person, session and credential identity all retain the fixed reviewer address. The Testmail destination never reaches the identity resolver or work-email enrollment. Use ordinary provider send and normal code verification/consumption; no hardcoded code, code response, alternate privileged login or skipped proof.
