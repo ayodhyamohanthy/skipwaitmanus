@@ -46,6 +46,23 @@ export const STATEMENTS = {
                  COUNT(DISTINCT windowKey) AS windows, MIN(startedAt) AS firstSeen, MAX(startedAt) AS lastSeen
           FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed'
           GROUP BY LEFT(COALESCE(error, ''), 500) ORDER BY failures DESC, lastSeen DESC LIMIT 60`,
+  // SITEMAP-snapshot-identity (2 Jan 2027, coverage lane): 18 companies are state ready with a future validUntil and
+  // still absent from the sitemap. verifiedPublicationFromSnapshot refuses a directory snapshot whose stored identity
+  // domain no longer matches the live directory, so the discriminator is the stored domain against the current primary
+  // domain for the same company. Both columns, one row per ready directory snapshot; the comparison is done in this
+  // file rather than in SQL so an ISO timestamp's fractional seconds cannot decide it by string order.
+  snapshotIdentity: `SELECT c.slug AS slug,
+                 JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.identity.domain')) AS storedDomain,
+                 (SELECT d.domain FROM companyDomains d WHERE d.companyId = c.id AND d.isPrimary = 1 ORDER BY d.id LIMIT 1) AS currentPrimary,
+                 JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.state')) AS state,
+                 JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.validUntil')) AS validUntil,
+                 JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.generatedAt')) AS payloadGeneratedAt,
+                 s.contentLastmod AS contentLastmod,
+                 s.generatedAt AS generatedAt
+          FROM companySeoSnapshots s JOIN companies c ON c.id = s.companyId
+          WHERE JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.identity.kind')) = 'directory'
+            AND JSON_UNQUOTE(JSON_EXTRACT(s.payload, '$.state')) = 'ready'
+          ORDER BY c.slug`,
   // The rows behind those groups, so each string can be tied to the window it came from rather than counted blind.
   catalogFailureRows: `SELECT windowKey, startedAt, processedCount, failedCount, LEFT(COALESCE(error, ''), 500) AS error
           FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed' ORDER BY id DESC LIMIT 60`,
@@ -162,6 +179,34 @@ export async function main() {
         );
       }
     }
+    console.log("== sitemap snapshot identity ==");
+    {
+      const [rows] = await connection.query(assertReadOnly(STATEMENTS.snapshotIdentity));
+      const nowMs = Date.parse(new Date(meta[0].now).toISOString());
+      const NAMED = ["avent", "diligencesquared", "hevo-data", "intuit", "lucid-motors", "makersite-gmbh"];
+      const future = rows.filter(row => {
+        const until = Date.parse(String(row.validUntil ?? ""));
+        return Number.isFinite(until) && until > nowMs;
+      });
+      const mismatch = future.filter(row => String(row.storedDomain ?? "").toLowerCase() !== String(row.currentPrimary ?? "").toLowerCase());
+      const missingPrimary = future.filter(row => row.currentPrimary === null);
+      const lastmodAfter = future.filter(row => row.contentLastmod && row.payloadGeneratedAt && Date.parse(new Date(row.contentLastmod).toISOString()) > Date.parse(String(row.payloadGeneratedAt)));
+      line("snapshot.readyDirectory", rows.length);
+      line("snapshot.futureValidUntil", future.length);
+      line("snapshot.domainMismatch", mismatch.length);
+      line("snapshot.noPrimaryDomain", missingPrimary.length);
+      line("snapshot.contentLastmodAfterGenerated", lastmodAfter.length);
+      for (const row of mismatch) line(`mismatch.${row.slug}`, `stored=${row.storedDomain ?? "-"} currentPrimary=${row.currentPrimary ?? "-"} validUntil=${row.validUntil ?? "-"}`);
+      for (const row of missingPrimary) line(`noPrimary.${row.slug}`, `stored=${row.storedDomain ?? "-"} validUntil=${row.validUntil ?? "-"}`);
+      for (const slug of NAMED) {
+        const row = rows.find(entry => entry.slug === slug);
+        if (!row) { line(`named.${slug}`, "no ready directory snapshot"); continue; }
+        const until = Date.parse(String(row.validUntil ?? ""));
+        const isFuture = Number.isFinite(until) && until > nowMs;
+        line(`named.${slug}`, `stored=${row.storedDomain ?? "-"} currentPrimary=${row.currentPrimary ?? "-"} same=${String(row.storedDomain ?? "").toLowerCase() === String(row.currentPrimary ?? "").toLowerCase()} future=${isFuture} validUntil=${row.validUntil ?? "-"} lastmod=${stamp(row.contentLastmod)} generatedAt=${row.payloadGeneratedAt ?? "-"}`);
+      }
+    }
+
     console.log("== job-catalog-sync failures, grouped by error ==");
     const [groups] = await connection.query(assertReadOnly(STATEMENTS.catalogFailures));
     if (!groups.length) line("catalog.groups", 0);
