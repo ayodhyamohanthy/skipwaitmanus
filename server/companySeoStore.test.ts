@@ -3,7 +3,7 @@ import { companySeoSnapshots } from "../drizzle/schema";
 import { COMPANY_SEO_ENABLED } from "../shared/companySeo";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import {
-  createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
+  COMPANY_SEO_REFRESH_DUE_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
   type CompanySeoRowAdapter, type CompanySeoStoreRow,
 } from "./companySeoStore";
 import { COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_CANDIDATES } from "./companySeoRefresh";
@@ -211,7 +211,7 @@ describe("durable company SEO storage state machine", () => {
   it("accepts the full refresh batch as a due bound and filters the rows it returns", async () => {
     const d = durable(), cutoff = NOW - 50 * 60_000;
     const rows = [
-      ...Array.from({ length: COMPANY_SEO_REFRESH_BATCH - 1 }, (_, index) => successful(`firm${index}.com`, NOW - 60 * 60_000)),
+      ...Array.from({ length: COMPANY_SEO_REFRESH_BATCH - 2 }, (_, index) => successful(`firm${index}.com`, NOW - 60 * 60_000)),
       { ...reserved("reserved-seo.com"), updatedAt: new Date(cutoff) },
       successful("recent-seo.com"),
     ];
@@ -220,7 +220,7 @@ describe("durable company SEO storage state machine", () => {
       calls.push({ before, limit }); return rows;
     } });
     const result = await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, NOW);
-    expect(result).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
+    expect(result).toHaveLength(COMPANY_SEO_REFRESH_BATCH - 1);
     expect(result).not.toContain("recent-seo.com");
     expect(calls).toEqual([{ before: new Date(cutoff), limit: COMPANY_SEO_REFRESH_BATCH }]);
   });
@@ -269,11 +269,14 @@ describe("durable company SEO storage state machine", () => {
   it("rejects invalid due bounds before adapter access", async () => {
     const d = durable(), scan = vi.fn(async () => []);
     const store = createCompanySeoStore({ ...d.adapter, scanRefreshDue: scan });
-    for (const limit of [0, 26, 1.5, NaN, Infinity])
+    for (const limit of [0, COMPANY_SEO_REFRESH_DUE_MAX + 1, 1.5, NaN, Infinity])
       await expect(store.listRefreshDue(limit, NOW)).rejects.toThrow("Invalid company SEO store arguments");
     for (const nowMs of [NaN, NOW + 0.5])
       await expect(store.listRefreshDue(1, nowMs)).rejects.toThrow("Invalid company SEO store arguments");
     expect(scan).not.toHaveBeenCalled();
+  });
+  it("keeps the due-read bound at or above the refresh batch", () => {
+    expect(COMPANY_SEO_REFRESH_BATCH).toBeLessThanOrEqual(COMPANY_SEO_REFRESH_DUE_MAX);
   });
   it("sanitizes missing and failing due scans", async () => {
     const d = durable();
