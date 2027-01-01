@@ -1,6 +1,6 @@
 # FUNNEL-ref-scope: the D-054 activation funnel's Seen, Accepted and Referred steps count views and transitions by admin-role, suspended and operator-domain accounts
 
-**Registration only · 1 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997.md) · `agent/queue/funnel-ref-scope` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 1 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270102000000000000000000000000000000000000000000.md) · `agent/queue/funnel-ref-scope` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** the owner opens `/admin/flow-health` to read the D-054 activation funnel: of the requests sent in the 30-day window, how many a verified referrer saw, how many were accepted, how many ended referred. Every other number on that read excludes admin-role, suspended and operator-domain accounts (D-807, D-1000000000, D-40000000000), but the Seen, Accepted and Referred steps count a view activity row or a transition event by any actor: an admin-role, suspended or operator-domain account that viewed or acted on a real request advances the funnel.
 
@@ -43,7 +43,7 @@
 - Code on origin/main `b210b26074`: `shared/activationFunnel.ts:85-86,169-174,219-220,283-297,308-315,335-338,371-376,453`; `server/db.ts:5186-5202,5226-5228,5248`; `server/privateReferralRoutes.ts:2298,2324`; `server/companyOutcomeCounts.ts:32-45`; `server/flowBaseline.ts:33-37`; `server/flowBaselineSource.ts:50`.
 - Tests: `shared/activationFunnel.test.ts` (seen/accepted/referred cases at :94-160, :248-265); `server/flowHealth.test.ts`.
 - Probe: temporary `shared/activationFunnel.probe.test.ts` — `{"visit":null,"sign_in":0,"ask_drafted":null,"request_sent":1,"seen_by_referrer":1,"accepted":1,"referred":1}`; deleted after.
-- Decisions: D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997, D-054, D-1405, D-807, D-1000000000, D-40000000000, D-4000000000, D-153, D-437, D-434, D-200, D-085, D-515.
+- Decisions: D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270102000000000000000000000000000000000000000000, D-054, D-1405, D-807, D-1000000000, D-40000000000, D-4000000000, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
 

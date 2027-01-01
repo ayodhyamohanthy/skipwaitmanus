@@ -1,13 +1,13 @@
 {
   "id": "FUNNEL-ref-scope",
-  "title": "The D-054 activation funnel's Seen by a verified referrer, Accepted and Referred steps count referrer-side view activity rows and transition events from admin-role, suspended and operator-domain accounts: shared/activationFunnel.ts:368-376 reads viewedRequestIds and transitions with no actor field at all, and server/db.ts:5191-5202 selects neither actorUserId nor the joined account scope on the activation-transition and referrer-view reads, while the request, sign-in and draft cohorts exclude those accounts (D-807, D-1000000000, D-40000000000) - add the actor scope to both reads and skip excluded actors before a view or transition counts toward Seen, Accepted or Referred (D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997, D-054, D-1405, D-807, D-1000000000, D-40000000000, D-4000000000, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "title": "The D-054 activation funnel's Seen by a verified referrer, Accepted and Referred steps count referrer-side view activity rows and transition events from admin-role, suspended and operator-domain accounts: shared/activationFunnel.ts:368-376 reads viewedRequestIds and transitions with no actor field at all, and server/db.ts:5191-5202 selects neither actorUserId nor the joined account scope on the activation-transition and referrer-view reads, while the request, sign-in and draft cohorts exclude those accounts (D-807, D-1000000000, D-40000000000) - add the actor scope to both reads and skip excluded actors before a view or transition counts toward Seen, Accepted or Referred (D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270102000000000000000000000000000000000000000000, D-054, D-1405, D-807, D-1000000000, D-40000000000, D-4000000000, D-153, D-437, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/FUNNEL-ref-scope.md",
   "tier": 2,
   "lane": "funnel-ref-scope",
   "branch": "agent/queue/funnel-ref-scope",
   "status": "todo",
-  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997",
+  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270102000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
