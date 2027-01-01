@@ -329,7 +329,17 @@ const presentCompanies = (ids?: ReadonlySet<number>): SQL => {
 };
 const hasPostedSalary = sql`(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)`;
 
-function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
+/**
+ * JOBS-search-one-match (owner, 1 Jan 2027): the clauses every facet branch applies - the row is open, its company
+ * is listed, its source is verified, and it matches the text. Split out of predicates() so the combined aggregate
+ * statement can evaluate this once in a CTE instead of once per branch: the EXPLAIN ANALYZE of the shipped shape
+ * shows the same full-text index search and the same join repeated in all six branches, 18-20ms and 4,730 rows each,
+ * and the six branch times sum to the 1,175ms a facet-cache miss costs on the live site.
+ *
+ * The filter clauses below stay in their own function because a facet must be able to ignore its own filter: that is
+ * what makes "remote" show the other work modes' counts rather than only its own.
+ */
+function matchPredicates(query: JobsResultsQuery): SQL {
   const clauses: SQL[] = [sql`j.closedAt IS NULL`, sql`s.status = 'verified'`, sql`c.status = 'listed'`];
   if (query.q) {
     const titlePredicate = titleSearchPredicate(query.q);
@@ -341,6 +351,12 @@ function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, loca
       clauses.push(terms ? sql`(${titlePredicate} OR ${terms})` : titlePredicate);
     }
   }
+  return sql.join(clauses, sql` AND `);
+}
+
+/** The filters a branch applies, minus the one facet it is counting. TRUE when the request set none. */
+function filterPredicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
+  const clauses: SQL[] = [];
   if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
   if (query.company?.length && except !== "companies") {
     clauses.push(sql`c.slug IN (${sql.join(query.company.map(slug => sql`${slug}`), sql`, `)})`);
@@ -353,7 +369,11 @@ function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, loca
   if (query.postedSalary && except !== "postedSalary") clauses.push(hasPostedSalary);
   if (query.referrer && except !== "referrer") clauses.push(presentCompanies(presentIds));
   if (query.industry && except !== "industries") clauses.push(sql`c.industry = ${query.industry}`);
-  return sql.join(clauses, sql` AND `);
+  return clauses.length > 0 ? sql.join(clauses, sql` AND `) : sql`TRUE`;
+}
+
+function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
+  return sql`${matchPredicates(query)} AND ${filterPredicates(query, now, except, locationFilter, presentIds)}`;
 }
 
 function buildSummaryQuery(query: JobsResultsQuery, now: Date, where: SQL, presentIds?: ReadonlySet<number>, locationFirstFilter?: SQL): SQL {
@@ -456,7 +476,15 @@ export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, loca
 export function buildCombinedAggregateQuery(input: JobsResultsQuery, now: Date, locationFilter?: SQL, presentIds?: ReadonlySet<number>, locationFirstFilter?: SQL): SQL {
   const query = jobsResultsQuerySchema.parse(input);
   z.date().parse(now);
-  const where = predicates(query, now, undefined, locationFilter, presentIds);
+  // JOBS-search-one-match: the match is computed once, into a materialised id set, and every branch joins back to it
+  // on the primary key. MySQL materialises a CTE that more than one branch references, so the full-text search and
+  // the three-way join happen once per request instead of once per branch.
+  const matched = sql`SELECT j.id AS id ${source} WHERE ${matchPredicates(query)}`;
+  const fromMatched = sql`FROM matched m
+  INNER JOIN catalogJobs j ON j.id = m.id
+  INNER JOIN companies c ON c.id = j.companyId
+  INNER JOIN companyJobSources s ON s.id = j.sourceId AND s.companyId = j.companyId`;
+  const where = filterPredicates(query, now, undefined, locationFilter, presentIds);
   // The same keys buildSummaryQuery emits, in the same conditional order, so summaryRow's strictObject
   // validates the parsed object exactly as it validates the row today.
   const summary: SQL[] = [sql`'total', COUNT(*)`];
@@ -490,8 +518,7 @@ export function buildCombinedAggregateQuery(input: JobsResultsQuery, now: Date, 
     // ANY_VALUE around the grouped expression, not the bare one: MySQL's only_full_group_by matches a
     // SELECT item to its GROUP BY item syntactically, and an expression nested inside JSON_OBJECT is not
     // recognised as the same expression - it refuses the statement instead.
-    return sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', ${sqlString(facet)}, 'a', ANY_VALUE(${grouped}), 'b', '') AS payload, COUNT(*) AS n ${source}
-      WHERE ${predicates(query, now, dimension, locationFilter, presentIds)} ${extra} GROUP BY ${grouped}`;
+    return sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', ${sqlString(facet)}, 'a', ANY_VALUE(${grouped}), 'b', '') AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, dimension, locationFilter, presentIds)} ${extra} GROUP BY ${grouped}`;
   };
   const facetBranches: SQL[] = [
     facetBranch("levels", sql`j.level`, "levels"),
@@ -501,26 +528,20 @@ export function buildCombinedAggregateQuery(input: JobsResultsQuery, now: Date, 
   if (query.employmentType) facetBranches.push(facetBranch("employmentTypes", sql`j.employmentType`, "employmentTypes", sql`AND j.employmentType IS NOT NULL AND j.employmentType <> 'unknown'`));
   if (query.posted) {
     for (const [window, days] of Object.entries(JOBS_RESULTS_POSTED)) {
-      facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'posted', 'a', ${sqlString(window)}, 'b', '') AS payload, COUNT(*) AS n ${source}
-        WHERE ${predicates(query, now, "posted", locationFilter, presentIds)} AND ${recent(now, days)}`);
+      facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'posted', 'a', ${sqlString(window)}, 'b', '') AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "posted", locationFilter, presentIds)} AND ${recent(now, days)}`);
     }
   }
-  if (query.postedSalary) facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'postedSalary', 'a', 'posted', 'b', '') AS payload, COUNT(*) AS n ${source}
-    WHERE ${predicates(query, now, "postedSalary", locationFilter, presentIds)} AND ${hasPostedSalary}`);
-  if (query.referrer) facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'referrer', 'a', 'verified', 'b', '') AS payload, COUNT(*) AS n ${source}
-    WHERE ${predicates(query, now, "referrer", locationFilter, presentIds)} AND ${presentCompanies(presentIds)}`);
+  if (query.postedSalary) facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'postedSalary', 'a', 'posted', 'b', '') AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "postedSalary", locationFilter, presentIds)} AND ${hasPostedSalary}`);
+  if (query.referrer) facetBranches.push(sql`SELECT 'facet' AS kind, JSON_OBJECT('facet', 'referrer', 'a', 'verified', 'b', '') AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "referrer", locationFilter, presentIds)} AND ${presentCompanies(presentIds)}`);
 
   const branches: SQL[] = [
-    sql`SELECT 'summary' AS kind, JSON_OBJECT(${sql.join(summary, sql`, `)}) AS payload, COUNT(*) AS n ${source} WHERE ${where}`,
-    sql`SELECT 'locations' AS kind, JSON_OBJECT('locations', ANY_VALUE(j.locations), 'workMode', ANY_VALUE(j.workMode)) AS payload, COUNT(*) AS n ${source}
-      WHERE ${predicates(query, now, "locations", locationFilter, presentIds)} GROUP BY SHA2(j.locations, 256), j.workMode`,
-    sql`SELECT 'companies' AS kind, JSON_OBJECT('slug', ANY_VALUE(c.slug), 'name', ANY_VALUE(c.name)) AS payload, COUNT(*) AS n ${source}
-      WHERE ${predicates(query, now, "companies", locationFilter, presentIds)} GROUP BY c.id, c.slug, c.name`,
-    sql`SELECT 'industries' AS kind, JSON_OBJECT('value', ANY_VALUE(c.industry)) AS payload, COUNT(*) AS n ${source}
-      WHERE ${predicates(query, now, "industries", locationFilter, presentIds)} AND c.industry <> '' GROUP BY c.industry`,
+    sql`SELECT 'summary' AS kind, JSON_OBJECT(${sql.join(summary, sql`, `)}) AS payload, COUNT(*) AS n ${fromMatched} WHERE ${where}`,
+    sql`SELECT 'locations' AS kind, JSON_OBJECT('locations', ANY_VALUE(j.locations), 'workMode', ANY_VALUE(j.workMode)) AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "locations", locationFilter, presentIds)} GROUP BY SHA2(j.locations, 256), j.workMode`,
+    sql`SELECT 'companies' AS kind, JSON_OBJECT('slug', ANY_VALUE(c.slug), 'name', ANY_VALUE(c.name)) AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "companies", locationFilter, presentIds)} GROUP BY c.id, c.slug, c.name`,
+    sql`SELECT 'industries' AS kind, JSON_OBJECT('value', ANY_VALUE(c.industry)) AS payload, COUNT(*) AS n ${fromMatched} WHERE ${filterPredicates(query, now, "industries", locationFilter, presentIds)} AND c.industry <> '' GROUP BY c.industry`,
     ...facetBranches,
   ];
-  return sql.join(branches, sql` UNION ALL `);
+  return sql`WITH matched AS (${matched}) ${sql.join(branches, sql` UNION ALL `)}`;
 }
 
 /** One combined-aggregate row: the branch it came from, its JSON payload, and its own count. */
