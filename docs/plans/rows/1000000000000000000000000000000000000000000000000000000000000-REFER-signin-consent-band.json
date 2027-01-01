@@ -5,7 +5,7 @@
   "packet": "docs/plans/REFER-signin-consent-band.md",
   "tier": 2,
   "lane": "refer-signin-consent-band",
-  "branch": "agent/queue/refer-signin-consent-band-20270101",
+  "branch": "agent/queue/refer-signin-consent-band-20270101-20270101",
   "status": "todo",
   "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000",
   "dependsOn": [],
