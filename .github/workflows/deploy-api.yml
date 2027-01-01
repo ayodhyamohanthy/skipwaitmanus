@@ -551,46 +551,6 @@ jobs:
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git worktree add --detach .deploy-assertion "$GITHUB_SHA"
           node .deploy-assertion/scripts/assertDeployShipped.mjs
-      - name: The commit this run was asked for is the commit it shipped
-        # DEPLOY-requested-vs-resolved (owner, 1 Jan 2027): "success" must mean the run shipped what it was dispatched
-        # for, not merely that it shipped what it resolved. Run 53088125303 was dispatched for 5f3a4353, resolved
-        # 3cbd0d76, shipped it, and every job passed; production answered a commit 24 behind main while the run read
-        # green. The comparison is its own step, with both values printed, so the log carries the pair rather than
-        # requiring someone to diff two jobs.
-        #
-        # It runs after the deploy on purpose. A target that is behind is still progress, and refusing to deploy would
-        # leave production frozen - worse than shipping the older commit and saying so out loud. What must not happen is
-        # a green run for a commit nobody asked for.
-        if: always() && steps.changes.outputs.classification == 'runtime'
-        env:
-          REQUESTED: ${{ github.sha }}
-          RESOLVED: ${{ needs.resolve-target.outputs.target }}
-        run: |
-          set -euo pipefail
-          echo "requested: $REQUESTED"
-          echo "resolved:  $RESOLVED"
-          if [ -n "$REQUESTED" ] && [ "$REQUESTED" = "$RESOLVED" ]; then
-            echo "this run shipped the commit it was dispatched for"
-            exit 0
-          fi
-          relation="unknown (ancestry could not be read on this runner)"
-          git fetch --no-tags --depth=100 origin main >/dev/null 2>&1 || true
-          if git merge-base --is-ancestor "$RESOLVED" "$REQUESTED" 2>/dev/null; then
-            relation="resolved is an ancestor of requested: the resolver chose an older commit"
-          elif git merge-base --is-ancestor "$REQUESTED" "$RESOLVED" 2>/dev/null; then
-            relation="requested is an ancestor of resolved"
-          fi
-          echo "::error title=Shipped a commit this run was not dispatched for::requested $REQUESTED, resolved and shipped $RESOLVED - $relation"
-          {
-            echo "### Deploy API shipped a different commit than the one it was asked for"
-            echo ""
-            echo "- requested: \`$REQUESTED\`"
-            echo "- resolved and shipped: \`$RESOLVED\`"
-            echo "- ancestry: $relation"
-            echo ""
-            echo "The deploy itself ran, so production moved. This verdict is red because the run did not ship what it was dispatched for. Evidence and the fix shape: docs/deploy-target-mismatch.md."
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit 1
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
@@ -677,6 +637,61 @@ jobs:
   # DEPLOY-behind-check-in-deploys (D-1107): the same behind-main check the cron cannot schedule, run where a
   # deploy just happened, so a gap is reported by an event rather than by a throttled clock.
   # It waits on the release gate like every other job (D-082): when the gate is skipped no deploy happened.
+  shipped-as-asked:
+    name: the commit this run was asked for is the commit it shipped
+    # DEPLOY-verdict-survives-a-skip (owner, 1 Jan 2027): the first attempt at this check lived inside the deploy job, and
+    # run 53094223516 proved that is the wrong place - resolve-target resolved a target that was already live, so
+    # release-gate and every job after it were skipped, the deploy job never ran, and the run concluded SUCCESS having
+    # shipped nothing while the head it was dispatched for was 970f4bfe. A verdict that disappears with the work it is
+    # meant to judge is the same defect one layer down.
+    #
+    # So the verdict is its own job, always, after the deploy whatever the deploy decided. It fails the run and never
+    # stops a deploy: a target behind the head is still progress, and a deploy path that refuses everything is worse
+    # than one that ships an older commit and says so out loud.
+    needs: [resolve-target, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare the requested head with the resolved target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ github.sha }}
+          RESOLVED: ${{ needs.resolve-target.outputs.target }}
+          LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: |
+          set -euo pipefail
+          echo "requested:    $REQUESTED"
+          echo "resolved:     $RESOLVED"
+          echo "live before:  $LIVE_BEFORE"
+          echo "deploy job:   $DEPLOY_RESULT"
+          if [ -n "$REQUESTED" ] && [ "$REQUESTED" = "$RESOLVED" ]; then
+            echo "this run shipped the commit it was dispatched for"
+            exit 0
+          fi
+          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RESOLVED...$REQUESTED" --jq .status 2>/dev/null || echo unknown)
+          case "$relation" in
+            ahead) relation="requested is ahead of resolved: the resolver chose an older commit" ;;
+            behind) relation="requested is behind resolved" ;;
+            identical) relation="identical" ;;
+            diverged) relation="the two have diverged" ;;
+          esac
+          echo "ancestry: $relation"
+          echo "::error title=Shipped a commit this run was not dispatched for::requested $REQUESTED, resolved $RESOLVED, deploy job $DEPLOY_RESULT - $relation"
+          {
+            echo "### Deploy API did not ship the commit it was dispatched for"
+            echo ""
+            echo "- requested: \`$REQUESTED\`"
+            echo "- resolved: \`$RESOLVED\`"
+            echo "- live before this run: \`$LIVE_BEFORE\`"
+            echo "- deploy job: $DEPLOY_RESULT"
+            echo "- ancestry: $relation"
+            echo ""
+            echo "This verdict is red because the run did not ship what it was dispatched for. It may still have deployed something, and that deploy is not undone. Evidence and fix shape: docs/deploy-target-mismatch.md."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
   behind-check:
     needs: release-gate
     uses: ./.github/workflows/live-behind-check.yml
