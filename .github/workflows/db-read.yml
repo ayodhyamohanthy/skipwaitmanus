@@ -63,3 +63,29 @@ jobs:
           DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
           DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
           DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+
+  source-clock:
+    name: source clock
+    # JOBS-source-clock (owner, 1 Jan 2027): job-source-visibility failed two windows with "1 source(s) past their own
+    # clock" and named no source in the stored error. This reads companyJobSources and applies the job's own classifier,
+    # so the answer cannot disagree with what the job decided. Read-only: one SELECT, inside START TRANSACTION READ ONLY,
+    # company source rows only - no account or job row is selected.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Which source is past its clock, and what is due next
+        run: pnpm tsx scripts/sourceClockRead.ts
+        env:
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
