@@ -25,9 +25,18 @@ name: Live QA (real devices, scheduled and on-demand)
 # median 13.5, max 30.1), while the signed-in lane held it 26% of 30 Dec, 96% of 31 Dec and 46% of 1 Jan. That is more
 # lease time than the day contains, and the cost lands on branch runs: two of them on 31 Dec waited the full 60-minute
 # limit and failed with no device allocated, 64 and 66 minutes of wall clock. So the deploy trigger is gone and the lane
-# runs on a cadence instead. The served-build guard below is what makes a schedule affordable: a run proceeds only when
-# the served build is not already recorded as device-tested, so a quiet deploy period costs nothing.
+# runs on a cadence instead. The schedule alone cannot deliver it: scheduled workflows in this repo fire about four times
+# a day whatever their cron says (measured across seven workflows over 4.4 to 15.4 days, and the same rate in the quiet
+# overnight window, so it is a cap rather than the day's queue). The deploy trigger is therefore back, as an event, with
+# the `decide` gate in front of it - untested build and last run older than the cadence, or nothing happens.
 on:
+  workflow_run:
+    # DEVICE-CADENCE-GATE (1 Jan 2027): event-driven, so not subject to the scheduled cap. The guard in the `decide`
+    # job is what stops this becoming the every-deploy trigger it replaced: most deploys republish a build a device run
+    # has already read, and those end in seconds without touching the demo-account lease.
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
   schedule:
     # Quick tier every two hours through the working day. GitHub cron is UTC, so "30 3-15/2 * * *" is 03:30, 05:30,
     # 07:30, 09:30, 11:30, 13:30 and 15:30 UTC, which is 09:00, 11:00, 13:00, 15:00, 17:00, 19:00 and 21:00 IST: on the
@@ -83,11 +92,71 @@ concurrency:
 
 jobs:
 
+  # DEVICE-CADENCE-GATE (1 Jan 2027): seconds, and it touches nothing - no provider contact, no demo-account lease.
+  # It reads the served build and stops unless that build is untested on a device AND the last device run is older than
+  # the cadence. A deploy that republished an already-tested build, or one that arrives while a device run is recent,
+  # ends here. Nothing is dropped: the build stays untested, so the next evaluation or the schedule reads it.
+  decide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      served: ${{ steps.gate.outputs.served }}
+    steps:
+      - name: Decide whether this deploy needs a device run
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          ALWAYS: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '47 19 * * *' }}
+          CADENCE_MINUTES: "120"
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to decide what to test"
+            exit 1
+          fi
+          echo "served build: $served"
+          echo "served=$served" >> "$GITHUB_OUTPUT"
+          if [ "$ALWAYS" = "true" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$EVENT run: always proceeds"
+            exit 0
+          fi
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/served-build" and .state=="success")]|length' || echo 0)
+          if [ "${tested:-0}" != "0" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
+            exit 0
+          fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/live-qa-devices-live.yml/runs?per_page=30" \
+            --jq '[.workflow_runs[] | select(.conclusion=="success" or .conclusion=="failure")][0].created_at // empty' || true)
+          if [ -n "${last:-}" ]; then
+            age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
+            echo "last device run: $last (${age} minutes ago), cadence ${CADENCE_MINUTES} minutes"
+            if [ "$age" -lt "$CADENCE_MINUTES" ]; then
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::$served is untested, but the last device run was ${age} minutes ago, inside the ${CADENCE_MINUTES}-minute cadence; deferred, not dropped - the next evaluation or the schedule reads it"
+              exit 0
+            fi
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$served is untested on a device and the last device run is at least ${CADENCE_MINUTES} minutes old; proceeding"
+
   # QA-live-account-exclusivity (D-150000000): the fixed D-393 demo seeker and referrer have one owner at a
   # time across the live-QA workflows. Creating the tag ref refs/tags/qa-demo-account-lease succeeds for one
   # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
   # so a long real-device session finishes before the next workflow signs in.
   demo-accounts-lease:
+    needs: decide
+    if: needs.decide.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,7 +172,7 @@ jobs:
 
   devices:
     runs-on: ubuntu-24.04
-    needs: demo-accounts-lease
+    needs: [decide, demo-accounts-lease]
     # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
     # version did not.
     timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
@@ -365,8 +434,9 @@ jobs:
           echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
 
   demo-accounts-lease-release:
-    needs: [demo-accounts-lease, devices]
-    if: always()
+    needs: [decide, demo-accounts-lease, devices]
+    # Nothing to release when the gate stopped the run before the lease was ever taken.
+    if: always() && needs.demo-accounts-lease.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
