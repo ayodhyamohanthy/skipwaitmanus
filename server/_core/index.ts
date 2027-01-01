@@ -67,6 +67,7 @@ import { getSignupAttributionSplit } from "../signupAttribution";
 import { sql } from "drizzle-orm";
 import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
+import { sessionReadUnavailableResponse } from "./sessionReadUnavailable";
 import { serveStatic, setupVite } from "./vite";
 import { registerFlagsRoute } from "../flagsRoute";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
@@ -264,6 +265,8 @@ async function startServer() {
   // further down, so every route registered earlier - including /api/jobs/:id, the one route in the performance row
   // with no timing - answered without the header, while the health routes registered after it carried one.
   app.use("/api", apiTiming);
+  // BUG-8039: a private route whose session could not be checked answers a retryable 503, not a 401 "Sign in" answer.
+  app.use("/api", sessionReadUnavailableResponse());
   registerInviteUnfurlRoutes(app);
   // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
   registerCompanyCoverageRoutes(app);
