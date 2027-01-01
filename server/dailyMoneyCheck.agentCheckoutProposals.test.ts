@@ -187,6 +187,6 @@ describe("the daily money check carries the agent checkout-proposal findings", (
 
   it("names the agent checkout-proposal slice in the daily check header list", () => {
     const source = readFileSync(new URL("./dailyMoneyCheck.ts", import.meta.url), "utf8");
-    expect(source.slice(0, source.indexOf("import "))).toMatch(/checkout-proposal slice/i);
+    expect(source.slice(0, source.indexOf("import { and, asc"))).toMatch(/checkout-proposal slice/i);
   });
 });

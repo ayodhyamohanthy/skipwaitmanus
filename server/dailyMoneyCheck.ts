@@ -19,7 +19,10 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // profile unlocks and sponsored roles, plus an unlock or sponsorship recorded at a cost
 // other than its fixed price, D-9000000000000001), the agent paid-spend slice (a grant whose
 // lifetime paid counter differs from its spend rows or exceeds its own cap, and an
-// executed agent spend with no referral request behind it, D-30000000000), the supply-reward
+// executed agent spend with no referral request behind it, D-30000000000), the agent checkout-proposal slice
+// (a proposal left creating past a day whose replay then answers 409 forever, an awaiting proposal
+// with no banded checkout intent, a proposal whose quote disagrees with its intent, and a failed proposal
+// whose banded intent is fulfilled or requires_review, MONEY-check-agent-checkout-proposals), the supply-reward
 // slice (each grant against its unlock and spend ledger rows, its state, the joiner decision that
 // unlocked it and the 3-a-month cap, every supply-reward spend against an unlocked grant of the
 // spending person, and the D-457 (3)(c) 10% monthly share, MONEY-check-supply-reward), and any
@@ -33,7 +36,7 @@ import { sendTransactionalEmail } from "./emailDelivery";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { agentCheckoutProposals, agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { EMPLOYER_UNLOCK_CREDIT_COST, SPONSOR_TIERS, UNLOCK_CREDIT_PACKS, getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
@@ -174,6 +177,8 @@ export type DailyMoneyCheckDeps = {
   listGroupPlanFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-agent-paid-spend (D-30000000000): reconcile agent grants' lifetime paid counters, caps and executed spends. */
   listAgentPaidSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-agent-checkout-proposals: reconcile agent checkout proposals against their banded checkout intents. */
+  listAgentCheckoutProposalFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice. */
   listEmployerUnlockFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-employer-credit-spend (D-9000000000000001): reconcile each employer account's credits against credited packs, applied refunds, unlocks and sponsorships. */
@@ -1396,6 +1401,118 @@ export async function listAgentPaidSpendFindings(_nowMs: number, limit: number):
 }
 
 /**
+ * MONEY-check-agent-checkout-proposals (D-065): read-only reconciliation of the live agent checkout-proposal
+ * slice (AGENT_PAYMENT_GRANTS_ENABLED). A proposal is committed `creating` before the hosted page exists and is
+ * then updated to `awaiting_human_checkout`; a process death between the two leaves it `creating` forever, and
+ * replay answers 409 checkout_in_progress for its key. The proposal and its banded checkout intent store two
+ * copies of the same quote keyed by `(site, checkoutIntentId)`, with nothing comparing them. Reports a proposal
+ * still `creating` a day after its last update, an `awaiting_human_checkout` proposal with no banded intent, a
+ * proposal whose quote fields disagree with its intent, and a `failed` proposal whose intent is `fulfilled` or
+ * `requires_review` (a payment exists though failure was recorded). Pages every proposal by id and reads the
+ * matching intents in MONEY_CHECK_BATCH batches, keeping the newest `limit` findings. Never writes; ids, counts,
+ * currencies and reason codes only.
+ */
+export async function listAgentCheckoutProposalFindings(nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+  const staleCutoffMs = nowMs - STALE_CHECKOUT_AGE_MS;
+  const intentKey = (site: string, checkoutIntentId: string) => `${site}\u0000${checkoutIntentId}`;
+  type IntentRow = {
+    id: number; site: string; checkoutIntentId: string; kind: string; planId: string | null;
+    billingRoute: string; currency: string; expectedTotal: number; status: string;
+  };
+  let afterProposalId = 0;
+  for (;;) {
+    const proposals = await db.select({
+      id: agentCheckoutProposals.id,
+      site: agentCheckoutProposals.site,
+      kind: agentCheckoutProposals.kind,
+      planId: agentCheckoutProposals.planId,
+      billingRoute: agentCheckoutProposals.billingRoute,
+      currency: agentCheckoutProposals.currency,
+      expectedTotal: agentCheckoutProposals.expectedTotal,
+      checkoutIntentId: agentCheckoutProposals.checkoutIntentId,
+      status: agentCheckoutProposals.status,
+      updatedAt: agentCheckoutProposals.updatedAt,
+    }).from(agentCheckoutProposals)
+      .where(gt(agentCheckoutProposals.id, afterProposalId))
+      .orderBy(asc(agentCheckoutProposals.id))
+      .limit(MONEY_CHECK_BATCH);
+    if (proposals.length === 0) break;
+
+    // Read the matching intents by (site, checkoutIntentId) in MONEY_CHECK_BATCH batches.
+    const intents = new Map<string, IntentRow>();
+    for (let start = 0; start < proposals.length; start += MONEY_CHECK_BATCH) {
+      const batch = proposals.slice(start, start + MONEY_CHECK_BATCH);
+      const checkoutIntentIds = Array.from(new Set(batch.map(proposal => proposal.checkoutIntentId)));
+      if (checkoutIntentIds.length === 0) continue;
+      const rows: IntentRow[] = await db.select({
+        id: bandedCheckoutIntents.id,
+        site: bandedCheckoutIntents.site,
+        checkoutIntentId: bandedCheckoutIntents.checkoutIntentId,
+        kind: bandedCheckoutIntents.kind,
+        planId: bandedCheckoutIntents.planId,
+        billingRoute: bandedCheckoutIntents.billingRoute,
+        currency: bandedCheckoutIntents.currency,
+        expectedTotal: bandedCheckoutIntents.expectedTotal,
+        status: bandedCheckoutIntents.status,
+      }).from(bandedCheckoutIntents)
+        .where(inArray(bandedCheckoutIntents.checkoutIntentId, checkoutIntentIds));
+      for (const row of rows) intents.set(intentKey(row.site, row.checkoutIntentId), row);
+    }
+
+    for (const proposal of proposals) {
+      const at = proposal.updatedAt.getTime();
+      const intent = intents.get(intentKey(proposal.site, proposal.checkoutIntentId));
+      if (proposal.status === "creating" && at <= staleCutoffMs) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_stuck_creating: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is still creating with updatedAt ${proposal.updatedAt.toISOString()}; replay answers 409 checkout_in_progress and its approval stays pending`,
+        });
+      }
+      if (!intent) {
+        if (proposal.status === "awaiting_human_checkout") {
+          items.push({
+            at,
+            text: `agent_checkout_proposal_intent_missing: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is awaiting_human_checkout but has no banded checkout intent row`,
+          });
+        }
+        continue;
+      }
+      const quoteFields = [
+        ["kind", proposal.kind, intent.kind],
+        ["planId", proposal.planId, intent.planId],
+        ["billingRoute", proposal.billingRoute, intent.billingRoute],
+        ["currency", proposal.currency, intent.currency],
+        ["expectedTotal", proposal.expectedTotal, intent.expectedTotal],
+      ] as const;
+      const diffs = quoteFields.filter(([, proposalValue, intentValue]) => proposalValue !== intentValue)
+        .map(([field, proposalValue, intentValue]) => `${field} proposal ${String(proposalValue)} vs intent ${String(intentValue)}`);
+      if (diffs.length > 0) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_quote_mismatch: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}) disagrees with banded checkout intent #${intent.id}: ${diffs.join("; ")}`,
+        });
+      }
+      if (proposal.status === "failed" && (intent.status === "fulfilled" || intent.status === "requires_review")) {
+        items.push({
+          at,
+          text: `agent_checkout_proposal_failed_but_intent_settled: proposal #${proposal.id} (${proposal.site}/${proposal.checkoutIntentId}, ${proposal.currency} ${proposal.expectedTotal}) is failed but its banded checkout intent #${intent.id} is ${intent.status}`,
+        });
+      }
+    }
+
+    const last = proposals[proposals.length - 1];
+    if (!last || proposals.length < MONEY_CHECK_BATCH) break;
+    if (last.id <= afterProposalId) throw new Error(`agent_checkout_proposals: the proposal page after #${afterProposalId} did not move past it (last #${last.id})`);
+    afterProposalId = last.id;
+  }
+  items.sort((a, b) => a.at - b.at);
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
+/**
  * MONEY-check-employer-unlock-payments (D-64300000000, D-065): read-only reconciliation of the
  * live Razorpay employer unlock-credit slice. Reports a capture or refund parked in
  * requires_review, a creating/pending order older than a day, refund totals that disagree with
@@ -1866,6 +1983,7 @@ export const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listBandedFindings: listBandedMoneyCheckFindings,
   listGroupPlanFindings: listGroupPlanMoneyCheckFindings,
   listAgentPaidSpendFindings,
+  listAgentCheckoutProposalFindings,
   listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
   listEmployerCreditSpendFindings,
   listSupplyRewardFindings,
@@ -2031,6 +2149,12 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listAgentPaidSpendFindings) {
       const agent = await deps.listAgentPaidSpendFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...agent);
+    }
+
+    // MONEY-check-agent-checkout-proposals: reconcile each agent checkout proposal with its banded checkout intent.
+    if (deps.listAgentCheckoutProposalFindings) {
+      const agentCheckoutProposals = await deps.listAgentCheckoutProposalFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...agentCheckoutProposals);
     }
 
     // MONEY-check-employer-unlock-payments (D-64300000000): reconcile the Razorpay employer unlock-credit slice.
