@@ -34,6 +34,16 @@ rather than a pipe-delimited cell.
    the second is assigned against a main that already carries the first's file. `--check` exits non-zero while any
    placeholder remains, and `scripts/decision-id-check.mjs` refuses a placeholder on `origin/main`; a pull request may
    carry a placeholder and stay green. The same assigner still numbers `| D-PENDING |` rows in `docs/DECISIONS.md`.
+2a. **The file name always fits one path component (BUG-7994, 1 Jan 2027).** Linux and macOS cap a file name at 255
+   bytes, and `D-` + 250 digits + `.md` is already 255. Hand-picked ids had pushed the register to 250 digits, so the
+   next assigned id had no decimal name the file system would accept (`ENAMETOOLONG` at land). A decision file is
+   `D-<id>.md` while that name fits. Past that, the same id is spelled in base 36 as `D-z<base36>.md`, which leaves
+   room for about 387 decimal digits. `decisionFileName(id)` and `decisionIdFromFileName(name)` in
+   `scripts/nextTaskCore.mjs` are the one definition, and every reader (the picker, the assigner, the id check, the
+   collision check and the index) goes through them. Each id has exactly one name: a base-36 spelling of an id that
+   fits in decimal, or one with a leading zero, is not a decision file, and `scripts/decisionFileShape.test.ts` fails
+   on it. Leave the id to the assigner. A hand-picked id can land below the register's max, where the picker never
+   counts it as newer than a task's `syncedTo` (D-202).
 3. **Two lanes never touch the same bytes.** A lane that adds `docs/decisions/D-1240.md` cannot conflict with a lane
    that adds `docs/decisions/D-1241.md`, whatever order they merge in. A placeholder carries its branch's slug for the
    same reason: two lanes adding `D-PENDING-<slug>.md` with different slugs never conflict, and the assigner renames
