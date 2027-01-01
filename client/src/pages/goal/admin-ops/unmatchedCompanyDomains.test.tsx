@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, UnmatchedWorkDomain } from "@shared/companies";
 import GoalAdminFlowHealth from "./GoalAdminFlowHealth";
 
-const auth = vi.hoisted(() => ({ isSignedIn: true, userId: "admin-test", getToken: vi.fn<() => Promise<string | null>>() }));
+const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: true, userId: "admin-test", getToken: vi.fn<() => Promise<string | null>>() }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
 
 const path = "/api/admin/companies/unmatched-domains";

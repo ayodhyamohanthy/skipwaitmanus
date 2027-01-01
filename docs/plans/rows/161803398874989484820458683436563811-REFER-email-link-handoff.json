@@ -1,0 +1,23 @@
+{
+  "id": "REFER-email-link-handoff",
+  "title": "A referrer who signs in with the one-click link in the work-email code email skips the work-email session handoff: GoalEmailLinkConfirm calls recordReferDoorSignInFinish and navigates but never writes skipwait:employee-sign-in-email or skipwait:company-coverage-invite (nor rememberSignInEmail), so /referrer's enrollment effect never calls POST /api/company-referrals/verify-work-email with the invite code — a colleague coverage invite is never fulfilled and the inviting seeker is never rewarded — and the one-time /inbox landing and work-email push offer are skipped, unlike the code, password and passkey paths",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-email-link-handoff.md",
+  "tier": 2,
+  "lane": "refer-email-link-handoff",
+  "branch": "agent/queue/refer-email-link-handoff",
+  "status": "todo",
+  "syncedTo": "D-161803398874989484820458683436563811",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalEmailLinkConfirm.tsx",
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/sign-in/referrerWorkEmailHandoff.ts",
+    "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+    "client/src/pages/goal/referrer/goalReferrer.emailLinkHandoff.test.tsx",
+    "docs/plans/REFER-email-link-handoff.md",
+    "docs/plans/rows/161803398874989484820458683436563811-REFER-email-link-handoff.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 1 Jan 2027, origin/main 0287ce99d2; code, rows and 167 open PRs read. Handoff written by every other referrer path: rememberGoalWorkEmail (GoalReferrerCodeForm.tsx:31-45) stores skipwait:employee-sign-in-email (lowercased work email) and skipwait:company-coverage-invite (the invite query of the sign-in URL returnTo); called by code path with rememberSignInEmail (:109-110), password wrapper (:125), passkey handler (:70); WorkEmailSignIn.tsx writes the same email key. Email-link path: GoalEmailLinkConfirm.tsx:21-40, after successful POST /api/auth/otp/verify (EMAIL_LINK_VERIFY_PATH.r, shared/emailSignIn.ts) it calls recordReferDoorSignInFinish (:35) and assigns postSignInDestination({ plane: referrer, method: link, returnTo }) (:36-38) which for the referrer plane is returnTo itself (postSignInCompletion.ts:48-49), and writes no sessionStorage and never calls rememberSignInEmail. /referrer: pendingWorkEmailHandoff reads the key (GoalReferrer.tsx:49-54); with it absent employeeSignInEmail is empty so the enrollment effect returns early (:452-454) and POST /api/company-referrals/verify-work-email (:458, inviteCode: savedInviteCode) never runs; /api/auth/otp/verify already called db.saveVerifiedWorkEmail (server/_core/otpLogin.ts:180) so /api/company-referrals/access is verified and the unverified-only invite-store effect (:427-429) does not run. Invite never fulfilled by sign-in: saveVerifiedWorkEmail (server/db.ts:2521-2539) does not fulfill invitations; fulfillment is only in POST /api/company-referrals/verify-work-email (server/privateReferralRoutes.ts:1089-1102, deps.fulfillCompanyCoverageInvitation with reward) and enrollWorkEmail on /verify; D-990 (REFER-coverage-invite-goal-otp, row 1367) fixed the code form only. Also skipped: one-time /inbox landing (GoalReferrer.tsx:539-545, gated on workEmailHandoff), work-email push offer (WebPushControls.tsx:365 reads the same key), remembered email. Not covered (rows, decisions, all 167 open PRs checked): no row/decision/PR names this handoff on the email-link path; REFER-signin-email-link-return (D-10000000000000000000) added returnTo to the link; REFER-door-signin-finish-telemetry added recordReferDoorSignInFinish to this function; open PR #7760 is cookie-band layout; #4173 touches GoalAuthFrame only. Fix per packet docs/plans/REFER-email-link-handoff.md: share rememberGoalWorkEmail and call it (plus rememberSignInEmail) for link.plane === \"r\" on a successful verify before navigating, with red-first emailLinkSignIn.test.tsx and goalReferrer.emailLinkHandoff.test.tsx. No change to verify routes, session, saveVerifiedWorkEmail, fulfillCompanyCoverageInvitation, /referrer effects, /verify, postSignInDestination, the door, copy, schema, migration, switch, env key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. D-161803398874989484820458683436563811."
+}
