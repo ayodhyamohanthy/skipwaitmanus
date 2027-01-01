@@ -820,6 +820,9 @@ describe("goal /admin/flow-health Baseline Expiries card while expiry is suspend
     expect(screen.queryByText("Expiries, last 7 days")).toBeNull();
     expect(screen.queryByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeNull();
     for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
+    // Four cards fill four desktop columns; a fifth empty column would read as a missing number.
+    expect(screen.getByTestId("baseline-cards").className).toContain("gdesk:grid-cols-4");
+    expect(screen.getByTestId("baseline-cards").className).not.toContain("gdesk:grid-cols-5");
   });
 
   it("shows the Expiries, last 7 days card with its value and detail when the switch is off", async () => {
@@ -832,6 +835,7 @@ describe("goal /admin/flow-health Baseline Expiries card while expiry is suspend
     expect(within(card as HTMLElement).getByText(String(BASELINE.expiries.last7Days))).toBeTruthy();
     expect(within(card as HTMLElement).getByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeTruthy();
     for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByTestId("baseline-cards").className).toContain("gdesk:grid-cols-5");
   });
 });
 
