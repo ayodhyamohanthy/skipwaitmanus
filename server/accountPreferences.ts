@@ -5,6 +5,20 @@ import { isVisibleLanguage, signupLanguageOf, type LanguageCode, type SignupLang
 import { signupAttributionInputSchema, type SignupAttributionInput } from "../shared/signupAttribution";
 import { getAccountLanguage, recordSignupLanguage, saveAccountLanguage } from "./accountLanguage";
 import { recordSignupAttribution } from "./signupAttribution";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
+
+/**
+ * POOL-queue-bound (1 Jan 2027; BUG-8042, refs #8042): a read the request pool refused never ran, so it answers the
+ * retryable 503 with the shared pool-busy sentence instead of a 500 nothing retries (the shared convention of
+ * searchRoutes, companyDirectoryRoutes and jobCatalogRoutes). Any other failure keeps today's 500.
+ */
+function refusePoolBusy(res: Response, error: unknown): boolean {
+  if (!isPoolQueueFull(error)) return false;
+  notePoolBusyRefusal();
+  res.status(503).set("Cache-Control", "no-store").set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+  return true;
+}
 
 export function validTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || !value || value.length > 64) return false;
@@ -74,7 +88,10 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AccountPrefe
       res.set("Cache-Control", "private, no-store");
       // signupLanguage is never returned by any endpoint.
       res.json({ preferences: { ...preferences, language } });
-    } catch { res.status(500).json({ error: "We could not load your settings" }); }
+    } catch (error) {
+      if (refusePoolBusy(res, error)) return;
+      res.status(500).json({ error: "We could not load your settings" });
+    }
   });
   app.put("/api/account/preferences", express.json({ limit: "2kb" }), async (req, res) => {
     try {
@@ -96,7 +113,10 @@ export function registerAccountPreferenceRoutes(app: Express, deps: AccountPrefe
       }
       res.set("Cache-Control", "private, no-store");
       res.json({ preferences: { ...preferences, language } });
-    } catch { res.status(500).json({ error: "We could not save your settings" }); }
+    } catch (error) {
+      if (refusePoolBusy(res, error)) return;
+      res.status(500).json({ error: "We could not save your settings" });
+    }
   });
   app.post("/api/account/signup-language", express.json({ limit: "1kb" }), async (req, res) => {
     try {

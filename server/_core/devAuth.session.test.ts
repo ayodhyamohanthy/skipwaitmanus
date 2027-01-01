@@ -5,7 +5,20 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ verifySession: vi.fn(), revokeSession: vi.fn(), revokeStepUps: vi.fn(), getUserByOpenId: vi.fn(), getDb: vi.fn(), capture: vi.fn() }));
 // AUTH-session-read-transient-503: the resolver reads the strict check; these fixtures answer it like verifySession.
-vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 1, SessionReadUnavailableError: class SessionReadUnavailableError extends Error {}, sdk: { verifySession: mocks.verifySession, verifySessionStrict: mocks.verifySession, revokeSession: mocks.revokeSession } }));
+// BUG-8042: the resolver takes the account from the strict check's own read (`verifySessionStrictWithAccount`).
+vi.mock("./sdk", () => ({
+  SESSION_ACCESS_TTL_MS: 1,
+  SessionReadUnavailableError: class SessionReadUnavailableError extends Error {},
+  sdk: {
+    verifySession: mocks.verifySession,
+    verifySessionStrict: mocks.verifySession,
+    verifySessionStrictWithAccount: async (token: string | undefined | null) => {
+      const session = await mocks.verifySession(token);
+      return session ? { session, account: await mocks.getUserByOpenId(session.openId) } : null;
+    },
+    revokeSession: mocks.revokeSession,
+  },
+}));
 vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: mocks.revokeStepUps }));
 vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../db", () => ({ getUserByOpenId: mocks.getUserByOpenId, getDb: mocks.getDb }));

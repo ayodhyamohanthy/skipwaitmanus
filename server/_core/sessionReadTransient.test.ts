@@ -90,12 +90,12 @@ describe("the session check keeps 'could not check' apart from 'signed out'", ()
     expect(ctx.authUnavailable).toBe(true);
   });
 
-  it("the resolver's own account read failing after a good session check is 'could not check' too", async () => {
+  it("the account is read once per request: the resolver reuses the strict check's read (BUG-8042)", async () => {
     const token = await cookie();
-    mocks.getUserByOpenId.mockResolvedValueOnce(ACCOUNT).mockRejectedValueOnce(new Error(PRIVATE));
     const ctx = await contextFor(requestWith(token));
-    expect(ctx.user).toBeNull();
-    expect(ctx.authUnavailable).toBe(true);
+    expect(ctx.user).toMatchObject({ id: 7 });
+    expect(ctx.authUnavailable).toBe(false);
+    expect(mocks.getUserByOpenId).toHaveBeenCalledTimes(1);
   });
 
   it("a readable session resolves the person as before", async () => {

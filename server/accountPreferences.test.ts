@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { parsePreferencesPatch, registerAccountPreferenceRoutes } from "./accountPreferences";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
 
 describe("parsePreferencesPatch", () => {
   it("accepts valid zones (including legacy ids), formats and null clears", () => {
@@ -150,5 +151,36 @@ describe("signup attribution capture (D-1245)", () => {
     const res = await request(appWithAttribution(calls)).get("/api/account/preferences").set("x-u", "1");
     expect(res.body.preferences).not.toHaveProperty("signupExperiment");
     expect(res.body.preferences).not.toHaveProperty("signupChannel");
+  });
+});
+
+// BUG-8042 (refs #8042): the live QA run on /ask recorded `request answered 500 /api/account/preferences` when the
+// request pool refused its read. A refused pool waiter answers the retryable 503 the rest of the API uses, never a 500.
+describe("account preferences under a full request pool (BUG-8042)", () => {
+  const appWith = (fail: () => Error) => {
+    const app = express();
+    registerAccountPreferenceRoutes(app, {
+      resolveIdentity: async () => ({ account: { id: 1 } }),
+      getPreferences: async () => { throw fail(); },
+      savePreferences: async () => { throw fail(); },
+    });
+    return app;
+  };
+  it("answers a retryable 503 for a refused pool read or write, not a 500", async () => {
+    const app = appWith(() => new Error("Queue limit reached"));
+    const get = await request(app).get("/api/account/preferences");
+    expect(get.status).toBe(503);
+    expect(get.body).toEqual({ error: POOL_BUSY_MESSAGE });
+    expect(get.headers["retry-after"]).toBe("1");
+    expect(get.headers["cache-control"]).toBe("no-store");
+    const put = await request(app).put("/api/account/preferences").send({ dateFormat: "iso" });
+    expect(put.status).toBe(503);
+    expect(put.body).toEqual({ error: POOL_BUSY_MESSAGE });
+    expect(put.headers["retry-after"]).toBe("1");
+  });
+  it("keeps today's 500 for any other failure", async () => {
+    const app = appWith(() => new Error("database exploded"));
+    expect((await request(app).get("/api/account/preferences")).status).toBe(500);
+    expect((await request(app).put("/api/account/preferences").send({ dateFormat: "iso" })).status).toBe(500);
   });
 });

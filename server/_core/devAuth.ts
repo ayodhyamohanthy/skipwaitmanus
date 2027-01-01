@@ -84,9 +84,12 @@ export function sessionReadWasUnavailable(req: Request): boolean { return sessio
 
 export async function resolveDevIdentity(req: Request): Promise<DevIdentity | undefined> {
   try {
-    const session = await sdk.verifySessionStrict(readSessionToken(req));
-    if (!session) return undefined;
-    let account = (await db.getUserByOpenId(session.openId).catch(() => { throw new SessionReadUnavailableError(); })) as MemoryAccount | undefined;
+    // BUG-8042 (refs #8042): the strict check already reads the account row; reuse that read instead of reading the
+    // account a second time per request (two getUserByOpenId lookups, ~6 queries, on every authenticated API call).
+    const verified = await sdk.verifySessionStrictWithAccount(readSessionToken(req));
+    if (!verified) return undefined;
+    const { session, account: readAccount } = verified;
+    let account = readAccount as MemoryAccount | undefined;
     if (!account && !(await databaseAvailable())) account = memoryAccounts.get(session.openId);
     if (!account) return undefined;
     // Suspension choke point: every per-request identity (dev sessions, the

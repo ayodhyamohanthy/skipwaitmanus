@@ -18,6 +18,9 @@ const signedIdentitySchema = z.object({
 });
 const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 export type SessionPayload = { openId: string; appId: string; name: string; sid?: string; amr?: "work_email_otp" | "passkey"; ssid?: string; authTime?: number; credentialOpenId?: string };
+/** The account row readAccount returns (user merged with its canonical person: suspended, sessionsValidAfter). */
+export type SessionAccount = NonNullable<Awaited<ReturnType<typeof db.getUserByOpenId>>>;
+export type VerifiedSession = { session: SessionPayload; account: SessionAccount };
 type SignedSession = { session: SessionPayload & { ssid: string }; issuedAt: number };
 type SessionOptions = { expiresInMs?: number; name?: string; sid?: string; amr?: SessionPayload["amr"]; ssid?: string; authTime?: number; credentialOpenId?: string };
 /** Only a WorkOS hosted-session id is ever carried in the app token. */
@@ -124,7 +127,13 @@ class SDKServer {
    * suspended, reset or revoked session answers null, exactly as verifySession; a failed account or revocation read throws
    * SessionReadUnavailableError, so the caller can say "could not check" instead of "signed out". Both refuse access.
    */
-  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+  /**
+   * verifySessionStrict plus the account row it already read (BUG-8042, refs #8042): a cookie request used to read
+   * the account twice - once here and once again in the cookie resolver - so a page that fires a dozen API calls at
+   * load (the /ask page) spent two getUserByOpenId lookups on every call and filled the request pool's queue. The
+   * caller that needs the account takes it from this same read; verifySessionStrict keeps returning only the session.
+   */
+  async verifySessionStrictWithAccount(cookieValue: string | undefined | null): Promise<VerifiedSession | null> {
     const signed = await this.readSignedSession(cookieValue);
     if (!signed) return null;
     const account = await this.readAccount(signed.session.openId).catch(() => { throw new SessionReadUnavailableError(); });
@@ -132,7 +141,11 @@ class SDKServer {
     // Preserve the existing MySQL TIMESTAMP/JWT one-second cutoff semantics.
     if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > signed.issuedAt) return null;
     const revoked = await isSessionChainRevoked(signed.session.ssid).catch(() => { throw new SessionReadUnavailableError(); });
-    return revoked ? null : signed.session;
+    return revoked ? null : { session: signed.session, account };
+  }
+
+  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+    return (await this.verifySessionStrictWithAccount(cookieValue))?.session ?? null;
   }
 
   /** Fails closed: every caller that only needs yes or no keeps answering null when the session could not be checked. */
