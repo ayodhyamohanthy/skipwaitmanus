@@ -160,6 +160,8 @@ describe("resolving a device the transport can start", () => {
     { id: 2, device: "iPhone SE 3rd", os: "ios", version: "17", realMobile: true },
     { id: 3, device: "iPhone 16 Pro Max", os: "ios", version: "18", realMobile: true },
     { id: 4, device: "iPad 9th", os: "ipados", version: "18", realMobile: true },
+    { id: 5, device: "Samsung Galaxy S23", os: "android", version: "13.0", realMobile: true },
+    { id: 6, device: "Samsung Galaxy S23 Ultra", os: "android", version: "13.0", realMobile: true },
   ];
 
   it("picks the newest-supported small iPhone rather than the oldest one offered", () => {
