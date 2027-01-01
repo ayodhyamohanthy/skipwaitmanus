@@ -206,22 +206,57 @@ async function serveDirectorySnapshot(store: SnapshotStore, context: SnapshotCon
  */
 export async function storePageSnapshot(request: Request, response: Response, context: SnapshotContext): Promise<boolean> {
   try {
-    if (!context.store || request.method !== "GET") return false;
+    const target = context.store;
+    if (!target || request.method !== "GET") return false;
     if (isPersonalisedRequest(request)) return false;
     const url = new URL(request.url);
     const directory = isDirectorySnapshotRequest(url);
     const view = directory ? null : cacheableJobsLocation(url);
     if (!directory && !view?.cacheable) return false;
     if (response.status !== 200 || response.headers.has("set-cookie")) return false;
-    const body = await response.clone().arrayBuffer();
-    if (directory ? directoryBodyProblem(body) !== null : snapshotBodyProblem(body) !== null) return false;
     const key = directory ? directorySnapshotKey(context.buildId) : snapshotKey(context.buildId, view?.location ?? null);
-    await context.store.write(key, body, response.headers.get("content-type"), context.now());
-    return true;
+    return await coalesceSnapshotWrite(key, async () => {
+      const body = await response.clone().arrayBuffer();
+      if (directory ? directoryBodyProblem(body) !== null : snapshotBodyProblem(body) !== null) return false;
+      await target.write(key, body, response.headers.get("content-type"), context.now());
+      return true;
+    });
   } catch {
     return false;
   }
 }
+
+/**
+ * JOBS-read-write-coalescing (owner, 1 Jan 2027): a read must not be able to start an unbounded number of writes.
+ *
+ * Every read of the default first page stores that page's snapshot, from `src/worker.ts` inside `ctx.waitUntil`. A
+ * burst of reads was therefore a burst of writes, and on 31 Dec 2026 the container answered nothing for eighty
+ * minutes while reads queued behind their own writes. The lease already in place bounds how often a refresh STARTS,
+ * which is not the same as bounding how many RUN AT ONCE.
+ *
+ * One write in flight per key, and a read that arrives while one is running joins that one instead of starting a
+ * second. Nothing here makes a read wait on a refresh that has not started - the write is still in `waitUntil` - and a
+ * source nobody reads still gets no write, so freshness and the unread-page case are exactly as they were.
+ *
+ * The map lives in the isolate, so the bound is per isolate: two isolates may each hold one write in flight for the
+ * same key. That bounds the burst one edge instance produces, which is the burst that wedged the container, and it
+ * costs nothing per request. A durable cross-isolate lease would need a D1 round trip on every read - the cost this
+ * exists to avoid.
+ */
+export function coalesceSnapshotWrite(
+  key: string,
+  start: () => Promise<boolean>,
+  inFlight: Map<string, Promise<boolean>> = snapshotWritesInFlight,
+): Promise<boolean> {
+  const running = inFlight.get(key);
+  if (running) return running;
+  const started = Promise.resolve().then(start).finally(() => { if (inFlight.get(key) === started) inFlight.delete(key); });
+  inFlight.set(key, started);
+  return started;
+}
+
+/** In-flight snapshot writes, one per key. Exported so a test can prove the map is per key and that it empties. */
+export const snapshotWritesInFlight = new Map<string, Promise<boolean>>();
 
 export type WarmResult = { country: string | null; stored: boolean; status?: number; reason?: string };
 

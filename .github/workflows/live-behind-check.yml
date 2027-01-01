@@ -75,12 +75,16 @@ jobs:
           WEB_MINUTES: ${{ steps.probe.outputs.minutes_web }}
           WEB_BEHIND: ${{ steps.probe.outputs.behind_web }}
           WEB_REASON: ${{ steps.probe.outputs.reason_web }}
+          # REL-halves-gap-by-class (owner, 1 Jan 2027): the halves are allowed to differ, so the alert says by how
+          # much and in which classes - "0 client, 0 shared, 0 schema" is the line that tells a person the gap does
+          # not touch anything the web renders. Reporting only; no guard's refusal changes.
+          HALVES: ${{ steps.probe.outputs.halves }}
           SKIPPED: ${{ steps.probe.outputs.skipped_run }}
           WATCH_STALE: ${{ steps.watch.outputs.stale }}
           WATCH_LAST: ${{ steps.watch.outputs.last }}
         run: |
           mark() { if [ "$1" = "true" ]; then echo BEHIND; else echo ok; fi; }
-          body=$(printf 'A surface is serving a commit older than the newest green main commit it waits for, for longer than 20 minutes. The clock starts when CI concluded green, not when a deploy finished.\n\n- API [%s]: live %s, newest CI-green main %s (green since %s), behind %s minutes. %s\n- Web [%s]: live %s, newest CI-green main on a web path %s (green since %s), behind %s minutes. %s\n- last deploy run that did not ship: %s\n- monitor last ran: %s%s\n\nWith a 9-13 minute API deploy, production is normally a merge or two behind while main is busy. What is reported here is a queue that has stopped moving, or a lag nobody can see. This closes itself when the gap closes.\n' "$(mark "$API_BEHIND")" "$API_LIVE" "$API_TARGET" "$API_GREEN" "$API_MINUTES" "$API_REASON" "$(mark "$WEB_BEHIND")" "$WEB_LIVE" "$WEB_TARGET" "$WEB_GREEN" "$WEB_MINUTES" "$WEB_REASON" "$SKIPPED" "$WATCH_LAST" "$([ "$WATCH_STALE" = "true" ] && echo ' (STALE: the watch has not run in three hours)')")
+          body=$(printf 'A surface is serving a commit older than the newest green main commit it waits for, for longer than 20 minutes. The clock starts when CI concluded green, not when a deploy finished.\n\n- API [%s]: live %s, newest CI-green main %s (green since %s), behind %s minutes. %s\n- Web [%s]: live %s, newest CI-green main on a web path %s (green since %s), behind %s minutes. %s\n- Halves: %s\n- last deploy run that did not ship: %s\n- monitor last ran: %s%s\n\nWith a 9-13 minute API deploy, production is normally a merge or two behind while main is busy. What is reported here is a queue that has stopped moving, or a lag nobody can see. This closes itself when the gap closes.\n' "$(mark "$API_BEHIND")" "$API_LIVE" "$API_TARGET" "$API_GREEN" "$API_MINUTES" "$API_REASON" "$(mark "$WEB_BEHIND")" "$WEB_LIVE" "$WEB_TARGET" "$WEB_GREEN" "$WEB_MINUTES" "$WEB_REASON" "${HALVES:-the halves are on the same commit or the gap was not measured}" "$SKIPPED" "$WATCH_LAST" "$([ "$WATCH_STALE" = "true" ] && echo ' (STALE: the watch has not run in three hours)')")
           n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'PRODUCTION BEHIND MAIN in:title' --json number --jq '.[0].number // empty')
           if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "PRODUCTION BEHIND MAIN" --body "$body"; fi
       - name: Alert when the monitor itself has gone quiet

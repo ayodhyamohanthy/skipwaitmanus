@@ -59,7 +59,7 @@ const sponsorshipMeta = (item: Sponsorship) => [item.companyDomain, item.sponsor
 
 export default function GoalAdminPartners() {
   useGoalPageTitle("adminPartners");
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"modules" | "sponsored">("modules");
@@ -70,7 +70,7 @@ export default function GoalAdminPartners() {
 
   const inventory = useQuery({
     queryKey: INVENTORY_KEY,
-    enabled: Boolean(isSignedIn),
+    enabled: Boolean(isLoaded && isSignedIn),
     retry: false,
     queryFn: () => loadPartnerInventory(fetchToken),
   });
@@ -108,6 +108,17 @@ export default function GoalAdminPartners() {
     onError: () => setEndError(END_FAILED),
     onMutate: () => setEndError(""),
   });
+
+  // ADMIN-auth-loading-gate: isLoaded is false while trpc.auth.me is in flight; wait rather
+  // than claiming the visitor is signed out.
+  if (!isLoaded) {
+    return (
+      <AdminGoalFrame screen="admin-partners-loading">
+        <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
+        <GoalSkeletonRows density="ask" count={3} className="mt-4 px-0" />
+      </AdminGoalFrame>
+    );
+  }
 
   if (!isSignedIn) {
     return (

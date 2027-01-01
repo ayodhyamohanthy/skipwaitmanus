@@ -254,6 +254,7 @@ import {
   agentTrustScoreResponseSchema,
   agentCompanyResponseTimeResponseSchema,
   agentSubscriptionCancelResponseSchema,
+  agentCardValidationResponseSchema,
   agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
   verifiedHistoryShareCreateSchema,
@@ -468,9 +469,9 @@ import { parseVouchBasis } from "../shared/referralVouch";
 import { DirectMessageReferrerGateError } from "./dmReferrerGate";
 import { askReconfirmResponseSchema, type AskReconfirmResponse } from "../shared/askReconfirm";
 import {
-  PRE_ACCEPT_QUESTION_ENABLED, PRE_ACCEPT_QUESTION_ERRORS, preAcceptQuestionErrorSchema,
+  PRE_ACCEPT_QUESTION_ENABLED, PRE_ACCEPT_QUESTION_ERRORS, preAcceptQuestionAskSchema, preAcceptQuestionErrorSchema,
   preAcceptQuestionMutationSchema, preAcceptQuestionReadSchema, preAcceptQuestionReplySchema,
-  type PreAcceptQuestionErrorCode, type PreAcceptQuestionReply,
+  type PreAcceptQuestionAsk, type PreAcceptQuestionErrorCode, type PreAcceptQuestionReply,
 } from "../shared/preAcceptQuestion";
 import type { PreAcceptQuestionMutationStoreResult, PreAcceptQuestionReadStoreResult } from "./preAcceptQuestionStore";
 import {
@@ -676,8 +677,25 @@ export type SeekerAgentRouteDeps = {
    * D-443 (2), D-627: the person's own clarification read
    * (`readPreAcceptQuestion`), scoped to the grant owner; the store keeps every
    * authority and pair rule. Optional so older callers fail honestly (503).
+   * D-443 (2), AGENT-ACT-pre-accept-question-ask: a claiming verified referrer
+   * reads `can_ask`/the exchange only when the route passes `referrerSessionFresh: true`
+   * after the verified work-email access check below.
    */
-  readClarification?: (input: { requestId: number; actorUserId: number }) => Promise<PreAcceptQuestionReadStoreResult>;
+  readClarification?: (input: { requestId: number; actorUserId: number; referrerSessionFresh?: boolean }) => Promise<PreAcceptQuestionReadStoreResult>;
+  /**
+   * D-443 (2), AGENT-ACT-pre-accept-question-ask: the person's own clarification ask
+   * (`askPreAcceptQuestion({ requestId, actorUserId, input, referrerSessionFresh })`),
+   * the same store the claiming referrer's panel calls; the store keeps every claim,
+   * claimEventId, deadline, one-question and idempotency rule. Optional (503).
+   */
+  askClarification?: (input: { requestId: number; actorUserId: number; input: PreAcceptQuestionAsk; referrerSessionFresh?: boolean }) => Promise<PreAcceptQuestionMutationStoreResult>;
+  /**
+   * D-443 (2), AGENT-ACT-pre-accept-question-ask: the same verified-work-email
+   * access check the sibling referrer routes use (`getVerifiedWorkEmailAccess` +
+   * `referrerAccessUnverified`), always on the grant owner's user id. Optional
+   * so an older caller keeps the closed read and answers the ask 503.
+   */
+  clarificationAccess?: (userId: number) => Promise<unknown>;
   /**
    * D-443 (2), D-627: the person's own clarification reply
    * (`replyPreAcceptQuestion({ requestId, actorUserId, input })`); the store
@@ -1421,6 +1439,21 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-card-validation: the grant owner's own free-allowance card validation
+   * through the same `createCardValidationPageForUser` helper, `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+   * switch, provider-hosted Chargebee page and fail-open provider reconcile the person's
+   * `POST /api/chargebee/card-validation` and `GET /api/credits/summary` routes use, always on the
+   * grant owner's own user id, email and name. Optional so an older caller answers 503 for the page
+   * and leaves the credits read unchanged.
+   */
+  cardValidation?: {
+    enabled: () => boolean;
+    createPage: (input: { userId: number; email: string | null; name: string | null; origin: string }) => Promise<{ url: string }>;
+    ownerContact?: (userId: number) => Promise<{ email: string | null; name: string | null }>;
+    alertPageError?: (error: unknown) => unknown;
+    reconcile?: (userId: number) => Promise<unknown>;
   };
   /**
    * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
@@ -3470,6 +3503,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * (CLARIFY, D-475) through the person's own store read (`readPreAcceptQuestion`).
    * Any live grant may read it, as with `GET /requests`; the store limits a
    * seeker to their own claim's exchange and returns `unavailable` otherwise.
+   * D-443 (2), AGENT-ACT-pre-accept-question-ask: after the same verified
+   * work-email access check the sibling referrer routes use, a claiming
+   * verified referrer reads the same `can_ask` state or exchange a fresh
+   * work-email session gets; an unverified owner or non-claimant keeps the
+   * closed `unavailable` state.
    * The one-line rollback (`PRE_ACCEPT_QUESTION_ENABLED = false`) answers plain
    * 404 like the other switched-off agent routes. Audit detail is the request id only.
    */
@@ -3488,10 +3526,18 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.clarify_read", outcome: "failure", detail: `request ${requestId}` });
       return clarificationFail(res, 503, "temporarily_unavailable");
     };
+    let referrerSessionFresh = false;
+    if (deps.clarificationAccess) {
+      try {
+        referrerSessionFresh = !referrerAccessUnverified(await deps.clarificationAccess(grant.userId));
+      } catch {
+        return unavailable();
+      }
+    }
     if (!deps.readClarification) return unavailable();
     let result: PreAcceptQuestionReadStoreResult;
     try {
-      result = await deps.readClarification({ requestId, actorUserId: grant.userId });
+      result = await deps.readClarification({ requestId, actorUserId: grant.userId, referrerSessionFresh });
     } catch {
       return unavailable();
     }
@@ -3510,6 +3556,82 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const parsed = preAcceptQuestionReadSchema.safeParse(result.state);
     if (!parsed.success) return unavailable();
     event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.clarify_read", outcome: "success", detail: `request ${requestId}` });
+    return noStore(res).status(200).json(parsed.data);
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-pre-accept-question-ask: the claiming verified referrer's
+   * one anonymous pre-accept question (CLARIFY, D-475) through the person's own
+   * store ask (`askPreAcceptQuestion`), beside the reply route. Needs the existing
+   * `send` scope and the grant owner's verified work email (the same
+   * `getVerifiedWorkEmailAccess` check the sibling referrer routes use); the
+   * agent has no browser work-code step-up, so that verified access is the
+   * authority and the store runs with `referrerSessionFresh: true`. The store
+   * keeps every rule (ownership, live claim, `claimEventId` match, pair, blocks,
+   * own-employer guard, sandbox, deadline, one question per claim, idempotent
+   * replay, notification and outbox). Refusals carry the person route's closed
+   * codes and fixed messages; the audit event records the outcome and the
+   * request id only, never the question text, a name, an email or a document.
+   */
+  app.post("/api/agent/v1/requests/:requestId/pre-accept-question", agentActLimit, async (req, res) => {
+    const action = "agent.clarify_ask";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!clarificationOn()) return clarificationFail(res, 404, "not_available_yet");
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.clarifyAskScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.clarifyAskScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return clarificationFail(res, 400, "invalid_input");
+    }
+    const parsedBody = preAcceptQuestionAskSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!parsedBody.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return clarificationFail(res, 400, "invalid_input");
+    }
+    const unavailable = (): Response => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      reportAgentFailure(res, "clarifyAskUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.clarifyAskUnavailable });
+    };
+    const storeUnavailable = (): Response => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      return clarificationFail(res, 503, "temporarily_unavailable");
+    };
+    if (!deps.askClarification || !deps.clarificationAccess) return unavailable();
+    let access: unknown;
+    try {
+      access = await deps.clarificationAccess(grant.userId);
+    } catch {
+      return unavailable();
+    }
+    if (referrerAccessUnverified(access)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.clarifyAskUnverified });
+    }
+    let result: PreAcceptQuestionMutationStoreResult;
+    try {
+      result = await deps.askClarification({ requestId, actorUserId: grant.userId, input: parsedBody.data, referrerSessionFresh: true });
+    } catch {
+      return storeUnavailable();
+    }
+    if (!result.ok) {
+      if (result.error === "work_email_code_required") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return clarificationFail(res, 404, "not_found");
+      }
+      const outcome = result.error === "temporarily_unavailable" ? "failure" : "denied";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail: `request ${requestId}` });
+      return clarificationFail(res, CLARIFICATION_ERROR_STATUS[result.error], result.error);
+    }
+    const parsed = preAcceptQuestionMutationSchema.safeParse(result.result);
+    if (!parsed.success) return storeUnavailable();
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
     return noStore(res).status(200).json(parsed.data);
   });
 
@@ -10784,10 +10906,50 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   app.post("/api/agent/v1/referral-proof/:id/consent", referralProofLimit, referralProofAction("consent"));
   app.post("/api/agent/v1/referral-proof/:id/revoke", referralProofLimit, referralProofAction("revoke"));
 
+  // ---- AGENT-ACT-card-validation (D-443 (2)): the grant owner's own free-allowance card validation ----
+  // Same provider-hosted Chargebee page (`createCardValidationPageForUser`), `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+  // switch, `send` scope and no-card-data rule the person's `POST /api/chargebee/card-validation` route
+  // uses, always on the grant owner's own user id, email and name. The audit event records the outcome
+  // only — never the URL, customer id, email, name, card or provider payload — and every answer is no-store.
+  const cardValidationLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/card-validation", cardValidationLimit, async (req, res) => {
+    const action = "agent.card_validation";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.cardValidationScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.cardValidationScope });
+    }
+    const cardValidation = deps.cardValidation;
+    if (!cardValidation || !cardValidation.enabled()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.cardValidationNotAvailable });
+    }
+    try {
+      const contact = cardValidation.ownerContact ? await cardValidation.ownerContact(grant.userId).catch(() => null) : null;
+      const page = await cardValidation.createPage({
+        userId: grant.userId,
+        email: contact?.email ?? null,
+        name: contact?.name ?? null,
+        origin: publicOutboundOrigin(req),
+      });
+      const view = agentCardValidationResponseSchema.parse(page);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      console.error("[Chargebee] agent card-validation page failed", error);
+      await Promise.resolve(cardValidation.alertPageError?.(error)).catch(() => undefined);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(502).json({ error: AGENT_ERROR.cardValidationUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-credits (D-443 (2), D-904): the person's own referral balance and credit history ----
   // Same job-seeker wallet and ledger the person's /api/credits/summary and /api/credits/ledger routes
-  // read: any live grant reads the grant owner's own rows; no role query, no Chargebee reconcile call,
-  // no credit movement. Audit detail names only the ledger limit, never balances, amounts or references.
+  // read: any live grant reads the grant owner's own rows; no role query, no credit movement; the
+  // job-seeker summary reconciles the person's card-validation provider truth first (fail-open,
+  // AGENT-ACT-card-validation). Audit detail names only the ledger limit, never balances, amounts or references.
   const creditsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const CREDITS_MESSAGES = {
     summary: "We could not load your referral credits",
@@ -10807,6 +10969,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
+    // D-443 (2), AGENT-ACT-card-validation: after the person returns from the hosted card-validation
+    // page the webhook may lag; re-read provider truth first (fail-open: the alert fired inside).
+    if (deps.cardValidation?.reconcile) {
+      try { await deps.cardValidation.reconcile(grant.userId); } catch { /* the summary still loads; the alert fired inside */ }
+    }
     if (!deps.credits) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");

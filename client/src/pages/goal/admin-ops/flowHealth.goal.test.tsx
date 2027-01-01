@@ -12,10 +12,13 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { activationFunnelSchema as adminFunnel } from "@/components/admin/adminApi";
 import { activationFunnelSchema as opsFunnel } from "./adminOpsApi";
 import GoalAdminFlowHealth, { GOAL_PAGE } from "./GoalAdminFlowHealth";
+import GoalAdminActivity from "./GoalAdminActivity";
+import GoalAdminPartners from "./GoalAdminPartners";
+import GoalAdminSchema from "./GoalAdminSchema";
 import type * as ReachModule from "@shared/reach";
 
 const { authState, reachSwitch } = vi.hoisted(() => ({
-  authState: { isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
+  authState: { isLoaded: true, isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
   reachSwitch: { enabled: false },
 }));
 vi.mock("@shared/reach", async importOriginal => ({
@@ -33,14 +36,14 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, ...authState }) }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ ...authState }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/admin-flow-health", vi.fn()],
   useSearch: () => "",
 }));
 
-beforeEach(() => { reachSwitch.enabled = false; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
+beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
@@ -1208,5 +1211,99 @@ describe("goal /admin/flow-health Signup attribution re-check (D-4000)", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Unmatched work domains" }).textContent).toContain("4 verified referrers"));
     expect(screen.queryAllByRole("region", { name: "Unmatched work domains" })).toHaveLength(1);
     expect(calls(fetchMock, "unmatched-domains")).toHaveLength(2);
+  });
+});
+
+// ADMIN-auth-loading-gate: while trpc.auth.me is in flight `useAuth()` has isLoaded false and
+// isSignedIn false, so the four admin ops pages must wait with a neutral loading frame — never
+// the sign-in prompt (the admin-flow-health Live QA reads that sentence as signed_out).
+describe("admin ops auth loading gate (ADMIN-auth-loading-gate)", () => {
+  const pages = [
+    { path: "/admin/flow-health", Page: GoalAdminFlowHealth, screen: "admin-flow-health-loading", prompt: /Sign in with the designated administrator account/i },
+    { path: "/admin/activity", Page: GoalAdminActivity, screen: "admin-activity-loading", prompt: /Sign in with an administrator account/i },
+    { path: "/admin/partners", Page: GoalAdminPartners, screen: "admin-partners-loading", prompt: /Sign in with an administrator account/i },
+    { path: "/admin/schema", Page: GoalAdminSchema, screen: "admin-schema-loading", prompt: /Sign in with the designated administrator account/i },
+  ] as const;
+
+  it.each(pages)("$path waits with a neutral loading frame, no sign-in prompt and no admin GET while auth loads", ({ Page, screen: screenName, prompt }) => {
+    authState.isLoaded = false;
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    const { container } = renderPage(<Page />);
+    expect(container.querySelector(`[data-skipwait-screen="${screenName}"]`)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Checking your sign-in");
+    expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
+    expect(screen.queryByText(prompt)).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(pages)("$path still asks a signed-out visitor to sign in once auth has loaded", ({ Page, prompt }) => {
+    authState.isLoaded = true;
+    authState.isSignedIn = false;
+    const fetchMock = stub();
+    renderPage(<Page />);
+    expect(screen.getByText(prompt)).toBeTruthy();
+    const signIn = screen.getByRole("button", { name: /Sign in/ });
+    expect(signIn.closest("button")).toBe(signIn);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the supply-reward guardrail panel
+// states the month's reward sends against paid extra-referral sends and whether the 10%
+// review trigger has been met; absent or null reads as not measured, never zero.
+describe("supply-reward guardrail panel (ADMIN-supply-reward-share)", () => {
+  const SHARE = { monthKey: "2026-12", supplyRewardSends: 2, paidExtraSends: 10, ratio: 0.2, exceedsTenPercent: true };
+  const panel = async () => {
+    const heading = await screen.findByRole("heading", { level: 2, name: "Supply-reward guardrail" });
+    return within(heading.closest("section") as HTMLElement);
+  };
+  const NOTE = "Counts are sends, from the ledger; a month with no paid extra-referral sends with a reward send counts as over.";
+
+  it("shows the review-trigger copy when reward sends exceeded 10% of paid extra-referral sends", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: SHARE }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText(/2026-12/)).toBeTruthy();
+    expect(section.getByText("2")).toBeTruthy();
+    expect(section.getByText("10")).toBeTruthy();
+    expect(section.getByText("20%")).toBeTruthy();
+    expect(section.getByText(/exceeded 10% of paid extra-referral sends/)).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/)).toBeTruthy();
+    expect(section.getByText(NOTE)).toBeTruthy();
+    // The existing panels stay on the page with the new block present.
+    expect(screen.getByText("Requests created")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+  });
+
+  it("shows the inside-guardrail copy at or under 10%", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, ratio: 0.1, exceedsTenPercent: false } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("10%")).toBeTruthy();
+    expect(section.getByText(/inside the 10% guardrail/i)).toBeTruthy();
+    expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+  });
+
+  it("shows the review trigger and Not computable share when paid sends are zero and a reward send exists", async () => {
+    stub({ health: reply({ health: { ...HEALTH, supplyRewardShare: { ...SHARE, supplyRewardSends: 1, paidExtraSends: 0, ratio: null, exceedsTenPercent: true } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await panel();
+    expect(section.getByText("Not computable")).toBeTruthy();
+    expect(section.getByText(/switch goes back for review/i)).toBeTruthy();
+  });
+
+  it("shows not measured, never a zero, when the block is absent or null", async () => {
+    for (const supplyRewardShare of [undefined, null]) {
+      const health = supplyRewardShare === undefined ? HEALTH : { ...HEALTH, supplyRewardShare };
+      stub({ health: reply({ health, baseline: BASELINE }) });
+      renderPage(<GoalAdminFlowHealth />);
+      const section = await panel();
+      expect(section.getByText(/Not measured/)).toBeTruthy();
+      expect(section.queryByText("0")).toBeNull();
+      expect(section.queryByText(/switch goes back for review/i)).toBeNull();
+      expect(screen.getByText("Requests created")).toBeTruthy();
+      cleanup();
+    }
   });
 });

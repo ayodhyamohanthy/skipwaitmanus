@@ -75,16 +75,27 @@ function DrawerCounterSteps({ counts }: { counts: ActivationFunnel["drawerCounts
 
 export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
-  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const signupFetching = useIsFetching({ queryKey: ["admin-signup-attribution"] });
   const domainsFetching = useIsFetching({ queryKey: [...adminKeys.companies, "unmatched-domains"] });
   const demandFetching = useIsFetching({ queryKey: COMPANY_REFERRAL_DEMAND_KEY });
   const reach = useReachReport();
-  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isLoaded && isSignedIn) && reach.online, retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   // D-438 is on (shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true); its own read never hides or replaces the baseline above on failure.
   const responseTime = useAdminCompanyResponseTime();
+
+  // ADMIN-auth-loading-gate: isLoaded is false while trpc.auth.me is in flight; wait rather
+  // than claiming the visitor is signed out (the Live QA reads the prompt as signed_out).
+  if (!isLoaded) {
+    return (
+      <AdminGoalFrame screen="admin-flow-health-loading">
+        <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
+        <GoalSkeletonRows density="company" count={3} className="mt-4 px-0" />
+      </AdminGoalFrame>
+    );
+  }
 
   if (!isSignedIn) {
     return (
@@ -102,6 +113,8 @@ export default function GoalAdminFlowHealth() {
   // ADMIN-coverage-gaps-full-list (D-11000000001): every uncovered company when the answer carries the full
   // list; an older answer falls back to its top-12 slice and keeps the D-820 note.
   const coverageGapRows = health?.coverageGapsAll ?? health?.coverageGaps ?? [];
+  // ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): absent or null means not measured, never zero.
+  const supplyRewardShare = health?.supplyRewardShare ?? null;
   const revenue = report.data?.revenue;
   const banded = revenue?.banded ?? EMPTY_BANDED_REVENUE;
   const hasBanded = banded.totalsByCurrency.length > 0 || banded.byKind.length > 0 || banded.byPlan.length > 0;
@@ -282,6 +295,30 @@ export default function GoalAdminFlowHealth() {
                 </ul>
               </div>
             ) : null}
+          </OpsPanel>
+
+          <OpsPanel className="mt-5" title="Supply-reward guardrail" subtitle={supplyRewardShare ? `Current UTC month ${supplyRewardShare.monthKey}. Counts only — no person, domain or id.` : "Current UTC month. Counts only — no person, domain or id."}>
+            {supplyRewardShare ? (
+              <>
+                <div className="mt-4 grid gap-4 gdesk:grid-cols-3">
+                  <OpsMetric label="Supply-reward sends" value={String(supplyRewardShare.supplyRewardSends)} detail="Extra referral requests paid with a supply reward." />
+                  <OpsMetric label="Paid extra-referral sends" value={String(supplyRewardShare.paidExtraSends)} detail="Extra referral requests paid with a purchase." />
+                  <OpsMetric
+                    label="Reward share of paid sends"
+                    value={supplyRewardShare.ratio === null ? "Not computable" : `${Math.round(supplyRewardShare.ratio * 1000) / 10}%`}
+                    detail={supplyRewardShare.ratio === null ? "No paid extra-referral sends this month." : "Reward sends divided by paid extra-referral sends."}
+                  />
+                </div>
+                <p className="mt-3 text-g-label text-g-ink">
+                  {supplyRewardShare.exceedsTenPercent
+                    ? "Reward sends exceeded 10% of paid extra-referral sends this month: the switch goes back for review (D-457)."
+                    : "Inside the 10% guardrail: reward sends are at or under 10% of paid extra-referral sends this month."}
+                </p>
+              </>
+            ) : (
+              <OpsNote>Not measured for this month: no supply-reward share is in this answer. This is not zero.</OpsNote>
+            )}
+            <p className="mt-2 text-g-meta text-g-ink-2">Counts are sends, from the ledger; a month with no paid extra-referral sends with a reward send counts as over.</p>
           </OpsPanel>
 
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">

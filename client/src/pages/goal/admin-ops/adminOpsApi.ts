@@ -144,6 +144,14 @@ export const flowHealthSchema = z.object({
   signInCodes: signInCodeFunnelSchema.nullable().optional(),
   /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
   activationFunnel: activationFunnelSchema.nullable().optional(),
+  /** ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): current UTC month's supply-reward sends against paid extra-referral sends. Optional so older answers still parse; absent or null means not measured, never zero. */
+  supplyRewardShare: z.object({
+    monthKey: z.string(),
+    supplyRewardSends: z.number().int().nonnegative(),
+    paidExtraSends: z.number().int().nonnegative(),
+    ratio: z.number().nonnegative().nullable(),
+    exceedsTenPercent: z.boolean(),
+  }).nullable().optional(),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
