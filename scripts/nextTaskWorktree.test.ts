@@ -2,6 +2,9 @@
 // Every printed `git worktree add ../skipwaitmanus-wt/<dir>` carries the claiming session's tag,
 // and every hand-out says to stop rather than reuse a folder holding uncommitted changes.
 import { describe, expect, it } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { renderPick, worktreeDirFor } from "./nextTaskText.mjs";
 
 const task = {
@@ -53,5 +56,33 @@ describe("PICKER-session-worktree: per-session worktree folders (D-388)", () => 
   it("a name without a session tag still yields a safe, distinct folder", () => {
     expect(worktreeDirFor("t", "Claude Code")).toBe("../skipwaitmanus-wt/t-claude-code");
     expect(worktreeDirFor("t", "Odd/Name · ../x y")).toBe("../skipwaitmanus-wt/t-x-y");
+  });
+});
+
+// PICKER-worktree-reclaim (owner, 1 Jan 2027): the picker reclaims idle worktrees at most once an hour, and a reclaim
+// that errors never fails a pick. Both halves are the point: an unbounded sweep on every pick would be a cost paid
+// hundreds of times a day, and a picker that stops handing out work because cleanup broke is worse than a full disk.
+describe("reclaimIdleWorktrees", () => {
+  const tmp = () => mkdtempSync(join(tmpdir(), "reclaim-"));
+  const quiet = { log: () => {}, err: () => {} };
+
+  it("runs once and then stands down for an hour", async () => {
+    const { reclaimIdleWorktrees, WORKTREE_RECLAIM_INTERVAL_MS } = await import("./next-task.mjs");
+    const commonDir = tmp();
+    let calls = 0;
+    const run = () => { calls += 1; return { status: 0, stdout: "" }; };
+    const now = 1_800_000_000_000;
+    expect(reclaimIdleWorktrees({ commonDir, now, run, ...quiet }).ran).toBe(true);
+    expect(reclaimIdleWorktrees({ commonDir, now: now + 60_000, run, ...quiet }).ran).toBe(false);
+    expect(reclaimIdleWorktrees({ commonDir, now: now + WORKTREE_RECLAIM_INTERVAL_MS + 1, run, ...quiet }).ran).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it("never fails a pick when the sweep throws or exits non-zero", async () => {
+    const { reclaimIdleWorktrees } = await import("./next-task.mjs");
+    const thrown = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, run: () => { throw new Error("spawn failed"); }, ...quiet });
+    expect(thrown.ran).toBe(false);
+    const failed = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, run: () => ({ status: 2, stdout: "" }), ...quiet });
+    expect(failed).toMatchObject({ ran: true, status: 2 });
   });
 });
