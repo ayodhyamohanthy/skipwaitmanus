@@ -53,3 +53,4 @@ Before the change the refresh has no expired-first read and returns no `notes`, 
 ## Status
 
 - COMPANY-seo-expired-named: todo — registered by CEO review (D-085) on origin/main `a97fbd5a4e3dc362efecf212774e2517617be030`, 1 Jan 2027; packet and row only, no runtime change yet.
+- COMPANY-seo-expired-named: in progress — DeepSeek · d399 — 2027-01-02 — branch agent/queue/company-seo-expired-named
