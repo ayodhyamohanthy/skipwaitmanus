@@ -598,7 +598,17 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
   return {
     async loadSources(now = new Date()) {
       try {
-        await seedJobSourcesIfMissing(db);
+        // JOBS-seed-loud (owner, 1 Jan 2027): the seed now names every entry it could not turn into a row. A company
+        // with no row and a write that threw are reported here, because the sweep's own notes never reached them and
+        // ten entries in the serving tree produced nothing while every run said it had seeded.
+        const seeded = await seedJobSourcesIfMissing(db);
+        const stuck = seeded.outcomes.filter(outcome => outcome.result === "company_missing" || outcome.result === "failed");
+        if (stuck.length > 0) {
+          captureServerError(new Error(`job-source seed: ${stuck.length} entr${stuck.length === 1 ? "y" : "ies"} produced no row`), {
+            lane: "job-catalog-seed",
+            entries: stuck.map(outcome => `${outcome.companySlug} (${outcome.result}: ${outcome.detail ?? "no reason given"})`).join("; "),
+          });
+        }
       } catch (error) {
         captureServerError(error, { lane: "job-catalog-seed" });
       }
