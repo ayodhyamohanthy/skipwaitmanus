@@ -369,22 +369,60 @@ jobs:
           guard_pid=$!
           trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do
-            if curl -fsS "http://127.0.0.1:3101/api/health" >/dev/null 2>&1; then echo "gate route guard is answering"; break; fi
+            if curl -fsS "http://127.0.0.1:3101/api/health" >/dev/null 2>&1; then echo "gate route guard is answering"; guard_answered=1; break; fi
             sleep 0.5
           done
+          # GATE-guard-not-answering (1 Jan 2027): run 53080291890 ran the journeys behind a guard that never answered
+          # on 3101, and the result was 21 ECONNREFUSED failures inside the journeys, which reads as a product defect to
+          # anyone who has not read the guard. The guard's own log was to be printed by the code after the tests, and the
+          # tests' exit killed that code first, so the run could not even say why. A guard that does not answer is
+          # infrastructure: name it, print its log here, and give the shard no journey verdict at all.
+          if [ "${guard_answered:-0}" != 1 ]; then
+            echo "infra-guard" > "$RUNNER_TEMP/gate-stage"
+            echo "::error title=Gate could not run::the route guard never answered on 127.0.0.1:3101, so every journey that opens a browser or calls the API would measure a refused connection rather than the site"
+            echo "--- gate route guard log ---"
+            cat "$RUNNER_TEMP/gate-route-guard.log" 2>/dev/null || echo "(the guard wrote nothing)"
+            echo "ran=0" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           # GATE-two-reporters (31 Dec 2026): `--reporter=json --reporter=list` registers the list reporter only - the
           # second flag replaces the first - so no JSON file was written, RAN read 0, and a shard that ran 199 journeys
           # and passed reported "journeys ran: 0" into the evidence. That is the green-that-means-nothing shape the gate
           # exists to refuse, arriving from inside the gate. Playwright's multi-reporter syntax is one comma-separated
           # flag.
-          node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }} | xargs pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json,list
-          status=$?
+          # GATE-errexit (1 Jan 2027): the runner executes this script as `bash -e`, and this line used to be a bare
+          # pipeline. A failing shard therefore killed the step right here, so every line written for the failing path -
+          # the journey count, the guard's log, the failure classifier - never ran. Shard 1 of run 53080291890 printed
+          # "128 passed", then "exit code 123", then nothing at all, and the evidence job was told 0 journeys for all
+          # four shards. The classifier was not wrong; it was unreachable. A conditional is the one place bash's errexit
+          # does not apply, so the failure is captured instead of ending the script.
+          #
+          # GATE-real-exit (1 Jan 2027): the plan used to be piped into `xargs playwright`, and xargs reports 123 for any
+          # child failure, so the step recorded 123 whatever playwright actually said and the difference between a failing
+          # journey (1) and a killed run (130+) was discarded. Reading the plan into an array runs the same list and
+          # leaves playwright's own code as the command's status, which is the number printed below.
+          mapfile -t specs < <(node scripts/e2eShardPlan.mjs --files ${{ matrix.shard }})
+          if [ "${#specs[@]}" = 0 ]; then
+            echo "infra-shard-plan" > "$RUNNER_TEMP/gate-stage"
+            echo "::error title=Gate could not run::the shard plan printed no spec files for shard ${{ matrix.shard }}, so there is nothing to run and a green here would mean nothing"
+            echo "ran=0" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "this shard runs ${#specs[@]} spec files"
+          status=0
+          if pnpm exec playwright test -c e2e/playwright.config.ts --reporter=json,list "${specs[@]}"; then
+            status=0
+          else
+            status=$?
+          fi
+          echo "playwright exited $status"
           # How many journeys actually ran. A shard that concludes green having started no browser is the failure this
           # gate exists to stop, so the count is read from Playwright's own report and published, not inferred.
           # GATE-count-or-failure (31 Dec 2026): a count of zero and an absent count are different facts. The first
           # version of this read a missing report as zero, which is how a shard that had just passed 199 journeys
           # published "journeys ran: 0". A missing or unreadable report now fails the step: the shard ran something and
           # cannot say what, and that is a broken pipeline rather than a journey result.
+          count_status=0
           RAN=$(node -e '
             const fs = require("node:fs");
             const file = process.env.PLAYWRIGHT_JSON_OUTPUT_NAME;
@@ -395,8 +433,7 @@ jobs:
             const ran = Number(stats.expected || 0) + Number(stats.unexpected || 0) + Number(stats.flaky || 0);
             if (!Number.isFinite(ran)) { console.error(`the report stats are not numbers: ${JSON.stringify(stats)}`); process.exit(2); }
             process.stdout.write(String(ran));
-          ')
-          count_status=$?
+          ') || count_status=$?
           if [ "$count_status" != 0 ]; then
             echo "::error title=Infrastructure, not a journey failure::the journey count could not be read, which is not the same as zero journeys"
             echo "ran=unknown" >> "$GITHUB_OUTPUT"
