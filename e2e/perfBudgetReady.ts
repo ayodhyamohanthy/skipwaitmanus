@@ -150,7 +150,9 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
     case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);
     case "requests": return has('section[aria-labelledby="requests-next-step"] [data-g-primary="true"]');
     case "referrer-home": return has('section[aria-labelledby="referrer-requests-heading"]') && has('[role="progressbar"][aria-label$="referral capacity remaining"]');
-    case "queue": return has('section[aria-labelledby="queue-h"] [data-testid="goal-list-row"]') || emptyTitle(["New requests are paused", "No requests right now.", "Ready to help?"]);
-    case "inbox": return has('[data-testid="goal-list-row"]') || exactParagraph('section[aria-labelledby="goal-next-step-heading"] p', "No conversations yet.");
+    // The empty states are MyCompanyInbox's and GoalInbox's own words; scripts/perfBudgetReady.test.ts reads them from
+    // those files, so a copy change fails there rather than here (BUG-7817: an empty queue read as not ready).
+    case "queue": return has('section[aria-labelledby="queue-h"] [data-testid="goal-list-row"]') || emptyTitle(["New referral requests are paused", "No referrals to review right now.", "Ready to help?"]);
+    case "inbox": return has('[data-testid="goal-list-row"]') || ["No conversations yet.", "No active conversations."].some(reason => exactParagraph('section[aria-labelledby="goal-next-step-heading"] p', reason));
   }
 }
