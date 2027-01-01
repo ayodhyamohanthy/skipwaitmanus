@@ -660,6 +660,25 @@ jobs:
       # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
       # different /explore than main and production, so a phone layout that fails on main passed every PR.
       VITE_COMPANY_TYPEAHEAD: "true"
+      # CI-flags-for-the-test-process (owner, 1 Jan 2027): the same fourteen client flags at job level, not only on the
+      # Build step. A journey that has to know which build it is looking at reads them from this process's environment -
+      # e2e/impact-card.e2e.ts refuses to run when its build-time flag and the server's flag disagree, and with the flags
+      # on the Build step alone that process saw nothing and the shard died on "run with both switches on or both off".
+      # At job level the build and the journeys read the same values, which is the only way that check can be honest.
+      VITE_BYOR_LINK: "true"
+      VITE_SHARE_IMPACT_CARD: "true"
+      VITE_COMPANY_CLAIM: "true"
+      VITE_BONUS_PAGES: "true"
+      VITE_ONE_TAP_PAY_SIGNIN: "true"
+      VITE_SHARE_WIN_CARD: "true"
+      VITE_COMPANY_RESPONSE_SIGNAL: "true"
+      VITE_GROUP_PLAN: "false"
+      VITE_ERASURE_COMPLETION_ENABLED: "true"
+      VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+      VITE_WEB_PUSH_ENABLED: "true"
+      VITE_REASONS_COACH_ENABLED: "false"
+      VITE_REFERRER_CONTINUITY_ENABLED: "true"
+      VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -850,21 +869,6 @@ jobs:
 
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
-        env:
-          VITE_BYOR_LINK: "true"
-          VITE_SHARE_IMPACT_CARD: "true"
-          VITE_COMPANY_CLAIM: "true"
-          VITE_BONUS_PAGES: "true"
-          VITE_ONE_TAP_PAY_SIGNIN: "true"
-          VITE_SHARE_WIN_CARD: "true"
-          VITE_COMPANY_RESPONSE_SIGNAL: "true"
-          VITE_GROUP_PLAN: "false"
-          VITE_ERASURE_COMPLETION_ENABLED: "true"
-          VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
-          VITE_WEB_PUSH_ENABLED: "true"
-          VITE_REASONS_COACH_ENABLED: "false"
-          VITE_REFERRER_CONTINUITY_ENABLED: "true"
-          VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
