@@ -1564,7 +1564,19 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(typeof sessionPasses === "boolean" ? { codeRequired: body.verifiedCompanyAccess && !sessionPasses } : {}),
         ...(inboxWanted ? { inboxNew, inboxCompleted } : {}),
       });
-    } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
+    } catch (error) {
+      // OBS-referrals-access-500 (owner, 2 Jan 2027): this catch used to swallow the error, so seven 500s in one
+      // night left no stack anywhere - the alert mail carries status, route and duration only, and the [slow-api]
+      // line carries no error at all. Bind it, log it, and send it to Sentry; the response body is unchanged,
+      // because this route is access control and a message on the wire would be a leak.
+      console.error("[referrals-access] 500", {
+        route: `${req.method} ${req.baseUrl}${req.path}`,
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      captureServerError(error instanceof Error ? error : new Error("Company-email access check failed"), { area: "referrals_access" });
+      res.status(500).json({ error: "We could not check your company-email access" });
+    }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
     try {
