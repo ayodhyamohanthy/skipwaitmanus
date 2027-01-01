@@ -132,6 +132,21 @@ describe("the head a run was dispatched for is honoured or refused, never swappe
   it("refuses an unknown verdict instead of guessing", () => {
     expect(honour({ requestedState: "maybe", requestedWhy: "x", liveIsAncestorOfHead: true })).toMatchObject({ ship: false, blocked: true });
   });
+
+  // DEPLOY-docs-only-head (1 Jan 2027, Deploy API run 53132737962): a documentation-only head over production.
+  it("is a quiet no-op when production already serves everything the requested head changes", () => {
+    const decision = honour({ requestedState: "unchanged", requestedWhy: "production already serves everything it changes: every file between them is documentation (2 files)", liveIsAncestorOfHead: true });
+    expect(decision).toMatchObject({ ship: false, blocked: false, decision: "nothing owed" });
+    expect(decision.reason).toContain(LIVE);
+    expect(decision.reason).toContain(REQUESTED);
+    expect(decision.reason).toContain("documentation");
+  });
+
+  it("still refuses loudly when an unchanged verdict arrives for diverged histories", () => {
+    const decision = honour({ requestedState: "unchanged", requestedWhy: "x" });
+    expect(decision).toMatchObject({ ship: false, blocked: true });
+    expect(decision.reason).toContain("diverged");
+  });
 });
 
 /** The workflow must actually fail on a blocked decision, and must keep the output name the shape tests pin. */
@@ -167,7 +182,7 @@ describe("resolve-target uses that decision and fails loudly", () => {
 
   it("asks for the verdict on the requested head, prints the pair and the decision, and ships only what it decided", () => {
     expect(job).toContain('requested="$HEAD_SHA"');
-    expect(job).toContain('node scripts/releaseTarget.mjs --requested "$requested"');
+    expect(job).toContain('node scripts/releaseTarget.mjs --requested "$requested" --deployed "$live"');
     expect(job).toContain('echo "deploy requested: $requested"');
     expect(job).toContain('target=$(printf \'%s\\n\' "$decision" | sed -n \'s/^target=//p\')');
     expect(job).toContain('echo "deploy target: $target"');

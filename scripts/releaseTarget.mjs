@@ -20,9 +20,9 @@
 //
 //   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
-//   node scripts/releaseTarget.mjs --requested <sha> [--budget-ms 90000]
-//     prints requested_state=qualified|pending|refused and requested_why=<one line> for the head a run was
-//     dispatched for (DEPLOY-honour-dispatched-head), and always exits 0.
+//   node scripts/releaseTarget.mjs --requested <sha> [--deployed <sha>] [--budget-ms 90000]
+//     prints requested_state=qualified|pending|unchanged|refused and requested_why=<one line> for the head a run was
+//     dispatched for (DEPLOY-honour-dispatched-head, DEPLOY-docs-only-head), and always exits 0.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 import { journeyEvidenceFor } from "./journeyEvidence.mjs";
@@ -327,15 +327,34 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
  *              the identical tree did;
  *   pending    its own CI run has not concluded yet. It is honoured: the release gate already waits for that run and
  *              refuses anything but green with the journeys executed, so nothing untested can ship through this;
+ *   unchanged  production is an ancestor of it and every file between them is documentation, so production already
+ *              serves it and nothing is owed (DEPLOY-docs-only-head); asked first, when the deployed commit is given;
  *   refused    its own run concluded without success, concluded green without executing the journeys, or was
  *              superseded before it started (cancelled or skipped) with no identical tested tree to borrow - so
  *              nothing will ever test it. The reason names the run.
  * Ancestry (is production behind, ahead, diverged?) is not decided here: scripts/deployTargetDecision.mjs decides it
  * with the workflow's own git answers, beside this verdict.
  */
-export async function requestedHeadVerdict({ gh, requested, expired = () => false }) {
+export async function requestedHeadVerdict({ gh, requested, deployed = "", isAncestor = null, expired = () => false }) {
   if (!FULL_SHA.test(requested ?? "")) {
     return { state: "refused", why: `the requested head "${requested ?? ""}" is not a full 40-character sha` };
+  }
+  // DEPLOY-docs-only-head (1 Jan 2027): Deploy API run 53132737962 was dispatched for the documentation-only tip
+  // 2abea61b44 and refused, although production 032e950143 already served every byte it changed: light 4 went red,
+  // only documentation could land, and every later dispatch was documentation-only and refused the same way. When
+  // production is an ancestor of the head and every file between them is documentation by the CI classifier's own
+  // rule, production already serves the head, so nothing is owed - the outcome before PR #7924, when the resolver
+  // landed on production as the newest journey-tested commit. It is asked before the head's own run, so a
+  // documentation merge never waits for or rebuilds the container. An empty or possibly truncated comparison (the
+  // compare API stops at 300 files) proves nothing and falls through to the head's own evidence.
+  if (FULL_SHA.test(deployed ?? "") && deployed !== requested && typeof isAncestor === "function" && isAncestor(deployed, requested)) {
+    const files = await gh.compareFiles(deployed, requested);
+    if (files.length > 0 && files.length < 300 && files.every(f => isDocsOnlyPath(f))) {
+      return {
+        state: "unchanged",
+        why: `production ${deployed.slice(0, 9)} already serves everything it changes: every file between them is documentation (${files.length} file${files.length === 1 ? "" : "s"})`,
+      };
+    }
   }
   const own = (await gh.ciRunsOf(requested)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request" && r.head_sha === requested);
   const concluded = own.filter(r => r.status === "completed");
@@ -385,7 +404,9 @@ async function main() {
   if (args.includes("--requested")) {
     const requested = arg("--requested");
     const startedAt = Date.now();
-    const verdict = await requestedHeadVerdict({ gh: memoizedReads(gh), requested, expired: () => Date.now() - startedAt >= budgetMs })
+    const { execFileSync } = await import("node:child_process");
+    const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
+    const verdict = await requestedHeadVerdict({ gh: memoizedReads(gh), requested, deployed, isAncestor, expired: () => Date.now() - startedAt >= budgetMs })
       .catch(error => ({ state: "refused", why: `the requested head's CI could not be read: ${error instanceof Error ? error.message : String(error)}` }));
     const oneLine = value => String(value ?? "").replace(/\s+/g, " ").trim();
     console.log(`requested_state=${verdict.state}`);

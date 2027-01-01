@@ -84,6 +84,11 @@ function decideRequestedHead({ live, target, headSha, requestedState, requestedW
     return blocked(`histories diverged from ${live}; deploying the requested head ${headSha} would drop commits production already carries, so a person decides`);
   }
   const why = String(requestedWhy ?? "").trim();
+  // DEPLOY-docs-only-head (1 Jan 2027, Deploy API run 53132737962): production is behind the head only by
+  // documentation, so it already serves the head and nothing ships; asked after the diverged check above.
+  if (requestedState === "unchanged") {
+    return notice(`production at ${live} already serves the requested head ${headSha}${why ? `: ${why}` : ""}; nothing to deploy`);
+  }
   if (requestedState === "qualified" || requestedState === "pending") {
     return {
       ship: true, blocked: false, target: headSha, decision: "ship what was requested",
