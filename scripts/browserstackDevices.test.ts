@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { androidYaml, main, missingDeviceSecrets, sessionsForBuild } from "./browserstack-devices.mjs";
+import { androidYaml, main, missingDeviceSecrets, planVerdict, sessionsForBuild } from "./browserstack-devices.mjs";
 
 const root = path.resolve(__dirname, "..");
 const workflow = readFileSync(path.join(root, ".github/workflows/live-qa-devices-live.yml"), "utf8");
@@ -125,5 +125,33 @@ describe("QA-device-cloud: the sessions summary reads builds then sessions", () 
     expect(code).toBe(0);
     expect(String(log.mock.calls[0]?.[0])).toContain("no build named skipwait-devices-0");
     log.mockRestore();
+  });
+});
+
+// OWNER-PLAN (1 Jan 2027): the account is Automate Desktop and Mobile, a free trial with testing time unlimited to
+// 9 June 2027. That plan reports no minute balance, and before this case the money verdict refused it as "neither a
+// minute balance nor a free/student name" - which would have blocked a run that costs nothing.
+describe("the money verdict on the account's own plan", () => {
+  const base = { parallel_sessions_max_allowed: 2, automate_plan: "Automate Desktop and Mobile" };
+
+  it("accepts the owner's unlimited trial plan, which reports no minute balance", () => {
+    const verdict = planVerdict(base, 5);
+    expect(verdict.ok).toBe(true);
+    expect(verdict.reason).toContain("no billing path");
+  });
+
+  it("accepts the same state spelled as unlimited", () => {
+    expect(planVerdict({ ...base, automate_plan: "Automate Desktop and Mobile - Unlimited" }, 5).ok).toBe(true);
+  });
+
+  it("still refuses a metered plan that has too few minutes", () => {
+    const verdict = planVerdict({ ...base, automate_minutes_left: 12 }, 5);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.reason).toContain("12 minutes left");
+  });
+
+  it("still refuses a plan it cannot read, and any plan carrying a billing marker", () => {
+    expect(planVerdict({ ...base, automate_plan: "Automate Pro" }, 5).ok).toBe(false);
+    expect(planVerdict({ ...base, billing_cycle: "monthly" }, 5).ok).toBe(false);
   });
 });

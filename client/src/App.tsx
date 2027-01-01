@@ -190,6 +190,10 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 function Router() {
   const [path] = useLocation();
   const search = useSearch();
+  // I18N-lang-copy (owner, 1 Jan 2027): the document language is written here, where the route is known, so a
+  // client-side move from /es to an English route (and back) re-resolves it. It used to be mounted once above the
+  // router with only the language code in its dependencies, so it could not see the route change.
+  useDocumentLanguage(path);
   // ANALYTICS-signup-attribution-campaign-memory (D-1535): remember the landing URL's closed campaign
   // labels before sign-in even without analytics consent; nothing is sent to Mixpanel before consent.
   useEffect(() => { rememberJourneyCampaign(search); }, [path, search]);
@@ -443,4 +447,4 @@ function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEf
 // routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
 // once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
 // which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
-export default function App(){useLanguageSync();useSignupAttributionSync();useDocumentLanguage();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><FirstSessionReferrerPrompt/><FindLoginPrompt/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();useSignupAttributionSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><FirstSessionReferrerPrompt/><FindLoginPrompt/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
