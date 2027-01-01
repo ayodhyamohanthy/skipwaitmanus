@@ -33,6 +33,15 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
   return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
 });
 
+// ADMIN-baseline-expiries-suspended-card (D-1000000000007): ASK_NO_EXPIRY_ENABLED is the shipped constant true
+// (shared/askNoExpiry.ts:15); these suites toggle it per test to prove the Baseline Expiries card hides while
+// expiry is suspended and returns unchanged when expiry is turned back on.
+const noExpiry = vi.hoisted(() => ({ on: true }));
+vi.mock("@shared/askNoExpiry", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/askNoExpiry")>();
+  return { ...actual, get ASK_NO_EXPIRY_ENABLED() { return noExpiry.on; } };
+});
+
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
@@ -43,8 +52,8 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 
-beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; });
+beforeEach(() => { reachSwitch.enabled = false; authState.isLoaded = true; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); noExpiry.on = true; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); waitTime.on = false; noExpiry.on = true; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, url: "http://localhost/api", json: async () => body });
@@ -789,6 +798,40 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     renderPage(<GoalAdminFlowHealth />);
     await screen.findByText("Requests created");
     expect(screen.queryByRole("heading", { name: "Sign-in code step" })).toBeNull();
+  });
+});
+
+// ADMIN-baseline-expiries-suspended-card (D-1000000000007): ask expiry is suspended (ASK_NO_EXPIRY_ENABLED = true),
+// so no expire transition can be written and the card would read 0 on every load. It is hidden while expiry is
+// suspended and returns unchanged when expiry is turned back on; the other four cards stay.
+describe("goal /admin/flow-health Baseline Expiries card while expiry is suspended (D-1000000000007)", () => {
+  const otherCardLabels = [
+    "Median time to first decision",
+    "90th percentile decision",
+    "External referrers active, 7 days",
+    "Referred within 7 days",
+  ];
+
+  it("hides the Expiries, last 7 days card while ASK_NO_EXPIRY_ENABLED is true and keeps the other four cards", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+    expect(screen.queryByText("Expiries, last 7 days")).toBeNull();
+    expect(screen.queryByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeNull();
+    for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it("shows the Expiries, last 7 days card with its value and detail when the switch is off", async () => {
+    noExpiry.on = false;
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    const card = screen.getByText("Expiries, last 7 days").parentElement;
+    expect(card).toBeTruthy();
+    expect(within(card as HTMLElement).getByText(String(BASELINE.expiries.last7Days))).toBeTruthy();
+    expect(within(card as HTMLElement).getByText(`${BASELINE.expiries.total} unclaimed asks expired in the window.`)).toBeTruthy();
+    for (const label of otherCardLabels) expect(screen.getByText(label)).toBeTruthy();
   });
 });
 
