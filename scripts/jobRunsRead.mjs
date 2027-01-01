@@ -35,8 +35,49 @@ export const STATEMENTS = {
                  MAX(CASE WHEN status = 'failed' THEN finishedAt END) AS lastFailed
           FROM jobRuns GROUP BY jobName ORDER BY jobName`,
   focus: `SELECT windowKey, status, attempt, startedAt, finishedAt, processedCount, failedCount,
-                 LEFT(COALESCE(error, ''), 160) AS error
+                 LEFT(COALESCE(error, ''), 500) AS error
           FROM jobRuns WHERE jobName = '${FOCUS_JOB}' ORDER BY id DESC LIMIT ${RECENT_ROWS}`,
+  // JOBS-source-failures (owner, 1 Jan 2027): job-catalog-sync has 63 failures on record and only the first 21 are
+  // accounted for (seven seeded rows refused by the admission gate). The question is whether the rest are one or two
+  // recurring causes or forty different ones, and that is a GROUP BY, not the first ten rows. The stored error is
+  // read in full (JOB_RUN_ERROR_MAX is 500, so 500 is the column's own limit rather than a second cut) - a trim that
+  // cuts mid-statement is a record that exists and cannot answer the question it was kept for.
+  catalogFailures: `SELECT LEFT(COALESCE(error, ''), 500) AS error, COUNT(*) AS failures,
+                 COUNT(DISTINCT windowKey) AS windows, MIN(startedAt) AS firstSeen, MAX(startedAt) AS lastSeen
+          FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed'
+          GROUP BY LEFT(COALESCE(error, ''), 500) ORDER BY failures DESC, lastSeen DESC LIMIT 60`,
+  // The rows behind those groups, so each string can be tied to the window it came from rather than counted blind.
+  catalogFailureRows: `SELECT windowKey, startedAt, processedCount, failedCount, LEFT(COALESCE(error, ''), 500) AS error
+          FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed' ORDER BY id DESC LIMIT 60`,
+  // JOBS-abandoned-cause (1 Jan 2027): 47 of job-catalog-sync's 63 failures are "abandoned: lease expired" with
+  // processed=0 and failed=0 - the run claimed its window and never recorded an outcome. A process that died takes
+  // every job in that tick with it, and a job that hangs takes only itself. So the same windows, every job, is the
+  // discriminator: other jobs succeeded in a window means the container was alive and the fault is this job.
+  // JOBS-abandoned-progress (1 Jan 2027): the row cannot say what an abandoned run did, because its counters are only
+  // written on completion. The source table can: if boards were fetched inside the window, the run was working and did
+  // not finish; if nothing moved, it hung before its first write. lastAttemptAt (0196, added 31 Dec) is the better
+  // column because it moves on a refusal too, so it is read alongside lastFetchedAt; windows before 31 Dec only have
+  // the latter. Both are compared to the window's own start and the fifteen-minute lease the registry sets.
+  abandonedProgress: `SELECT w.windowKey,
+                 (SELECT COUNT(*) FROM companyJobSources s
+                   WHERE s.lastAttemptAt >= w.startAt AND s.lastAttemptAt < DATE_ADD(w.startAt, INTERVAL 15 MINUTE)) AS attempted,
+                 (SELECT COUNT(*) FROM companyJobSources s
+                   WHERE s.lastFetchedAt >= w.startAt AND s.lastFetchedAt < DATE_ADD(w.startAt, INTERVAL 15 MINUTE)) AS fetched
+          FROM (SELECT windowKey, STR_TO_DATE(REPLACE(windowKey, 'Z', ''), '%Y-%m-%dT%H:%i') AS startAt
+                FROM jobRuns
+                WHERE jobName = 'job-catalog-sync' AND status = 'failed' AND error LIKE 'abandoned%'
+                ORDER BY windowKey DESC LIMIT 12) w
+          ORDER BY w.windowKey DESC`,
+  // POOL-headroom (1 Jan 2027): how many connections the server will give us and how many are open now, before a second
+  // pool is added to the process. Read here rather than assumed: "13 of 500" and "13 of 20" are different decisions.
+  connections: `SELECT @@max_connections AS maxConnections,
+                 (SELECT COUNT(*) FROM information_schema.PROCESSLIST) AS openConnections,
+                 (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER = SUBSTRING_INDEX(CURRENT_USER(), '@', 1)) AS openForThisUser`,
+  abandonedWindows: `SELECT windowKey, jobName, status, startedAt, finishedAt, processedCount, failedCount,
+                 LEFT(COALESCE(error, ''), 120) AS error
+          FROM jobRuns
+          WHERE windowKey IN (SELECT windowKey FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed' AND error LIKE 'abandoned%')
+          ORDER BY windowKey DESC, jobName LIMIT 400`,
 };
 
 /** Refuse anything that is not a SELECT, before it reaches the server. */
@@ -120,6 +161,49 @@ export async function main() {
           `status=${row.status} attempt=${row.attempt} started=${stamp(row.startedAt)} finished=${stamp(row.finishedAt)} processed=${Number(row.processedCount)} failed=${Number(row.failedCount)}${row.error ? ` error=${String(row.error).replace(/\s+/g, " ")}` : ""}`,
         );
       }
+    }
+    console.log("== job-catalog-sync failures, grouped by error ==");
+    const [groups] = await connection.query(assertReadOnly(STATEMENTS.catalogFailures));
+    if (!groups.length) line("catalog.groups", 0);
+    for (const row of groups) {
+      line(
+        `catalog.group`,
+        `failures=${Number(row.failures)} windows=${Number(row.windows)} first=${stamp(row.firstSeen)} last=${stamp(row.lastSeen)} error=${String(row.error ?? "").replace(/\s+/g, " ") || "(empty)"}`,
+      );
+    }
+    console.log("== job-catalog-sync failed windows ==");
+    const [failRows] = await connection.query(assertReadOnly(STATEMENTS.catalogFailureRows));
+    if (!failRows.length) line("catalog.rows", 0);
+    for (const row of failRows) {
+      line(
+        `catalog.window.${row.windowKey}`,
+        `started=${stamp(row.startedAt)} processed=${Number(row.processedCount)} failed=${Number(row.failedCount)} error=${String(row.error ?? "").replace(/\s+/g, " ") || "(empty)"}`,
+      );
+    }
+    console.log("== connection headroom ==");
+    const [conn] = await connection.query(assertReadOnly(STATEMENTS.connections));
+    for (const row of conn) {
+      line("connections", `max=${Number(row.maxConnections)} open=${Number(row.openConnections)} openForThisUser=${Number(row.openForThisUser)}`);
+    }
+    console.log("== did any board move inside the abandoned windows ==");
+    const [progress] = await connection.query(assertReadOnly(STATEMENTS.abandonedProgress));
+    if (!progress.length) line("abandoned.progress", 0);
+    for (const row of progress) {
+      line(`progress.${row.windowKey}`, `attempted=${Number(row.attempted)} fetched=${Number(row.fetched)}`);
+    }
+    console.log("== every job in the windows job-catalog-sync abandoned ==");
+    const [abandonedWindows] = await connection.query(assertReadOnly(STATEMENTS.abandonedWindows));
+    if (!abandonedWindows.length) line("abandoned.windows", 0);
+    let currentWindow = "";
+    for (const row of abandonedWindows) {
+      if (row.windowKey !== currentWindow) {
+        currentWindow = String(row.windowKey);
+        console.log(`-- window ${currentWindow}`);
+      }
+      line(
+        `abandoned.${row.jobName}`,
+        `status=${row.status} processed=${Number(row.processedCount)} failed=${Number(row.failedCount)}${row.error ? ` error=${String(row.error).replace(/\s+/g, " ")}` : ""}`,
+      );
     }
     await connection.query("COMMIT");
   } finally {
