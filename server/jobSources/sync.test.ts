@@ -339,7 +339,10 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     const rows: CatalogSourceRow[] = [1, 2, 3].map(id => ({ id, companyId: id, provider: "greenhouse", boardToken: "not a token", status: "verified" }));
     const store: CatalogSyncStore = { ...fakeStore(), async loadSources() { return rows; }, async markFetchFailed(source) { failedIds.push(source.id); now += 600; } };
     const out = await createJobCatalogSync(store, () => true, { budgetMs: 1_000, clock: () => now })({ nowMs: T.getTime(), windowKey: "2026-12-02T12:00Z" });
-    expect(out).toEqual({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
+    expect(out).toMatchObject({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
+    // OPS-run-record-honest (1 Jan 2027): a run that failed without throwing still records why, so the stored row is
+    // diagnosable. Two boards, no exception, and the reason is on the run rather than only on the source rows.
+    expect(out.firstError).toBeInstanceOf(Error);
     expect(failedIds).toEqual([1, 2]);
   });
 
@@ -509,7 +512,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...asked].sort()).toEqual([1, 2, 3, 4, 5]);
     expect([...applied].sort()).toEqual([1, 3, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, firstError: expect.any(Error), notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
   });
 
   // The assertion that would have caught the Intuit row: a throttled board must not stop the next one, and the attempt
@@ -577,7 +580,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
     expect(single.applied).toEqual([1, 3, 4, 5]);
     expect(single.marked).toEqual([]);
-    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, firstError: expect.any(Error), notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
 
     // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
     // carries on, because each of those hosts is a different employer.
@@ -1016,7 +1019,7 @@ describe("the sweep's publish note (OPS-run-record-honest)", () => {
     };
     const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id <= 2 ? changed(source) : source.id === 3 ? notModified(source) : failed(source)) })(context);
     expect(out).toEqual({
-      processed: 4, failed: 0, itemFailures: 1,
+      processed: 4, failed: 0, itemFailures: 1, firstError: expect.any(Error),
       notes: ["publish: 4 read, 2 published, 1 unchanged (304), 0 superseded, 1 failed, 4 closed"],
     });
   });
