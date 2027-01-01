@@ -55,3 +55,5 @@
 - Decisions: D-430, D-414, D-10002, D-153, D-437, D-434, D-200, D-085, D-515.
 
 ## Status
+
+- START-consent-band: in progress — DeepSeek V4.1 Flash 1214 · 0a15 — 2027-01-01 — branch agent/queue/start-consent-band
