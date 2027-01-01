@@ -96,6 +96,20 @@ function ownDomainSlug(domain: string, companies: readonly PublicCompany[]): str
   return slug;
 }
 
+/** REFER-unlisted: a factual card for a real work domain the directory does not list; the name is the domain, no invented fields. */
+function unlistedCompanyCard(domain: string, companies: readonly PublicCompany[]): PublicCompany {
+  return {
+    slug: ownDomainSlug(domain, companies),
+    name: domain,
+    initials: companyInitialsFromDomain(domain),
+    industry: "",
+    location: "",
+    functions: [],
+    blurb: "",
+    domains: [domain],
+  };
+}
+
 /** Dot-and-text stages: /verify's four steps map onto none of GoalStatus's ask states. */
 function StageLine({ current }: { current: number }) {
   return (
@@ -279,23 +293,20 @@ export default function GoalVerify() {
   });
   const ownDomain = normalizeAlertDomain(ownDomainRead.data?.domain ?? null) ?? "";
   const ownListedCompany = ownDomain ? findCompanyByDomain(companies, ownDomain) : undefined;
-  const ownUnlistedCompany: PublicCompany | undefined = ownDomain && !ownListedCompany
-    ? {
-        slug: ownDomainSlug(ownDomain, companies),
-        name: ownDomain,
-        initials: companyInitialsFromDomain(ownDomain),
-        industry: "",
-        location: "",
-        functions: [],
-        blurb: "",
-        domains: [ownDomain],
-      }
+  const ownUnlistedCompany: PublicCompany | undefined = ownDomain && !ownListedCompany ? unlistedCompanyCard(ownDomain, companies) : undefined;
+  // REFER-unlisted: a real ?company= domain the listed directory does not have (a coverage invite or a
+  // discovered-company link) is offered as the same factual card and default selected; a bare /verify
+  // keeps today's picker, and a listed match still wins.
+  const carriedUnlistedCompany: PublicCompany | undefined = companyParam.domain && !matchedCompany && ownUnlistedCompany?.domains[0] !== companyParam.domain
+    ? unlistedCompanyCard(companyParam.domain, companies)
     : undefined;
+  const unlistedOptions = [ownUnlistedCompany, carriedUnlistedCompany].filter((item): item is PublicCompany => Boolean(item));
   const ownCompany = ownListedCompany ?? ownUnlistedCompany;
-  const pickedCompany = companies.find(item => item.slug === company) ?? (ownUnlistedCompany && company === ownUnlistedCompany.slug ? ownUnlistedCompany : undefined);
-  const selected = pickedCompany ?? matchedCompany ?? ownCompany;
-  const visibleOwnCompany = ownUnlistedCompany && (!companyFilter || ownUnlistedCompany.name.includes(companyFilter) || ownUnlistedCompany.domains.some(domain => domain.toLowerCase().includes(companyFilter))) ? ownUnlistedCompany : undefined;
-  const visibleCompanyOptions = visibleOwnCompany ? [visibleOwnCompany, ...visibleCompanies] : visibleCompanies;
+  const pickedCompany = companies.find(item => item.slug === company) ?? unlistedOptions.find(item => item.slug === company);
+  const selected = pickedCompany ?? matchedCompany ?? carriedUnlistedCompany ?? ownCompany;
+  const matchesCompanyFilter = (item: PublicCompany) => !companyFilter || item.name.includes(companyFilter) || item.domains.some(domain => domain.toLowerCase().includes(companyFilter));
+  const visibleUnlistedOptions = unlistedOptions.filter(matchesCompanyFilter);
+  const visibleCompanyOptions = visibleUnlistedOptions.length ? [...visibleUnlistedOptions, ...visibleCompanies] : visibleCompanies;
   const primaryDomain = selected?.domains[0] ?? "";
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
@@ -433,7 +444,7 @@ export default function GoalVerify() {
       <Frame screen="verify-company" stage={0}>
         <GoalNextStep reason={directory.isError ? "We could not load the companies. Try again to see who you can verify at." : "Pick the company you can open a work email at today."}>
           <Stage title="Where do you work?">
-            {directory.data ? (companies.length || ownUnlistedCompany ? (
+            {directory.data ? (companies.length || unlistedOptions.length ? (
               <>
                 <div className="mt-4">
                   <GoalField label="Search companies" htmlFor="goal-verify-company-search">
