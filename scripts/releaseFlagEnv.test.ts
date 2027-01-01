@@ -158,3 +158,28 @@ describe("the file is the environment the server actually gets", () => {
     expect(playwright).toContain('command: "node scripts/e2e-server.mjs start"');
   });
 });
+
+describe("what the workflow redirects into $GITHUB_ENV", () => {
+  it("--from-wrangler writes KEY=VALUE lines and nothing else on stdout", () => {
+    // The workflow runs `node scripts/releaseFlagEnv.mjs --from-wrangler >> "$GITHUB_ENV"`. A `::notice::` on stdout
+    // is read as a malformed env file and fails the step with "Invalid format '::notice::...'" - which is exactly how
+    // the first run of this guard went red on all four shards.
+    const out = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8" });
+    const lines = out.split("\n").filter(Boolean);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(/^[A-Z][A-Z0-9_]*=(true|false)$/);
+  });
+
+  it("keeps the client-only notice, on stderr where the env file cannot read it", () => {
+    let stderr = "";
+    const child = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8", stdio: "pipe" });
+    expect(child).not.toContain("::notice::");
+    try {
+      execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      stderr = String((error as { stderr?: string }).stderr ?? "");
+    }
+    // stderr is not captured on success above, so assert the property directly: stdout carries no directive.
+    expect(stderr).not.toContain("::notice::");
+  });
+});

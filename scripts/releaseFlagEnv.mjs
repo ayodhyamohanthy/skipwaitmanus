@@ -118,8 +118,10 @@ function main() {
   const { pairs, clientOnly } = releaseFlags({ deployPages, wrangler });
 
   if (mode === "--from-wrangler") {
+    // stdout is $GITHUB_ENV in the workflow, so it carries KEY=VALUE lines and nothing else: a `::notice::` on stdout
+    // is read as a malformed env file and fails the step ("Invalid format '::notice::...'"). Notices go to stderr.
     for (const pair of pairs) process.stdout.write(`${pair.server}=${pair.serverValue}\n`);
-    if (clientOnly.length) process.stdout.write(`::notice::client-only flags with no server half: ${clientOnly.join(", ")}\n`);
+    if (clientOnly.length) process.stderr.write(`::notice::client-only flags with no server half: ${clientOnly.join(", ")}\n`);
     return;
   }
 
