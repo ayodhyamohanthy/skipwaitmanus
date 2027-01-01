@@ -3,12 +3,12 @@
 // and unpublish for the verified employee, colleague co-host enrollment and the
 // employer-admin/SkipWait-admin takedown. No money, no private email evidence.
 import { readFileSync } from "node:fs";
-import { getTableName, is, SQL } from "drizzle-orm";
+import { getTableColumns, getTableName, is, SQL } from "drizzle-orm";
 import { getTableConfig, MySqlColumn, MySqlDialect, MySqlTable } from "drizzle-orm/mysql-core";
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
-import { canonicalPeople, referralDriveCoHosts, referralDriveRoles, referralDrives, users } from "../drizzle/schema";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { canonicalPeople, profiles, referralDriveCoHosts, referralDriveRoles, referralDrives, users } from "../drizzle/schema";
 import {
   REFERRAL_DRIVES_ENABLED, referralDriveCreateSchema, publicReferralDriveSchema,
   type PublicReferralDrive, type ReferralDriveCreate,
@@ -26,6 +26,8 @@ import { createMemoryStepUpStore } from "./referrerStepUp";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import type { GateIdentity, ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { captureServerError } from "./sentry";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { SANDBOX_REFERRER_EMAIL } from "../shared/sandboxRequests";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -262,6 +264,156 @@ describe("referral drive store rules", () => {
       identities: async () => new Map([["cedar-labs.com", { slug: "cedar-labs", name: "Cèdre 東京", initials: "CL" }]]),
     });
     expect(await store.listPublic({ now: NOW })).toEqual([PUBLIC_DRIVE]);
+  });
+});
+
+// D-86180339887498948482 (D-494): a referral drive follows the same work-email freshness rule as every other
+// referrer surface. These tests run the real store over the in-memory database: a creator whose work email is
+// older than 30 days is hidden from public reads and lists, and a stale publisher or co-host is refused before any
+// write; a bounce is stale at once, the D-393 sandbox accounts stay exempt and REVERIFY_ENFORCE=false keeps today's
+// answer.
+describe("referral drive work-email freshness (D-86180339887498948482)", () => {
+  const FRESH_AT = new Date(NOW.getTime() - 60_000);
+  const STALE_AT = new Date(NOW.getTime() - 31 * 24 * 60 * 60 * 1000);
+  const BOUNCED_AT = new Date(NOW.getTime() - 60_000);
+  const CREATOR_PERSON = 5;
+  const CREATOR_USER = 50;
+  const COLLEAGUE_PERSON = 6;
+  const COLLEAGUE_USER = 60;
+  const memory = createInMemoryDrizzle();
+
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const row = (table: MySqlTable, values: Row): Row => ({
+    ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])),
+    ...values,
+  });
+  const personRow = (id: number) => row(canonicalPeople, { id, suspended: false });
+  const userRow = (id: number, canonicalPersonId: number, email = `person${id}@cedar-labs.com`) => row(users, {
+    id, openId: `user-${id}`, canonicalPersonId, email, suspended: false, role: "user",
+  });
+  const profileRow = (userId: number, verifiedAt: Date | null, bouncedAt: Date | null) => row(profiles, {
+    id: userId, userId, accountType: "referrer", workEmailDomain: "cedar-labs.com",
+    workEmailVerifiedAt: verifiedAt, workEmailBouncedAt: bouncedAt, paused: false,
+  });
+  const driveRow = () => row(referralDrives, {
+    id: 11, slug: SLUG, canonicalPersonId: CREATOR_PERSON, operationId: CREATE.idempotencyKey,
+    companyDomain: "cedar-labs.com", title: CREATE.title, teamSummary: CREATE.teamSummary,
+    state: "active", publishAttestation: 1, createdAt: new Date("2026-12-01T00:00:00.123Z"),
+    publishedAt: PUBLISHED_AT, expiresAt: EXPIRES_AT, closedAt: null,
+  });
+  const driveRoleRows = () => storedRoles().map((stored, index) => row(referralDriveRoles, { id: index + 1, driveId: 11, ...stored }));
+
+  function storeWith(options: {
+    creatorVerifiedAt?: Date | null;
+    creatorBouncedAt?: Date | null;
+    creatorEmail?: string;
+    colleagueVerifiedAt?: Date | null;
+    colleagueBouncedAt?: Date | null;
+    colleagueEmail?: string;
+    withDrive?: boolean;
+  } = {}) {
+    const withDrive = options.withDrive ?? true;
+    memory.reset([
+      [canonicalPeople, [personRow(CREATOR_PERSON), personRow(COLLEAGUE_PERSON)]],
+      [users, [userRow(CREATOR_USER, CREATOR_PERSON, options.creatorEmail), userRow(COLLEAGUE_USER, COLLEAGUE_PERSON, options.colleagueEmail)]],
+      [profiles, [
+        profileRow(CREATOR_USER, options.creatorVerifiedAt === undefined ? FRESH_AT : options.creatorVerifiedAt, options.creatorBouncedAt ?? null),
+        profileRow(COLLEAGUE_USER, options.colleagueVerifiedAt === undefined ? FRESH_AT : options.colleagueVerifiedAt, options.colleagueBouncedAt ?? null),
+      ]],
+      [referralDrives, withDrive ? [driveRow()] : []],
+      [referralDriveRoles, withDrive ? driveRoleRows() : []],
+      [referralDriveCoHosts, []],
+    ]);
+    const store = createReferralDriveStore(memory.db as unknown as ReferralDriveDb, {
+      slug: () => SLUG,
+      identities: async () => new Map([["cedar-labs.com", { slug: "cedar-labs", name: "Cèdre 東京", initials: "CL" }]]),
+    });
+    return { memory, store };
+  }
+
+  it("hides a stale creator's drive from public reads and lists while a fresh creator stays visible", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = storeWith({ creatorVerifiedAt: STALE_AT });
+    expect(await stale.store.readPublic({ slug: SLUG, now: NOW })).toBeNull();
+    expect(await stale.store.listPublic({ now: NOW })).toEqual([]);
+
+    const fresh = storeWith();
+    expect(await fresh.store.readPublic({ slug: SLUG, now: NOW })).toEqual(PUBLIC_DRIVE);
+    expect(await fresh.store.listPublic({ now: NOW })).toEqual([PUBLIC_DRIVE]);
+  });
+
+  it("refuses a stale publisher with no drive or role row written and keeps a fresh publisher working", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const stale = storeWith({ withDrive: false, creatorVerifiedAt: STALE_AT });
+    expect(await stale.store.publish({ userId: CREATOR_USER, input: CREATE, now: NOW }))
+      .toEqual({ ok: false, error: "not_verified_employee" });
+    expect(stale.memory.rows(referralDrives)).toEqual([]);
+    expect(stale.memory.rows(referralDriveRoles)).toEqual([]);
+
+    const fresh = storeWith({ withDrive: false });
+    const published = await fresh.store.publish({ userId: CREATOR_USER, input: CREATE, now: NOW });
+    expect(published.ok).toBe(true);
+    expect(fresh.memory.rows(referralDrives)).toHaveLength(1);
+    expect(fresh.memory.rows(referralDriveRoles)).toHaveLength(2);
+  });
+
+  it("refuses a stale colleague as co-host and hides a stale creator's drive from co-host joins", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const staleColleague = storeWith({ colleagueVerifiedAt: STALE_AT });
+    expect(await staleColleague.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: false, error: "not_verified_employee" });
+    expect(staleColleague.memory.rows(referralDriveCoHosts)).toEqual([]);
+
+    const staleCreator = storeWith({ creatorVerifiedAt: STALE_AT });
+    expect(await staleCreator.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: false, error: "not_available" });
+    expect(staleCreator.memory.rows(referralDriveCoHosts)).toEqual([]);
+
+    const fresh = storeWith();
+    expect(await fresh.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: true, already: false });
+    expect(fresh.memory.rows(referralDriveCoHosts)).toHaveLength(1);
+    expect(fresh.memory.rows(referralDriveCoHosts)[0]).toMatchObject({
+      driveId: 11, canonicalPersonId: COLLEAGUE_PERSON, verifiedDomain: "cedar-labs.com",
+    });
+    expect(await fresh.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: true, already: true });
+  });
+
+  it("keeps a bounced creator refused as today", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const bounced = storeWith({ creatorBouncedAt: BOUNCED_AT });
+    expect(await bounced.store.readPublic({ slug: SLUG, now: NOW })).toBeNull();
+    const publishing = storeWith({ withDrive: false, creatorBouncedAt: BOUNCED_AT });
+    expect(await publishing.store.publish({ userId: CREATOR_USER, input: CREATE, now: NOW }))
+      .toEqual({ ok: false, error: "not_verified_employee" });
+  });
+
+  it("exempts the D-393 sandbox accounts from the age window", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const sandbox = storeWith({ creatorEmail: SANDBOX_REFERRER_EMAIL, creatorVerifiedAt: STALE_AT });
+    expect(await sandbox.store.readPublic({ slug: SLUG, now: NOW })).toEqual(PUBLIC_DRIVE);
+    expect(await sandbox.store.listPublic({ now: NOW })).toEqual([PUBLIC_DRIVE]);
+
+    const publishing = storeWith({ withDrive: false, creatorEmail: SANDBOX_REFERRER_EMAIL, creatorVerifiedAt: STALE_AT });
+    expect((await publishing.store.publish({ userId: CREATOR_USER, input: CREATE, now: NOW })).ok).toBe(true);
+
+    const coHosting = storeWith({ colleagueEmail: SANDBOX_REFERRER_EMAIL, colleagueVerifiedAt: STALE_AT });
+    expect(await coHosting.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: true, already: false });
+  });
+
+  it("keeps today's answer for a stale creator while REVERIFY_ENFORCE is off", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "false");
+    const stale = storeWith({ creatorVerifiedAt: STALE_AT });
+    expect(await stale.store.readPublic({ slug: SLUG, now: NOW })).toEqual(PUBLIC_DRIVE);
+    expect(await stale.store.listPublic({ now: NOW })).toEqual([PUBLIC_DRIVE]);
+    const publishing = storeWith({ withDrive: false, creatorVerifiedAt: STALE_AT });
+    expect((await publishing.store.publish({ userId: CREATOR_USER, input: CREATE, now: NOW })).ok).toBe(true);
+    const coHosting = storeWith({ creatorVerifiedAt: STALE_AT, colleagueVerifiedAt: STALE_AT });
+    expect(await coHosting.store.joinCoHost({ userId: COLLEAGUE_USER, slug: SLUG, now: NOW }))
+      .toEqual({ ok: true, already: false });
   });
 });
 
