@@ -45,9 +45,11 @@ describe("directory listing cache in the company directory", () => {
   it("still reads referrer rows for every presence question", async () => {
     const { source, calls } = fakeSource();
     const directory = createCompanyDirectory(source, createDirectoryListing(async () => source, { maxAgeMs: 60_000, log: () => undefined }));
+    await directory.list();
     await directory.presenceForDomain("acme.com");
     await directory.presenceForDomain("acme.com");
     await directory.presenceForDomain("globex.com");
+    // Presence is the part that changes with member activity, so it is read every time; the directory read stays one.
     expect(calls.candidates).toBe(3);
     expect(calls.companies).toBe(1);
   });
