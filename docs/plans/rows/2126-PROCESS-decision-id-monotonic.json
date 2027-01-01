@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-decision-id-monotonic",
+  "title": "Decision ids land below the register's highest (five on 1 Jan, the latest a date-shaped 247-digit id at 19:08Z under main's 250 nines), so the picker never counts those rulings as newer and their Affects tasks never trigger a re-sync: the id check refuses an added id that is not above origin/main's highest",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-decision-id-monotonic.md",
+  "tier": 2,
+  "lane": "process-decision-id-monotonic",
+  "branch": "agent/queue/process-decision-id-monotonic",
+  "status": "todo",
+  "syncedTo": "D-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "owns": [
+    "scripts/decision-id-check.mjs",
+    "scripts/decisionIdCheck.test.ts",
+    "docs/decisions/README.md",
+    "docs/plans/PROCESS-decision-id-monotonic.md",
+    "docs/plans/rows/2126-PROCESS-decision-id-monotonic.json"
+  ],
+  "note": "CEO review 1 Jan 2027 (Claude Code · db76). Evidence and ruling in the registering decision. Red first: a test where the head adds an id below origin/main's highest, and one where it adds a chosen id far above it, both refused with a message naming node scripts/decision-id-assign.mjs; a head adding exactly the assigner's next ids passes; a D-PENDING placeholder keeps its existing rule. Compare ids with compareDecisionIds and read names through decisionIdFromFileName (both in scripts/nextTaskCore.mjs), so base-36 names past 255 bytes are covered. No runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+}
