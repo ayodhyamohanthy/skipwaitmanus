@@ -6,6 +6,7 @@ vi.mock("./sentry", () => ({
 }));
 
 import { apiFetch, apiRouteTemplate, installValidatingRetry, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
+import { POOL_BUSY_MESSAGE } from "../../../shared/poolBusy";
 import { isApiErrorReported, markApiErrorReported } from "./apiResponse";
 
 const fetchMock = vi.fn();
@@ -272,5 +273,49 @@ describe("installValidatingRetry puts the retry in front of every fetch on the p
     const result = await apiFetch("/api/work-email/otp/verify", { method: "POST", body: "{}" });
     expect(result.status).toBe(503);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+// POOL-queue-bound (1 Jan 2027): a refusal from the request pool answers 503 carrying the pool-busy sentence, before
+// the handler runs, so the request can be sent again - and it must be, because otherwise a bound turns a slow success
+// into a fast error the person reads. These pin the retry to that sentence, once, and leave every other 503 alone.
+describe("a pool-busy 503 is retried once, and only that answer", () => {
+  const busy = () => new Response(JSON.stringify({ error: POOL_BUSY_MESSAGE }), { status: 503, headers: { "content-type": "application/json", "retry-after": "1" } });
+
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("retries it and returns the retry's answer", async () => {
+    const ok = new Response(JSON.stringify({ jobs: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(busy()).mockResolvedValueOnce(ok);
+    const result = await apiFetch("/api/jobs/results?q=engineer");
+    expect(result).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries once and no more, so a refusal that persists is not hammered", async () => {
+    fetchMock.mockResolvedValue(busy());
+    expect((await apiFetch("/api/jobs/results?q=engineer")).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("recognises the sentence inside a tRPC error envelope, not only a REST body", async () => {
+    const envelope = () => new Response(JSON.stringify([{ error: { json: { message: POOL_BUSY_MESSAGE, code: -32603 } } }]), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(envelope()).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    expect((await apiFetch("/api/trpc/companies.search")).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves a 503 without that sentence alone, and a body it cannot send twice", async () => {
+    const down = new Response(JSON.stringify({ error: "down" }), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValue(down);
+    expect((await apiFetch("/api/jobs/results")).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("x")); controller.close(); } });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(busy());
+    expect((await apiFetch("/api/uploads", { method: "POST", body: stream as unknown as BodyInit })).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

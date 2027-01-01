@@ -289,6 +289,57 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 }
 
 let _db: ReturnType<typeof drizzle> | null = null;
+/** The background jobs' own pool (POOL-split, 1 Jan 2027). Never shared with the request path. */
+let _jobDb: ReturnType<typeof drizzle> | null = null;
+
+/**
+ * POOL-split (1 Jan 2027): the request path and the scheduled jobs had one pool of ten connections between them, with
+ * no queue limit, no acquisition bound and no statement timeout. That is one defect at several sizes: forty-seven
+ * catalog syncs took the lease and then never touched a board, /api/health/ready stalled for 25 s while /api/health
+ * answered in 0.1 s, and search took 6.4 s under thirty concurrent queries. A job that can only starve itself is a job
+ * that cannot take the site down with it, so jobs get their own small pool and their own drizzle instance.
+ */
+export const JOB_POOL_CONNECTION_LIMIT = 3;
+export const JOB_POOL_QUEUE_LIMIT = 6;
+/**
+ * How many waiters the request pool will queue before refusing. mysql2 has no acquisition timeout, so this is the
+ * bound that exists: past it, a request is answered with an error immediately instead of queueing behind work it will
+ * never see start. `isPoolQueueFull` names that error so the caller can answer 503 rather than 500.
+ */
+export const REQUEST_POOL_QUEUE_LIMIT = 20;
+
+/**
+ * A query that is sent and never returns hangs its caller exactly like an acquisition that never completes. MySQL 8
+ * applies `max_execution_time` to read statements; a write is bounded by the lock wait timeout instead.
+ */
+export const DB_STATEMENT_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? "");
+  // Absent, blank or unreadable falls back to the documented default: a statement timeout of NaN is a statement
+  // timeout of none, which is the state this change exists to leave.
+  return Number.isFinite(raw) && raw > 0 ? raw : 15_000;
+})();
+
+/** True when mysql2 refused a waiter because the pool's queue was full. */
+export function isPoolQueueFull(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /queue limit reached/i.test(message);
+}
+
+/**
+ * POOL-queue-bound (1 Jan 2027): how many callers this process has refused because the request pool's queue was full,
+ * and since when. In memory and per process on purpose - the number measures one process's first hour, and a counter
+ * that needed the database would fail exactly when the database is the thing refusing. Read at /api/health.
+ */
+let poolBusyRefusals = 0;
+const poolBusySinceMs = Date.now();
+
+export function notePoolBusyRefusal(): void {
+  poolBusyRefusals += 1;
+}
+
+export function poolBusyRefusalFacts(): { count: number; sinceMs: number } {
+  return { count: poolBusyRefusals, sinceMs: poolBusySinceMs };
+}
 
 /**
  * mysql2 defaults the connection handshake to 10s, a number nobody here chose. Five seconds is long enough for a
@@ -381,28 +432,50 @@ export function resilientPool<T extends PoolLike>(pool: T): T {
   });
 }
 
+/**
+ * One pool, with the limits its caller asks for. Azure Database for MySQL enforces TLS; URL query ssl params are not
+ * honored by mysql2, so the URI is parsed and ssl passed explicitly. `queueLimit` is the only acquisition bound mysql2
+ * offers, and the statement timeout is set per connection as it is opened.
+ */
+async function openPool(limits: { connectionLimit: number; queueLimit: number }): Promise<ReturnType<typeof mysql.createPool>> {
+  const parsed = new URL(String(process.env.DATABASE_URL));
+  const connection = mysql.createPool({
+    ...MYSQL_INTEGER_OPTIONS,
+    host: parsed.hostname,
+    port: Number(parsed.port || 3306),
+    user: parsed.username,
+    password: decodeURIComponent(parsed.password),
+    database: parsed.pathname.replace(/^\//, "") || undefined,
+    ssl: { rejectUnauthorized: false },
+    // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
+    connectTimeout: DB_CONNECT_TIMEOUT_MS,
+    connectionLimit: limits.connectionLimit,
+    maxIdle: limits.connectionLimit,
+    idleTimeout: 10 * 60_000,
+    // POOL-split: without this a caller queues forever for a slot that never frees.
+    waitForConnections: true,
+    queueLimit: limits.queueLimit,
+  });
+  // POOL-statement-timeout: a sent query that never returns hangs its caller exactly as an acquisition would.
+  //
+  // Registered through the base pool, and through optional chaining rather than by asserting it exists: the promise
+  // wrapper exposes the event, but a pool double in a test does not, and a missing hook must never be the thing that
+  // takes getDb() down. That is exactly what it was: `connection.on(...)` threw "connection.on is not a function" on
+  // every open against the fake pool in server/db.paymentReview.test.ts, and every test that touches the database
+  // failed with it. The session cap still reaches each real connection as it opens.
+  const base = (connection as unknown as { pool?: { on?: (event: string, listener: (opened: { query(sql: string): unknown }) => void) => void } }).pool;
+  base?.on?.("connection", (opened) => {
+    try { void opened.query(`SET SESSION max_execution_time = ${Math.max(1_000, DB_STATEMENT_TIMEOUT_MS)}`); } catch { /* older servers: no session cap */ }
+  });
+  return connection;
+}
+
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      // Azure Database for MySQL enforces TLS; URL query ssl params are not
-      // honored by mysql2, so parse the URI and pass ssl explicitly.
-      const parsed = new URL(process.env.DATABASE_URL);
-      const connection = await mysql.createPool({
-        ...MYSQL_INTEGER_OPTIONS,
-        host: parsed.hostname,
-        port: Number(parsed.port || 3306),
-        user: parsed.username,
-        password: decodeURIComponent(parsed.password),
-        database: parsed.pathname.replace(/^\//, "") || undefined,
-        ssl: { rejectUnauthorized: false },
-        // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
-        enableKeepAlive: true,
-        keepAliveInitialDelay: 10_000,
-        connectTimeout: DB_CONNECT_TIMEOUT_MS,
-        connectionLimit: 10,
-        maxIdle: 10,
-        idleTimeout: 10 * 60_000,
-      });
+      const connection = await openPool({ connectionLimit: 10, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
       watchPoolAcquire(connection);
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
@@ -411,6 +484,23 @@ export async function getDb() {
     } catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
   return _db;
+}
+
+/**
+ * The scheduled jobs' pool (POOL-split). Small on purpose: the jobs are not what a visitor is waiting for, and a job
+ * that saturates its own three connections fails its own run instead of the site. Nothing on the request path may use
+ * this, and no job store may use the request pool.
+ */
+export async function getJobDb() {
+  if (!_jobDb && process.env.DATABASE_URL) {
+    try {
+      const connection = await openPool({ connectionLimit: JOB_POOL_CONNECTION_LIMIT, queueLimit: JOB_POOL_QUEUE_LIMIT });
+      watchPoolAcquire(connection);
+      void warmPool(connection, JOB_POOL_CONNECTION_LIMIT);
+      _jobDb = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
+    } catch (error) { console.warn("[Database] Failed to connect (jobs):", error); _jobDb = null; }
+  }
+  return _jobDb;
 }
 
 

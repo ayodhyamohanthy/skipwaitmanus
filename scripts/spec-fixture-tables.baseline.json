@@ -1,0 +1,890 @@
+{
+  "//": "Hand-built e2e fixture tables that copy a drizzle/schema.ts table, with the columns each one is missing.",
+  "//regenerate": "node scripts/specFixtureTables.mjs --write",
+  "entries": {
+    "admin-ops-width.e2e.ts": {
+      "partnerModules": {
+        "missing": 12,
+        "digest": "7df356ddfd8e"
+      }
+    },
+    "agent-payment-grants-migration.e2e.ts": {
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "alert-channels-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "ats-employer-submit-migration.e2e.ts": {
+      "atsEmployerConnections": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "ats-referral-proofs-migration.e2e.ts": {
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      }
+    },
+    "banded-checkout.e2e.ts": {
+      "subscriptionCheckoutIntents": {
+        "missing": 14,
+        "digest": "c7d30ccb928e"
+      },
+      "tokenBalances": {
+        "missing": 26,
+        "digest": "64a9558b3e0d"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "banded-grants-intents.e2e.ts": {
+      "subscriptionCheckoutIntents": {
+        "missing": 14,
+        "digest": "c7d30ccb928e"
+      },
+      "tokenBalances": {
+        "missing": 26,
+        "digest": "64a9558b3e0d"
+      },
+      "users": {
+        "missing": 10,
+        "digest": "47e065640d89"
+      }
+    },
+    "banded-grants.e2e.ts": {
+      "billingReviewOutbox": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "subscriptionCheckoutIntents": {
+        "missing": 5,
+        "digest": "e556db5974f5"
+      },
+      "tokenBalances": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "tokenTransactions": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "013f93e34841"
+      }
+    },
+    "banded-migration.e2e.ts": {
+      "subscriptionCheckoutIntents": {
+        "missing": 14,
+        "digest": "c7d30ccb928e"
+      },
+      "tokenBalances": {
+        "missing": 26,
+        "digest": "64a9558b3e0d"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "banded-schema.e2e.ts": {
+      "subscriptionCheckoutIntents": {
+        "missing": 14,
+        "digest": "c7d30ccb928e"
+      },
+      "tokenBalances": {
+        "missing": 26,
+        "digest": "64a9558b3e0d"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "both-roles-prompt.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 4,
+        "digest": "ea6067370795"
+      },
+      "operationalActivityLogs": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "profiles": {
+        "missing": 30,
+        "digest": "d488f4d7ad93"
+      },
+      "referralRequests": {
+        "missing": 21,
+        "digest": "a0acad5c9be3"
+      },
+      "tokenBalances": {
+        "missing": 25,
+        "digest": "09c85652822a"
+      },
+      "users": {
+        "missing": 8,
+        "digest": "edaed3e95a3d"
+      }
+    },
+    "catalog-jobs-search-migration.e2e.ts": {
+      "catalogJobs": {
+        "missing": 19,
+        "digest": "ef137a672542"
+      }
+    },
+    "catalog-sync-scale.e2e.ts": {
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      }
+    },
+    "company-job-source-validator-schema.e2e.ts": {
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      }
+    },
+    "company-response-time-migration.e2e.ts": {
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "referralTransitionEvents": {
+        "missing": 5,
+        "digest": "4b015d11e269"
+      }
+    },
+    "company-seo-migration.e2e.ts": {
+      "companies": {
+        "missing": 9,
+        "digest": "90294b354549"
+      }
+    },
+    "company-seo-store.e2e.ts": {
+      "companies": {
+        "missing": 9,
+        "digest": "90294b354549"
+      }
+    },
+    "group-email-day-claim-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralRequests": {
+        "missing": 21,
+        "digest": "20c9ed89c669"
+      },
+      "tokenTransactions": {
+        "missing": 14,
+        "digest": "0280a88b34ab"
+      },
+      "users": {
+        "missing": 10,
+        "digest": "5eeb5bf40f35"
+      },
+      "verifiedLoginAliases": {
+        "missing": 11,
+        "digest": "9664f65e2bc2"
+      }
+    },
+    "group-plan-orders.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 5,
+        "digest": "4e60d7248b99"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "tokenBalances": {
+        "missing": 24,
+        "digest": "15aa354336cd"
+      },
+      "tokenTransactions": {
+        "missing": 15,
+        "digest": "ae98c226e45f"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "ad566ae23248"
+      },
+      "verifiedLoginAliases": {
+        "missing": 11,
+        "digest": "9664f65e2bc2"
+      }
+    },
+    "group-plan-schema.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralRequests": {
+        "missing": 21,
+        "digest": "20c9ed89c669"
+      },
+      "tokenBalances": {
+        "missing": 23,
+        "digest": "e358a468dd08"
+      },
+      "tokenTransactions": {
+        "missing": 14,
+        "digest": "0280a88b34ab"
+      },
+      "users": {
+        "missing": 10,
+        "digest": "5eeb5bf40f35"
+      },
+      "verifiedLoginAliases": {
+        "missing": 11,
+        "digest": "9664f65e2bc2"
+      }
+    },
+    "job-catalog-sync.e2e.ts": {
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      }
+    },
+    "job-description-store.e2e.ts": {
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      }
+    },
+    "job-source-dead-status-schema.e2e.ts": {
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      }
+    },
+    "no-show-ladder.e2e.ts": {
+      "moderationEvents": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "referralRequests": {
+        "missing": 17,
+        "digest": "2dc47979f123"
+      },
+      "safetyReports": {
+        "missing": 1,
+        "digest": "60871c9c9e15"
+      },
+      "users": {
+        "missing": 8,
+        "digest": "f2eac9a970fe"
+      }
+    },
+    "open-referrals-migration.fixture.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "catalogJobs": {
+        "missing": 19,
+        "digest": "6aa8230c1f5c"
+      },
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "users": {
+        "missing": 10,
+        "digest": "5eeb5bf40f35"
+      }
+    },
+    "packet-contact-migration.e2e.ts": {
+      "referralRequests": {
+        "missing": 21,
+        "digest": "a585d481931a"
+      }
+    },
+    "pre-accept-question-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "referralTransitionEvents": {
+        "missing": 8,
+        "digest": "c5c628c1dcfc"
+      }
+    },
+    "privacy-erasure-recovery-schema.fixture.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "privacyRequests": {
+        "missing": 9,
+        "digest": "e0741e4ea785"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "push-migration.e2e.ts": {
+      "webPushEvents": {
+        "missing": 13,
+        "digest": "3dbc74ab41d8"
+      }
+    },
+    "push-revocation.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 4,
+        "digest": "ea6067370795"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "notifications": {
+        "missing": 8,
+        "digest": "e55b6c951099"
+      },
+      "profiles": {
+        "missing": 29,
+        "digest": "61248ac5222f"
+      },
+      "referralRequests": {
+        "missing": 19,
+        "digest": "6550ea21793d"
+      },
+      "referrerEmploymentEvents": {
+        "missing": 11,
+        "digest": "80324b6c2d41"
+      },
+      "userBlocks": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "ad566ae23248"
+      }
+    },
+    "push-store.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 4,
+        "digest": "ea6067370795"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "notifications": {
+        "missing": 8,
+        "digest": "e55b6c951099"
+      },
+      "profiles": {
+        "missing": 29,
+        "digest": "61248ac5222f"
+      },
+      "referralRequests": {
+        "missing": 19,
+        "digest": "6550ea21793d"
+      },
+      "referrerEmploymentEvents": {
+        "missing": 11,
+        "digest": "80324b6c2d41"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "ad566ae23248"
+      }
+    },
+    "reach-invite-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      }
+    },
+    "reach-migration.e2e.ts": {
+      "companies": {
+        "missing": 9,
+        "digest": "90294b354549"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "34c865693eca"
+      }
+    },
+    "reach-store.e2e.ts": {
+      "companies": {
+        "missing": 9,
+        "digest": "5dd6fc78482d"
+      }
+    },
+    "reasons-coach-budget.fixture.ts": {
+      "canonicalPeople": {
+        "missing": 5,
+        "digest": "4e60d7248b99"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "ad566ae23248"
+      }
+    },
+    "reasons-coach-migration.e2e.ts": {
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "referral-bonus-migration.e2e.ts": {
+      "companies": {
+        "missing": 7,
+        "digest": "fa7e07da9677"
+      }
+    },
+    "referral-bonus-reports.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "users": {
+        "missing": 10,
+        "digest": "5eeb5bf40f35"
+      }
+    },
+    "referral-circles-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralCircles": {
+        "missing": 9,
+        "digest": "8845a0813f62"
+      }
+    },
+    "referral-circles.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 4,
+        "digest": "ea6067370795"
+      },
+      "companies": {
+        "missing": 7,
+        "digest": "fa7e07da9677"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "jobs": {
+        "missing": 14,
+        "digest": "ce8e8eb390a7"
+      },
+      "profiles": {
+        "missing": 30,
+        "digest": "d488f4d7ad93"
+      },
+      "referralRequests": {
+        "missing": 19,
+        "digest": "59cc5974e5a0"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 7,
+        "digest": "02c18e4dd7bc"
+      }
+    },
+    "referral-drives-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      }
+    },
+    "referral-outcomes-store.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 5,
+        "digest": "4e60d7248b99"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "0e308e375596"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "jobs": {
+        "missing": 14,
+        "digest": "ce8e8eb390a7"
+      },
+      "notifications": {
+        "missing": 8,
+        "digest": "233bffabded7"
+      },
+      "planCreditGrants": {
+        "missing": 13,
+        "digest": "2d2380a750db"
+      },
+      "referralRequests": {
+        "missing": 17,
+        "digest": "5d6deda5bd20"
+      },
+      "referralTransitionEvents": {
+        "missing": 4,
+        "digest": "88ddff9dbf41"
+      },
+      "tokenTransactions": {
+        "missing": 16,
+        "digest": "9cfaf43c19ee"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 7,
+        "digest": "5b1870fe4fb5"
+      }
+    },
+    "referral-outcomes.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 5,
+        "digest": "4e60d7248b99"
+      },
+      "companies": {
+        "missing": 7,
+        "digest": "fa7e07da9677"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "jobs": {
+        "missing": 14,
+        "digest": "ce8e8eb390a7"
+      },
+      "notifications": {
+        "missing": 8,
+        "digest": "233bffabded7"
+      },
+      "planCreditGrants": {
+        "missing": 13,
+        "digest": "2d2380a750db"
+      },
+      "referralRequests": {
+        "missing": 17,
+        "digest": "5d6deda5bd20"
+      },
+      "referralTransitionEvents": {
+        "missing": 4,
+        "digest": "88ddff9dbf41"
+      },
+      "tokenTransactions": {
+        "missing": 16,
+        "digest": "9cfaf43c19ee"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 7,
+        "digest": "5b1870fe4fb5"
+      }
+    },
+    "referral-proof-links-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "companies": {
+        "missing": 10,
+        "digest": "2df977efbd1a"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      }
+    },
+    "referrerContinuitySchema.testkit.ts": {
+      "canonicalPeople": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "referralRequests": {
+        "missing": 21,
+        "digest": "20c9ed89c669"
+      },
+      "tokenBalances": {
+        "missing": 23,
+        "digest": "e358a468dd08"
+      },
+      "tokenTransactions": {
+        "missing": 14,
+        "digest": "0280a88b34ab"
+      },
+      "users": {
+        "missing": 1,
+        "digest": "6ae999552a0d"
+      },
+      "verifiedLoginAliases": {
+        "missing": 3,
+        "digest": "b20c0b15989d"
+      }
+    },
+    "request-share-publications-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "requestSharePublications": {
+        "missing": 4,
+        "digest": "35800c32f359"
+      }
+    },
+    "request-sharing-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "requestShareLinks": {
+        "missing": 10,
+        "digest": "3a445c50c79e"
+      }
+    },
+    "request-sharing-store.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 3,
+        "digest": "78e3d04b942e"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "jobs": {
+        "missing": 10,
+        "digest": "b07ae1b5f9bf"
+      },
+      "profiles": {
+        "missing": 29,
+        "digest": "f6696f0e89cc"
+      },
+      "referralRequestPasses": {
+        "missing": 3,
+        "digest": "ae7afbba328b"
+      },
+      "referralRequests": {
+        "missing": 12,
+        "digest": "02c7858cb5fd"
+      },
+      "referralTransitionEvents": {
+        "missing": 6,
+        "digest": "a7c398da0adf"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 8,
+        "digest": "c75fe5dd6dd7"
+      },
+      "verifiedLoginAliases": {
+        "missing": 8,
+        "digest": "14cb33f9e664"
+      }
+    },
+    "request-sharing.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 3,
+        "digest": "78e3d04b942e"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "jobs": {
+        "missing": 10,
+        "digest": "b07ae1b5f9bf"
+      },
+      "profiles": {
+        "missing": 29,
+        "digest": "f6696f0e89cc"
+      },
+      "referralRequestPasses": {
+        "missing": 3,
+        "digest": "ae7afbba328b"
+      },
+      "referralRequests": {
+        "missing": 12,
+        "digest": "02c7858cb5fd"
+      },
+      "referralTransitionEvents": {
+        "missing": 6,
+        "digest": "a7c398da0adf"
+      },
+      "tokenTransactions": {
+        "missing": 15,
+        "digest": "ae98c226e45f"
+      },
+      "userBlocks": {
+        "missing": 2,
+        "digest": "1503c8eca3dc"
+      },
+      "users": {
+        "missing": 6,
+        "digest": "a6a71f971714"
+      },
+      "verifiedLoginAliases": {
+        "missing": 7,
+        "digest": "379360475e80"
+      }
+    },
+    "seeker-job-alerts-migration.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 6,
+        "digest": "e8a22ea48303"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "session-revocation-schema.e2e.ts": {
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "supply-reward-migration.e2e.ts": {
+      "supplyRewardGrants": {
+        "missing": 16,
+        "digest": "d17c2d93d01a"
+      }
+    },
+    "vouch-evidence-migration.e2e.ts": {
+      "referralRequests": {
+        "missing": 22,
+        "digest": "5c3189a4c934"
+      },
+      "seekerVerifiedEmployers": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "users": {
+        "missing": 11,
+        "digest": "584aee2ef8c3"
+      }
+    },
+    "web-push.e2e.ts": {
+      "canonicalPeople": {
+        "missing": 4,
+        "digest": "ea6067370795"
+      },
+      "companies": {
+        "missing": 8,
+        "digest": "253fb5e3b44c"
+      },
+      "companyDomains": {
+        "missing": 1,
+        "digest": "93a3c92732cb"
+      },
+      "notifications": {
+        "missing": 8,
+        "digest": "e55b6c951099"
+      },
+      "profiles": {
+        "missing": 29,
+        "digest": "61248ac5222f"
+      },
+      "referralRequests": {
+        "missing": 19,
+        "digest": "6550ea21793d"
+      },
+      "referrerEmploymentEvents": {
+        "missing": 11,
+        "digest": "80324b6c2d41"
+      },
+      "userBlocks": {
+        "missing": 0,
+        "digest": "da39a3ee5e6b"
+      },
+      "users": {
+        "missing": 9,
+        "digest": "ad566ae23248"
+      }
+    }
+  }
+}

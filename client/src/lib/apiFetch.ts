@@ -1,3 +1,4 @@
+import { POOL_BUSY_MESSAGE } from "../../../shared/poolBusy";
 import { captureClientError } from "./sentry";
 import { isApiErrorReported } from "./apiResponse";
 
@@ -102,6 +103,22 @@ async function isStillValidating(response: Response): Promise<boolean> {
   }
 }
 
+// POOL-queue-bound (1 Jan 2027): a 503 carrying the pool-busy sentence is the request pool refusing a caller because
+// its queue was full. That refusal happens before the handler runs, so nothing was written and the request can be sent
+// again - a different answer from the validating one ("not yet"), and one that deserves a shorter wait: a queue frees in
+// milliseconds or it does not. One retry, like the other.
+const POOL_BUSY_RETRY_MS = 400;
+
+async function isPoolBusy(response: Response): Promise<boolean> {
+  if (!response || response.status !== 503 || typeof response.clone !== "function") return false;
+  try {
+    return (await response.clone().text()).includes(POOL_BUSY_MESSAGE);
+  } catch {
+    // A body that cannot be read is not this answer, and reading it must never change what the caller sees.
+    return false;
+  }
+}
+
 /** A body that can be sent twice. A stream is consumed by the first attempt, so it is never replayed. */
 function replayable(init: RequestInit | undefined): boolean {
   const body = init?.body;
@@ -139,6 +156,11 @@ export function installValidatingRetry(): void {
   const wrapped = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     const first = await base(input, init);
     if (!replayable(init) || init?.signal?.aborted) return first;
+    if (await isPoolBusy(first)) {
+      await wait(POOL_BUSY_RETRY_MS);
+      if (init?.signal?.aborted) return first;
+      return base(input, init);
+    }
     if (!await isStillValidating(first)) return first;
     await wait(retryAfterMs(first));
     if (init?.signal?.aborted) return first;
@@ -159,6 +181,19 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
     throw error;
   }
   inspect(response, input, init);
+  // POOL-queue-bound: the pool refused this caller; the handler never ran, so sending it again is safe and is the only
+  // way a bound turns a hang into an answer rather than into an error the person reads.
+  if (!retryWrapperInstalled() && replayable(init) && !init?.signal?.aborted && await isPoolBusy(response)) {
+    await wait(POOL_BUSY_RETRY_MS);
+    if (init?.signal?.aborted) return response;
+    try {
+      response = await globalThis.fetch(...args);
+    } catch (error) {
+      if (!isAbort(error)) report("api_network_error", input, init);
+      throw error;
+    }
+    inspect(response, input, init);
+  }
   // DEPLOY-validating-503-retry: one retry, and only when the API says it is still validating. When the page-wide
   // wrapper is installed it has already made that retry, and doing it again here would send the request three times.
   if (!retryWrapperInstalled() && replayable(init) && !init?.signal?.aborted && await isStillValidating(response)) {
