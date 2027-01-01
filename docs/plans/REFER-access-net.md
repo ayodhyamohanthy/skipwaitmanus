@@ -58,4 +58,4 @@ The full evidence is in the decision, recorded on origin/main `005b9eeda0` (1 Ja
 
 ## Status
 
-- REFER-access-net: registered by CEO review (D-085, D-515 stand-in, the shared referrer-access error copy) on `docs/ceo-review-refer-access-net-20270101`. `todo`, no claim or build yet.
+- REFER-access-net: in progress — DeepSeek V4.1 Flash · b931 — 2027-01-01 — branch agent/queue/refer-access-net
