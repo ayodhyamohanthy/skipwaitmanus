@@ -59,4 +59,11 @@ describe("the group", () => {
     const result = dependabotUpdateEligibility({ dependencies: [dep("vitest", "direct:development", "version-update:semver-minor"), dep("typescript", "direct:development", "version-update:semver-minor")] });
     expect(result.allow).toBe(true);
   });
+
+  it("marks a group as needing the journeys when any dependency is a runtime one", () => {
+    expect(dependabotUpdateEligibility({ dependencies: [dep("axios", "direct:production", "version-update:semver-patch")] }).requiresJourney).toBe(true);
+    expect(dependabotUpdateEligibility({ dependencies: [dep("left-pad", "indirect:production", "version-update:semver-patch")] }).requiresJourney).toBe(true);
+    expect(dependabotUpdateEligibility({ dependencies: [dep("vitest", "direct:development", "version-update:semver-minor")] }).requiresJourney).toBe(false);
+    expect(dependabotUpdateEligibility({ dependencies: [dep("vitest", "direct:development", "version-update:semver-minor"), dep("mysql2", "direct:production", "version-update:semver-patch")] }).requiresJourney).toBe(true);
+  });
 });

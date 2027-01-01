@@ -72,6 +72,17 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr edit --add-label dependabot-automerge "$PR_URL"
 
+      # DEPENDABOT-group-journey (owner, 1 Jan 2027): one runtime dependency makes the journey required for the whole
+      # group, because the group merges as one change. The label records that fact for the merge gate, which adds the
+      # journey job to its required set when it sees it. Written whether or not the group is eligible: a group that
+      # waits for a person still has to be known as one that would need journeys.
+      - name: Record that this group needs the journeys
+        if: steps.decide.outputs.requires_journey == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr edit --add-label dependabot-needs-journey "$PR_URL"
+
   merge-when-tested:
     # The payload, not the REST view. On 31 Dec 2026 this job was filtered out of five consecutive check-suite
     # runs, both jobs skipped with zero steps, while GET /check-suites/<id> for the same suite reported

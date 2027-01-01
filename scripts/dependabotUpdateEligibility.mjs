@@ -28,6 +28,8 @@
 import { appendFileSync } from "node:fs";
 
 export const PATCH = "version-update:semver-patch";
+/** The label the merge gate reads when a group carries a runtime dependency, so the journey job becomes required. */
+export const NEEDS_JOURNEY_LABEL = "dependabot-needs-journey";
 export const MINOR = "version-update:semver-minor";
 export const DEV = "direct:development";
 
@@ -60,7 +62,15 @@ export function dependabotUpdateEligibility({ dependencies, fallback = {} } = {}
     }];
   // Every dependency must pass, and there must be at least one to judge: an unreadable list is not a pass.
   const allow = judged.length > 0 && judged.every(entry => entry.allow);
-  return { allow, dependencies: judged };
+  /**
+   * DEPENDABOT-group-journey (owner, 1 Jan 2027): one runtime dependency makes the journey required for the whole
+   * group, because the group merges as one change. Split on the dependency type fetch-metadata already gives, never on
+   * a maintained list of names: a list rots silently when someone adds a dependency and it is not on it. A devDependency
+   * group stays cheap and merges on unit CI; a group carrying direct:production or indirect:production waits for the
+   * journeys, which dependabot pull requests already run because pnpm-lock.yaml is on the UI-relevant path list.
+   */
+  const requiresJourney = judged.some(entry => String(entry.dependencyType).endsWith("production"));
+  return { allow, requiresJourney, dependencies: judged };
 }
 
 function parseDependencies(raw) {
@@ -81,8 +91,10 @@ function main() {
   for (const entry of result.dependencies) {
     console.log(`dependency ${entry.name}: ${entry.dependencyType || "unknown type"}, ${entry.updateType || "unknown update"} -> ${entry.allow ? "allow" : "refuse"} (${entry.reason})`);
   }
-  console.log(`dependencies: ${result.dependencies.length}; auto-merge: ${result.allow}`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `allow=${result.allow}\n`);
+  console.log(`dependencies: ${result.dependencies.length}; auto-merge: ${result.allow}; journey required: ${result.requiresJourney}`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `allow=${result.allow}\nrequires_journey=${result.requiresJourney}\n`);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
