@@ -320,6 +320,31 @@ jobs:
           NO_SHOW_STATE_STATUS="$state_status" NO_SHOW_STATE_BODY="$(cat "$state_file")" NO_SHOW_CALLS_STATUS="$calls" \
             pnpm exec tsx e2e/devices/noShowExpectation.ts
 
+      # BUG-8058: the hold-still guard above cannot cover the device phase. Run 53125523024 passed it at 10:43:11Z,
+      # Playwright started at 10:43:15Z, Deploy Web run 53127250362 started at 10:43:22Z, and the served page build
+      # changed mid-run: ios-small read 1b2752361dd while ios-large and the tablet read 3fb41a73a58 in the same job,
+      # and ios-small's /conversation page hit the app error boundary while the shell changed under it. Record the
+      # served sha immediately before the device phase - the build the run actually reads, and the one its
+      # device/served-build status names - and compare it again after the device runners (below): a run whose build
+      # changed mid-run is not a reading of one build.
+      - name: Record the served build before the device phase
+        id: device_before
+        if: ${{ steps.served.outputs.changed == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          before=$(read_sha || true)
+          echo "served sha before the device phase: ${before:-unreadable}"
+          if [ -z "$before" ]; then
+            echo "::error::could not read the served sha before the device phase; refusing to measure a page nobody can identify"
+            exit 1
+          fi
+          echo "sha=$before" >> "$GITHUB_OUTPUT"
+
       - name: Run both journeys on the iPhone and iPad devices
         if: ${{ steps.served.outputs.changed == 'true' }}
         env:
@@ -381,6 +406,38 @@ jobs:
           echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
           exit $code
 
+      # BUG-8058: the device phase runs for minutes per runner, so a deploy that begins after the before-read is
+      # invisible to every guard above. Read the served sha again after both device runners - with always(), so a
+      # failed device step is told apart from a moving build instead of being read as a product defect - and fail
+      # loudly when it differs: no device/served-build success is recorded (that step is success()-only) and the
+      # next run reads the new build. The message names both builds and says the results are not a finding.
+      - name: Refuse a device reading whose served build changed mid-run
+        if: ${{ steps.served.outputs.changed == 'true' && always() }}
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ steps.device_before.outputs.sha }}
+        run: |
+          set -euo pipefail
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          after=$(read_sha || true)
+          echo "served sha before the device phase: ${BEFORE_SHA:-unreadable}"
+          echo "served sha after the device phase: ${after:-unreadable}"
+          if [ -z "$BEFORE_SHA" ]; then
+            echo "::error::no served build was recorded before the device phase; refusing to record a reading of one build"
+            exit 1
+          fi
+          if [ -z "$after" ]; then
+            echo "::error::could not read the served sha after the device phase; refusing to record a reading of a page nobody can identify"
+            exit 1
+          fi
+          if [ "$after" != "$BEFORE_SHA" ]; then
+            echo "::error::production was redeployed during the device phase (${BEFORE_SHA} -> $after); this run is not a reading of one build, so its device results are not a product finding and no device/served-build status is recorded"
+            exit 1
+          fi
+
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
         if: always()
@@ -420,7 +477,8 @@ jobs:
 
       # QA-device-no-republish: the record the next post-deploy run reads. Written only when this run actually read the
       # build and every device step that was meant to run succeeded, so a failed run leaves the build untested and the
-      # next deploy retries it rather than skipping it.
+      # next deploy retries it rather than skipping it. BUG-8058: the status names the sha recorded before the device
+      # phase, which the check above has proved is also the sha served at the end.
       - name: Record the build this run tested
         if: ${{ steps.served.outputs.changed == 'true' && success() }}
         shell: bash
@@ -428,10 +486,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.served.outputs.sha }}" \
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.device_before.outputs.sha }}" \
             -f state=success -f context=device/served-build \
             -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
-          echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
+          echo "recorded device/served-build on ${{ steps.device_before.outputs.sha }}"
 
   demo-accounts-lease-release:
     needs: [decide, demo-accounts-lease, devices]
