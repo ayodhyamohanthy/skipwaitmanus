@@ -1,6 +1,6 @@
 {
   "id": "DEPLOY-docs-only-head",
-  "title": "Deploy API run 53132737962 was dispatched for the documentation-only main tip 2abea61b44 and failed resolve-target with 'blocked: the requested head ... cannot ship: documentation only' although production 032e950143 already serves everything that commit changes; light 4 is red, so only documentation lands, every later dispatch is documentation-only and refused the same way, and the hold cannot clear by itself - a requested head whose only difference from production (or from the newest journey-tested commit) is documentation is nothing owed (or ships on that commit's evidence), not blocked (regression of DEPLOY-honour-dispatched-head, PR #7924)",
+  "title": "Deploy API run 53132737962 was dispatched for the documentation-only main tip 2abea61b44 and failed resolve-target with 'blocked: the requested head ... cannot ship: documentation only' although production 032e950143 already serves everything that commit changes; light 4 is red, so only documentation lands, every later dispatch is documentation-only and refused the same way, and the hold cannot clear by itself - a requested head whose only difference from production is documentation is nothing owed, not blocked (regression of DEPLOY-honour-dispatched-head, PR #7924)",
   "row": "ROADMAP",
   "packet": "docs/plans/DEPLOY-docs-only-head.md",
   "tier": 2,
