@@ -246,5 +246,22 @@ describe("WorkOS client and server-session compatibility", () => {
       expect(refetchInterval({ state: { error: UNAVAILABLE } })).toBe(5000);
       expect(refetchInterval({ state: { error: null } })).toBe(false);
     });
+
+    // BUG-7874: live QA run 53104762917 measured /requests commit usable at 5154 ms with LCP 1648 ms on
+    // 9557fa36. During that run's Deploy API rollout two transient auth.me 503s waited react-query's default
+    // backoff (1 s, then 2 s = 3 s), so the signed-in page never left the loading state before the budget.
+    // Two retries must recover well inside a second.
+    it("retries a failed session check quickly, so two transient 503s do not stall a signed-in page", () => {
+      mount();
+      const { retryDelay } = mocks.meOptions;
+      expect(typeof retryDelay).toBe("function");
+      const first = retryDelay(0, UNAVAILABLE);
+      const second = retryDelay(1, UNAVAILABLE);
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThanOrEqual(250);
+      expect(second).toBeLessThanOrEqual(500);
+      expect(first + second).toBeLessThanOrEqual(750);
+      expect(retryDelay(10, UNAVAILABLE)).toBeLessThanOrEqual(1_000);
+    });
   });
 });
