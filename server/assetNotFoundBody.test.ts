@@ -182,6 +182,58 @@ describe("a missing chunk is answered from the newest kept build that still has 
     vi.unstubAllGlobals();
   });
 
+  // OPS-asset-retention-window (30 Dec 2026): the kept list is bounded by the window, not by a count, so a file from
+  // a generation older than the old eighteen-entry cap still resolves while its origin is inside the window. This is
+  // the case the cap broke: on a fast day the cap was reached in about 95 minutes.
+  it("answers from a generation older than the old eighteen-entry cap, while it is inside the window", async () => {
+    resetPreviousAssetOriginForTests();
+    const until = Date.now() + 60_000;
+    const entries = Array.from({ length: 25 }, (_, index) => ({
+      origin: `https://gen${String(index).padStart(4, "0")}.skipwait.pages.dev`,
+      until: until - index * 1000,
+    }));
+    const oldest = entries[entries.length - 1].origin;
+    const tried: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
+      const url = new URL(String(input));
+      tried.push(url.href);
+      if (url.host === new URL(oldest).host) return new Response("export{I as DeviceAutoPrompt}", { status: 200, headers: { "content-type": "application/javascript" } });
+      return new Response("", { status: 404 });
+    }));
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: listPointer(entries),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get(PREVIOUS_ASSET_HEADER)).toBe("1");
+    expect(await response.text()).toBe("export{I as DeviceAutoPrompt}");
+    // The walk reached the twenty-fifth generation, which an eighteen-entry cap would have sliced away.
+    expect(tried).toHaveLength(25);
+    expect(tried[24]).toBe(`${oldest}/assets/DeviceAutoPrompt-BpMkk48r.js`);
+    vi.unstubAllGlobals();
+  });
+
+  it("still stops at the walk budget rather than trading a fast 404 for a slow one", async () => {
+    resetPreviousAssetOriginForTests();
+    const until = Date.now() + 60_000;
+    const entries = Array.from({ length: 120 }, (_, index) => ({ origin: `https://bud${String(index).padStart(4, "0")}.skipwait.pages.dev`, until }));
+    // Every origin hangs: the budget, not the list length, has to end the walk.
+    vi.stubGlobal("fetch", vi.fn((input: unknown, init?: { signal?: AbortSignal }) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    })));
+    const started = Date.now();
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/assets/DeviceAutoPrompt-BpMkk48r.js"),
+      next: nextWith(404, SHELL, "text/html; charset=utf-8"),
+      env: listPointer(entries),
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(Date.now() - started).toBeLessThan(3000);
+    vi.unstubAllGlobals();
+  });
+
   it("still reads the single-entry pointer a build in flight was written with", async () => {
     resetPreviousAssetOriginForTests();
     const stub = vi.fn(async () => new Response("export{}", { status: 200, headers: { "content-type": "application/javascript" } }));
