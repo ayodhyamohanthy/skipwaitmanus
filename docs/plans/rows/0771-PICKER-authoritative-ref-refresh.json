@@ -1,0 +1,13 @@
+{
+  "id": "PICKER-authoritative-ref-refresh",
+  "title": "Refresh authoritative remote refs before picker decisions and invalidate stale write snapshots",
+  "row": "D-085",
+  "packet": "docs/plans/PICKER-authoritative-ref-refresh.md",
+  "tier": 2,
+  "lane": "picker-authoritative-refs",
+  "branch": "agent/queue/picker-authoritative-ref-refresh",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [],
+  "note": "PR #1393: explicit main/agent tracking-ref fetch/prune, pre-marker snapshot comparison, bounded full-state retries with stable session identity, fail-closed unavailable/shallow history. Non-force pushes retain the documented recheck-to-push multi-ref race. Independent local bare-origin regressions replace unrecovered diagnostic fixtures under the packet's D-200 technical amendment; no external implementation used. D-370 removes model/review dependencies. Completion is carried in this PR; exact required CI, protected merge and released read-only CLI proof remain the acceptance gates. Evidence and local timeout/incomplete-run limitations are in the packet Status."
+}

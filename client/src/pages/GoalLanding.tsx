@@ -12,7 +12,6 @@ import { ArrowRight, Check } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
-import CookieConsent from "@/components/CookieConsent";
 import { applySeo } from "@/lib/seo";
 import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalBrandBannerArt, GoalBrandMark } from "@/components/goal/GoalBrandMark";
@@ -234,7 +233,6 @@ export default function GoalLanding() {
           </div>
         </div>
       </footer>
-      <CookieConsent />
 
     </div>
   );

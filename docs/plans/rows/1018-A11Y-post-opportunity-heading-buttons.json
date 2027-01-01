@@ -1,0 +1,21 @@
+{
+  "id": "A11Y-post-opportunity-heading-buttons",
+  "title": "Post an opportunity (/post-opportunity): fix axe serious label-content-name-mismatch on the two opportunity-kind buttons at 1280/390 and give the page its one h1",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "tier": 3,
+  "lane": "a11y-post-opportunity-heading-buttons",
+  "branch": "agent/queue/a11y-post-opportunity-heading-buttons",
+  "status": "done",
+  "syncedTo": "D-571",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.stepUp.test.tsx",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/a11y-post-opportunity/**"
+  ],
+  "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live a11y probe run 50175794871 on release bb4cc39f: signed-in /post-opportunity (demo referrer) at 1280 and 390 answered 200 and the primary-name check passed, but axe WCAG 2.2 AA reported one serious label-content-name-mismatch on both opportunity-kind buttons (.border-g-ink / .hover_border-g-control-edge): aria-label carries only the title (Hiring now / Walk-in) while the visible text inside the button also includes the subline (A role open to referrals. / A public event.), client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:136; issue #3114. The page also renders only <h2> headings and no <h1>, while GoalShell leaves the page's one h1 to it (GoalShell.tsx:307). Evidence design/goal-ui/captures/quality-employer/a11y-20261218/ and PROOF.md. Fix: make each kind button's accessible name include its visible text (or drop aria-label and describe the subline with aria-describedby), give the page its one goal-line h1, without changing the flow or wording meaning. Acceptance: red-first component tests (goalPostOpportunity.test.tsx), axe 0 at 1280 and 390, captures in design/goal-ui/captures/a11y-post-opportunity/. No price, money, login, identity or legal-text change; Gauge: and Agent: lines on the pull request.",
+  "epic": "ROADMAP"
+}

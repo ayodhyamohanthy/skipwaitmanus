@@ -13,14 +13,9 @@ import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { settleConsent } from "./consent";
 import { capture } from "./mobileV2Capture";
 
-async function searchFromLanding(page: Page, words: string): Promise<void> {
-  await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
-  const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
-  await field.fill(words);
-  await field.press("Enter");
-}
 
 // D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
 // the save-password sheet before the destination. Decline each as a person would with Not now, then land.
@@ -42,6 +37,8 @@ async function finishFirstSignIn(page: Page, destination: string): Promise<void>
 }
 
 const ORIGIN = "http://127.0.0.1:4312";
+/** The two passkey sign-in challenges: each only generates and stores a local WebAuthn challenge, never a provider call. */
+const LOCAL_PASSKEY_CHALLENGES: ReadonlySet<string> = new Set(["/api/auth/passkey/login/options", "/api/auth/passkey/referrer/login/options"]);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (source: string) => createHash("sha256").update(source).digest("hex");
 let preview: ViteDevServer | undefined;
@@ -51,7 +48,8 @@ let companyName = "";
 let referrerCookie = "";
 // The released source itself: both switches must read true on disk, and the defaults must use them.
 const flags = [
-  { file: "shared/landingContent.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
+  // PERF-phone-budget-2500-next: the switch lives in landingMeta.ts (re-exported by landingContent.ts).
+  { file: "shared/landingMeta.ts", declaration: "export const MOBILE_LANDING_V2 = true;" },
   { file: "client/src/pages/Home.tsx", declaration: "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "export const MOBILE_SIGNIN_V2 = true;" },
   { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", declaration: "mobileSignInEnabled = MOBILE_SIGNIN_V2" },
@@ -109,8 +107,10 @@ async function isolate(context: BrowserContext) {
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
     // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
     if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
-    // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
-    if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
+    // These exact POSTs only generate/store a local WebAuthn challenge; they contact no provider. The arrival prompt
+    // (DeviceAutoPrompt, D-510) asks for the referrer one on /sign-in?intent=referrer once the email field shows, so
+    // whether it lands before the test ends is timing alone (D-1169 race D).
+    if (route.request().method() === "POST" && LOCAL_PASSKEY_CHALLENGES.has(url.pathname)) return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname)) {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -151,8 +151,17 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
     } }));
     const openCompany = async () => {
-      await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-      const find = page.getByRole("button", { name: "Find your company", exact: true });
+      // MOBILE-E2E-fast-fail: wait for the search screen itself before filling it. A navigation that did not happen
+      // used to surface as a three-minute fill timeout with no clue where the page actually was; this fails in 20s
+      // on the assertion that says so, and the screenshot on failure shows the screen the run really reached.
+      await expect(page.getByTestId("goal-search-input")).toBeVisible({ timeout: 20_000 });
+      // D-506 renamed the search box to "Job title, company or job link" and the typeahead renders it as a
+      // combobox; the old "Search companies" label no longer exists, so the field is resolved by its current
+      // name inside the visible search bar.
+      const companyBox = page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+      await expect(companyBox).toBeVisible({ timeout: 20_000 });
+      await companyBox.fill(companyName);
+      const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
       await expect(find).not.toHaveAttribute("aria-disabled", "true");
       await find.click();
       await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
@@ -160,6 +169,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     };
     try {
       await page.goto("/");
+      await settleConsent(page);
       const jobField = page.getByRole("textbox", { name: "Job title or job link", exact: true });
       const referrerEntry = page.getByTestId("landing-referrer-link");
       // The owner-approved front door (Dec 7 concept, D-508) puts the bar's field and its commit on the first
@@ -198,6 +208,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       const referrerSignIn = await referrerContext.newPage();
       await referrerSignIn.setViewportSize(viewport);
       await referrerSignIn.goto("/");
+      await settleConsent(referrerSignIn);
       await referrerSignIn.getByTestId("landing-referrer-link").click();
       // Same door (D-511): a policy answer, then the work-email sign-in, unchanged.
       await expect(referrerSignIn).toHaveURL(`${ORIGIN}/refer`);
@@ -216,8 +227,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.goto("/sign-in");
       await expect(page.getByRole("heading", { level: 1, name: "What brings you here?", exact: true })).toBeVisible();
       await capture(page, info, "sign-in-role", [page.getByRole("button", { name: /I want a referral/ }), page.getByRole("button", { name: /I can refer someone/ })], true);
-      await page.goto("/");
-      await searchFromLanding(page, "acme.example");
+      // Front-door split (owner, 21 Dec 2026): the landing-to-search transition is covered by e2e/front-door.e2e.ts,
+      // which asserts the destination itself. This journey starts where its subject begins, so a slow bundle on the
+      // landing can no longer take the whole real-api journey - and with it the release gate - down.
+      await page.goto("/explore");
       await openCompany();
       await capture(page, info, "signed-out-company");
       await page.getByTestId("goal-drawer").getByRole("button", { name: "Close", exact: true }).click();
@@ -257,8 +270,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       attachmentId = z.object({ id: z.number().int().positive() }).parse(await (await upload).json()).id;
       await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
       await dismissBothRolesPromptIfShown(page);
-      await expect(drawer.getByRole("link", { name: "Track this request", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
-      await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this request", exact: true })]);
+      await expect(drawer.getByRole("link", { name: "Track this referral", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
+      await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this referral", exact: true })]);
       const access = await referrerPage.context().request.get("/api/company-referrals/access");
       expect(access.status()).toBe(200);
       const verdict = referrerAccessResponseSchema.parse(await access.json());
@@ -266,6 +279,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(verdict.workEmailDomain).toBe("acme.example");
       expect(verdict.codeRequired).not.toBe(true);
       await referrerPage.goto("/");
+      await settleConsent(referrerPage);
       await expect(referrerPage).toHaveURL(/\/referrer-home$/);
       await expect(referrerPage.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       await capture(referrerPage, info, "referrer-home");
@@ -302,7 +316,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(answer.status()).toBe(200);
       z.object({ status: z.literal("approved"), vouchBasis: z.literal("known_work"), replayed: z.literal(false) }).parse(await answer.json());
       accepted = true;
-      await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
+      await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}`);
       await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
       await expect(referrerPage.getByRole("link", { name: fileName, exact: true })).toHaveAttribute("href", `/api/documents/${attachmentId}`);
       expect((await referrerPage.request.get(`/api/documents/${attachmentId}`)).status()).toBe(200);
@@ -334,7 +348,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
           viewport, mode: "production", source: "released switches on disk, no transform", releasedFlags: originals,
           diskSourceUnchanged, sessionVerified, referrerSignedIn, requestCreated: requestId !== undefined, withdrawn, ownRequestSelected, accepted, steppedBack,
           realBoundaries: ["local dev-auth session", "directory", "access", "quote", "resume upload", "request creation", "locked preview/document denial", "acceptance/document access", "referrer step-back", "owner withdrawal", "MySQL E2E harness"],
-          realAllowedAuthPosts: ["/api/auth/passkey/login/options"],
+          realAllowedAuthPosts: [...LOCAL_PASSKEY_CHALLENGES],
           simulated: ["seeker email-code send", "seeker email-code verify provider boundary", "referrer work-email code send", "referrer work-email code verify provider boundary", "job-link preview"],
           gaps: ["real email/provider login", "desktop", "physical device/AT/languages", "offline/slow network", "canonical-live release"],
           activationProof: false,

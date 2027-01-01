@@ -10,10 +10,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { flags, track, go, authState } = vi.hoisted(() => ({
+const { flags, track, authState } = vi.hoisted(() => ({
   flags: { bothRoles: false },
   track: vi.fn(),
-  go: vi.fn(),
   authState: { isSignedIn: true },
 }));
 
@@ -30,7 +29,14 @@ vi.mock("@/_core/auth", () => ({
 vi.mock("@/hooks/useReferrerAccess", async importOriginal => ({ ...await importOriginal<typeof import("@/hooks/useReferrerAccess")>(), useReferrerAccess: () => ({ status: "unverified" }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
-  useLocation: () => ["/explore", go],
+  // Mirror wouter's real navigate so the drawer writes its ?company= entry like a browser does (D-50000:
+  // the BothRolesSheet Back-close hook consumes its own entry with history.back(), and the drawer's popstate
+  // handler reads that URL).
+  useLocation: () => ["/explore", (to?: string, opts?: { replace?: boolean; state?: unknown }) => {
+    if (typeof to !== "string") return;
+    if (opts?.replace) window.history.replaceState(opts.state ?? null, "", to);
+    else window.history.pushState(opts?.state ?? null, "", to);
+  }],
   useSearch: () => "",
   useRoute: () => [false, { slug: "wipro" }],
 }));
@@ -42,7 +48,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { NETWORK_MESSAGE } from "@/components/verify/verifyApi";
 import Explore from "@/pages/Explore";
-import { BothRolesPrompt, BothRolesSheet, fetchBothRolesPrompt } from "./BothRolesSheet";
+import { BothRolesPrompt, BothRolesSessionPrompt, BothRolesSheet, fetchBothRolesPrompt, fetchBothRolesSessionPrompt } from "./BothRolesSheet";
 
 const { BOTH_ROLES_COPY, BOTH_ROLES_CODE_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS, BOTH_ROLES_PROMPT_PATH, BOTH_ROLES_PROMPT_DISMISS_PATH } = contract;
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
@@ -55,7 +61,6 @@ beforeEach(() => {
   flags.bothRoles = false;
   authState.isSignedIn = true;
   track.mockReset();
-  go.mockReset();
   sessionStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
@@ -424,7 +429,7 @@ describe("the mount (the composer's sent state)", () => {
     // The next request in this session neither asks again nor shows the sheet; the server would say no anyway
     // (it is no longer the person's first request), so nothing needs a stored dismissal to stay closed.
     const active = await screen.findByTestId("goal-drawer");
-    fireEvent.click(within(active).getByRole("button", { name: "New request" }));
+    fireEvent.click(within(active).getByRole("button", { name: "New referral" }));
     const row = await screen.findByTestId("goal-company-wipro");
     fireEvent.click(within(row).getByRole("link", { name: /^Wipro / }));
     await sendFromDrawer();
@@ -458,4 +463,60 @@ describe("the mount (the composer's sent state)", () => {
       expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
     },
   );
+});
+
+describe("the first-session offer (owner, 31 Dec 2026)", () => {
+  const SESSION_READ = `${BOTH_ROLES_PROMPT_PATH}?trigger=first_session`;
+  const renderSession = (queryClient: QueryClient, onSettled = vi.fn()) => {
+    render(<QueryClientProvider client={queryClient}><BothRolesSessionPrompt fetchToken={async () => "test-token"} onSettled={onSettled} /></QueryClientProvider>);
+    return onSettled;
+  };
+
+  it("asks the same route with the session trigger, and every failure reads as do not show", async () => {
+    for (const reply of [json(200, { show: false }), json(500, { error: "down" }), "offline"] as Reply[]) {
+      // Typed with the parameters it is read back through: the mock is declared with none, so `mock.calls[0][0]` below
+      // was a tuple of length zero and typecheck refused it. The behaviour is unchanged - only the signature is stated.
+      const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => (reply === "offline" ? Promise.reject(new Error("offline")) : reply));
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await fetchBothRolesSessionPrompt(async () => "test-token")).toBe(false);
+      expect(String(fetchMock.mock.calls[0][0])).toBe(SESSION_READ);
+      cleanup();
+    }
+    const yes = vi.fn(async () => json(200, { show: true }));
+    vi.stubGlobal("fetch", yes);
+    expect(await fetchBothRolesSessionPrompt(async () => "test-token")).toBe(true);
+  });
+
+  it("opens the same sheet with the packet's words, and Not now posts the session dismissal once", async () => {
+    flags.bothRoles = true;
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === SESSION_READ) return json(200, { show: true });
+      if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && init?.method === "POST") return json(200, { dismissed: true });
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSettled = renderSession(queryClient);
+    const sheet = await screen.findByTestId("both-roles-sheet");
+    expect(within(sheet).getByText(BOTH_ROLES_COPY.body)).toBeTruthy();
+    expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.shown);
+
+    const dismiss = within(sheet).getByRole("button", { name: BOTH_ROLES_COPY.notNow });
+    fireEvent.click(dismiss);
+    fireEvent.click(dismiss);
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    const dismissCalls = callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH);
+    expect(dismissCalls).toHaveLength(1);
+    expect(bodyOf(dismissCalls[0])).toEqual({ trigger: "first_session" });
+    expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.dismissed);
+  });
+
+  it("shows nothing when the server says no", async () => {
+    flags.bothRoles = true;
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { show: false })));
+    const onSettled = renderSession(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
+  });
 });

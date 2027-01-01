@@ -1,0 +1,18 @@
+{
+  "id": "D-048-release-platform",
+  "title": "Release the complete Tier 2/3 goal surfaces in one line each (goal design across the platform)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-rollout.md",
+  "tier": 2,
+  "lane": "d048-release",
+  "branch": "agent/queue/d048-release-platform",
+  "status": "done",
+  "syncedTo": "D-309",
+  "dependsOn": [],
+  "owns": [
+    "client/src/lib/goalSurfaces.ts",
+    "client/src/lib/goalSurfaces.test.ts"
+  ],
+  "note": "Owner instruction (Nov 9): make sure goal-based design is applied across the platform. This row releases the wired Tier 2/3 surfaces whose goal pages and switch tests already pass: admin, admin-ops, alerts, developers, discovery, employer, for-companies, landed, links, messages, onboarding, policy, settings, share, start, suggest-company, support, system. Tier 1 surfaces (sign-in, plans, admin-money, admin-people, admin-approvals, verify, email-review, employer-billing) stay behind the flag pending independent review. The 12 unwired surfaces (inbox, queue, ask, company, conversation, premium, pricing, profile, public-profile, employer-talent, skippy, home-signed-in) need their own build rows. One-line release edit to the RELEASED block plus the goalSurfaces.test.ts assertion; no other code.",
+  "epic": "D-048-p3"
+}

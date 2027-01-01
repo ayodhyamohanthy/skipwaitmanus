@@ -1,0 +1,25 @@
+{
+  "id": "JOBS-catalog-sync-scale",
+  "title": "The hourly catalog refresh re-reads 3 of 20 boards a run because it writes one job per statement; write only changed rows in bulk, one statement for an unchanged board, hosts side by side, honest Greenhouse posted dates",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-catalog-sync-scale",
+  "branch": "agent/queue/jobs-catalog-sync-scale",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/sync.ts",
+    "server/jobSources/sync.test.ts",
+    "server/jobSources/syncAtomic.test.ts",
+    "server/jobSources/catalogSyncStore.ts",
+    "server/jobSources/catalogSyncStore.test.ts",
+    "server/jobSources/greenhouse.ts",
+    "server/jobSources/greenhouse.test.ts",
+    "e2e/catalog-sync-scale.e2e.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.1 (D-503). One transaction per publication as today; no schema change, switch or new source. Lever's one-second crawl delay and the 429/403 back-off stay. Proof on local MySQL against the real boards, before and after.",
+  "epic": "JOBS-engine"
+}

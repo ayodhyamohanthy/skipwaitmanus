@@ -1,0 +1,21 @@
+{
+  "id": "PICKER-verify-wait-until",
+  "title": "A verification-only row waiting on a known future UTC readback is re-handed and re-blocked every 24 hours: JOBS-workday-count-unobservable carries 20 Status entries and repeated takeover reviews by several sessions while its pass advances 120 postings an hour, yet TASK_KEYS has no wait-until field and the picker's 24-hour block clock (BLOCK_RETRY_MS) returns the row to the queue - add an optional waitUntil to the row the picker honours until the time",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-verify-wait-until.md",
+  "tier": 2,
+  "lane": "picker-verify-wait-until",
+  "branch": "agent/queue/picker-verify-wait-until",
+  "status": "done",
+  "syncedTo": "D-50000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTask.test.ts",
+    "scripts/nextTaskVerifyWaitUntil.test.ts",
+    "docs/plans/PICKER-verify-wait-until.md",
+    "docs/plans/rows/50000000000000000000000000-PICKER-verify-wait-until.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows focus), 31 Dec 2026, origin/main c3ccd8b15e; code, rows, picker status board and live read. Board start: two RED rows - REFER-signin-email-link-return held by DeepSeek-V4.1-Flash 97b1 with fresh head d3bcd2fe5b and checks running, and JOBS-workday-count-unobservable reported blocked by DeepSeek fbc5 as verification-only waiting on a timed live readback; no re-sync row stands; the duplicate ADMIN-signin-code-operator-email-scope row is done on main at 5a365521c1 citing PR #7613, and ADMIN-ops-signin-operator-email-scope is done after verification PR #7621 merged. Evidence: JOBS-workday-count-unobservable packet has 20 Status entries 26-31 Dec, the recent ones verification-only takeover reviews by DeepSeek V4.1 Flash 1214 e3ce/aab4, Kimi k3.1 pro 4000/50ee, DeepSeek 0d4e/4995/9eb7/85eb/591d/fbc5 and Claude Code db76, all concluding the pass has not reached its cap; fix 7dd6d9c21 is live (live API e21370c0dd includes it; cache-busted GET https://skipwait.me/api/companies/genpact/jobs?cursor=0 at 16:00Z 31 Dec: boardCoverage {published: 2016, resumesAt: 720}, syncedAt 2026-12-31T16:00:25.000Z, passEndedAt absent) and advances 120 postings/hour so the next actionable moment is ~03:00Z 1 Jan 2027. scripts/nextTaskCore.mjs:1342 BLOCK_RETRY_MS = 24h; blockHasNewEvidence :1404; gate :1797 'was reported blocked; waiting for new evidence or 24h'; blocked-report guard :1414; TASK_KEYS :55 has no wait-until key; parseRowFile :1057 and validateAssignments :1100 know no time-bound hold; --status has no such line; grep waitUntil|waitsUntil|verifyAfter|notBefore over rows, decisions and scripts finds no row field. Not covered: no row, packet or decision proposes a time-bound row hold; PICKER-block-dedupe (D-346 (5)) covers unchanged blocked evidence not a known future time; PICKER-verify-merged-done (D-986) covers merged-PR verification not a timed live readback; no open PR adds a wait field to scripts/nextTaskCore.mjs. Fix per packet docs/plans/PICKER-verify-wait-until.md: optional row field waitUntil (strict UTC ISO-8601) in TASK_KEYS and validateAssignments; while nowMs < waitUntil the row is skipped (message names the time, no blocked hold, no lane or dependent hold) and --status shows 'waits until <time>'; past waitUntil never an error; red-first scripts/nextTaskVerifyWaitUntil.test.ts; BLOCK_RETRY_MS, block evidence, claim/heartbeat expiry, priority and every other stage unchanged; no product, runtime, API, copy, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/PICKER-verify-wait-until.md."
+}

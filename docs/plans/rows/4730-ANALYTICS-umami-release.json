@@ -1,0 +1,31 @@
+{
+  "id": "ANALYTICS-umami-release",
+  "title": "The optional Umami analytics loader is built and off with no finishing row: owner decides whether to provision Umami (endpoint + website id) and approve the Privacy wording naming it, or remove the dead loader and keys; if provision, prove live at 1280/390 that the script loads only after Accept all and never on /reset-password (D-4702, D-481, D-823, D-881, D-204 (3), D-087, D-490 A5, D-434 (3), D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-umami-release.md",
+  "tier": 2,
+  "lane": "analytics-umami-release",
+  "branch": "agent/queue/analytics-umami-release",
+  "status": "owner",
+  "syncedTo": "D-4702",
+  "dependsOn": [
+    "ANALYTICS-umami-consent"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/TrustPrivacy.tsx",
+    "docs/qa/umami-live.md",
+    "docs/plans/ANALYTICS-umami-release.md",
+    "docs/plans/rows/4730-ANALYTICS-umami-release.json",
+    "docs/plans/FINAL-open-all.md",
+    "client/index.html",
+    "vite.config.ts",
+    "client/src/lib/analyticsLoader.test.ts",
+    ".env.example",
+    ".github/workflows/deploy-pages.yml",
+    "server/configContract.test.ts"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version list: a switched-off feature with no finishing row; D-481, D-865, D-1505, D-823, D-881, D-204 (3), D-087, D-490 A5, D-434 (3), D-153, D-437, D-200), 28 Dec 2026, origin/main 70f17fbd0; code read, live HTML read, open PRs checked. The optional Umami web analytics loader in client/index.html:282-301 is built and off: VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID are blank in .env.example:284-285 and absent from .github/workflows/deploy-pages.yml, vite.config.ts:162-164 stripUnsetAnalyticsPlaceholders replaces the placeholders with empty strings, and the live https://skipwait.me/ HTML (web 1b0c31f15) carries var endpoint = ''; var websiteId = ''; so the loader returns early and no script loads. No row, packet, decision or open PR names it; the D-481 recounts §5.11-§5.23 scanned = false constants, wrangler vars, Pages VITE_* flags and import.meta.env.VITE_* reads, not the %VITE_ANALYTICS_*% placeholders, so it stayed uncovered. Unlike Mixpanel (D-823) and Clarity (D-881) the loader is not consent-gated (client/index.html:287-300 loads on every page except /reset-password; CookieConsent.tsx:182-184 decides the two-choice banner only from Clarity and Mixpanel) and the Privacy Policy names Clarity only (TrustPrivacy.tsx:58,69). D-4702 registers this owner row after the Tier 2 build row ANALYTICS-umami-consent (todo: consent gate, Pages env lines, config pin, still off). Release condition: the owner decides whether to provision Umami (endpoint + website id) or remove the dead loader. If provision: the owner approves the Privacy wording naming Umami (D-434 (3) legal text) and sets the repository variables VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID; the row then returns to todo for the Privacy update in client/src/pages/TrustPrivacy.tsx §05 and §07, the live proof at 1280 and 390 (no script before any choice, none after 'Essential only', script with data-exclude-search='true' after 'Accept all', never on /reset-password, the banner offers the two-choice form because Umami is configured) recorded in docs/qa/umami-live.md, and the readback. If decline: remove the dead loader from client/index.html, the two .env.example keys, the placeholder transform and its test, and the Pages env lines, and record the decision. Rollback: clear the two repository variables or remove the Pages env lines and redeploy; the loader returns early. No change to another switch, schema, migration, dependency, price, money, login rule, identity, ranking order or (before the owner's approval) legal text. Packet docs/plans/ANALYTICS-umami-release.md.",
+  "needsAccess": "owner-umami-site-values",
+  "needsAccessReason": "Built behind its consent gate (ANALYTICS-umami-consent done). Closure needs the owner's Umami site values set as the VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID repository variables (a settings change) and his yes on the Privacy line naming Umami; both are his (D-434 (3)). Nothing is left to build before that: 20 build-ahead takeovers to 31 Dec found the same."
+}

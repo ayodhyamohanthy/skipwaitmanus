@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ATS-employer-submit.md",
+  "syncedTo": "D-629",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 1,
+  "dependsOn": [
+    "ATS-EMPLOYER-store",
+    "ATS-EMPLOYER-greenhouse",
+    "ATS-EMPLOYER-ashby"
+  ],
+  "id": "ATS-EMPLOYER-submit",
+  "title": "Employer ATS submit service and routes: employer admin connect/reconnect/disconnect with scopes and consent, seeker consent, referrer send of an accepted request, truthful receipts and idempotency (D-179, D-553)",
+  "lane": "ats-employer-submit-service",
+  "branch": "agent/queue/ats-employer-submit-service",
+  "owns": [
+    "server/atsEmployerSubmit.ts",
+    "server/atsEmployerSubmit.test.ts",
+    "server/atsEmployerRoutes.ts",
+    "server/atsEmployerRoutes.test.ts",
+    "server/_core/index.ts",
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Build row split from ATS-employer-submit (D-179, D-553). Orchestration service and session-gated routes: employer representative connect/reconnect/disconnect with scopes and consent; seeker consent capture and withdrawal; referrer send of an accepted request; pre-flight company/domain/job/employee/member checks; truthful receipt states and closed errors; per-connection serialization and idempotency; cross-company and cross-user denial tests; mount only in server/_core/index.ts. No money, credit, reward or legal change.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

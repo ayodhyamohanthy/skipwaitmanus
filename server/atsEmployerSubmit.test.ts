@@ -6,7 +6,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
-  atsEmployerConnections, atsEmployerSubmissions, companies, companyDomains, jobs, profiles,
+  atsEmployerConnections, atsEmployerSubmissions, companies, companyDomains, employerAccounts, jobs, profiles,
   referralAttachments, referralRequests, userBlocks, users,
 } from "../drizzle/schema";
 import { atsEmployerConnectionSchema, ATS_EMPLOYER_CAPABILITIES } from "../shared/atsEmployerSubmit";
@@ -50,7 +50,9 @@ const profile = (id: number, userId: number, accountType: string, workEmailDomai
 const request = (id: number, jobId: number, seekerId: number, referrerId: number | null, status: string, extra: Row = {}): Row =>
   ({ id, jobId, jobSeekerId: seekerId, referrerId, status, personalPitch: "I led the checkout redesign.", contactEmail: null, contactPhone: null, ...extra });
 
-type Tables = { users?: Row[]; profiles?: Row[]; jobs?: Row[]; requests?: Row[]; attachments?: Row[]; blocks?: Row[] };
+type Tables = { users?: Row[]; profiles?: Row[]; employerAccounts?: Row[]; jobs?: Row[]; requests?: Row[]; attachments?: Row[]; blocks?: Row[] };
+const employerAccount = (id: number, userId: number, companyName: string, billingEmail: string, approvalStatus: string): Row =>
+  ({ id, userId, companyName, billingEmail, credits: 0, budgetMonthlyUsdCents: 0, creditDebt: 0, approvalStatus, approvedAt: approvalStatus === "approved" ? BASE : null, approvedByUserId: approvalStatus === "approved" ? 13 : null, submittedAt: BASE, decidedAt: approvalStatus === "approved" ? BASE : null, decisionNote: null, evidenceVersion: "employer-application-v1", applicationVersion: 1, createdAt: BASE, updatedAt: BASE });
 
 function seedTables(over: Tables = {}): Seed {
   return [
@@ -86,6 +88,7 @@ function seedTables(over: Tables = {}): Seed {
       profile(32, 32, "referrer", "acme.com", null),
       profile(33, 33, "referrer", "acme.com", VERIFIED_AT),
     ]],
+    [employerAccounts, over.employerAccounts ?? [employerAccount(1, 10, "Acme", "rep@acme.com", "approved"), employerAccount(2, 11, "Beta", "rep@beta.com", "approved")]],
     [jobs, over.jobs ?? [
       { id: 101, company: "acme.com", title: "Senior Product Designer", targetRoleUrl: "https://boards.greenhouse.io/acme/jobs/9001" },
       { id: 102, company: "beta.com", title: "Designer", targetRoleUrl: "https://boards.greenhouse.io/beta/jobs/9002" },
@@ -235,6 +238,27 @@ describe("ATS employer connections", () => {
       profile(10, 10, "employer", null, null),
     ] });
     expect((await errorOf(unverified.service.listConnections(REP_ACME))).code).toBe("forbidden");
+  });
+
+  it("admits an approved employer whose profile account type still reads referrer", async () => {
+    // A verified employee who opened an employer account keeps profiles.accountType "referrer";
+    // the admin's approval on /admin/approvals is what opens employer capability.
+    const f = fixture({ profiles: [
+      profile(10, 10, "referrer", "acme.com", VERIFIED_AT),
+      profile(11, 11, "employer", "beta.com", VERIFIED_AT),
+    ] });
+    const connected = await connectGreenhouse(f);
+    expect(connected).toMatchObject({ companyId: 1, companyDomain: "acme.com", status: "active" });
+  });
+
+  it("refuses a representative whose employer application is still pending review", async () => {
+    const f = fixture({ employerAccounts: [
+      employerAccount(1, 10, "Acme", "rep@acme.com", "pending"),
+      employerAccount(2, 11, "Beta", "rep@beta.com", "approved"),
+    ] });
+    expect((await errorOf(f.service.listConnections(REP_ACME))).code).toBe("forbidden");
+    expect((await errorOf(connectGreenhouse(f))).code).toBe("forbidden");
+    expect((await connectGreenhouse(f, REP_BETA, "beta")).companyDomain).toBe("beta.com");
   });
 
   it("refuses foreign, duplicate or missing scopes and validates the body strictly", async () => {

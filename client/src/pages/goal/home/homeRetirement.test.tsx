@@ -26,17 +26,18 @@ describe("Home retirement", () => {
     expect(screen.queryByText("Goal account router")).toBeNull();
   });
 
-  it("renders the goal account router without a surface flag for a signed-in visitor", () => {
+  it("renders the goal account router without a surface flag for a signed-in visitor", async () => {
     auth.isSignedIn = true;
     render(<Home />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the signed-in router loads on demand, so wait for its chunk.
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByText("Goal landing")).toBeNull();
   });
 
-  it("never flashes the public landing while authentication loads", () => {
+  it("never flashes the public landing while authentication loads", async () => {
     auth.isLoaded = false;
     render(<Home />);
-    expect(screen.getByText("Goal account router")).toBeTruthy();
+    expect(await screen.findByText("Goal account router")).toBeTruthy();
     expect(screen.queryByText("Goal landing")).toBeNull();
   });
 

@@ -1,7 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { tokenTransactions } from "../drizzle/schema";
 import { computeCoverageGaps, countVerifiedCoverageByDomain, isVerifiedReferrerProfile, type CoverageReferrerCandidate } from "../shared/flowBaseline";
+import { supplyRewardMonthKey } from "../shared/supplyReward";
+import { getReferralFlowHealth } from "./db";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
 import type { BaselineReferrerRow, BaselineRequestRow, FlowBaselineSource } from "./flowBaselineSource";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 
 // Fixed clock: Wednesday 2026-12-16 12:00 UTC. All requests below fall in that week.
 const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -31,11 +39,11 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
   loadRequests: async () => [],
   loadPassedRequestIds: async () => [],
   loadTransitionsSince: async () => [],
+  loadPriorDecisionRequestIds: async () => new Set<number>(),
   loadReferrerProfiles: async () => [],
   loadAllocatedSlotCounts: async () => new Map<number, number>(),
   loadCompanyDomains: async () => [],
   loadSubscriberWallets: async () => [],
-  countRequestsWithoutTransitions: async () => 0,
   ...overrides,
 });
 
@@ -124,6 +132,19 @@ describe("D-610 verified referrer rule", () => {
     expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
   });
 
+  it("excludes waiting asks from operator-domain seeker accounts in coverage gaps (D-900000000000)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const requests = [
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "seeker@acme.com" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "ops@skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false, email: "qa@reviewer.skipwait.me" },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
   it("keeps the largest 12 gaps by waiting asks", () => {
     const requests = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
       .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
@@ -187,9 +208,176 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.demand.find(row => row.companyDomain === "acme.com")?.verifiedReferrers).toBe(2);
     expect(baseline.demand.find(row => row.companyDomain === "beta.com")?.verifiedReferrers).toBe(1);
 
-    // The weekly uncovered count uses the same verified coverage: 7 of the 9 asks have no verified referrer.
+    // D-800: the weekly uncovered count uses the same real-ask scope and verified coverage:
+    // 6 real asks (the 3 operator-domain asks excluded), 4 with no verified referrer.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(9);
-    expect(current.uncovered).toBe(7);
+    expect(current.asks).toBe(6);
+    expect(current.uncovered).toBe(4);
+  });
+});
+
+describe("D-828 coverage gaps across a listed company's domain family", () => {
+  const neutrinosDomains = [
+    { companyId: 3, domain: "neutrinos.com", isPrimary: true },
+    { companyId: 3, domain: "goneutrinos.com", isPrimary: false },
+  ];
+
+  it("returns no gap for an alias-domain ask when the company's referrer is verified on its primary domain", () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+    // Without the family rows the three-argument call keeps today's exact-domain result.
+    expect(computeCoverageGaps(referrers, requests, [])).toEqual([
+      { companyDomain: "goneutrinos.com", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("keys a real family gap by the primary domain and sums waiting requests across the family", () => {
+    const family = [
+      { companyId: 7, domain: "acme.example", isPrimary: true },
+      { companyId: 7, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "acme-old.example"), waiting(2, "acme-old.example"), waiting(3, "acme.example")];
+    expect(computeCoverageGaps([], requests, [], 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 3, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("still excludes operator domains when a listed family covers them", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const family = [
+      { companyId: 1, domain: "skipwait.me", isPrimary: true },
+      { companyId: 2, domain: "acme.example", isPrimary: true },
+      { companyId: 2, domain: "acme-old.example", isPrimary: false },
+    ];
+    const requests = [waiting(1, "skipwait.me"), waiting(2, "acme.example"), waiting(3, "acme-old.example")];
+    expect(computeCoverageGaps([], requests, operator, 12, family)).toEqual([
+      { companyDomain: "acme.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("agrees with buildFlowBaseline on the Neutrinos fixture", async () => {
+    const referrers = [referrer(1, "neutrinos.com")];
+    const requests = [waiting(1, "goneutrinos.com"), waiting(2, "goneutrinos.com"), waiting(3, "neutrinos.com")];
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => requests,
+      loadReferrerProfiles: async () => referrers,
+      loadCompanyDomains: async () => neutrinosDomains,
+    }), { nowMs: NOW, operatorDomains: [] });
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 0, verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0 }]);
+    expect(baseline.coverageSummary?.totalCompanies).toBe(1);
+    expect(computeCoverageGaps(referrers, requests, [], 12, neutrinosDomains)).toEqual([]);
+  });
+});
+
+// ADMIN-funnel-ask-drafted (D-1325): the flow-health read passes `ask_draft.saved` rows to the
+// funnel when the database is available; with no database it keeps the zero funnel with the
+// drafted step not measured rather than inventing a count.
+describe("flow-health drafted step read (ADMIN-funnel-ask-drafted, D-1325)", () => {
+  it("keeps ask drafted not measured when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      const drafted = health.activationFunnel.steps.find(step => step.key === "ask_drafted");
+      expect(drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+      expect(health.activationFunnel.requestConversion).toEqual({ signedInAccounts: 0, sendingAccounts: 0, conversionPct: null });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
+  });
+});
+
+// ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list travels beside the
+// top-12 slice; with no database both are empty rather than missing.
+describe("flow-health full coverage-gap list (ADMIN-coverage-gaps-full-list, D-11000000001)", () => {
+  it("carries an empty full list beside the empty slice when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      expect(health.coverageGaps).toEqual([]);
+      expect(health.coverageGapsAll).toEqual([]);
+      expect(health.coverageGapsSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
+  });
+});
+
+// ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): the admin flow-health answer exposes
+// the current UTC month's supply-reward sends against paid extra-referral sends, from the
+// existing ledger reader. Counts only; a failed read is null (not measured), never zero.
+describe("flow-health supply-reward share (ADMIN-supply-reward-share, D-457, D-473)", () => {
+  const store = createInMemoryDrizzle();
+  const db = { ...store.db, execute: async () => [[]], selectDistinct: (projection: Record<string, unknown>) => store.db.select(projection as never) };
+  const monthKey = supplyRewardMonthKey(new Date());
+  const [year, month] = monthKey.split("-").map(Number);
+  const inMonth = (day: number, hour = 0) => new Date(Date.UTC(year, month - 1, day, hour));
+  const beforeMonth = new Date(Date.UTC(year, month - 1, 1) - 1);
+  const ledger = (id: number, source: string, createdAt: Date): Row => ({ id, userId: 1, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source, createdAt });
+  const freshHealth = async () => {
+    vi.resetModules();
+    const loaded = await import("./db");
+    return loaded.getReferralFlowHealth();
+  };
+
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("returns the current UTC month's counts, the finite share and the guardrail state", async () => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(db);
+    store.reset([
+      [tokenTransactions, [
+        ledger(1, "banded:supply_reward:mid", inMonth(2)),
+        ledger(2, "banded:supply_reward:early", beforeMonth),
+        ...Array.from({ length: 10 }, (_, index) => ledger(index + 3, "banded:purchased:mid", inMonth(5))),
+        { ...ledger(13, "banded:purchased:mid", inMonth(6)), kind: "purchase" },
+      ]],
+    ]);
+    const health = await freshHealth();
+    expect(health.supplyRewardShare).toEqual({
+      monthKey, supplyRewardSends: 1, paidExtraSends: 10, ratio: 0.1, exceedsTenPercent: false,
+    });
+    expect(health.funnel).toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+    expect(health.coverageGaps).toEqual([]);
+  });
+
+  it("returns a zero/zero month as not over, and a reward send with no paid send as over with a null ratio", async () => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(db);
+    store.reset([]);
+    expect((await freshHealth()).supplyRewardShare).toEqual({
+      monthKey, supplyRewardSends: 0, paidExtraSends: 0, ratio: 0, exceedsTenPercent: false,
+    });
+    store.reset([[tokenTransactions, [ledger(1, "banded:supply_reward:mid", inMonth(2))]]]);
+    expect((await freshHealth()).supplyRewardShare).toEqual({
+      monthKey, supplyRewardSends: 1, paidExtraSends: 0, ratio: null, exceedsTenPercent: true,
+    });
+  });
+
+  it("falls back to null without failing the rest of the health answer when the share read fails", async () => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(db);
+    store.reset([]);
+    store.failReads(tokenTransactions);
+    const health = await freshHealth();
+    expect(health.supplyRewardShare).toBeNull();
+    expect(health.funnel).toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
+    expect(health.activationFunnel.steps.length).toBeGreaterThan(0);
+  });
+
+  it("returns supplyRewardShare null when no database is configured", async () => {
+    const saved = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const health = await getReferralFlowHealth();
+      expect(health.supplyRewardShare).toBeNull();
+    } finally {
+      if (saved !== undefined) process.env.DATABASE_URL = saved;
+    }
   });
 });

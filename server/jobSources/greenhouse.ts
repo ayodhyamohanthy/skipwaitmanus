@@ -9,6 +9,28 @@ import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
 import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
+import type { BoardPassEnd } from "./boardCursor";
+
+/**
+ * Some employers publish Greenhouse jobs with their own career-site URL template, and the payload's
+ * `absolute_url` then carries the literal placeholder segment `:title` (measured 21 Dec 2026 on Wiz:
+ * https://www.wiz.io/careers/job/4737076006/:title?gh_jid=4737076006). Wiz's router tolerates it today; the
+ * next employer's will not, and a literal placeholder is never a link we should hand a seeker. Substitute a
+ * slug of the posting's own title, and drop the segment when there is no title to build one from.
+ */
+export function normalizeApplyUrl(url: string, title: string): string {
+  if (!url.includes(":title")) return url;
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return url; }
+  const segments = parsed.pathname.split("/");
+  const index = segments.findIndex(segment => segment === ":title");
+  if (index === -1) return url;
+  const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  if (slug) segments[index] = slug;
+  else segments.splice(index, 1);
+  parsed.pathname = segments.join("/").replace(/\/{2,}/g, "/");
+  return parsed.toString();
+}
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
 
@@ -122,9 +144,26 @@ export type NormalizedCatalogJob = {
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  // JOBS-accumulate: `whole` says whether this read reached the end of the board. A reader that does not set it read
+  // the board whole; a reader that stopped partway sets it false, because a publication must not close a posting the
+  // read could never have seen.
+  // `whole` says this read reached the end of the board in one pass; `passComplete` says a pass over the board has
+  // now landed, which is what lets a company page say "complete" and keep saying it while the next pass runs.
+  // JOBS-absence-by-pass: `passComplete` is `true` when the read reached the board's own end, `"end"` when the read
+  // was itself a whole pass over the board, and `"cap"` when a pass ended at a provider ceiling and so read no whole
+  // board. The string values carry a distinction a boolean cannot: only a cap end may not close anything.
+  // JOBS-empty-vs-total (owner, 30 Dec 2026): `total` is the count the board itself reports, when the reader can see
+  // one. It is what lets the publisher tell "this board has no postings" from "this read parsed none of them": a read
+  // that returns zero rows while the board says 585 is a failed read, and publishing it as empty would close every
+  // posting the board had, because a whole read closes everything it does not return.
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null; whole?: boolean; passComplete?: boolean | BoardPassEnd; total?: number | null }
   | { ok: true; notModified: true; bytes: 0; etag: string }
-  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
+  // SEARCH-jobs-workday: a reader stopped by its own per-sweep page budget has NOT reached the end of the board. It is
+  // its own reason so that a truncated read can never be mistaken for a complete one - the Deloitte failure of 22 Dec.
+  // JOBS-phenom-evidence (owner, 24 Dec 2026): a payload refusal and a budget stop carry the sentence a reader wrote
+  // about what it saw - the field that failed, the counts, the status - so an admin is not left with a bare reason.
+  // Optional and additive: every reader that says nothing keeps the shape it already had.
+  | (GuardedFetchFailure | { ok: false; reason: "invalid_payload"; detail?: string } | { ok: false; reason: "budget_exhausted"; detail?: string });
 
 export async function fetchGreenhouseJobBoard(
   source: { provider: string; boardToken: string; etag?: string | null },
@@ -160,8 +199,34 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
-  // D-524: an unadmitted provider is denied before any provider I/O.
-  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
+  // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
+  // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
+  // whose token is host plus site. Without the token here an admitted Workday tenant was still refused as
+  // `invalid_input` before the reader ran, which is what kept Expedia dark after its admission.
+  // JOBS-phenom (D-1126): phenom is admitted per host, and the host is the token, exactly as for Workday and
+  // SuccessFactors. Without the token here every phenom row was refused as `invalid_input` before its reader ran, so
+  // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
+  // JOBS-radancy (owner, 22 Dec 2026): radancy is admitted per host too, so its token is the host that is asked about.
+  const tenantKey = ["successfactors", "workday", "phenom", "sitemap", "radancy"].includes(source.provider) ? source.boardToken : undefined;
+  if (!isSourceAdmitted(source.provider, tenantKey)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  if (source.provider === "successfactors") {
+    const { fetchSuccessFactorsJobBoard } = await import("./successFactors");
+    return fetchSuccessFactorsJobBoard(source, opts);
+  }
+  if (source.provider === "workday") {
+    const { fetchWorkdayJobBoard } = await import("./workday");
+    return fetchWorkdayJobBoard(source, opts);
+  }
+  if (source.provider === "sitemap") {
+    const { fetchSitemapJobBoard } = await import("./sitemapJobs");
+    return fetchSitemapJobBoard(source, opts);
+  }
+  if (source.provider === "radancy") {
+    const { fetchRadancyJobBoard } = await import("./radancy");
+    return fetchRadancyJobBoard(source, opts);
+  }
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }
@@ -176,6 +241,24 @@ export async function fetchJobBoard(
   if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
     const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
     return fetchDiscoveryJobBoard(source, opts);
+  }
+  if (source.provider === "smartrecruiters") {
+    const { fetchSmartRecruitersJobBoard } = await import("./smartRecruiters");
+    return fetchSmartRecruitersJobBoard(source, opts);
+  }
+  if (source.provider === "phenom") {
+    const { fetchPhenomJobBoard } = await import("./phenom");
+    return fetchPhenomJobBoard(source, opts);
+  }
+  if (source.provider === "careers_page") {
+    const { fetchCareersPageJobBoard } = await import("./careersPage");
+    return fetchCareersPageJobBoard(source);
+  }
+  if (source.provider === "jobtech") {
+    // JobTech has no host-style board token: the source row carries the employer
+    // name in boardToken, which the JobSearch API filters by.
+    const { fetchJobTechJobs } = await import("./officialFeeds");
+    return fetchJobTechJobs(source.boardToken, opts);
   }
   return { ok: false, reason: "invalid_input" };
 }
@@ -228,6 +311,8 @@ const LOCATION_PLACEHOLDERS: Record<string, true> = {
   "n/a": true,
   none: true,
   tbd: true,
+  // JOBS-1930-location-street-numeric (D-883): a Coupang test/template label is not a place.
+  "z-test & templates only": true,
 };
 
 const MODE_FRIENDLY_PHRASE = /\b(?:remote|hybrid)\s*-\s*friendly\b(?:\s*\([^)]*\))?/gi;
@@ -252,8 +337,138 @@ const EXTRA_REGION_NAMES = new Set([
   "western australia", "northern territory", "australian capital territory",
   "british columbia", "alberta", "manitoba", "saskatchewan", "nova scotia",
   "new brunswick", "newfoundland and labrador", "prince edward island",
+  // JOBS-1930-location-leftovers (D-769): Ontario before a city ("Ontario-Toronto").
+  "ontario", "quebec",
 ]);
 const COUNTY_NAME = /shire$/i;
+
+// JOBS-1930-location-leftovers (D-769): the last raw labels from the Ashby and Greenhouse boards.
+// Metro words name their US state, the East Coast names the United States, a conflicting country
+// qualifier keeps the city, the typo is fixed, and company/placeholder words name no place.
+const LOCATION_EXACT_LABELS: Readonly<Record<string, string>> = {
+  "nj metro": "New Jersey",
+  "va metro": "Virginia",
+  "pa metro": "Pennsylvania",
+  "wv metro": "West Virginia",
+  "east coast": "United States",
+  "us east coast": "United States",
+  "berlin, sweden": "Berlin",
+  "san francsico": "San Francisco",
+  toro: "",
+  premium: "",
+  national: "",
+  rem: "",
+  "nyc-privy": "New York",
+  "new york privy": "New York",
+  "il & new york": "New York",
+  // JOBS-1930-location-street-numeric (D-883): a Coupang test/template label is not a place.
+  "z-test & templates only": "",
+};
+
+// JOBS-1930-location-street-numeric (D-883): bare numbers, street addresses and region phrases
+// are not places. Keep real places that merely contain "Central" or "West Coast" (Central, Singapore;
+// West Coast, New Zealand; Belgrade, Central Serbia; Central Visayas, Philippines).
+const BARE_NUMBER_LABEL = /^\d+$/;
+const STREET_ADDRESS_LABEL = /^(?:\d+[A-Za-z]?\s+.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?|\d+[A-Za-z]?\s+(?:[NSEW]|north|south|east|west)\s+\d+\s*(?:[NSEW]|north|south|east|west)?|.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?)$/i;
+const REGION_PHRASE_LABEL = /^(?:(?:US|USA)\s+(?:Central|West Coast|East Coast|West|East|North|South)|USCA|(?:West Coast|East Coast|Central|Northeast|Southeast|Midwest|Southwest|Northwest|Mountain)\s*[-–—]\s*United States|Central\s*&\s*Texas\s+Region)$/i;
+
+/** Drop a trailing numeric suffix from a known city label ("Tel Aviv 1" -> "Tel Aviv"); other labels stay as written. */
+function stripTrailingNumericSuffix(value: string): string {
+  const match = /^(.*?)\s+\d+$/.exec(value.trim());
+  if (!match) return value;
+  const base = match[1]!.trim();
+  const key = base.toLowerCase();
+  return ASHBY_CITY_NAMES.has(key) || LOCATION_ALIASES.has(key) ? base : value;
+}
+
+/** True when a parsed label names no place: a bare number, a street address, a placeholder or a region phrase. */
+function isNonPlaceLocationLabel(value: string): boolean {
+  const text = value.trim();
+  if (!text) return true;
+  if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) return true;
+  return BARE_NUMBER_LABEL.test(text) || STREET_ADDRESS_LABEL.test(text) || REGION_PHRASE_LABEL.test(text);
+}
+
+/** The exact-label map for a whole segment, comma part or grouped part; null when it is not one. */
+function exactLocationLabel(text: string): string | null {
+  // Collapse runs of whitespace: "US Remote East Coast" leaves "US   East Coast" after the mode word.
+  const key = text.trim().toLowerCase().replace(/\s+/g, " ");
+  return Object.prototype.hasOwnProperty.call(LOCATION_EXACT_LABELS, key) ? LOCATION_EXACT_LABELS[key]! : null;
+}
+
+// JOBS-1930-location-leftovers (D-769): Ashby boards write "<office>-<CC>-<city>[-<site>]",
+// "<CC>-<city>[-<site>]", "<CC>-<state>-<city>" and "<city>-<office/building/site>". The city is
+// the place; the office, building, site and code segments are not.
+const ASHBY_OFFICE_WORD = /\b(?:building|center|centre|office|hq|headquarters|campus|site|tower|plaza|labs?|studio|works|hub|privy)\b/i;
+const ASHBY_SITE_CODE = /^[A-Z]{2,4}$/;
+const ASHBY_CITY_NAMES: ReadonlySet<string> = new Set([
+  ...LOCATION_CITIES.map(city => city.name.toLowerCase()),
+  ...LOCATION_CITIES.flatMap(city => city.aliases),
+  "berlin", "munich", "tel aviv", "mumbai", "warsaw", "stockholm", "beijing", "auckland",
+  "sydney", "mclean", "jacksonville", "cottonwood heights", "frisco",
+]);
+
+/** The city a dash segment names, as written, or null when it is not a known city. */
+function ashbyCityName(segment: string): string | null {
+  const key = segment.trim().toLowerCase();
+  if (!key) return null;
+  if (ASHBY_CITY_NAMES.has(key)) return segment.trim();
+  const alias = LOCATION_ALIASES.get(key);
+  return alias ? alias.name : null;
+}
+
+/**
+ * JOBS-1930-location-leftovers (D-769): a dash-separated Ashby label names the city it carries,
+ * not the office, building, site or code around it. A coded US state-city label for a known office
+ * city keeps its precise shape ("US-CA-San Francisco", existing fixture); a city that repeats the
+ * state name ("US-NY-New York") or is not an office-city alias ("US-VA-McLean") is the city.
+ */
+function normalizeAshbyDashLabel(text: string): string {
+  if (!/[-–—]/.test(text) || text.includes(",")) return text;
+  const segments = text.split(/\s*[-–—]\s*/).map(part => part.trim()).filter(Boolean);
+  if (segments.length < 2) return text;
+  const first = segments[0]!;
+  const usCoded = /^US-([A-Za-z]{2})-(.+)$/i.exec(text);
+  if (usCoded) {
+    const stateCode = usCoded[1]!.toLowerCase();
+    const cityPart = usCoded[2]!.trim();
+    const officeCity = LOCATION_ALIASES.get(canonicalOfficeLocation(cityPart).toLowerCase());
+    const knownCity = ASHBY_CITY_NAMES.has(cityPart.toLowerCase()) || officeCity !== undefined;
+    if (knownCity) {
+      const repeatsStateName = officeCity !== undefined && officeCity.regions.includes(cityPart.toLowerCase());
+      const codedOfficeCity = officeCity !== undefined && officeCity.regions.includes(stateCode) && !repeatsStateName;
+      return codedOfficeCity ? text : cityPart;
+    }
+  }
+  // A leading two-letter code before a city: "PL-Warsaw-Lixa C", "SE-Stockholm-MSO", "AU-Sydney", "US-NYC".
+  if (/^[A-Za-z]{2}$/.test(first)) {
+    for (const segment of segments.slice(1)) {
+      const city = ashbyCityName(segment);
+      if (!city) continue;
+      // A "US-" prefix before a city outside the US keeps its conflicting geography ("US-Tor").
+      const cityEntry = LOCATION_ALIASES.get(canonicalOfficeLocation(city).toLowerCase());
+      if (/^us$/i.test(first) && cityEntry !== undefined && !cityEntry.countries.includes("us")) return text;
+      return city;
+    }
+  }
+  // A leading region name before a city: "Ontario-Toronto".
+  if (REGION_TOKENS.has(first.toLowerCase()) || EXTRA_REGION_NAMES.has(first.toLowerCase()) || REGION_WORD_LABEL.test(first) || REGION_CODE_LABEL.test(first)) {
+    const city = ashbyCityName(segments[1]!);
+    if (city) return city;
+  }
+  // A leading office name before a country code and city: "FutureSite-DE-Berlin", "Fins Only-AU-Sydney".
+  for (let i = 0; i < segments.length - 1; i += 1) {
+    if (!/^[A-Za-z]{2}$/.test(segments[i]!)) continue;
+    const city = ashbyCityName(segments[i + 1]!);
+    if (city) return city;
+  }
+  // A city before an office, building or site name: "Berlin-Trion Building", "Bangalore-MSO".
+  const firstCity = ashbyCityName(first);
+  if (firstCity && segments.slice(1).some(segment => ASHBY_OFFICE_WORD.test(segment) || ASHBY_SITE_CODE.test(segment))) {
+    return firstCity;
+  }
+  return text;
+}
 
 /** JOBS-1930-location-multi-city (D-747): U.S. spellings map to the country name; US/USA stay as written. */
 function mapCountryAbbreviation(value: string): string {
@@ -365,6 +580,9 @@ function dropTrailingParenQualifier(text: string): string {
 function normalizeLocationSegment(raw: string): string {
   let text = raw.trim();
   if (!text || LOCATION_NO_PLACE_LABEL.test(text)) return "";
+  // JOBS-1930-location-leftovers (D-769): metro, region, typo and company/placeholder labels.
+  const exact = exactLocationLabel(text);
+  if (exact !== null) return exact;
   // JOBS-1930-location-in-office (D-632): a trailing "- In Office"/"In-Office" phrase is a work mode,
   // not a place; a label that is only a work-mode word is dropped.
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
@@ -409,7 +627,15 @@ function normalizeLocationSegment(raw: string): string {
     const usBeforeForeignCity = /^us$/i.test(dashWord) && restCity !== undefined && !restCity.countries.includes("us");
     if (!usBeforeForeignCity) text = dashRest;
   }
-  return text;
+  // JOBS-1930-location-leftovers (D-769): a dash prefix can leave an exact label ("US - National", "US-REM").
+  const afterDash = exactLocationLabel(text);
+  if (afterDash !== null) return afterDash;
+  // JOBS-1930-location-leftovers (D-769): Ashby office, building, site and code segments around a city.
+  const normalized = normalizeAshbyDashLabel(text);
+  // JOBS-1930-location-street-numeric (D-883): "Tel Aviv 1" is Tel Aviv; a bare number, street
+  // address, placeholder or region phrase names no place.
+  const withoutSuffix = stripTrailingNumericSuffix(normalized);
+  return isNonPlaceLocationLabel(withoutSuffix) ? "" : withoutSuffix;
 }
 
 // JOBS-1930-location-multi-city (D-747): country names that contain "and" are one place, not a list.
@@ -581,7 +807,12 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   // After an in/from qualifier ("Remote in the US, Canada"), the remaining
   // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
-  for (const rawSegment of splitTopLevel(text, "list")) {
+  // JOBS-1930-location-leftovers (D-769): "SF-San Francisco. TX-Frisco" is two coded city labels.
+  const rawSegments = splitTopLevel(text, "list").flatMap(segment => {
+    const period = /^([A-Za-z]{2}-[^.;|]+)\.\s+([A-Za-z]{2}-.+)$/.exec(segment.trim());
+    return period ? [period[1]!, period[2]!] : [segment];
+  });
+  for (const rawSegment of rawSegments) {
     // A trailing parenthetical qualifier ("Cardiff, London (UK)") applies to the whole comma list,
     // so the list stays as the board wrote it (existing fixture).
     const hadTrailingParen = /\)\s*$/.test(rawSegment);
@@ -590,8 +821,13 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
       .map(dropTrailingParenQualifier)
+      // JOBS-1930-location-leftovers (D-769): a comma part can be an exact label ("Toro", "IL & New York")
+      // or a dash-coded label ("FL-Jacksonville", "UT-Cottonwood Heights").
+      .map(part => exactLocationLabel(part) ?? part)
+      .map(part => normalizeAshbyDashLabel(part))
       .map(mapCountryAbbreviation)
-      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
+      .map(stripTrailingNumericSuffix)
+      .filter(part => Boolean(part) && !isNonPlaceLocationLabel(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     // JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names.
     commaParts.splice(0, commaParts.length, ...expandCountryParts(commaParts));
     if (commaParts.length === 0) continue;
@@ -643,12 +879,34 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
+    // JOBS-1930-location-leftovers (D-769): a grouped part can be an exact label ("Berlin, Sweden")
+    // or a dash-coded label ("FL-Jacksonville").
+    .map(part => exactLocationLabel(part) ?? part)
+    .map(part => normalizeAshbyDashLabel(part))
     .map(mapCountryAbbreviation)
-    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
+    .map(stripTrailingNumericSuffix)
+    .filter(part => Boolean(part) && !isNonPlaceLocationLabel(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }
 
+/**
+ * JOBS-1930-location-leftovers (D-769): a raw label that names only a work mode ("Hybrid", "Remote",
+ * "In-Office", "Onsite"), so a stored row's office-derived places stay when the parser yields no place.
+ */
+export function isWorkModeOnlyLocation(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const text = raw.trim()
+    .replace(/\(\s*(?:remote|hybrid)\s*\)/gi, " ")
+    .replace(MODE_FRIENDLY_PHRASE, " ")
+    .replace(MODE_WORKER_PHRASE, " ")
+    .replace(/\b(?:remote|hybrid)\s+(?:or|and)\s+/gi, "")
+    .replace(/\s+(?:or|and)\s+\b(?:remote|hybrid)\b/gi, "")
+    .replace(/\b(?:remote|hybrid)\b/gi, " ")
+    .replace(/[\s,;|/–—-]+/g, " ")
+    .trim();
+  return text === "" || WORK_MODE_ONLY_LABEL.test(text);
+}
 
 export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
   const parsed = greenhouseBoardResponseSchema.parse(payload);
@@ -674,7 +932,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: job.departments?.[0]?.name ?? null,
-      applyUrl: job.absolute_url,
+      applyUrl: normalizeApplyUrl(job.absolute_url, job.title),
       snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
       ...(employmentType ? { employmentType } : {}),

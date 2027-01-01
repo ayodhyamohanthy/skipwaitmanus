@@ -61,6 +61,28 @@ async function waitForOneTapConfig(page: Page) {
   await page.waitForFunction(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config), null, { timeout: 15_000 });
 }
 
+// GATE-one-tap-nonce (owner, 1 Jan 2027): the journeys below stub both the availability answer and the nonce, which is
+// how they test the browser's side of One Tap without a Google account. That left one question nobody asked: can this
+// server issue a nonce at all? Without this test the answer arrives only as a fifteen-second timeout in the journeys
+// below, and a timeout reads as a broken prompt rather than as an environment that never had one. No stubs here.
+test("D-510: the environment can issue a nonce, so the prompt is reachable at all", async ({ newContext, baseURL }) => {
+  const origin = new URL(baseURL ?? "").origin;
+  const context = await newContext();
+  const availability = await context.request.get(`${origin}/api/auth/device-auto-prompt/availability`);
+  expect(availability.status()).toBe(200);
+  expect(await availability.json()).toMatchObject({ enabled: true, oneTap: true });
+  // oneTap:true above is only a claim until a nonce comes back: the flag is what the page trusts before it asks, and the
+  // ceremony is the thing that can actually fail.
+  const ceremony = await context.request.post(`${origin}/api/auth/one-tap/ceremony`, {
+    headers: { origin, "content-type": "application/json" },
+    data: {},
+  });
+  expect(ceremony.status()).toBe(200);
+  const issued = (await ceremony.json()) as { nonce?: string };
+  expect(typeof issued.nonce).toBe("string");
+  expect((issued.nonce ?? "").length).toBeGreaterThan(16);
+});
+
 test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
   const context = await newContext();
   await consentToEssentialCookies(context);
@@ -81,8 +103,13 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
   await waitForOneTapConfig(page);
   expect(scriptRequests()).toBe(1);
   expect(ceremonyRequests).toBe(1);
+  // The desktop path with a stored answer still initializes once AND prompts once: the cookie-first layer must not
+  // turn "wait for the answer" into "never prompt on a first visit".
+  await page.waitForFunction(() => (window as unknown as { __swOneTap?: { prompts?: number } }).__swOneTap?.prompts === 1, null, { timeout: 15_000 });
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string; client_id: string; use_fedcm_for_prompt: boolean; itp_support: boolean } } }).__swOneTap.config))
-    .toMatchObject({ nonce: "e2e-nonce-123", use_fedcm_for_prompt: true, itp_support: true });
+    // The client id comes from the bundle, not from the server: an image built without one never reaches initialize at
+    // all, which is the failure this assertion names instead of leaving it to a timeout.
+    .toMatchObject({ nonce: "e2e-nonce-123", client_id: expect.stringContaining(".apps.googleusercontent.com"), use_fedcm_for_prompt: true, itp_support: true });
   await page.evaluate(() => {
     const config = (window as unknown as { __swOneTap: { config: { callback: (response: { credential: string }) => void } } }).__swOneTap.config;
     config.callback({ credential: "e2e-google-credential" });
@@ -97,20 +124,55 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
   expect(scriptRequests()).toBe(1);
 });
 
-test("D-510: the prompt still initializes while the cookie notice is up", async ({ newContext, baseURL }) => {
+// RETIRED, Issue #3148 (30 Dec 2026): this test used to assert that One Tap initialized while the cookie notice was
+// still up - the Google script requested and a nonce configured with no consent stored. #3148 asked for that because
+// the notice belongs to the landing page and can render after One Tap has its config, so initializing early was the
+// only way to be sure the prompt was not lost to a race.
+//
+// The cookie-first layer replaces that guarantee rather than dropping it. The prompt is no longer initialized before
+// the choice; it is re-armed on the consent-change event in the same tab, so it is sequenced after the answer instead
+// of racing it. What #3148 was protecting against - a prompt lost because the notice arrived late - cannot happen to
+// a prompt that starts on the answer.
+//
+// The reason it had to change: the defect being fixed is a Google surface rendering over something the visitor must
+// tap first. On a phone at 390 the prompt sheet covered the hero search field and the notice's own buttons. A
+// guarantee that the prompt appears under the notice is the guarantee that produced that overlap.
+//
+// This test keeps #3148's real subject and states it in the new order: quiet before the answer, and present after it
+// in the same tab. The "after" half is not decoration - an absence-only test passes if the prompt is broken outright.
+test("D-510: the prompt waits for the cookie answer, then appears in the same tab", async ({ newContext, baseURL }) => {
   const context = await newContext();
   // No stored consent: the first-visit cookie notice covers the page.
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
-  await context.route(CEREMONY, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-cookie" }) }));
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-cookie" }) });
+  });
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
-  await waitForOneTapConfig(page);
-  // Issue #3148: the notice belongs to the landing page, which can render after One Tap has its config.
   await expect(page.locator("[data-cookie-consent]").first()).toBeVisible();
+
+  // Before the answer: nothing of Google's has been fetched and no nonce exists, so nothing can render over the notice.
+  await page.waitForTimeout(800);
+  expect(scriptRequests()).toBe(0);
+  expect(ceremonyRequests).toBe(0);
+  expect(await page.evaluate(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config))).toBe(false);
+
+  // The visitor answers the notice in this tab. The prompt is not lost by waiting: it starts on the answer.
+  // Scope to the notice that is actually on screen: the landing can mount more than one notice variant, and a
+  // hidden one is not clickable - the first attempt at this test waited out the whole test timeout on a hidden
+  // button rather than failing on the behaviour, which is a test bug and not a product finding.
+  const notice = page.locator("[data-cookie-consent]").filter({ visible: true }).first();
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button").first().click();
+  await waitForOneTapConfig(page);
   expect(scriptRequests()).toBe(1);
+  expect(ceremonyRequests).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string }; prompts: number } }).__swOneTap.prompts)).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string } } }).__swOneTap.config))
-    .toMatchObject({ nonce: "e2e-nonce-cookie" });
+    .toMatchObject({ nonce: "e2e-nonce-cookie", client_id: expect.stringContaining(".apps.googleusercontent.com") });
 });
 
 test("D-510: a dismissed prompt stays quiet for 14 days on this device", async ({ newContext, baseURL }) => {

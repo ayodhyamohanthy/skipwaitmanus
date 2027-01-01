@@ -1,0 +1,23 @@
+{
+  "id": "REL-5xx-capture",
+  "title": "Every server 5xx reaches Sentry and the owner, sign-in and webhooks included; admin alerts get a second channel (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 2,
+  "lane": "observability",
+  "branch": "agent/queue/rel-5xx-capture",
+  "status": "done",
+  "syncedTo": "D-222",
+  "dependsOn": [
+    "D-090-BYOR"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "server/httpErrorCapture.ts",
+    "server/httpErrorCapture.test.ts",
+    "server/_core/index.ts (switch only)",
+    "server/errorAlerting.ts",
+    "server/errorAlerting.test.ts"
+  ],
+  "note": "Oct 27 merge-up: waits for D-090-BYOR (PR #632, built), which also edits server/_core/index.ts, server/errorAlerting.ts and its test."
+}

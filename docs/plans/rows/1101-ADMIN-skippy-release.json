@@ -1,0 +1,25 @@
+{
+  "id": "ADMIN-skippy-release",
+  "title": "Release read-only admin Skippy and its low-risk approval cards: flip SKIPPIE_ADMIN_ENABLED=true after D-393 sandbox proof (D-136, D-143, D-201, D-481)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-dark-releases.md",
+  "tier": 1,
+  "lane": "admin-skippy-release",
+  "branch": "agent/queue/admin-skippy-release",
+  "status": "done",
+  "syncedTo": "D-627",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "wrangler.jsonc",
+    "server/configContract.test.ts",
+    "docs/qa/admin-skippy.md",
+    "design/goal-ui/captures/admin-skippy/**",
+    "docs/SKIPPY.md",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "AGENTS.md"
+  ],
+  "note": "D-619 CEO review (D-481, D-136, D-143, D-201, D-540): /admin/skippie is built and mounted but SKIPPIE_ADMIN_ENABLED is unset, so POST /api/admin/skippie/ask and card decisions answer 404 and no row finishes it. Prove on the D-393 sandbox as admin at 1280/390: read-only tools return real data (Sentry issues, money-check findings, deploy/health, job runs, parked payments); no tool outside the read list; text in tool output cannot trigger a tool; the daily cap is enforced; names and emails are hidden by default; an audit row per question and answer; low-risk card decisions are one-use, expire, refuse a non-admin and write an audit row; no money card or purchase (SKIPPIE_PURCHASE_ENABLED stays off). 1280/390 captures and exact required CI. Flip only SKIPPIE_ADMIN_ENABLED=true in wrangler.jsonc vars (worker forward unchanged; .env.example stays blank), verify live and record the 24 h Sentry watch (D-497). Rollback: false or removed. No date gate, money, price, legal, login or dependency change."
+}

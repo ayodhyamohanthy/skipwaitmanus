@@ -82,6 +82,7 @@ export interface GroupPlanOrderService {
   confirmDraft(scope: GroupPlanBuyerScope, groupId: string, orderId: string,
     input: { expectedDraftFingerprint: string; confirmation: GroupPlanQuoteConfirmationInput }, quote: GroupPlanQuote): Promise<GroupPlanBuyerOrder>;
   readOrder(scope: GroupPlanBuyerScope, groupId: string, orderId: string): Promise<GroupPlanBuyerOrder>;
+  cancelDraft(scope: GroupPlanBuyerScope, groupId: string, orderId: string): Promise<GroupPlanBuyerOrder>;
   readAllocation(scope: GroupPlanBuyerScope, groupId: string, orderId: string, allocationId: string): Promise<GroupPlanBuyerAllocation>;
 }
 
@@ -173,6 +174,24 @@ export function createGroupPlanOrders(store: GroupPlanStore, options: GroupPlanO
     });
   }
 
+  /**
+   * GROUP-draft-cancel (owner, 20 Dec): a buyer who walks away from a draft has no way to clear it, so the draft
+   * sits in the money check for ever. A draft has no quote, no allocation and no money, so cancelling one is a
+   * state change and nothing else. Cancelling is idempotent; any state past draft refuses, because a quoted order
+   * may already hold allocations.
+   */
+  async function cancelDraft(scope: GroupPlanBuyerScope, groupId: string, orderId: string): Promise<GroupPlanBuyerOrder> {
+    requireEnabled();
+    return store.withGroup(scope, groupId, async tx => {
+      const previous = await tx.findOrder(orderId);
+      if (previous.state === "cancelled") return groupPlanBuyerOrder(previous, []);
+      if (previous.state !== "draft") throw new GroupPlanOrderError("invalid_transition", 409);
+      const order = groupPlanOrderSchema.parse({ ...previous, state: "cancelled", updatedAt: groupPlanInstantSchema.parse(now()) });
+      await tx.replaceDraft(order);
+      return groupPlanBuyerOrder(order, []);
+    });
+  }
+
   // Recovery reads remain available while new Group creation is off; GROUP-api still authenticates and scopes every route.
   async function readOrder(scope: GroupPlanBuyerScope, groupId: string, orderId: string) {
     return store.withGroup(scope, groupId, async tx => groupPlanBuyerOrder(await tx.findOrder(orderId), await tx.allocations(orderId)));
@@ -180,5 +199,5 @@ export function createGroupPlanOrders(store: GroupPlanStore, options: GroupPlanO
   async function readAllocation(scope: GroupPlanBuyerScope, groupId: string, orderId: string, allocationId: string) {
     return store.withGroup(scope, groupId, async tx => groupPlanBuyerAllocation(await tx.allocation(orderId, allocationId)));
   }
-  return { createDraft, updateDraft, confirmDraft, readOrder, readAllocation };
+  return { createDraft, updateDraft, confirmDraft, readOrder, readAllocation, cancelDraft };
 }

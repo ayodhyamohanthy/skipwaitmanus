@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-demo-isolation",
+  "title": "Prove demo and real accounts never see each other's requests; show the demo account's real company",
+  "tier": 1,
+  "lane": "firstvisit-demo-isolation",
+  "branch": "agent/queue/firstvisit-demo-isolation",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/sandbox*.ts",
+    "server/db.ts",
+    "server/db.sandboxIsolation.test.ts",
+    "client/src/pages/goal/referrer-home/"
+  ],
+  "note": "Packet §2.15. D-393.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

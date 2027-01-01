@@ -1,0 +1,11 @@
+{
+  "id": "PICKER-landing-slot",
+  "title": "One landing at a time, enforced: the agent/queue/landing slot",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-landing-slot",
+  "status": "done",
+  "dependsOn": []
+}

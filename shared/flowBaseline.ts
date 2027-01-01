@@ -11,7 +11,9 @@
 // email, a user id or request text — the panel is admin-only, and the columns
 // are counts.
 import { z } from "zod";
+import { isBandedPlan } from "./acceptedAskCost";
 import { isDemandEligibleSeeker } from "./companyDemand";
+import { isPaidPlanActive } from "./planEntitlements";
 
 /** Four weeks: long enough to see a trend, short enough to act on. */
 export const BASELINE_WINDOW_DAYS = 28;
@@ -25,8 +27,9 @@ export const flowBaselineWeekSchema = z.object({
   asks: z.number().int().nonnegative(),
   accepted: z.number().int().nonnegative(),
   passed: z.number().int().nonnegative(),
+  /** Terminal closures: expiry/closed rows and a rules request closed by its release path (D-180000). */
   expired: z.number().int().nonnegative(),
-  /** Terminal referrer declines: only historic rows (D-021 stopped writing them). */
+  /** Terminal referrer declines: historic rows (D-021 stopped writing them); a rules release close counts as expired, not declined (D-180000). */
   declined: z.number().int().nonnegative(),
   withdrawn: z.number().int().nonnegative(),
   waiting: z.number().int().nonnegative(),
@@ -53,18 +56,49 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
-  /** Counts over every verified company before the coverage table's top-12 slice (D-729). Optional so older API answers still parse. */
+  /** D-1480: the complete sorted verified-company list before the coverage table's top-12 slice. Optional so older API answers still parse. */
+  coverageAll: z.array(z.object({
+    companyDomain: z.string(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+    waitingAsks: z.number().int().nonnegative(),
+  })).optional(),
+  /** Counts over every verified company before the coverage table's top-12 slice (D-729, D-805). Optional so older API answers still parse. */
   coverageSummary: z.object({
     totalCompanies: z.number().int().nonnegative(),
     shownCompanies: z.number().int().nonnegative(),
+    /** D-064 pipeline counts: companies with 1+ and 2+ available referrers (D-805). Optional so older API answers still parse. */
+    atOrAboveOneAvailable: z.number().int().nonnegative().optional(),
+    atOrAboveTwoAvailable: z.number().int().nonnegative().optional(),
     atOrAboveThreeAvailable: z.number().int().nonnegative(),
+    /** D-1335: the D-064 weekly reading's referrer totals over every verified company. Optional so older API answers still parse. */
+    totalVerifiedReferrers: z.number().int().nonnegative().optional(),
+    totalAvailableReferrers: z.number().int().nonnegative().optional(),
+    totalPausedOrFull: z.number().int().nonnegative().optional(),
+  }).optional(),
+  /** Counts over every company with waiting demand before the demand table's top-12 slice (D-799). Optional so older API answers still parse. */
+  demandSummary: z.object({
+    totalCompanies: z.number().int().nonnegative(),
+    shownCompanies: z.number().int().nonnegative(),
   }).optional(),
   demand: z.array(z.object({
     companyDomain: z.string(),
     waitingAsks: z.number().int().nonnegative(),
     oldestWaitingDays: z.number().int().nonnegative(),
     verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
   })),
+  /** D-1351: the complete sorted waiting-demand list before the top-12 slice. Optional so older API answers still parse. */
+  demandAll: z.array(z.object({
+    companyDomain: z.string(),
+    waitingAsks: z.number().int().nonnegative(),
+    oldestWaitingDays: z.number().int().nonnegative(),
+    verifiedReferrers: z.number().int().nonnegative(),
+    availableReferrers: z.number().int().nonnegative(),
+    pausedOrFull: z.number().int().nonnegative(),
+  })).optional(),
   externalReferrers: z.object({
     activeLast7Days: z.number().int().nonnegative(),
     activeInWindow: z.number().int().nonnegative(),
@@ -133,11 +167,39 @@ export function decisionLatencyHours(samplesMs: readonly number[]): { medianHour
   return { medianHours: round1(median), p90Hours: round1(hours[rank]!) };
 }
 
-/** True when a verified referrer's domain is not one skipwait.me itself operates. */
+/** True when a verified referrer's domain is not one skipwait.me itself operates (an operator domain or any of its subdomains). */
 export function isExternalReferrerDomain(domain: string | null | undefined, operatorDomains: readonly string[]): boolean {
   const normalized = (domain ?? "").trim().toLowerCase();
   if (!normalized) return false;
-  return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
+  return !operatorDomains.some(operator => {
+    const entry = operator.trim().toLowerCase();
+    return Boolean(entry) && (normalized === entry || normalized.endsWith(`.${entry}`));
+  });
+}
+
+/** The wallet fields the paid-in-force rule reads: plan ids and term clocks only, no identity. */
+export type PaidWalletInForce = {
+  plan: string;
+  subscriptionStatus: string | null;
+  subscriptionCurrentTermStart: Date | null;
+  subscriptionCurrentTermEnd: Date | null;
+};
+
+/**
+ * True while a wallet's paid plan is in force at `nowMs` (D-018, D-153). A banded
+ * plan follows activeBand (PAY-cancel-keeps-term): it counts while its status is
+ * active, non_renewing or cancelled and its paid term covers now, so a cancelled
+ * wallet inside its term still counts and term end ends it. A catalog plan follows
+ * isPaidPlanActive. Any other stored plan (Free, retired Pro/Max, reserved ids) is
+ * not paid.
+ */
+export function isPaidWalletInForce(wallet: PaidWalletInForce, nowMs: number): boolean {
+  if (isBandedPlan(wallet.plan)) {
+    return (wallet.subscriptionStatus === "active" || wallet.subscriptionStatus === "non_renewing" || wallet.subscriptionStatus === "cancelled") &&
+      wallet.subscriptionCurrentTermStart !== null && wallet.subscriptionCurrentTermStart.getTime() <= nowMs &&
+      wallet.subscriptionCurrentTermEnd !== null && wallet.subscriptionCurrentTermEnd.getTime() > nowMs;
+  }
+  return isPaidPlanActive(wallet, new Date(nowMs));
 }
 
 /** Fields the verified-referrer coverage rule reads: counts and dates only, no identity. */
@@ -177,28 +239,95 @@ export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferr
 
 /** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
 export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
-export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null; email?: string | null };
+/** D-820: counts over the full uncovered-gap list before the top-12 slice. */
+export type CoverageGapsSummary = { totalCompanies: number; shownCompanies: number };
+/** The coverage-gaps table's top-12 slice (D-610). */
+export const COVERAGE_GAP_LIMIT = 12;
+
+/** A registered company-domain row: exact domain, its company and whether it is the primary domain. */
+export type RegisteredCompanyDomain = { companyId: number; domain: string; isPrimary?: boolean | null };
+
+const normalizeCompanyDomain = (domain: string) => domain.trim().toLowerCase();
+
+/**
+ * D-828: maps every exact registered domain of a listed company to one company key
+ * (the company's primary domain), mirroring resolveListedCompanyDomainFamily (D-363).
+ * Exact registered domains only: an unlisted domain, subdomain or suffix never matches
+ * (it is simply absent from the map and stays its own key). A domain claimed by more
+ * than one company is ambiguous and never grouped.
+ */
+export function companyDomainFamily(rows: readonly RegisteredCompanyDomain[]): Map<string, string> {
+  const byCompany = new Map<number, Map<string, boolean>>();
+  for (const row of rows) {
+    const domain = normalizeCompanyDomain(row.domain);
+    if (!domain) continue;
+    const owned = byCompany.get(row.companyId) ?? new Map<string, boolean>();
+    owned.set(domain, (owned.get(domain) ?? false) || row.isPrimary === true);
+    byCompany.set(row.companyId, owned);
+  }
+  const owners = new Map<string, Set<number>>();
+  for (const [companyId, owned] of Array.from(byCompany.entries())) {
+    for (const domain of Array.from(owned.keys())) {
+      const ids = owners.get(domain) ?? new Set<number>();
+      ids.add(companyId);
+      owners.set(domain, ids);
+    }
+  }
+  const family = new Map<string, string>();
+  for (const [companyId, owned] of Array.from(byCompany.entries())) {
+    const ordered = Array.from(owned.entries()).map(([domain, isPrimary]) => ({ domain, isPrimary }))
+      .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || (a.domain < b.domain ? -1 : a.domain > b.domain ? 1 : 0));
+    const unambiguous = ordered.filter(row => owners.get(row.domain)?.size === 1);
+    const key = unambiguous[0]?.domain;
+    if (!key) continue;
+    for (const row of unambiguous) family.set(row.domain, key);
+  }
+  return family;
+}
 
 /**
  * Flow-health "Company coverage gaps" (D-610): eligible waiting requests (D-086/D-710)
- * at companies with no verified, external referrer, largest waiting count first, capped at 12.
+ * at companies with no verified, external referrer, largest waiting count first.
+ * The full sorted list before any top-12 slice (D-820).
+ * D-828: with registered company-domain rows, a listed company's exact domains count as one
+ * company keyed by its primary domain; without them (or with an empty list) every domain is
+ * its own company, exactly as before.
  */
-export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
-  const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGap[] {
+  const family = companyDomainFamily(companyDomains);
+  const companyKey = (domain: string) => family.get(domain) ?? domain;
+  const coverage = new Map<string, number>();
+  for (const [domain, count] of Array.from(countVerifiedCoverageByDomain(referrers, operatorDomains).entries())) {
+    const key = companyKey(domain);
+    coverage.set(key, (coverage.get(key) ?? 0) + count);
+  }
   const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
-    if (!isDemandEligibleSeeker(request)) continue;
-    const domain = request.companyDomain.trim().toLowerCase();
+    if (!isDemandEligibleSeeker(request, operatorDomains)) continue;
+    const domain = normalizeCompanyDomain(request.companyDomain);
     if (operator.has(domain)) continue;
-    waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
+    const company = companyKey(domain);
+    if (operator.has(company)) continue;
+    waitingByCompany.set(company, (waitingByCompany.get(company) ?? 0) + 1);
   }
   return Array.from(waitingByCompany.entries())
     .map(([companyDomain, waitingRequests]) => ({ companyDomain, waitingRequests, verifiedCoverage: coverage.get(companyDomain) ?? 0 }))
     .filter(item => item.verifiedCoverage === 0)
-    .sort((a, b) => b.waitingRequests - a.waitingRequests)
-    .slice(0, Math.max(0, limit));
+    .sort((a, b) => b.waitingRequests - a.waitingRequests);
+}
+
+/** Flow-health "Company coverage gaps" (D-610): the full list capped at `limit` (12 by default). */
+export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT, companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGap[] {
+  return listCoverageGaps(referrers, requests, operatorDomains, companyDomains).slice(0, Math.max(0, limit));
+}
+
+/** D-820: the full uncovered-gap count and the displayed rows, from the same list the table slices. */
+export function summarizeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT, companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGapsSummary {
+  const all = listCoverageGaps(referrers, requests, operatorDomains, companyDomains);
+  return { totalCompanies: all.length, shownCompanies: Math.min(all.length, Math.max(0, limit)) };
 }
 
 /** Days since the oldest waiting ask, floored at 0. */
@@ -216,8 +345,11 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
-    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 },
+    coverageAll: [],
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveOneAvailable: 0, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0, totalVerifiedReferrers: 0, totalAvailableReferrers: 0, totalPausedOrFull: 0 },
+    demandSummary: { totalCompanies: 0, shownCompanies: 0 },
     demand: [],
+    demandAll: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },
     referredWithin7DaysPct: 0,

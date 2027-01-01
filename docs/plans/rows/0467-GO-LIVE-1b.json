@@ -1,0 +1,14 @@
+{
+  "id": "GO-LIVE-1b",
+  "title": "A paid pass always activates (checkout-page recovery on return and hourly, alert on unlinked kit subscriptions), then passes go back on sale",
+  "row": "1",
+  "packet": "docs/plans/GO-LIVE-1b-pass-activation.md",
+  "tier": 1,
+  "lane": "payments",
+  "branch": "agent/queue/go-live-passes",
+  "status": "done",
+  "dependsOn": [
+    "GO-LIVE-1"
+  ],
+  "note": "D-084. Landed through PR #359 (merge of agent/queue/go-live-passes into main, Oct 21): return-page and hourly recovery of pending pass checkouts through the provider checkout page, an alert on any unlinked kit subscription, and \"Ends <date>\" with a renewed cancel control while billing_cycles=1 is unproven. Passes STAY OFF (PASS_SALES_ENABLED=false): the switch commit needs the packet §4.5 test-site evidence (owner on skipwait-test), then one flag change. Review: passed by Assistant · 4b07; landed by DeepSeek V4.1 Flash Free · 89c2."
+}

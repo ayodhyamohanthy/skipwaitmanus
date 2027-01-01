@@ -147,6 +147,30 @@ describe("goal /wall renders the goal share, never the kit one", () => {
   });
 });
 
+describe("goal /wall header account control", () => {
+  it("signed out, Sign in is one goal button that opens sign-in, never a bare /sign-in anchor", async () => {
+    stubWall([opening()]);
+    const { container } = render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(container.querySelector('a[href="/sign-in"]')).toBeNull();
+    const buttons = screen.getAllByRole("button", { name: "Sign in" });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(openSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("signed in, the header offers My referrals at /requests and no Sign in", async () => {
+    auth.isSignedIn = true;
+    stubWall([opening()]);
+    const { container } = render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    const link = screen.getByRole("link", { name: "My referrals" });
+    expect(link.getAttribute("href")).toBe("/requests");
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(container.querySelector('a[href="/sign-in"]')).toBeNull();
+  });
+});
+
 describe("goal /jobs renders no kit UI", () => {
   const jobs = [{ id: 11, title: "Senior Product Designer", company: "Synthetic Co", location: "Bengaluru", seniority: "Senior", workMode: "Hybrid", targetRoleUrl: "https://careers.synthetic.example/jobs/11" }];
 

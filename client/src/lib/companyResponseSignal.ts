@@ -17,6 +17,11 @@ export async function fetchCompanyResponseSignal(slug: string): Promise<CompanyR
   } catch { return null; }
 }
 
-export function useCompanyResponseSignal(slug: string) {
-  return useQuery({ queryKey: ["company-response-signal", slug] as const, queryFn: () => fetchCompanyResponseSignal(slug), staleTime: 60_000, retry: false, enabled: COMPANY_RESPONSE_SIGNAL && Boolean(slug) });
+/**
+ * `enabled` lets the section defer the read until the reader is near it (PERF-below-fold-reads). While it is false the
+ * query is pending and idle, which is the same state the section already renders its reserved box from - so deferring
+ * the read changes when the fetch happens, never what the page looks like before it lands.
+ */
+export function useCompanyResponseSignal(slug: string, enabled = true) {
+  return useQuery({ queryKey: ["company-response-signal", slug] as const, queryFn: () => fetchCompanyResponseSignal(slug), staleTime: 60_000, retry: false, enabled: enabled && COMPANY_RESPONSE_SIGNAL && Boolean(slug) });
 }

@@ -1,0 +1,20 @@
+{
+  "id": "REL-schema-skew-validating-wait",
+  "title": "The Deploy Web shared-schema skew guard reads /api/health/ready with three attempts 2 s apart, so the HTTP 503 a normal API container roll returns for its ~40 s schema-validation window fails the web deploy with the live API commit could not be read (the health endpoint answered HTTP 503) and opens a Deploy failed incident, while the sibling wait-api already waits up to 12 min on the same 503 (D-1258, D-212, D-1510, D-1461, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REL-schema-skew-validating-wait.md",
+  "tier": 2,
+  "lane": "rel-schema-skew-validating-wait",
+  "branch": "agent/queue/rel-schema-skew-validating-wait",
+  "status": "done",
+  "syncedTo": "D-1510",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/require-green-release.mjs",
+    "scripts/requireGreenRelease.test.ts",
+    "docs/plans/REL-schema-skew-validating-wait.md",
+    "docs/plans/rows/1700-REL-schema-skew-validating-wait.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, open incident follow-up and release reliability), 28 Dec 2026, main 5fae3dee6. Defect: Deploy Web run 52186402087 (head 9a1b4edad, target WEB_SHA cacfe9dda) failed its Refuse shared-schema skew between the web build and the live API step (23:17:44.8Z -> 23:18:04.9Z) with the live API commit could not be read (the health endpoint answered HTTP 503) and opened incident #6290; concurrently Deploy API run 52183912036 (head d7aa315af) ran Deploy container image + worker 23:09:58Z -> 23:18:25Z and deployed 7ff2a3fdb over cacfe9dda, so the live API was mid-roll through the validating window. server/healthRoutes.ts:85 answers 503 state validating while server/schemaReconcile.ts:2816 describes the forty second window a container roll hands traffic to (server/schemaValidatingGate.ts:1-27 makes product routes answer the same retryable 503); server/healthRoutes.ts:102 /api/health answers 200 with commitSha and schemaReconcileState throughout. readLiveApiCommit (scripts/require-green-release.mjs:985-1010) throws on res.status !== 200 at :994 before reading body state, and runSchemaSkewCli calls it with attempts 3, intervalMs minutes(env.SCHEMA_SKEW_READ_INTERVAL_SECONDS, 2) * 1000 at :1031 (minutes at :1316 returns the number itself, so 2 s; step at .github/workflows/deploy-pages.yml:322-326 sets only WEB_SHA). The observed step spent 20.16 s, three fetches all 503. Sibling waitForApi (scripts/rollbackTarget.mjs:200-219) catches the same the live API could not be read: the health endpoint answered HTTP 503 as waiting for up to 12 min (RELEASE_API_WAIT_MINUTES 12, deploy-pages.yml:223). Eight API container rolls in 19:49-23:18Z took 8m27s-9m33s each. Existing scripts/requireGreenRelease.test.ts:1658-1676 fails closed on a 200 degraded answer; no test covers a 503 or a wait. No row, packet, decision or open PR names the schema-skew 503 handling. Fix per packet docs/plans/REL-schema-skew-validating-wait.md: treat HTTP 503 from /api/health/ready as waiting and poll at SCHEMA_SKEW_READ_INTERVAL_SECONDS (default 2 s) until 200 ready or a bounded SCHEMA_SKEW_WAIT_SECONDS (default 300 s), then fail closed naming the last HTTP status and body state; every other answer stays fail-closed immediately (200 state not ready, non-503 status, no full SHA, non-JSON); keep REL-api-schema-skew refusal text, step and workflow env unchanged. Red-first scripts/requireGreenRelease.test.ts: a first-three-reads 503 validating server then 200 ready reaches the real skew verdict naming file and field (fails before); an always-503 validating server fails closed after a small wait window naming validating and the window; existing 200 degraded fail-closed case stays green. No schema, migration, route list, API shape, workflow env, switch, environment-contract key, dependency, price, money, login rule, identity, privacy, legal-text or ranking-order change. Packet docs/plans/REL-schema-skew-validating-wait.md."
+}

@@ -1,4 +1,4 @@
-// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (off).
+// RSEARCH-api (D-460/D-475): referrer candidate search behind REFERRER_SEARCH_ENABLED (true in shared/clientRouteFlags.ts; false is the one-line rollback).
 //
 // Flow (packet docs/plans/REFERRER-search.md):
 //  - A seeker opts in with an explicit approved snapshot and excluded companies; revoking records
@@ -36,6 +36,7 @@ import {
 } from "../shared/referrerSearch";
 import { acceptedAskCostSchema, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { isVerifiedReferrer } from "../shared/referrerAccess";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isSameEmployerDomain, normalizeEmployerDomain, type PersonWorkEmail } from "../shared/ownEmployer";
 import { isSandboxAccount } from "../shared/sandboxRequests";
 import { getDb } from "./db";
@@ -104,6 +105,7 @@ export function createReferrerSearchCursorCodec(secret: string): ReferrerSearchC
 export type ReferrerSearchViewerAccount = { userId: number; canonicalPersonId: number | null; suspended: boolean; email: string | null };
 export type ReferrerSearchProfileRecord = {
   userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null;
+  workEmailBouncedAt?: Date | null;
   notifyDigest: boolean; notifyNewAsk: boolean; paused: boolean;
 };
 export type ReferrerSearchDirectoryCompany = { companyId: number; slug: string; name: string; listed: boolean; domains: readonly string[] };
@@ -133,6 +135,7 @@ export type ReferrerSearchWeeklyRecipient = {
   userId: number; canonicalPersonId: number; email: string | null; companyId: number; companyName: string;
   domains: readonly string[]; notifyDigest: boolean; paused: boolean;
   accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null;
+  workEmailBouncedAt: Date | null;
   userSuspended: boolean; personSuspended: boolean;
 };
 
@@ -263,7 +266,7 @@ type AllowedViewer = {
 };
 
 async function loadReferrerViewer(
-  tx: ReferrerSearchTransaction, viewerUserId: number, options: { operatorDomains: () => readonly string[] },
+  tx: ReferrerSearchTransaction, viewerUserId: number, options: { operatorDomains: () => readonly string[]; now: () => Date },
 ): Promise<AllowedViewer | null> {
   const account = await tx.loadAccount(viewerUserId);
   if (!account || account.canonicalPersonId === null || account.suspended) return null;
@@ -275,6 +278,10 @@ async function loadReferrerViewer(
   if (!profile) return null;
   const workDomain = profile.workEmailDomain?.trim().toLowerCase() ?? "";
   if (profile.accountType !== "referrer" || !workDomain || profile.workEmailVerifiedAt === null) return null;
+  const now = options.now();
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return null;
+  // D-494 / D-724 (D-173000000): a work email older than 30 days or bounced is not a current verified employee.
+  if (!isReferrerReverifyCurrent(profile.workEmailVerifiedAt, now.getTime(), profile.workEmailBouncedAt)) return null;
   if (!isVerifiedReferrer({ verifiedCompanyAccess: true, workEmailDomain: workDomain })) return null;
   const company = await tx.loadDirectoryCompany(workDomain);
   if (!company || !company.listed) return null;
@@ -298,15 +305,21 @@ async function loadReferrerViewer(
  */
 export async function referrerSearchViewerAvailable(
   userId: number,
-  options: { enabled?: () => boolean; operatorDomains?: () => readonly string[]; store?: ReferrerSearchStore } = {},
+  options: { enabled?: () => boolean; operatorDomains?: () => readonly string[]; store?: ReferrerSearchStore; now?: () => Date } = {},
 ): Promise<boolean> {
   if (!(options.enabled ?? (() => REFERRER_SEARCH_ENABLED))()) return false;
   try {
     const store = options.store ?? createDrizzleReferrerSearchStore(getDb);
     return await store.transaction(async tx => Boolean(await loadReferrerViewer(tx, userId, {
       operatorDomains: options.operatorDomains ?? (() => defaultOperatorDomains()),
+      now: options.now ?? (() => new Date()),
     })));
-  } catch {
+  } catch (error) {
+    // A read that throws is not a verdict. Reporting it as "not eligible" told a person the product had
+    // refused them when the product could not tell, and nothing was written down. The verdict stays false
+    // (fail closed); the reason is recorded so the next occurrence names itself.
+    console.error("[ReferrerSearch] viewer availability read failed", { reason: "viewer_unavailable" });
+    captureServerError(error instanceof Error ? error : new Error("Referrer search viewer availability read failed"), { area: "referrer_search", reason: "viewer_unavailable" });
     return false;
   }
 }
@@ -1041,6 +1054,7 @@ export async function runReferrerSearchWeeklyNote(
         if (recipient.paused || !recipient.notifyDigest) continue;
         if (recipient.userSuspended || recipient.personSuspended) continue;
         if (recipient.accountType !== "referrer" || !recipient.workEmailDomain || recipient.workEmailVerifiedAt === null) continue;
+        if (!isReferrerReverifyCurrent(recipient.workEmailVerifiedAt, now.getTime(), recipient.workEmailBouncedAt)) continue;
         const count = await tx.countNewMatchingSeekers({ referrer: recipient, since });
         if (count < REFERRER_SEARCH_LIMITS.aggregateMinPeople) continue;
         const eventKey = `referrer-search-weekly:${recipient.canonicalPersonId}:${week}`;
@@ -1151,6 +1165,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
     if (!row) return null;
     return {
       userId: row.userId, accountType: row.accountType, workEmailDomain: row.workEmailDomain, workEmailVerifiedAt: row.workEmailVerifiedAt,
+      workEmailBouncedAt: row.workEmailBouncedAt,
       notifyDigest: row.notifyDigest, notifyNewAsk: row.notifyNewAsk, paused: row.paused,
     };
   }
@@ -1372,6 +1387,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
         const rows = await tx.select({
           userId: tables.profiles.userId, accountType: tables.profiles.accountType,
           workEmailDomain: tables.profiles.workEmailDomain, workEmailVerifiedAt: tables.profiles.workEmailVerifiedAt,
+          workEmailBouncedAt: tables.profiles.workEmailBouncedAt,
           notifyDigest: tables.profiles.notifyDigest, paused: tables.profiles.paused,
           email: tables.users.email, userSuspended: tables.users.suspended, canonicalPersonId: tables.users.canonicalPersonId,
           personSuspended: tables.canonicalPeople.suspended,
@@ -1402,6 +1418,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
             userId: row.userId, canonicalPersonId: row.canonicalPersonId, email: row.email, companyId: row.companyId,
             companyName: row.companyName, domains, notifyDigest: row.notifyDigest, paused: row.paused,
             accountType: row.accountType, workEmailDomain: row.workEmailDomain, workEmailVerifiedAt: row.workEmailVerifiedAt,
+            workEmailBouncedAt: row.workEmailBouncedAt ?? null,
             userSuspended: row.userSuspended, personSuspended: Boolean(row.personSuspended),
           });
         }
@@ -1443,7 +1460,7 @@ function createReferrerSearchTransaction(tx: TxDb): ReferrerSearchTransaction {
       async claimWeeklyNote(eventKey, input) {
         try {
           await tx.insert(tables.notifications).values({
-            userId: input.userId, category: "status", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
+            userId: input.userId, category: "referral", kind: REFERRER_SEARCH_WEEKLY_NOTE_KIND,
             title: input.title.slice(0, 180), body: input.body, eventKey, createdAt: input.createdAt,
           });
           return true;

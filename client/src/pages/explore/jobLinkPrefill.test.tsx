@@ -2,8 +2,8 @@
 // D-094 item 2 (D-264 (2), packet §4 and §7): behind JOB_LINK_PREFILL_ENABLED
 // the ask drawer shows the company and role a pasted job link is for, stays
 // silent for a link that was never fetched, and refuses another company's
-// posting on a company door before Send. The switch ships false, so nothing
-// here runs in production until the release row flips it.
+// posting on a company door before Send. The switch is on (JOB_LINK_PREFILL_ENABLED = true,
+// client/src/pages/explore/jobLinkPrefill.ts:14), so this file pins the production path.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -175,6 +175,30 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://boards.greenhouse.io/wipro/jobs/42", preview: null, company: WIPRO })).toBe("You can still send it; we check the company when you send.");
   });
 
+  it("says nothing about reachability when the link already sits on the company's own site", () => {
+    // Owner, 21 Dec 2026: SAP and Tesla career pages answer the local company match, so the reachability
+    // line was saying "we could not reach this job link" next to "Matches SAP's careers site". The line
+    // changes nothing the seeker can do, so it does not show.
+    const unreachable = preview("https://careers.wipro.com/jobs/42", { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." });
+    expect(jobLinkLine({ url: "https://careers.wipro.com/jobs/42", preview: unreachable, company: WIPRO })).toBeNull();
+    expect(jobLinkLine({ url: "https://www.wipro.com/careers/search", preview: unreachable, company: WIPRO })).toBeNull();
+  });
+
+  it("keeps the reachability line for a link it cannot place, and suppresses it on a company door", () => {
+    const unreachable = preview("https://jobs.example.com/42", { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." });
+    // D-10000000000000000000000000000000000000000000000: on a company door the field error ("This link isn’t
+    // from Wipro...") already blocks Send and says what to do; the still-send sentence would contradict it.
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: WIPRO })).toBeNull();
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: null, company: WIPRO })).toBeNull();
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: null })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
+  });
+
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain shows the jobs-list reason too.
+  it("shows the jobs-list reason on the company's own domain, not a silent posting match (D-9675)", () => {
+    const jobsList = preview("https://stripe.com/jobs", { employerConfidence: "ambiguous", companyDomain: undefined, companyName: undefined, reason: "This link is a jobs list, not one job posting.", recoveryAction: "Open the role you want, then paste its link." });
+    expect(jobLinkLine({ url: "https://stripe.com/jobs", preview: jobsList, company: { name: "Stripe", domains: ["stripe.com"] } })).toBe("This link is a jobs list, not one job posting. You can still send it; we check the company when you send.");
+  });
+
   it("shows nothing for an empty or invalid field, or a link it never fetched", () => {
     expect(jobLinkLine({ url: "", preview: null, company: WIPRO })).toBeNull();
     expect(jobLinkLine({ url: "not a link", preview: null, company: WIPRO })).toBeNull();
@@ -199,6 +223,17 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Sr. Backend Engineer at Zapier");
   });
 
+  it("names the role for a catalog-listed SmartRecruiters link the board never fetched (START-smartrecruiters-preview, D-1296)", () => {
+    const url = "https://jobs.smartrecruiters.com/BoschGroup/744000169037209";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "bosch.com", companyName: "Bosch",
+      roleTitle: "仓库主管（济南）_VM", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: 仓库主管（济南）_VM at Bosch");
+    expect(jobLinkLine({ url, preview: catalog, company: WIPRO })).toBe("This posting looks like Bosch’s, not Wipro’s.");
+  });
+
   it("says a closed catalog job is no longer listed without hiding the role (START-catalog-preview, D-754)", () => {
     const url = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
     const closed = preview(url, {
@@ -217,6 +252,36 @@ describe("the line builder (packet T3)", () => {
       reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
     });
     expect(jobLinkLine({ url, preview: closed, company: WIPRO })).toBe("This posting looks like Zapier’s, not Wipro’s.");
+  });
+
+  it("shows the catalog role title for a Workday catalog-listed preview even though the page was not fetched (START-workday-catalog-preview)", () => {
+    const url = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Software-Engineer_2034829/apply";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "cisco.com", companyName: "Cisco",
+      roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Software Engineer at Cisco");
+  });
+
+  it("shows the catalog role title for a SuccessFactors catalog-listed preview even though the page was not fetched (START-successfactors-catalog-preview)", () => {
+    const url = "https://southasiacareers.deloitte.com/job/Kolkata-Manager-SAP-VC-Kolkata-SAP-DSA-Metals%2C-Mining-and-Industrial/62681344/";
+    const catalog = preview(url, {
+      status: "fresh", employerConfidence: "verified", companyDomain: "deloitte.com", companyName: "Deloitte",
+      roleTitle: "Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    });
+    expect(jobLinkLine({ url, preview: catalog, company: null })).toBe("From the posting: Manager | SAP VC | Kolkata | SAP | DSA Metals, Mining and Industrial at Deloitte");
+  });
+
+  it("keeps today's unreadable answer for a Workday link with no catalog match (START-workday-catalog-preview control)", () => {
+    const url = "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Armenia/Unknown_1/apply";
+    const unreachable = preview(url, {
+      status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, fetched: false,
+      companySuggestion: { name: "Cisco", domain: "cisco.com" },
+      reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+    });
+    expect(jobLinkLine({ url, preview: unreachable, company: null })).toBeNull();
   });
 });
 
@@ -247,6 +312,25 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     const drawer = await openDoorDrawer();
     fillLink(drawer, url);
     expect(await within(drawer).findByText("From the posting: Sr. Backend Engineer at Wipro")).toBeTruthy();
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("shows the catalog role line for a Workday-hosted catalog link and keeps Send enabled (START-workday-catalog-preview)", async () => {
+    const url = "https://wipro.wd5.myworkdayjobs.com/Wipro_Careers/job/Armenia/Software-Engineer_1/apply";
+    stub({
+      previewReply: () => ({
+        status: 200,
+        body: preview(url, {
+          status: "fresh", employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro",
+          roleTitle: "Software Engineer", fetched: false, catalogListed: true,
+          reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+        }),
+      }),
+    });
+    const drawer = await openDoorDrawer();
+    fillLink(drawer, url);
+    expect(await within(drawer).findByText("From the posting: Software Engineer at Wipro")).toBeTruthy();
+    expect(within(drawer).queryByText(/We don’t read links from this job board/)).toBeNull();
     expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
   });
 
@@ -302,6 +386,26 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     // No contradictory "we'll confirm it when you send" hint under a link already known to be another company's.
     expect(within(drawer).queryByText(/when you send/)).toBeNull();
     expect(document.activeElement).toBe(link);
+  });
+
+  it("suppresses the still-send line on a company door for a foreign non-hosted link whose field error blocks Send (D-10000000000000000000000000000000000000000000000)", async () => {
+    const fetchMock = stub({
+      previewReply: url => ({ status: 200, body: preview(url, { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." }) }),
+    });
+    const drawer = await openDoorDrawer();
+    fillLink(drawer, "https://jobs.example.com/42");
+    await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const error = "This link isn’t from Wipro. Paste a job link from Wipro’s own careers page.";
+    expect(within(drawer).getByText(error)).toBeTruthy();
+    expect(within(drawer).getByLabelText("Job link").getAttribute("aria-invalid")).toBe("true");
+    expect(within(drawer).queryByText(/You can still send it/)).toBeNull();
+    expect(within(drawer).queryByTestId("job-link-from-posting")).toBeNull();
+    // Send stops on the field error before any request; the error is beside Send and nothing is posted.
+    const toastError = vi.spyOn(toast, "error");
+    fireEvent.click(sendButton(drawer));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(error, expect.objectContaining({ id: "ask-send-problem" })));
+    expect(fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/company-referrals" && (init as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
   });
 
   it("shows what is missing in crimson and a toast, and takes the seeker to the field (P0)", async () => {
@@ -363,5 +467,106 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(within(drawer).queryByText(/could not reach/i)).toBeNull();
     expect(within(drawer).queryByText(/You can still send it/)).toBeNull();
+  });
+});
+
+describe("preview visit labels (D-937)", () => {
+  const previewBody = (fetchMock: ReturnType<typeof vi.fn>, index = 0) => JSON.parse(String((previewCalls(fetchMock)[index][1] as RequestInit).body)) as Record<string, unknown>;
+  const withReferrer = async (referrer: string, run: () => Promise<void>) => {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => referrer });
+    try { await run(); } finally { Reflect.deleteProperty(document, "referrer"); }
+  };
+
+  it.each([
+    ["", "direct"],
+    ["https://www.google.com/search?q=engineer", "search"],
+    ["https://www.linkedin.com/feed/", "social"],
+    ["https://news.example.com/article", "referral"],
+  ])("sends the closed source label for referrer %s and the ask_link_valid step, never the raw referrer", async (referrer, expected) => {
+    await withReferrer(referrer, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/61");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      const body = previewBody(fetchMock);
+      expect(body).toEqual({ url: "https://boards.greenhouse.io/wipro/jobs/61", source: expected, step: "ask_link_valid" });
+      if (referrer) expect(JSON.stringify(body)).not.toContain(referrer);
+    });
+  });
+
+  it("labels a same-host referrer as internal", async () => {
+    await withReferrer(`${window.location.origin}/explore`, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/62");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      expect(previewBody(fetchMock)).toMatchObject({ source: "internal", step: "ask_link_valid" });
+    });
+  });
+});
+
+describe("the /start hand-off on a company door (D-45001)", () => {
+  const START_DRAFT_KEY = "skipwait-pwa-referral-draft";
+  const CLOUDFLARE_LINK = "https://boards.greenhouse.io/cloudflare/jobs/8212060?gh_jid=8212060";
+  const WIPRO_BOARD_LINK = "https://boards.greenhouse.io/wipro/jobs/42";
+  const WIPRO_OWN_LINK = "https://careers.wipro.com/jobs/1234567-product-designer";
+  const writeStartDraft = (url: string, options: { updatedAt?: number; canonicalUrl?: string | null } = {}) => {
+    localStorage.setItem(START_DRAFT_KEY, JSON.stringify({ name: "Ada", targetUrl: url, updatedAt: options.updatedAt ?? Date.now() }));
+    localStorage.setItem("bridge-target-url", url);
+    if (options.canonicalUrl !== null) localStorage.setItem("bridge-company-confirmation", JSON.stringify({ canonicalUrl: options.canonicalUrl ?? url }));
+  };
+  const jobLinkInput = (drawer: HTMLElement) => within(drawer).getByLabelText("Job link") as HTMLInputElement;
+  const signInAndSend = (drawer: HTMLElement) => within(drawer).getByRole("button", { name: "Sign in and send" });
+
+  beforeEach(() => setJobLinkPrefillForTests(true));
+  afterEach(() => localStorage.clear());
+
+  it("leaves the door's Job link empty and Sign in and send enabled when the fresh /start link is another company's hosted posting", async () => {
+    authState.isSignedIn = false;
+    const fetchMock = stub({ previewReply: url => ({ status: 200, body: preview(url, { employerConfidence: "verified", companyDomain: "cloudflare.com", companyName: "Cloudflare", roleTitle: "Software Engineer" }) }) });
+    writeStartDraft(CLOUDFLARE_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    expect(previewUrl(fetchMock)).toBe(CLOUDFLARE_LINK);
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(""));
+    expect(within(drawer).queryByText(/This posting looks like Cloudflare/)).toBeNull();
+    expect(signInAndSend(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("fills the door's Job link when the /start preview names the door company", async () => {
+    const fetchMock = stub({ previewReply: url => ({ status: 200, body: preview(url, { employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro", roleTitle: "Analyst" }) }) });
+    writeStartDraft(WIPRO_BOARD_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(WIPRO_BOARD_LINK), { timeout: 3000 });
+    expect(await within(drawer).findByText("From the posting: Analyst at Wipro")).toBeTruthy();
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+    expect(previewCalls(fetchMock).length).toBeGreaterThan(0);
+  });
+
+  it("fills the door's Job link when the /start link is on the company's own domain", async () => {
+    stub({ previewReply: url => ({ status: 200, body: preview(url, { roleTitle: "Product Designer" }) }) });
+    writeStartDraft(WIPRO_OWN_LINK);
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(jobLinkInput(drawer).value).toBe(WIPRO_OWN_LINK));
+    expect(sendButton(drawer).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps a stale or unbound /start draft from filling the door and cleans it up", async () => {
+    stub();
+    writeStartDraft(CLOUDFLARE_LINK, { updatedAt: Date.now() - 2 * 60 * 60 * 1000 });
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(within(drawer).getByLabelText("Job link")).toBeTruthy());
+    expect(jobLinkInput(drawer).value).toBe("");
+    expect(localStorage.getItem(START_DRAFT_KEY)).toBeNull();
+    expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
+  });
+
+  it("keeps a /start draft whose confirmation names another link from filling the door", async () => {
+    stub();
+    writeStartDraft(CLOUDFLARE_LINK, { canonicalUrl: "https://boards.greenhouse.io/other/jobs/9" });
+    const drawer = await openDoorDrawer();
+    await waitFor(() => expect(within(drawer).getByLabelText("Job link")).toBeTruthy());
+    expect(jobLinkInput(drawer).value).toBe("");
+    expect(localStorage.getItem(START_DRAFT_KEY)).toBeNull();
   });
 });

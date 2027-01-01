@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import { afterAll } from "vitest";
 import { isolateLiveOutboundCredentials } from "./server/_core/testCredentialGuard";
 
 // Load the WorkOS CLI-provisioned secrets first, then the general .env on top
@@ -43,6 +44,19 @@ if (typeof window !== "undefined") {
   void import("@testing-library/react").then(({ configure }) => {
     configure({ asyncUtilTimeout: 5_000 });
   });
+
+  // FIX-unit-focusscope-teardown-timer (issue #5615): @radix-ui/react-focus-scope schedules a
+  // zero-delay unmount timer that builds its CustomEvent from the global scope and dispatches it
+  // on the detached container (dist/index.mjs:89-99). If that timer fires after Vitest has torn
+  // down this file's jsdom environment, `CustomEvent` is Node's class and jsdom's dispatchEvent
+  // refuses it: "Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type
+  // 'Event'." Drain one macrotask in a DOM-only afterAll, the last hook Vitest awaits before
+  // teardown, so pending zero-delay timers run while jsdom is still alive. Server tests have no
+  // window and do not pay it. The timer is captured here, before any test can fake or stub it.
+  const drainTimeout = globalThis.setTimeout.bind(globalThis);
+  afterAll(() => new Promise<void>((resolve) => {
+    drainTimeout(resolve, 0);
+  }));
 }
 
 // Components can still fire a same-origin request (e.g. "/api/...") after a

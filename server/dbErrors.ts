@@ -22,3 +22,15 @@ export function isDuplicateKeyError(error: unknown): boolean {
   }
   return false;
 }
+
+/**
+ * A read that could not establish an answer. It lives here rather than beside the block routes because the database
+ * layer throws it too, and blocksRoutes.ts imports getDb from ./db - a class defined there cannot be thrown from here
+ * without closing that cycle. blocksRoutes.ts re-exports it, so every existing `instanceof` keeps working.
+ */
+export class BlockCheckUnavailableError extends Error {
+  constructor(message = "Block checks are temporarily unavailable") {
+    super(message);
+    this.name = "BlockCheckUnavailableError";
+  }
+}

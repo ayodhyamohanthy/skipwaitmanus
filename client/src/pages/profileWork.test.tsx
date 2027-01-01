@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -117,8 +118,20 @@ describe("Profile page", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<Profile />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fprofile");
     expect(screen.queryByLabelText("Headline")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("pins the referrer work-email door and passkey link on the shared profile and work gates", () => {
+    for (const [file, path] of [["GoalProfile.tsx", "/profile"], ["GoalWork.tsx", "/work"]] as const) {
+      const source = readFileSync(`client/src/pages/goal/profile/${file}`, "utf8");
+      expect(source, file).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+      expect(source, file).toContain("ReferrerPasskeySignInLink");
+      expect(source, file).toContain(`referDoorHref("${path}")`);
+      expect(source, file).toContain(`<ReferrerPasskeySignInLink returnTo="${path}" primary={false} />`);
+      expect(source, file).toContain("Give referrals? You can");
+    }
   });
 
   it("switches to the referrer profile with the verified company and honest privacy copy", async () => {
@@ -146,7 +159,8 @@ describe("Profile page", () => {
     expect(screen.queryByRole("link", { name: "View your public page and who can see it" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Referrer profile" }));
     expect(screen.getByText("No verified company yet.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.getByRole("link", { name: "Verify your work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
   });
 
   it("offers a retry when the profile cannot load", async () => {

@@ -1,0 +1,21 @@
+{
+  "id": "ONBOARDING-signin-answers-lost",
+  "title": "Signed-out answers typed on /onboarding are lost when the person signs in although the page says 'Not saved yet. Sign in to keep these answers.': GoalOnboarding holds the state in React memory only (emptyOnboarding(); onboardingState.ts 'Signed-out visitors keep answers in memory only'), 'Sign in to upload' calls openSignIn() and the AppShell header Sign in uses signInRedirectTarget(window.location), both doing a full navigation to /sign-in?returnTo=%2Fonboarding, so after sign-in the page re-mounts empty and loads the account's saved (default) setup — keep a validated local draft while signed out and restore it after sign-in (D-1424, D-153, D-437, D-434, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ONBOARDING-signin-answers-lost.md",
+  "tier": 2,
+  "lane": "onboarding-signin-answers-lost",
+  "branch": "agent/queue/onboarding-signin-answers-lost",
+  "status": "done",
+  "syncedTo": "D-1424",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+    "client/src/components/onboarding/onboardingState.ts",
+    "client/src/pages/onboardingGoal.test.tsx",
+    "docs/plans/ONBOARDING-signin-answers-lost.md",
+    "docs/plans/rows/1664-ONBOARDING-signin-answers-lost.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay; D-1424, D-153, D-437, D-434, D-200), 28 Dec 2026, main 7b3bc14c3. Code read: client/src/pages/goal/onboarding/GoalOnboarding.tsx:21-22 starts from emptyOnboarding() and holds state in React memory; :136 shows 'Not saved yet. Sign in to keep these answers.' when signed out; client/src/components/onboarding/onboardingState.ts:6 says 'Signed-out visitors keep answers in memory only.' and no localStorage/sessionStorage write exists in client/src/pages/goal/onboarding/ or client/src/components/onboarding/; edit() at :94-98 only setDraft and the signed-in save effect :66-92 returns early while !isSignedIn || !loadedRef.current. The signed-out resume CTA at :180 calls openSignIn(), which sets window.location.href = signInPagePath(options?.returnTo ?? window.location.href, window.location.origin) (client/src/_core/auth.tsx:99-104) -> /sign-in?returnTo=%2Fonboarding; /onboarding is wrapped in AppShell (client/src/App.tsx:232-234) whose header Sign in is signInRedirectTarget(window.location) (client/src/components/AppShell.tsx:64), the same returnTo and full load. seekerSignInReturnTo accepts /onboarding (client/src/pages/goal/sign-in/seekerReturnTo.ts:15-22; shared/authReturnTo.ts:33-50). On return the page mounts from emptyOnboarding() again (:22), the signed-in effect :44-63 reads GET /api/profile/setup and setDraft({ state: saved }) at :56, and for a new account saved is DEFAULT_SEEKER_SETUP (shared/seekerSetup.ts:47; onboardingState.ts:23-25), so every typed goal/role/level/link/city/country/remote/visa answer is gone; a returning account's saved setup replaces the typed edits too. onboardingGoal.test.tsx:91-103 only asserts the 'Not saved yet' text and that openSignIn was called, never a signed-in remount. Not covered (rows 1,678 files on main 7b3bc14c3 and open PRs checked 28 Dec 2026): QA-onboarding-a11y (done) is checklist-row label and Skip target; A11Y-appshell-one-main (done) is nested main; askPrefill, PLANS-claim-signin-return (D-776) and ALERTS-save-signin-return (D-922) cover /ask, /plans and /explore searches, never /onboarding; no row, packet, decision or open PR names this and no open PR touches GoalOnboarding.tsx or onboardingState.ts. Fix per packet docs/plans/ONBOARDING-signin-answers-lost.md: add a validated device-storage draft helper with a one-hour TTL (askPrefill precedent; seekerSetupPatchSchema; resume never in the draft), write it on every signed-out edit(), and on signed-in mount after GET /api/profile/setup resolves fill only fields the saved setup leaves at their defaults from a valid draft, letting the existing debounced PATCH save it and clear the draft on success; malformed/expired/absent drafts change nothing and saved non-empty answers always win; red-first onboardingGoal.test.tsx cases; no API, server, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no copy change required."
+}

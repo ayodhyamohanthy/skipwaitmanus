@@ -7,13 +7,14 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { BOTH_ROLES_PROMPT_DISMISS_PATH, BOTH_ROLES_PROMPT_PATH } from "../shared/bothRolesPrompt";
-import { bothRolesPromptFor, bothRolesPromptQueries, registerBothRolesPromptRoutes, type BothRolesPromptStore } from "./bothRolesPrompt";
+import { bothRolesPromptFor, bothRolesSessionPromptFor, bothRolesPromptQueries, registerBothRolesPromptRoutes, type BothRolesPromptStore } from "./bothRolesPrompt";
 
 type World = {
   users: { id: number; person: number | null }[];
   profiles: { userId: number; domain: string | null; verifiedAt: Date | null }[];
   requests: { id: number; seeker: number }[];
   dismissals?: { userId: number; requestId: number }[];
+  offers?: string[];
 };
 
 /** The drizzle store's meaning over plain rows. */
@@ -43,6 +44,19 @@ function memoryStore(world: World): BothRolesPromptStore {
       if (await this.hasVerifiedWorkEmail(userIds)) return "not_eligible";
       (world.dismissals ??= []).push({ userId: input.userId, requestId: input.requestId });
       return "recorded";
+    },
+    async dismissedAny(userIds) {
+      return (world.dismissals ?? []).some(item => userIds.includes(item.userId));
+    },
+    async dismissSession(input) {
+      const userIds = await personUserIds(input.userId);
+      if ((world.dismissals ?? []).some(item => userIds.includes(item.userId))) return "replayed";
+      if (await this.hasVerifiedWorkEmail(userIds)) return "not_eligible";
+      (world.dismissals ??= []).push({ userId: input.userId, requestId: 0 });
+      return "recorded";
+    },
+    async recordOffered(input) {
+      (world.offers ??= []).push(input.trigger);
     },
   };
 }
@@ -235,5 +249,29 @@ describe(`GET ${BOTH_ROLES_PROMPT_PATH}`, () => {
     const response = await request(harness({ store: failing }).app).get(`${BOTH_ROLES_PROMPT_PATH}?requestId=501`);
     expect(response.status).toBe(500);
     expect(response.body).not.toHaveProperty("show");
+  });
+});
+
+describe("bothRolesSessionPromptFor (the first-session trigger)", () => {
+  it("offers at a first session to a person with no request and no verified work email", async () => {
+    const first = world({ requests: [] });
+    expect(await bothRolesSessionPromptFor(memoryStore(first), { userId: 1 })).toBe(true);
+    expect(first.offers).toEqual(["first_session"]);
+  });
+
+  it("does not offer to someone with a request, a verified work email, or any dismissal - and writes no receipt", async () => {
+    expect(await bothRolesSessionPromptFor(memoryStore(world()), { userId: 1 })).toBe(false);
+    expect(await bothRolesSessionPromptFor(memoryStore(world({ requests: [], profiles: [{ userId: 2, domain: "acme.com", verifiedAt: VERIFIED }] })), { userId: 1 })).toBe(false);
+    const dismissed = world({ requests: [], dismissals: [{ userId: 1, requestId: 0 }] });
+    expect(await bothRolesSessionPromptFor(memoryStore(dismissed), { userId: 1 })).toBe(false);
+    expect(dismissed.offers ?? []).toEqual([]);
+  });
+
+  it("still offers when the cohort receipt cannot be written, and says so in the log", async () => {
+    const failing = { ...memoryStore(world({ requests: [] })), recordOffered: async () => { throw new Error("db down"); } };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await bothRolesSessionPromptFor(failing, { userId: 1 })).toBe(true);
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

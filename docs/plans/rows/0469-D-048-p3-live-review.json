@@ -1,0 +1,13 @@
+{
+  "id": "D-048-p3-live-review",
+  "title": "Post-landing review of the live goal /explore and /requests (#362, #360): send path, credits, money copy, states",
+  "row": "D-048",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "d048-find",
+  "branch": "agent/queue/d048-live-review",
+  "status": "done",
+  "dependsOn": [],
+  "note": "D-134 (6): both pages went live in place with the merge button and no independent review; this checks them against their kit versions and the money rules, fixes what fails red-first, and passes an independent review.",
+  "epic": "D-048-p3"
+}

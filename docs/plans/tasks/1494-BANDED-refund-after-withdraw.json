@@ -1,0 +1,21 @@
+{
+  "id": "BANDED-refund-after-withdraw",
+  "title": "A Chargebee refund of a banded extra-referral purchase revokes 0 units instead of 1 when the only spend was returned to the balance by a seeker withdrawal or ask expiry — refundBandedPurchaseTx counts the gross debit as spent and the +1 reversal row as a prior revocation — so the restored credit stays spendable after the refund and a false partial_refund_already_spent review is queued: net debits against reversal rows and count only negative revocation rows",
+  "row": "ROADMAP",
+  "packet": "docs/plans/BANDED-refund-after-withdraw.md",
+  "tier": 2,
+  "lane": "banded-refund-after-withdraw",
+  "branch": "agent/queue/banded-refund-after-withdraw",
+  "status": "done",
+  "syncedTo": "D-1326",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/bandedGrants.ts",
+    "server/bandedGrants.test.ts",
+    "docs/plans/BANDED-refund-after-withdraw.md",
+    "docs/plans/tasks/1494-BANDED-refund-after-withdraw.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in; money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-367, D-413 (§6.7), D-065, D-153, D-434, D-200, D-437), 27 Dec 2026, main 66149d85ee. refundBandedPurchaseTx (server/bandedGrants.ts:330-407, called from the Chargebee refund webhook via applyChargebeePaymentRefund server/db.ts:7309-7322) computes spentUnits as the gross abs sum of the purchase's credit_spend rows (:351-356) and priorRevokedUnits as abs of every kind withdrawal_refund row with that creditGrantId (:358-363). A seeker withdrawal (server/db.ts:4072) or ask expiry (:4230) of a banded purchased-credit spend restores purchasedRemaining via refundBandedDebitTx (server/bandedSpend.ts:163-165) and writes a reversal row with kind withdrawal_refund (or expiry_refund), tokenCount +1, reversesTransactionId <spend id>, creditGrantId <purchase id> (server/db.ts:4124-4129, 4154-4155). So after a spend-then-withdraw, spentUnits 1 and priorRevokedUnits 1 give availableUnspent 0 (:365-366): revoked 0, the restored credit stays spendable after the refund, and spentUnits > 0 queues a false partial_refund_already_spent review (:391-406); the same happens with an expiry_refund reversal (not read by priorRefunds, gross debit still counts). Reproduced with a BandedGrantDb fixture over the real refundBandedPurchaseTx (purchase +1 inv_rw_1:mid, spend -1 creditGrantId purchase, withdrawal reversal +1 reversesTransactionId spend, purchasedRemaining 1): returned {handled:true,revoked:0}, balance stayed 1, review {reason:partial_refund_already_spent,metadata:{granted:1,spent:1,revoked:0}}. No row or open PR covers it (board, decisions, open PRs checked 27 Dec 2026 on main 66149d85ee; BANDED-grants done added the function and its 4-granted/1-spent/3-revoked test; MONEY-check-banded-group-scan done and MONEY-check-remaining-page-scans PR #5951 are paging fixes). Fix per packet docs/plans/BANDED-refund-after-withdraw.md: compute net spent (credit_spend units minus units returned by reversal rows with reversesTransactionId set, kinds withdrawal_refund/expiry_refund) and prior revoked from negative withdrawal_refund rows only (chargebee_refund revocations and group-plan withdrawals), set availableUnspent = max(0, granted - netSpent - priorRevoked), queue partial_refund_already_spent only when netSpent > 0; keep the ledger row shape, idempotency key and return contract; red-first tests in server/bandedGrants.test.ts for withdraw and expiry variants and the existing partial-refund test unchanged. No schema, migration, switch, env key, dependency, price, money-movement rule, login, identity, privacy, legal or ranking-order change."
+}

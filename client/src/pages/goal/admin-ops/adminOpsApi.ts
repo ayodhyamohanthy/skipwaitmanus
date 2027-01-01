@@ -6,7 +6,10 @@
 // renders as undefined; a failed or absent list still reads as empty, exactly
 // as the kit page reads it.
 import { z } from "zod";
+import { ADMIN_COMPANY_REFERRAL_DEMAND_PATH, adminCompanyReferralDemandResponseSchema } from "@shared/companyReferralDemand";
+import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
+import { signupAttributionSplitSchema, type SignupAttributionSplit } from "@shared/signupAttribution";
 import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, type BandedRevenue } from "@/components/admin/adminApi";
 import { readApiJson } from "@/lib/apiResponse";
 
@@ -124,30 +127,31 @@ export const signInCodeFunnelSchema = z.object({
 });
 export type SignInCodeFunnel = z.infer<typeof signInCodeFunnelSchema>;
 
-/** D-054: aggregate server-side activation funnel; visit and ask drafted are honestly not measured. */
-export const activationFunnelStepSchema = z.object({
-  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
-  label: z.string(),
-  measured: z.boolean(),
-  count: z.number().int().nonnegative().nullable(),
-  conversionPct: z.number().int().nonnegative().nullable(),
-});
-export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
-export const activationFunnelSchema = z.object({
-  windowDays: z.number().int().positive(),
-  generatedAt: z.string(),
-  steps: z.array(activationFunnelStepSchema),
-});
-export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
+export {
+  activationFunnelSchema, activationFunnelStepSchema, activationFunnelVisitCountsSchema,
+  type ActivationFunnel, type ActivationFunnelStep, type ActivationFunnelVisitCounts,
+} from "@shared/activationFunnel";
 
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
-  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
+  // ADMIN-coverage-gaps-full-list (D-11000000001): the full uncovered list; optional so older answers still parse.
+  coverageGapsAll: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).optional(),
+  /** D-820: counts over the full uncovered-gap list before the top-12 slice; optional so older API answers still parse. */
+  coverageGapsSummary: z.object({ totalCompanies: z.number().int().nonnegative(), shownCompanies: z.number().int().nonnegative() }).optional(),
+  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional(), windowDays: z.number().int().positive().optional() }),
   /** Optional so an older API answer still parses; absent means the funnel was not measured. */
   signInCodes: signInCodeFunnelSchema.nullable().optional(),
   /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
   activationFunnel: activationFunnelSchema.nullable().optional(),
+  /** ADMIN-supply-reward-share (D-457 (3)(c), D-473 (e)): current UTC month's supply-reward sends against paid extra-referral sends. Optional so older answers still parse; absent or null means not measured, never zero. */
+  supplyRewardShare: z.object({
+    monthKey: z.string(),
+    supplyRewardSends: z.number().int().nonnegative(),
+    paidExtraSends: z.number().int().nonnegative(),
+    ratio: z.number().nonnegative().nullable(),
+    exceedsTenPercent: z.boolean(),
+  }).nullable().optional(),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
@@ -162,13 +166,9 @@ export const revenueSummarySchema = z.object({
 });
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
-/** What the kit page renders when a payload arrives without the field. */
-export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null, activationFunnel: null };
-export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED_REVENUE, recordedAt: "" };
-
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };
 
-/** The kit page's two parallel GETs; an unparseable baseline reads as unavailable. */
+/** The kit page's two parallel GETs; an unparseable baseline reads as unavailable, an unparseable health or revenue answer fails the load. */
 export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthReport> {
   const headers = await bearer(getToken);
   const [healthResponse, revenueResponse] = await Promise.all([
@@ -179,10 +179,44 @@ export async function loadFlowHealth(getToken: TokenSource): Promise<FlowHealthR
   const revenuePayload = await readPayload(revenueResponse, REVENUE_FALLBACK);
   if (!healthResponse.ok) throw new Error(errorFrom(healthPayload, FLOW_HEALTH_FALLBACK));
   if (!revenueResponse.ok) throw new Error(errorFrom(revenuePayload, REVENUE_FALLBACK));
+  // ADMIN-flow-health-malformed-zero (D-2210): a 200 answer that fails validation is a failed read, never zeros.
   const health = flowHealthSchema.safeParse(healthPayload.health);
+  if (!health.success) throw new Error(FLOW_HEALTH_FALLBACK);
   const baseline = flowBaselineSchema.safeParse(healthPayload.baseline);
   const revenue = revenueSummarySchema.safeParse(revenuePayload.revenue);
-  return { health: health.success ? health.data : EMPTY_FLOW_HEALTH, baseline: baseline.success ? baseline.data : null, revenue: revenue.success ? revenue.data : EMPTY_REVENUE };
+  if (!revenue.success) throw new Error(REVENUE_FALLBACK);
+  return { health: health.data, baseline: baseline.success ? baseline.data : null, revenue: revenue.data };
+}
+
+// ---------- /admin/company-referral-demand (D-1700000) ----------
+
+export const COMPANY_REFERRAL_DEMAND_FALLBACK = "We could not load company referral demand";
+export type AdminCompanyReferralDemandResponse = z.infer<typeof adminCompanyReferralDemandResponseSchema>;
+
+/** The D-064 wish-demand ranking: companies people asked about while no verified employee exists. Admin only; aggregate rows only. */
+export async function loadCompanyReferralDemand(getToken: TokenSource): Promise<AdminCompanyReferralDemandResponse> {
+  const response = await fetch(ADMIN_COMPANY_REFERRAL_DEMAND_PATH, { headers: await bearer(getToken), credentials: "include" });
+  const payload = await readPayload(response, COMPANY_REFERRAL_DEMAND_FALLBACK);
+  if (!response.ok) throw new Error(errorFrom(payload, COMPANY_REFERRAL_DEMAND_FALLBACK));
+  const parsed = adminCompanyReferralDemandResponseSchema.safeParse(payload);
+  if (!parsed.success) throw new Error(COMPANY_REFERRAL_DEMAND_FALLBACK);
+  return parsed.data;
+}
+
+// ---------- /admin/signup-attribution (D-1245) ----------
+
+export const SIGNUP_ATTRIBUTION_FALLBACK = "We could not load signup attribution";
+export type SignupAttributionRange = { from: string; to: string };
+
+/** The admin signup attribution split for a YYYY-MM-DD range (`to` exclusive). */
+export async function loadSignupAttribution(getToken: TokenSource, range: SignupAttributionRange): Promise<SignupAttributionSplit> {
+  const params = new URLSearchParams({ from: range.from, to: range.to });
+  const response = await fetch(`/api/admin/signup-attribution?${params.toString()}`, { headers: await bearer(getToken), credentials: "include" });
+  const payload = await readPayload(response, SIGNUP_ATTRIBUTION_FALLBACK);
+  if (!response.ok) throw new Error(errorFrom(payload, SIGNUP_ATTRIBUTION_FALLBACK));
+  const parsed = signupAttributionSplitSchema.safeParse(payload.split);
+  if (!parsed.success) throw new Error(SIGNUP_ATTRIBUTION_FALLBACK);
+  return parsed.data;
 }
 
 // ---------- /admin/schema ----------

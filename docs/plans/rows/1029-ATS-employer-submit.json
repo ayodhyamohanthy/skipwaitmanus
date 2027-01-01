@@ -1,0 +1,21 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/DESK-strategy.md",
+  "syncedTo": "D-553",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P2",
+  "priorityBy": "D-553",
+  "id": "ATS-employer-submit",
+  "title": "Design and spike: a SkipWait referral lands in the employer's own applicant-tracking system as that employer's referral, with the employer's credentials and consent (D-179, D-553)",
+  "lane": "ats-employer-submit",
+  "branch": "agent/queue/ats-employer-submit",
+  "owns": [
+    "docs/plans/ATS-employer-submit.md",
+    "docs/plans/DESK-strategy.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-553 (3b). Deliver a design packet docs/plans/ATS-employer-submit.md: which ATS APIs accept a referral with the referring employee attributed (Greenhouse, Lever, Ashby, Workable), from current official docs; the employer-consent and credential model; what the referrer and seeker see; privacy and failure paths; and the build rows it splits into. No code, no outreach and no spending; employer agreements stay with the owner (D-434 (3))."
+}

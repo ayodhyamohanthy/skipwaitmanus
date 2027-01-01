@@ -4,11 +4,12 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalFilterChip, GoalNum, GoalTextInput } from "@/components/goal";
 import {
   CITY_MAX, COUNTRIES_MAX, GOAL_HINTS, GOAL_NAMES, LEVELS, LINK_KINDS, MAX_ROLES, ROLES, VISA_OPTIONS,
-  completionPercent, emptyOnboarding, readiness, toSetupPatch, type LinkKind, type OnboardingState,
+  applyOnboardingDraft, clearOnboardingDraft, completionPercent, emptyOnboarding, readOnboardingDraft, readiness, saveOnboardingDraft, toSetupPatch,
+  type LinkKind, type OnboardingState,
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
 import {
-  ResumeAutofillBanner, onboardingAutofillPatch, useResumeAutofillSuggestions,
+  ResumeAutofillBanner, ResumeAutofillFailure, onboardingAutofillPatch, useResumeAutofillSuggestions,
 } from "@/components/onboarding/ResumeAutofillBanner";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -53,9 +54,22 @@ export default function GoalOnboarding() {
         if (cancelled) return;
         loadedRef.current = true;
         if (latestEditRef.current === savedRevisionRef.current) {
-          setDraft({ state: saved, revision: savedRevisionRef.current });
-          setSync("saved");
+          const draft = readOnboardingDraft();
+          const restored = draft ? applyOnboardingDraft(saved, draft) : null;
+          if (restored) {
+            // ONBOARDING-signin-answers-lost: count the restore as an edit so the existing debounced
+            // PATCH saves the merged answers to the account; the draft clears once that PATCH succeeds.
+            const revision = savedRevisionRef.current + 1;
+            latestEditRef.current = revision;
+            setDraft({ state: restored, revision });
+            setSync("saving");
+          } else {
+            if (draft) clearOnboardingDraft();
+            setDraft({ state: saved, revision: savedRevisionRef.current });
+            setSync("saved");
+          }
         } else {
+          clearOnboardingDraft();
           setSaveNonce(n => n + 1);
         }
       } catch { if (!cancelled) setSync("failed"); }
@@ -82,6 +96,7 @@ export default function GoalOnboarding() {
           if (isCurrentEdit()) {
             savedRevisionRef.current = revision;
             setSync("saved");
+            clearOnboardingDraft();
           }
         } catch {
           if (isCurrentEdit()) setSync("failed");
@@ -92,9 +107,17 @@ export default function GoalOnboarding() {
   }, [state, revision, isSignedIn, authHeaders, saveNonce]);
 
   const edit = (apply: (current: OnboardingState) => OnboardingState) => {
+    // ONBOARDING-done-skips-step: keep the step the seeker is editing on screen until Done advances past it.
+    setFocus(current => current ?? active);
     // Record the edit before React commits so an older response cannot acknowledge it.
     const revision = ++latestEditRef.current;
-    setDraft(current => ({ state: apply(current.state), revision }));
+    setDraft(current => {
+      const next = apply(current.state);
+      // ONBOARDING-signin-answers-lost: signed-out answers go to the device draft so the full-page
+      // sign-in trip keeps them; signed-in answers are saved by the effect below.
+      if (!isSignedIn) saveOnboardingDraft(next);
+      return { state: next, revision };
+    });
   };
   const patch = (update: Partial<OnboardingState>) => edit(current => ({ ...current, ...update }));
   const toggleRole = (role: OnboardingState["roles"][number]) => edit(current => ({
@@ -126,7 +149,12 @@ export default function GoalOnboarding() {
   const percent = completionPercent(items);
   const firstOpen = items.findIndex(item => !item.done);
   const active = focus ?? firstOpen;
-  const ready = firstOpen === -1 && focus === null;
+  const ready = focus === READY_SECTION || (firstOpen === -1 && focus === null);
+  // ONBOARDING-done-skips-step: Done moves past the current step to the next unfinished item, or the ready section when none follows.
+  const advance = () => {
+    const next = active >= 0 ? items.findIndex((item, index) => index > active && !item.done) : -1;
+    setFocus(next === -1 ? READY_SECTION : next);
+  };
   const autofillSuggestions = resumeAutofill.state === "ready" ? resumeAutofill.suggestions : null;
   const autofillPatch = autofillSuggestions ? onboardingAutofillPatch(state, autofillSuggestions) : null;
   const showAutofill = autofillSuggestions !== null && !autofillDismissed
@@ -154,7 +182,7 @@ export default function GoalOnboarding() {
     </section>,
     2: <section>
       <h2 className="text-g-heading text-g-ink">Add your resume</h2>
-      <p className="mt-1 text-g-meta text-g-ink-2">Private. Shared only with a referrer after they accept your ask.</p>
+      <p className="mt-1 text-g-meta text-g-ink-2">Private. Shared only with a referrer after they accept your referral request.</p>
       {isSignedIn ? <>
         <label className="mt-4 flex w-full flex-col items-start gap-1 rounded-g-tile border border-g-hairline p-4 hover:bg-g-surface-hover" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void uploadPicked(event.dataTransfer.files); }}>
           <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" className="sr-only" disabled={uploading} aria-label={state.resume ? "Replace resume" : "Choose resume"} onChange={event => { void uploadPicked(event.target.files); event.currentTarget.value = ""; }} />
@@ -177,8 +205,12 @@ export default function GoalOnboarding() {
           }}
           onDismiss={() => setAutofillDismissed(true)}
         /> : null}
+        {!autofillDismissed && resumeAutofill.state === "failed" ? <ResumeAutofillFailure
+          fileName={autofillAttachment?.fileName}
+          onRetry={resumeAutofill.retry}
+        /> : null}
       </> : <div className="mt-4"><GoalButton variant="outline" onClick={() => openSignIn()}>Sign in to upload</GoalButton></div>}
-      <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first ask.</p>
+      <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first referral request.</p>
     </section>,
     3: <section>
       <h2 className="text-g-heading text-g-ink">Show your work</h2>
@@ -207,7 +239,7 @@ export default function GoalOnboarding() {
     </section>,
   };
 
-  return <main data-skipwait-screen="onboarding" data-testid="goal-onboarding" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
+  return <div data-skipwait-screen="onboarding" data-testid="goal-onboarding" className="g-scope page-content mx-auto w-full max-w-2xl pb-10">
     <header className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">
       <h1 className="text-g-display text-g-ink">Get ready to ask for a referral.</h1>
       <p className="mt-2 flex items-center gap-2 text-g-meta text-g-ink-2">
@@ -226,8 +258,8 @@ export default function GoalOnboarding() {
       <h2 className="text-g-heading text-g-ink">Your next step</h2>
       <div className="mt-4">{editors[active] ?? null}</div>
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <GoalButton variant="primary" onClick={() => setFocus(null)}>Done</GoalButton>
-        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
+        <GoalButton variant="primary" onClick={advance}>Done</GoalButton>
+        <button type="button" className="inline-flex min-h-6 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink max-gdesk:min-h-11" onClick={() => setFocus(READY_CHECKLIST_SKIP)}>Skip for now</button>
       </div>
     </section> : null}
 
@@ -241,7 +273,8 @@ export default function GoalOnboarding() {
           <span className="col-start-2 row-start-1 min-w-0 truncate text-g-label text-g-ink">{item.label}</span>
         </button></li>)}</ul>
     </section>
-  </main>;
+  </div>;
 }
 
 const READY_CHECKLIST_SKIP = -2;
+const READY_SECTION = -1;

@@ -1,0 +1,21 @@
+{
+  "id": "SEO-door-degraded-copy",
+  "title": "The server-rendered company door blames the visitor's connection when the careers read failed and claims a \"successful careers check\" when no board was read",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-door-degraded-copy.md",
+  "tier": 2,
+  "lane": "seo-door-degraded-copy",
+  "branch": "agent/queue/seo-door-degraded-copy",
+  "status": "done",
+  "syncedTo": "D-834",
+  "dependsOn": [],
+  "owns": [
+    "shared/companySeoHtml.ts",
+    "shared/companySeoHtml.test.ts",
+    "server/companySeoEdge.test.ts",
+    "design/goal-ui/captures/seo-door-degraded-copy/",
+    "docs/plans/SEO-door-degraded-copy.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-834 CEO review (seeker journey, worldwide company doors; D-153, D-437, D-443, D-500, D-363, D-452 (8), D-430, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/company-seo/worldwide/zomato.com, zepto.com and uber.com answer 503 state unavailable (checkedAt null, sources []) while /api/discovered-companies/jobs answers state degraded (Zomato 12.9 s, Zepto 3.9 s, Uber 7.9 s); /companies/zomato.com server HTML says We couldn't load jobs from the careers sources. Check your connection and try again, or search for this company. with Try again to /companies/zomato.com and primary Search for Zomato to /explore?q=zomato.com, while the hydrated page says We couldn't check Zomato's careers sources just now, so we can't say which jobs are open. and offers Request a referral (D-500/D-363); /companies/shopify.com (200 empty, sources []) says No jobs were returned by this successful careers check. though no careers source was checked. Code: shared/companySeoHtml.ts:59-63 (unavailable copy :59-61, empty copy :62-63); client/src/pages/explore/DiscoveredCompanyJobs.tsx:157 (degraded wording), :165-166 (none wording); client/src/pages/ExploreDiscoveredCompany.tsx:88-91; shared/companySeoHtml.test.ts:119,129-139; server/companySeoEdge.test.ts:358-385. Fix: in shared/companySeoHtml.ts jobsMarkup, the unavailable branch (:59-61) uses the D-500 wording We couldn't reach <Company>'s careers board just now, so we can't say yet which jobs it lists. (never Check your connection), keeping the role=alert, Try again link, primary Search for <Company> and official website link; the empty branch with no sources (:62-63) uses We can't read <Company>'s job list yet. Its jobs may be on its own careers site. (never successful careers check); red-first tests in shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts; 1280/390 captures in design/goal-ui/captures/seo-door-degraded-copy/. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts with the stale todo SEO-company-edge row (its edge work landed via PR #2710); whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

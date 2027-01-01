@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-reverify-enforce",
+  "title": "Enforce the 90-day work-email re-check: one notice, no new requests until re-verified (switch off)",
+  "tier": 1,
+  "lane": "firstvisit-reverify",
+  "branch": "agent/queue/firstvisit-reverify-enforce",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/workEmailReverifySweep.ts",
+    "server/workEmailReverify.test.ts",
+    "server/db.ts",
+    ".env.example",
+    "wrangler.jsonc",
+    "src/worker.ts"
+  ],
+  "note": "Packet §2.6. The sweep only logs a dry run today.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

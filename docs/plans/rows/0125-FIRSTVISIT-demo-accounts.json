@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-demo-accounts",
+  "title": "Demo accounts show one clean journey ending in Referred instead of 88 withdrawn requests and 99 alerts",
+  "tier": 2,
+  "lane": "firstvisit-demo-accounts",
+  "branch": "agent/queue/firstvisit-demo-accounts",
+  "dependsOn": [
+    "FIRSTVISIT-demo-isolation"
+  ],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "scripts/seed-test-accounts.ts",
+    "scripts/reset-demo-accounts.ts"
+  ],
+  "note": "Packet §2.16. Sandbox only.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

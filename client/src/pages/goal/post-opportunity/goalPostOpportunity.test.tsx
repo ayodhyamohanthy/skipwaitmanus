@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { OPPORTUNITY_RULE_TEXT_MESSAGES } from "@shared/opportunityAskRules";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
@@ -41,6 +41,15 @@ describe("Goal /post-opportunity is the only design", () => {
     expect(screen.queryByText("What are you sharing?")).toBeNull();
     expectPageHeading("Share one useful signal.");
   });
+
+  it("gives Back and Your openings a 44px phone target", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ok(verified)));
+    renderPost();
+    expect(await screen.findByText("Share one useful signal.")).toBeTruthy();
+    for (const name of ["Back", "Your openings"]) {
+      expect(screen.getByRole("button", { name }).className, name).toContain("max-gdesk:min-h-11");
+    }
+  });
 });
 
 describe("Goal /post-opportunity access gate", () => {
@@ -51,25 +60,30 @@ describe("Goal /post-opportunity access gate", () => {
     expectPageHeading(/^(?:Post an opportunity|Checking your company access…)$/);
   });
 
-  it("holds unverified employees at the work-email gate", async () => {
+  it("sends a signed-in unverified account to the in-portal /verify enrollment", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(unverified)));
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
-    // Packet guardrail 2: a referrer sign-in link is the canonical helper href, never a
-    // hand-written URL. referrerSignInHref("/post-opportunity") is the single source.
+    // D-919: the account is already signed in, so the verify action adds the work email to it at
+    // /verify instead of the standalone work-email sign-in that would mint another account.
     const link = screen.getByRole("link", { name: "Verify work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fpost-opportunity");
+    expect(link.getAttribute("href")).toBe("/verify?returnTo=%2Fpost-opportunity");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
     expectPageHeading("Verify your work email first.");
   });
 
-  it("holds signed-out visitors at the same gate", async () => {
+  it("keeps signed-out visitors on the referrer's door gate", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn(async () => ok(unverified));
     vi.stubGlobal("fetch", fetchMock);
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
+    // Packet guardrail 2: a referrer entry link is the canonical helper href, never a
+    // hand-written URL. referDoorHref("/post-opportunity") is the single source (D-973).
+    const link = screen.getByRole("link", { name: "Verify work email" });
+    expect(link.getAttribute("href")).toBe(referDoorHref("/post-opportunity"));
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
     expectPageHeading("Verify your work email first.");
   });
@@ -78,7 +92,7 @@ describe("Goal /post-opportunity access gate", () => {
     vi.stubGlobal("fetch", vi.fn(async () => fail(503, { error: "We could not check your work-email verification." })));
     renderPost();
     expect(await screen.findByText("We couldn’t check your company access")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy());
     expect(screen.queryByText("Verify your work email first.")).toBeNull();
     expectPageHeading("Post an opportunity");
   });

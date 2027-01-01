@@ -14,8 +14,14 @@
 // (C6 Bank, whose evidence named linkedin.com rather than an official domain) is left out, so the 134 not
 // already in the seed are kept here and the seed still names each employer once.
 import type { JobsIndexSeedEntry } from "./jobsIndexSeed";
+import type { JobsIndexProvider } from "../shared/jobsIndex";
 
-export type JobsIndexSeedBoard = { readonly provider: "greenhouse" | "ashby" | "lever"; readonly token: string; readonly region?: "eu" };
+/**
+ * D-1105: the recorded board's provider is any provider the index can read, not a hand-kept trio. The type follows
+ * the shared provider list so a provider added there is recordable here without a second edit, and a provider whose
+ * name is not registered fails loudly in `recordedSeedBoard` rather than recording nothing.
+ */
+export type JobsIndexSeedBoard = { readonly provider: JobsIndexProvider; readonly token: string; readonly region?: "eu" };
 /** The headquarters country is recorded only where a source states it (JOBS-index-seed-boards-3); the sweep never reads it. */
 export type JobsIndexSeedBoardEntry = Omit<JobsIndexSeedEntry, "country"> & { readonly country?: string; readonly board: JobsIndexSeedBoard };
 
@@ -26,6 +32,23 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = 
   { name: "Fam", domain: "famapp.in", country: "IN", board: { provider: "lever", token: "fampay" } },
   { name: "Athena Education", domain: "athenaeducation.co.in", country: "IN", board: { provider: "lever", token: "athena-education" } },
   { name: "Playpower Labs", domain: "playpowerlabs.com", country: "IN", board: { provider: "ashby", token: "playpowerlabs" } },
+  { name: "Razorpay", domain: "razorpay.com", country: "IN", board: { provider: "greenhouse", token: "razorpaysoftwareprivatelimited" } },
+  // JOBS-swiggy-seed (owner, 31 Dec 2026). Evidence is the ATS account's own identity, NOT a link seen on Swiggy's
+  // site: careers.swiggy.in is a client-rendered page that names no board in its HTML, so nobody has observed Swiggy's
+  // page pointing at this token. What was observed, on 31 Dec 2026 11:01 IST, is api.smartrecruiters.com/v1/companies/
+  // swiggy answering totalFound 120 and the reader's own read (limit=100, offset 0 then 100) returning 120 rows, 120
+  // distinct ids, every row with a name and a city, 119 in India and 1 in Canada, newest released 2026-12-30. The
+  // postings' own company record reads name SWIGGY, identifier SWIGGY. That is strong evidence the board belongs to
+  // Swiggy and it is not proof the employer controls the token; the D-424 (3) proof at check time is what decides.
+  { name: "Swiggy", domain: "swiggy.com", country: "IN", board: { provider: "smartrecruiters", token: "swiggy" } },
+  // JOBS-canva-wise-seed (owner, 31 Dec 2026): same evidence class as Swiggy and read the same way before seeding -
+  // Both moved the way Swiggy did: out of the curated list, into the recorded boards with their own token.
+  // Canva 31 postings over one page (31 distinct ids, every row named and placed, 13 AU / 6 GB / 6 US / 2 SG / 1 each
+  // DE, JP, KR, NZ), Wise 260 over three pages (260 distinct, every row named and placed, 66 GB / 43 EE / 33 BR / 32 SG
+  // / 27 IN / 23 US / 20 HU). Both footprints match the company. Neither careers page names the board in its HTML, so
+  // the token is the employer's own ATS account and not a link seen on their site; the D-424 (3) proof decides.
+  { name: "Canva", domain: "canva.com", country: "AU", board: { provider: "smartrecruiters", token: "canva" } },
+  { name: "Wise", domain: "wise.com", country: "GB", board: { provider: "smartrecruiters", token: "wise" } },
 ];
 
 const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [

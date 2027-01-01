@@ -43,4 +43,15 @@ describe("the decision register's shape", () => {
     const firstOutOfOrder = ids.findIndex((id, k) => k > 0 && id < ids[k - 1]);
     expect(firstOutOfOrder === -1 ? null : `D-${ids[firstOutOfOrder]} after D-${ids[firstOutOfOrder - 1]}`).toBeNull();
   });
+
+  it("ends every decision row's affects trailer with the plural `Affects tasks:` (D-202, D-949)", () => {
+    // parseAffects reads only the plural trailer: a row whose last `Affects task:` / `Affects tasks:` occurrence is
+    // the singular `Affects task:` parses as affects null, so the picker misses the row it names for P1 priority,
+    // re-sync and block evidence. Prose mentions of the singular stay allowed; the last occurrence must be plural.
+    const singular = rows.flatMap(({ i, id }) => {
+      const last = [...lines[i].matchAll(/Affects tasks?:/g)].at(-1)?.[0];
+      return last === "Affects task:" ? [`D-${id}`] : [];
+    });
+    expect(singular).toEqual([]);
+  });
 });

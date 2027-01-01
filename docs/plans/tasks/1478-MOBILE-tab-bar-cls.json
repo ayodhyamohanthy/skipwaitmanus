@@ -1,0 +1,20 @@
+{
+  "id": "MOBILE-tab-bar-cls",
+  "title": "Phone tab bar reflows when the lazy More tab loads (CLS ~0.005 on every phone page) (#5412)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-tab-bar-cls.md",
+  "tier": 2,
+  "lane": "mobile-tab-bar-cls",
+  "branch": "agent/queue/mobile-tab-bar-cls",
+  "status": "todo",
+  "syncedTo": "D-1275",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalShell.tsx",
+    "client/src/components/goal/mobileAppShell.test.tsx",
+    "docs/plans/MOBILE-tab-bar-cls.md",
+    "docs/plans/tasks/1478-MOBILE-tab-bar-cls.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered bug issues focus; D-1275, D-1213, D-437, D-153, D-434, D-200): #5412 — measured 24 Dec 2026 on the live job page /jobs/709616-senior-software-development-lead-r01575404 (Chromium 412x823 mobile, 4x CPU, Slow 4G, signed out, layout-shift PerformanceObserver): CLS 0.0048 on every run about 7.3s after start; the bar links stay at y 768 and narrow 103->83 px (My referrals x103->83, Alerts x206->166, Inbox x309->250, Find icon x41.5->31.6; four tabs at 103 px become five at 83 px). Code re-read on main 5f343939e: client/src/components/goal/GoalShell.tsx:19 lazy-loads GoalMoreMenu, :389-406 renders the phone bottom bar and :405 renders <Suspense fallback={null}><GoalMoreMenu variant=\"bar\" /></Suspense>; GoalMoreMenu.tsx:51 root is 'flex flex-1 items-stretch', so the fifth tab contributes zero width until its chunk resolves. Fix per packet: give the bar Suspense a fallback that holds the fifth tab slot (flex flex-1 empty aria-hidden placeholder with no name, role or tab stop) so the bar is five equal columns from first paint; More menu button/items/focus and the desktop rail unchanged; red-first test in mobileAppShell.test.tsx. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/MOBILE-tab-bar-cls.md."
+}

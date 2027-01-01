@@ -2,7 +2,7 @@
 // shared/passReasons.ts, none preselected, Pass stays aria-disabled until a
 // pick. Keys 1-7 check a reason and never confirm (BRIEF.md §177).
 import * as Popover from "@radix-ui/react-popover";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { cn } from "@/lib/utils";
 import { GoalButton } from "./GoalButton";
@@ -18,14 +18,26 @@ export type GoalPassReasonsProps = {
   confirmLabel: string;
   onConfirm(reason: PassReasonCode): void;
   onCancel(): void;
+  /** Optional content above the general reasons (D-886: rule-named decline choices on a rules request). */
+  children?: ReactNode;
 };
 
-export function GoalPassReasons({ open, onOpenChange, title, description, note, cancelLabel, confirmLabel, onConfirm, onCancel }: GoalPassReasonsProps) {
+export function GoalPassReasons({ open, onOpenChange, title, description, note, cancelLabel, confirmLabel, onConfirm, onCancel, children }: GoalPassReasonsProps) {
   const titleId = useId();
   const [picked, setPicked] = useState<PassReasonCode | null>(null);
 
+  // D-1021: each opening starts clean; closing clears any stale pick so a reopened
+  // popover has no reason checked and Pass stays aria-disabled until a fresh pick.
   useEffect(() => {
+    setPicked(null);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       const digit = Number(event.key);
       if (!Number.isInteger(digit) || digit < 1 || digit > PASS_REASON_OPTIONS.length) return;
       const option = PASS_REASON_OPTIONS[digit - 1];
@@ -33,7 +45,7 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
@@ -48,6 +60,7 @@ export function GoalPassReasons({ open, onOpenChange, title, description, note, 
       >
         <p id={titleId} className="px-2 text-g-heading text-g-ink">{title}</p>
         <p className="px-2 text-g-meta text-g-ink-2">{description}</p>
+        {children}
         <div role="radiogroup" aria-labelledby={titleId} className="mt-2">
           {PASS_REASON_OPTIONS.map((option, index) => (
             <button

@@ -150,14 +150,14 @@ export function TalentHidePanel() {
       <h3 className="text-g-heading text-g-ink">Hide me from companies</h3>
       <p className="mt-2 text-g-meta text-g-ink-2">Companies you add here never see, unlock or contact you in employer talent search. It applies even where an employer's own domain cannot be established, because the company name and domain are stored with the hide. You always stay hidden from your current employer.</p>
       <form onSubmit={event => { event.preventDefault(); if (typed && !add.isPending) add.mutate(typed); }} className="mt-3 flex flex-col gap-2 gdesk:flex-row">
-        <input aria-label="Company to hide from" value={term} onChange={event => setTerm(event.target.value)} placeholder="Company name" maxLength={160} className="h-(--g-control-h) min-w-0 flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+        <input aria-label="Company to hide from" value={term} onChange={event => setTerm(event.target.value)} placeholder="Company name" maxLength={160} className="h-(--g-control-h) max-gdesk:h-12 min-w-0 gdesk:flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
         <GoalButton variant="outline" type="submit" busy={add.isPending} busyLabel="Hiding…" disabledReason={!typed ? "Type a company name first." : undefined}>Hide from this company</GoalButton>
       </form>
       {add.isError ? <InlineError>{messageOf(add.error, "We could not hide this company")}</InlineError> : null}
       {remove.isError ? <InlineError>{messageOf(remove.error, "We could not remove this company")}</InlineError> : null}
       {notice ? <DoneNote>{notice}</DoneNote> : null}
       {hides.isPending ? <p role="status" className="mt-3 text-g-meta text-g-ink-3">Loading your hidden companies…</p>
-        : hides.isError ? <InlineError>{"We could not load your hidden companies. Nothing was changed. "}<button type="button" className="underline underline-offset-2" onClick={() => { void hides.refetch(); }}>Try again</button></InlineError>
+        : hides.isError ? <InlineError>{"We could not load your hidden companies. Nothing was changed. "}<button type="button" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:shrink-0 max-gdesk:items-center max-gdesk:whitespace-nowrap" onClick={() => { void hides.refetch(); }}>Try again</button></InlineError>
         : rows.length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">You haven't hidden any companies.</p>
         : <ul className="mt-3">
           {rows.map(hide => {

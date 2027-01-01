@@ -1,6 +1,22 @@
 export const INSTALL_SUCCESS_EVENT = "skipwait:install-success";
+
+/**
+ * #5167 (D-1179): the install prompt mounts after first paint (DeferredChrome), so a referrer can accept a request
+ * before it listens. The success waits here until the prompt takes it, instead of living only in a one-off event.
+ */
+let pendingInstallSuccess = false;
+
 export function notifyInstallSuccess(): void {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(INSTALL_SUCCESS_EVENT));
+  if (typeof window === "undefined") return;
+  pendingInstallSuccess = true;
+  window.dispatchEvent(new Event(INSTALL_SUCCESS_EVENT));
+}
+
+/** True once for a success no install prompt has taken yet; taking it clears it. */
+export function takePendingInstallSuccess(): boolean {
+  const pending = pendingInstallSuccess;
+  pendingInstallSuccess = false;
+  return pending;
 }
 
 interface BadgeNavigator {

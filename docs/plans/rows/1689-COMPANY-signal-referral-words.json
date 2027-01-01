@@ -1,0 +1,22 @@
+{
+  "id": "COMPANY-signal-referral-words",
+  "title": "The company page's responsiveness block still uses the internal ask vocabulary on every company page: its heading reads 'What askers can expect here – from real activity, updated monthly.' (COMPANY_SIGNAL_COPY.intro, shared/companySignalCopy.ts:4, pinned verbatim to design/goal-ui/content.json:1096) and its shown-state label is 'asks answered this month' (answeredThisMonth, shared/companySignalCopy.ts:6, content.json:1098), rendered on /explore/:slug (ExploreCompany.tsx:313,333) and /company/claim (CompanyResponseSignal.tsx:15,19) although D-180 makes referral the only user-facing word (D-1520, D-180, D-173, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COMPANY-signal-referral-words.md",
+  "tier": 2,
+  "lane": "company-signal-referral-words",
+  "branch": "agent/queue/company-signal-referral-words",
+  "status": "done",
+  "syncedTo": "D-1520",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/companySignalCopy.ts",
+    "shared/companySignalCopy.test.ts",
+    "design/goal-ui/content.json",
+    "client/src/components/explore/companyResponseSignal.test.tsx",
+    "docs/plans/COMPANY-signal-referral-words.md",
+    "docs/plans/rows/1689-COMPANY-signal-referral-words.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey focus: search, request, pay; D-180, D-173, D-153, D-437, D-434, D-200), 28 Dec 2026, main 4ed110eb1. Code: shared/companySignalCopy.ts:4 intro 'What askers can expect here – from real activity, updated monthly.' and :6 answeredThisMonth 'asks answered this month'; design/goal-ui/content.json:1096,1098 holds the same two strings and shared/companySignalCopy.test.ts:8-12 pins content.companySignal equal to COMPANY_SIGNAL_COPY verbatim. ExploreCompany.tsx:308-325 (Responsiveness, mounted at :235) renders <h2 className={EYEBROW}>{COMPANY_SIGNAL_COPY.intro}</h2> at :313 and uses answeredThisMonth as the shown-state <dt> at :333; CompanyResponseSignal.tsx:12-26 (CompanyResponseSignalView) renders the same intro (:15) and answeredThisMonth (:19), mounted on /company/claim at CompanyClaim.tsx:113. Live readback 28 Dec 2026 (headless Chrome 390x844 and 1280x900, signed out): /explore/stripe, /explore/google, /explore/wipro, /explore/salesforce and /explore/microsoft each render the visible [data-testid=company-response-signal] section with heading 'What askers can expect here – from real activity, updated monthly.' (CSS uppercases it) and 'Not enough data yet …'; GET /api/companies/<slug>/response-signal answered 200 {signal:{state:'insufficient'}} so the block is on and the heading paints on every company page; the shown-state label is pinned by companyResponseSignal.test.tsx:36-48. D-180 (owner, Oct 24 2026) says user-facing surfaces use referral vocabulary only and the ask/referral split is internal; D-153 requires plain names. Not covered: no row, packet, decision or open PR names the company responsiveness signal copy; D-180-referral-words (row 0409, done) swept moneyCopy, planGates, goal nav, /onboarding and /requests only; D-104 (Oct 21) predates D-180; COMPANY-seo-initials (D-1352) and COMPANY-presence-empty-source are other company-page defects; no open PR touches shared/companySignalCopy.ts, shared/companySignalCopy.test.ts or design/goal-ui/content.json. Fix per packet docs/plans/COMPANY-signal-referral-words.md: change intro to 'What to expect when you request a referral here – from real activity, updated monthly.' and answeredThisMonth to 'referral requests answered this month' in shared/companySignalCopy.ts and design/goal-ui/content.json together (verbatim pin unchanged); red-first companyResponseSignal.test.tsx asserts the heading is referral-worded and has no /askers/i and the shown state labels the answered figure 'referral requests answered this month'; keep every other field (usualFirstReply, referrersInside, disclaimer, insufficient, source) and shared/companyResponseSignal.ts, server/companyResponseSignal.ts, the API, numbers, MIN_SIGNAL_N, switches, routes, schema, migrations, env keys, dependencies, prices, money, login rules, identity, privacy, legal text and ranking order unchanged."
+}

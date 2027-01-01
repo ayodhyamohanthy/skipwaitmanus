@@ -1,0 +1,22 @@
+{
+  "id": "SEEKER-requests-no-samples",
+  "title": "My asks shows no fabricated sample asks and no expiry or credit promise to signed-in seekers (D-387)",
+  "row": "D-212",
+  "packet": "docs/plans/SEEKER-requests-no-samples.md",
+  "tier": 2,
+  "lane": "seeker-requests-samples",
+  "branch": "agent/queue/seeker-requests-no-samples",
+  "status": "done",
+  "syncedTo": "D-387",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/MyRequests.tsx",
+    "client/src/components/goal/GoalSampleRows.tsx",
+    "client/src/pages/myRequests.sampleStates.test.tsx",
+    "client/src/pages/myRequests.empty.test.tsx",
+    "client/src/pages/myRequests.goal.test.tsx",
+    "docs/plans/SEEKER-requests-no-samples.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-387). Live QA run 45364628436: /requests shows SAMPLE rows saying \"Expires in 7 days ... The credit comes back\" (contradicts D-174, D-173/D-180). Same removal D-371 made on the referrer side. Captures at 1280 and 390. Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

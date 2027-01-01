@@ -143,7 +143,8 @@ reading (AGENTS "silent failure is a defect"; the packet forbids closing without
 
 - Closed with this evidence: **#3328, #3054, #3329, #3177, #3031, #2387, #2382, #1760, #1731, #1996**
   (10).
-- Left open with the exact remaining check: **#2935, #2914, #2890, #2850** (4) — each needs the
+- Closed on GitHub on 22 Dec 2026 19:26 UTC: **#2890, #2850** (2).
+- Left open with the exact remaining check: **#2935, #2914** (2) — each needs the
   owner's own Google account picker on Android; a `review` report carries this so the owner can
   confirm them on his device or a row can be registered for a device check.
 - No issue was closed on code reading alone; no test, code or config changed.

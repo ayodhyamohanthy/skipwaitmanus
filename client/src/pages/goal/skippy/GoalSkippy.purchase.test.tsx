@@ -99,3 +99,17 @@ describe("Skippy money card in the chat", () => {
     expect(String(call?.init?.body)).toContain('"outcome":"cancelled"');
   });
 });
+
+// SKIPPY-job-link-input-target (D-9450): the Job link input matches GoalTextInput's 48 px phone box.
+describe("Skippy Job link phone target", () => {
+  it("gives the Job link input a 48 px phone box like GoalTextInput (D-9450)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/skippie/state") return reply({ session: { step: "job_link" }, resumes: [], dailyCap: 20 });
+      return reply({ error: "unexpected" }, false, 500);
+    }));
+    render(<GoalSkippy />);
+    const input = await screen.findByLabelText("Job link");
+    expect(input.className).toContain("h-(--g-control-h)");
+    expect(input.className).toContain("max-gdesk:h-12");
+  });
+});

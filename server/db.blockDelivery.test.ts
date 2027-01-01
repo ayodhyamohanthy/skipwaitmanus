@@ -3,10 +3,10 @@ import request from "supertest";
 import { getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { jobs, notifications, operationalActivityLogs, profiles, referralAvailabilitySlots, referralRequestPasses, referralRequests, referralReviewDeliveries, referrerReviewEmailLinks, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { jobs, notifications, operationalActivityLogs, profiles, referralAttachments, referralAvailabilitySlots, referralRequestPasses, referralRequests, referralReviewDeliveries, referrerReviewEmailLinks, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
-import { openCompanyReferralAvailability, prepareReferrerReviewEmailNotifications, releaseFirstLookForRequest, saveVerifiedWorkEmail } from "./db";
+import { createCompanyReferralRequest, openCompanyReferralAvailability, prepareReferrerReviewEmailNotifications, releaseFirstLookForRequest, saveVerifiedWorkEmail } from "./db";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { BlockedPersonalLinkError, PERSONAL_LINK_UNAVAILABLE } from "./blockedPairs";
 import { coverageReferrerNotice } from "./coverageDelivery";
@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), capture
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
 vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 vi.mock("./sentry", async importOriginal => ({ ...(await importOriginal<typeof import("./sentry")>()), captureServerError: mocks.capture }));
+vi.mock("./referralTitle", async importOriginal => ({ ...(await importOriginal<typeof import("./referralTitle")>()), resolveReferralRoleTitle: vi.fn(async () => null) }));
 
 const SEEKER = 7;
 const OTHER_SEEKER = 8;
@@ -298,5 +299,68 @@ describe("releasing a lapsed first look", () => {
     store.failReads(userBlocks);
     expect(await releaseFirstLookForRequest(REQUEST_ID)).toEqual({ released: true, notified: 2 });
     expectReportedLookupFailure("first_look_release");
+  });
+});
+
+describe("createCompanyReferralRequest lock-conflict retry (ASK-concurrent-send-deadlock, D-1261)", () => {
+  /*
+   * createCompanyReferralRequest runs over the in-memory database. A lock conflict rolls the whole transaction
+   * back; the one retry re-reads committed state and the idempotency key and wallet lock still decide a replay.
+   */
+  const originalTransaction = store.db.transaction;
+  afterEach(() => { store.db.transaction = originalTransaction; });
+
+  const lockFailure = (code: string, errno: number, message: string) =>
+    new Error("Failed query: update `referralRequests` set `status` = ?\nparams: pending", { cause: Object.assign(new Error(message), { code, errno }) });
+  const input = { targetRoleUrl: "https://careers.acme.com/jobs/design", personalPitch: "I led the redesign of an approvals product used by 3,000 people every day.", attachmentIds: [77], idempotencyKey: "deadlock-retry-ask-0001" };
+  async function seedCreate() {
+    seed({ asks: [] });
+    await store.db.insert(referralAttachments).values(full(referralAttachments, { id: 77, ownerId: SEEKER, fileName: "resume.pdf", fileKey: "resumes/77.pdf", mimeType: "application/pdf", fileSize: 1000, referralRequestId: null }));
+  }
+  /** Fails the first `failures.length` transaction attempts; the returned function reports every attempt made. */
+  function failTransactions(failures: readonly Error[]) {
+    let attempts = 0;
+    store.db.transaction = async run => {
+      attempts += 1;
+      const failure = failures[attempts - 1];
+      if (failure) throw failure;
+      return originalTransaction(run);
+    };
+    return () => attempts;
+  }
+  const createdRequests = () => store.rows(referralRequests).filter(row => row.jobSeekerId === SEEKER && row.idempotencyKey === input.idempotencyKey);
+
+  it("retries an InnoDB deadlock once and creates exactly one request", async () => {
+    await seedCreate();
+    const attempts = failTransactions([lockFailure("ER_LOCK_DEADLOCK", 1213, "Deadlock found when trying to get lock; try restarting transaction")]);
+    const created = await createCompanyReferralRequest(SEEKER, input);
+    expect(created.requestId).toBeGreaterThan(0);
+    expect(created.replayed).toBe(false);
+    expect(attempts()).toBe(2);
+    expect(createdRequests()).toHaveLength(1);
+  });
+
+  it("retries a lock-wait timeout once as well", async () => {
+    await seedCreate();
+    const attempts = failTransactions([lockFailure("ER_LOCK_WAIT_TIMEOUT", 1205, "Lock wait timeout exceeded; try restarting transaction")]);
+    await expect(createCompanyReferralRequest(SEEKER, input)).resolves.toMatchObject({ replayed: false });
+    expect(attempts()).toBe(2);
+    expect(createdRequests()).toHaveLength(1);
+  });
+
+  it("propagates a second deadlock without a third attempt, writing nothing", async () => {
+    await seedCreate();
+    const deadlock = lockFailure("ER_LOCK_DEADLOCK", 1213, "Deadlock found when trying to get lock; try restarting transaction");
+    const attempts = failTransactions([deadlock, deadlock]);
+    await expect(createCompanyReferralRequest(SEEKER, input)).rejects.toThrow(/Failed query/);
+    expect(attempts()).toBe(2);
+    expect(createdRequests()).toHaveLength(0);
+  });
+
+  it("does not retry a failure that is not a lock conflict", async () => {
+    await seedCreate();
+    const attempts = failTransactions([new Error("No referral credit available")]);
+    await expect(createCompanyReferralRequest(SEEKER, input)).rejects.toThrow("No referral credit available");
+    expect(attempts()).toBe(1);
   });
 });

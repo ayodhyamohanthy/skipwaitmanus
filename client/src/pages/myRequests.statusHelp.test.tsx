@@ -97,7 +97,9 @@ describe("My asks status help (D-094 item 3)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Platform Engineer")).toBeTruthy());
     const row = screen.getByText("Platform Engineer").closest("li") as HTMLElement;
-    expect(row.querySelector('button[aria-expanded]')).toBeNull();
+    // The disclosure is the button that controls its panel; the row's dialog triggers (Share this request) carry
+    // aria-haspopup/aria-expanded and are not disclosures (SEEKER-dialog-trigger-state, D-153).
+    expect(row.querySelector('button[aria-controls]')).toBeNull();
     expect(row.textContent).not.toContain("What this means");
   });
 
@@ -105,7 +107,7 @@ describe("My asks status help (D-094 item 3)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Design Lead")).toBeTruthy());
     expect(screen.getByText("Your referrer submits it through Acme’s process, then marks it Referred.")).toBeTruthy();
-    expect(screen.getByText("The referrer declined this request.")).toBeTruthy();
+    expect(screen.getByText("The referrer declined this referral.")).toBeTruthy();
     expect(screen.getByText("Waiting for coverage")).toBeTruthy();
   });
 

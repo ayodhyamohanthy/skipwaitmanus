@@ -3,7 +3,7 @@
 // focus to the skip link after the toast list and forward Tab looped forever. The toast region
 // now follows the routed page; Tab reaches page controls while the toast stays visible.
 import type { ReactNode } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -40,12 +40,17 @@ describe("app toast focus order", () => {
     const user = userEvent.setup();
     render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
     const giveReferral = await screen.findByRole("button", { name: /Give a referral/i }, { timeout: 10_000 });
+    // PERF-phone-budget-2500-next: the toaster mounts after the route's first paint (DeferredMount).
+    await waitFor(() => expect(document.querySelector('section[aria-label^="Notifications"]')).toBeTruthy(), { timeout: 4000 });
     act(() => {
       toast.error("We couldn't reach SkipWait to finish Google sign-in. Check your connection and try again.", {
         action: { label: "Other ways to sign in", onClick: () => {} },
       });
     });
-    const toastItem = await screen.findByText(/We couldn't reach SkipWait/);
+    // AppToaster is a lazy component behind Suspense (PERF-phone-budget-2500), so the toast cannot render until its
+    // chunk resolves. The default 1s findBy window is shorter than that on a loaded runner, which is how this went red
+    // on 3804bda40 without anything in that merge touching a toast. Wait as long as the page does above.
+    const toastItem = await screen.findByText(/We couldn't reach SkipWait/, undefined, { timeout: 10_000 });
     // DOM order is the forward tab order: the routed page and its controls come before the toast region.
     expect(giveReferral.compareDocumentPosition(toastItem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     document.getElementById("sw-skip-link")?.focus();

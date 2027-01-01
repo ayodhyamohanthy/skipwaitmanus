@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import type { PublicCompany } from "../shared/companies";
 import type { CompanyJobsResponse } from "../shared/jobCatalog";
+import { settleConsent } from "./consent";
 
 let preview: ViteDevServer;
 const PREVIEW_ORIGIN = "http://127.0.0.1:3187";
@@ -80,6 +81,15 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/job-link/preview" && request.method() === "POST") {
         return json({ canonicalUrl: "https://careers.example.com/platform-engineer", status: "fresh", employerConfidence: "verified", companyDomain: "example.com", companyName: "Example Works" });
       }
+      // PERF-first-api-cold-start (D-1024): index.html starts the API container at parse time on a route with no
+      // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
+      // writes nothing; it is expected, not unexpected.
+      if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Synthetic browse must not write" }, 405);
@@ -107,6 +117,7 @@ for (const width of [1280, 390]) {
     });
     const section = page.getByRole("region", { name: "Jobs from the company careers site" });
     await page.goto(`${PREVIEW_ORIGIN}/explore/example-works`);
+    await settleConsent(page);
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the
@@ -201,6 +212,15 @@ for (const width of [320, 360, 390, 1280]) {
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object | null, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // PERF-first-api-cold-start (D-1024): index.html starts the API container at parse time on a route with no
+      // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
+      // writes nothing; it is expected, not unexpected.
+      if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Signed-out header check must stay read-only" }, 405);
@@ -213,20 +233,24 @@ for (const width of [320, 360, 390, 1280]) {
     await page.goto(`${PREVIEW_ORIGIN}/jobs`);
     await expect(page.getByRole("link", { name: "Roles", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Openings", exact: true })).toBeVisible();
-    const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+    // SCORECARD-nav-shell (owner, 21 Dec 2026, UX verdict 4): the phone /jobs header is the app shell, whose
+    // Sign in is a link because it is navigation; the desktop discovery header opens the sign-in flow in
+    // place with a GoalButton, which is the same door and stays a button. The assertion accepts either, and
+    // the 44 px target is asserted where a phone actually taps it. The tap-target violation was the job title
+    // link and the Details button, never this control.
+    const signIn = page.getByRole("link", { name: "Sign in", exact: true })
+      .or(page.getByRole("button", { name: "Sign in", exact: true })).first();
     await expect(signIn).toBeVisible();
-    const layout = await page.evaluate(() => {
-      const button = [...document.querySelectorAll("button")].find(element => element.textContent?.trim() === "Sign in");
-      return {
-        documentWidth: document.documentElement.scrollWidth,
-        bodyWidth: document.body.scrollWidth,
-        signInRight: button?.getBoundingClientRect().right ?? null,
-      };
-    });
+    const box = await signIn.boundingBox();
+    const layout = await page.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth,
+    }));
     expect(layout.documentWidth).toBeLessThanOrEqual(width);
     expect(layout.bodyWidth).toBeLessThanOrEqual(width);
-    if (layout.signInRight === null) throw new Error("The visible Sign in button has no layout box");
-    expect(layout.signInRight).toBeLessThanOrEqual(width);
+    if (!box) throw new Error("The visible Sign in control has no layout box");
+    expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+    if (width <= 390) expect(box.height, "the phone Sign in link is a 44 px target").toBeGreaterThanOrEqual(44);
     expect(unexpected).toEqual([]);
     expect(pageErrors).toEqual([]);
     await page.evaluate(() => document.fonts.ready);

@@ -1,6 +1,6 @@
 // MOBILE-install-everyone (D-488): the released phone install bar journeyed against the shared
 // MySQL E2E server's built bundle with MOBILE_INSTALL_BAR really on (no transform). On a phone at
-// 390x664 and 320x568: a signed-out first visit offers nothing before a search shows results; the
+// 390x664, 360x780 and 320x568: a signed-out first visit offers nothing before a search shows results; the
 // slim bar appears after that search, sits above the tab bar, is at most 44px tall and never covers
 // the primary commit; Add calls the saved Android prompt once or opens iPhone Safari's two steps;
 // Close keeps it away for 30 days; the phone menu keeps the permanent "Add to home screen" item;
@@ -14,9 +14,18 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { expect, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_BAR = true;";
-const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+// GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
+// E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
+// this file's isolate() abort every request as blockedbyclient - ten failures in run 53083851124 that measured this
+// constant rather than the site. The order matches e2e/playwright.config.ts: the external base first, then the port.
+const ORIGIN = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const BAR_NAME = "Save SkipWait to your home screen";
@@ -94,7 +103,7 @@ async function settled(page: Page) {
 }
 
 async function searchForCompany(page: Page) {
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  await searchBox(page).fill(companyName);
   await expect(page.locator('[data-testid^="goal-company-"]').first()).toBeVisible();
   await settled(page);
 }
@@ -143,15 +152,12 @@ async function captureBar(page: Page, info: TestInfo, name: string, controls: Lo
 }
 
 /**
- * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
- * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
- * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
- * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ * Where a primary commit sits in the bar's place (at 320x568, "Find your company" or the open search suggestions),
+ * the bar steps aside (D-488) and shows once the person scrolls that commit clear (issue #2823). The anchor is on
+ * the page whenever the bar is eligible; scroll by the covered distance, at most five times, and fail if it stays.
  */
-async function showBarFromTheTop(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settled(page);
-  await expect(page.locator("[data-install-bar-anchor]"), "a second visit is eligible without a search").toHaveCount(1);
+async function scrollBarPlaceClear(page: Page, why: string) {
+  await expect(page.locator("[data-install-bar-anchor]"), why).toHaveCount(1);
   for (let step = 0; step < 5; step += 1) {
     const covered = await page.evaluate(() => {
       const place = document.querySelector("[data-install-bar-anchor]")?.getBoundingClientRect();
@@ -169,7 +175,19 @@ async function showBarFromTheTop(page: Page) {
   throw new Error("a primary commit still sits in the install bar's place after five scrolls");
 }
 
-for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
+/**
+ * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
+ * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
+ * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
+ * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ */
+async function showBarFromTheTop(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled(page);
+  await scrollBarPlaceClear(page, "a second visit is eligible without a search");
+}
+
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
 
@@ -179,7 +197,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
       await settled(page);
       await expect(barRegion(page), "never before the first search or second visit").toHaveCount(0);
@@ -187,6 +205,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await settled(page);
       await expect(barRegion(page), "eligibility alone shows nothing on the first visit").toHaveCount(0);
       await searchForCompany(page);
+      // CONSENT-shell-mount: the shell mounts the cookie notice as a pinned phone sheet, so answering it no longer
+      // scrolls the page past the first step the way clicking the old in-flow notice did. Where the open search
+      // suggestions push the Search commit into the bar's place (320x568), the bar steps aside (D-488) until the
+      // person scrolls that commit clear (issue #2823), so scroll as they would before asking it to show.
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add, close } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-android-search-${viewport.width}`, [add, close]);
@@ -209,7 +232,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       // A new browser session is the second visit: the bar shows at the start without a search.
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       expect(await offerBrowserInstall(page)).toBe(true);
       await showBarFromTheTop(page);
       const bar = barRegion(page);
@@ -250,11 +273,14 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/explore");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
       await answerCookieNotice(page);
       await settled(page);
       await expect(barRegion(page)).toHaveCount(0);
       await searchForCompany(page);
+      // Same scroll as the Android journey: where the open suggestions put the Search commit in the bar's place
+      // (320x568), the bar shows once the person scrolls it clear (D-488, issue #2823).
+      await scrollBarPlaceClear(page, "after the first search the bar is eligible");
       const bar = barRegion(page);
       const { add } = await checkBarLayout(page, bar);
       await captureBar(page, info, `install-everyone-ios-bar-${viewport.width}`, [add]);

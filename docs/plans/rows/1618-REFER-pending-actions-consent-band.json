@@ -1,0 +1,22 @@
+{
+  "id": "REFER-pending-actions-consent-band",
+  "title": "The pending request's primary decision row (Accept & connect, Pass privately) on /conversation/:id and /queue does not pay the consent band --sw-consent-height, so on a first-visit phone the fixed consent card covers it: fully on /queue?request=7 at 390x844 and after scrollIntoView at 320x568 on both routes (D-1331)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-pending-actions-consent-band.md",
+  "tier": 2,
+  "lane": "refer-pending-actions-consent-band",
+  "branch": "agent/queue/refer-pending-actions-consent-band",
+  "status": "done",
+  "syncedTo": "D-1331",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+    "docs/plans/REFER-pending-actions-consent-band.md",
+    "docs/plans/rows/1618-REFER-pending-actions-consent-band.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main 7832cb96f, fixture harness 390x844 and 320x568 with fictional fixtures (design/goal-ui/captures/refer-queue-phone/fixtures/queue__pending.json, design/goal-ui/captures/conversation/fixtures/conversation__pending.json), fresh context, no consent choice stored, after document.fonts.ready. Card: CookieConsent.tsx:225 publishes --sw-consent-height; CARD_FLOATING :147; rendered role=dialog data-cookie-consent at :352. Collision: /queue?request=7 at 390x844 card 675-788, Pass privately and Accept & connect both 681-725 (44/44 px under the card), elementFromPoint at both centres inside [data-cookie-consent]; /queue?request=7 at 320x568 after scrollIntoView({block:'nearest'}) on Accept & connect button 468-512 vs card 399-512 (44/44 covered, scrollY 323); /conversation/601 at 390x844 row 650-694 vs card top 675 (19 px under) and at 320x568 after scrollIntoView button 468-512 vs card 399-512 (44/44 covered, scrollY 202). Neither pending row pays the band: ReferrerConversation.tsx:284 <div className='mt-3 flex flex-wrap items-center gap-2'> (Accept & connect :285, Pass privately :286); MyCompanyInbox.tsx:558 <div className='mt-3 flex items-center gap-1.5 max-gdesk:flex-wrap'> (Pass privately :568, Accept & connect :569-583). Siblings already pay it: ReferrerConversation.tsx:135 STEP_CLASS on the four inline steps (:302,:319,:331,:341) and :294 accepted action row (D-1304, landed). Not covered: D-1304 packet explicitly excludes the pending-state opener row; open PR #5849 registers only #queue-accept-step (MyCompanyInbox.tsx:591, mt-4 scroll-mb-3); open PR #6012 (NO-SHOW-call-ui) touches the accepted conversation only; board and open PRs checked 27 Dec 2026 17:45 IST. Fix per packet: give both pending opener rows the band classes scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] beside their mt-3 (or equivalent); red-first tests in ReferrerConversation.rules.test.tsx and myCompanyInbox.acceptStep.test.tsx; keep labels, focus, aria-* and flows; no flow/copy/API/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking change. Shared files: ReferrerConversation.tsx with open PR #6012 and MyCompanyInbox.tsx with open PR #5849; merge latest main and keep all. Packet docs/plans/REFER-pending-actions-consent-band.md."
+}

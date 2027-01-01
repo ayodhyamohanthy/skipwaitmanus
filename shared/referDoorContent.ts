@@ -47,7 +47,7 @@ export const REFER_DOOR = {
   /** The one next step. It opens the existing work-email sign-in. */
   nextStepHeading: "Your next step",
   commit: "Continue with work email",
-  emailNote: "A one-time code confirms your company. Your name and work email never appear to job seekers.",
+  emailNote: "A one-time code confirms your company. Your work email never appears to job seekers; they see your name and title only after you accept.",
   /** Shown instead of the commit when the person\u2019s own policy says no. */
   passInstead: "Pass. Nothing to sign up for, and nothing you owe anyone.",
 
@@ -66,10 +66,24 @@ export const REFER_DOOR = {
     factsLabel: "What SkipWait does",
   },
 
+  /**
+   * REFER-door-arrival (owner, 22 Dec 2026): the page a referrer-request email lands on.
+   * The card shows the shape of the request and names the one thing still shut, rather than
+   * asserting the promise: the note, name and resume open after the work email, not before.
+   */
+  arrival: {
+    lead: "One role, one note, one resume. You see it after you confirm your work email, and you can pass on it without a word to anyone.",
+    closedSlot: "Their note, name and resume open when you verify your work email.",
+    accept: "Accept",
+    pass: "Pass",
+    actionsNote: "Accept opens your company\u2019s own form. Pass is private.",
+    roleFallback: "The role they asked about",
+  },
+
   /** REFER-fears-signin (D-511): the two true lines beside the work-email field, word for word. */
   fears: {
     employerSees: "What your employer sees: nothing from us. We send one code to this address and never contact your employer.",
-    seekersNeverSee: "Seekers never see your name or work email.",
+    seekersNeverSee: "Seekers never see your work email. They see your name and title only after you accept.",
   },
 } as const;
 

@@ -2,7 +2,7 @@
 // D-406 (owner, Nov 25 2026): enter an email, get one email with a link and a code. These cases render the real
 // goal /sign-in with the release switch on, preserving the existing password, social and passkey paths.
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emailSignInLink } from "@shared/emailSignIn";
 import GoalSignInPage from "./GoalSignInPage";
@@ -13,6 +13,11 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 const passkeys = vi.hoisted(() => ({ enabled: false, autofill: vi.fn() }));
+const trackSignupComplete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
 vi.mock("@/components/goal/GoalPasskeySignIn", () => ({
   usePasskeyAvailability: () => ({ enabled: passkeys.enabled }),
   PasskeyAutofill: ({ enabled, returnTo }: { enabled: boolean; returnTo: string }) => {
@@ -50,6 +55,7 @@ const realLocation = window.location;
 beforeEach(() => {
   passkeys.enabled = false;
   passkeys.autofill.mockClear();
+  trackSignupComplete.mockClear();
   try { localStorage.clear(); } catch { /* jsdom */ }
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Object.defineProperty(window, "location", { configurable: true, value: realLocation }); });
@@ -66,6 +72,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("link");
     expect(calls).toEqual([{ url: "/api/auth/workos/email-code/verify", body: { email: "asha@gmail.com", code: "482913" } }]);
   });
 
@@ -76,6 +83,7 @@ describe("D-406 emailed link", () => {
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
     expect(calls[0].url).toBe("/api/auth/otp/verify");
   });
 
@@ -209,6 +217,61 @@ describe("D-406 emailed link", () => {
   });
 });
 
+// D-1101: the emailed link returns the seeker to the page that asked for sign-in, never off-site.
+describe("D-1101 emailed link returnTo", () => {
+  it("lands /ask when the link carries a validated returnTo and spends the code only on press", async () => {
+    const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s", returnTo: "/ask" })).hash;
+    openAt(hash, "?returnTo=%2Fask");
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ask"));
+    expect(calls).toEqual([{ url: "/api/auth/workos/email-code/verify", body: { email: "asha@gmail.com", code: "482913" } }]);
+  });
+
+  it("lands /explore when the link has no returnTo", async () => {
+    const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s" })).hash;
+    openAt(hash);
+    stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+  });
+
+  it.each(["https://evil.example/ask", "//evil.example/ask", "/sign-in", "/pricing", "/api/auth/workos/email-code/send", "/"])(
+    "never leaves skipwait.me for a crafted returnTo %s", async returnTo => {
+      const hash = new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s" })).hash;
+      openAt(hash, `?returnTo=${encodeURIComponent(returnTo)}`);
+      stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
+    });
+
+  it("sends the validated returnTo with the email-code request on first send and resend", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      openAt("", "?returnTo=%2Fask");
+      const calls = stubFetch(() => ({ status: 200, body: { sent: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "asha@gmail.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByLabelText("Six-digit code")).toBeTruthy();
+      for (let second = 0; second < 31; second += 1) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(calls.filter(call => call.url === "/api/auth/workos/email-code/send").map(call => call.body)).toEqual([
+        { email: "asha@gmail.com", returnTo: "/ask" },
+        { email: "asha@gmail.com", returnTo: "/ask" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("D-406 seeker email sign-in", () => {
   it.each([true, false])("keeps native autofill and its email hint aligned with passkey availability %s", enabled => {
     passkeys.enabled = enabled;
@@ -258,21 +321,121 @@ describe("D-406 seeker email sign-in", () => {
     render(<GoalSignInPage emailLinkEnabled />);
     fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "ref@acme.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
-    expect(await screen.findByRole("link", { name: "Sign in with your work-email code" })).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Sign in with your work-email code" });
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
   });
 
-  it("referrer side keeps the work-email code only: no personal email, password, social or passkey control", () => {
+  it("Give a referral meets the /refer door; ?intent=referrer keeps the work-email code only: no personal email, password, social or passkey control", () => {
     passkeys.enabled = true;
     openAt();
     stubFetch(() => ({ status: 200, body: {} }));
     render(<GoalSignInPage emailLinkEnabled />);
     passkeys.autofill.mockClear();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByTestId("referrer-work-email-otp")).toBeNull();
+    cleanup();
+    openAt("", "?intent=referrer");
+    stubFetch(() => ({ status: 200, body: {} }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    passkeys.autofill.mockClear();
     expect(passkeys.autofill).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Company email").getAttribute("autocomplete")).toBe("email");
     expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Email me a sign-in link" })).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+  });
+});
+
+// REFER-signin-email-link-return (D-10000000000000000000): a referrer's emailed one-click link carries the page
+// that asked for sign-in and lands there, and any unsafe or malformed value falls back to referrer setup.
+describe("REFER-signin-email-link-return referrer emailed link returnTo", () => {
+  it("verifies a referrer link carrying a validated returnTo on the work-email code endpoint and lands on the waiting request", async () => {
+    const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r", returnTo: "/referrer?request=9" }));
+    openAt(link.hash, link.search);
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    expect(calls).toEqual([]);
+    expect(screen.getByTestId("email-link-confirm").textContent).toContain("ref@acme.com");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?request=9"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
+    expect(calls).toEqual([{ url: "/api/auth/otp/verify", body: { email: "ref@acme.com", code: "654321" } }]);
+  });
+
+  it("keeps a bare referrer link on referrer setup", async () => {
+    const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" }));
+    openAt(link.hash, link.search);
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(calls[0].url).toBe("/api/auth/otp/verify");
+  });
+
+  it.each(["https://evil.example/x", "//evil.example/x", "/\\evil.example/x", "javascript:alert(1)"])(
+    "ignores an external or malformed query returnTo %s and lands referrer setup", async returnTo => {
+      const link = new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" }));
+      openAt(link.hash, `?returnTo=${encodeURIComponent(returnTo)}`);
+      stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+      render(<GoalSignInPage emailLinkEnabled />);
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    });
+});
+
+// REFER-email-link-handoff (D-161803398874989484820458683436563811): the referrer one-click link writes the same
+// work-email and coverage-invite handoff the code form writes (D-990 / D-064), so /referrer enrolls and redeems it.
+describe("REFER-email-link-handoff: the referrer link hands the work email and invite to /referrer", () => {
+  const EMAIL_KEY = "skipwait:employee-sign-in-email";
+  const INVITE_KEY = "skipwait:company-coverage-invite";
+  beforeEach(() => { sessionStorage.clear(); });
+
+  it("writes the lowercased work email and the returnTo invite before navigating", async () => {
+    const hash = new URL(emailSignInLink("https://skipwait.me", { email: "Ref@Acme.com", code: "654321", plane: "r", returnTo: "/referrer?company=acme.com&invite=abc123" })).hash;
+    openAt(hash, "?returnTo=%2Freferrer%3Fcompany%3Dacme.com%26invite%3Dabc123");
+    let atNavigation: { email: string | null; invite: string | null } | null = null;
+    const calls = stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    assign.mockImplementation(() => { atNavigation = { email: sessionStorage.getItem(EMAIL_KEY), invite: sessionStorage.getItem(INVITE_KEY) }; });
+    expect(sessionStorage.getItem(EMAIL_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer?company=acme.com&invite=abc123"));
+    expect(atNavigation).toEqual({ email: "ref@acme.com", invite: "abc123" });
+    expect(Object.values({ ...localStorage })).toContain("ref@acme.com");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("a bare referrer link writes the email and clears any stale invite", async () => {
+    sessionStorage.setItem(INVITE_KEY, "stale-invite");
+    openAt(new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" })).hash);
+    stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
+    expect(sessionStorage.getItem(EMAIL_KEY)).toBe("ref@acme.com");
+    expect(sessionStorage.getItem(INVITE_KEY)).toBeNull();
+  });
+
+  it("the seeker link writes neither key", async () => {
+    openAt(new URL(emailSignInLink("https://skipwait.me", { email: "asha@gmail.com", code: "482913", plane: "s" })).hash, "?returnTo=%2Freferrer%3Finvite%3Dabc123");
+    stubFetch(() => ({ status: 200, body: { signedIn: true } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(sessionStorage.getItem(EMAIL_KEY)).toBeNull();
+    expect(sessionStorage.getItem(INVITE_KEY)).toBeNull();
+  });
+
+  it("a refused link writes neither key", async () => {
+    openAt(new URL(emailSignInLink("https://skipwait.me", { email: "ref@acme.com", code: "654321", plane: "r" })).hash, "?returnTo=%2Freferrer%3Finvite%3Dabc123");
+    stubFetch(() => ({ status: 400, body: { error: "That code could not be verified." } }));
+    render(<GoalSignInPage emailLinkEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("alert");
+    expect(sessionStorage.getItem(EMAIL_KEY)).toBeNull();
+    expect(sessionStorage.getItem(INVITE_KEY)).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
   });
 });

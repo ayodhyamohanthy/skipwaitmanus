@@ -89,6 +89,19 @@ describe("reviewer sign-in", () => {
     expect(last).toBe(429);
     expect((await post(a, "seeker@reviewer.skipwait.me", "seeker-pass-1")).status).toBe(429);
   });
+  // BUG-5755: several live QA jobs sign the same fixed demo seeker in at once, and a correct password is not a try to
+  // stop. A burst of successful sign-ins must not lock the demo seeker out of its own QA run.
+  it("does not rate limit a burst of successful demo seeker sign-ins (BUG-5755)", async () => {
+    const a = app();
+    for (let i = 0; i < 20; i++) expect((await post(a, "seeker@reviewer.skipwait.me", "seeker-pass-1")).status).toBe(200);
+  });
+  it("counts only failures toward the limit; a success between failures neither resets nor spends it (BUG-5755)", async () => {
+    const a = app();
+    for (let i = 0; i < 7; i++) expect((await post(a, "seeker@reviewer.skipwait.me", "bad" + i)).status).toBe(401);
+    expect((await post(a, "seeker@reviewer.skipwait.me", "seeker-pass-1")).status).toBe(200);
+    expect((await post(a, "seeker@reviewer.skipwait.me", "bad-8")).status).toBe(401);
+    expect((await post(a, "seeker@reviewer.skipwait.me", "seeker-pass-1")).status).toBe(429);
+  });
 });
 
 // ADMIN-activity-log (D-393): a demo sign-in and a wrong demo password each leave one auth row, never the password.

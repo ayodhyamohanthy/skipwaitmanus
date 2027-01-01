@@ -1,0 +1,24 @@
+{
+  "id": "D-057-referrer-continuity.contracts",
+  "title": "Lock referrer continuity proof/API contracts and persistence blueprint",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-contracts.md",
+  "tier": 1,
+  "lane": "d057-continuity-contracts",
+  "branch": "agent/queue/d057-continuity-contracts",
+  "status": "done",
+  "syncedTo": "D-433",
+  "dependsOn": [
+    "D-057-referrer-continuity",
+    "D-057-session-gate"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "shared/referrerContinuity.ts",
+    "shared/referrerContinuity.test.ts",
+    "docs/plans/D-057-referrer-continuity.md",
+    "docs/plans/D-057-referrer-continuity-contracts.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Parent section 4, contracts packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+}

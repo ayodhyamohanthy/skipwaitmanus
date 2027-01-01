@@ -1,5 +1,5 @@
 import { MailCheck } from "lucide-react";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GoalButton } from "@/components/goal/GoalButton";
 import type { PasswordMode } from "./PasswordForm";
 
@@ -23,7 +23,7 @@ export function CheckEmailStep({ email, origin, onBack }: CheckEmailStepProps) {
     <p className="text-g-meta leading-relaxed text-g-ink-3">Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.</p>
     {/* An inline link inside the sentence with a phone-sized tap target; a full page load, so
         /sign-in really opens on the referrer side instead of keeping this seeker form. */}
-    <p className="text-g-meta leading-relaxed text-g-ink-3">Give referrals? You can <a href={referrerSignInHref()} className={INLINE_LINK}>sign in with your work email</a>.</p>
+    <p className="text-g-meta leading-relaxed text-g-ink-3">Give referrals? You can <a href={referDoorHref()} className={INLINE_LINK}>sign in with your work email</a>.</p>
     <GoalButton type="button" variant="ghost" className="w-full" onClick={onBack}>Use a different email</GoalButton>
   </div>;
 }

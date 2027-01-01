@@ -8,6 +8,7 @@ import {
   GROUP_PLAN_APPROVED_POLICY, GROUP_PLAN_CATALOG_WITNESS, GROUP_PLAN_POLICY_VERSION, GROUP_PLAN_QUOTE_TTL_MS,
   allocateGroupPlanDiscount, priceGroupPlanLine, quoteGroupPlan,
 } from "./groupPlanQuote";
+import { productionGroupPlanQuoteWitness } from "./groupPlanRoutes";
 
 describe("Group quote arithmetic before the shared quote contract lands", () => {
   it("reads every plan and referral price from the existing currency-specific catalog", () => {
@@ -202,6 +203,89 @@ describe("Group Plan server quote authority (packet §6.4)", () => {
     expect(seat.quote.fingerprintInput.lines.filter(line => line.email === "b@example.com").every(line => line.discount === 0)).toBe(true);
   });
 
+  // GROUP-quote-pooling (owner, 20 Dec): the pooling basis is not decided. A quote is issued only when the
+  // order costs the same under both open readings, and the quote says so in its own record.
+  it("prices an order that costs the same either way and records that the pooling basis is still open", () => {
+    const agreed = quoteGroupPlan(input({ witness: witness({ volumeDiscountBasis: "unconfirmed" }) }));
+    expect(agreed.ok).toBe(true);
+    if (!agreed.ok) return;
+    const snapshot = agreed.quote.fingerprintInput;
+    // The default fixture is one seat with two extras: both readings apply the same 10% institution discount.
+    expect(snapshot.volumePoolingBasisOpen).toMatchObject({
+      status: "not_decided_priced_identically_either_way",
+      orderTotal: snapshot.total,
+      perSeatTotal: snapshot.total,
+    });
+    expect(snapshot.volumePoolingBasisOpen?.note).toContain("not decided");
+    // The same order priced with a decided basis carries no such block.
+    const decided = quoteGroupPlan(input({ witness: witness({ volumeDiscountBasis: "order" }) }));
+    expect(decided.ok && decided.quote.fingerprintInput.volumePoolingBasisOpen).toBeFalsy();
+  });
+
+  it("refuses when the two open readings would charge different money", () => {
+    const twoSeats = [
+      { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+      { email: "b@example.com", plan: "early_to_mid" as const, extras: [] as const },
+    ];
+    expect(quoteGroupPlan(input({
+      request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "unconfirmed" }),
+    }))).toEqual({ ok: false, code: "group_terms_unconfirmed" });
+  });
+
+  // GROUP-quote-basis (owner, 21 Dec 2026): the volume ladder counts the order's total extra referrals,
+  // not each candidate's own. An institution buying extras for ten candidates in one order reaches the
+  // bigger step, which is the reason to consolidate instead of drip-feeding seats; per seat nobody ever
+  // reaches the 25, 50 or 200 step.
+  it("prices a real order from the production witness instead of refusing it", () => {
+    const twoSeats = [
+      { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+      { email: "b@example.com", plan: "early_to_mid" as const, extras: [] as const },
+    ];
+    const result = quoteGroupPlan(input({ request: listRequest(twoSeats), witness: productionGroupPlanQuoteWitness() }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 5 extras is the 2% rung. Subtotal 22900 + 122400 = 145300, 2% = 2906, total 142394.
+    expect(result.quote.fingerprintInput.subtotal).toBe(145300);
+    expect(result.quote.fingerprintInput.discount).toBe(2906);
+    expect(result.quote.fingerprintInput.total).toBe(142394);
+    expect(result.quote.fingerprintInput.volumePoolingBasisOpen).toBeFalsy();
+  });
+
+  it("reaches the ladder step on the order's total, so ten across two seats pay 4% and not 2% each", () => {
+    const twoSeats = [
+      { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+      { email: "b@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+    ];
+    const pooled = quoteGroupPlan(input({
+      request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "order" }),
+    }));
+    const perSeat = quoteGroupPlan(input({
+      request: listRequest(twoSeats), witness: witness({ institutionApproved: false, volumeDiscountBasis: "per_seat" }),
+    }));
+    expect(pooled.ok && perSeat.ok).toBe(true);
+    if (!pooled.ok || !perSeat.ok) return;
+    // 10 extras is the 4% rung. Subtotal 244800, 4% = 9792, total 235008.
+    expect(pooled.quote.fingerprintInput.subtotal).toBe(244800);
+    expect(pooled.quote.fingerprintInput.discount).toBe(9792);
+    expect(pooled.quote.fingerprintInput.total).toBe(235008);
+    // Read per seat, the same order only reaches the 2% rung on each 122400 seat: 2448 + 2448 = 4896.
+    expect(perSeat.quote.fingerprintInput.discount).toBe(4896);
+    expect(perSeat.quote.fingerprintInput.total).toBe(239904);
+  });
+
+  it("gives an approved institution the volume step when it beats 10 percent, never the sum", () => {
+    const result = quoteGroupPlan(input({
+      request: request({ recipients: [{ email: "a@example.com", plan: "mid_to_senior", extras: [{ level: "senior", quantity: 200 }] }], recipientInput: "a@example.com" }),
+      witness: witness({ institutionApproved: true, volumeDiscountBasis: "order" }),
+    }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 200 extras is the 20% rung, which beats the 10% institution discount: 20%, never 30%.
+    expect(result.quote.fingerprintInput.subtotal).toBe(8069900);
+    expect(result.quote.fingerprintInput.discount).toBe(1613980);
+    expect(result.quote.fingerprintInput.total).toBe(6455920);
+  });
+
   it("chooses the larger of institution 10% and volume discount, never stacking them", () => {
     const smallVolume = quoteGroupPlan(input({
       request: request({ recipients: [{ email: "a@example.com", plan: "mid_to_senior", extras: [{ level: "mid", quantity: 10 }] }], recipientInput: "a@example.com" }),
@@ -228,7 +312,6 @@ describe("Group Plan server quote authority (packet §6.4)", () => {
     ["null witness", null],
     ["missing policy", { ...witness(), policy: undefined }],
     ["missing catalog", { ...witness(), catalog: undefined }],
-    ["unconfirmed volume basis", witness({ volumeDiscountBasis: "unconfirmed" })],
     ["stale policy version", witness({ policy: { ...GROUP_PLAN_APPROVED_POLICY, policyVersion: "group-d413-v0" } })],
     ["stale catalog version", witness({ catalog: { ...GROUP_PLAN_CATALOG_WITNESS, version: "banded-old" } })],
     ["stale catalog fingerprint", witness({ catalog: { ...GROUP_PLAN_CATALOG_WITNESS, fingerprint: "0".repeat(64) } })],

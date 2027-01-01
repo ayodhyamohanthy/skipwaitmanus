@@ -1,0 +1,21 @@
+{
+  "id": "REL-release-verify",
+  "title": "After every deploy a workflow checks the live release and sets release/verified; failures open one incident; deploy notices stop landing on random issues (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 2,
+  "lane": "deploy-workflows",
+  "branch": "agent/queue/rel-release-verify",
+  "status": "done",
+  "syncedTo": "D-240",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/release-smoke.mjs",
+    "scripts/releaseSmokeCore.mjs",
+    "scripts/releaseSmoke.test.ts",
+    ".github/workflows/release-verify.yml",
+    ".github/workflows/deploy-api.yml",
+    ".github/workflows/deploy-pages.yml"
+  ]
+}

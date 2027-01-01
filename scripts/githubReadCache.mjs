@@ -1,4 +1,4 @@
-// PICKER-read-allowance (D-470 (3)(d)): conditional ETag read cache in the Git common directory,
+// PICKER-read-allowance (D-470 (3)(d)): conditional ETag read cache shared by every clone on the machine,
 // plus GraphQL fallback queries when the shared GitHub account's REST allowance is exhausted.
 //
 // D-085 preserved: a cached body is NEVER used without GitHub's own 304 on this run's request;
@@ -10,6 +10,28 @@ import path from "node:path";
 export const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const CACHE_MAX_ENTRIES = 2_000;
 export const RATE_LIMIT_WAIT_MAX_MS = 10 * 60 * 1000;
+
+/**
+ * The cache belongs to the machine, not to one clone.
+ *
+ * It used to live in the clone's Git common directory, so every fresh clone started cold and paid full
+ * price for its first run: unchanged data was fetched again instead of answering 304 from cache, and the
+ * shared 5,000-request hourly allowance drained as sessions started. Every agent session clones, so the
+ * cold start was the normal case, not the exception. The entries are keyed by repo and path and each one
+ * is revalidated by GitHub's own ETag before it is used, so a shared directory is as safe as a per-clone one.
+ *
+ * `SKIPWAIT_GITHUB_READ_CACHE` overrides the location; without a usable home directory it returns null and
+ * the caller falls back to the clone directory.
+ */
+export function sharedGithubCacheDir(env = process.env) {
+  const explicit = typeof env.SKIPWAIT_GITHUB_READ_CACHE === "string" ? env.SKIPWAIT_GITHUB_READ_CACHE.trim() : "";
+  if (explicit) return path.resolve(explicit);
+  const xdg = typeof env.XDG_CACHE_HOME === "string" ? env.XDG_CACHE_HOME.trim() : "";
+  const home = typeof env.HOME === "string" ? env.HOME.trim() : "";
+  const base = xdg ? path.resolve(xdg) : home ? path.join(path.resolve(home), ".cache") : null;
+  if (!base) return null;
+  return path.join(base, "skipwait", "github-read-cache");
+}
 
 export function cacheEntryPath(cacheDir, repo, reqPath) {
   const key = `${repo}:${reqPath}`;
@@ -45,7 +67,7 @@ export function readCachedEntry(cacheDir, repo, reqPath, nowMs = Date.now()) {
 export function writeCachedEntry(cacheDir, repo, reqPath, { etag, body }, nowMs = Date.now()) {
   if (!cacheDir || typeof etag !== "string" || !etag.trim() || body === undefined) return null;
   const file = cacheEntryPath(cacheDir, repo, reqPath);
-  mkdirSync(cacheDir, { recursive: true });
+  mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   const payload = JSON.stringify({
     version: 1,
@@ -106,14 +128,25 @@ export class GithubRateLimitError extends Error {
   }
 }
 
-export function formatRateLimitStop(resetEpochSec, nowMs = Date.now()) {
+/**
+ * Why the stop message names the authentication it used.
+ *
+ * On 20 Dec 2026 a session reported "the shared GitHub account's hourly read limit" for an hour, and the
+ * merge it was waiting on was never blocked: the picker had no token, so it was running unauthenticated on
+ * 60 requests per hour per IP, and the message named a 5,000/hour account bucket it was not touching. A stop
+ * message that misnames its own cause teaches everyone to wait, so it says which limit it hit.
+ */
+export function formatRateLimitStop(resetEpochSec, nowMs = Date.now(), { authenticated = true } = {}) {
+  const which = authenticated
+    ? "This is the shared GitHub account's hourly read limit, not a task block"
+    : "NO TOKEN: this run is unauthenticated, so it is limited to 60 requests per hour per IP, not the account's 5,000; set GH_TOKEN (or GITHUB_TOKEN, or git config github.token) and rerun now instead of waiting";
   if (Number.isFinite(resetEpochSec) && resetEpochSec > 0) {
     const resetMs = resetEpochSec * 1000;
     const utc = new Date(resetMs).toISOString().replace(/\.\d{3}Z$/, " UTC").replace("T", " ");
     const mins = Math.max(1, Math.ceil((resetMs - nowMs) / 60_000));
-    return `STOP: GitHub REST read allowance is spent; resets at ${utc} (in ${mins} min). This is the shared GitHub account's hourly read limit, not a task block; rerun after the reset.`;
+    return `STOP: GitHub REST read allowance is spent; resets at ${utc} (in ${mins} min). ${which}; rerun after the reset.`;
   }
-  return "STOP: GitHub REST read allowance is spent; this is the shared GitHub account's hourly read limit, not a task block; rerun after the reset.";
+  return `STOP: GitHub REST read allowance is spent; ${which}; rerun after the reset.`;
 }
 
 function splitRepo(repo) {

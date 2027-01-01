@@ -73,17 +73,42 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
 
-      - name: Mark the release pending
-        if: steps.plan.outputs.action == 'verify' && steps.plan.outputs.status_sha != ''
-        env:
-          SHA: ${{ steps.plan.outputs.status_sha }}
+      # REL-verify-race (owner, 24 Dec 2026): on 23 Dec release verify on ab7f81e24 (run 51348776994) failed six
+      # of eighteen checks at 13:54Z with chunk 404s - DeviceAutoPrompt-Ck4gD9aD.js, GoalNotFound-C3HjSNZx.js,
+      # GoalPostOpportunity-BMthMq4E.js - because Deploy Web started at 13:51:18Z was still mid-flight, and a
+      # second verify on the same commit passed. A document that changes under the measurement is not a release
+      # verdict, so this refuses to measure one, exactly as the devices lane already does.
+      # D-951: a refused run is inconclusive, not a failure: it writes no release/verified status and opens no
+      # incident. GitHub commit statuses are append-only, so no pending status is written before the smoke either.
+      - name: Refuse the run while production is being redeployed
+        id: refuse
+        if: steps.plan.outputs.action == 'verify'
+        shell: bash
         run: |
-          gh api "repos/${{ github.repository }}/statuses/$SHA" -f state=pending -f context=release/verified \
-            -f description="Checking the live release" -f target_url="$RUN_URL" >/dev/null
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          first=$(read_sha || true)
+          echo "served sha: ${first:-unreadable}"
+          sleep 20
+          second=$(read_sha || true)
+          echo "served sha 20s later: ${second:-unreadable}"
+          if [ -z "$first" ] || [ -z "$second" ]; then
+            echo "::warning::could not read the served sha; refusing to verify a release nobody can identify"
+            echo "refused=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$first" != "$second" ]; then
+            echo "::warning::production is being redeployed ($first -> $second); refusing to measure a moving document"
+            echo "refused=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "refused=false" >> "$GITHUB_OUTPUT"
 
       - name: Smoke the live release
         id: smoke
-        if: steps.plan.outputs.action == 'verify'
+        if: steps.plan.outputs.action == 'verify' && steps.refuse.outputs.refused != 'true'
         env:
           WEB_SHA: ${{ steps.plan.outputs.web_sha }}
           API_SHA: ${{ steps.plan.outputs.api_sha }}
@@ -91,7 +116,7 @@ jobs:
           set +e
           node scripts/release-smoke.mjs --web-sha "$WEB_SHA" --api-sha "$API_SHA" --out smoke.txt
           code=$?
-          if [ "$code" = 0 ]; then echo "verified=true" >> "$GITHUB_OUTPUT"; else echo "verified=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$code" = 0 ]; then echo "verified=true" >> "$GITHUB_OUTPUT"; elif [ "$code" = 3 ]; then echo "inconclusive=true" >> "$GITHUB_OUTPUT"; else echo "verified=false" >> "$GITHUB_OUTPUT"; fi
           exit 0
 
       - name: Release verified
@@ -122,8 +147,29 @@ jobs:
         run: |
           echo "::notice::live release healthy (web ${WEB_SHA:0:8}, API ${API_SHA:0:8}); no status set: $REASON"
 
+      # D-951: a deploy switched the live release during the smoke. The result is
+      # inconclusive: no status, no incident and no incident comment; the next deploy
+      # or CI completion decides again.
+      - name: Release verify superseded
+        if: steps.plan.outputs.action == 'verify' && steps.smoke.outputs.inconclusive == 'true'
+        env:
+          WEB_SHA: ${{ steps.plan.outputs.web_sha }}
+          API_SHA: ${{ steps.plan.outputs.api_sha }}
+        run: |
+          echo "::notice::release-verify superseded: the live release changed during the smoke (expected web ${WEB_SHA:0:8}, API ${API_SHA:0:8}); no status set and no incident opened"
+
+      # D-951: production was being redeployed when the run started, so the smoke was
+      # refused. Like a superseded run it is inconclusive: no status and no incident.
+      - name: Release verify refused
+        if: steps.plan.outputs.action == 'verify' && steps.refuse.outputs.refused == 'true'
+        env:
+          WEB_SHA: ${{ steps.plan.outputs.web_sha }}
+          API_SHA: ${{ steps.plan.outputs.api_sha }}
+        run: |
+          echo "::notice::release-verify refused: production was being redeployed or its served sha was unreadable (expected web ${WEB_SHA:0:8}, API ${API_SHA:0:8}); no status set and no incident opened"
+
       - name: Release not verified
-        if: always() && (steps.plan.outputs.action == 'fail' || (steps.plan.outputs.action == 'verify' && steps.smoke.outputs.verified != 'true'))
+        if: always() && (steps.plan.outputs.action == 'fail' || (steps.plan.outputs.action == 'verify' && steps.refuse.outputs.refused != 'true' && steps.smoke.outputs.verified != 'true' && steps.smoke.outputs.inconclusive != 'true'))
         env:
           SHA: ${{ steps.plan.outputs.status_sha }}
           INCIDENT_SHA: ${{ steps.plan.outputs.incident_sha }}

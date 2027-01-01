@@ -11,7 +11,7 @@ import { DEMO, SANDBOX_COMPANY } from "./liveQaJourneyContracts.mjs";
 // GoalLanded, not their loading/sign-in shells. The seeker composer is present only after acceptance.
 const captureReadySelector = (role, pathname) => {
   if (role === "seeker" && pathname === `/explore/${SANDBOX_COMPANY.slug}`) return '[data-skipwait-screen="explore-company"] h1';
-  if (role === "seeker" && pathname === "/landed") return 'main[data-skipwait-screen="landed"] section[aria-label="Your next step"]';
+  if (role === "seeker" && pathname === "/landed") return '[data-skipwait-screen="landed"] section[aria-label="Your next step"]';
   if (role === "referrer" && pathname === "/queue") return '[aria-labelledby="queue-h"] h2';
   const conversation = /^\/conversation\/([1-9]\d*)$/.exec(pathname);
   if (conversation && Number.isSafeInteger(Number(conversation[1]))) {
@@ -124,7 +124,11 @@ export function createJourneyClientFactory({ browser, redact, outDir = "live-qa"
           };
           assertPath();
           current.status = response?.status() ?? null;
-          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS });
+          // D-048-K-kit-request-states verification (25 Dec 2026): the accepted conversation polls live messages every
+          // 5 s, so the network-idle window can expire without the page ever going quiet; the ready selector, error
+          // states and response listeners still decide whether the capture is valid. Other live-QA lanes already
+          // treat this bounded wait as best-effort.
+          await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
           await page.locator(readySelector).waitFor({ state: "visible", timeout: NAV_TIMEOUT_MS });
           assertPath();
           const errors = page.locator('[role="alert"]:visible, [data-testid="goal-error-state"]:visible, [data-skipwait-error="true"]:visible');

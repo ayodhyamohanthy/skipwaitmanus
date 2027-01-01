@@ -1,0 +1,25 @@
+{
+  "id": "JOBS-filters-more",
+  "title": "LinkedIn-style filters: company, employment type, posted salary, Has a verified referrer, industry and sort, all in the URL and in the public MCP search tool",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 2,
+  "lane": "jobs-filters-more",
+  "branch": "agent/queue/jobs-filters-more",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "JOBS-search-scale",
+    "JOBS-filters-company-sort"
+  ],
+  "owns": [
+    "shared/jobsResults.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerRoutes.ts",
+    "client/src/pages/jobs/",
+    "server/publicMcp.ts",
+    "docs/plans/JOBS-global-search.md"
+  ],
+  "note": "Packet §4.5 (D-501). Disjunctive counts; salary only where posted, never estimated; referrer presence from the server verdict only; captures 320/390/1280, keyboard and screen reader. D-503: company and sort moved to JOBS-filters-company-sort; this row keeps employment type, posted salary, verified referrer and industry.",
+  "epic": "JOBS-global-search"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "JOBS-sources-readers",
+  "title": "Close exact-interface source permission, then build permitted readers with employer proof and complete hourly lists (D-524)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-global-search.md",
+  "tier": 2,
+  "lane": "jobs-sources-readers",
+  "branch": "agent/queue/jobs-sources-readers",
+  "status": "done",
+  "syncedTo": "D-524",
+  "dependsOn": [
+    "JOBS-sources-review"
+  ],
+  "owns": [
+    "server/jobSources/",
+    "server/careersSiteDetect.ts",
+    "server/discoveredJobBoards.ts",
+    "docs/plans/JOBS-global-search.md",
+    "docs/plans/SEARCH-job-sources.md",
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet §4.2, D-524: TODO includes unfinished permission closure; zero YES sources now cannot close this as an empty no-op. Follow D-503 order: public ATS career feed, employer pages/JobPosting/sitemaps, official public-sector feed, then claimed employer feed; exclusions and owner-only Workday stay. Before provider code/source admission, prove exact same-origin robots/redirects, applicable indexed-field versus commercial summary/full-description reuse terms, documented public/keyless interface, D-424 employer chain, full pagination, honest dates/counts and hourly viability. No jobs to test permission or probes after 403/429/blocked legal. Promote NOT CLEARED only with evidence and a new scoped decision plus source-table and reader syncedTo updates in the same change. careerRead checks robots, not terms: deny every new unproved source before provider I/O. Then fixtures, deny-before-I/O tests, integrated CI/canonical proof as applicable. One commit per provider; no new switch. More than four YES: provider rows under D-223. Only the three proof docs are added to owns; name/register exact extra typed admission/caller paths before editing if needed.",
+  "epic": "JOBS-global-search"
+}

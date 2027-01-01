@@ -1,0 +1,21 @@
+{
+  "id": "PLANS-cancelled-return-notice",
+  "title": "The banded /plans page says nothing after a cancelled hosted checkout: a seeker who cancels the plan or extra-referral checkout returns to /plans?payment=cancelled and the default banded page renders no status while the legacy rollback page prints 'Checkout was cancelled. Nothing was charged.' (PLAN_FAMILY_V2_CLIENT, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PLANS-cancelled-return-notice.md",
+  "tier": 2,
+  "lane": "plans-cancelled-return-notice",
+  "branch": "agent/queue/plans-cancelled-return-notice",
+  "status": "done",
+  "syncedTo": "D-1357",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/PlansV2Connected.tsx",
+    "client/src/pages/PlansV2.tsx",
+    "client/src/pages/PlansV2Connected.test.tsx",
+    "docs/plans/PLANS-cancelled-return-notice.md",
+    "docs/plans/rows/1623-PLANS-cancelled-return-notice.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay), 27 Dec 2026, main b9ce9197a, live web and API d0864f95fe3a79e9b2b1f7f32f2d60e2d9daae24 read ~15:15Z. Live readback signed out at 390x844 and 1280x840 of https://skipwait.me/plans?payment=cancelled: h1 Choose your referrers., zero role=status and zero role=alert elements, no text matching cancelled or Nothing was charged; /plans?payment=pending on the same build renders the pending recovery sentence. Server chain: server/bandedCheckoutRoutes.ts:166-168 urlsFor() returns cancelUrl ${origin}/plans?payment=cancelled and redirectUrl ${origin}/plans?payment=pending; plan checkout :237 -> server/bandedCheckout.ts:210-211 and extra-referral checkout :276 -> :313-314 pass urlsFor(req); server/bandedCheckoutProvider.ts:32 sets form cancel_url from input.cancelUrl. Client: App.tsx:79 imports PlansV2Connected as PlansV2 and :355 renders PLAN_FAMILY_V2_CLIENT ? PlansV2 : Plans (planFamilyFlag.ts:11 true unless VITE_PLAN_FAMILY_V2=false; planFamilyFlagsOff.test.ts pins true unset); PlansV2Connected.tsx:65-71 swaps to legacy Plans only for payment === pending, else PlansV2ConnectedContent -> PlansV2 which has no payment or cancelled branch (PlansV2.tsx only has the founding-terms line 'a cancelled membership does not reopen its spot'). Legacy Plans.tsx:113 renders role=status 'Checkout was cancelled. Nothing was charged.' only in the rollback body; plans.kit.test.tsx:228-234 renders <Plans /> directly and asserts that text; plans.paymentRecovery.test.tsx:43-44 renders PlansV2Connected and covers pending only. Not covered: PLANS-claim-signin-return (D-776) is the signed-out Claim return; OFFER-early-bird-pricing-ui is owner-parked; no open PR touches PlansV2Connected.tsx; draft PR #4111 touches PlansV2.tsx for the parked free-credits-card release. Fix per packet: on payment=cancelled render the same role=status sentence 'Checkout was cancelled. Nothing was charged.' on the default banded page (PlansV2Connected/PlansV2), keeping the pending swap, legacy notice and rollback unchanged; red-first tests in PlansV2Connected.test.tsx for signed-in and signed-out cancelled return and no status on /plans or payment=pending; no login, API, server, schema, migration, switch, env, dependency, price, money, outside-the-notice copy, identity, privacy, legal or ranking change."
+}

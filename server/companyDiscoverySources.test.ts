@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DiscoveryFetch } from "./companyDiscovery";
+import { discoverCompanies, type DiscoveryFetch } from "./companyDiscovery";
 import { articleCompanyDomain, readDiscoveryEntities, searchCompanyEntityIds } from "./companyDiscoverySources";
 
 const response = (payload: object): DiscoveryFetch => vi.fn(async () => ({ ok: true, json: async () => payload }));
@@ -87,5 +87,58 @@ describe("bounded company recovery source contracts", () => {
   it("keeps provider rate-limit failures visible to the existing breaker", async () => {
     const fetchImpl: DiscoveryFetch = async () => ({ ok: false, status: 429, json: async () => ({}) });
     await expect(searchCompanyEntityIds(fetchImpl, "Rippling")).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+// SEARCH-discovery-novalue-snak (D-500): Wikidata's Q182477 (Nvidia) carries a P749 parent-organization
+// claim with snaktype "novalue" and no datavalue. The schema used to reject that whole entity batch.
+describe("SEARCH-discovery-novalue-snak: a novalue/somevalue snak never fails the entity batch", () => {
+  it("parses a novalue/somevalue mainsnak without a datavalue and keeps every other claim", async () => {
+    const evidence = {
+      labels: { en: { value: "Nvidia" } },
+      claims: {
+        P31: [{ rank: "normal", mainsnak: { datavalue: { value: { id: "Q891723" } } } }],
+        P749: [{ rank: "normal", mainsnak: { snaktype: "novalue" } }],
+        P137: [{ rank: "normal", mainsnak: { snaktype: "somevalue" } }],
+        P856: [
+          { rank: "preferred", mainsnak: { datavalue: { value: "https://www.nvidia.com/" } } },
+          { rank: "normal", mainsnak: { snaktype: "novalue" } },
+        ],
+        P154: [{ rank: "normal", mainsnak: { snaktype: "somevalue" } }],
+      },
+    };
+    const entities = await readDiscoveryEntities(response({ entities: { Q182477: evidence } }), ["Q182477"]);
+    expect(entities.Q182477).toMatchObject(evidence);
+  });
+
+  it("still rejects a malformed datavalue when one is present", async () => {
+    await expect(readDiscoveryEntities(response({ entities: { Q1: { claims: { P856: [{ mainsnak: { datavalue: { value: 7 } } }] } } } }), ["Q1"])).rejects.toThrow();
+    await expect(readDiscoveryEntities(response({ entities: { Q1: { claims: { P749: [{ mainsnak: { datavalue: { value: "Q2" } } }] } } } }), ["Q1"])).rejects.toThrow();
+  });
+
+  it.each([429, 503])("still throws on an upstream %s so discovery degrades as before", async status => {
+    const fetchImpl: DiscoveryFetch = async () => ({ ok: false, status, json: async () => ({}) });
+    await expect(readDiscoveryEntities(fetchImpl, ["Q182477"])).rejects.toMatchObject({ status });
+  });
+
+  it("answers degraded:false with the company when one entity in the batch carries a novalue claim", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      const action = new URL(url).searchParams.get("action");
+      if (action === "wbsearchentities") return { ok: true, json: async () => ({ search: [{ id: "Q182477", label: "Nvidia" }] }) };
+      if (action === "wbgetentities") {
+        return { ok: true, json: async () => ({ entities: { Q182477: {
+          labels: { en: { value: "Nvidia" } },
+          descriptions: { en: { value: "American multinational technology company" } },
+          claims: {
+            P31: [{ mainsnak: { datavalue: { value: { id: "Q891723" } } } }],
+            P749: [{ mainsnak: { snaktype: "novalue" } }],
+            P856: [{ mainsnak: { datavalue: { value: "https://www.nvidia.com/" } } }],
+          },
+        } } }) };
+      }
+      return { ok: true, json: async () => ({ query: { search: [] } }) };
+    });
+    const outcome = await discoverCompanies(`nvidia-${Date.now()}`, { fetchImpl });
+    expect(outcome).toMatchObject({ degraded: false, companies: [{ name: "Nvidia", domain: "nvidia.com" }] });
   });
 });

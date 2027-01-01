@@ -43,7 +43,11 @@ describe("deploy-time migration gate", () => {
   it("runs before the API deploy and blocks it on failure", () => {
     const workflow = readFileSync(".github/workflows/deploy-api.yml", "utf8");
     expect(workflow).toMatch(/migrate-db:\n[\s\S]*apply-deploy-migrations\.sh/);
-    expect(workflow).toMatch(/deploy:\n    needs: migrate-db/);
+    // DEPLOY-newest-tested: deploy also needs resolve-target, whose outputs it reads for the shipped commit.
+    // DEPLOY-journeys-gate (31 Dec 2026): deploy also needs the job that carries the gate's verdict, so a migration
+    // that ran is only ever followed by a deploy the gate cleared - or by a refusal, which skips the deploy.
+    // REVERT-journeys-gate (owner, 31 Dec 2026): unchanged in intent - migrations run before the deploy and block it.
+    expect(workflow).toMatch(/deploy:\n    needs: \[migrate-db, resolve-target\]/);
     expect(workflow).toContain("secrets.SKIPWAIT_NEWDB_PASSWORD");
   });
 });

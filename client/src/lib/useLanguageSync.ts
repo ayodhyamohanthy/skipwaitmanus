@@ -10,8 +10,10 @@
 import { useEffect } from "react";
 import { useAuth } from "@/_core/auth";
 import { resolveDeviceLocale, type DeviceLocaleSource } from "./device";
-import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18n";
+import { setLanguage, LANGUAGE_STORAGE_KEY } from "./i18nStore";
 import { isVisibleLanguage, type LanguageCode } from "../../../shared/languages";
+import { fetchAccountPreferences } from "./accountPreferences";
+import { useAfterFirstPaint } from "./useAfterFirstPaint";
 
 const MARKER_PREFIX = "sw:signup-language-sent:";
 
@@ -26,17 +28,28 @@ function storedLocalChoice(): LanguageCode | null {
 
 export function useLanguageSync() {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  // EXPLORE-first-paint-wave (31 Dec 2026): the account language is applied after the first paint, so the
+  // preferences read does not compete with the page's own first-paint assets.
+  const afterFirstPaint = useAfterFirstPaint();
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !userId) return;
+    if (!isLoaded || !isSignedIn || !userId || !afterFirstPaint) return;
+    // `cancelled` and `controller` do different jobs and both are needed: `cancelled` guards what this
+    // effect does with an answer after unmount (setState, localStorage), while `controller` stops the
+    // requests themselves. Only the second one stops the edge recording a 499 for a screen the person
+    // has left (WEBAPP-68, 31 Dec 2026). An abort does not undo a write the server already applied -
+    // signup-language is write-once server-side under 24 h - it only stops us waiting for the answer.
+    // The preferences read is not aborted from here: it is shared with DisplayPrefsSync through one
+    // in-flight promise (lib/accountPreferences.ts), so aborting it here would cancel that hook too.
     let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     void (async () => {
       try {
         const token = await getToken();
         const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const preferencesResponse = await fetch("/api/account/preferences", { credentials: "include", headers: authHeaders });
-        if (!preferencesResponse.ok) return;
-        const body = await preferencesResponse.json() as { preferences?: { language?: unknown } };
-        const accountLanguage = isVisibleLanguage(body?.preferences?.language) ? body.preferences.language : null;
+        const body = await fetchAccountPreferences(getToken);
+        if (!body) return;
+        const accountLanguage = isVisibleLanguage(body.preferences?.language) ? body.preferences.language : null;
         const localChoice = storedLocalChoice();
         if (cancelled) return;
         if (accountLanguage) {
@@ -52,6 +65,7 @@ export function useLanguageSync() {
               credentials: "include",
               headers: { "Content-Type": "application/json", ...authHeaders },
               body: JSON.stringify({ language: localChoice }),
+              signal,
             });
           } catch { /* PUT is best effort; the account keeps the next mount's chance */ }
         }
@@ -66,6 +80,7 @@ export function useLanguageSync() {
           credentials: "include",
           headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({ language: deviceTag }),
+          signal,
         });
         if (signupResponse.ok) {
           try { globalThis.localStorage?.setItem(marker, "1"); } catch { /* storage unavailable */ }
@@ -74,6 +89,6 @@ export function useLanguageSync() {
         // Keep the device defaults; the next mount tries again.
       }
     })();
-    return () => { cancelled = true; };
-  }, [isLoaded, isSignedIn, userId, getToken]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [isLoaded, isSignedIn, userId, getToken, afterFirstPaint]);
 }

@@ -4,6 +4,8 @@
 // extra request per page that tells us nothing, and that any deploy blip turns into a failed live
 // check. Jitless parsing never calls the Function constructor. main.tsx imports this module first,
 // before any other module can parse.
-import { z } from "zod";
+// PERF-phone-budget-2500 (issue 2239): import only the core `config` function, not the `z` namespace,
+// so the entry bundle does not carry every Zod schema; route chunks that parse import Zod themselves.
+import { config } from "zod/v4/core";
 
-z.config({ jitless: true });
+config({ jitless: true });

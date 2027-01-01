@@ -12,7 +12,7 @@ export interface JobPlaceFacetEntry {
 /** The longest facet key every jobs response accepts (`shared/jobsResults.ts`). */
 export const JOB_PLACE_FACET_LABEL_MAX = 120;
 
-type IndexedEntry = { readonly remote: boolean; readonly haystacks: readonly string[]; readonly count: number };
+type IndexedEntry = { readonly remote: boolean; readonly locations: readonly string[]; readonly count: number };
 
 function push(index: Map<number | string, number[]>, key: number | string, value: number) {
   const list = index.get(key);
@@ -29,12 +29,14 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
     const at = indexed.length;
     const resolved = resolver.resolve(entry.locations, entry.workMode);
     const haystacks = entry.locations.map(location => ` ${foldPlaceText(location)} `);
-    indexed.push({ remote: resolved.remote, haystacks, count: entry.count });
+    indexed.push({ remote: resolved.remote, locations: entry.locations, count: entry.count });
     for (const id of resolved.placeIds) push(byPlace, id, at);
     for (const word of Array.from(new Set(haystacks.flatMap(haystack => haystack.split(" ")).filter(Boolean)))) push(byWord, word, at);
     for (const location of entry.locations) {
-      const option = resolver.option(location);
-      if (option && option.label.length <= JOB_PLACE_FACET_LABEL_MAX && !options.has(option.label)) options.set(option.label, option);
+      // D-1036: a bare code with two meanings is offered as both labelled places, never as one unlabelled option.
+      for (const option of resolver.options?.(location) ?? [resolver.option(location)]) {
+        if (option && option.label.length <= JOB_PLACE_FACET_LABEL_MAX && !options.has(option.label)) options.set(option.label, option);
+      }
     }
   }
   // A shared name ("Dublin") already finds every city of that name, so those cities are not offered again.
@@ -48,11 +50,16 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
     if (query.remoteOnly) indexed.forEach((entry, at) => { if (entry.remote) hits.add(at); });
     else {
       for (const id of query.placeIds) for (const at of byPlace.get(id) ?? []) hits.add(at);
-      for (const term of query.rawTerms) {
-        // Every match contains each of the term's words; read the rarest word's jobs only.
+      for (const term of [...query.rawTerms, ...query.bareNameTerms]) {
+        // Every match contains each of the term's words; read the rarest word's jobs only, then ask the filter's
+        // own text rule (JOBS-place-word-inside-name: "york" inside "New York" is not York).
         const postings = term.split(" ").map(word => byWord.get(word) ?? []);
         const rarest = postings.reduce((best, list) => list.length < best.length ? list : best);
-        for (const at of rarest) if (indexed[at]?.haystacks.some(haystack => haystack.includes(` ${term} `))) hits.add(at);
+        for (const at of rarest) {
+          if (hits.has(at)) continue;
+          const entryLocations = indexed[at]?.locations ?? [];
+          if (entryLocations.some((location, index) => resolver.textMatches(query, location, entryLocations.filter((_, other) => other !== index)))) hits.add(at);
+        }
       }
       if (query.requireRemote) for (const at of Array.from(hits)) if (!indexed[at]?.remote) hits.delete(at);
     }

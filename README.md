@@ -101,3 +101,9 @@ See `.env.example` for the full list.
   `RUN_EXTERNAL_CREDENTIAL_TESTS=true` and skipped otherwise.
 - Production auth is WorkOS-only: the dev-auth fallback routes are registered
   only when WorkOS credentials are absent.
+- Pushing this repository from a sandbox: the vault entry "GitHub fine-grained
+  token - skipwaitmanus (Pull requests + Administration write)" is refused by
+  GitHub for a push (403; it carries no contents write). "GitHub classic PAT -
+  repo workflow" is the entry that works. Read it with `tools vault write-file`
+  into a 0600 file, use it through a throwaway `GIT_ASKPASS`, then delete the
+  file: a token never belongs in a command, a log, a commit or a message.

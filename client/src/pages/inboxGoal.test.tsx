@@ -22,7 +22,7 @@ const { authState, accessState, go } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, userId: "u1", getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
   useUser: () => ({ user: { id: "u1", emailAddresses: [{ emailAddress: "seeker@example.com" }] } }),
 }));
 vi.mock("wouter", () => ({
@@ -31,15 +31,29 @@ vi.mock("wouter", () => ({
   useRoute: () => [false, {}],
   Redirect: () => null,
 }));
-vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => accessState.status === "verified"
-    ? { status: "verified", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU" } }
-    : accessState.status === "checking"
-      ? { status: "checking" }
-      : accessState.status === "error"
-        ? { status: "error", error: new Error("verification check failed"), retrying: false, retry: vi.fn() }
-        : { status: "unverified", access: { verified: false } },
-}));
+vi.mock("@/hooks/useReferrerAccess", async () => {
+  const { useQuery } = await import("@tanstack/react-query");
+  // Same query key as the real hook, so the step-up's invalidation re-reads the verdict and the inbox opens in place.
+  const key = (userId: string | null) => ["referrer-access", userId] as const;
+  return {
+    referrerAccessKey: key,
+    useReferrerAccess: () => {
+      // Observe the same query key the step-up invalidates (so confirming the code re-renders the page), and read
+      // the verdict from the mutable accessState this test controls.
+      useQuery({ queryKey: key("u1"), queryFn: async () => accessState.status, staleTime: 0 });
+      const status = accessState.status;
+      return status === "verified"
+        ? { status: "verified", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU" } }
+        : status === "code_required"
+          ? { status: "code_required", access: { verified: true, domain: "quillmint.com", companyName: "Quillmint", companyInitials: "QU", codeRequired: true } }
+          : status === "checking"
+            ? { status: "checking" }
+            : status === "error"
+              ? { status: "error", error: new Error("verification check failed"), retrying: false, retry: vi.fn() }
+              : { status: "unverified", access: { verified: false } };
+    },
+  };
+});
 vi.mock("@/components/AppShell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div data-testid="app-shell">{children}</div> }));
 
 const GOAL_LINE = "Keep your referrals moving.";
@@ -57,11 +71,11 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
     if (String(url).includes("/api/referrer/home-bundle")) {
       const list = (scope: string) => { const body = handler(`/api/company-referrals/inbox?scope=${scope}`, init); return body && typeof body === "object" && "__status" in body ? null : body ?? null; };
       const verified = accessState.status === "verified";
-      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
+      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxSaved: verified ? list("saved") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
     }
     const body = handler(String(url), init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
-    return { ok: true, json: async () => body ?? {} };
+    return { ok: true, status: 200, json: async () => body ?? {} };
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -126,7 +140,7 @@ describe("goal inbox", () => {
     stubFetch(() => ({ requests: [] }));
     render(<Page />);
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    const cta = screen.getByRole("link", { name: "Review new requests" });
+    const cta = screen.getByRole("link", { name: "Review new referral requests" });
     expect(cta.getAttribute("href")).toBe("/queue");
     expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
   });
@@ -155,6 +169,38 @@ describe("goal inbox", () => {
     // The list payload carries no seeker identity and the UI invents none.
     expect(screen.queryByText(/candidate/i)).toBeNull();
     expect(screen.getByRole("button", { name: /Referring/ })).toBeTruthy();
+  });
+
+  it("shows a saved pending request in the Inbox and its review next step, never 'Nothing needs you right now.'", async () => {
+    accessState.status = "verified";
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=saved")) return { requests: [referringRow(12)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    const review = await screen.findByRole("link", { name: "Review the request" });
+    expect(review.getAttribute("href")).toBe("/conversation/12?from=inbox");
+    expect(screen.getByRole("heading", { name: /Waiting on you/ })).toBeTruthy();
+    expect(screen.getAllByTestId("goal-list-row").length).toBe(1);
+    expect(screen.getByText("New referral request")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+    // The saved ask is still identity-hidden until the referrer accepts it.
+    expect(screen.queryByText(/candidate/i)).toBeNull();
+  });
+
+  it("shows fresh and saved pending requests together, deduplicated by id", async () => {
+    accessState.status = "verified";
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=new")) return { requests: [referringRow(9), referringRow(12)] };
+      if (url.includes("scope=saved")) return { requests: [referringRow(12), referringRow(13)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    expect(await screen.findByRole("heading", { name: /Waiting on you/ })).toBeTruthy();
+    expect(screen.getAllByTestId("goal-list-row").length).toBe(3);
+    expect(screen.getAllByRole("link", { name: /Backend Engineer/ }).map(link => link.getAttribute("href")).sort()).toEqual(["/conversation/12?from=inbox", "/conversation/13?from=inbox", "/conversation/9?from=inbox"]);
   });
 
   it("gives the true empty state one black commit inside the next-step block", async () => {
@@ -234,7 +280,7 @@ describe("goal inbox", () => {
     const { container } = render(<Page />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
     const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
-    expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
+    expect(workEmail.getAttribute("href")).toBe("/refer?returnTo=%2Finbox");
     expect(() => assertGoalPage(container, { goalLine: GOAL_LINE })).not.toThrow();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals")).length).toBe(0);
   });
@@ -350,5 +396,43 @@ describe("goal inbox", () => {
     render(<Page />);
     const row = await screen.findByRole("link", { name: /^Your referrer · Quillmint.*2 unread$/ });
     expect(row.hasAttribute("aria-label")).toBe(false);
+  });
+});
+
+// D-057 / D-901: a verified referrer signed in with a personal login (Google, personal email or password) has no
+// work-email proof in this session. Every other referrer surface shows the in-session step-up; /inbox must too,
+// never the seeker empty state, and the Referring side opens in place once the code is confirmed.
+describe("goal inbox in a personal-login session", () => {
+  it("shows the work-email step-up instead of the seeker empty state and fetches no referring data", async () => {
+    accessState.status = "code_required";
+    const fetchMock = stubFetch(() => ({ requests: [] }));
+    render(<Page />);
+    expect(await screen.findByText("Confirm you still work at Quillmint with a code to your work email.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
+    expect(screen.queryByText("No conversations yet.")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.some(url => url.includes("/api/referrer/home-bundle") || url.includes("/api/company-referrals/inbox"))).toBe(false);
+    expect(urls.some(url => url.includes("/api/auth/otp") || url.includes("/sign-in"))).toBe(false);
+  });
+
+  it("opens the Referring side in place after the work-email code is confirmed", async () => {
+    accessState.status = "code_required";
+    const fetchMock = stubFetch((url) => {
+      if (url.endsWith("/api/referrer/step-up/send")) return { sent: true, challengeId: "c".repeat(43), expiresAt: "2026-12-20T12:10:00.000Z" };
+      if (url.endsWith("/api/referrer/step-up/verify")) return { verified: true, expiresAt: "2026-12-21T00:00:00.000Z" };
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=new")) return { requests: [referringRow(9)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    fireEvent.change(await screen.findByLabelText("Work email"), { target: { value: "ref@quillmint.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    accessState.status = "verified";
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("button", { name: /Referring/ })).toBeTruthy();
+    expect(await screen.findByText("New referral request")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
   });
 });

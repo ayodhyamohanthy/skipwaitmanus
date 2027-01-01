@@ -13,6 +13,7 @@
 // no query, no router state (D-048-F-static-frame).
 import type { ReactNode } from "react";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { breadcrumbsFor, publicRoute } from "@shared/publicRoutes";
 
 /** The reader's goal for each policy route (packet §3 design note). */
@@ -44,7 +45,7 @@ export function GoalBreadcrumbs({ path }: { path: string }) {
           return (
             <li key={crumb.path} className="flex items-center gap-1" aria-current={isLast ? "page" : undefined}>
               {index > 0 ? <span aria-hidden="true">/</span> : null}
-              {isLast ? <span className="text-g-ink-2">{crumb.label}</span> : <a href={crumb.path} className="underline-offset-2 hover:text-g-ink hover:underline">{crumb.label}</a>}
+              {isLast ? <span className="text-g-ink-2">{crumb.label}</span> : <a href={crumb.path} className="g-hit gdesk:after:hidden underline-offset-2 hover:text-g-ink hover:underline">{crumb.label}</a>}
             </li>
           );
         })}
@@ -75,7 +76,7 @@ export type GoalPolicyPageProps = {
 export function GoalPolicyPage({ path, screen, title, updated, draft, intro, summary, sections, footnote, supportEmail, children }: GoalPolicyPageProps) {
   const label = title.endsWith(".") ? title.slice(0, -1) : title;
   return (
-    <GoalStaticFrame>
+    <GoalStaticFrame signInHref={staticSignInHref(path)}>
       <div data-testid="goal-policy" data-skipwait-screen={screen}>
         <GoalBreadcrumbs path={path} />
         <p className="mt-6 text-g-meta text-g-ink-3">{label}</p>
@@ -97,7 +98,7 @@ export function GoalPolicyPage({ path, screen, title, updated, draft, intro, sum
             </ul>
           </nav>
         ) : null}
-        <article className={`mt-8 ${BODY_TONE}`}>
+        <article className={`g-prose-hit mt-8 ${BODY_TONE}`}>
           {intro ? <p>{intro}</p> : null}
           {children}
           {footnote ? <p className="text-g-meta">{footnote}</p> : null}

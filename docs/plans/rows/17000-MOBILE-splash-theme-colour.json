@@ -1,0 +1,21 @@
+{
+  "id": "MOBILE-splash-theme-colour",
+  "title": "The installed splash and phone-browser chrome disagree with the brand in three colours: <meta name=\"theme-color\" content=\"#0000ff\"> (client/index.html:6) paints Android Chrome blue while client/public/manifest.webmanifest has theme_color #0a0a0a and background_color #ffffff, so a cold start flashes white — set the meta and manifest background to #0a0a0a with red-first pins (D-17000, D-1350, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-splash-theme-colour.md",
+  "tier": 2,
+  "lane": "mobile-splash-theme-colour",
+  "branch": "agent/queue/mobile-splash-theme-colour",
+  "status": "done",
+  "syncedTo": "D-17000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/index.html",
+    "client/public/manifest.webmanifest",
+    "server/mobilePwaAudit.test.ts",
+    "docs/plans/MOBILE-splash-theme-colour.md",
+    "docs/plans/rows/17000-MOBILE-splash-theme-colour.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — the session's focus, the board's red, blocked and re-sync rows, had no actionable row, then an uncovered installed-app launch gap), 29 Dec 2026, origin/main 6db061d69. Evidence: docs/MOBILE-PWA-STANDARD.md:73-75 item 11 requires a cold start on #0a0a0a (the manifest theme_color), background_color equal to theme_color and a theme-color meta agreeing with the brand; :110-111 records item 11 failing on 23 Dec (background_color #ffffff, meta #0000ff); docs/DESIGN-BENCHMARK-AUDIT.md:120 records 'fails: three different colours' and :299-300 names the three-colour theme among the five highest-leverage fixes. Live 29 Dec 2026 (web git-commit afadb20a86d6851cd42e22444b78fa7ba36f7218, API commitSha 354040c90f2ac83f8421cc932de99b6c7eca0882): GET https://skipwait.me/ and /explore?q=stripe serve <meta name=\"theme-color\" content=\"#0000ff\" />; GET https://skipwait.me/manifest.webmanifest returns theme_color #0a0a0a and background_color #ffffff (display standalone). Code: client/index.html:6 is the only theme-color source in client/scripts/server/shared/functions with no runtime update; client/public/manifest.webmanifest:1 carries background_color #ffffff, theme_color #0a0a0a; brand ink #0a0a0a at client/src/index.css:408 (--g-ink), :410 (--g-primary), :118 (--sw-ink), :415 (--g-mark-3); #0000ff is the retired Moving Parts blue (efacfa75e, 1d49504e0; docs/DESIGN_SCREEN_COVERAGE.md:82-84) and otherwise only the smoke banner (client/src/contexts/SmokeContext.tsx:3). Tests: server/mobilePwaAudit.test.ts:9-29 reads both files and pins viewport-fit, manifest link, standalone, 192/512/maskable icons, service worker, overscroll, touch-action and focus-visible but nothing about theme-color/theme_color/background_color; client/src/lib/deviceNative.test.ts:217-224 pins share_target only. Not covered: no row, packet or decision names theme-color/theme_color/background_color; MOBILE-install (0271, done), MOBILE-device-native (0272, done), MOBILE-app-shell/app-experience rows do not name them; DEPLOY-sw-cache-header-middleware is the /sw.js cache header; no open PR (111 checked) touches client/index.html or client/public/manifest.webmanifest. Fix: client/index.html:6 meta content #0a0a0a; manifest background_color #0a0a0a (keep theme_color #0a0a0a); red-first pins in server/mobilePwaAudit.test.ts that meta == manifest theme_color == manifest background_color == #0a0a0a; live readback on / and /manifest.webmanifest; no other colour, copy, route, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking change. Packet docs/plans/MOBILE-splash-theme-colour.md."
+}

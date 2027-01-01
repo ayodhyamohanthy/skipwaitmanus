@@ -8,8 +8,8 @@
 //
 // The routes live in SURFACE_ROUTES below (moved here when the goal surface
 // flag module was removed, D-332); scripts/releaseCaptures.test.ts pins the
-// table and the planner. A release row's surface is found through docs/plans/assignments.json
-// (the D-048-R-<id> row whose branch is the pull request's head), never from the
+// table and the planner. A release row's surface is found through the row register
+// docs/plans/rows/ (the D-048-R-<id> row whose branch is the pull request's head), never from the
 // branch text alone. A pull request also captures every id it adds to RELEASED
 // (a build row going live in its own PR, D-349), and the canary surfaces when it
 // changes this tooling, so the tooling proves itself in its own CI.
@@ -19,9 +19,11 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
+import { readRowRegister } from "./nextTaskCore.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const ASSIGNMENTS_FILE = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the row register is docs/plans/rows/, one file per row.
+export const ROWS_DIR = "docs/plans/rows";
 
 /** The two capture sizes (AGENTS.md rule 8): desktop, and a phone at scale 2. */
 export const VIEWPORTS = Object.freeze([
@@ -200,7 +202,7 @@ function git(args) {
  */
 function plan(env) {
   const surfaces = SURFACE_ROUTES;
-  const tasks = JSON.parse(readFileSync(join(root, ASSIGNMENTS_FILE), "utf8")).tasks;
+  const tasks = readRowRegister(join(root, ROWS_DIR)).tasks;
   const baseRef = env.CAPTURE_BASE_REF || "HEAD^1";
   let changedFiles = [];
   try {

@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import { buildCompanySeoDirectory } from "./companySeoDirectory";
+import { currentRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
 import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
 
@@ -83,7 +84,16 @@ describe("company-seo-refresh", () => {
       result: async target => {
         await new Promise(resolve => setTimeout(resolve, 5));
         if (target.identity.domain === "firm1.com") return "unavailable:read_failed";
-        if (target.identity.domain === "firm2.com") return new Promise(() => undefined);
+        // A read that ignores the deadline until the refresh aborts it, which is what a stalled
+        // upstream does: it stops only because the refresh cancelled it, and it says so.
+        if (target.identity.domain === "firm2.com") {
+          const signal = currentRefreshSignal();
+          return new Promise<CompanySeoRefreshResult>((_, reject) => {
+            if (!signal) return;
+            if (signal.aborted) reject(new Error("aborted"));
+            else signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          });
+        }
         if (target.identity.domain === "firm3.com") throw new Error("ECONNRESET");
         return "published";
       },
@@ -91,6 +101,11 @@ describe("company-seo-refresh", () => {
     const output = await h.run(ctx);
     expect(h.peak()).toBeLessThanOrEqual(4);
     expect(output).toMatchObject({ processed: 7, failed: 0, itemFailures: 3 });
+  });
+
+  it("counts a deferred domain as processed, not an item failure", async () => {
+    const h = harness({ due: ["cedar-labs.com"], result: async () => "deferred" });
+    expect(await h.run(ctx)).toMatchObject({ processed: 1, failed: 0, itemFailures: 0 });
   });
 
   it("a store failure listing due work fails the run so the scheduler retries it", async () => {

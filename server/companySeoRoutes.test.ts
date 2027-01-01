@@ -4,8 +4,9 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
-import { registerCompanySeoRoutes } from "./companySeoRoutes";
+import { COMPANY_SEO_COLD_LOOKUP_GRACE_MS, COMPANY_SEO_FALLBACK_MAX_AGE_MS, COMPANY_SEO_LOOKUP_DEADLINE_MS, createCompanySeoDirectoryCache, registerCompanySeoRoutes } from "./companySeoRoutes";
 import { notFoundDocument, type CompanySeoAnswer, type CompanySeoService } from "./companySeoService";
+import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -44,6 +45,142 @@ function appWith(service: ReturnType<typeof fakeService>, enabled = true) {
   return { app, build };
 }
 
+describe("company SEO directory cache and lookup deadline", () => {
+  it("reads the directory once for every lookup inside the window, and shares one read between concurrent callers", async () => {
+    let loads = 0;
+    let clock = T0;
+    const cache = createCompanySeoDirectoryCache(async () => { loads += 1; return { records: loads }; }, { ttlMs: 60_000, now: () => clock });
+    const [a, b] = await Promise.all([cache.read(), cache.read()]);
+    expect(loads).toBe(1);
+    expect(a).toEqual(b);
+    await cache.read();
+    expect(loads).toBe(1);
+    clock = T0 + 60_001;
+    expect(await cache.read()).toEqual({ records: 2 });
+    expect(loads).toBe(2);
+  });
+
+  it("serves the last good directory when a refresh fails, and throws only when it never had one", async () => {
+    let fail = false;
+    let clock = T0;
+    const cache = createCompanySeoDirectoryCache(async () => { if (fail) throw new Error("db down"); return { records: 1 }; }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    fail = true;
+    clock = T0 + 2_000;
+    expect(await cache.read()).toEqual({ records: 1 });
+    const cold = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => clock });
+    await expect(cold.read()).rejects.toThrow("db down");
+  });
+
+  it("answers 503 when a lookup runs long and nothing has been served yet", async () => {
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const { app } = appWith(slow as ReturnType<typeof fakeService>);
+    const started = Date.now();
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    // D-1104: a cold lookup now gets the deadline plus the cold grace before the 503, because there is no page to
+    // fall back on and a first lookup is the one that reads a live board. The bound moved; the answer did not.
+    expect(Date.now() - started).toBeLessThan(COMPANY_SEO_LOOKUP_DEADLINE_MS + COMPANY_SEO_COLD_LOOKUP_GRACE_MS + 2_000);
+  });
+
+  // D-1104: the shape that regressed on 22 Dec 2026 (SKIPWAIT-BACKEND-3M). A container that had started minutes
+  // earlier answered 503 "Company pages are unavailable right now" for /api/company-seo/directory/biorender
+  // because its first lookup read the company's live board and ran past the 2.5s deadline with no page to fall
+  // back on; the same page answered 200 a second later. The morning's fix covered only the warm path, so this
+  // test covers the cold one: a first lookup that finishes inside the grace answers the page, not a 503.
+  it("serves a cold first lookup that runs past the deadline but finishes inside the cold grace", async () => {
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        await new Promise(resolve => setTimeout(resolve, COMPANY_SEO_LOOKUP_DEADLINE_MS + 1_000));
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const response = await request(app).get("/api/company-seo/directory/biorender");
+    expect(response.status).toBe(200);
+    expect(response.body.identity.slug).toBe("cedar-labs"); // the fake service's own document
+  }, 20_000);
+
+  // D-1104 (2): a burst of cold requests for one page shares one lookup and one wait, so a fresh container
+  // cannot stack several long waits (and several board reads) against the same slug.
+  it("shares one lookup between concurrent requests for the same page", async () => {
+    let calls = 0;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        calls += 1;
+        await new Promise(resolve => setTimeout(resolve, COMPANY_SEO_LOOKUP_DEADLINE_MS + 1_000));
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const [first, second] = await Promise.all([
+      request(app).get("/api/company-seo/directory/biorender"),
+      request(app).get("/api/company-seo/directory/biorender"),
+    ]);
+    expect(calls).toBe(1);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+  }, 20_000);
+
+  // SEO-directory-503-capture (28 Dec 2026): the deadline branch and the throw branch answer the same 503, with the
+  // same Retry-After and the same sentence, and differed only in whether Sentry saw a capture. Four samples that
+  // day had to be reasoned out from their durations because the answer itself could not say which branch produced
+  // it. The capture is what makes the next occurrence identify itself.
+  it("captures the deadline when there is no snapshot to serve", async () => {
+    vi.mocked(captureServerError).mockClear();
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const { app } = appWith(slow as ReturnType<typeof fakeService>);
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(vi.mocked(captureServerError)).toHaveBeenCalledTimes(1);
+    const [error, context] = vi.mocked(captureServerError).mock.calls[0];
+    expect(String((error as Error).message)).toContain("deadline");
+    expect((context as { route?: string }).route).toContain("company-seo");
+  }, 20_000);
+
+  // The other direction: a served snapshot is a slow answer, not a failure. Capturing it would make every slow
+  // lookup look like an error and bury the ones that really had nothing to serve.
+  it("does not capture when it serves the snapshot it last served", async () => {
+    vi.mocked(captureServerError).mockClear();
+    let slow = false;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        if (slow) return new Promise<CompanySeoAnswer>(() => { /* never settles */ });
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    slow = true;
+    expect((await request(app).get("/api/company-seo/directory/cedar-labs")).status).toBe(200);
+    expect(vi.mocked(captureServerError)).not.toHaveBeenCalled();
+  }, 20_000);
+
+  it("serves the page it last served rather than a 503 when a later lookup runs long", async () => {
+    let slow = false;
+    const service = {
+      ...fakeService(),
+      lookup: vi.fn(async () => {
+        if (slow) return new Promise<CompanySeoAnswer>(() => { /* never settles */ });
+        return { kind: "document", status: 200, document: readyDocument() } as CompanySeoAnswer;
+      }),
+    };
+    const { app } = appWith(service as ReturnType<typeof fakeService>);
+    const first = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(first.status).toBe(200);
+    slow = true;
+    const second = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(second.status).toBe(200);
+    expect(second.body.identity.slug).toBe("cedar-labs");
+    const maxAge = Number(/max-age=(\d+)/.exec(String(second.headers["cache-control"]))?.[1] ?? "0");
+    expect(maxAge).toBeGreaterThan(0);
+    expect(maxAge).toBeLessThanOrEqual(Math.floor(COMPANY_SEO_FALLBACK_MAX_AGE_MS / 1000));
+  });
+});
+
 describe("company SEO routes", () => {
   it("released: the switch is on", () => {
     expect(COMPANY_SEO_ENABLED).toBe(true);
@@ -71,6 +208,23 @@ describe("company SEO routes", () => {
     expect(service.lookup).toHaveBeenCalledWith({ version: 1, kind: "directory", slug: "cedar-labs" });
   });
 
+
+  it("an empty document is never stored, and a document with jobs still is", async () => {
+    // Cache the positive, never the negative (owner, 21 Dec 2026): an empty list is the wrong answer, not a
+    // slower right one, and a cached copy of it is what told a seeker Wiz had no jobs minutes after its sync.
+    const empty = createCompanySeoDocumentSchema(() => T0).parse({
+      ...readyDocument(), state: "empty", jobs: [], sources: [], total: 0, indexable: false,
+    });
+    const emptyApp = appWith(fakeService({ kind: "document", status: 200, document: empty }));
+    const emptyRes = await request(emptyApp.app).get("/api/company-seo/directory/cedar-labs");
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.headers["cache-control"]).toBe("no-store");
+
+    const readyApp = appWith(fakeService({ kind: "document", status: 200, document: readyDocument() }));
+    const readyRes = await request(readyApp.app).get("/api/company-seo/directory/cedar-labs");
+    expect(readyRes.headers["cache-control"]).toBe("public, max-age=60");
+  });
+
   it("normalizes a worldwide host before the service sees it", async () => {
     const service = fakeService();
     const { app } = appWith(service);
@@ -87,14 +241,16 @@ describe("company SEO routes", () => {
     expect(res.text).toBe("");
   });
 
-  it("404 and 503 documents are no-store; 503 says when to retry", async () => {
+  it("404 documents are no-store; a 503 is cached for exactly its retry window", async () => {
     const missing = await request(appWith(fakeService({ kind: "document", status: 404, document: notFoundDocument(T0) })).app).get("/api/company-seo/directory/nobody");
     expect(missing.status).toBe(404);
     expect(missing.headers["cache-control"]).toBe("no-store");
     expect(missing.body).toMatchObject({ state: "not_found", indexable: false });
     const down = await request(appWith(fakeService({ kind: "document", status: 503, document: unavailableDocument() })).app).get("/api/company-seo/worldwide/northwind.com");
     expect(down.status).toBe(503);
-    expect(down.headers["cache-control"]).toBe("no-store");
+    // SEO-503-shared-cache: a transient answer cached for the window it asks the client to wait, so retries collapse
+    // into one origin request instead of sixty an hour.
+    expect(down.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     expect(down.headers["retry-after"]).toBe("60");
     expect(down.body).toMatchObject({ state: "unavailable", jobs: [], checkedAt: null });
   });
@@ -116,6 +272,12 @@ describe("company SEO routes", () => {
       expect(res.status).toBe(503);
       expect(res.headers["retry-after"]).toBe("60");
       expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.0\.0\.1/);
+    }
+    // SEO-503-shared-cache: both of these are page-level transients - the route turns a thrown failure into the same
+    // unreadable answer - so both are cached for the retry window, which is what the answer asks the client to wait.
+    for (const answer of [{ kind: "unreadable" as const }, new Error("connect ECONNREFUSED 10.0.0.1:3306")]) {
+      const res = await request(appWith(fakeService(answer)).app).get("/api/company-seo/directory/cedar-labs");
+      expect(res.headers["cache-control"]).toBe("public, max-age=60, s-maxage=60");
     }
   });
 
@@ -145,4 +307,25 @@ describe("company SEO routes", () => {
     expect(res.status).toBe(503);
     expect(JSON.stringify(res.body)).not.toContain("ER_ACCESS");
   });
+
+describe("company SEO directory cache lifetime override", () => {
+  it("keeps 60 seconds by default and only accepts a readable non-negative override", async () => {
+    const { companySeoDirectoryTtlMs, COMPANY_SEO_DIRECTORY_TTL_MS } = await import("./companySeoRoutes");
+    expect(companySeoDirectoryTtlMs({})).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "0" })).toBe(0);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: " 250 " })).toBe(250);
+    // An unreadable or negative value falls back rather than disabling the cache by accident.
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "soon" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+    expect(companySeoDirectoryTtlMs({ COMPANY_SEO_DIRECTORY_TTL_MS: "-1" })).toBe(COMPANY_SEO_DIRECTORY_TTL_MS);
+  });
+
+  it("serves a freshly written row immediately when the lifetime is zero, which is what the journeys need", async () => {
+    const { createCompanySeoDirectoryCache } = await import("./companySeoRoutes");
+    let version = 1;
+    const cache = createCompanySeoDirectoryCache(async () => ({ version }), { ttlMs: 0 });
+    expect(await cache.read()).toEqual({ version: 1 });
+    version = 2;
+    expect(await cache.read()).toEqual({ version: 2 });
+  });
+});
 });

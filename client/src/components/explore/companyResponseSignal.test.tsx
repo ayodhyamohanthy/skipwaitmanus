@@ -46,6 +46,14 @@ describe("CompanyResponseSignal", () => {
     mount();
     expect(await screen.findByText("1 day")).toBeTruthy();
   });
+  // COMPANY-signal-referral-words (D-1520, D-180): the block speaks in public referral words, never "askers"/"asks".
+  it("uses referral wording in its intro and shown-state label, never askers or asks", async () => {
+    respond(200, { signal: { state: "shown", usualFirstReplyDays: 2, answeredThisMonth: 12, referrersInside: 3 } });
+    mount();
+    expect(await screen.findByText("What to expect when you request a referral here – from real activity, updated monthly.")).toBeTruthy();
+    expect(screen.getByText("referral requests answered this month")).toBeTruthy();
+    expect(screen.getByTestId("company-response-signal").textContent).not.toMatch(/askers|asks answered/i);
+  });
   it("insufficient: hides every figure and says Not enough data yet", async () => {
     respond(200, { signal: { state: "insufficient" } });
     mount();

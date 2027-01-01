@@ -2,8 +2,8 @@
  * AGENT-PAY-backend (D-443, D-475): bounded, user-scoped agent payment and
  * spend grants over the existing banded checkout and referral-spend paths.
  *
- * Nothing here turns the capability on: AGENT_PAYMENT_GRANTS_ENABLED stays
- * false until AGENT-PAY-release proves it on the sandbox. Card entry and 3-D
+ * AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc; false is the
+ * one-line rollback. Card entry and 3-D
  * Secure always stay on Chargebee's hosted page with the person present; this
  * module never sees or stores card data and never charges a saved card.
  */
@@ -123,7 +123,10 @@ export async function readAgentPaymentGrant(db: Db, userId: number, grantId: num
 /**
  * POST /api/seeker/agents/:id/payment-grant. Validates the strict shared
  * settings contract, writes only the payment columns and never resets the
- * lifetime `paidReferralsSpent` counter on settings, pause or revoke.
+ * lifetime `paidReferralsSpent` counter on settings, pause or revoke. A cap
+ * below the referrals already spent is refused while spending is on, because
+ * the counter never resets and the panel would read "Used 2 of 1"; turning
+ * spending off (cap 0) stays allowed.
  */
 export async function writeAgentPaymentGrant(db: Db, userId: number, grantId: number, rawSettings: unknown): Promise<AgentPaymentGrantState> {
   const parsed = agentPaymentGrantSettingsSchema.safeParse(rawSettings);
@@ -131,6 +134,10 @@ export async function writeAgentPaymentGrant(db: Db, userId: number, grantId: nu
   return db.transaction(async tx => {
     const [locked] = await tx.select().from(seekerAgentGrants).where(and(eq(seekerAgentGrants.id, grantId), eq(seekerAgentGrants.userId, userId))).limit(1).for("update");
     if (!locked) throw new AgentPaymentError("not_found", 404, "Unknown agent");
+    if (parsed.data.allowPaidBalanceSpend && parsed.data.maxReferralsPerGrant < locked.paidReferralsSpent) {
+      const spent = locked.paidReferralsSpent;
+      throw new AgentPaymentError("invalid_settings", 400, `You have already used ${spent} referrals from this cap. Choose ${spent} or more, or turn paid spending off.`);
+    }
     await tx.update(seekerAgentGrants).set(paymentSettingsColumns(parsed.data))
       .where(and(eq(seekerAgentGrants.id, grantId), eq(seekerAgentGrants.userId, userId)));
     return { settings: parsed.data, spentReferrals: locked.paidReferralsSpent };
@@ -687,7 +694,7 @@ export type AgentPaymentRouteOptions = {
   checkout?: () => AgentCheckoutRuntime;
 };
 
-/** Production wiring: real DB and existing banded checkout store; switch off until release. */
+/** Production wiring: real DB and existing banded checkout store; AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc; false is the rollback. */
 export function createAgentPaymentRouteDeps(getDatabase: () => Promise<Db | null>, options: AgentPaymentRouteOptions = {}): AgentPaymentRouteDeps {
   const database = async (): Promise<Db> => {
     const db = await getDatabase();

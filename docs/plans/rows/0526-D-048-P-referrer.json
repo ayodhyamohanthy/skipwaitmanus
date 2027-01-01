@@ -1,0 +1,15 @@
+{
+  "id": "D-048-P-referrer",
+  "title": "D-048 phase 3 referrer lane packet: its cluster rows from the split, with owned paths",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-referrer.md",
+  "tier": 3,
+  "lane": "d048-packets",
+  "branch": "agent/queue/d048-p-referrer",
+  "status": "done",
+  "dependsOn": [
+    "D-048-phase-3"
+  ],
+  "note": "Packet-only (D-134): packet prepared; six child rows below were added exactly from docs/plans/D-048-phase-3-split.md.",
+  "epic": "D-048-p3"
+}

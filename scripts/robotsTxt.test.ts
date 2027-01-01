@@ -4,6 +4,19 @@ import { describe, expect, it } from "vitest";
 const robots = readFileSync(new URL("../client/public/robots.txt", import.meta.url), "utf8");
 const agents = [...robots.matchAll(/^User-agent:\s*(.+)$/gim)].map(m => m[1]!.trim());
 
+// This single-group source uses prefix rules and $ for an exact request target.
+function crawlerMayRead(target: string): boolean {
+  const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {
+    const pattern = match[2] ?? "";
+    const exact = pattern.endsWith("$");
+    const prefix = exact ? pattern.slice(0, -1) : pattern;
+    if (exact ? target !== prefix : !target.startsWith(prefix)) return [];
+    return [{ allow: match[1] === "Allow", specificity: prefix.length }];
+  });
+  const longest = Math.max(0, ...matches.map(rule => rule.specificity));
+  return matches.length === 0 || matches.some(rule => rule.allow && rule.specificity === longest);
+}
+
 describe("robots.txt welcomes search and AI crawlers", () => {
   it("names the major search and AI crawlers", () => {
     for (const bot of ["Googlebot", "Google-Extended", "Bingbot", "Baiduspider", "YandexBot", "GPTBot", "ClaudeBot", "PerplexityBot"]) {
@@ -27,5 +40,57 @@ describe("robots.txt welcomes search and AI crawlers", () => {
 
   it("lists the sitemap", () => {
     expect(robots).toContain("Sitemap: https://skipwait.me/sitemap.xml");
+  });
+
+  // AGENT-READ-company-bonus (D-443, D-374): the two public company-bonus reads are open to agents.
+  it("opens the public company-bonus reads while keeping the rest of /api closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/company-bonuses");
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    const apiAllows = allows.filter(allow => allow.startsWith("/api/"));
+    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-bonuses"]) {
+      expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
+    }
+  });
+
+  // AGENT-READ-demand-list (D-443, D-086): the two public demand reads are open to agents.
+  it("opens the public company-demand reads while keeping the rest of /api closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/company-demand");
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    const apiAllows = allows.filter(allow => allow.startsWith("/api/"));
+    for (const path of ["/api/company-referrals", "/api/credits", "/api/admin/company-demand"]) {
+      expect(apiAllows.some(allow => path.startsWith(allow)), path).toBe(false);
+    }
+  });
+
+  // AGENT-READ-robots-public-reads (D-443): the public reads llms.txt documents are open to agents.
+  it("opens the documented public reads while keeping nested and private /api paths closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    for (const path of [
+      "/api/opportunities",
+      "/api/drives",
+      "/api/public-proof",
+      "/api/landing/wordmarks",
+      "/api/safety-report-reasons",
+      "/api/locations/default",
+      "/api/locations/near",
+      "/api/mcp/public",
+    ]) {
+      expect(allows, path).toContain(`${path}$`);
+      expect(crawlerMayRead(path), path).toBe(true);
+    }
+    for (const path of [
+      "/api/opportunities/mine",
+      "/api/drives/co-host",
+      "/api/drives/acme/close",
+      "/api/safety-reports",
+      "/api/mcp",
+      "/api/mcp/tools",
+      "/api/agent/v1",
+      "/api/admin/company-bonuses",
+    ]) {
+      expect(crawlerMayRead(path), path).toBe(false);
+    }
   });
 });

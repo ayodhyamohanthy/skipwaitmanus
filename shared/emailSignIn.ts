@@ -3,6 +3,7 @@
 // reaches the server, logs or a Referer header; /sign-in reads it and spends the code only on a button click,
 // so a mail scanner that opens the link spends nothing. Packet: docs/plans/AUTH-email-link-code.md.
 import { z } from "zod";
+import { safeSignInReturnTo } from "./authReturnTo";
 
 /** AUTH-email-link-release switch (D-223). Server and client read this one value. */
 export const EMAIL_SIGN_IN_LINK_ENABLED = true;
@@ -11,6 +12,8 @@ export const EMAIL_SIGN_IN_LINK_ENABLED = true;
 export type EmailLinkPlane = "s" | "r";
 
 export type EmailSignInLink = { readonly email: string; readonly code: string; readonly plane: EmailLinkPlane };
+/** D-1101: the link may carry the same-site page that asked for sign-in, in the query only. */
+export type EmailSignInLinkInput = EmailSignInLink & { readonly returnTo?: string };
 
 /** The fragment marker that tells /sign-in this is an emailed link. */
 export const EMAIL_LINK_MARKER = "email-link";
@@ -26,11 +29,18 @@ const linkSchema = z.object({
   plane: z.enum(["s", "r"]),
 }).strict();
 
-/** The link put in the email: `<origin>/sign-in#email-link&e=<email>&c=<code>&p=<plane>`. */
-export function emailSignInLink(origin: string, link: EmailSignInLink): string {
+/**
+ * The link put in the email: `<origin>/sign-in[?returnTo=<encoded>]#email-link&e=<email>&c=<code>&p=<plane>`.
+ * D-1101: an optional same-site returnTo (validated here too, so an unsafe value is never put in the link) rides
+ * in the query; the fragment still carries only the email, code and plane. Without one the link is unchanged.
+ */
+export function emailSignInLink(origin: string, link: EmailSignInLinkInput): string {
   const parsed = linkSchema.parse({ email: link.email, code: link.code, plane: link.plane });
   const params = new URLSearchParams({ e: parsed.email, c: parsed.code, p: parsed.plane });
-  return `${origin.replace(/\/+$/, "")}/sign-in#${EMAIL_LINK_MARKER}&${params.toString()}`;
+  const base = origin.replace(/\/+$/, "");
+  const returnTo = safeSignInReturnTo(link.returnTo, base);
+  const query = returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
+  return `${base}/sign-in${query}#${EMAIL_LINK_MARKER}&${params.toString()}`;
 }
 
 /** Reads a `location.hash`; null unless it is a well-formed emailed link. */

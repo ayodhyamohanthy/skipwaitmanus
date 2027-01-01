@@ -8,9 +8,9 @@ import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { GoalAppShell, GoalButton, GoalField, GoalJobTitleLink, GoalNextStep, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { saveAskPrefill } from "@/lib/askPrefill";
-import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
+import { CompanySeoRequestError, useCompanySeo, useCompanySeoMetadata, useCompanySeoRetryWait } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerVerifyLink } from "@/components/refer/ReferrerVerifyLink";
 import NotFound from "./NotFound";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 
@@ -38,6 +38,7 @@ export function CompanySeoWorldwidePage({ domain }: { domain: string }) {
 function WorldwideCompany({ lookup }: { lookup: WorldwideLookup }) {
   const query = useCompanySeo(lookup);
   const online = useOnlineStatus();
+  const retryWaiting = useCompanySeoRetryWait(query.error);
   const [, navigate] = useLocation();
   const document = query.document;
   // Directory resolution is navigation, never content under a worldwide canonical.
@@ -52,9 +53,9 @@ function WorldwideCompany({ lookup }: { lookup: WorldwideLookup }) {
       <Link href="/explore" className={TEXT_LINK}>All companies</Link>
       {current ? <WorldwideContent key={lookup.domain} document={current} online={online} retry={query.refetch} /> : <div className="mt-6" aria-live="polite">
         {!online ? <p role="status" className="text-g-body text-g-ink-2">You’re offline. Connect to load this company’s current jobs.</p>
-          : query.isError || (!query.isPending && !query.redirectPath) ? <p role="alert" className="text-g-body text-g-ink-2">We couldn’t load this company’s current jobs. Try again or search for another company.</p>
+          : query.isError || (!query.isPending && !query.redirectPath) ? <p role="alert" className="text-g-body text-g-ink-2">{query.error instanceof CompanySeoRequestError ? query.error.message : "We couldn’t load this company’s current jobs. Try again or search for another company."}</p>
           : <div role="status" aria-label={query.redirectPath ? "Opening the company page" : "Loading company jobs"}><GoalSkeletonRows density="company" count={3} className="px-0" /></div>}
-        {!query.isPending && !query.redirectPath ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : undefined} onClick={query.refetch}>Try again</GoalButton> : null}
+        {!query.isPending && !query.redirectPath ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : retryWaiting ? "Wait for the server’s retry window before trying again" : undefined} onClick={query.refetch}>Try again</GoalButton> : null}
       </div>}
     </main>
   </GoalAppShell>;
@@ -94,7 +95,7 @@ function WorldwideContent({ document, online, retry }: { document: IdentifiedDoc
         {document.sources.map(source => <li key={source.key} className="break-words"><a href={source.boardUrl} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>Open {document.name}’s {source.provider} careers source<span className="sr-only"> (opens in a new tab)</span></a>{" · Checked "}<GoalNum>{formatDay(source.checkedAt)}</GoalNum></li>)}
       </ul> : null}
     </section>
-    <p className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2">Work at {document.name}? <Link href={referrerSignInHref(`/companies/${document.identity.domain}`)} className={TEXT_LINK}>Verify your work email to give referrals</Link>. You decide each request.</p>
+    <div className="mt-6 border-t border-g-hairline pt-4 text-g-meta text-g-ink-2">Work at {document.name}? <ReferrerVerifyLink companyDomain={document.identity.domain} className={TEXT_LINK}>Verify your work email to give referrals</ReferrerVerifyLink>. You decide each request.</div>
   </>;
 }
 

@@ -2,6 +2,7 @@
 // CIRCLE-ui (D-476, D-477): /circles and /circles/join/:code. FICTIONAL companies and circles only; no member
 // identity ever appears on the screen or crosses the boundary.
 import React from "react";
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +25,12 @@ const routeState = { path: "/circles" };
 vi.mock("wouter", () => ({
   useLocation: () => [routeState.path, vi.fn()],
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode } & Record<string, unknown>) => <a href={href} {...rest}>{children}</a>,
+}));
+// D-160000000: the passkey control's own availability call and ceremony are pinned in ReferrerPasskeySignIn.test.tsx;
+// here it renders a plain marker so the signed-out gates stay a no-network-read check and expose their returnTo.
+vi.mock("@/pages/goal/sign-in/ReferrerPasskeySignIn", () => ({
+  ReferrerPasskeySignInLink: ({ returnTo, primary }: { returnTo: string; primary?: boolean }) =>
+    <button type="button" data-return-to={returnTo} data-primary={String(primary)}>Use a passkey</button>,
 }));
 
 import type { ReferralCircleCompanyAggregate, ReferralCircleSummary } from "@shared/referralCircles";
@@ -101,11 +108,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("/circles signed out and empty", () => {
-  it("opens with the goal line, one next step, one sign-in commit and no private list", () => {
+  it("opens with the goal line, one next step, one sign-in commit, the referrer door and passkey paths, and no private list", async () => {
     const { container } = mount();
     assertGoalPage(container, pageContract());
     expect(screen.getByText(/Aggregate only · Members never see who works where/)).toBeTruthy();
     expect(screen.getByText(/Your own employer is never shown to you/)).toBeTruthy();
+    expect(screen.getByText(/Give referrals\? You can/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fcircles");
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-return-to")).toBe("/circles");
+    expect(passkey.getAttribute("data-primary")).toBe("false");
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create circle" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Your circles" })).toBeNull();
@@ -287,12 +299,17 @@ describe("aggregate-only coverage", () => {
 });
 
 describe("/circles/join/:code", () => {
-  it("signed out: opens with the goal line and one sign-in commit, keeping the invite in the address", () => {
+  it("signed out: opens with the goal line and one sign-in commit, keeping the invite in the address and the referrer paths", async () => {
     routeState.path = `/circles/join/${CODE}`;
     const { container } = mount();
     assertGoalPage(container, pageContract());
     expect(screen.getByText(/Sign in to join the circle you were invited to/)).toBeTruthy();
     expect(screen.getByText(/stays in the address bar/)).toBeTruthy();
+    expect(screen.getByText(/Give referrals\? You can/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe(`/refer?returnTo=%2Fcircles%2Fjoin%2F${CODE}`);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-return-to")).toBe(`/circles/join/${CODE}`);
+    expect(passkey.getAttribute("data-primary")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(auth.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -323,5 +340,18 @@ describe("/circles/join/:code", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Join circle" }));
     expect((await screen.findByRole("alert")).textContent).toBe("This circle has reached its 500-member limit.");
+  });
+});
+
+describe("signed-out referrer sign-in paths (D-160000000)", () => {
+  it("GoalCircles.tsx uses referDoorHref and the lazy ReferrerPasskeySignInLink on both signed-out gates", () => {
+    const source = readFileSync("client/src/pages/goal/circles/GoalCircles.tsx", "utf8");
+    expect(source).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+    expect(source).toContain("ReferrerPasskeySignInLink = lazy(");
+    expect(source).toContain('import("../sign-in/ReferrerPasskeySignIn")');
+    expect(source).toContain('referDoorHref("/circles")');
+    expect(source).toContain("referDoorHref(`/circles/join/${code}`)");
+    expect(source).toMatch(/<ReferrerPasskeySignInLink returnTo="\/circles" primary=\{false\} \/>/);
+    expect(source).toMatch(/<ReferrerPasskeySignInLink returnTo=\{`\/circles\/join\/\$\{code\}`\} primary=\{false\} \/>/);
   });
 });

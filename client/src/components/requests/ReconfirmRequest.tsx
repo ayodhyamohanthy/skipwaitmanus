@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { GoalButton } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { ASK_RECONFIRM_ENABLED } from "@shared/askReconfirm";
 import { ASK_RECONFIRM_COST, ASK_RECONFIRM_ERROR, ASK_RECONFIRM_PROMPT } from "@shared/moneyCopy";
 import { reconfirmRequest, type ReferralRequest } from "./requestsApi";

@@ -4,9 +4,10 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { isKnownRoute, KNOWN_ROUTE_PATTERNS, onRequest } from "../functions/_middleware";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
-import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import * as companySeoContract from "../shared/companySeo";
+import * as groupPlanPagesContract from "../shared/groupPlanPages";
 
 /**
  * The route tables are the contract that keeps skipwait.me from advertising an
@@ -131,10 +132,60 @@ describe("the worldwide company door launches only with its feature", () => {
   });
 });
 
+describe("the Group Plan pages answer only with their switch (GROUP-buyer-ui, D-826)", () => {
+  const groupPaths = ["/groups", "/groups/", "/groups/claim", "/groups/claim/a1b2c3", "/groups/permissions"];
+
+  it("answers every /groups page as an unknown path (404) while Group Plan is off", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/groupPlanPages", () => ({ ...groupPlanPagesContract, GROUP_PLAN_PAGES_ENABLED: false }));
+    try {
+      const off = await import("../functions/_middleware");
+      for (const pathname of groupPaths) {
+        expect(off.isKnownRoute(pathname), pathname).toBe(false);
+        const response = await off.onRequest(companyPageContext(pathname));
+        expect(response.status, pathname).toBe(404);
+      }
+      for (const pathname of ["/", "/jobs", "/explore/acme", "/requests"]) expect(off.isKnownRoute(pathname), pathname).toBe(true);
+      const offRoutes = await import("../shared/publicRoutes");
+      const listed = [...offRoutes.PUBLIC_ROUTES, ...offRoutes.ENTRY_ROUTES].map(route => route.route);
+      for (const route of groupPlanPagesContract.GROUP_PLAN_PAGE_ROUTES) expect(listed, route).not.toContain(route);
+    } finally {
+      vi.doUnmock("../shared/groupPlanPages");
+      vi.resetModules();
+    }
+  });
+
+  it("serves the /groups pages once the release turns Group Plan on (entry pages keep their noindex meta)", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/groupPlanPages", () => ({ ...groupPlanPagesContract, GROUP_PLAN_PAGES_ENABLED: true }));
+    try {
+      const on = await import("../functions/_middleware");
+      for (const pathname of groupPaths) {
+        expect(on.isKnownRoute(pathname), pathname).toBe(true);
+        const response = await on.onRequest(companyPageContext(pathname));
+        expect(response.status, pathname).toBe(200);
+      }
+      expect(on.isKnownRoute("/groups/quote/1")).toBe(false);
+      const onRoutes = await import("../shared/publicRoutes");
+      const entries = onRoutes.ENTRY_ROUTES.map(route => route.route);
+      for (const route of groupPlanPagesContract.GROUP_PLAN_PAGE_ROUTES) expect(entries, route).toContain(route);
+    } finally {
+      vi.doUnmock("../shared/groupPlanPages");
+      vi.resetModules();
+    }
+  });
+});
+
 describe("the indexable surface stays inside the screens that exist", () => {
   it("only advertises paths the app can render", () => {
     for (const { route } of PUBLIC_ROUTES) {
       expect(isKnownRoute(route), `${route} is advertised for indexing but is not a real screen`).toBe(true);
+    }
+  });
+
+  it("only declares entry routes the app can render (QUALITY-signed-in-routes-identity)", () => {
+    for (const { route } of ENTRY_ROUTES) {
+      expect(isKnownRoute(route), `${route} is an entry route but is not a real screen`).toBe(true);
     }
   });
 

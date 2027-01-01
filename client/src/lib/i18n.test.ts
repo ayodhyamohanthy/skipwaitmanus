@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderHook } from "@testing-library/react";
-import { getLanguage, selectableLanguages, setLanguage, UNTRANSLATED_UI_LANGUAGES, useT } from "./i18n";
+import { getLanguage, selectableLanguages, setLanguage, skipLinkLabel, UNTRANSLATED_UI_LANGUAGES, useT } from "./i18n";
 
 // D-093 packet §5.3 red-first tests. They fail on main because ./i18n does not
 // exist yet.
@@ -58,8 +58,48 @@ describe("D-093 i18n store", () => {
     unmount();
   });
 
+  // I18N-lang-hydration (owner, 26 Dec 2026): the server publishes lang="es" and lang="pt-BR" on the locale
+  // landings and hydration reset both to "en", because the store's default is English and the effect wrote it
+  // unconditionally. A screen reader on the Spanish page announced it as English.
+  it("leaves the route's own language on the document when nobody has chosen one", () => {
+    window.history.pushState({}, "", "/es");
+    document.documentElement.lang = "es";
+    const { unmount } = renderHook(() => useT());
+    expect(document.documentElement.lang).toBe("es");
+    unmount();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("lets a chosen language win over the route's own", () => {
+    window.history.pushState({}, "", "/pt-br");
+    document.documentElement.lang = "pt-BR";
+    // es is a reviewed, storable choice; hi is not visible yet, so it would be ignored by the store and prove nothing.
+    setLanguage("es");
+    const { unmount } = renderHook(() => useT());
+    expect(document.documentElement.lang).toBe("es");
+    unmount();
+    window.history.pushState({}, "", "/");
+    globalThis.localStorage?.clear();
+    setLanguage("en", { persistLocal: false });
+  });
+
   it("useT looks up the active language and returns plain text", () => {
     const { result } = renderHook(() => useT());
     expect(result.current("shell.brand")).toBe("SkipWait");
+  });
+});
+
+describe("the skip link speaks the page's language", () => {
+  // The skip link is the first Tab stop and lives in the document's own HTML, so it shipped English
+  // on the /es and /pt-br landings while everything around it was translated.
+  it("is Spanish on the Spanish landing, Portuguese on the Portuguese one, and English otherwise", () => {
+    expect(skipLinkLabel("es")).toBe("Saltar al contenido principal");
+    expect(skipLinkLabel("pt")).toBe("Pular para o conteúdo principal");
+    expect(skipLinkLabel("en")).toBe("Skip to main content");
+  });
+
+  it("falls back to the English label rather than to silence when a language has no catalogue entry", () => {
+    // A language with no registered tree must read English, never an empty first Tab stop.
+    expect(skipLinkLabel("de")).toBe("Skip to main content");
   });
 });

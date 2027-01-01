@@ -1,0 +1,23 @@
+{
+  "id": "REFER-coverage-invite-header-return",
+  "title": "A seeker's company-coverage invite link (/referrer?company=<domain>&source=coverage&invite=<code>) loses the company and invite code on the header links: AppShell's signed-out Sign in opens /refer?returnTo=%2Freferrer-setup and GoalShell's Refer / Give a referral opens bare /refer, so the work-email sign-in lands on /referrer-setup and the seeker's coverage reward is never fulfilled, while the page's own buttons keep the link (D-064, D-1004, D-1281, D-1322, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-coverage-invite-header-return.md",
+  "tier": 2,
+  "lane": "refer-coverage-invite-header-return",
+  "branch": "agent/queue/refer-coverage-invite-header-return",
+  "status": "done",
+  "syncedTo": "D-1340",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/AppShell.tsx",
+    "client/src/components/appShell.test.tsx",
+    "client/src/pages/loginRule.test.tsx",
+    "docs/plans/REFER-coverage-invite-header-return.md",
+    "docs/plans/rows/1619-REFER-coverage-invite-header-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-064 supply focus: referrer supply at the companies seekers ask for most; D-064, D-429, D-1004, D-990, D-1002, D-1281, D-1322, D-437, D-153, D-434, D-200), 27 Dec 2026, main 0315fc751, live web 30d27af75c9e, API 85b9eb3f7be3. Live readback signed out at 390x844 and 1280x840 of https://skipwait.me/referrer?company=acme.com&source=coverage&invite=TESTCODE123456 (the CoverageInviteSheet.tsx:17 shape): header Sign in -> /refer?returnTo=%2Freferrer-setup at both widths; desktop sidebar Refer and phone bar Give a referral Work email only -> /refer; body Set up as a referrer and Preview incoming referral requests -> /refer?returnTo=%2Freferrer%3Fcompany%3Dacme.com%26source%3Dcoverage%26invite%3DTESTCODE123456. Code main 0315fc751: /referrer renders in AppShell (App.tsx:347-349); AppShell.tsx:59 computes referDoorHref = referDoorHref(referrerPageReturnTo(path+search)); :83 uses it for signed-out Sign in; referrerPageReturnTo (referrerSignIn.ts:59-67) keeps only /referrer?request=<n> via referDoorRequestId and returns /referrer-setup otherwise, dropping company and invite. GoalShell.tsx:208 defaults giveReferralHref = REFER_DOOR_ROUTE (/refer), rendered at :304 (rail) and :364 (phone bar); AppShell's GoalShell call (:98-116) passes no giveReferralHref. Cost: GoalReferrer.tsx:337-341 normalises company (normalizeAlertDomain) and invite (/^[A-Za-z0-9_-]{1,64}$/); :379-381 stores the invite for /verify; :397 posts verify-work-email with inviteCode; GoalReferrerCodeForm.tsx:34-45 copies invite out of the sign-in returnTo and removes it when absent; server/privateReferralRoutes.ts:1034-1044 fulfils the coverage invitation and rewards the invitee's seeker only with inviteCode; SUPPLY_REWARD_RULES (shared/supplyReward.ts:8-10) is 3 extra requests per company, cap 3 a month, 90-day expiry. Body buttons already keep the link via doorHref = referDoorHref(currentPath) (GoalReferrer.tsx:329-330, 471, 491). Not covered: REFER-request-verify-return (D-1281, merged PR #5984) keeps only request=<n>; SHELL-appshell-signin-return (D-1322) is non-referrer AppShell routes; REFER-coverage-invite-goal-otp/signed-in/sender/claim/domain-family (D-990, D-1002, D-1004) are done and cover the page's own paths; no open PR touches referrerSignIn.ts or appShell.test.tsx; open PR #5315 touches AppShell.tsx for offline chunk reload only. Fix per packet: in referrerPageReturnTo keep a valid coverage invite behind request precedence (path /referrer, company via normalizeAlertDomain, invite /^[A-Za-z0-9_-]{1,64}$/ -> /referrer?company=<normalised>&invite=<code>; invalid pairs and unknown params including source fall back to /referrer-setup); pass giveReferralHref={onReferrerSurface ? referrerDoorHref : undefined} to GoalShell from AppShell; red-first tests in referrerSignIn.test.ts and appShell.test.tsx; keep loginRule pins and D-1281 request pins green; no login, API, server, schema, migration, switch, env, dependency, price, money, identity, privacy, legal or ranking change."
+}

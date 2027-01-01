@@ -41,6 +41,7 @@ const fetchMock = vi.fn(async (url: string) => {
     if (!reply || reply === "hang") return new Promise<never>(() => undefined);
     return { ok: reply.status < 400, status: reply.status, json: async () => reply.body };
   }
+  if (url.endsWith("/api/referrer/home")) return { ok: true, status: 200, json: async () => ({ home: { routing: { state: "at_capacity" } } }) };
   return { ok: true, status: 200, json: async () => (url.includes("scope=new") ? { requests: newRows } : { requests: [] }) };
 });
 const inboxCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals/inbox")).length;

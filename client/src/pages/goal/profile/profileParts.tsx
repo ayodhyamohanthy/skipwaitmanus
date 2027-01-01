@@ -7,6 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { CircleAlert, ExternalLink, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { GoalButton, GoalIconButton } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { WORK_KINDS, WORK_VISIBILITY_LABELS, workKindLabel, type WorkItem, type WorkKind } from "@/components/profile/workItems";
 import type { ProfileVisibility } from "@/components/profile/profileVisibility";
 import { readApiJson } from "@/lib/apiResponse";
@@ -94,13 +95,14 @@ export function TextField({ id, label, help, readOnly, ...rest }: { id: string; 
 
 /** Phone: bottom sheet over a scrim. Desktop: a centred 480px panel. */
 export function GoalDialog({ title, eyebrow, onClose, children }: { title: string; eyebrow?: string; onClose(): void; children: ReactNode }) {
+  useSheetBackClose(true, onClose);
   return (
     <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }} modal>
       <Dialog.Portal>
         <Dialog.Overlay className="animate-g-fade-in fixed inset-0 z-40 bg-g-scrim motion-reduce:animate-none" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="g-scope animate-g-sheet-in fixed inset-x-0 bottom-0 z-50 max-h-[92vh] overflow-y-auto rounded-t-[12px] bg-g-surface px-4 pt-3 pb-5 font-g-sans text-g-ink motion-reduce:animate-none gdesk:inset-x-auto gdesk:top-1/2 gdesk:bottom-auto gdesk:left-1/2 gdesk:w-[480px] gdesk:-translate-x-1/2 gdesk:-translate-y-1/2 gdesk:rounded-g-tile gdesk:p-6 gdesk:shadow-g-drawer"
+          className="g-scope animate-g-sheet-in fixed inset-x-0 bottom-0 z-50 max-h-[92vh] overflow-y-auto rounded-t-[12px] bg-g-surface px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] font-g-sans text-g-ink motion-reduce:animate-none gdesk:inset-x-auto gdesk:top-1/2 gdesk:bottom-auto gdesk:left-1/2 gdesk:w-[480px] gdesk:-translate-x-1/2 gdesk:-translate-y-1/2 gdesk:rounded-g-tile gdesk:p-6 gdesk:shadow-g-drawer"
         >
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">

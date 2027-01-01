@@ -3,15 +3,15 @@
 // never enters a sign-in return path, analytics event or rendered link.
 import { readApiJson } from "@/lib/apiResponse";
 import type { AcceptedAskCost } from "@shared/acceptedAskCost";
-import type { Delegation, SendApproval } from "@shared/groupPlan";
+import type { Delegation, GroupPlanCandidateProposal } from "@shared/groupPlan";
 
 export const CLAIM_TOKEN_STORAGE_KEY = "skipwait-group-claim-token";
 export const CLAIM_RETURN_PATH = "/groups/claim";
 export const PERMISSIONS_PATH = "/groups/permissions";
 export const GROUP_CONSENT_VERSION = "group-consent-v1";
 
-export type ClaimResolve = { allocationId: number; returnPath: string; signInRequired: boolean };
-export type ClaimConfirm = { ok: true; allocationId: number; alreadyClaimed: boolean };
+export type ClaimResolve = { allocationId: string; returnPath: string; signInRequired: boolean };
+export type ClaimConfirm = { ok: true; allocationId: string; alreadyClaimed: boolean };
 export type CandidateProposalQuote = {
   acceptedCost: AcceptedAskCost;
   coverageStatus: "covered" | "waiting_for_company_coverage";
@@ -19,7 +19,7 @@ export type CandidateProposalQuote = {
 };
 export type CandidateProposalView = {
   role: "candidate";
-  proposal: SendApproval;
+  proposal: GroupPlanCandidateProposal;
   expired: boolean;
   sendable: boolean;
   quote: CandidateProposalQuote | null;
@@ -81,8 +81,8 @@ export async function confirmClaim(token: string): Promise<ClaimConfirm> {
   return request<ClaimConfirm>(`/api/group/claim/${encodeURIComponent(token)}`, jsonPost({}), "We could not claim this seat");
 }
 
-export async function fetchCandidateProposals(signal?: AbortSignal): Promise<SendApproval[]> {
-  const payload = await request<{ proposals?: SendApproval[] }>("/api/group-plans/proposals", { signal }, "We could not load your proposals");
+export async function fetchCandidateProposals(signal?: AbortSignal): Promise<GroupPlanCandidateProposal[]> {
+  const payload = await request<{ proposals?: GroupPlanCandidateProposal[] }>("/api/group-plans/proposals", { signal }, "We could not load your proposals");
   return Array.isArray(payload.proposals) ? payload.proposals : [];
 }
 

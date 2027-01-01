@@ -1,0 +1,26 @@
+{
+  "id": "EXTENSION-mv3-package",
+  "title": "Refer me MV3 browser extension: activeTab-only popup, zero data collection and deterministic zip build (D-427, D-428, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXTENSION-refer-me.md",
+  "tier": 2,
+  "lane": "extension-mv3-package",
+  "branch": "agent/queue/extension-mv3-package",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "EXTENSION-handoff"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "extension/**",
+    "scripts/build-extension.mjs",
+    "scripts/buildExtension.test.ts",
+    "scripts/extensionPopup.test.ts",
+    "docs/plans/EXTENSION-refer-me.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "REFER-queue-stale-request",
+  "title": "A /queue?request=<id> link whose request is no longer in the referrer's inbox — withdrawn, closed, accepted by another colleague or never theirs — is silently ignored: the deep-link effect returns when requests.find(id) misses (MyCompanyInbox.tsx:228-234), the URL keeps ?request=<id>, and the page shows the general queue or plain empty state with no sentence that the linked request is gone (D-1390, D-1356, D-1386, D-1345)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-stale-request.md",
+  "tier": 2,
+  "lane": "refer-queue-stale-request",
+  "branch": "agent/queue/refer-queue-stale-request",
+  "status": "done",
+  "syncedTo": "D-1390",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/myCompanyInbox.staleRequest.test.tsx",
+    "docs/plans/REFER-queue-stale-request.md",
+    "docs/plans/rows/1645-REFER-queue-stale-request.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept; D-1356, D-1386, D-1345, D-1118, D-1396, D-437, D-153, D-434, D-200), 28 Dec 2026, main e30df91e7. /queue?request=<id> arrives from /referrer-home queued-request rows (GoalReferrerHome.tsx:144), shared-request resolve nextHref (server/requestShareStore.ts:422) and the signed-out gate preserving the id through door/passkey (MyCompanyInbox.tsx:120-125,364-366; D-1356), and both sign-in helpers keep /queue?request=<n> (referrerSignIn.ts:113-118,130-141). MyCompanyInbox reads requestedId = Number(requestParam) (:120-121); the deep-link effect (:227-234) returns unless verified, positive integer, requests non-empty and no selection, then requests.find(id) and `if (!requested) return;` (:230-231). Missing id sets no error/notice and keeps the URL: with rows it renders Your next step / Read next request and the list plus desktop placeholder Pick a request to read it. (:433-441,501); with no rows the routing empty states (:410-430). The alert at :353 only shows error when requests.length && !loadFailed && !selected and nothing sets it for a missing id; :409 is the failed-load state only. Sibling /referrer?request=<id> states its unavailable alert (D-1345) and /email-review states unavailable too. Not covered: D-1356 return through door/sign-in, open REFER-queue-verify-return PR (unverified gate drop), D-1386 routing-read failure empty state, D-1118/D-1396 accept/decline race copy, D-1345 claimed-review load error; board (1,638 row files on main e30df91e7) and open PRs checked 28 Dec 2026. Fix per packet docs/plans/REFER-queue-stale-request.md: after a successful inbox load (verified, not loading, not loadFailed), a valid positive integer request id not in requests shows one honest alert/notice above the list and in the empty-state body (linked referral request is no longer in the queue; may have been withdrawn, closed or accepted by another verified colleague), keeps the URL, no new request/retry, cleared when the person selects a row, opens the next request or the id appears; present-request auto-select/redirect, invalid/absent params and all other states unchanged; red-first myCompanyInbox.staleRequest.test.tsx; no API, server, route, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; no copy change outside this notice."
+}

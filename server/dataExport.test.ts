@@ -15,6 +15,22 @@ describe("buildExportZip", () => {
     expect(JSON.parse(strFromU8(files["profile.json"]))).toBeNull();
     expect(strFromU8(files["README.txt"])).toContain("account.json");
   });
+  it("writes the later person-owned sections and lists each one in README", () => {
+    const zip = buildExportZip({
+      generatedAt: "2026-12-20T00:00:00.000Z", format: "skipwait.me-personal-data-export-v1",
+      account: { id: 1 }, accountPreferences: [{ timeZone: "UTC" }], jobAlerts: { savedSearches: [], watchedCompanies: [] },
+      consents: { openReferrals: [], referrerSearch: [], referrerSearchExclusions: [], talentDiscovery: [], hiddenCompanies: [] },
+      agentGrants: { grants: [], pausedAt: null, updatedAt: null }, referrerRequests: { requests: [], transitions: [] },
+      passkeys: [], shareCards: [], fastTrackLinks: [], personalInvites: [], requestShareLinks: [],
+    });
+    const files = unzipSync(new Uint8Array(zip));
+    const readme = strFromU8(files["README.txt"]);
+    for (const section of ["accountPreferences", "jobAlerts", "consents", "agentGrants", "referrerRequests", "passkeys", "shareCards", "fastTrackLinks", "personalInvites", "requestShareLinks"]) {
+      expect(files[`${section}.json`]).toBeDefined();
+      expect(readme).toContain(`- ${section}.json`);
+    }
+    expect(JSON.parse(strFromU8(files["jobAlerts.json"]))).toEqual({ savedSearches: [], watchedCompanies: [] });
+  });
   it("refuses to build past the 10 MB cap", () => {
     const noise = randomBytes(12 * 1024 * 1024).toString("base64");
     expect(() => buildExportZip({ big: noise })).toThrow(RangeError);

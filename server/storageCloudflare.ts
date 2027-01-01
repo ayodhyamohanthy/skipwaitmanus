@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl as s3GetSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 /**
@@ -78,4 +78,25 @@ export async function storageGetBytes(relKey: string): Promise<Buffer> {
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
   return { key: normalizeKey(relKey), url: await storageGetSignedUrl(relKey) };
+}
+
+/**
+ * ASK-resume-remove (D-1263): delete one stored object. A missing object is already gone, so a
+ * 404/NotFound answer counts as success; any other failure is thrown for the caller to log.
+ */
+export async function storageDelete(relKey: string): Promise<void> {
+  const key = normalizeKey(relKey);
+  try {
+    await client().send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key }));
+  } catch (error) {
+    if (isMissingObject(error)) return;
+    throw error;
+  }
+}
+
+function isMissingObject(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const named = error as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  if (named.name === "NotFound" || named.name === "NoSuchKey") return true;
+  return Number(named.$metadata?.httpStatusCode) === 404;
 }

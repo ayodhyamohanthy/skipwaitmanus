@@ -1,0 +1,15 @@
+{
+  "id": "PICKER-cli-output-drain",
+  "title": "Drain complete picker CLI output to pipes without losing NEXT or changing exit meanings",
+  "row": "D-085",
+  "packet": "docs/plans/PICKER-cli-output-drain.md",
+  "tier": 2,
+  "lane": "picker-output",
+  "branch": "agent/queue/picker-cli-output-drain",
+  "status": "done",
+  "syncedTo": "D-313",
+  "dependsOn": [
+    "PICKER-authoritative-ref-refresh"
+  ],
+  "note": "Separate measured CLI output defect, not allocation logic. Serialize shared next-task.mjs changes after authoritative-ref repair. Manual exact scope exit/flush handling only, NEW nextTaskCliOutputDrain.test.ts, packet Status. Actual CLI >64KiB pipe/file identical complete output red-first including NEXT/error/SYNC/WAIT paths, no read-only remote writes or exit-meaning change. Standalone Claude fixture is diagnostic only, unbound source never adopted. Current qualified task author/reviewer/CI/protected path required, no loader exception."
+}

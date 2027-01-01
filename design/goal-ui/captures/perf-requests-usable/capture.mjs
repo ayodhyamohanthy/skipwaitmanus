@@ -212,6 +212,8 @@ async function capture(phase, number, viewport = PHONE, screenshot = null) {
     result.title = measured.title;
     result.bodyText = measured.bodyText;
     result.fails.push(...evaluateBudget(measured));
+    // BUG-4356: the phone LCP must be the static page heading, not the availability-gated Skippy paragraph.
+    if (viewport === PHONE && result.lcpElement?.tag !== "h1") result.fails.push(`LCP at 390 is not the static page heading: ${result.lcpElement?.tag ?? "unmeasured"}`);
     if (measured.primaryLabel !== "View request") result.fails.push(`Premature or wrong primary action: ${measured.primaryLabel}`);
     if (measured.primaryHref !== "/conversation/4201") result.fails.push(`Primary action href ${measured.primaryHref}`);
     if (!measured.screen) result.fails.push("My Requests screen missing");

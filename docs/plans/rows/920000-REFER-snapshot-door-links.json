@@ -1,0 +1,20 @@
+{
+  "id": "REFER-snapshot-door-links",
+  "title": "Seven no-JS referrer snapshots still send the employee-verify CTA past the /refer door: scripts/prerender-public-pages.tsx /referrer-setup (:678, href=\"/verify\"), /circles (:493, href=\"/verify\"), /suggest-company (:417, href=\"/verify\"), /referrer/find-candidates (:497, href=\"/referrer\" and href=\"/verify\"), /referrer/wall-link (:501, href=\"/referrer\"), /queue (:668, href=\"/referrer\") and /referrer-home (:674, href=\"/referrer\") while the hydrated signed-out page links /refer?returnTo=... and the D-973 pin at scripts/prerenderPublicPages.test.ts:179-189 checks only five routes - send every snapshot employee-verify CTA through ${REFER_DOOR_ROUTE} and extend the pin to all twelve routes (D-920000, D-508 (5), D-973, D-1017, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-snapshot-door-links.md",
+  "tier": 2,
+  "lane": "refer-snapshot-door-links",
+  "branch": "agent/queue/refer-snapshot-door-links",
+  "status": "done",
+  "syncedTo": "D-920000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "docs/plans/REFER-snapshot-door-links.md",
+    "docs/plans/rows/920000-REFER-snapshot-door-links.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - referrer journey: sign-in, review, accept on desktop and phone), 30 Dec 2026, origin/main f23b397d0; live API/web f3b692dbfe. Evidence: D-508 (5) and D-973 put the /refer employer-policy door before any work email; referDoorHref (client/src/lib/referrerSignIn.ts:35-37) returns /refer?returnTo=... (REFER_DOOR_ROUTE = /refer, shared/referDoorContent.ts:28) and GoalReferrerSetup.tsx:229 uses it for the signed-out CTA. The no-JS snapshots in scripts/prerender-public-pages.tsx still bypass it: /referrer-setup (:678, <a href=\"/verify\">Verify your work email</a>); /referrer/find-candidates (:497, <a href=\"/referrer\">Verify a work email to review private referrals</a> and <a href=\"/verify\">Verify your work email</a>); /referrer/wall-link (:501, href=\"/referrer\"); /queue (:668, href=\"/referrer\"); /referrer-home (:674, href=\"/referrer\"); /suggest-company (:417, href=\"/verify\"); /circles (:493, href=\"/verify\"). Live 30 Dec 2026 ~14:20 UTC: GET https://skipwait.me/referrer-setup 200 raw HTML carries /verify | Verify your work email while the same route at 390x844 after hydration links every sign-in control to /refer?returnTo=%2Freferrer-setup (Playwright: Refer, Sign in, Sign in, Give a referralWork email only, Sign in with work email); /explore, /wall, /referrer, /sign-in and /verify snapshots already link /refer (prerender-public-pages.tsx:152,357,361,377,463,467). Pin gap: scripts/prerenderPublicPages.test.ts:179-189 loops only over [/explore, /wall, /referrer, /sign-in, /verify]; agentReadPublicPages.test.ts:206 pins only the /referrer-setup heading copy. Not covered: D-973 owns the five pinned snapshots; D-1017 owns the React components; D-1269 owns the arrival returnTo; REFER-door-entries (D-948) and REFER-door-invite-links (D-987) own other entry lists; /inbox (:519) and /referrer/impact (:556) snapshots carry no links; no row, decision or open PR names the snapshot links of these seven routes. Fix per packet docs/plans/REFER-snapshot-door-links.md: in scripts/prerender-public-pages.tsx change each employee-verify CTA anchor href at :417,:493,:497,:501,:668,:674,:678 to ${REFER_DOOR_ROUTE} keeping anchor text and every other link unchanged; extend the D-973 pin in scripts/prerenderPublicPages.test.ts:179-189 to all twelve routes and assert href=\"/refer\" presence with no href=\"/verify\" or href=\"/referrer\" employee-verify link; red-first (seven fail before); pnpm check, design-token audit, migration lint, deploy-trigger check, pnpm build; live readback of the seven raw HTML pages once released. No change to copy, React components, routes, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/REFER-snapshot-door-links.md."
+}

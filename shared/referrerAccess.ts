@@ -37,6 +37,12 @@ export type ReferrerAccessResponse = {
    * it; the home mounts no entry and makes no aggregate request otherwise.
    */
   referrerSearchAvailable?: boolean;
+  /**
+   * D-31000: true only for a verified referrer whose work email is not current under the
+   * shared freshness rule (older than 30 days or hard-bounced, while REVERIFY_ENFORCE
+   * is on). Present only when the server sent it; older answers parse as today.
+   */
+  reverifyRequired?: boolean;
 };
 
 /**
@@ -53,6 +59,8 @@ export const referrerAccessResponseSchema = z.object({
   openReferralsAvailable: z.boolean().optional(),
   // Absent unless the server computed the candidate-search verdict for this answer.
   referrerSearchAvailable: z.boolean().optional(),
+  // Absent unless the server computed the work-email freshness verdict for this answer.
+  reverifyRequired: z.boolean().optional(),
   ...companyIdentityFieldsSchema.shape,
 }).transform((access): ReferrerAccessResponse => ({
   verifiedCompanyAccess: access.verifiedCompanyAccess,
@@ -63,6 +71,7 @@ export const referrerAccessResponseSchema = z.object({
   ...(access.codeRequired === undefined ? {} : { codeRequired: access.verifiedCompanyAccess && access.codeRequired }),
   ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.verifiedCompanyAccess && access.openReferralsAvailable }),
   ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.verifiedCompanyAccess && access.referrerSearchAvailable }),
+  ...(access.reverifyRequired === undefined ? {} : { reverifyRequired: access.verifiedCompanyAccess && access.reverifyRequired }),
 }));
 
 /** The one verified-referrer predicate: the server granted access for a company domain. */

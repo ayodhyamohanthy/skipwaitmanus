@@ -10,10 +10,12 @@ import { REFERRING_FREE_LINE } from "@shared/moneyCopy";
 afterEach(cleanup);
 
 describe("GoalLanding (D-120)", () => {
-  it("mounts the cookie consent banner when no choice is stored", () => {
+  // CONSENT-shell-mount: the notice is mounted once in App.tsx, above the router, so a page must not
+  // mount one of its own - two notices on one screen is the failure mode this asserts against.
+  it("mounts no cookie notice of its own", () => {
     window.localStorage.removeItem("skipwait:cookie-consent");
     render(<GoalLanding />);
-    expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: /cookie choices/i })).toBeNull();
   });
 
 
@@ -58,10 +60,10 @@ describe("GoalLanding (D-120)", () => {
     expect(screen.getByText(/hidden until a referrer accepts/)).toBeTruthy();
   });
 
-  it("links to referrer onboarding as a plain link, not a second commit", () => {
+  it("links to referrer onboarding through the door as a plain link, not a second commit", () => {
     render(<GoalLanding />);
     const link = screen.getAllByText("Join as a referrer").pop()!.closest("a")!;
-    expect(link.getAttribute("href")).toBe("/referrer");
+    expect(link.getAttribute("href")).toBe("/refer");
     expect(link.getAttribute("data-g-primary")).toBeNull();
   });
 

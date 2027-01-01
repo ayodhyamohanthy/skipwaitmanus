@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+  "syncedTo": "D-467",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "JOURNEY-ref-label-spacing",
+  "title": "Conversation section labels use the mono kicker style, not the numeral style that squeezes 'Referral request' to one word at 390 (D-462 proof F3)",
+  "tier": 2,
+  "lane": "journey-ref-label-spacing",
+  "branch": "agent/queue/journey-ref-label-spacing",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "client/src/pages/conversation/*.test.tsx",
+    "client/src/pages/referralConversation.test.tsx",
+    "design/goal-ui/captures/journey-ref-label-spacing/**",
+    "docs/plans/JOURNEY-referrer-fixes.md"
+  ],
+  "note": "Never edit g-num itself; numerals elsewhere rely on it. Evidence: PROOF.md F3."
+}

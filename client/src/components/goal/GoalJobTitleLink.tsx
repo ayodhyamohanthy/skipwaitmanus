@@ -5,7 +5,10 @@
 // text and no URL is invented.
 import { useId } from "react";
 
-const TITLE_LINK = "underline-offset-[3px] decoration-g-control-edge hover:underline focus-visible:underline [overflow-wrap:anywhere]";
+// SCORECARD-a11y-tap (21 Dec 2026): on a phone the title is a tap target, not just text - it was an 18px
+// line, which axe flags as a serious target-size violation on /jobs. It keeps the inline look and gains a
+// 44px touch height there; from 1024px it stays a plain inline link.
+const TITLE_LINK = "underline-offset-[3px] decoration-g-control-edge hover:underline focus-visible:underline [overflow-wrap:anywhere] max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center";
 
 /** The posting URL when it is a parseable http(s) link without credentials, otherwise null. */
 export function postingHref(url: string | null | undefined): string | null {

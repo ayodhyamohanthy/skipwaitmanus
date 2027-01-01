@@ -253,9 +253,38 @@ describe("WALL-refer-from-careers panel: states and errors", () => {
     await waitFor(() => expect(callsTo(fetchMock, WALL_CAREERS_PICKS_PATH, "GET").length).toBeGreaterThanOrEqual(2));
   });
 
+  it("shows the policy-refusal alert when a tick is refused with employer_policy_no", async () => {
+    stubFetch(page(), { tick: () => fail(403, { error: "Your employer's policy comes first. Nothing was posted.", code: "employer_policy_no" }) });
+    renderPanel();
+    fireEvent.click(within(await screen.findByTestId("wall-policy-gate")).getByRole("button", { name: "Yes" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Refer for Senior Platform Engineer" }));
+    await waitFor(() => expect(screen.getByTestId("wall-policy-gate").getAttribute("data-answer")).toBe("no"));
+    const alert = screen.getByTestId("wall-picks-alert");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.textContent).toBe("Your employer’s policy comes first. Nothing was posted.");
+    expect(screen.getByTestId("wall-policy-pass").textContent).toContain("Pass. Nothing to sign up for");
+    expect(screen.queryByRole("checkbox", { name: /Refer for/ })).toBeNull();
+    fireEvent.click(within(screen.getByTestId("wall-policy-gate")).getByRole("button", { name: "Not sure" }));
+    expect(screen.queryByTestId("wall-picks-alert")).toBeNull();
+    expect(await screen.findByRole("checkbox", { name: "Refer for Senior Platform Engineer" })).toBeTruthy();
+  });
+
   it("renders nothing for an unverified access object", () => {
     stubFetch();
     const { container } = renderPanel({ ...ACCESS, verified: false });
     expect(container.innerHTML).toBe("");
   });
+  it("gives the job tick and the View job posting link 44px phone targets (D-4601)", async () => {
+    stubFetch();
+    renderPanel();
+    fireEvent.click(within(await screen.findByTestId("wall-policy-gate")).getByRole("button", { name: "Yes" }));
+    const tick = await screen.findByRole("checkbox", { name: "Refer for Senior Platform Engineer" });
+    const tickLabel = document.querySelector(`label[for="${tick.id}"]`);
+    expect(tickLabel?.className).toContain("max-gdesk:min-h-11");
+    expect(tickLabel?.className).toContain("max-gdesk:flex");
+    expect(tickLabel?.className).toContain("max-gdesk:items-center");
+    const link = screen.getByRole("link", { name: "View job posting" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+  });
+
 });

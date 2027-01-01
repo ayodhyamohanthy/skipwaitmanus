@@ -1,0 +1,12 @@
+{
+  "id": "D-048-fix-explore-open-first",
+  "title": "Show open-to-requests companies first in the referral directory",
+  "row": "D-048",
+  "packet": null,
+  "tier": 2,
+  "lane": "d048-foundation",
+  "branch": "agent/coordinator/explore-open-first",
+  "status": "done",
+  "dependsOn": [],
+  "note": "Coordinator bounded fix (Main, Oct 23; user instruction phonemsg-01M5MX75AC41CEM8BGFGD1ZBS5): the /explore directory was strictly alphabetical; companies open to requests (openToReferrals, a server fact) now sort first, alphabetical within each group. Scope: client/src/pages/explore/findModel.ts + findModel.test.ts only - no filter, availability, pricing or ranking change. Those files sit inside D-048-p3-live-review-find's owns glob (held in review); that row reconciles on its next rebase, same pattern as D-048-fix-start-ask-handoff. 12/12 findModel tests including a new grouping test. LANDED: PR #594 merged Oct 23 (merge commit d2bb576b)."
+}

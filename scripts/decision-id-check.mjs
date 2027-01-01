@@ -20,21 +20,35 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
 
 const DECISIONS = "docs/DECISIONS.md";
+const DECISIONS_DIR = "docs/decisions";
 const DEPLOY_DIR = "drizzle/deploy";
 const SAME_ROW_PREFIX = 120;
 const ROW_ID = /^\| (D-(\d+)) \|/;
+// PROCESS-decision-id-allocation (D-1275): a decision is a file, so its placeholder is a file too. A branch may
+// carry one and stay green; origin/main may not.
+const PENDING_FILE = /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/;
 const MIGRATION = /(?:^|\/)(\d{4})_[^/]*\.sql$/;
 const SHA = /^[0-9a-f]{40}$/;
 const git = args => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }).trim();
 
-/** The decision rows of a register: every line that opens with `| D-NNN |`, oldest first. */
-export function decisionRows(text) {
-  return String(text ?? "").split("\n").flatMap(line => {
+/**
+ * The decisions of a register: every line that opens with `| D-NNN |`, plus the decisions that live as
+ * docs/decisions/D-<id>.md files (parseDecisionFile entries). A file's identity for the collision rule is its
+ * bold title, which is what the table's first 120 characters are for a row.
+ */
+export function decisionRows(text, files = []) {
+  const rows = String(text ?? "").split("\n").flatMap(line => {
     const m = ROW_ID.exec(line);
-    return m ? [{ id: m[1], num: Number(m[2]), prefix: line.slice(0, SAME_ROW_PREFIX) }] : [];
+    return m ? [{ id: m[1], prefix: line.slice(0, SAME_ROW_PREFIX) }] : [];
   });
+  for (const file of Array.isArray(files) ? files : []) {
+    if (!file?.id) continue;
+    rows.push({ id: file.id, prefix: `**${file.title ?? ""}**`.slice(0, SAME_ROW_PREFIX) });
+  }
+  return rows;
 }
 
 const migrationsOf = paths => (Array.isArray(paths) ? paths : []).flatMap(path => {
@@ -43,25 +57,41 @@ const migrationsOf = paths => (Array.isArray(paths) ? paths : []).flatMap(path =
 });
 
 const maxOf = nums => nums.reduce((max, n) => (n > max ? n : max), 0);
-const decisionId = n => `D-${String(n).padStart(3, "0")}`;
 const migrationNumber = n => String(n).padStart(4, "0");
 
 /**
  * The rules, with no I/O. `head`, `main` and `base` are docs/DECISIONS.md texts; the migration
  * lists are paths (or file names) under drizzle/deploy/. Returns the violations, empty to pass.
  */
-export function decisionIdViolations({ head = "", main = "", base = "", headMigrations = [], mainMigrations = [], baseMigrations = [] } = {}) {
+export function decisionIdViolations({ head = "", main = "", base = "", headFiles = [], mainFiles = [], baseFiles = [], mainPendingFiles = [], headPendingFiles = [], headMigrations = [], mainMigrations = [], baseMigrations = [] } = {}) {
   const violations = [];
-  const headRows = decisionRows(head);
-  const mainRows = decisionRows(main);
-  const baseIds = new Set(decisionRows(base).map(r => r.id));
-  const nextId = decisionId(maxOf([...mainRows, ...headRows].map(r => r.num)) + 1);
+  const headRows = decisionRows(head, headFiles);
+  const mainRows = decisionRows(main, mainFiles);
+  const baseIds = new Set(decisionRows(base, baseFiles).map(r => r.id));
+  // D-7663: the next free id is computed from the ids' exact digit order, not from floats two large ids share.
+  const nextId = nextDecisionId([...mainRows, ...headRows].map(r => r.id));
 
   const counts = new Map();
   for (const r of headRows) counts.set(r.id, (counts.get(r.id) ?? 0) + 1);
   for (const [id, count] of counts) {
-    if (count > 1) violations.push(`${id} appears ${count} times in ${DECISIONS} on this head. Renumber the newer row to the next free ID, ${nextId} (highest on origin/main + 1).`);
+    if (count > 1) violations.push(`${id} appears ${count} times in the decision register on this head. Renumber the newer row to the next free ID, ${nextId} (highest on origin/main + 1).`);
   }
+
+  // PROCESS-id-assign (owner, 22 Dec 2026): an id is assigned where the row lands, so a register that
+  // still reads D-PENDING has skipped the assigner - the placeholder is never a decision id.
+  const pendingOnMain = String(main ?? "").split("\n").filter(line => /^\| D-PENDING \|/.test(line)).length;
+  if (pendingOnMain > 0) violations.push(`${DECISIONS} on origin/main carries ${pendingOnMain} row(s) reading D-PENDING. Run node scripts/decision-id-assign.mjs and land the ids.`);
+  // PROCESS-decision-id-allocation (D-1275): the same rule for a decision that is a file.
+  const pendingFilesOnMain = (Array.isArray(mainPendingFiles) ? mainPendingFiles : []).filter(name => PENDING_FILE.test(String(name)));
+  if (pendingFilesOnMain.length > 0) violations.push(`origin/main carries ${pendingFilesOnMain.length} decision file(s) still reading D-PENDING: ${pendingFilesOnMain.join(", ")}. Run node scripts/decision-id-assign.mjs and land the ids.`);
+  // PROCESS-decision-id-pending-block (owner, 26 Dec 2026): the same rule on the pull request itself, so a
+  // placeholder cannot reach main and take every lane down with it. On 26 Dec two CEO-review merges landed a
+  // placeholder, the assertion above failed on origin/main for six consecutive pushes from ac9e608cd, and the
+  // deploy resolver read "nothing owed - production already runs the newest green main commit" while production
+  // sat frozen from 06:55Z to 07:11Z. This runs from scope-check on pull requests only, so a branch that is not
+  // landing is never failed for a placeholder it is still working on.
+  const pendingFilesOnHead = (Array.isArray(headPendingFiles) ? headPendingFiles : []).filter(name => PENDING_FILE.test(String(name)));
+  if (pendingFilesOnHead.length > 0) violations.push(`this branch carries ${pendingFilesOnHead.length} decision file(s) still reading D-PENDING: ${pendingFilesOnHead.join(", ")}. Run node scripts/decision-id-assign.mjs before landing: it gives each file the next free id from the register on origin/main (the highest id there + 1) and renames it, and an id is never chosen by hand.`);
 
   const mainById = new Map(mainRows.map(r => [r.id, r]));
   const added = new Set();
@@ -95,6 +125,21 @@ const fileAt = (ref, path) => {
   try { return git(["show", `${ref}:${path}`]); } catch { return ""; }
 };
 const migrationsAt = ref => git(["ls-tree", "--name-only", `${ref}:${DEPLOY_DIR}`]).split("\n").filter(Boolean);
+/** The decision files at `ref`: a decision that is a file is still a decision this check must see. */
+const decisionFilesAt = ref => {
+  let names;
+  try { names = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]).split("\n").filter(Boolean); } catch { return []; }
+  return names.filter(name => /^docs\/decisions\/D-\d{3,}\.md$/.test(name)).flatMap(name => {
+    const text = fileAt(ref, name);
+    return text ? [parseDecisionFile(text)] : [];
+  });
+};
+/** The placeholder decision files at `ref`: a branch may work on one, but neither origin/main nor a landing branch may keep it. */
+const pendingDecisionFilesAt = ref => {
+  let names;
+  try { names = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]).split("\n").filter(Boolean); } catch { return []; }
+  return names.filter(name => PENDING_FILE.test(name));
+};
 
 /**
  * Run the check. From scope-check it runs on pull requests only (`local: false`); run on its own it
@@ -112,6 +157,11 @@ export function runDecisionIdCheck({ local = false } = {}) {
       head: fileAt(head, DECISIONS),
       main: fileAt("origin/main", DECISIONS),
       base: fileAt(base, DECISIONS),
+      headFiles: decisionFilesAt(head),
+      mainFiles: decisionFilesAt("origin/main"),
+      baseFiles: decisionFilesAt(base),
+      mainPendingFiles: pendingDecisionFilesAt("origin/main"),
+      headPendingFiles: pendingDecisionFilesAt(head),
       headMigrations: migrationsAt(head),
       mainMigrations: migrationsAt("origin/main"),
       baseMigrations: migrationsAt(base),

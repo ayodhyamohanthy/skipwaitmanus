@@ -25,11 +25,27 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-# D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory and jobs).
-# Everything else under /api/ stays private.
+# D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory, jobs,
+# the published company referral-bonus facts, the public company-demand list, the public wall and drives,
+# the public proof, the landing wordmarks, the public safety-report reasons, the default and nearest-city
+# location reads and the read-only public MCP server). Everything else under /api/ stays private.
 Allow: /api/search
 Allow: /api/companies
 Allow: /api/jobs
+Allow: /api/company-bonuses
+Allow: /api/company-demand
+# Exact public reads; nested routes under the same prefixes keep the /api/ restriction.
+Allow: /api/discovered-companies/jobs$
+Allow: /api/opportunities$
+Allow: /api/drives$
+Allow: /api/public-proof$
+Allow: /api/landing/wordmarks$
+Allow: /api/safety-report-reasons$
+Allow: /api/wall/job-markers$
+Allow: /api/wall/job-markers?
+Allow: /api/locations/default$
+Allow: /api/locations/near$
+Allow: /api/mcp/public$
 # Exact location read and query strings; nested routes keep the /api/ restriction.
 Allow: /api/locations$
 Allow: /api/locations?

@@ -46,10 +46,10 @@ const DELEGATION_ID = "22222222-2222-4222-8222-222222222222";
 const APPROVAL_ID = "33333333-3333-4333-8333-333333333333";
 const PROPOSAL = {
   version: 1, id: APPROVAL_ID, groupId: "44444444-4444-4444-8444-444444444444", delegationId: DELEGATION_ID,
-  delegationRevision: 1, buyerId: 11, candidateId: 22, jobUrl: "https://jobs.example.invalid/role/1",
+  delegationRevision: 1, candidateId: 22, jobUrl: "https://jobs.example.invalid/role/1",
   companySlug: "cedar-labs", candidateMessage: "I shipped the billing rewrite.", documentIds: [],
   acceptedCost: { units: 1, band: "mid", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] },
-  quoteFingerprint: "a".repeat(64), idempotencyKey: "b".repeat(64),
+  quoteFingerprint: "a".repeat(64),
   createdAt: "2026-12-19T10:00:00.000Z", expiresAt: "2026-12-20T10:00:00.000Z", state: "proposed", approvedAt: null, requestId: null,
 };
 const QUOTE = {
@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("GoalGroupClaim", () => {
   it("shows the sign-in gate for a valid invitation and keeps the token out of the return path", async () => {
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);
     expect(await screen.findByRole("button", { name: "Sign in to claim this seat" })).toBeTruthy();
@@ -99,8 +99,8 @@ describe("GoalGroupClaim", () => {
 
   it("claims the seat for the signed-in candidate and links to the permissions page", async () => {
     signedIn();
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
-    routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ ok: true, allocationId: 7, alreadyClaimed: false });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
+    routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ ok: true, allocationId: ALLOCATION_ID, alreadyClaimed: false });
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);
     fireEvent.click(await screen.findByRole("button", { name: "Claim this seat" }));
@@ -113,7 +113,7 @@ describe("GoalGroupClaim", () => {
 
   it("shows the plain refusal when the signed-in account does not match the seat", async () => {
     signedIn();
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
     routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ error: "Sign in with the address this seat was bought for", code: "email_mismatch" }, 409);
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);

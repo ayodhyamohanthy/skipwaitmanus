@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-ci-runner-pin.md",
+  "syncedTo": "D-503",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-ci-runner-pin",
+  "title": "Run every Playwright CI job on Ubuntu 24.04: ubuntu-latest is moving to 26.04, where playwright install --with-deps fails before any test runs",
+  "tier": 2,
+  "lane": "ops-ci-runner-pin",
+  "branch": "agent/queue/ops-ci-runner-pin",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/OPS-ci-runner-pin.md",
+    "docs/plans/assignments.json",
+    ".github/workflows/ci.yml",
+    ".github/workflows/live-qa.yml",
+    ".github/workflows/release-verify.yml",
+    ".github/workflows/banded-test-card-qa.yml",
+    "scripts/ciMarkerSkip.test.ts"
+  ],
+  "note": "Registered Dec 10 2026 by Claude Code · db76 (D-200). CI run 48483314419 (PR #2441) failed e2e journeys at the Playwright dependency install on an ubuntu-26.04 runner; every Playwright job runs the same step, so the failure rate grows with GitHub's rollout and would redden main and the release checks. Placed above the open P0 rows because a red Playwright job holds every landing, theirs included."
+}

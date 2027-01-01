@@ -99,7 +99,7 @@ describe("D-414 mobile sign-in", () => {
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "Person@employer.example" } });
     fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     await screen.findByLabelText("Six-digit code");
-    expect(fetch).toHaveBeenCalledWith("/api/auth/otp/send", expect.objectContaining({ body: JSON.stringify({ email: "person@employer.example" }) }));
+    expect(fetch).toHaveBeenCalledWith("/api/auth/otp/send", expect.objectContaining({ body: JSON.stringify({ email: "person@employer.example", returnTo: "/queue" }) }));
     fireEvent.click(screen.getByRole("button", { name: "Switch" }));
     fireEvent.click(screen.getByRole("button", { name: /I want a referral/ }));
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
@@ -283,5 +283,44 @@ describe("D-414 mobile sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     expect(screen.getByRole("button", { name: "Continue with Microsoft" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More ways to sign in" })).toBeNull();
+  });
+});
+
+// REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): choosing the referrer side on the
+// shared /sign-in page meets the /refer employer-policy door first, keeping the safe returnTo.
+describe("REFER-signin-role-door: phone referrer role choice opens the /refer door", () => {
+  it.each([390, 320])("I can refer someone navigates to /refer with the default returnTo at %ipx", width => {
+    open("", width);
+    render(<GoalSignInPage mobileSignInEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: /I can refer someone/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Work email")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "What brings you here?" })).toBeTruthy();
+  });
+
+  it("carries a safe same-origin returnTo through the door", () => {
+    open("?returnTo=%2Fqueue", 390);
+    render(<GoalSignInPage mobileSignInEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: /I can refer someone/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Fqueue");
+  });
+
+  it("falls back to /referrer-setup for an unsafe returnTo", () => {
+    open(`?returnTo=${encodeURIComponent("https://evil.example")}`, 390);
+    render(<GoalSignInPage mobileSignInEnabled />);
+    fireEvent.click(screen.getByRole("button", { name: /I can refer someone/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+  });
+
+  it("?intent=referrer keeps the work-email form; choosing referrer after Switch goes through the door", () => {
+    open("?intent=referrer&returnTo=%2Fqueue", 390);
+    requests();
+    render(<GoalSignInPage mobileSignInEnabled />);
+    expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
+    expect(screen.getByLabelText("Work email")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Continue with|More ways|passkey/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Switch" }));
+    fireEvent.click(screen.getByRole("button", { name: /I can refer someone/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Fqueue");
   });
 });

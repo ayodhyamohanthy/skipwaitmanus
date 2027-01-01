@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-coverage-invite-sender.md",
+  "syncedTo": "D-1004",
+  "status": "todo",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "REFER-coverage-invite-sender",
+  "title": "The Share Hub promises 3 extra referral requests for bringing a verified employee, but no live seeker flow can send the company-coverage invitation; the only sender is the unrouted ReferralRequest page (D-064, D-473)",
+  "lane": "refer-coverage-invite-sender",
+  "branch": "agent/queue/refer-coverage-invite-sender",
+  "owns": [
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/_core/index.ts",
+    "server/coverageInviteMine.test.ts",
+    "client/src/components/requests/requestsApi.ts",
+    "client/src/components/requests/CoverageInviteSheet.tsx",
+    "client/src/components/requests/coverageInviteSheet.test.tsx",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.invite.test.tsx",
+    "docs/plans/REFER-coverage-invite-sender.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, D-064 supply focus; D-064, D-473, D-055, D-153, D-437, D-434, D-200, D-085, D-990, D-1002): no live sender exists for the company-coverage invitation — code read 21 Dec 2026 (main cb046f186): the Share Hub (client/src/pages/goal/seeker-small/GoalShareHub.tsx:122-126; SUPPLY_REWARD_V2_ENABLED true at shared/supplyReward.ts:6) promises 3 extra referral requests for bringing a verified employee and links to /requests, but /requests waiting rows offer only AskInviteSheet (client/src/pages/MyRequests.tsx:12,120,139-140), whose /r/:token ask invite never creates or completes a companyCoverageInvitations row; the only client reading coverageInviteCode or adding &invite= is the unrouted ReferralRequest page (client/src/pages/ReferralRequest.tsx:16,279,291-292), because /request redirects to /ask (client/src/App.tsx:198-200) and no module imports it; the server creates the waiting request's coverage invitation and returns coverageInviteCode (server/db.ts:3349,3352; unused createCompanyCoverageInvitation at :2219), but GET /api/company-referrals/mine (server/privateReferralRoutes.ts:1561-1606) and listJobSeekerCompanyReferrals (server/db.ts:4214-4216) never return it, and /ask parsing drops it (client/src/components/ask/askApi.ts:9-17,32-36; AskDrawer.tsx:46-54; SentInviteOffer.tsx:13-30); the D-473 pending grant is created only in completeWorkEmailOtpEnrollment (server/db.ts:2259) and fulfillCompanyCoverageInvitation (:6094), both requiring the coverage invitation code, so a seeker who follows the Share Hub and invites with the ask link brings an employee but never starts the promised grant; Skippy drops the code and links to /requests (server/skippieSeeker.ts:41,451-456; client/src/pages/goal/skippy/GoalSkippy.tsx:568-576) and warm paths omit it (warmPathsData.ts:56-58); D-990/D-1002/D-956/D-855 fix landing for an incoming invite, not the sender, and no other row or PR covers a sender (checked 21 Dec 2026: #4230, #4302, #4303 (now merged as the D-1002 registration), #4274, #4301, #4235, #4306). Fix per packet docs/plans/REFER-coverage-invite-sender.md: in GET /api/company-referrals/mine attach the caller's own active companyCoverageInvitations.inviteCode for a pending, waitingForCoverage, referrerId-null request through an owner-scoped lookup, without creating an invitation or exposing another user's/covered/non-waiting code; carry an optional field in client/src/components/requests/requestsApi.ts; add a separate CoverageInviteSheet action on /requests that copies/shares /referrer?company=<encoded>&source=coverage&invite=<encoded> with the exact D-473 terms already on GoalShareHub (3 extra referral requests after the colleague's first decision, once per company, up to 3 companies a month, valid 90 days, non-refundable, no cash value, employees decide and are never paid), no 'credit' wording and no 'you and I each receive' copy; keep AskInviteSheet and RequestShareSheet working. Red-first tests: server/coverageInviteMine.test.ts (owner waiting code only, covered/non-waiting/other-user absent, no mint/status change), client/src/pages/myRequests.invite.test.tsx and client/src/components/requests/coverageInviteSheet.test.tsx. Never revive ReferralRequest, its false reward copy, duplicate invitations or widen D-473/D-055. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change; only one optional additive API field on the existing mine response. Packet docs/plans/REFER-coverage-invite-sender.md."
+}

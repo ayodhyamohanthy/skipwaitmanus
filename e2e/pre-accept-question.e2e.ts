@@ -23,6 +23,7 @@ import {
   attachResume, devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REFERRER_COMPANY,
   SEEDED_REFERRER_EMAIL, sendAsk, test, writeAsk,
 } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.CLARIFY_CAPTURE_DIR ? join(ROOT, process.env.CLARIFY_CAPTURE_DIR) : null;
@@ -43,9 +44,30 @@ type CaptureResult = { state: string; width: number; overflow: number; a11y: str
 
 const overflowOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * One failure line per violation, then a block per node: target, html, axe's failure summary, the checks'
+ * measured data and the related nodes. A selector alone cannot say whether a target was too small or
+ * something was covering it, and that ambiguity cost a night. Keep this shape identical in all six copies.
+ */
 async function a11yViolations(page: Page): Promise<string[]> {
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return result.violations.map(violation => `${violation.id} (${violation.impact}): ${violation.nodes.map(node => `${node.target.join(" ")} <${node.html.slice(0, 120)}> [${String(node.failureSummary||"").replace(/\s+/g," ").slice(0,200)}]`).join(" | ")}`);
+  const checks = (node: { any?: unknown[]; all?: unknown[]; none?: unknown[] }) =>
+    [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])] as Array<{ id?: string; data?: unknown; relatedNodes?: Array<{ target?: unknown[] }> }>;
+  return result.violations.map(violation => [
+    `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`,
+    ...violation.nodes.map(node => {
+      const own = checks(node);
+      const related = [...new Set(own.flatMap(check => (check.relatedNodes ?? []).map(item => (item.target ?? []).join(" ")).filter(Boolean)))];
+      const data = own.filter(check => check.data !== undefined).map(check => `${check.id}: ${JSON.stringify(check.data)}`);
+      return [
+        `  target: ${node.target.join(" ")}`,
+        `  html: ${node.html}`,
+        `  why: ${(node.failureSummary ?? "").replace(/\s+/g, " ").trim()}`,
+        ...(data.length ? [`  data: ${data.join(" ; ")}`] : []),
+        ...(related.length ? [`  related: ${related.join(" | ")}`] : []),
+      ].join("\n");
+    }),
+  ].join("\n"));
 }
 
 async function captureState(page: Page, state: string, viewport: (typeof WIDTHS)[number], results: CaptureResult[]): Promise<void> {
@@ -78,10 +100,13 @@ function expectAnonymous(payload: unknown, forbidden: Array<string | number>, al
   for (const token of forbidden) if (typeof token === "string") expect(text, `payload leaked ${token}`).not.toContain(token);
   for (const key of IDENTITY_KEYS) expect(text, `payload leaked ${key}`).not.toContain(key);
   if (!allowClaimEvent) expect(text).not.toContain("claimEventId");
-  const walk = (value: unknown): void => {
-    if (typeof value === "number") expect(numbers.has(value), `payload leaked id ${value}`).toBe(false);
-    else if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === "object") Object.values(value as Record<string, unknown>).forEach(walk);
+  // An allowed claim event id is the request's own event, not a person: in a fresh database its value can
+  // equal a person id by chance, so only that field is exempt. Every other number is still matched.
+  const walk = (value: unknown, key?: string): void => {
+    if (typeof value === "number") {
+      if (!(allowClaimEvent && key === "claimEventId")) expect(numbers.has(value), `payload leaked id ${value}`).toBe(false);
+    } else if (Array.isArray(value)) value.forEach(item => walk(item, key));
+    else if (value && typeof value === "object") Object.entries(value as Record<string, unknown>).forEach(([name, item]) => walk(item, name));
   };
   walk(payload);
 }
@@ -152,6 +177,7 @@ for (const viewport of WIDTHS) {
       const referrerPerson = referrerPersonId;
       // 1. The seeker sends one real request to the seeded referrer's company.
       await page.goto("/ask");
+      await settleConsent(page);
       await writeAsk(page);
       await attachResume(page);
       const sent = await sendAsk(page);
@@ -190,6 +216,7 @@ for (const viewport of WIDTHS) {
       const referrerReadWait = referrerPage.waitForResponse(response => response.request().method() === "GET"
         && new URL(response.url()).pathname === readPath);
       await referrerPage.goto(`/queue?request=${requestId}`);
+      await settleConsent(referrerPage);
       const referrerRead = await (await referrerReadWait).json();
       expect(referrerRead).toEqual({ state: "can_ask", claimEventId, replyDeadlineAt: new Date(claimDeadlineMs).toISOString() });
       expectAnonymous(referrerRead, [actor.email, referrerPerson], true);

@@ -28,15 +28,20 @@ const props: ReferrerConversationProps = {
 };
 afterEach(cleanup);
 
-describe("D-467 referrer conversation allowance", () => {
-  it.each(["/inbox", "/queue"])("hides cached seeker allowance on loaded and loading conversations from %s", returnPath => {
+describe("D-222 referrer conversation allowance", () => {
+  it.each(["/inbox", "/queue"])("shows the allowance as plain text on loaded and loading conversations from %s", returnPath => {
     for (const loading of [false, true]) {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(<QueryClientProvider client={client}><ReferrerConversation {...props} returnPath={returnPath} request={loading ? null : props.request} loading={loading} /></QueryClientProvider>);
       const shell = screen.getByTestId("goal-shell");
-      expect(within(shell).queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      // D-222 over D-467: a referrer sees their own count here too, and it is plain text - the plan link is the
+      // seeker's purchase affordance, not something to offer someone who came to accept a request.
+      const pills = within(shell).getAllByTestId("goal-credits-pill");
+      expect(pills.length).toBeGreaterThan(0);
+      for (const pill of pills) expect(pill.tagName).not.toBe("A");
       expect(within(shell).queryByRole("link", { name: /Open plan details/ })).toBeNull();
-      expect(within(shell).getByRole("link", { name: "Alerts" })).toBeTruthy();
+      // One Alerts item per layout (desktop rail, phone bar); jsdom applies no CSS, so both are here.
+      expect(within(shell).getAllByRole("link", { name: "Alerts" })[0]).toBeTruthy();
       if (loading) expect(screen.getByRole("status").textContent).toContain("Opening this private thread");
       else expect(screen.getByRole("button", { name: "Accept & connect" })).toBeTruthy();
       cleanup();

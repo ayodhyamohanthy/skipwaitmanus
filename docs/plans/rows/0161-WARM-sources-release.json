@@ -1,0 +1,26 @@
+{
+  "id": "WARM-sources-release",
+  "title": "Release on-device college and past-employer warm-path sources: WARM_SOURCES_ENABLED = true after zero-network-leak proof, 1280/390/320 captures and axe clean scan",
+  "row": "ROADMAP",
+  "packet": "docs/plans/WARM-sources.md",
+  "tier": 1,
+  "lane": "warm-sources-release",
+  "branch": "agent/queue/warm-sources-release",
+  "status": "done",
+  "syncedTo": "D-566",
+  "dependsOn": [
+    "WARM-sources"
+  ],
+  "epic": "FIRSTVISIT-fixes",
+  "owns": [
+    "shared/warmSources.ts",
+    "shared/warmSources.test.ts",
+    "design/goal-ui/captures/warm-sources/**",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/WARM-sources.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-566, packet docs/plans/WARM-sources.md. Flips WARM_SOURCES_ENABLED = true after Chromium zero-network-leak proof (each source and combined: 0 contact bytes in request URL/method/headers/body, storage or cookie), 1280/390/320 captures, 0 overflow/console errors/axe WCAG 2.2 AA findings, focused tests and required CI; false is the rollback; the 24 h Sentry watch follows as monitoring only (D-497)."
+}

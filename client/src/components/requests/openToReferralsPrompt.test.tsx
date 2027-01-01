@@ -233,4 +233,15 @@ describe("OpenToReferralsPrompt", () => {
     await waitFor(() => expect(callsTo(fetchMock, OPTIONS_PATH)).toHaveLength(1));
     expect(screen.queryByText("Let other verified employees at Acme find you too?")).toBeNull();
   });
+
+  it("announces the Open to referrals dialog state on its trigger (D-153, D-437)", async () => {
+    stubApi();
+    renderPrompt();
+    const trigger = await screen.findByRole("button", { name: "Choose companies and roles" });
+    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  });
 });

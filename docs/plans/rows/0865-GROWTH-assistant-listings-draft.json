@@ -1,0 +1,19 @@
+{
+  "id": "GROWTH-assistant-listings-draft",
+  "title": "Draft complete MCP registry & AI tool directory submission manifests, descriptions and smoke checks for founder one-click submit (D-451, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GROWTH-playbook.md",
+  "tier": 3,
+  "lane": "growth-assistant-listings-draft",
+  "branch": "agent/queue/growth-assistant-listings-draft",
+  "status": "done",
+  "syncedTo": "D-475",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/GROWTH-assistant-listings.md",
+    "docs/plans/GROWTH-playbook.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-475 (4): agent-buildable preparation for GROWTH-assistant-listings. Writes exact copy, JSON server descriptors for Smithery / Official MCP Registry / Glama / PulseMCP, curl smoke verification against POST /api/mcp/public, and step-by-step submit URLs. Never submits in the company name."
+}

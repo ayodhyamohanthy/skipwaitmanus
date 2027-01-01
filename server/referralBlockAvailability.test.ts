@@ -105,7 +105,7 @@ describe("truthful unavailable when the authorization decision cannot be establi
     const claim = await request(app).post("/api/company-referrals/601/claim").set("x-test-user", "referrer");
     expect(claim.status).toBe(503);
     expect(claim.body).toEqual({ error: UNAVAILABLE });
-    const review = await request(app).post("/api/company-referrals/601/review").set("x-test-user", "referrer").send({ decision: "approved", vouchBasis: "known_work" });
+    const review = await request(app).post("/api/company-referrals/601/review").set("x-test-user", "referrer").send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
     expect(review.status).toBe(503);
     expect(review.body).toEqual({ error: UNAVAILABLE });
     const progress = await request(app).post("/api/company-referrals/601/progress").set("x-test-user", "referrer").send({ status: "intro_made" });

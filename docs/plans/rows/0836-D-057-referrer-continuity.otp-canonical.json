@@ -1,0 +1,26 @@
+{
+  "id": "D-057-referrer-continuity.otp-canonical",
+  "title": "Work-email code signs into the canonical person and refuses ended work credentials (cutover step 5)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-otp-canonical",
+  "branch": "agent/queue/d057-continuity-otp-canonical",
+  "status": "done",
+  "syncedTo": "D-468",
+  "dependsOn": [
+    "D-057-referrer-continuity.session-provenance",
+    "D-057-referrer-continuity.resolver"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/_core/otpLogin.ts",
+    "server/_core/otpLogin.test.ts",
+    "server/_core/otpLogin.amr.test.ts",
+    "server/_core/devAuth.ts",
+    "server/_core/devAuth.session.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet step 5: a proved work alias attaches to the existing canonical user and the code session is minted for that account with the alias as its credential; retired credentials and recycled inboxes refuse neutrally; seeker entry still refuses work-email credentials."
+}

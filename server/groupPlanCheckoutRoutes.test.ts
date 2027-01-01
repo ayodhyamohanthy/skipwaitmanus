@@ -114,12 +114,14 @@ function world(over: Partial<GroupPlanCheckoutRouteDeps> = {}, options: { signed
       });
     },
   };
+  const pageKinds = new Map<string, "checkout_one_time" | "checkout_new">();
   const provider = {
     site: SITE, environment: ENVIRONMENT,
     plan(request: Parameters<GroupPlanCheckoutRouteDeps["provider"]["plan"]>[0]) {
       calls.plan += 1;
+      const kind = request.components[0]?.kind === "recurring" ? "subscription" as const : "one_time" as const;
       return {
-        pages: [{ kind: "one_time" as const, components: request.components, idempotencyKey: "page-route" }] as never,
+        pages: [{ kind, components: request.components, idempotencyKey: "page-route" }] as never,
         requiresSeparatePages: false, discountAmount: request.discountAmount,
       };
     },
@@ -129,14 +131,17 @@ function world(over: Partial<GroupPlanCheckoutRouteDeps> = {}, options: { signed
     async createPages(request: Parameters<GroupPlanCheckoutRouteDeps["provider"]["createPages"]>[0]) {
       calls.createPages += 1;
       hostedPageId = `hp_${sha256(JSON.stringify(request.components.map(component => component.id))).slice(0, 20)}`;
-      return [{ kind: "one_time" as const, hostedPageId, checkoutUrl: `https://checkout.example.test/pay/${hostedPageId}`,
+      const kind = request.components[0]?.kind === "recurring" ? "subscription" as const : "one_time" as const;
+      pageKinds.set(hostedPageId, kind === "subscription" ? "checkout_new" : "checkout_one_time");
+      return [{ kind, hostedPageId, checkoutUrl: `https://checkout.example.test/pay/${hostedPageId}`,
         site: SITE, environment: ENVIRONMENT, orderId: ORDER_ID, expectedProviderCustomerId: request.customer.id,
         componentIds: request.components.map(component => component.id), idempotencyKey: "page-route" }];
     },
     async retrievePage(binding, now) {
       calls.retrievePage += 1;
+      const pageType = pageKinds.get(binding.hostedPageId) ?? "checkout_one_time" as const;
       return { site: binding.site, environment: binding.environment, orderId: binding.orderId,
-        checkoutIntentId: binding.checkoutIntentId, hostedPageId: binding.hostedPageId, pageType: "checkout_one_time" as const,
+        checkoutIntentId: binding.checkoutIntentId, hostedPageId: binding.hostedPageId, pageType,
         state: "created" as const, expiresAt: new Date(now.getTime() + 60_000),
         checkoutUrl: `https://checkout.example.test/pay/${binding.hostedPageId}`, canResume: true,
         providerCustomerId: null, invoice: null };

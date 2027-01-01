@@ -1,0 +1,16 @@
+{
+  "id": "SKIPPY-fix",
+  "title": "Skippy post-landing review (#442, #451, #453, #454): fix S-1 SSRF, S-2 credit copy, S-3 price drift, S-4 agent allow-list, S-5 company at link time, S-6 ask log; live proof on skipwait_qa",
+  "row": "D-201",
+  "packet": "docs/plans/SKIPPY-fix.md",
+  "tier": 1,
+  "lane": "skippy-seeker",
+  "branch": "agent/queue/skippy-fix",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "BANDED-spend",
+    "SKIPPY-fix.s1-ssrf"
+  ],
+  "note": "D-201/D-219/D-221: S-2 and S-3 state referral counts and spend source, never the superseded per-level credit price. Under D-367 (6), BANDED-spend now owns the shared atomic accepted-price guard; this row's former D-132-item3 output dependency is redirected there rather than duplicated or removed. Reuse its current quote/confirmation/charged-cost contract; the old packet and PR1269 remain historical evidence, not an implementation or approval to inherit. SKIPPY-fix.s1-ssrf remains the separate no-network SSRF prerequisite, with its existing evidence preserved. D-352 keeps Skippy outside the launch set and its flags off; no source, release, historical merged-state or completion claim changes in this docs-only routing correction."
+}

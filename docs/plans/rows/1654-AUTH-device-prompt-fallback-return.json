@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-device-prompt-fallback-return",
+  "title": "The device auto-prompt's One Tap failure toast 'Other ways to sign in' navigates to bare /sign-in and drops the page the seeker is on: notifyOneTapFailure (DeviceAutoPrompt.tsx:263-264) ignores the validated returnTo already held by runGoogleOneTap (:271, from devicePromptReturnTo :388), so a seeker on /ask?jobUrl=… or /explore?q=… lands on /explore after signing in (D-1451, D-1369, D-1349, D-1322, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-device-prompt-fallback-return.md",
+  "tier": 2,
+  "lane": "auth-device-prompt-fallback-return",
+  "branch": "agent/queue/auth-device-prompt-fallback-return",
+  "status": "done",
+  "syncedTo": "D-1451",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/auth/DeviceAutoPrompt.tsx",
+    "client/src/components/auth/deviceAutoPrompt.test.tsx",
+    "docs/plans/AUTH-device-prompt-fallback-return.md",
+    "docs/plans/rows/1654-AUTH-device-prompt-fallback-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay), 28 Dec 2026, main cabec7c52ea65deb812b0731807dbbbff323aaa3. Evidence: DeviceAutoPrompt.tsx:263-265 function notifyOneTapFailure(message, navigate) { toast.error(message, { action: { label: 'Other ways to sign in', onClick: () => navigate('/sign-in') } }); }; runGoogleOneTap(returnTo, storage, options) at :271 receives the validated returnTo from maybeRunDeviceAutoPrompt :388 devicePromptReturnTo(input.pathname, input.search, origin) passed at :409; devicePromptReturnTo :68-71 uses seekerSignInReturnTo (client/src/pages/goal/sign-in/seekerReturnTo.ts, default /explore) and keeps /ask?jobUrl=… and /explore?q=…; the default notifier at :281 is notify = options.notify ?? (message => notifyOneTapFailure(message, navigate)); notify(...) is called at :293 (ceremony refused), :299 (Google script load failed), :327 (verify refused), :329 (verify network failure) and :343 (One Tap failed fallback); the success path at :318 already uses the server redirectTo or returnTo. A bare /sign-in lands on /explore: signInPagePath shared/authReturnTo.ts:47-50; safeSignInReturnTo :33-40 allows /ask?jobUrl=… and /explore?q=…, rejecting only auth pages, root and /pricing. DeviceAutoPrompt mounts once in client/src/_core/auth.tsx:173 so the toast shows on every signed-out page. Tests: deviceAutoPrompt.test.tsx:421-435 injects notify/navigate spies, :105-113 pins devicePromptReturnTo, no test asserts the default toast action target. Not covered: no row, packet, decision or open PR names this toast destination (checked 28 Dec 2026); AUTH-one-tap-auto-silent (D-925), TECH-one-tap-sign-in-fix and AUTH-device-auto-prompt cover other One Tap parts; D-1369 fixed the public header Sign in. Fix per packet docs/plans/AUTH-device-prompt-fallback-return.md: in runGoogleOneTap build const signInHref = signInPagePath(returnTo, 'https://skipwait.me') from @shared/authReturnTo and make the default notifyOneTapFailure action navigate to signInHref instead of '/sign-in' (injected options.notify unchanged; runGoogleOneTap only runs on the seeker plane); red-first default-notifier toast test in deviceAutoPrompt.test.tsx asserting the action onClick navigates to /sign-in?returnTo=%2Fask%3FjobUrl%3Dx and keeps devicePromptReturnTo/injected-notify pins. No login rule, route, API, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AUTH-device-prompt-fallback-return.md."
+}

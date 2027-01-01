@@ -1,0 +1,22 @@
+{
+  "id": "JOBS-freshness-watchdog",
+  "title": "P0: an hourly freshness watchdog alerts the administrators when the job catalog stops refreshing or a source keeps failing",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-freshness-watchdog",
+  "branch": "agent/queue/jobs-freshness-watchdog",
+  "status": "done",
+  "syncedTo": "D-611",
+  "dependsOn": [],
+  "owns": [
+    "server/jobFreshnessWatchdog.ts",
+    "server/jobFreshnessWatchdog.test.ts",
+    "server/scheduledJobRegistry.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.19 (D-611).",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-611"
+}

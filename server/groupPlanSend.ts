@@ -21,10 +21,10 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import {
-  groupPlanBuyerProposalSchema, groupPlanIdSchema, groupPlanInstantSchema, groupPlanSendDecisionInputSchema,
-  groupPlanSendProposalInputSchema, sendApprovalSchema,
-  type Delegation, type GroupPlanBuyerProposal, type GroupPlanSendDecisionInput, type GroupPlanSendProposalInput,
-  type SendApproval,
+  groupPlanBuyerProposalSchema, groupPlanCandidateProposalSchema, groupPlanIdSchema, groupPlanInstantSchema,
+  groupPlanSendDecisionInputSchema, groupPlanSendProposalInputSchema, sendApprovalSchema,
+  type Delegation, type GroupPlanBuyerProposal, type GroupPlanCandidateProposal, type GroupPlanSendDecisionInput,
+  type GroupPlanSendProposalInput, type SendApproval,
 } from "../shared/groupPlan";
 import { acceptedAskCostSchema, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { resolveAskNote } from "../shared/askNote";
@@ -210,6 +210,12 @@ export function groupPlanBuyerProposal(approval: SendApproval, delegation: Deleg
     createdAt: approval.createdAt,
     updatedAt: approval.state === "sent" && approval.approvedAt !== null ? approval.approvedAt : approval.createdAt,
   });
+}
+
+/** Candidate DTO: their own proposal without the buyer's internal id or the server idempotency key. */
+export function groupPlanCandidateProposal(approval: SendApproval): GroupPlanCandidateProposal {
+  const { buyerId: _buyerId, idempotencyKey: _idempotencyKey, ...candidate } = approval;
+  return groupPlanCandidateProposalSchema.parse(candidate);
 }
 
 function delegationRefusal(code: GroupPlanDelegationRefusal): GroupPlanSendRefusal {
@@ -419,7 +425,7 @@ export type GroupPlanCandidateQuote = {
 
 export type GroupPlanProposalView =
   /** `sendable`: still proposed, unexpired and on an active permission; a quote is offered only then. */
-  | { role: "candidate"; proposal: SendApproval; expired: boolean; sendable: boolean; quote: GroupPlanCandidateQuote | null }
+  | { role: "candidate"; proposal: GroupPlanCandidateProposal; expired: boolean; sendable: boolean; quote: GroupPlanCandidateQuote | null }
   | { role: "buyer"; proposal: GroupPlanBuyerProposal };
 
 /** The candidate sees their full proposal and a fresh quote while it can be approved; the buyer, coarse progress. */
@@ -453,7 +459,7 @@ export async function readGroupPlanProposal<Prepared>(input: {
         };
       } catch { quote = null; }
     }
-    return { role: "candidate", proposal: approval, expired, sendable, quote };
+    return { role: "candidate", proposal: groupPlanCandidateProposal(approval), expired, sendable, quote };
   }
   if (approval.buyerId === caller.canonicalPersonId) {
     const delegation = await input.delegationStore.getDelegation(approval.delegationId);
@@ -470,11 +476,11 @@ export async function listGroupPlanProposals<Prepared>(input: {
   store: GroupPlanSendStore<Prepared>;
   delegationStore: Pick<GroupPlanDelegationStore, "getDelegation">;
   limit?: number;
-}): Promise<{ role: "candidate"; proposals: SendApproval[] } | { role: "buyer"; proposals: GroupPlanBuyerProposal[] } | undefined> {
+}): Promise<{ role: "candidate"; proposals: GroupPlanCandidateProposal[] } | { role: "buyer"; proposals: GroupPlanBuyerProposal[] } | undefined> {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 50);
   if (input.delegationId === undefined) {
     const own = await input.store.listForCandidate(input.caller.canonicalPersonId, limit);
-    return { role: "candidate", proposals: own.filter(row => row.candidateId === input.caller.canonicalPersonId) };
+    return { role: "candidate", proposals: own.filter(row => row.candidateId === input.caller.canonicalPersonId).map(groupPlanCandidateProposal) };
   }
   if (!groupPlanIdSchema.safeParse(input.delegationId).success) return undefined;
   const delegation = await input.delegationStore.getDelegation(input.delegationId);

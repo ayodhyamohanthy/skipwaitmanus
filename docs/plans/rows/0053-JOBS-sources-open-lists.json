@@ -1,0 +1,22 @@
+{
+  "id": "JOBS-sources-open-lists",
+  "title": "Monthly: prove the boards in openly licensed board lists (StoreSignal, CC BY 4.0) and record them, with the licence's credit",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-sources-open-lists",
+  "branch": "agent/queue/jobs-sources-open-lists",
+  "status": "done",
+  "syncedTo": "D-739",
+  "dependsOn": [],
+  "owns": [
+    "scripts/jobs-discovery/**",
+    "server/jobsIndexSeedBoards.ts",
+    "server/jobsIndexSeedBoards.test.ts",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609, D-739). D-739 unblocks it from JOBS-index-seed-boards-5; lands 134 new StoreSignal boards with the CC BY 4.0 credit; monthly run and admission of the entries remain unverified.",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

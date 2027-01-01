@@ -7,7 +7,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
-import type { Delegation, SendApproval } from "@shared/groupPlan";
+import type { Delegation, GroupPlanCandidateProposal } from "@shared/groupPlan";
 import {
   CandidateApiError, PERMISSIONS_PATH, consentToDelegation, decideCandidateProposal, fetchCandidateProposal,
   fetchCandidateProposals, fetchDelegation, fetchOwnResumes, formatCost, formatExpiry, revokeDelegation,
@@ -25,7 +25,7 @@ function expiryIso(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString();
 }
 
-function proposalStateLabel(proposal: SendApproval, expired: boolean): string {
+function proposalStateLabel(proposal: GroupPlanCandidateProposal, expired: boolean): string {
   if (proposal.state === "proposed") return expired ? "Expired" : "Waiting for your decision";
   if (proposal.state === "approved" || proposal.state === "executing") return "Approved";
   if (proposal.state === "sent") return "Sent";
@@ -215,7 +215,7 @@ export default function GoalGroupPermissions() {
   const online = useOnlineStatus();
   const allocationId = queryParam(location, "allocation");
   const delegationId = queryParam(location, "delegation");
-  const [proposals, setProposals] = useState<SendApproval[] | null>(null);
+  const [proposals, setProposals] = useState<GroupPlanCandidateProposal[] | null>(null);
   const [off, setOff] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);

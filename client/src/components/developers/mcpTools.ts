@@ -8,5 +8,10 @@ export const DOCUMENTED_MCP_TOOLS: ReadonlyArray<readonly [name: string, descrip
   ["list_my_requests", "Your open and closed requests"],
   ["list_my_alerts", "Your company alerts"],
   ["list_my_resumes", "Your uploaded resumes, to attach to a referral request"],
-  ["propose_ask", "Create a draft ask — never sends. You approve it in skipwait.me, where the credit cost is shown"],
+  ["get_my_allowance", "Your referral allowance: plan, remaining balance and open request slots"],
+  ["get_my_profile", "Your profile, work items and setup answers"],
+  ["list_my_notifications", "Your recent notifications and request updates"],
+  ["list_my_job_alerts", "Your saved job searches"],
+  ["list_my_saved_roles", "Roles you saved"],
+  ["propose_ask", "Create a draft referral request — never sends. You approve it in skipwait.me, where its cost is shown"],
 ];

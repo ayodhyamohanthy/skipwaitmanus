@@ -1,11 +1,16 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
+import { reconcileParkedInvoices } from "./billingReviewReconcile";
+import { createDrizzleReconcileStore } from "./billingReviewReconcileStore";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
+import { createSourceVisibilityJob } from "./jobSources/sourceVisibility";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createOutcomeCaptureSweep } from "./outcomeCapture";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
+import { createReferrerRequestEmailJob } from "./referrerRequestEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
@@ -13,6 +18,7 @@ import { createGroupPlanJobs } from "./groupPlanRoutes";
 // is a whole number of cron periods so every period lands in exactly one.
 import { ASK_TTL_DAYS } from "../shared/referral";
 import { createAskExpirySweep } from "./askExpirySweep";
+import { createNoShowLapseJob } from "./noShowLapseJob";
 import { createAskInviteSweep } from "./askInviteSweep";
 import { createCoverageDeliverySweep } from "./coverageDeliverySweep";
 import { createDailyMoneyCheck } from "./dailyMoneyCheck";
@@ -74,7 +80,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "first-look-release",
-    description: "Opens asks written from a post to the rest of the company once the poster's 48-hour first look lapses without a decision",
+    description: "Opens asks written from a post to the rest of the company once the poster's 24-hour first look lapses without a decision",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createFirstLookRelease(),
@@ -147,12 +153,27 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email adds job coverage and the D-064 supply reading.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
   },
   { name: "billing-review-retry", description: "Retries durable billing review notifications; expired ambiguous submissions need operator reconciliation", windowMs: 60 * MINUTE, leaseMs: 5 * MINUTE, run: () => runBillingReviewOutbox() },
+  {
+    // PAY-invoice-reconcile (owner, 22 Dec 2026): a parked row is a question waiting for an answer, not a verdict.
+    // Invoice #1 was parked at 23:21:05Z and the plan it paid for was granted at 00:00:22Z, and nothing ever went back.
+    // This sweep answers the question again, resolves only rows whose reason is gone, and records the evidence.
+    name: "billing-review-reconcile",
+    description: "Re-checks parked billing rows and resolves only those whose reason is gone, recording the evidence that closed each one",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: async () => {
+      const outcome = await reconcileParkedInvoices(createDrizzleReconcileStore());
+      // processed counts rows this sweep closed; the rows it left parked are items still waiting on a human or a provider
+      // read, not failures of the sweep, so they are reported as itemFailures without failing the run.
+      return { processed: outcome.resolved, failed: 0, itemFailures: outcome.stayed };
+    },
+  },
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
@@ -174,6 +195,19 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createJobFreshnessWatchdog(),
+  },
+  {
+    // JOBS-source-visibility (owner, 31 Dec 2026): the watchdog above reads the sweep's results, and
+    // SYNCABLE_SOURCE_STATUSES excludes `dead` and `unverified`, so a row in either state produced no failure, no
+    // error line and no alert - "nothing to report" and "nothing is looking" were the same signal. Magic Patterns
+    // failed seventeen times, was marked dead, and the next morning's alert reported a successful sync. This job
+    // enumerates the source table by status instead, so it cannot inherit that blind spot: it names every dead and
+    // unverified row with its last attempt and next due time, and it fails when any row is past its own clock.
+    name: "job-source-visibility",
+    description: "Reads companyJobSources by status rather than from the sweep, names every dead or unverified source with its last attempt and next probe, and fails when a source is past its own cadence",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSourceVisibilityJob(),
   },
   {
     // REL-review-email-retry (D-212): resends referrer review emails left failed,
@@ -239,7 +273,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
     // COMPANY_SEO_ENABLED is false.
     name: "company-seo-refresh",
-    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 25 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
@@ -307,6 +341,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAskReconfirmEmailJob(),
   },
   {
+    // NOTIFY-referrer-request (D-1115): the email that tells a verified referrer a request is waiting. One email
+    // per request, never a digest and never a second nudge; the outbox's unique requestId is what enforces it.
+    name: "referrer-request-email",
+    description: "Emails a verified referrer once when a referral request is waiting for them: one email per request, never a digest, never a second nudge",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerRequestEmailJob(),
+  },
+  {
     // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
     // email outbox. Recovery keeps running while new Group sales are off (D-042).
     name: "group-plan-reconcile",
@@ -328,6 +371,22 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: groupPlanJobs.email,
+  },
+  {
+    // OUTCOME-capture-wire (D-558, D-985): the timed 14/30/60-day one-tap "any news?" prompt after Referred.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-capture-sweep",
+    description: "Sends the timed 14/30/60-day one-tap outcome prompt after Referred, at most one per person per UTC day and stopping at the first reported outcome",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeCaptureSweep(),
+  },
+  {
+    name: "no-show-hold-lapse",
+    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createNoShowLapseJob(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

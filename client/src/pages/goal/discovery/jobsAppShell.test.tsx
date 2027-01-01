@@ -44,16 +44,34 @@ describe("/jobs on a phone", () => {
     expect(screen.getByRole("link", { name: "Openings" }).getAttribute("href")).toBe("/wall");
   });
 
-  it("switch on: a signed-out visitor keeps the page's Sign in, beside Roles and Openings", () => {
+  // SCORECARD-nav-shell (21 Dec 2026): the shell already carries the account control, so the page's
+  // own slot is not rendered again. It was the second "Sign in" the scorecard found on mobile /jobs.
+  it("switch on: one Sign in only - the shell's, never the page's as well", () => {
     setMobileAppShellForTests(true);
     render(
       <DiscoveryFrame screen="job-explorer" page="discovery-jobs" current="/jobs" account={<button type="button">Sign in</button>}>
         <p>Job list</p>
       </DiscoveryFrame>,
     );
-    const discover = screen.getByRole("navigation", { name: "Discover" });
-    expect(discover.parentElement?.contains(screen.getByRole("button", { name: "Sign in" }))).toBe(true);
-    expect(screen.getAllByRole("button", { name: "Sign in" })).toHaveLength(1);
+    // The page's own slot is gone; the shell's controls are the only ones left (it renders the
+    // sidebar and the phone bar, one of which CSS hides).
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    const pageRow = document.querySelector('[data-skipwait-screen="job-explorer"]') as HTMLElement;
+    expect(pageRow.querySelectorAll('a[href="/sign-in"]')).toHaveLength(0);
+  });
+
+  // SCORECARD-nav-shell: the shared header must not swallow the discovery pages' own doors. They were
+  // in the old bespoke header on a desktop too, and a reviewer caught them missing after the first cut.
+  it("desktop: the discovery header keeps Roles and Openings beside the site links", () => {
+    setMobileAppShellForTests(true);
+    phone(false);
+    render(frame("/wall"));
+    const header = document.querySelector("header") as HTMLElement;
+    expect(header.querySelector('a[href="/jobs"]')?.textContent).toBe("Roles");
+    expect(header.querySelector('a[href="/wall"]')?.textContent).toBe("Openings");
+    // ...and the site links the scorecard asked for are there too.
+    expect(header.querySelector('a[href="/pricing"]')).toBeTruthy();
+    expect(header.querySelector('a[href="/plans"]')).toBeTruthy();
   });
 
   it("switch on, desktop width: the discovery frame stays", () => {

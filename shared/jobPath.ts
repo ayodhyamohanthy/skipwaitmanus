@@ -41,6 +41,27 @@ export function parseJobPathSegment(value: string): ParsedJobPathSegment | null 
   return { id, slug: match[2] ?? null };
 }
 
+/** Hosts that serve SkipWait's own server-rendered job pages (D-866). */
+const OWN_JOB_PAGE_HOSTS = new Set(["skipwait.me", "www.skipwait.me"]);
+
+/**
+ * SEARCH-own-job-page-link (D-866): the catalog job id when `value` is a SkipWait job page URL
+ * (`https://skipwait.me/jobs/<id>-<slug>` or `https://www.skipwait.me/jobs/<id>`), else null.
+ * Only the canonical https origin and the `/jobs/<segment>` path count; query strings and fragments
+ * are ignored, and any other host, scheme, port or path is not a SkipWait job page.
+ */
+export function ownJobPageId(value: string): number | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  let url: URL;
+  try { url = new URL(value.trim()); } catch { return null; }
+  if (url.protocol !== "https:") return null;
+  if (url.username || url.password || url.port) return null;
+  if (!OWN_JOB_PAGE_HOSTS.has(url.hostname.toLowerCase())) return null;
+  const segments = url.pathname.split("/").filter(Boolean);
+  if (segments.length !== 2 || segments[0] !== JOB_PATH_PREFIX.slice(1)) return null;
+  return parseJobPathSegment(segments[1])?.id ?? null;
+}
+
 /** Parse the legacy `/jobs?job=<id>` selection; only a canonical positive decimal id counts. */
 export function parseJobQueryId(value: string | null): number | null {
   if (typeof value !== "string" || !ID.test(value)) return null;

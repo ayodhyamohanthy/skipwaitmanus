@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LANDING_EN, type LandingContent } from "./landingContent";
 import { LANDING_ES, LANDING_ES_MONEY_FLAGS } from "./landingContentEs";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 // I18N-es-pt-landing (wave B): the Spanish twin mirrors the English surface.
 describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
@@ -85,6 +86,70 @@ describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
     ]);
     for (const value of [LANDING_ES.title, LANDING_ES.summary, LANDING_ES.h1, LANDING_ES.heroLead, LANDING_ES.bandLead, LANDING_ES.footerBlurb, ...LANDING_ES.faq.flatMap(item => [item.question, item.answer])]) {
       expect(english.has(value)).toBe(false);
+    }
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079, D-1259): the "¿Cuánto cuesta?" answer mirrors the English
+// ASK_COST_SENTENCE, so it carries "con una tarjeta verificada" while the production mirror requires the card; with
+// the mirror off the answer reverts to today's wording.
+describe("LANDING_ES states the verified-card free allowance (D-150000)", () => {
+  const costAnswer = (landing: { faq: readonly { question: string; answer: string }[] }) =>
+    landing.faq.find(item => item.question === "¿Cuánto cuesta?")?.answer ?? "";
+
+  it("carries the translated condition in the cost answer while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const answer = costAnswer(LANDING_ES);
+    expect(answer).toContain("3 referidos gratis cada mes con una tarjeta verificada;");
+    expect(answer).not.toMatch(/sin tarjeta/i);
+  });
+
+  it("reverts to the old wording when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentEs");
+      const answer = costAnswer(mod.LANDING_ES);
+      expect(answer).toContain("3 referidos gratis cada mes; las solicitudes de referido extra usan tu saldo.");
+      expect(answer).not.toContain("tarjeta verificada");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
+    }
+  });
+});
+
+// MONEY-free-card-claims-landing-locales (D-960000, D-720000, D-079, D-1259): the Spanish landing cost sentences
+// are the locale twins of the English LANDING_REFERRAL_COST and carry the same verified-card condition while the
+// production mirror requires the card; with the mirror off both are byte-identical to the earlier sentences.
+describe("LANDING_ES landing cost copy states the verified-card condition (D-960000)", () => {
+  it("carries the condition while the mirror requires it", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(LANDING_ES.costCopy.stepBody).toBe("Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual con una tarjeta verificada y luego uno que hayas comprado.");
+    expect(LANDING_ES.costCopy.fairRule).toBe("Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis, con una tarjeta verificada.");
+    expect(LANDING_ES.costCopy.stepBody).not.toMatch(/sin tarjeta/i);
+    expect(LANDING_ES.costCopy.fairRule).not.toMatch(/sin tarjeta/i);
+  });
+
+  it("reverts to the earlier sentences when the mirror is off", async () => {
+    vi.resetModules();
+    vi.doMock("./planFamily", async importOriginal => ({
+      ...await importOriginal<typeof import("./planFamily")>(),
+      FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD: false,
+    }));
+    try {
+      const mod = await import("./landingContentEs");
+      expect(mod.LANDING_ES.costCopy.stepBody).toBe("Mira el costo antes de enviar. Tu solicitud usa un referido del nivel del puesto: primero incluido en tu plan, luego tu cuota gratis mensual y luego uno que hayas comprado.");
+      expect(mod.LANDING_ES.costCopy.fairRule).toBe("Un referido solo se usa cuando un empleado verificado puede ver tu solicitud; nada mientras espera. Fuera de la banda de tu plan, solo se aplica tu cuota gratis.");
+      expect(mod.LANDING_ES.costCopy.waitBody).toBe(LANDING_ES.costCopy.waitBody);
+      expect(mod.LANDING_ES.costCopy.stepBody).not.toContain("tarjeta verificada");
+      expect(mod.LANDING_ES.costCopy.fairRule).not.toContain("tarjeta verificada");
+    } finally {
+      vi.doUnmock("./planFamily");
+      vi.resetModules();
     }
   });
 });

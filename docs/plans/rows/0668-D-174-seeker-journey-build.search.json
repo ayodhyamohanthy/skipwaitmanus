@@ -1,0 +1,21 @@
+{
+  "id": "D-174-seeker-journey-build.search",
+  "title": "Company typeahead on /explore with a paste-a-link path for unlisted companies (switch off)",
+  "row": "D-174",
+  "packet": "docs/plans/D-174-seeker-journey-build.md",
+  "tier": 2,
+  "lane": "d174-journey-search",
+  "branch": "agent/queue/d174-journey-search",
+  "status": "done",
+  "syncedTo": "D-281",
+  "dependsOn": [
+    "D-174-company-search"
+  ],
+  "note": "Packet section 6.4, ruling 8: COMPANY_TYPEAHEAD_ENABLED = false until the release row; switch off keeps today's filter byte-for-byte.",
+  "epic": "D-174-seeker-journey-build",
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore/useCompanySearch.ts",
+    "client/src/pages/explore/companySearch.test.tsx"
+  ]
+}

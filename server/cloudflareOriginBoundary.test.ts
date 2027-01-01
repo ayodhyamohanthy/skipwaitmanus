@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { SITEMAP_CHILD_PATHS } from "../shared/sitemapChildren";
 
 const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8");
@@ -20,9 +21,11 @@ describe("Cloudflare API origin boundary", () => {
     expect(config).toContain('"pattern": "www.skipwait.tech/api/*"');
     expect(config).toContain('"zone_name": "skipwait.tech"');
     // SEARCH-job-pages-pages: the sitemap index and its page/job child sitemaps are container routes.
-    for (const name of ["sitemap.xml", "sitemap-pages.xml", "sitemap-jobs.xml"]) {
-      expect(config).toContain(`"pattern": "skipwait.me/${name}", "zone_name": "skipwait.me"`);
-      expect(config).toContain(`"pattern": "skipwait.tech/${name}", "zone_name": "skipwait.tech"`);
+    // JOBS-sitemap-split (D-60000): every child in the shared list has a route on both zones, the overflow
+    // jobs child included.
+    for (const name of ["sitemap.xml", ...SITEMAP_CHILD_PATHS.map(path => path.slice(1))]) {
+      expect(config, name).toContain(`"pattern": "skipwait.me/${name}", "zone_name": "skipwait.me"`);
+      expect(config, name).toContain(`"pattern": "skipwait.tech/${name}", "zone_name": "skipwait.tech"`);
     }
   });
 
@@ -33,7 +36,8 @@ describe("Cloudflare API origin boundary", () => {
     expect(guard).toContain("!allowedHost || !allowedPath");
     expect(guard).toContain('url.hostname === "skipwait.me"');
     expect(guard).toContain("PUBLIC_API_HOSTS.has(url.hostname)");
-    expect(guard).toContain('url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml"');
+    expect(guard).toContain('url.pathname === "/sitemap.xml" || isSitemapChildPath(url.pathname)');
+    expect(worker).toContain('import { isSitemapChildPath } from "../shared/sitemapChildren"');
     expect(guard).not.toMatch(/forwarded-host|req\.headers/i);
     expect(guard).toContain("status: 404");
   });

@@ -455,6 +455,22 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
     expect(mocks.fetchPage).not.toHaveBeenCalled();
   });
 
+  it("SEARCH-own-job-page-link (D-866): resolves a SkipWait job page URL to the catalog job's real employer, never skipwait.me", async () => {
+    const ownJobUrl = "https://skipwait.me/jobs/101-senior-backend-engineer";
+    expect(await resolveEmployerDomainFromTargetUrl(ownJobUrl, { withEvidence: true })).toEqual({ domain: "stripe.com", evidence: "verified-job-source", companyName: "Stripe" });
+    expect(await resolveEmployerDomainFromTargetUrl(ownJobUrl)).toBe("stripe.com");
+    expect(await resolveEmployerDomainFromTargetUrl("https://skipwait.me/jobs/999-missing-role")).toBeUndefined();
+    const result = await createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl: ownJobUrl,
+      selectedCompany: { name: "Stripe", domains: ["stripe.com"] },
+      attachmentIds: [41],
+      idempotencyKey: "own-job-page-001",
+      personalPitch: "Excited about Stripe payments platform.",
+    });
+    expect(result.companyDomain).toBe("stripe.com");
+    expect(result.coverageStatus).toBe("waiting_for_company_coverage");
+  });
+
   it("uses the first directory domain when a verified source's company has no primary", async () => {
     for (const domain of rows.companyDomains) if (domain.companyId === 4) domain.isPrimary = false;
     expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL)).toBe("openai.org");

@@ -1,10 +1,10 @@
 # PERF-explore-lcp
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-explore-lcp · **Synced to:** D-521 · **Refs:** #2566 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-explore-lcp · **Synced to:** D-521 · **Refs:** #2566 (D-409; use references only)
 
 ## Why
 
-Signed-in live QA as the demo network-public account found `/explore` at 390px with LCP 4192 ms
+Live QA measured the public `/explore` route (`network-public`) at 390px with LCP 4192 ms
 against the 4000 ms slow-4G budget (issue #2566, release `73fa955a`, run 49308310189). The same
 check failed earlier as #2326 (4224 ms, release `628ede1f`); #2326 was closed after the Explore
 page received its own `explore.html` static graph, and #2566 is the recurrence.
@@ -53,11 +53,18 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
   at 1280 and 390; keyboard and screen-reader behavior unchanged; method and numbers in
   `docs/qa/perf-explore-lcp.md`.
 - Required CI green on the pull request head, merged with the latest main.
-- After deploy, a signed-in live QA network-public run at 390 on a web release containing the
-  merge shows `/explore` LCP at or below 4000 ms; the QA filer closes #2566 on that pass (D-409).
-  Only that closure counts as live proof.
+- After deploy, the `Live QA (signed in)` workflow measures public `/explore` before seeker sign-in
+  (`network-public`). On a web release containing the merge, LCP at 390 must be at or below 4000 ms
+  on slow 4G. Only the QA filer's closure of #2566 on that pass counts as live proof (D-409).
 
 ## Status
 
+- PERF-explore-lcp: done — c3254be37 (#2877) · GPT-6.3 Astra (Xingchi 6) · 82c6 · 23 Dec 2026. The QA filer [closed #2566](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2566#issuecomment-7980470386) on web `ae88c1517` (390 px slow 4G, LCP 2800 ms). #4889 changes QA only.
+
+## History
+
+- 23 Dec 2026: Claude Code · db76 took over PR #4889 (make green; quiet since 13:21 UTC, D-085). Merged 449 commits of main; the one conflict, `scripts/live-qa-a11y.mjs` `SEARCH`, keeps the shared `EXPLORE_SEARCH_INPUT` (main's new label plus the editable-state check). The four live-QA suites pass: 239 tests, including BUG-4915's label pin.
+- 23 Dec 2026: GPT-6.3 Astra (Xingchi 5) · 4af0 · PR #4889 head `47ad624a3` — [public `/explore` network and signed-in keyboard checks passed](../qa/perf-explore-lcp.md). Those runs did not verify real-device journeys or PR #4889 landing.
+- 23 Dec 2026, 01:20 IST: four public 390 × 844 runs measured 2724–2772 ms LCP on a directory list item.
+- 17 Dec 2026: Claude Opus 5.5 · 6381 · `agent/queue/perf-explore-lcp` — lazy-loaded `explore/ExploreAskDrawer` on first interaction. Module preloads fell from 39 to 20 (151,182 to 47,546 B); local 390 slow-4G LCP went from 3.48–3.58 s to 3.26–3.32 s on the same element. 13 suites (335 tests) passed; the routePreload regression failed without the change.
 - 16 Dec 2026: registered by CEO review D-521 (Claude Code · 226f) under D-200; docs-only carrier.
-- PERF-explore-lcp: in progress — Claude Opus 5.5 · 6381 — 2026-12-17 — branch agent/queue/perf-explore-lcp — Explore.tsx lazy-loads `client/src/pages/explore/ExploreAskDrawer.tsx` (AskDrawer + useAskComposer) on first interaction; explore.html module preloads 39 → 20 (151,182 → 47,546 B), local 390 slow-4G LCP 3.48–3.58 s → 3.26–3.32 s with the same element; 13 Explore suites (335 tests) pass, routePreload regression red without the change. Unverified: CI, signed-in live `/explore` LCP and the live composer.

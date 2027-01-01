@@ -7,7 +7,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ContinuityContract from "@shared/referrerContinuity";
 import { continuityStateKey, useInvalidateReferrerContinuity, useReferrerContinuityState } from "./useReferrerContinuity";
-import { notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
+import { notifyWorkEmailCodeRequired, notifyWorkEmailStepUpCompleted } from "@/lib/referrerStepUpApi";
 import { REFERRER_CONTINUITY_PATHS } from "@shared/referrerContinuity";
 
 const { auth, flags } = vi.hoisted(() => ({
@@ -122,5 +122,27 @@ describe("useReferrerContinuityState", () => {
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));
     await act(async () => { notifyWorkEmailCodeRequired(); });
     await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before + 1));
+  });
+});
+
+// D-057-continuity-after-stepup (owner, 1 Jan 2027): the sequence that was broken in production and had no test - a
+// referrer refused mid-step-up, then the step-up clearing, then the offer becoming available in the same session.
+describe("useReferrerContinuityState after a work-email step-up clears", () => {
+  it("re-reads on completion so an offer that was refused becomes available in the same session", async () => {
+    let cleared = false;
+    const fetchMock = vi.fn(async () => cleared ? reply(STATE) : reply({ version: 1, code: "reauth_required", retryAfterSeconds: null }, 403));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useReferrerContinuityState(), { wrapper: wrapper(client) });
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Step-up clears in this session. Nothing else happens: no retry press, no refocus, no remount.
+    cleared = true;
+    await act(async () => { notifyWorkEmailStepUpCompleted(); });
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

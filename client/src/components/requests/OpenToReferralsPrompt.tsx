@@ -2,11 +2,12 @@
 // settings, chooses up to 5 directory companies and 10 open roles each, previews the exact
 // ceiling card ("The most a verified employee at <Company> can see") and grants consent only
 // after that preview. The consent box starts unticked and disabled and unticks when the
-// selection changes. The switch ships off: no fetch, no UI.
+// selection changes. OPEN_TO_REFERRALS_ENABLED is on (shared/openToReferrals.ts): if false, no fetch, no UI.
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GoalButton, GoalErrorState, GoalFieldError, useOnlineStatus } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 type TokenSource = () => Promise<string | null | undefined>;
 import { readApiJson } from "@/lib/apiResponse";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
@@ -19,6 +20,7 @@ import {
 import { OPEN_REFERRAL_LIMITS, OPEN_REFERRAL_POLICY_VERSION, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { openReferralCountries, openReferralCountryName } from "./OpenToReferralsCountries";
 import { completeOpenReferralPreview, openReferralSelectionBody } from "./OpenToReferralsModel";
+import { timeoutSignal } from "@/lib/abortSignals";
 
 const STATE_PATH = "/api/open-referrals/seeker/state";
 const OPTIONS_PATH = "/api/open-referrals/seeker/options";
@@ -81,7 +83,7 @@ async function postOpenReferral<T>(path: string, body: unknown, fetchToken: Toke
   try {
     response = await fetch(path, {
       method: "POST", credentials: "include", headers: await authHeaders(fetchToken, true),
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(body), signal: timeoutSignal(30_000),
     });
   } catch {
     throw new Error(UNREACHABLE);
@@ -393,7 +395,7 @@ export type OpenToReferralsPromptProps = {
   companyName?: string | null;
   source: "after_request" | "settings";
   fetchToken: TokenSource;
-  /** Tests inject true; the app passes the shared switch default (off). */
+  /** Tests override enabled; the app defaults to OPEN_TO_REFERRALS_ENABLED = true (shared/openToReferrals.ts:9). */
   enabled?: boolean;
 };
 
@@ -404,6 +406,7 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
   const [justChanged, setJustChanged] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  useSheetBackClose(editorOpen, () => setEditorOpen(false));
   const [notice, setNotice] = useState("");
 
   const stateQuery = useQuery({
@@ -468,7 +471,7 @@ export function OpenToReferralsPrompt({ companySlug, companyName, source, fetchT
           <p className="text-g-label text-g-ink">Let other verified employees at {name} find you too?</p>
           <p className="mt-1 text-g-meta text-g-ink-2">Choose companies and roles. They see only a short anonymous card, never your name or resume.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <GoalButton variant="outline" size="sm" onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
+            <GoalButton variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={editorOpen} onClick={() => { setEditorOpen(true); }}>Choose companies and roles</GoalButton>
             <GoalButton variant="ghost" size="sm" onClick={() => { setDismissed(true); }}>Not now</GoalButton>
           </div>
         </div>

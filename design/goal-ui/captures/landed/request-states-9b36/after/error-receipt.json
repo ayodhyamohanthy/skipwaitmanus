@@ -1,0 +1,49 @@
+{
+  "goal": [
+    "landed"
+  ],
+  "viewports": {
+    "landed/web": {
+      "live": "design/goal-ui/captures/landed/request-states-9b36/after/error-1280.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "POST /api/csp-report",
+        "GET /api/chargebee/banded/offer"
+      ],
+      "consoleErrors": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-OJ+LGl231TobGx69gRK0VIcadcKEJ+3gJ8uvdDVHlCs='), or a ",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates the following Content Security Policy directive: \"script-src 'self' https://accounts.google.com/gsi/\". Note that 'script-src-elem' was not explicitly set, so ",
+        "Applying inline style violates the following Content Security Policy directive 'style-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-8/dIFwr/MDnbPXM46INEAGrXpkEGYKtKSdwl/sgKIEk='), or a non",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-FULSKwIUcDg7KcP4C/8o8IUHHHGT63tIO9T+pfbd0KI='), or a ",
+        "Applying inline style violates the following Content Security Policy directive 'style-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-J4h4wRtocWvv8QHiesg9xCnMdEOrGFk2gekhPKFJfXg='), or a non",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-dMtSeEazGJaJZ1Q/PoxAQpsfBVVey26XhCcqYKYqaYA='), or a ",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-5336II7gH8/u2s3H5zc3elfhsi4uobEbqCD7XIcGL/U='), or a ",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "landed/mobile": {
+      "live": "design/goal-ui/captures/landed/request-states-9b36/after/error-390.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "POST /api/csp-report",
+        "GET /api/chargebee/banded/offer"
+      ],
+      "consoleErrors": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-OJ+LGl231TobGx69gRK0VIcadcKEJ+3gJ8uvdDVHlCs='), or a ",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates the following Content Security Policy directive: \"script-src 'self' https://accounts.google.com/gsi/\". Note that 'script-src-elem' was not explicitly set, so ",
+        "Applying inline style violates the following Content Security Policy directive 'style-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-8/dIFwr/MDnbPXM46INEAGrXpkEGYKtKSdwl/sgKIEk='), or a non",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-FULSKwIUcDg7KcP4C/8o8IUHHHGT63tIO9T+pfbd0KI='), or a ",
+        "Applying inline style violates the following Content Security Policy directive 'style-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-J4h4wRtocWvv8QHiesg9xCnMdEOrGFk2gekhPKFJfXg='), or a non",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-dMtSeEazGJaJZ1Q/PoxAQpsfBVVey26XhCcqYKYqaYA='), or a ",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' https://accounts.google.com/gsi/'. Either the 'unsafe-inline' keyword, a hash ('sha256-5336II7gH8/u2s3H5zc3elfhsi4uobEbqCD7XIcGL/U='), or a ",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  }
+}

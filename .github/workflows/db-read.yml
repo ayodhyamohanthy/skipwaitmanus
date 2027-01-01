@@ -1,0 +1,91 @@
+name: DB read (funnel counts, read-only)
+
+# FUNNEL-read (30 Dec 2026): the referral funnel, read out of production so the number is
+# auditable and re-runnable. Manual only, and there is no input: the queries live in
+# scripts/funnelRead.mjs, so a dispatch cannot be made to run a different statement. The script
+# sends SELECTs inside `START TRANSACTION READ ONLY`, and it prints counts and classifications
+# only - no email address, no name, no per-account row.
+#
+# It exists because the row's question ("who made the 216 requests, and where does an ask die")
+# needs a before and an after on the same measure, and a dashboard view answers neither.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  funnel-read:
+    name: funnel counts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Funnel counts
+        run: node scripts/funnelRead.mjs
+        env:
+          # The same pieces the repo's own DB workflows use: variables for host, user, name and port,
+          # a secret for the password. NEWDB is production (skipwait-prod-db); DB_PASSWORD is the
+          # previous server, which this must not read.
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+
+  job-search-plan:
+    name: job search plans
+    # JOBS-search-plan (owner, 1 Jan 2027): why a search that matches nothing takes seven to eight times a search that
+    # matches fifty. The statements are built by the application's own builder, so the plan is of the SQL the route really
+    # sends; they run inside START TRANSACTION READ ONLY and every one is asserted to start with SELECT before it goes out.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Plans for a matched and an empty search
+        run: pnpm tsx scripts/jobSearchPlan.ts
+        env:
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+
+  source-clock:
+    name: source clock
+    # JOBS-source-clock (owner, 1 Jan 2027): job-source-visibility failed two windows with "1 source(s) past their own
+    # clock" and named no source in the stored error. This reads companyJobSources and applies the job's own classifier,
+    # so the answer cannot disagree with what the job decided. Read-only: one SELECT, inside START TRANSACTION READ ONLY,
+    # company source rows only - no account or job row is selected.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Which source is past its clock, and what is due next
+        run: pnpm tsx scripts/sourceClockRead.ts
+        env:
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}

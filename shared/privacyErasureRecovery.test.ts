@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ERASURE_COMPLETION_ENABLED, ERASURE_STEPS } from "./privacyErasure";
 import {
   decodeLegacyErasureRecovery, erasureDeliveryObservationSchema, erasureRecoveryAdminView, erasureRecoveryAdminViewSchema,
-  erasureRecoveryNextAction, erasureRecoveryReceiptSchema, erasureRecoveryTimeSchema,
+  erasureRecoveryCompletionResponseSchema, erasureRecoveryNextAction, erasureRecoveryReceiptSchema, erasureRecoveryTimeSchema,
   type ErasureRecoveryReceipt,
 } from "./privacyErasureRecovery";
 
@@ -109,6 +109,7 @@ describe("erasure recovery: completion truth and delivery recovery", () => {
     const retry = receipt({ deletion, recipient: captured, notice: { ...notice, state: "failed", attempts: 1, provider: "resend", attemptedAt: now, retryAt: "2026-12-06T10:02:00.000Z" } });
     expect(erasureRecoveryNextAction(retry, now)).toBe("wait");
     expect(erasureRecoveryNextAction(retry, "2026-12-06T10:02:00.000Z")).toBe("send_notice");
+    expect(erasureRecoveryAdminView(retry, "2026-12-06T10:02:00.000Z")).toMatchObject({ action: "send_notice", notification: "failed" });
     const capped = receipt({ ...retry, notice: { ...retry.notice, attempts: 5 } });
     expect(erasureRecoveryNextAction(capped, "2026-12-06T10:02:00.000Z")).toBe("operator_recovery");
     expect(erasureRecoveryReceiptSchema.safeParse({ ...retry, notice: { ...retry.notice, retryAt: now } }).success).toBe(false);
@@ -134,6 +135,46 @@ describe("erasure recovery: completion truth and delivery recovery", () => {
       expect(erasureRecoveryAdminViewSchema.safeParse({ ...view, ...extra }).success).toBe(false);
     }
     expect(erasureRecoveryAdminViewSchema.safeParse({ ...view, status: "completed", action: "complete" }).success).toBe(false);
+  });
+
+  it.each([
+    { deletionConfirmed: false }, { legacyNotice: "uncertain" },
+    { recipient: "unresolved" }, { recipient: "unavailable" }, { recipient: "verified_absent" }, { recipient: "purged" },
+    { notification: "sending" }, { notification: "uncertain" }, { notification: "sent" }, { notification: "not_needed" },
+  ])("rejects an admin send_notice action with %o", patch => {
+    const ready = erasureRecoveryAdminView(receipt({ deletion, recipient: captured }), now);
+    expect(ready.action).toBe("send_notice");
+    expect(erasureRecoveryAdminViewSchema.safeParse({ ...ready, ...patch }).success).toBe(false);
+  });
+
+  describe("erasure completion responses", () => {
+    const reviewing = erasureRecoveryAdminView(receipt({ deletion, recipient: captured }), now);
+    const settled = erasureRecoveryAdminView(receipt({ deletion, recipient: purged, notice: sent, completedAt: now }), now);
+    const completed = {
+      request: { id: base.requestId, status: "completed", resolution: "" },
+      erasure: { outcome: "completed", failedStep: null, reason: null },
+    };
+    const incomplete = {
+      request: { ...completed.request, status: "in_review" },
+      erasure: { ...completed.erasure, outcome: "incomplete" },
+    };
+
+    it.each([
+      { response: completed, recovery: settled }, { response: incomplete, recovery: reviewing },
+    ])("accepts $response.request.status with or without matching recovery", ({ response, recovery }) => {
+      expect(erasureRecoveryCompletionResponseSchema.safeParse(response).success).toBe(true);
+      expect(erasureRecoveryCompletionResponseSchema.safeParse({ ...response, recovery }).success).toBe(true);
+    });
+
+    it.each([
+      ["completed request with in-review recovery", { ...completed, recovery: reviewing }],
+      ["in-review request with completed recovery", { ...incomplete, recovery: settled }],
+      ["another request's recovery", { ...completed, recovery: { ...settled, requestId: base.requestId + 1 } }],
+      ["completed request with incomplete outcome", { ...completed, erasure: incomplete.erasure }],
+      ["in-review request with completed outcome", { ...incomplete, erasure: completed.erasure }],
+    ] as const)("rejects %s", (_, response) => {
+      expect(erasureRecoveryCompletionResponseSchema.safeParse(response).success).toBe(false);
+    });
   });
 
   it("requires evidence bound to a provider and notice key, not the old boolean send result", () => {

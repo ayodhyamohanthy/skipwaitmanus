@@ -1,0 +1,30 @@
+{
+  "id": "MONEY-check-billing-site-stamp",
+  "title": "paymentFulfillments pack checkout rows carry no billing-site stamp, so the daily money check cannot tell live-site money from test-site money and says site isolation is unverified (#5840): record the Chargebee runtime site at page creation, backfill only on evidence, and report unknown rows honestly",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-billing-site-stamp.md",
+  "tier": 2,
+  "lane": "money-check-billing-site-stamp",
+  "branch": "agent/queue/money-check-billing-site-stamp",
+  "status": "done",
+  "syncedTo": "D-1307",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/schema.ts",
+    "drizzle/deploy/0192_payment_fulfillment_billing_site.sql",
+    "server/db.ts",
+    "server/chargebeeRoutes.ts",
+    "server/kitCheckout.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.test.ts",
+    "server/chargebeePendingReconcile.ts",
+    "server/chargebeePendingReconcile.test.ts",
+    "server/chargebeeRoutes.test.ts",
+    "server/paymentBillingSite.test.ts",
+    "docs/plans/MONEY-check-billing-site-stamp.md",
+    "docs/plans/tasks/1487-MONEY-check-billing-site-stamp.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-085, D-434, D-437, D-153, D-200), 27 Dec 2026, main f65fbc957. Issue #5840 (open, filed 27 Dec 01:34Z, no labels): a pack (credit) checkout row in paymentFulfillments records provider, a hosted-page id, an amount and a currency, but nothing that says whether the page was created on the live Chargebee site or the test site; on 27 Dec whether any of the 1,267 aged-out checkout pages (older than seven days, provider status unverified) had been paid could only be answered from the Chargebee dashboard. Code on main f65fbc957: drizzle/schema.ts:2257-2273 paymentFulfillments has no site/environment column, while bandedCheckoutIntents.site is mysqlEnum(['test','live']) notNull (:2941-2943) and TEST money is marked only by the demo-test: ledger prefix (server/demoTestBilling.ts:49-58); BILLING_ENV=live (wrangler.jsonc:96), CHARGEBEE_SITE=skipwait-test (:105), DEMO_TEST_BILLING_ENABLED=true (:120), resolveBillingRuntimeForAccount (server/demoTestBilling.ts:41-48), resolveChargebeeRuntime returns {environment, site, apiKey} (server/chargebeeEnvironment.ts:45-56). Pack creation drops it: server/chargebeeRoutes.ts:142 (kit pack through startKitPackCheckout) and :181 (legacy per-credit) call deps.createPaymentIntent with no site; createChargebeePaymentIntent (server/db.ts:6901-6906) inserts the row without one; the kit path resolves credentials inside credentialsFor (server/kitCheckout.ts:47-55). The daily money check states it at server/dailyMoneyCheck.ts:1299 ('Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified', pinned server/dailyMoneyCheck.test.ts:1283; comment :576). Pending reconciliation asks only the configured site: server/chargebeePendingReconcile.ts:76-79 retrieveFromConfiguredSite -> resolveChargebeeRuntime(undefined); server/abandonedCheckouts.ts:7-13,24 closes pending pack rows older than seven days without site knowledge and the row stays pending. No row or open PR covers it (1,589 rows and 30 open PRs on 27 Dec 2026; PROVIDER-recon-release and D-100.provider-recon done; MONEY-check-* cover pagination and housekeeping; ADMIN-revenue-banded covers revenue; QA-demo-test-billing-release covers the TEST-site demo journey). Fix per packet docs/plans/MONEY-check-billing-site-stamp.md: additive nullable billingSite (test/live) on paymentFulfillments via drizzle/deploy/0192_payment_fulfillment_billing_site.sql; createChargebeePaymentIntent stores the runtime environment; both pack-checkout branches pass the runtime bound to that checkout; daily money check coverage line reports stamped vs unknown counts honestly; pending reconciliation asks the row's own stamped site when known and leaves unknown rows unverifiable; backfill only on evidence (never infer from amount, account or date); red-first tests in server/paymentBillingSite.test.ts plus dailyMoneyCheck/chargebeePendingReconcile/chargebeeRoutes suites. No price, money-rule, refund, checkout-behaviour, switch, env-key, dependency, login, identity, privacy or legal-text change; no real money figures in docs."
+}

@@ -1,0 +1,39 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; no account, provider or production write.",
+  "sourceCommit": "fe7b423a8c14ad2928dc9bfd5586685a8a7ee576",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "careers-page-url",
+      "width": 1280,
+      "height": 900,
+      "seeAllHref": "/jobs?q=Stripe",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "careers-page-url",
+      "width": 390,
+      "height": 844,
+      "seeAllHref": "/jobs?q=Stripe",
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "explore-careers-page-1280.png",
+      "width": 1280,
+      "height": 3574,
+      "horizontalOverflow": 0,
+      "sha256": "93ebed6615f9d1be2f0892e8ccb3f57cdccc3c4120466ea4d268e518ae32fc44"
+    },
+    {
+      "name": "explore-careers-page-390.png",
+      "width": 390,
+      "height": 4860,
+      "horizontalOverflow": 0,
+      "sha256": "493fee7a47e53a656be9013cf59a3e34d3073859d427d2330e2b7e2fdcb5d344"
+    }
+  ]
+}

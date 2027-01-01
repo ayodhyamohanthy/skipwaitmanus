@@ -256,7 +256,6 @@ export function quoteGroupPlan(input: QuoteGroupPlanInput): QuoteGroupPlanResult
   if (witness.policy.policyVersion !== GROUP_PLAN_POLICY_VERSION) return termsUnconfirmed();
   if (witness.catalog.version !== GROUP_PLAN_CATALOG_WITNESS.version
     || witness.catalog.fingerprint !== GROUP_PLAN_CATALOG_WITNESS.fingerprint) return termsUnconfirmed();
-  if (witness.volumeDiscountBasis === "unconfirmed") return termsUnconfirmed();
 
   const approvedApplications = new Set(witness.applicationApprovedEmails ?? []);
   for (const recipient of request.recipients) {
@@ -285,16 +284,37 @@ export function quoteGroupPlan(input: QuoteGroupPlanInput): QuoteGroupPlanResult
   });
 
   const institutionPct = witness.institutionApproved ? witness.policy.institutionDiscount.percent : 0;
-  let lines: GroupPlanQuoteLine[];
-  if (witness.volumeDiscountBasis === "order") {
-    const totalExtras = seats.reduce((sum, seat) => sum + seat.extrasQuantity, ZERO);
-    const discountPct = Math.max(institutionPct, volumeDiscountPercent(totalExtras));
-    lines = discountQuoteLines(seats.flatMap(seat => seat.lines), discountPct);
-  } else {
-    lines = seats.flatMap(seat => {
+  const pricedWith = (basis: "order" | "per_seat"): GroupPlanQuoteLine[] => {
+    if (basis === "order") {
+      const totalExtras = seats.reduce((sum, seat) => sum + seat.extrasQuantity, ZERO);
+      const discountPct = Math.max(institutionPct, volumeDiscountPercent(totalExtras));
+      return discountQuoteLines(seats.flatMap(seat => seat.lines), discountPct);
+    }
+    return seats.flatMap(seat => {
       const discountPct = Math.max(institutionPct, volumeDiscountPercent(seat.extrasQuantity));
       return discountQuoteLines(seat.lines, discountPct);
     });
+  };
+  // GROUP-quote-pooling (owner, 20 Dec): the volume-discount pooling basis is not decided. Rather than
+  // choose a commercial rule, price the order under both open readings. When they produce the same lines
+  // and the same money, that shared number is the price under every admissible rule and the quote records
+  // that the basis is still open. When they differ, the quote refuses exactly as before: only the owner's
+  // answer can price that order, and nothing here pretends he gave one.
+  const lines = pricedWith(witness.volumeDiscountBasis === "per_seat" ? "per_seat" : "order");
+  let openPoolingBasis: { status: "not_decided_priced_identically_either_way"; orderTotal: number; perSeatTotal: number; note: string } | undefined;
+  if (witness.volumeDiscountBasis === "unconfirmed") {
+    const pooled = pricedWith("order");
+    const perSeat = pricedWith("per_seat");
+    const totalOf = (candidate: GroupPlanQuoteLine[]) => sumMinor(candidate.map(line => line.total));
+    const pooledTotal = totalOf(pooled);
+    const perSeatTotal = totalOf(perSeat);
+    if (JSON.stringify(pooled) !== JSON.stringify(perSeat) || pooledTotal !== perSeatTotal) return termsUnconfirmed();
+    openPoolingBasis = {
+      status: "not_decided_priced_identically_either_way",
+      orderTotal: pooledTotal,
+      perSeatTotal,
+      note: "The Group Plan volume-discount pooling basis is not decided. This order costs the same whether the D-219 top-up ladder counts the whole order's extra referrals or each candidate's own, so it is quoted at that shared price. No pooling rule has been chosen.",
+    };
   }
 
   const subtotal = sumMinor(lines.map(line => line.subtotal));
@@ -322,6 +342,7 @@ export function quoteGroupPlan(input: QuoteGroupPlanInput): QuoteGroupPlanResult
     total,
     issuedAt: metadata.issuedAt,
     expiresAt,
+    ...(openPoolingBasis ? { volumePoolingBasisOpen: openPoolingBasis } : {}),
   });
   const fingerprint = createHash("sha256")
     .update(serializeGroupPlanQuoteFingerprintInput(fingerprintInput))

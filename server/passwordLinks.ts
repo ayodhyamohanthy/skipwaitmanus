@@ -1,5 +1,6 @@
 import { passwordLinkEmail, passwordLinkEmailText, type PasswordLinkPurpose } from "@shared/passwordEmails";
 import { resetTokenSchema } from "@shared/passwordAuth";
+import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { configuredPublicOrigin } from "./_core/authPostGuard";
 import { consumeDurableLimits } from "./_core/durableRateLimit";
 import { passwordLinkEmailLimits } from "./_core/passwordLimits";
@@ -22,9 +23,12 @@ import { captureServerError } from "./sentry";
  */
 type LinkContext = Pick<PasswordRouteContext, "emailStanding" | "store" | "now" | "sendEmail">;
 
-export function passwordResetLink(origin: string, token: string): string {
+export function passwordResetLink(origin: string, token: string, intent?: "referrer", returnTo?: string): string {
   const url = new URL("/reset-password", origin);
   url.searchParams.set("token", token);
+  if (intent === "referrer") url.searchParams.set("intent", "referrer");
+  const safe = safeSignInReturnTo(returnTo, origin);
+  if (safe) url.searchParams.set("returnTo", safe);
   return url.toString();
 }
 
@@ -35,9 +39,10 @@ function resetUrlPointsHome(url: string, origin: string): boolean {
   } catch { return false; }
 }
 
-export async function requestWorkosPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string, purpose: PasswordLinkPurpose): Promise<void> {
+export async function requestWorkosPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string, purpose: PasswordLinkPurpose, returnTo?: string): Promise<void> {
   try {
-    if ((await ctx.emailStanding(email)) === "referrer_work_email" && !passwordEveryoneOn()) return;
+    const standing = await ctx.emailStanding(email);
+    if (standing === "referrer_work_email" && !passwordEveryoneOn()) return;
     const origin = configuredPublicOrigin();
     if (!origin) return reportPasswordFailure("reset_email", "origin_not_configured", undefined);
     const cap = await consumeDurableLimits(passwordLinkEmailLimits(email), { store: ctx.store, now: ctx.now() });
@@ -50,7 +55,7 @@ export async function requestWorkosPasswordReset(ctx: LinkContext, client: Passw
     if (!resetUrlPointsHome(reset.passwordResetUrl, origin)) captureServerError(new Error("WorkOS password reset URL is not skipwait.me/reset-password"), { operation: "forgot", kind: "reset_url_misconfigured" });
     const token = resetTokenSchema.safeParse(reset.passwordResetToken);
     if (!token.success) return reportPasswordFailure("reset_email", "token_unusable", undefined);
-    const message = passwordLinkEmail(purpose, passwordResetLink(origin, token.data));
+    const message = passwordLinkEmail(purpose, passwordResetLink(origin, token.data, standing === "referrer_work_email" ? "referrer" : undefined, returnTo));
     const sent = await ctx.sendEmail({ to: email, subject: message.subject, text: passwordLinkEmailText(message) });
     if (!sent.sent) reportPasswordFailure("reset_email", sent.reason, undefined);
   } catch (error) {
@@ -87,7 +92,7 @@ export async function startPasswordSetup(ctx: LinkContext, client: PasswordWorko
 }
 
 /** /forgot: an existing WorkOS user, or a code-only seeker who has none yet (created without a password first). */
-export async function startPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string): Promise<void> {
+export async function startPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string, returnTo?: string): Promise<void> {
   try {
     const standing = await ctx.emailStanding(email);
     if (standing === "referrer_work_email" && !passwordEveryoneOn()) return;
@@ -97,7 +102,7 @@ export async function startPasswordReset(ctx: LinkContext, client: PasswordWorko
       if (standing !== "verified_seeker") return;
       await client.createUser({ email });
     }
-    await requestWorkosPasswordReset(ctx, client, email, "reset");
+    await requestWorkosPasswordReset(ctx, client, email, "reset", returnTo);
   } catch (error) {
     reportPasswordFailure("forgot", classifyWorkosPasswordError(error, "forgot").kind, error);
   }

@@ -36,7 +36,7 @@ const advanceSeconds = async (seconds: number) => {
 };
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); window.history.replaceState({}, "", "/"); });
 
 describe("AUDIT-referrer-code-help: referrer code screens (sign-in)", () => {
   it("shows the shared resend countdown, spam hint and support step, then resends after 30 seconds", async () => {
@@ -111,5 +111,44 @@ describe("AUDIT-referrer-code-help: seeker code screen", () => {
     expect(calls.filter(call => call.url === "/api/auth/workos/email-code/send")).toHaveLength(2);
     expect((screen.getByLabelText("Six-digit code") as HTMLInputElement).value).toBe("123456");
     expect(screen.getByRole("status").textContent).toBe("We sent a new email to asha@gmail.com. Codes from earlier emails still work for 10 minutes.");
+  });
+});
+
+// REFER-signin-email-link-return (D-10000000000000000000): the referrer code form carries the page's safe
+// returnTo on the first send and the resend, and omits the default so the default email link stays byte-identical.
+describe("REFER-signin-email-link-return: referrer code form returnTo", () => {
+  const sendBodies = (calls: Array<{ url: string; body: unknown }>) => calls.filter(call => call.url === "/api/auth/otp/send").map(call => call.body);
+
+  it("sends the page's safe returnTo with the first send and the resend", async () => {
+    window.history.replaceState({}, "", "/sign-in?returnTo=%2Freferrer%3Frequest%3D9");
+    const calls = stubFetch(() => ok({ sent: true }));
+    render(<GoalReferrerCodeForm />);
+    fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "ref@acme.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+    await flush();
+    expect(screen.getByLabelText("Six-digit code")).toBeTruthy();
+    await advanceSeconds(31);
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    await flush();
+    expect(sendBodies(calls)).toEqual([
+      { email: "ref@acme.com", returnTo: "/referrer?request=9" },
+      { email: "ref@acme.com", returnTo: "/referrer?request=9" },
+    ]);
+  });
+
+  it("omits the returnTo when the page has none or only the /referrer-setup default", async () => {
+    for (const search of ["", "?returnTo=%2Freferrer-setup"]) {
+      window.history.replaceState({}, "", `/sign-in${search}`);
+      cleanup();
+      const calls = stubFetch(() => ok({ sent: true }));
+      render(<GoalReferrerCodeForm />);
+      fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "ref@acme.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
+      await flush();
+      await advanceSeconds(31);
+      fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+      await flush();
+      expect(sendBodies(calls)).toEqual([{ email: "ref@acme.com" }, { email: "ref@acme.com" }]);
+    }
   });
 });

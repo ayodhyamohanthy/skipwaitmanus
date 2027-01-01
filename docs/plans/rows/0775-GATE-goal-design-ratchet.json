@@ -1,0 +1,19 @@
+{
+  "id": "GATE-goal-design-ratchet",
+  "title": "The old design can only shrink: CI refuses a released goal page being switched back, a new kit import and a new old/new switch (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "gate-design-ratchet",
+  "branch": "agent/queue/gate-goal-design-ratchet",
+  "status": "done",
+  "syncedTo": "D-332",
+  "dependsOn": [],
+  "owns": [
+    "client/src/test/goalDesignRatchet.test.ts",
+    "client/src/test/goalDesignRatchet.baseline.json",
+    "docs/plans/D-048-retire.md"
+  ],
+  "note": "Completed 2026-11-24: DeepSeek V4.1 Flash · 296d built the ratchet gate in PR #1496, merged ae9e265ad; required CI green (typecheck, 3 unit shards, production build, e2e); focused 19/19 and pnpm check green on the merged tree; baseline measured on main 2d8abf469 (41 released ids, 42 allow entries).",
+  "epic": "D-048-p3"
+}

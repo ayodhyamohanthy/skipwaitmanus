@@ -1,0 +1,20 @@
+{
+  "id": "FIX-red-main-0175-deploy-owned",
+  "title": "Red main: drop the 0175 ask-reconfirm email outbox table from the e2e base so the migration creates it",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIX-red-main-0175-deploy-owned.md",
+  "tier": 2,
+  "lane": "fix-red-main-0175-deploy-owned",
+  "branch": "agent/queue/fix-main-899c764f",
+  "status": "done",
+  "syncedTo": "D-722",
+  "dependsOn": [],
+  "owns": [
+    "scripts/e2e-server.mjs",
+    "scripts/e2eServerBase.test.ts",
+    "scripts/migrationGateCleanup.test.ts",
+    "docs/plans/FIX-red-main-0175-deploy-owned.md"
+  ],
+  "note": "Red main: e2e journeys migration gate fails at deploy migrations run 1 with 0175_ask_reconfirm_email_outbox.sql ERROR 3141 at line 197, because PR #3505 added the askReconfirmEmailOutbox Drizzle model and the e2e base schema built from the base revision pushes that table with the wrong shape, so 0175 strict preflight refuses. PR #3521 and main CI runs 50446722468 (88c7d146c) and 50445894171 (5e4af62b4) all fail this way. Add askReconfirmEmailOutbox to DEPLOY_OWNED_TABLES (scripts/e2e-server.mjs) so the base drops it and 0175 creates it itself, with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Registered like FIX-red-main-0162/0174 because the D-166 queue gate refuses an unregistered branch; no owner-direct label or bypass.",
+  "epic": "ROADMAP"
+}

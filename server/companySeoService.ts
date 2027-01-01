@@ -8,19 +8,23 @@
 //   and answers "unavailable" (503) rather than an invented empty page when nothing current exists.
 import { createHash } from "node:crypto";
 import {
-  COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
-  companySeoRedirectPath, createCompanySeoResolver, resolveCompanySeoIdentity,
-  type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage,
+  COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, COMPANY_SEO_STALE_MAX_AGE_MS, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
+  companySeoRedirectPath, createCompanySeoResolverCache,
+  type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage, type CompanySeoResolution,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
+import type { JobCatalogProvider } from "../shared/jobCatalog";
 import type { CompanySeoDemandReader, CompanySeoDirectoryCompany, CompanySeoDirectoryView, CompanySeoPresence, CompanySeoPresenceReader } from "./companySeoDirectory";
-import { COMPANY_SEO_OPEN_FRESH_MS, officialWebsiteOf, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
+import { COMPANY_SEO_OPEN_FRESH_MS, COMPANY_SEO_SOURCE_FAILURES, officialWebsiteOf, refusedSnapshotSource, type CompanySeoEvidence, type CompanySeoSourceFailure, type CompanySeoSources } from "./companySeoSources";
 import type { CompanySeoStore, CompanySeoStoredSnapshot } from "./companySeoStore";
 import type { CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import { companySeoPublicationFromSnapshot } from "./sitemapRoutes";
 
 /** How long a page open waits for a missing snapshot before answering "unavailable" (the edge gives up at 8 s). */
-export const COMPANY_SEO_ANSWER_WAIT_MS = 6_000;
+// COMPANY-seo-fast-fallback (owner, 21 Dec 2026): the first visitor to a company page nobody had looked at used
+// to block for six seconds on a cold refresh and then get a 503. The wait is now short, and a cold miss answers with
+// a real page instead of an error, so the refresh continues in the background and the next request picks it up.
+export const COMPANY_SEO_ANSWER_WAIT_MS = 1_500;
 /** Lifetime of a not-found or unavailable answer: short, never indexable, never a cached success. */
 export const COMPANY_SEO_FAILURE_TTL_MS = 60_000;
 /**
@@ -29,13 +33,20 @@ export const COMPANY_SEO_FAILURE_TTL_MS = 60_000;
  * Past it the answer is a plain "unavailable" with no source read, and the visitor's retry finds a later minute.
  */
 export const COMPANY_SEO_COLD_WORLDWIDE_PER_MINUTE = 30;
+// A build that never converges must alert rather than sit behind a page that says "gathering" forever, so a domain
+// that fails this many refreshes in a row reports itself to the error tracker, then again on every further multiple.
+export const COMPANY_SEO_STUCK_AFTER = 3;
+// SEO-company-stuck-backoff (D-1329, #5733): a domain that keeps failing is backed off per process so page opens do
+// not re-ask a refusing board on every open. In-memory like refreshFailures: a restart or deploy starts at the base wait.
+export const COMPANY_SEO_RETRY_BASE_MS = 60_000;
+export const COMPANY_SEO_RETRY_MAX_MS = 30 * 60_000;
 
 export type CompanySeoTarget =
   | { kind: "directory"; identity: Extract<CompanySeoIdentity, { kind: "directory" }>; company: CompanySeoDirectoryCompany }
   | { kind: "worldwide"; identity: Extract<CompanySeoIdentity, { kind: "worldwide" }> };
 
 export type CompanySeoRefreshResult =
-  | "published" | "replay" | "stale" | "conflict" | "unproven" | "superseded" | `unavailable:${CompanySeoSourceFailure}`;
+  | "published" | "replay" | "stale" | "conflict" | "unproven" | "superseded" | "deferred" | `unavailable:${CompanySeoSourceFailure}`;
 
 export type CompanySeoAnswer =
   | { kind: "redirect"; location: string }
@@ -43,12 +54,25 @@ export type CompanySeoAnswer =
   /** Neither the directory nor the store could be read, so no identity can be described. */
   | { kind: "unreadable" };
 
-/** Sanitized telemetry: closed codes only, never a query, a person or a provider body. */
-export type CompanySeoEvent = { event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide" };
+/**
+ * Sanitized telemetry: closed codes only, never a query, a person or a provider body.
+ *
+ * `reason` is the closed failure code the outcome already carried ("read_failed", "source_failing",
+ * "stale_source", "unsupported_source", "invalid_name", "identity_degraded"), kept on the event instead of being
+ * replaced by "error" (owner, 26 Dec 2026). A stuck domain reported 25 captured errors with the one field that says
+ * why every one of them failed computed and then dropped.
+ */
+export type CompanySeoEvent = {
+  event: "lookup" | "refresh"; outcome: string; kind?: "directory" | "worldwide"; reason?: string;
+  /** The provider class that failed, as a closed enum value: never a board token, a domain or a query (owner, 27 Dec 2026). */
+  provider?: JobCatalogProvider;
+};
 
 export type CompanySeoServiceDeps = {
   store: CompanySeoStore;
   loadDirectory: () => Promise<CompanySeoDirectoryView>;
+  /** P0-company-seo-directory-cache: uncached read used only when the cached view misses a lookup, so a newly listed company is not answered 404 for the cache TTL. */
+  loadDirectoryFresh?: () => Promise<CompanySeoDirectoryView>;
   sources: Pick<CompanySeoSources, "nameOf" | "readDirectory" | "readWorldwide">;
   presence: CompanySeoPresenceReader;
   demand: CompanySeoDemandReader;
@@ -71,20 +95,25 @@ export function notFoundDocument(nowMs: number): CompanySeoDocument {
   });
 }
 
-function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument {
+function unavailableDocument(identity: CompanySeoIdentity, name: string, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number, reason?: CompanySeoSourceFailure): CompanySeoDocument {
   return createCompanySeoDocumentSchema(() => nowMs).parse({
     version: 1, state: "unavailable", identity, canonicalPath: canonicalOf(identity), name, officialWebsite: officialWebsiteOf(identity.domain),
     jobs: [], sources: [], checkedAt: null, total: null, truncated: false,
     generatedAt: iso(nowMs), validUntil: iso(nowMs + COMPANY_SEO_FAILURE_TTL_MS),
-    digest: digestOf({ state: "unavailable", identity, name }), indexable: false, presence,
+    digest: digestOf({ state: "unavailable", identity, name, ...(reason ? { reason } : {}) }), indexable: false, presence,
     ...(demand !== undefined && identity.kind === "directory" ? { demand } : {}),
+    ...(reason ? { reason } : {}),
   });
 }
 
 /** The strict public document for a stored snapshot plus fresh presence/demand, or null when it is no longer valid. */
-export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number): CompanySeoDocument | null {
+export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presence: CompanySeoPresence, demand: PublicDemand | undefined, nowMs: number, stale = false): CompanySeoDocument | null {
   const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse({
-    ...snapshot.payload, presence, indexable: snapshot.payload.state === "ready",
+    ...snapshot.payload, presence,
+    // COMPANY-seo-stale-copy: a copy served past its validity says so on the document and is never indexable, so a
+    // crawler is never told that old listings are current and the page can say when they were last checked.
+    indexable: !stale && snapshot.payload.state === "ready",
+    ...(stale ? { listingsStale: true as const } : {}),
     ...(demand !== undefined && snapshot.payload.identity.kind === "directory" ? { demand } : {}),
   });
   return parsed.success ? parsed.data : null;
@@ -100,7 +129,7 @@ export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanyS
 }
 
 /** The target a resolution names, or null when it is not one this service may describe. */
-export function targetOf(resolution: ReturnType<typeof resolveCompanySeoIdentity>, view: CompanySeoDirectoryView): CompanySeoTarget | null {
+export function targetOf(resolution: CompanySeoResolution, view: CompanySeoDirectoryView): CompanySeoTarget | null {
   if (resolution.status === "candidate") return { kind: "worldwide", identity: { kind: "worldwide", domain: resolution.domain } };
   if (resolution.status !== "resolved" || resolution.identity.kind !== "directory") return null;
   const company = view.bySlug.get(resolution.identity.slug);
@@ -113,8 +142,17 @@ const lookupOf = (identity: CompanySeoIdentity): CompanySeoLookup => identity.ki
 
 export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   const now = deps.now ?? (() => Date.now());
+  // The directory cache gives readers the same immutable records until its next successful refresh.
+  const resolverFor = createCompanySeoResolverCache();
   const record = (event: CompanySeoEvent) => { try { deps.record?.(event); } catch { /* telemetry never fails a read */ } };
-  const inflight = new Map<string, Promise<CompanySeoRefreshResult>>();
+  const inflight = new Map<string, Promise<{ result: CompanySeoRefreshResult; provider?: JobCatalogProvider }>>();
+  const refreshFailures = new Map<string, number>();
+  // SEO-company-stuck-backoff (D-1329): per-domain next attempt after consecutive failures; state is per process like
+  // refreshFailures (no persistence, resets on a restart or deploy).
+  const retryAfter = new Map<string, { until: number; strikes: number }>();
+  // COMPANY-seo-unavailable-reason: the closed code of the last failure for this domain, so the document a visitor
+  // gets while it is failing says why. Not persisted: it is the reason of the last attempt this process saw.
+  const lastFailureReason = new Map<string, CompanySeoSourceFailure>();
   // Names discovery proved for a domain, so a failed board read still says whose page it is (bounded, oldest out).
   const provenNames = new Map<string, string>();
   const rememberName = (domain: string, name: string) => {
@@ -135,17 +173,27 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
   };
 
   async function stillCurrent(target: CompanySeoTarget): Promise<boolean> {
-    const view = await deps.loadDirectory();
-    const current = targetOf(resolveCompanySeoIdentity(lookupOf(target.identity), view.records), view);
-    return current !== null && sameIdentity(current.identity, target.identity)
-      && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    const isCurrent = (view: CompanySeoDirectoryView): boolean => {
+      const current = targetOf(resolverFor(view.records)(lookupOf(target.identity)), view);
+      return current !== null && sameIdentity(current.identity, target.identity)
+        && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
+    };
+    if (isCurrent(await deps.loadDirectory())) return true;
+    // P0-company-seo-still-current: a refresh started from a fresh directory read must not be marked superseded by
+    // the cached view that missed the newly listed company in the first place.
+    if (!deps.loadDirectoryFresh) return false;
+    try {
+      return isCurrent(await deps.loadDirectoryFresh());
+    } catch {
+      return false;
+    }
   }
 
   /**
    * One refresh of one identity. `reserveFirst` (the scheduler, known domains) rotates the row before any I/O;
    * a page open proves a worldwide name first so an unknown domain never gets an inventory row.
    */
-  async function refreshOnce(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
+  async function refreshOnce(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<{ result: CompanySeoRefreshResult; provider?: JobCatalogProvider }> {
     const domain = target.identity.domain;
     let token = options.reserveFirst ? await deps.store.reserveRefresh(domain, now()) : null;
     let outcome;
@@ -154,40 +202,77 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       outcome = await deps.sources.readDirectory({ id: target.company.id, name: target.company.name, primaryDomain: domain }, now());
     } else {
       const named = await deps.sources.nameOf(domain, options.clientKey);
-      if (named.status === "absent") return "unproven";
-      if (named.status === "degraded") return "unavailable:identity_degraded";
+      if (named.status === "absent") return { result: "unproven" };
+      if (named.status === "degraded") return { result: "unavailable:identity_degraded" };
       rememberName(domain, named.name);
       token ??= await deps.store.reserveRefresh(domain, now());
       outcome = await deps.sources.readWorldwide(domain, named.name, options.maxAgeMs);
     }
-    if (outcome.status === "unproven") return "unproven";
-    if (outcome.status === "unavailable") return `unavailable:${outcome.reason}`;
+    if (outcome.status === "unproven") return { result: "unproven" };
+    if (outcome.status === "unavailable") {
+      return { result: `unavailable:${outcome.reason}`, ...(outcome.provider ? { provider: outcome.provider } : {}) };
+    }
     // Visibility and aliases can change while a board is read: re-resolve before publishing.
-    if (!(await stillCurrent(target))) return "superseded";
-    return deps.store.upsertSuccessful({
+    if (!(await stillCurrent(target))) return { result: "superseded" };
+    return { result: await deps.store.upsertSuccessful({
       domain, generation: token, companyId: target.kind === "directory" ? target.company.id : null,
       payload: snapshotInputOf(target.identity, outcome.evidence, now()), nowMs: now(),
-    });
+    }) };
   }
 
   /** Concurrent refreshes of one domain share one run. */
   function refresh(target: CompanySeoTarget, options: { reserveFirst: boolean; clientKey?: string; maxAgeMs: number }): Promise<CompanySeoRefreshResult> {
     const key = target.identity.domain;
     const pending = inflight.get(key);
-    if (pending) return pending;
+    if (pending) return pending.then(({ result }) => result);
+    // SEO-company-stuck-backoff (D-1329, #5733): inside the backoff window answer "deferred" at once - no reservation,
+    // no source read and no change to the failure streak, reason or telemetry. A page open keeps its stored copy or
+    // unavailable page without paying the answer wait.
+    if (now() < (retryAfter.get(key)?.until ?? 0)) return Promise.resolve("deferred");
     const run = refreshOnce(target, options).finally(() => inflight.delete(key));
     inflight.set(key, run);
-    void run.then(result => record({ event: "refresh", outcome: result, kind: target.kind }), () => record({ event: "refresh", outcome: "error", kind: target.kind }));
-    return run;
+    const failed = (outcome: string, provider?: JobCatalogProvider) => {
+      const streak = (refreshFailures.get(key) ?? 0) + 1;
+      refreshFailures.set(key, streak);
+      // Exponential backoff per domain: 60 s, 120 s, 240 s ... capped at 30 minutes.
+      const wait = Math.min(COMPANY_SEO_RETRY_BASE_MS * 2 ** (streak - 1), COMPANY_SEO_RETRY_MAX_MS);
+      retryAfter.set(key, { until: now() + wait, strikes: streak });
+      const code = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      if (code && (COMPANY_SEO_SOURCE_FAILURES as readonly string[]).includes(code)) lastFailureReason.set(key, code as CompanySeoSourceFailure);
+      // Closed codes only: the wiring turns an "error" outcome into one captured error, with no domain in it.
+      const reportable = streak % COMPANY_SEO_STUCK_AFTER === 0;
+      // The outcome already names the closed code ("unavailable:read_failed"); keep it on the event so a captured
+      // error says which one it was. A run that threw carries no code, so the field stays absent.
+      const reason = outcome.startsWith("unavailable:") ? outcome.slice("unavailable:".length) : undefined;
+      record({ event: "refresh", outcome: reportable ? "error" : outcome, kind: target.kind, ...(reason ? { reason } : {}), ...(provider ? { provider } : {}) });
+    };
+    void run.then(
+      ({ result, provider }) => {
+        if (typeof result === "string" && result.startsWith("unavailable")) { failed(result, provider); return; }
+        refreshFailures.delete(key);
+        retryAfter.delete(key);
+        lastFailureReason.delete(key);
+        record({ event: "refresh", outcome: result, kind: target.kind, ...(provider ? { provider } : {}) });
+      },
+      () => failed("error"),
+    );
+    return run.then(({ result }) => result);
   }
 
-  async function currentSnapshot(target: CompanySeoTarget, nowMs: number): Promise<CompanySeoStoredSnapshot | null> {
+  async function currentSnapshot(target: CompanySeoTarget, nowMs: number, allowStaleMs = 0): Promise<{ snapshot: CompanySeoStoredSnapshot; stale: boolean } | null> {
     const read = await deps.store.readByDomain(target.identity.domain, nowMs);
-    if (read.status !== "current") return null;
-    const snapshot = read.snapshot;
+    // COMPANY-seo-stale-copy (owner, 27 Dec 2026): an expired copy is still a copy. The store hands it back with
+    // `status: "expired"` and this used to return null, so a company we had described an hour ago was answered as
+    // unknown and the request went on to the source until the route's ceiling and then 503'd. Inside the stale bound
+    // it is served, marked and not indexable; past it, null, and the request is answered the old way.
+    const usable = read.status === "current" ? read.snapshot
+      : read.status === "expired" && allowStaleMs > 0 && nowMs - Date.parse(read.snapshot.payload.generatedAt) <= allowStaleMs ? read.snapshot
+        : null;
+    if (!usable) return null;
+    const snapshot = usable;
     if (!sameIdentity(snapshot.payload.identity, target.identity)) return null;
     if (target.kind === "directory" ? snapshot.companyId !== target.company.id : snapshot.companyId !== null) return null;
-    return snapshot;
+    return { snapshot, stale: read.status === "expired" };
   }
 
   async function aggregates(target: CompanySeoTarget, nowMs: number): Promise<{ presence: CompanySeoPresence; demand: PublicDemand | undefined }> {
@@ -201,10 +286,21 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
 
   async function answerFor(target: CompanySeoTarget, clientKey: string | undefined): Promise<CompanySeoAnswer> {
     let snapshot: CompanySeoStoredSnapshot | null = null;
+    let stale = false;
     try {
-      snapshot = await currentSnapshot(target, now());
+      const read = await currentSnapshot(target, now(), COMPANY_SEO_STALE_MAX_AGE_MS);
+      snapshot = read?.snapshot ?? null;
+      stale = read?.stale ?? false;
     } catch {
       snapshot = null;
+    }
+    // JOBS-refused-snapshot (owner, 28 Dec 2026): a stored copy that names a refused host is not served, even while
+    // it is still inside its fresh window. The writer guard stops the next copy; this stops the one already written,
+    // which is the copy a person and a crawler actually read. Dropping it also sends the request through the refresh
+    // below, which republishes the empty shape over the stored row instead of leaving the old rows in place.
+    if (snapshot && refusedSnapshotSource(snapshot.payload)) {
+      snapshot = null;
+      stale = false;
     }
     const fresh = snapshot !== null && now() - Date.parse(snapshot.payload.generatedAt) <= COMPANY_SEO_OPEN_FRESH_MS;
     let refreshed: CompanySeoRefreshResult | "pending" | "error" | null = null;
@@ -221,13 +317,17 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         refreshed = await Promise.race([run.catch(() => "error" as const), wait]);
         clearTimeout(timer);
         if (refreshed === "published" || refreshed === "replay" || refreshed === "stale" || refreshed === "conflict") {
-          try { snapshot = await currentSnapshot(target, now()); } catch { snapshot = null; }
+          try {
+            const reread = await currentSnapshot(target, now());
+            snapshot = reread?.snapshot ?? null;
+            stale = reread?.stale ?? false;
+          } catch { snapshot = null; }
         }
       }
     }
     const nowMs = now();
     const { presence, demand } = await aggregates(target, nowMs);
-    const document = snapshot ? documentFromSnapshot(snapshot, presence, demand, nowMs) : null;
+    const document = snapshot ? documentFromSnapshot(snapshot, presence, demand, nowMs, stale) : null;
     if (document) {
       record({ event: "lookup", outcome: document.state, kind: target.kind });
       return { kind: "document", status: 200, document };
@@ -239,7 +339,21 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     record({ event: "lookup", outcome: "unavailable", kind: target.kind });
     const name = target.kind === "directory" ? target.company.name
       : snapshot?.payload.name ?? provenNames.get(target.identity.domain)?.trim().slice(0, 160) ?? target.identity.domain.slice(0, 160);
-    return { kind: "document", status: 503, document: unavailableDocument(target.identity, name, presence, demand, nowMs) };
+    // COMPANY-seo-fast-fallback: a company we know exists but have not gathered yet answers with its own page - name,
+    // what we know, and the action to ask for a referral - rather than a 503. An error page told the visitor the
+    // product was broken when the truth was "still gathering". 503 is reserved for a directory read failure, which
+    // the route still raises as `unreadable`, the one case where we genuinely know nothing.
+    // COMPANY-seo-fast-fallback: a company that exists but has not been gathered answers with its own page rather
+    // than a 503 - for the worldwide door, which is where the alerts came from. A directory door keeps its 503: its
+    // page already has honest states for a failing, stale or expired source, and its contract is pinned by e2e.
+    // COMPANY-seo-thin-page (owner, 22 Dec 2026): a directory page for a company we know exists answered 503 with
+    // "Company pages are unavailable right now. Try again in a minute." 83 times between 17 and 22 Dec, which told a
+    // visitor the product was broken when the truth was "not gathered yet". It answers its own page now, the same
+    // way the worldwide door has since 21 Dec, and that door's 503 stream stopped the same day it changed. The
+    // document still says state "unavailable", indexable false and no-store, and the lookup event still records
+    // outcome "unavailable" with its door, so a thin page is countable in our logs and can never pass for a real one.
+    const status = 200;
+    return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs, lastFailureReason.get(target.identity.domain)) };
   }
 
   return {
@@ -251,12 +365,22 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         record({ event: "lookup", outcome: "unreadable" });
         return { kind: "unreadable" };
       }
-      const resolution = resolveCompanySeoIdentity(lookup, view.records);
+      let resolution = resolverFor(view.records)(lookup);
+      let target = targetOf(resolution, view);
+      if (!target && deps.loadDirectoryFresh) {
+        // P0-company-seo-directory-cache: the cached directory view can lag a newly listed company by its TTL;
+        // a miss re-reads the directory once before answering not_found.
+        try {
+          const fresh = await deps.loadDirectoryFresh();
+          const freshResolution = resolverFor(fresh.records)(lookup);
+          const freshTarget = targetOf(freshResolution, fresh);
+          if (freshTarget) { view = fresh; resolution = freshResolution; target = freshTarget; }
+        } catch { /* keep the cached miss */ }
+      }
       if (resolution.status === "resolved" && resolution.redirect) {
         record({ event: "lookup", outcome: "redirect", kind: "worldwide" });
         return { kind: "redirect", location: companySeoRedirectPath(resolution.identity) };
       }
-      const target = targetOf(resolution, view);
       if (!target) {
         record({ event: "lookup", outcome: "not_found", kind: lookup.kind });
         return { kind: "document", status: 404, document: notFoundDocument(now()) };
@@ -267,7 +391,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     /** One page of current, indexable publications; identity is re-resolved for every entry. */
     async publications(cursor: string | null): Promise<CompanySeoPublicationPage> {
       const view = await deps.loadDirectory();
-      const resolve = createCompanySeoResolver(view.records);
+      const resolve = resolverFor(view.records);
       const nowMs = now();
       const page = await deps.store.listCurrent(cursor, COMPANY_SEO_PUBLICATION_LIMIT, nowMs);
       const publications: CompanySeoPublication[] = [];

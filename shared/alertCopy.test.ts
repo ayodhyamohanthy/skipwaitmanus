@@ -24,6 +24,12 @@ import {
   referredLapsedSeekerNotice,
   reservedInviteClosedNotice,
   reservedInviteOutcomeNotice,
+  rulesClaimLapsedReferrerNotice,
+  rulesClaimLapsedSeekerNotice,
+  rulesReferredLapsedReferrerNotice,
+  rulesReferredLapsedSeekerNotice,
+  rulesStepBackReferrerNotice,
+  rulesStepBackSeekerNotice,
   slotOpenAlert,
   stepBackReferrerNotice,
   stepBackSeekerNotice,
@@ -70,6 +76,12 @@ describe("shared alert copy (D-173, D-180, D-153)", () => {
     allocationLapsedSeekerNotice("acme.com"),
     referredLapsedSeekerNotice("acme.com"),
     stepBackSeekerNotice("acme.com"),
+    rulesClaimLapsedReferrerNotice("acme.com"),
+    rulesClaimLapsedSeekerNotice("acme.com", "refunded"),
+    rulesReferredLapsedReferrerNotice("acme.com"),
+    rulesReferredLapsedSeekerNotice("acme.com", "refunded"),
+    rulesStepBackReferrerNotice("acme.com"),
+    rulesStepBackSeekerNotice("acme.com", "refunded"),
     inviteLinkExpiredNotice(),
     inviteReservationExpiredSeekerNotice(),
     inviteReservationExpiredClaimerNotice(),
@@ -103,5 +115,29 @@ describe("shared alert copy (D-173, D-180, D-153)", () => {
     expect(withdrawnReferralNotice(true).body).toContain("stays charged");
     expect(expiryAfterClaimNotice(true).body).toContain("stays charged");
     expect(withdrawnReferralNotice(false).body).not.toContain("charged");
+  });
+
+  // RULES-post-release-truth (D-517 (4), D-71000): a released rules request closes; it never opens to colleagues.
+  it("a released rules request's notices say it closes with its poster alone, never colleague release", () => {
+    const notices = [
+      rulesClaimLapsedReferrerNotice("acme.com"), rulesClaimLapsedSeekerNotice("acme.com", "refunded"),
+      rulesReferredLapsedReferrerNotice("acme.com"), rulesReferredLapsedSeekerNotice("acme.com", "refunded"),
+      rulesStepBackReferrerNotice("acme.com"), rulesStepBackSeekerNotice("acme.com", "refunded"),
+    ];
+    for (const copy of notices) {
+      expect(copy.title, copy.title).not.toMatch(/colleagues|open again/i);
+      expect(copy.body, copy.body).not.toContain("open again to other verified employees");
+      expect(copy.body, copy.body).not.toContain("open to other verified employees");
+      expect(copy.body, copy.body).not.toContain("went back to your colleagues");
+      expect(copy.body, copy.body).toContain("post with rules");
+      expect(copy.body, copy.body).toContain("poster alone");
+      expect(copy.body, copy.body).toMatch(/clos(ed|es)/i);
+    }
+    expect(rulesStepBackSeekerNotice("acme.com", "refunded").body).toContain("The charge was refunded");
+    expect(rulesStepBackSeekerNotice("acme.com", "not_refunded").body).toContain("could not be refunded");
+    expect(rulesStepBackSeekerNotice("acme.com", "none").body).not.toContain("refunded");
+    // The plain notices keep their pinned wording byte-for-byte.
+    expect(claimLapsedSeekerNotice("acme.com").body).toContain("It's open again to other verified employees at acme.com.");
+    expect(stepBackReferrerNotice("acme.com").body).toContain("it's open to other verified employees at acme.com again");
   });
 });

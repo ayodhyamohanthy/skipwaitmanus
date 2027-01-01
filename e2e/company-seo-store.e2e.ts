@@ -195,7 +195,11 @@ test.describe("company SEO production store on MySQL 8 with 0133", () => {
       const before = await rows(pool);
       expect((await store.readByDomain(DOMAIN, NOW + AGE - 1)).status).toBe("current");
       expect((await store.listCurrent(null, 10, NOW + AGE - 1)).snapshots).toHaveLength(1);
-      expect(await store.readByDomain(DOMAIN, NOW + AGE)).toEqual({ status: "expired" });
+      // COMPANY-seo-stale-copy: an expired read hands the snapshot back, so a caller can serve the copy it has,
+      // marked, instead of answering as if the company had never been described. The row itself is unchanged.
+      const expired = await store.readByDomain(DOMAIN, NOW + AGE);
+      expect(expired.status).toBe("expired");
+      expect(expired.status === "expired" && expired.snapshot.payload.identity.domain).toBe(DOMAIN);
       expect(await store.listCurrent(null, 10, NOW + AGE)).toEqual({ snapshots: [], nextCursor: null });
       expect(await rows(pool)).toEqual(before);
     });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema } from "./opportunityAskRules";
 
 /*
  * How a referrer sees the files on an ask (D-019(e); Terms and /ask: "The
@@ -54,6 +55,12 @@ export function isOpenAskAttachment(attachment: ReferrerAskAttachment): attachme
 }
 
 /**
+ * ASK-resume-remove (D-1263): the seeker removed a resume from a live ask. The referrer's accepted
+ * view carries `resumeRemoved: true` and says so, instead of showing a dead link or a stale copy.
+ */
+export const RESUME_REMOVED_LINE = "Resume removed by the seeker.";
+
+/**
  * FIRSTVISIT-seeker-email-steps (packet §2.4): the allow-listed pre-acceptance summary shown on
  * /email-review/:token before Accept/Decline. Strict so a future internal column can never ride along;
  * role, company, the seeker's note and how many files wait locked. Never the seeker's name or file names.
@@ -63,8 +70,23 @@ export const referrerReviewAskSummarySchema = z.strictObject({
   companyDomain: z.string().max(160).nullable(),
   note: z.string().max(4000).nullable(),
   lockedFileCount: z.number().int().nonnegative(),
+  // REFER-email-review-job-link (D-5700): the seeker's job posting URL, safe http(s) or null, so the review page can link it.
+  targetRoleUrl: z.string().max(2048).nullable(),
 });
 export type ReferrerReviewAskSummary = z.infer<typeof referrerReviewAskSummarySchema>;
+
+/**
+ * REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers on the
+ * review-link payload, so the review email page can show them and decline naming the rule the
+ * seeker did not follow. Strict: only the rules, the answers and whether the rules still match
+ * the version the seeker answered. Never seeker identity or file names.
+ */
+export const referrerReviewRulesSchema = z.strictObject({
+  rules: opportunityAskRulesSchema.nullable(),
+  ruleAnswers: opportunityAskRuleAnswersSchema.nullable(),
+  rulesStillMatch: z.boolean(),
+});
+export type ReferrerReviewRules = z.infer<typeof referrerReviewRulesSchema>;
 
 /**
  * FIRSTVISIT-packet-contact (packet §2.8, D-019(e)): the seeker chooses email,

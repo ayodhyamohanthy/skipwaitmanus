@@ -1,0 +1,20 @@
+{
+  "id": "QA-device-search-locator",
+  "title": "The real-device journey's company-search step reads search.field=absent in every run because its locator looks for placeholder /job title, a company/i, role searchbox or input[type=search], while the production typeahead field is role combobox, type text, accessible name 'Job title, company or job link' (e2e/devices/journeys.ts:558-559; Explore.tsx); find it by role combobox and accessible name, keeping searchbox and type=search as fallbacks, so SEARCH-universal's last acceptance leg (device evidence, D-1217) can pass (#5446, D-1217, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-device-search-locator.md",
+  "tier": 2,
+  "lane": "qa-device-search-locator",
+  "branch": "agent/queue/qa-device-search-locator",
+  "status": "done",
+  "syncedTo": "D-2024",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/devices/journeys.ts",
+    "scripts/deviceSearchLocator.test.ts",
+    "docs/plans/QA-device-search-locator.md",
+    "docs/plans/rows/2501-QA-device-search-locator.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, open GitHub issues with no queue row), 28 Dec 2026, main e8237a84c. Issue #5446: e2e/devices/journeys.ts:558-559 (company-search step) finds the /explore search field with page.getByPlaceholder(/job title, a company/i).or(page.getByRole(\"searchbox\")).or(page.locator('input[type=\"search\"]')).first(); production builds with VITE_COMPANY_TYPEAHEAD: \"true\" render the typeahead input from client/src/pages/Explore.tsx as type=\"text\", role=\"combobox\", placeholder and accessible name 'Job title, company or job link'. The regex looks for 'a company' but the placeholder reads 'Job title, company or job link'; the role is combobox, not searchbox; the type is text, not search. Every recent device run (51604127899, 51614083673, 51620725969, 51622198256) reads search.field=absent on ios-large and the Galaxy S23 Ultra. Measured live 28 Dec 2026 on https://skipwait.me/explore?q=Wipro at 390x844: the field is type=text, role=combobox, aria-label 'Job title, company or job link', value Wipro; getByRole('combobox', { name: /job title, company or job link/i }) finds 1; getByRole('searchbox') finds 0; input[type=search] finds 0. Why it matters: SEARCH-universal's last acceptance leg is this device evidence (D-1217); it cannot pass while the journey never sees the field. Fix per packet docs/plans/QA-device-search-locator.md: extract the locator into an exported helper (e.g. exploreSearchField(page)) returning page.getByRole('combobox', { name: /job title, company or job link/i }).or(page.getByRole('searchbox')).or(page.locator('input[type=\"search\"]')).first(), use it at journeys.ts:558-559, keep searchbox and type=search as fallbacks for the non-typeahead build, keep the rest of the step unchanged; red-first scripts/deviceSearchLocator.test.ts (fake-page pattern of scripts/deviceReviewerSignInForm.test.ts) pins the combobox-first lookup and the fallbacks and that the company-search step uses the helper. No product change, no change to Explore.tsx, the search API, other device steps, the BrowserStack workflow, QA-device-cloud's owner-parked work, or any schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order rule. Packet docs/plans/QA-device-search-locator.md."
+}

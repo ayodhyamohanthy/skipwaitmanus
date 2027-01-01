@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { GOAL_PAGE } from "./goal/email-review/GoalEmailReviewAction";
 import EmailReviewAction from "./EmailReviewAction";
 
@@ -107,14 +107,15 @@ describe("EmailReviewAction with a code_required session (D-057)", () => {
     authState.isSignedIn = false;
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderPage();
-    const href = referrerSignInHref("/email-review/" + "t".repeat(48));
+    const href = referDoorHref("/email-review/" + "t".repeat(48));
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
     expect(signIn.getAttribute("href")).toBe(href);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Use your company email.");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
     expect(screen.queryByRole("button", { name: "Accept & connect" })).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("keeps the unavailable-link error unchanged", async () => {

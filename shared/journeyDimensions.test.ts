@@ -31,6 +31,20 @@ describe("journey dimensions", () => {
     expect(classifySource("not a url", "skipwait.me")).toBe("unknown");
   });
 
+  it("matches bare host entries exactly or as a subdomain, never as a substring (ANALYTICS-journey-source-match)", () => {
+    expect(classifySource("https://www.netflix.com/", "skipwait.me")).toBe("referral");
+    expect(classifySource("https://next.co/", "skipwait.me")).toBe("referral");
+    expect(classifySource("https://skipwait.me/explore", "skipwait.me")).toBe("internal");
+    expect(classifySource("https://x.com/foo", "skipwait.me")).toBe("social");
+    expect(classifySource("https://t.me/skipwait", "skipwait.me")).toBe("social");
+    expect(classifySource("https://web.telegram.org/a/", "skipwait.me")).toBe("social");
+    expect(classifySource("https://mastodon.social/@a", "skipwait.me")).toBe("social");
+    expect(classifySource("https://news.ycombinator.com/item?id=1", "skipwait.me")).toBe("social");
+    expect(classifySource("https://search.brave.com/search?q=x", "skipwait.me")).toBe("search");
+    expect(classifySource("https://brave.com.evil.example/", "skipwait.me")).toBe("referral");
+    expect(classifySource("https://notlinkedin.com/", "skipwait.me")).toBe("referral");
+  });
+
   it("keeps a campaign label clean and puts anything missing in its own bucket", () => {
     expect(normalizeLabel("  Referral Guide!! ")).toBe("referral-guide");
     expect(normalizeLabel("")).toBe(NO_LABEL);

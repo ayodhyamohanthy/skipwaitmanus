@@ -1,0 +1,22 @@
+{
+  "id": "REFER-report-block-entry",
+  "title": "The referrer's conversation \"Report or block\" link drops the ask: an accepted referrer cannot block the seeker from the UI or attach the thread to a safety report (D-278 seeker-side only)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-report-block-entry.md",
+  "tier": 2,
+  "lane": "refer-report-block-entry",
+  "branch": "agent/queue/refer-report-block-entry",
+  "status": "todo",
+  "syncedTo": "D-984",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/referrerReportEntry.test.tsx",
+    "e2e/report-from-conversation.e2e.ts",
+    "docs/plans/REFER-report-block-entry.md",
+    "docs/plans/tasks/1330-REFER-report-block-entry.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-984 CEO review (referrer journey safety; D-278, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 9b2c34d69): ReferrerConversation.tsx:433 renders the footer Report or block link as bare href=/report for every state while the seeker side SeekerConversation.tsx:269 carries /report?request=<id> only when isAccepted(request); the component already computes accepted = isAccepted(request) && !steppedBack at :168. GoalReport.tsx:69-73,139 reads ?request= and only then renders the Also block this person toggle (:247-253) and sends referralRequestId (:176); without it the page shows NO_CONTEXT_BLOCK_NOTE (:55) and live /report still says With a conversation open, you can also block the person. Server already supports either participant: blocksRoutes.ts:77-85 defaultFindCounterpart accepts jobSeekerId or referrerId, POST /api/blocks :168-222 blocks by referralRequestId; db.ts:1279-1328 createSafetyReport accepts either participant (:1296-1299) and snapshots up to 50 messages (:1316-1327). No other client block entry exists: only GoalReport.tsx:154 posts /api/blocks; Settings privacyPanels.tsx:25-45 only lists and removes via settingsApi.ts:192-196. D-278 CONV-report-entry landed the seeker side only and its packet s9 deferred the referrer side; D-048-p3-conversation and D-048-K-kit are done so the goal conversation page is live and the gap remains. Fix per packet docs/plans/REFER-report-block-entry.md: change ReferrerConversation.tsx:433 to href={accepted && !passed ? `/report?request=${request.id}` : /report} reusing accepted (:168) and passed; red-first tests in new client/src/pages/conversation/referrerReportEntry.test.tsx for approved/intro_made/interview/offer/closed -> /report?request=601, pending/claimed-not-accepted/steppedBack/passed/withdrawn/declined -> /report and no user id or reference in href; extend e2e/report-from-conversation.e2e.ts with the referrer href and toggle assertion without changing seeker steps or block-last. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-report-block-entry.md."
+}

@@ -214,6 +214,70 @@ describe("F2: goal /admin/catalog-sync shows what apply would do before it can r
   });
 });
 
+describe("F4: /admin/catalog-sync can target the Chargebee TEST site by name (D-4400)", () => {
+  const TEST_SITE = "Chargebee TEST site";
+  const SERVER_SITE = "This server's site";
+  const APPLIED = { outcome: "applied", site: "skipwait-test", environment: "test", planHash: HASH, created: [], failed: null, notAttempted: [], stoppedReason: null };
+
+  it("sends ?environment=test on the dry run when the TEST site is chosen", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply(DRY_RUN));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("region", { name: "Objects to create" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["/api/admin/billing/catalog-sync"]);
+    fireEvent.click(screen.getByRole("radio", { name: TEST_SITE }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "/api/admin/billing/catalog-sync",
+      "/api/admin/billing/catalog-sync?environment=test",
+    ]));
+    expect(await screen.findByRole("region", { name: "Objects to create" })).toBeTruthy();
+  });
+
+  it("applies to the TEST site with the environment query and the typed site name", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST" ? reply(APPLIED) : reply(DRY_RUN));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("region", { name: "Objects to create" });
+    fireEvent.click(screen.getByRole("radio", { name: TEST_SITE }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/admin/billing/catalog-sync?environment=test")).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText("Type the site to confirm"), { target: { value: "skipwait-test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply the catalog plan" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/admin/billing/catalog-sync/apply?environment=test" && init?.method === "POST")).toHaveLength(1));
+    const applyCall = fetchMock.mock.calls.find(([url]) => String(url) === "/api/admin/billing/catalog-sync/apply?environment=test");
+    expect(JSON.parse(String(applyCall?.[1]?.body))).toEqual({ planHash: HASH, confirmSite: "skipwait-test" });
+  });
+
+  it("clears the typed site, report and dry run when the environment changes and reads the other site", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "POST" ? reply(APPLIED) : reply(DRY_RUN));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("region", { name: "Objects to create" });
+    fireEvent.change(screen.getByLabelText("Type the site to confirm"), { target: { value: "skipwait-test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply the catalog plan" }));
+    await screen.findByRole("region", { name: "Apply result" });
+    fireEvent.click(screen.getByRole("radio", { name: TEST_SITE }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/admin/billing/catalog-sync?environment=test")).toHaveLength(1));
+    expect(screen.queryByRole("region", { name: "Apply result" })).toBeNull();
+    expect((screen.getByLabelText("Type the site to confirm") as HTMLInputElement).value).toBe("");
+    fireEvent.click(screen.getByRole("radio", { name: SERVER_SITE }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/admin/billing/catalog-sync")).toHaveLength(2));
+  });
+
+  it("shows the server's refusal for a refused environment instead of the non-administrator prompt", async () => {
+    const refusal = "A test process cannot run the catalog sync against the live site.";
+    const fetchMock = vi.fn(async (url: string) => String(url).includes("environment=test")
+      ? reply({ error: refusal, code: "environment_not_allowed" }, false, 403)
+      : reply(DRY_RUN));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GoalAdminCatalogSync />);
+    await screen.findByRole("region", { name: "Objects to create" });
+    fireEvent.click(screen.getByRole("radio", { name: TEST_SITE }));
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sign in as administrator" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Apply the catalog plan" })).toBeNull();
+  });
+});
+
 describe("F3: goal /admin/token-recovery history retry is real", () => {
   it("retries the history with a second GET and shows empty only after a successful read", async () => {
     let historyCalls = 0;

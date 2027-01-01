@@ -4,20 +4,18 @@
 // pre-acceptance privacy rule (no seeker identity before a referrer's own
 // acceptance) and both list fetches stay exactly the kit page's calls, so this
 // surface adds no API, credit or privacy rule of its own.
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { LockKeyhole } from "lucide-react";
 import { useAuth, useUser } from "@/_core/auth";
-import {
-  GoalButton,
-  GoalFilterChip,
-  GoalListSection,
-  GoalNextStep,
-  GoalSearchInput,
-  GoalSkeletonRows,
-  useOnlineStatus,
-} from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalFilterChip } from "@/components/goal/GoalFilterChip";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNextStep } from "@/components/goal/GoalNextStep";
+import { GoalSearchInput } from "@/components/goal/GoalSearchInput";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import {
   buildInboxThreads,
   fetchAskingRows,
@@ -29,10 +27,15 @@ import {
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { hasPrefetchedQueue } from "@/lib/queuePrefetch";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+// PERF-phone-budget-2500-next: the step-up and passkey sign-in UI only render for a code-required or signed-out
+// reader; loading them on demand keeps their chunks out of the signed-in inbox's first-paint graph.
+const GoalWorkEmailStepUp = lazy(() => import("@/components/goal/GoalWorkEmailStepUp").then(module => ({ default: module.GoalWorkEmailStepUp })));
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
@@ -68,7 +71,7 @@ function planNextStep(threads: readonly InboxThread[], visible: readonly InboxTh
   if (threads.length === 0) {
     const reason = hasClosedThreads ? "No active conversations." : "No conversations yet.";
     // Role-aware empty state: a verified referrer is never told to "Find a referrer".
-    if (isReferrer) return { kind: "link", reason, detail: `${pastNote}When a candidate’s referral request reaches your company, it opens here for you to review. New requests wait in your company queue.`, label: "Review new requests", href: "/queue" };
+    if (isReferrer) return { kind: "link", reason, detail: `${pastNote}When a candidate’s referral request reaches your company, it opens here for you to review. New referral requests wait in your company queue.`, label: "Review new referral requests", href: "/queue" };
     return { kind: "link", reason, detail: `${pastNote}They open when a referrer accepts your referral request. Send one strong request to one company.`, label: "Find a referrer", href: "/explore" };
   }
   if (isReferrer) return { kind: "link", reason: "Nothing needs you right now.", detail: "Replies from candidates and new referral requests appear here when they do.", label: "Review new requests", href: "/queue" };
@@ -115,40 +118,50 @@ export default function GoalInbox() {
   const isReferrer = access.status === "verified";
 
   const asking = useQuery({ queryKey: ["inbox", "asking", user?.id ?? null], queryFn: () => fetchAskingRows(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
-  // The bundle is protected by the work-email session gate; check access before requesting it.
-  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
+  // On /inbox sw-prefetch.js starts the two list reads with the HTML, so when their early answers are
+  // waiting the query starts beside the access check and consumes them instead of waiting for another
+  // render. Without them it still waits for the verdict, so an unverified reader asks for no protected
+  // data; the rows are only shown once the verdict is verified.
+  const earlyReferring = useRef(hasPrefetchedQueue("fresh") || hasPrefetchedQueue("completed")).current;
+  const startReferringWithAccess = earlyReferring;
+  const prefetchedInbox = useRef(earlyReferring || hasPrefetchedQueue("access")).current;
+  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && (isReferrer || (access.status === "checking" && startReferringWithAccess)), retry: 1, refetchOnWindowFocus: false });
 
-  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
+  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed, ...(referring.data.saved ?? [])] : []), [asking.data, isReferrer, referring.data]);
   const activeThreads = useMemo(() => threads.filter(isActiveInboxThread), [threads]);
   const visible = useMemo(() => filterInboxThreads(activeThreads, side, query), [activeThreads, side, query]);
 
   // Every hook runs before the early returns, so the hook order never changes between renders.
   const loading = asking.isPending || access.status === "checking" || (isReferrer && referring.isPending);
-  const { showSkeleton, isSlow } = useSlowLoad(Boolean(isSignedIn) && loading && threads.length === 0);
+  const { showSkeleton, isSlow } = useSlowLoad(Boolean(isSignedIn) && loading && threads.length === 0, { minVisibleMs: prefetchedInbox ? 0 : 300 });
 
   if (!isLoaded) {
     return (
-      <main data-skipwait-screen="inbox" data-skipwait-loading="true" className="g-scope pb-10">
+      <div data-skipwait-screen="inbox" data-skipwait-loading="true" className="g-scope pb-10">
         <PageHeading />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
-      </main>
+      </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <main data-skipwait-screen="inbox-sign-in" className="g-scope pb-10">
+      <div data-skipwait-screen="inbox-sign-in" className="g-scope pb-10">
         <PageHeading />
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to read and reply. Conversations stay private until a referrer accepts.">
             <GoalButton variant="primary" leadingIcon={LockKeyhole} className="mt-4" onClick={() => openSignIn()}>Sign in</GoalButton>
           </GoalNextStep>
           {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
-          <p className="mt-4 text-g-meta leading-relaxed text-g-ink-3">
-            Give referrals? You can <a href={referrerSignInHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
-          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-g-meta leading-relaxed text-g-ink-3">
+              Give referrals? You can <a href={referDoorHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+            </p>
+            {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+            <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/inbox" primary={false} /></Suspense>
+          </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -163,8 +176,12 @@ export default function GoalInbox() {
   const plan = planNextStep(activeThreads, visible, loading, isReferrer, threads.length > activeThreads.length);
 
   return (
-    <main data-skipwait-screen="inbox" className="g-scope pb-10">
+    <div data-skipwait-screen="inbox" className="g-scope pb-10">
       <PageHeading />
+
+      {/* D-057 (D-901): a verified referrer in a personal-login session confirms the work email in place; the seeker
+          side stays available and no referring read runs before the code. */}
+      {access.status === "code_required" ? <Suspense fallback={null}><GoalWorkEmailStepUp access={access.access} /></Suspense> : null}
 
       {showSkeleton ? (
         <div role="status" aria-busy="true" aria-live="polite" data-skipwait-loading="true" className="mt-4">
@@ -200,7 +217,7 @@ export default function GoalInbox() {
 
       {!showSkeleton && !(failed.length > 0 && !partial) ? (
         <>
-          <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />
+          {access.status === "code_required" ? null : <NextStepBlock plan={plan} onReset={() => { setQuery(""); setSide("all"); }} />}
           {activeThreads.length > 0 ? (
             <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 gdesk:mx-5">
               <GoalFilterChip label="All" pressed={side === "all"} onPressedChange={pressed => { if (pressed) setSide("all"); }} count={activeThreads.length} />
@@ -225,6 +242,6 @@ export default function GoalInbox() {
           ) : null}
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

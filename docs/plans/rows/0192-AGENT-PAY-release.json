@@ -1,0 +1,31 @@
+{
+  "id": "AGENT-PAY-release",
+  "title": "Agent Payment & Spend Grants: AGENT_PAYMENT_GRANTS_ENABLED is already true (RELEASE-nine-switches, 2dee7b0a9); finish the Chargebee TEST-site sandbox proof, the 1280/390 captures and the 24 h Sentry watch (D-443, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/TOP-ten-ten-gaps.md",
+  "tier": 1,
+  "lane": "agent-pay-release",
+  "branch": "agent/queue/agent-pay-release",
+  "status": "owner",
+  "syncedTo": "D-90000000000",
+  "dependsOn": [
+    "AGENT-PAY-backend",
+    "AGENT-PAY-ui",
+    "AGENT-release"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/agentPaymentGrants.ts",
+    "shared/agentPaymentGrants.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/AGENT_READY.md",
+    "design/goal-ui/captures/agent-payment-grants/**",
+    "docs/plans/TOP-ten-ten-gaps.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+  ],
+  "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt. D-1505: the flip already happened — RELEASE-nine-switches (2dee7b0a9, 23 Dec 2026, owner order) set AGENT_PAYMENT_GRANTS_ENABLED true in wrangler.jsonc:115; what remains is the Chargebee TEST-site sandbox proof (zero real-money QA), 1280/390 captures, the llms.txt truth update and the 24 h Sentry watch. D-90000000000 (31 Dec 2026): the llms.txt/llms-full.txt, AGENT_READY.md and SYSTEM_MAP.md truth update is done — the live `POST /api/agent/v1/checkout-intent` hosted-checkout path, the on reasons coach server flag and the live seeker Skippy are documented truthfully; what remains is the Chargebee TEST-site sandbox proof (zero real-money QA), the 1280/390 captures and the 24 h Sentry watch.",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

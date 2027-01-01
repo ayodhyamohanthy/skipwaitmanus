@@ -9,7 +9,10 @@ import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
-vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+vi.mock("wouter", async importOriginal => ({
+  ...(await importOriginal<typeof import("wouter")>()),
+  useLocation: () => ["/jobs", go],
+}));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;
@@ -22,6 +25,8 @@ function routed(results: (url: string) => Promise<Response> | Response) {
     const url = String(input);
     if (url.includes("/description")) return jsonResponse({ error: "Job not found" }, 404);
     if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+    // REFER-job-page-verify-context (D-9994): the detail panel also reads the listed company's primary domain.
+    if (url.startsWith("/api/companies/")) return jsonResponse({ error: "Unknown company" }, 404);
     return results(url);
   });
 }
@@ -64,7 +69,7 @@ describe("jobs-results loading and recovery", () => {
     expect(screen.getByRole("button", { name: "Reset search" })).toBeTruthy();
     fireEvent.click(container.querySelector<HTMLButtonElement>("[data-g-primary]") ?? screen.getAllByRole("button", { name: "Paste a job link" })[1]);
     expect(go).toHaveBeenCalledWith("/start");
-    expect(localStorage.getItem("skipwait-job-source")).toBe("sample");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
   });
 
   it("keeps search/filter intent and retries a gateway error without ever calling it zero matches", async () => {
@@ -80,6 +85,24 @@ describe("jobs-results loading and recovery", () => {
     await screen.findByRole("heading", { name: "Summary" });
     expect(resultReads(fetchMock)).toHaveLength(2);
     expect(new URLSearchParams(window.location.search).get("location")).toBe("London");
+  });
+
+  // #5751: the fetch throws the server's own sentence (serverFailureMessage in jobsResultsClient) and the page used to
+  // render the constant over it. Both halves are pinned here: the sentence when the server sent a safe one, the
+  // constant when it sent something the helper rejects.
+  it("shows the server's own sentence on a failed read, and the constant when the body is not one it can show", async () => {
+    const sentence = "Board refresh is paused. Try again in a minute.";
+    vi.stubGlobal("fetch", routed(() => jsonResponse({ error: sentence }, 503)));
+    const first = mount();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(sentence);
+    expect(alert.textContent).not.toContain("We could not load the job results");
+    first.unmount(); client.clear();
+
+    vi.stubGlobal("fetch", routed(() => new Response("<html>Gateway</html>", { status: 503 })));
+    mount();
+    const fallback = await screen.findByRole("alert");
+    expect(fallback.textContent).toContain("We could not load the job results");
   });
 
   it("does not reinterpret a malformed response as empty results", async () => {
@@ -141,5 +164,47 @@ describe("jobs-results loading and recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
     expect(resultReads(fetchMock).every(url => url.endsWith("offset=50"))).toBe(true);
+  });
+});
+
+describe("JOBS-country-default-ranked (D-1122): the guessed country is named as a ranked default", () => {
+  function stubDefault() {
+    return routed(url => url === "/api/locations/default"
+      ? jsonResponse({ place: { label: "India", countryCode: "IN" } })
+      : jsonResponse(resultPage({
+        total: 716, locationTotal: 44,
+        jobs: [
+          resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
+          resultJob(2, { locations: ["London"], locationMatch: false }),
+        ],
+      })));
+  }
+
+  it("says first and names the connection country only for the network default", async () => {
+    localStorage.clear();
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in India first, from your internet connection's country.");
+    expect(window.location.search).toBe("?loc=India");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?loc=India&locDefault=1&offset=0"));
+    expect(await screen.findByText((_content, element) => element?.tagName === "P" && element.textContent === "44 in India · 716 across all locations")).toBeTruthy();
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
+  });
+
+  it("does not say first or name the connection country for a saved typed place", async () => {
+    localStorage.setItem("skipwait:preferred-location", "Bengaluru");
+    localStorage.setItem("skipwait:preferred-location-source", "typed");
+    const fetchMock = stubDefault();
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in Bengaluru.");
+    expect(note.textContent).not.toContain("first");
+    expect(note.textContent).not.toContain("internet connection");
+    expect(window.location.search).toBe("?location=Bengaluru");
+    await waitFor(() => expect(resultReads(fetchMock)).toContain("/api/jobs/results?location=Bengaluru&offset=0"));
+    expect(screen.queryByTestId("jobs-ranked-location")).toBeNull();
   });
 });

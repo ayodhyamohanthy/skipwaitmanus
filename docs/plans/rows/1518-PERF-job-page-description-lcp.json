@@ -1,0 +1,25 @@
+{
+  "id": "PERF-job-page-description-lcp",
+  "title": "P0 Job page mobile LCP 12.75s vs best in class 2.77s (LinkedIn) at 21e3717: description paragraph is fetched client-side (#5050)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-job-page-description-lcp.md",
+  "tier": 2,
+  "lane": "perf-job-page-description-lcp",
+  "branch": "agent/queue/perf-job-page-description-lcp",
+  "status": "done",
+  "syncedTo": "D-1214",
+  "dependsOn": [],
+  "owns": [
+    "functions/jobs/[id].ts",
+    "scripts/jobPageFunction.test.ts",
+    "client/src/pages/jobs/JobDescription.tsx",
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/jobDescription.test.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "shared/jobDescription.ts",
+    "docs/plans/PERF-job-page-description-lcp.md",
+    "docs/plans/tasks/1445-PERF-job-page-description-lcp.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1214 CEO review: #5050 — Lighthouse 12.8.2 mobile Slow 4G, three cache-busted runs of /jobs/452421-senior-full-stack-engineer on production sha 21e3717c3: LCP 12.27s, 12.75s, 7.10s (worst 12.75s vs 2.5s bar and best in class 2.77s LinkedIn). LCP element is the description body p.mt-2.whitespace-pre-wrap, TTFB 752ms, render delay 6278ms; not in served HTML, arrives from /api/jobs/452421/description (3.5KiB, 4.7s) beside /api/jobs/results (41KiB, 4.2-6.6s) and /api/wall/job-markers (861B, 4.6s); two runs hit the 12s __swReveal fallback. Code: functions/jobs/[id].ts jobPageMarkup renders only the <=400-char snippet; JobsResultsDetail.tsx:33 renders the summary; JobDescription.tsx:16 fetches the description client-side; client/index.html:66,142 hides #root until reveal and falls back at 12s. Fix per packet: server-render the full description into the served job page HTML and render it on first paint in the React detail, keeping snippet fallback and unavailable/error states. Not covered by open PR #5092 (wall job-markers, #5054), #4909 (jobs list LCP, #4817) or D-1213 JOBS-page-cls (#5275). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-job-page-description-lcp.md."
+}

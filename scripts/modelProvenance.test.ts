@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,7 +22,7 @@ function fixture() {
  execFileSync("git", ["init", "--bare", remote], { stdio: "pipe" });
  must("init", "-b", "main"); must("config", "user.name", "Fixture"); must("config", "user.email", "fixture@example.test"); must("remote", "add", "origin", remote);
  writeFileSync(path.join(work, "docs/plans/t.md"), "# task\n\n## Status\nin progress\n");
- writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task] }));
+ writeSplit({ version: 1, repo: "o/r", tasks: [task] }, path.join(work, "docs/plans/rows"));
  writeFileSync(path.join(work, "docs/DECISIONS.md"), "# Decisions\n| ID | Date | Decision | Evidence | Notes | Status |\n|---|---|---|---|---|---|\n| D-001 | 2026-10-19 | fixture | e | none | adopted |\n");
  writeFileSync(path.join(work, "server/fixture.ts"), "before\n"); must("add", "."); must("commit", "-m", "root"); const input = must("rev-parse", "HEAD");
  must("push", "-u", "origin", "main");
@@ -199,6 +200,9 @@ it("a qualified review claim cannot launder an unqualified latest legacy verdict
 it("standalone legacy core keeps external histories failclosed if support is absent", () => withFixture(f => {
  const dir = path.join(f.dir, "standalone"); mkdirSync(dir);
  writeFileSync(path.join(dir, "nextTaskCore.mjs"), readFileSync(path.join(root, "scripts/nextTaskCore.mjs")));
+ // PICKER-priority-strict: the core refuses rather than guessing when the priority rules are missing (D-509), so a
+ // standalone probe carries them; the fail-closed behaviour under test here is the external provenance, not the module.
+ writeFileSync(path.join(dir, "nextTaskPriority.mjs"), readFileSync(path.join(root, "scripts/nextTaskPriority.mjs")));
  const input = { tasks: [task], mainCi: { state: "green" }, branches: [[task.branch, { tipSha: f.head, tipMs: 0, work: true, markers: f.workMarkers }], ["agent/review/t", { tipMs: 0, markers: f.lockMarkers.slice(0, 1) }]], now: Date.now(), claimant: r };
  const code = `import {pickNextTask} from './nextTaskCore.mjs';const i=${JSON.stringify(input)};i.branches=new Map(i.branches);i.openPrs=new Map([['${task.branch}','https://example.test/pr']]);i.prCi=new Map([['${task.branch}',{state:'green',sha:'${f.head}'}]]);console.log(JSON.stringify(pickNextTask(i)));`;
  writeFileSync(path.join(dir, "probe.mjs"), code);

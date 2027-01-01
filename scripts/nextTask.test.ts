@@ -2,22 +2,27 @@
 // D-083: the queue picker hands every agent the same next task, in Claude
 // Code's order, and never two agents the same one. Pins each decision.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { writeSplit } from "./splitAssignments.mjs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as core from "./nextTaskCore.mjs";
 import {
-  IDLE_MS, ciStateFromRuns, epicSummaries, localSyncIssues, markerSubject, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
+  IDLE_MS, ciStateFromRuns, ciRunsHaveCompleted, epicSummaries, localSyncIssues, markerSubject, mergeDecisionRegister, mergedBranchPullFact, parseDecisionFile, parseDecisionRegister, parseMarker, pickNextTask, reviewStateOf, roleOf, statusBoard, validateAssignments,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderPick } from "./nextTaskText.mjs";
-import { branchFactsBatched, branchFactsPerRef, runLocalCleanup } from "./next-task.mjs";
+import { branchFactsBatched, branchFactsPerRef, reportMergeDocsOnly, runLocalCleanup } from "./next-task.mjs";
 import { nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { scopeViolations } from "./scope-check.mjs";
 
 const root = path.resolve(__dirname, "..");
-const real = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8"));
-const realRegister = parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8"));
+const real = core.readRowRegister(path.join(root, "docs/plans/rows"));
+// decisions files (docs/decisions/README.md): the register is the table rows plus the moved D-<id>.md files.
+const realRegister = mergeDecisionRegister([
+  ...parseDecisionRegister(readFileSync(path.join(root, "docs/DECISIONS.md"), "utf8")),
+  ...readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(readFileSync(path.join(root, "docs/decisions", name), "utf8"))),
+]);
 const exists = (p: string) => existsSync(path.join(root, p));
 const NOW = Date.parse("2026-10-20T12:00:00Z");
 const HOUR = 3_600_000;
@@ -31,13 +36,14 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 const claimBy = (who: string, id: string, hoursAgo = 1, merged = false): Branch =>
   ({ tipMs: NOW - hoursAgo * HOUR, tipSha: "a".repeat(40), merged, markers: [{ verb: "Claim", id, who }] });
-type Report = { id: string; status: string; who: string; at: number; note: string };
-type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister> };
+type Report = { id: string; status: string; who: string; at: number; note: string; mergeDocsOnly?: boolean };
+type PickOpts = { branches?: [string, Branch][]; prs?: [string, string][] | null; prCi?: [string, string][]; prCiAt?: [string, number][]; merged?: [string, string[]][] | null; reports?: Report[]; claimant?: string; ci?: object; register?: ReturnType<typeof parseDecisionRegister>; prFacts?: [string, Record<string, unknown>][] };
 const pick = (tasks: ReturnType<typeof task>[], opts: PickOpts = {}) =>
   pickNextTask({
     tasks, mainCi: opts.ci ?? green, branches: new Map(opts.branches ?? []), openPrs: opts.prs === null ? null : new Map(opts.prs ?? []),
     prCi: new Map((opts.prCi ?? []).map(([b, state]) => [b, { state, ...(state === "green" ? { sha: "a".repeat(40) } : {}), at: new Map(opts.prCiAt ?? []).get(b) }])), reports: opts.reports ?? [],
     mergedHeads: opts.merged === null ? null : new Map((opts.merged ?? []).map(([b, shas]) => [b, new Set(shas)])),
+    prFacts: new Map(opts.prFacts ?? []),
     now: NOW, claimant: opts.claimant ?? null, register: opts.register ?? [],
   });
 type Outcome = { kind: string; id: string | null };
@@ -89,7 +95,7 @@ const restatedLevels = (tasks: ReturnType<typeof task>[], register: RegisterEntr
     else if (/^D-048-K-/.test(t.id) || t.status === "architect" || t.status === "owner") own = 3;
     // An override needs its decision and never lowers a computed P0.
     const set = ["P0", "P1", "P2", "P3"].indexOf(row.priority ?? "");
-    if (own !== 0 && set >= 0 && /^D-\d{3}$/.test(row.priorityBy ?? "")) { level.set(t.id, set); placed.add(t.id); }
+    if (own !== 0 && set >= 0 && /^D-\d{3,}$/.test(row.priorityBy ?? "")) { level.set(t.id, set); placed.add(t.id); }
     else level.set(t.id, own);
   }
   // A dependency of a P0 row is P0, and of a P1 row P1, through every open link; a row is only ever raised.
@@ -118,7 +124,12 @@ const restatedLevels = (tasks: ReturnType<typeof task>[], register: RegisterEntr
  * `done`, `in-review` and `owner` rows are not ordinary build candidates. Shared files (D-314) and busy lanes
  * (D-399) never hold another row's build; isolated worktrees and integration preserve both changes.
  * D-509 (owner, Dec 10 2026) puts a level above that order: the highest level with such a row is handed first, and
- * "first row in order" holds inside one level (`restatedLevels` above).
+ * "first row in order" holds inside one level (`restatedLevels` above). A held P0 row's build-ahead counts as P0,
+ * so P0 hands its work ahead before any ready row at a lower level; P1 to P3 hand ready work first and work ahead
+ * only once no level has a ready row left.
+ * D-315 (owner, Nov 10 2026): when nothing at a level is ready, the oldest row at that level held only by unfinished
+ * dependencies is worked ahead on its own branch — as a `build`, an `architect` row, or its `resync` when a newer
+ * decision names it — except that a row waiting on a dependency parked at `owner` comes after every other one (D-399).
  *
  * The first version of this property returned early on `stop`/`wait` (zero assertions), asserted `build`
  * unconditionally (so a legitimate architect-first registry failed) and let a `resync`/`architect` re-hand of a
@@ -132,7 +143,8 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
   const stale = (t: ReturnType<typeof task>) => newestAffectingDecision(t, register) !== null;
   // D-509: the highest level with a row to hand comes first; inside a level, the first row in list order.
   const level = restatedLevels(tasks, register);
-  for (let at = 0; at < 4; at += 1) {
+  // Ready work at one level: every dependency done, stale first (resync), then architect, then todo.
+  const readyAt = (at: number): Outcome | null => {
     for (const t of tasks) {
       if (t.status === "done" || level.get(t.id) !== at || unmet(t).length) continue;
       if (stale(t) && t.status !== "owner") return { kind: "resync", id: t.id };
@@ -140,75 +152,79 @@ const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: Regis
       if (t.status !== "todo") continue;
       return { kind: "build", id: t.id };
     }
-  }
-  // D-399: with nothing else eligible, the first in-sync row parked at `owner` that has a packet is built ahead
-  // (never landed: an `owner` row gets no review, fix or landing). A stale one stays with the owner (D-202).
-  for (let at = 0; at < 4; at += 1) {
+    return null;
+  };
+  // D-315 work ahead at one level: the oldest row held only by unfinished dependencies, rows whose unmet dependency
+  // waits for the owner last (D-399); a stale row is re-synced first (D-202). With none, the first in-sync row
+  // parked at `owner` that has a packet is built ahead (never landed). A stale owner row stays with the owner.
+  const aheadAt = (at: number): Outcome | null => {
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const held = tasks.filter(t => (t.status === "todo" || t.status === "architect") && level.get(t.id) === at && unmet(t).length > 0 && !(t as { needsAccess?: unknown }).needsAccess);
+    const parkedDep = (t: ReturnType<typeof task>) => unmet(t).some(d => byId.get(d)?.status === "owner");
+    for (const t of [...held.filter(t => !parkedDep(t)), ...held.filter(parkedDep)]) {
+      if (stale(t)) return { kind: "resync", id: t.id };
+      if (t.status === "architect") return { kind: "architect", id: t.id };
+      return { kind: "build", id: t.id };
+    }
     const parked = tasks.find(t => level.get(t.id) === at && t.status === "owner" && typeof t.packet === "string" && !stale(t));
-    if (parked) return { kind: "build", id: parked.id };
+    return parked ? { kind: "build", id: parked.id } : null;
+  };
+  const p0 = readyAt(0) ?? aheadAt(0);
+  if (p0) return p0;
+  for (let at = 1; at < 4; at += 1) {
+    const ready = readyAt(at);
+    if (ready) return ready;
+  }
+  for (let at = 1; at < 4; at += 1) {
+    const ahead = aheadAt(at);
+    if (ahead) return ahead;
   }
   return { kind: "none", id: null };
 };
 
-describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => {
+describe("the task list Claude Code keeps (docs/plans/rows/)", () => {
   it("is valid and every packet it names exists", () => {
     expect(validateAssignments(real, exists, realRegister)).toEqual([]);
   });
 
-  it("hands the live registry's first eligible row in that row's own kind, and never that row again", () => {
-    // D-149 keeps the two live regressions first. Owner-registered follow-ups
-    // remain together immediately afterward; all existing rows keep their order.
-    expect(real.tasks.slice(0, 4).map(t => t.id)).toEqual([
-      "P0-ask-link-signin", "P1-queue-attestation", "PREMIUM-total-label", "D-067-outbox-fixture-repair",
-    ]);
-    // D-272 replaced the old literal pin on one row with a property. The owner's finite acceptance findings on
-    // PR #952 (2026-11-02) measured the first version of that property as non-discriminating, the same class as
-    // D-254/D-273: it returned early on `stop`/`wait` (zero assertions ran), asserted `build` unconditionally (so a
-    // legitimate architect-first registry false-red), and let a `resync`/`architect` re-hand of a closed row through.
-    // The property below has no early return: the picker and the independent empty-board oracle are compared on the
-    // very next line, whether the answer is a task, `none` or `wait`.
+  it("agrees with the independent oracle on the live registry, whatever its first row happens to be", () => {
+    // D-272's property, minus the part that pinned live data. It used to pin the registry's first four rows by id
+    // and assert that the first eligible row was handed in one particular kind, so a legitimate change to any of
+    // those rows turned main red and - because a deploy only takes a commit whose own CI is green - blocked every
+    // deploy behind it (24 Dec 2026: row SEARCH-universal, with two merged fixes waiting on a green commit). The
+    // resolver's behaviour is pinned on fixtures in the next test and on the 18 fixed boards after it. What stays
+    // here is the half that is a property of the resolver rather than of the data: the picker and the independent
+    // oracle agree on the real registry, the row it hands is one it may hand, and the D-202 badge matches the
+    // register. If the registry itself is in a state nobody expected, that is `validateAssignments` and the
+    // registry owner's business, not a deploy blocker hidden inside a picker test.
     const emptyBoard = { mainCi: green, branches: new Map(), openPrs: new Map(), now: NOW, claimant: null };
     const first = pickNextTask({ tasks: real.tasks, register: realRegister, ...emptyBoard });
     const oracle = emptyBoardEligibleRow(real.tasks, realRegister);
-    // A real assertion counter (finding 3): `check` *is* the assertion, so the pin below counts assertions that
-    // actually executed, not labels pushed onto an array. Every line below is unconditional — there is no early return.
-    let ran = 0;
-    const check = <T,>(actual: T) => { ran += 1; return expect(actual); };
-    // 1. The pick and the independently restated oracle agree — row and kind. A picker answering `none` or `wait`
-    //    while a row is eligible, or returning any other row, fails here, before any phase below can be skipped.
-    check(outcomeOf(first)).toEqual(oracle);
-    // 2. The live registry always has work, so every phase below runs and the count pin is a fixed number.
-    check(oracle.kind).not.toBe("none");
-    const picked = (first as { task: { id: string; status: string; dependsOn?: string[]; syncedTo?: string } }).task;
-    // 3. A pick that carries a task hands a row the picker may hand: never closed, and every dependency done.
-    check(picked.status).not.toBe("done");
-    const doneIds = new Set(real.tasks.filter((t: { status?: string }) => t.status === "done").map(t => t.id));
-    check((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual([]);
-    // 4. A `resync` exactly when a newer decision names the row (D-202), so the resync badge cannot be dropped.
-    check(newestAffectingDecision(picked, realRegister) === null).toBe(oracle.kind !== "resync");
-    // 5. Done-closure for every task-carrying kind: closing the handed row never hands that row again, and the next
-    //    pick still agrees with the oracle recomputed on the closed registry.
-    const closed = real.tasks.map((t: { id?: string }) => (t.id === oracle.id ? { ...t, status: "done" } : t));
-    const after = pickNextTask({ tasks: closed, register: realRegister, ...emptyBoard });
-    check(outcomeOf(after).id).not.toBe(oracle.id);
-    check(outcomeOf(after)).toEqual(emptyBoardEligibleRow(closed, realRegister));
-    // 6. Restamp closure on the live registry (finding 2). A row stamped behind a decision that names it is handed as
-    //    `resync`; stamping it at that decision clears the badge, and the very next pick is a `build` of that same
-    //    row. A synthetic board cannot show this: it runs the real ordering, lane and `owns` rules over the real rows.
-    const firstId = oracle.id as string;
-    const stamped = [decisionEntry("D-1"), decisionEntry("D-2", [firstId])];
-    const behind = real.tasks.map((t: { id?: string }) => (t.id === firstId ? { ...t, syncedTo: "D-1" } : t));
-    check(outcomeOf(pickNextTask({ tasks: behind, register: stamped, ...emptyBoard }))).toEqual({ kind: "resync", id: firstId });
-    const cleared = real.tasks.map((t: { id?: string }) => (t.id === firstId ? { ...t, syncedTo: "D-2" } : t));
-    const clearedPick = pickNextTask({ tasks: cleared, register: stamped, ...emptyBoard });
-    check(outcomeOf(clearedPick)).toEqual({ kind: oracle.kind, id: firstId });
-    check(outcomeOf(clearedPick)).toEqual(emptyBoardEligibleRow(cleared, stamped));
-    // 7. Unconditional assertion-count pin: nothing above returns early, so the property always runs exactly these
-    //    ten assertions. A property that exits with zero assertions, or silently skips a phase, cannot satisfy it.
-    expect(ran).toBe(10);
+    expect(outcomeOf(first)).toEqual(oracle);
+    expect(oracle.kind).not.toBe("none");
+    const picked = (first as { task: { id: string; status: string; dependsOn?: string[] }; ahead?: string[] }).task;
+    expect(picked.status).not.toBe("done");
+    const doneIds = new Set(real.tasks.filter((t: { id?: string; status?: string }) => t.status === "done").map((t: { id?: string }) => t.id));
+    // D-315: a row handed ahead of unfinished dependencies names exactly those dependencies on `ahead`; any other
+    // pick has them all done.
+    expect((picked.dependsOn ?? []).filter(d => !doneIds.has(d))).toEqual((first as { ahead?: string[] }).ahead ?? []);
+    expect(newestAffectingDecision(picked, realRegister) === null).toBe(oracle.kind !== "resync");
   });
 
-  it("restates the first-pick property on 16 fixed boards, each rejecting a specific wrong picker", () => {
+  it("hands the first eligible row as resync while a newer decision names it, and as build once it is stamped", () => {
+    // The live-registry half of that property, moved onto fixtures, because the row's own kind cannot decide this:
+    // the register can. A picker that dropped the badge, or kept it after a stamp, fails one of these four lines,
+    // and the second assertion in each pair is the independent oracle rather than the same code path again.
+    const stamped = [decisionEntry("D-1"), decisionEntry("D-2", ["FIXTURE-first"])];
+    const behind = [task("FIXTURE-first", { syncedTo: "D-1" })];
+    expect(outcomeOf(pick(behind, { register: stamped }))).toEqual({ kind: "resync", id: "FIXTURE-first" });
+    expect(outcomeOf(pick(behind, { register: stamped }))).toEqual(emptyBoardEligibleRow(behind, stamped));
+    const cleared = [task("FIXTURE-first", { syncedTo: "D-2" })];
+    expect(outcomeOf(pick(cleared, { register: stamped }))).toEqual({ kind: "build", id: "FIXTURE-first" });
+    expect(outcomeOf(pick(cleared, { register: stamped }))).toEqual(emptyBoardEligibleRow(cleared, stamped));
+  });
+
+  it("restates the first-pick property on 18 fixed boards, each rejecting a specific wrong picker", () => {
     // The wrong pickers the first version of the property let through (owner findings, PR #952, 2026-11-02):
     // returning the second or the last eligible row, handing a closed, `in-review` or `owner` row, handing a row
     // whose dependency is not done, answering `none`/`wait` while work is outstanding, never answering `architect`,
@@ -236,6 +252,11 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
       // not even as a `resync`, because the badge is a hand-out and an `owner` row is not handed at all.
       { name: "stale owner row is never handed as resync", tasks: [task("A", { status: "owner", syncedTo: "D-1" })], register: staleOne, expect: { kind: "none", id: null } },
       { name: "row stamped at the newest decision is a build", tasks: [task("A", { syncedTo: "D-2" })], register: staleOne, expect: { kind: "build", id: "A" } },
+      // D-315: a row held only by a dependency parked at `owner` has no ready row at its level, so the oldest such row
+      // is worked ahead of its dependency (never landed until the dependency is done).
+      { name: "row held only by an owner dependency is built ahead", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "owner" })], expect: { kind: "build", id: "A" } },
+      // D-315/D-399: rows ahead whose dependency is not parked at `owner` come before one waiting on the owner's row.
+      { name: "rows ahead wait on an owner dependency last", tasks: [task("A", { dependsOn: ["B"] }), task("B", { status: "owner" }), task("C", { dependsOn: ["D"] }), task("D", { dependsOn: ["E"] }), task("E", { status: "owner" })], expect: { kind: "build", id: "C" } },
     ];
     const answers = boards.map(board => {
       const actual = outcomeOf(pick(board.tasks, { register: board.register ?? [] }));
@@ -244,8 +265,8 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
       return `${actual.kind}:${actual.id}`;
     });
     // The boards pin every handable kind and are not one repeated answer, so a property that answered a constant —
-    // `none`, `wait`, or always the first or the last row — cannot satisfy all 16 lines above.
-    expect(answers).toHaveLength(16);
+    // `none`, `wait`, or always the first or the last row — cannot satisfy all 18 lines above.
+    expect(answers).toHaveLength(18);
     expect(new Set(answers).size).toBeGreaterThanOrEqual(6);
     for (const kind of ["none", "build", "architect", "resync"]) expect(answers.some(a => a.startsWith(`${kind}:`))).toBe(true);
   });
@@ -307,6 +328,20 @@ describe("main's CI decides first (D-082)", () => {
     expect(ciStateFromRuns([run("in_progress", null), run("completed", "failure")]).state).toBe("running-after-red");
     expect(ciStateFromRuns([run("completed", "cancelled"), run("completed", "failure")]).state).toBe("red");
     expect(ciStateFromRuns([]).state).toBe("unknown");
+  });
+
+  it("pages past a queued backlog until a completed run is found (PICKER-main-ci-backlog)", () => {
+    // 20 Dec 2026: 11 queued main CI runs pushed the last completed run past the newest page, so the
+    // picker read main's CI as unknown and stopped every session.
+    expect(ciRunsHaveCompleted([run("queued", null), run("in_progress", null)])).toBe(false);
+    expect(ciRunsHaveCompleted([run("queued", null), run("completed", "success")])).toBe(true);
+    expect(ciRunsHaveCompleted([run("completed", "cancelled"), run("completed", "skipped")])).toBe(false);
+    expect(ciRunsHaveCompleted([])).toBe(false);
+    // The newest run is still the queued one; the completed run found on a later page decides green/red.
+    const queued = Array.from({ length: 100 }, () => run("queued", null));
+    const done = run("completed", "success", "d".repeat(40));
+    expect(ciStateFromRuns([...queued, done]).state).toBe("running");
+    expect(ciStateFromRuns([...queued, run("completed", "failure", "d".repeat(40))]).state).toBe("running-after-red");
   });
 
   it("while main is red, fixing it comes first and only one agent gets it; the rest get non-landing work (D-324)", () => {
@@ -800,7 +835,7 @@ describe("Claude Code sessions build too (D-200)", () => {
     const text = renderPick({ kind: "ceo", skipped: [{ id: "A", reason: "in progress by Qwen · s1 on agent/queue/a" }] }, { who: ceo, date: "2026-10-20", claimed: true });
     expect(text).toContain("NEXT: CEO REVIEW");
     expect(text).toContain("rate");
-    expect(text).toContain("docs/plans/assignments.json");
+    expect(text).toContain("docs/plans/rows/");
   });
 });
 
@@ -856,7 +891,7 @@ describe("markers and printed steps", () => {
     expect(t1).not.toContain("different session");
     const t2 = renderPick({ kind: "build", task: task("N"), ciRunning: true }, ctx);
     expect(t2).toContain("Land under D-082");
-    expect(t2).toContain('"status" to "done" in docs/plans/assignments.json');
+    expect(t2).toContain('"status" to "done" in its row file docs/plans/rows/*-N.json');
     expect(t2).toContain("push nothing to main until it is green");
     expect(renderPick({ kind: "build", task: task("N"), ciRunning: false }, { ...ctx, claimed: false })).toContain("--claim");
   });
@@ -1630,14 +1665,14 @@ describe("actual next-task --status integration", () => {
         "| D-003 | 2026-10-21 | **Three** | e | Affects tasks: A. | adopted |",
         "",
       ].join("\n"));
-      writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+      writeSplit({
         version: 1,
         repo: "o/r",
         tasks: [{
           id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
           lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
         }],
-      }, null, 2) + "\n");
+      }, path.join(work, "docs/plans/rows"));
       run(["add", "."]);
       run(["commit", "-m", "root"]);
       run(["commit", "--allow-empty", "-m", "main-only 1"]);
@@ -1679,6 +1714,68 @@ globalThis.fetch = async input => {
       rmSync(fixture, { recursive: true, force: true });
     }
   });
+
+  it("pages past a queued main CI backlog to find the last completed run (PICKER-main-ci-backlog)", () => {
+    const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-main-ci-backlog-"));
+    const work = path.join(fixture, "work");
+    const origin = path.join(fixture, "origin.git");
+    const mock = path.join(fixture, "mock.mjs");
+    const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" });
+    const mainSha = "a".repeat(40);
+    try {
+      mkdirSync(work, { recursive: true });
+      execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      run(["remote", "add", "origin", origin]);
+      mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+      writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+      writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+        "# Decisions",
+        "",
+        "| ID | Date | Decision | Evidence | Notes | Status |",
+        "|---|---|---|---|---|---|",
+        "| D-001 | 2026-10-19 | **One** | e | — | adopted |",
+        "",
+      ].join("\n"));
+      writeSplit({
+        version: 1,
+        repo: "o/r",
+        tasks: [{
+          id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2,
+          lane: "design", branch: "agent/queue/a", status: "todo", dependsOn: [], epic: "E", syncedTo: "D-001",
+        }],
+      }, path.join(work, "docs/plans/rows"));
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["push", "-u", "origin", "main"]);
+
+      writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+const queued = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, status: 'queued', conclusion: null, head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T01:00:00Z', html_url: 'https://example.test/ci/q' }));
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) {
+    if (url.includes('&page=1')) return response({ workflow_runs: queued });
+    return response({ workflow_runs: [{ id: 999, status: 'completed', conclusion: 'success', head_sha: '${mainSha}', head_branch: 'main', updated_at: '2026-12-20T00:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  }
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response([]);
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+      const result = execFileSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--status"], {
+        cwd: work,
+        encoding: "utf8",
+        env: { ...process.env, GH_TOKEN: "fixture-not-real", NODE_USE_ENV_PROXY: "1" },
+      });
+      expect(result).toContain("main CI: running");
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
 });
 
 // PROCESS-review-gate (D-166): a verdict names the head it reviewed, so CI can tell a pass on this head from a pass on an older one.
@@ -1701,10 +1798,10 @@ describe("actual next-task --verdict integration", () => {
       "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
       "| D-001 | 2026-10-19 | **One** | e | — | adopted |", "",
     ].join("\n"));
-    writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({
+    writeSplit({
       version: 1, repo: "o/r",
       tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 1, lane: "process", branch: "agent/queue/a", status: "in-review", dependsOn: [], syncedTo: "D-001" }],
-    }, null, 2) + "\n");
+    }, path.join(work, "docs/plans/rows"));
     run(["add", "."]);
     run(["commit", "-m", "root"]);
     run(["push", "-u", "origin", "main"]);
@@ -1841,7 +1938,7 @@ describe("PICKER-owns-scope: the scope check", () => {
 
   it("always allows the task's own packet and its status line", () => {
     const owns = ["client/src/pages/"];
-    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/assignments.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
+    expect(scopeViolations({ owns, changed: ["docs/plans/ROW20.md", "docs/plans/rows/0001-A.json"], packet: "docs/plans/ROW20.md" })).toEqual([]);
   });
 
   it("fails on a test file it does not own", () => {
@@ -1859,10 +1956,19 @@ describe("PICKER-owns-scope: the scope check", () => {
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 12]]) })).toEqual([]);
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 13]]) }).join("\n")).toContain("changed 13 lines");
   });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-  it("fails open when it cannot run at all, and says so", () => {
-    // Outside a pull request the queue gate stands aside, so this tests scope-check's own fail-open on any branch.
-    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], { encoding: "utf8", cwd: root, env: { ...process.env, GITHUB_EVENT_NAME: "push" } });
+  it.skip("fails open when it cannot run at all, and says so", () => {
+    // Outside a pull request every gate in scope-check stands aside, so this tests scope-check's own fail-open on any
+    // branch. GITHUB_EVENT_PATH must be cleared with GITHUB_EVENT_NAME: the spawn inherits the real CI event file, and
+    // test-integrity reads the pull-request body from it and judges the pull request under test before scope-check
+    // reaches its fail-open path (PROCESS-nextTask-failopen, 19 Dec 2026 - it failed on #3589, #3663, #3664 and passed
+    // on #3658, #3659, #3665, #3668). Clearing it keeps this case deterministic locally and in CI.
+    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], {
+      encoding: "utf8",
+      cwd: root,
+      env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: "", GITHUB_HEAD_REF: "", GITHUB_BASE_REF: "" },
+    });
     expect(run.status).toBe(0);
     expect(`${run.stdout}${run.stderr}`).toContain("could not run");
   });
@@ -2081,6 +2187,27 @@ describe("D-202: reading the decision register", () => {
     expect(() => parseDecisionRegister("| D-12 | 2026-10-01 | **One** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
     expect(() => parseDecisionRegister("| D-001 | 2026-10-01 | **One** | e | — | adopted |\n| D-001 | 2026-10-02 | **Two** | e | — | adopted |")).toThrow(/duplicate D-001/);
   });
+
+  it("reads a four-digit decision id after D-999 (D-1000)", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | Affects tasks: A | adopted |",
+    ].join("\n"));
+    expect(register.map(e => e.id)).toEqual(["D-999", "D-1000"]);
+    expect(register[1].number).toBe(1000);
+    expect(register[1].affects).toEqual(["A"]);
+    expect(() => parseDecisionRegister("| D-10 | 2026-10-01 | **Ten** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+    expect(() => parseDecisionRegister("| D-abc | 2026-10-01 | **Bad** | e | — | adopted |")).toThrow(/DECISIONS\.md:1/);
+  });
+});
+
+describe("block evidence accepts four-digit decision ids", () => {
+  it("round-trips a D-1000 decision reference and refuses a two-digit one", () => {
+    const evidence = { version: 1, work: [], decisions: ["D-1000"], doneDependencies: [] };
+    const body = core.blockedReportBody("Needs evidence", evidence);
+    expect(core.parseReportBody(body)).toEqual({ note: "Needs evidence", evidence });
+    expect(() => core.parseReportBody('Needs evidence\nblock-evidence {"version":1,"work":[],"decisions":["D-10"],"doneDependencies":[]}')).toThrow(/block evidence/i);
+  });
 });
 
 describe("D-202: syncedTo is validated against the register", () => {
@@ -2093,6 +2220,17 @@ describe("D-202: syncedTo is validated against the register", () => {
     expect(errorsOf({ syncedTo: "D-9" })).toContain("syncedTo");
     expect(errorsOf({ syncedTo: "D-009" })).toContain("D-009");
     expect(errorsOf({ syncedTo: "D-001" })).toBe("");
+  });
+
+  it("accepts a four-digit syncedTo and still refuses a two-digit one", () => {
+    const register = parseDecisionRegister([
+      "| D-999 | 2026-12-20 | **Nine nine nine** | e | — | adopted |",
+      "| D-1000 | 2026-12-21 | **One thousand** | e | — | adopted |",
+    ].join("\n"));
+    const errors = (extra: Record<string, unknown>) =>
+      validateAssignments({ version: 1, repo: "o/r", tasks: [task("A", extra)] }, exists, register).join("\n");
+    expect(errors({ syncedTo: "D-1000" })).toBe("");
+    expect(errors({ syncedTo: "D-10" })).toContain("syncedTo");
   });
 
   it("lets a done task omit it, but never lets one name a missing entry", () => {
@@ -2214,6 +2352,523 @@ describe("D-202: every pick opens with the newest decisions", () => {
   });
 });
 
+describe("D-942: the latest report and the assignment row agree", () => {
+  const report = (id: string, status: string): Report => ({ id, status, who: "Qwen · s1", at: NOW - HOUR, note: "status" });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+
+  it("withholds a latest-landed row still marked todo from build, hands its landed-report re-sync and shows it stale", () => {
+    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(pick([row("A")], { reports: [report("A", "landed")] }).kind).not.toBe("build");
+    // Once the row is marked done, the row is withheld from build and the next build (B) is handed.
+    expect(pick([row("A", { status: "done" }), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
+    const rows = board([row("A")], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("tells the landed-report re-sync to set the row done, keep its fields and report landed", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed")] });
+    const text = renderPick(picked as never, { who: "Kimi · r1", date: "2026-10-20", claimed: true, register: registerOf([]) });
+    expect(text).toContain('set A\'s "status" to "done"');
+    expect(text).toContain('preserving its "syncedTo", "owns", "note"');
+    expect(text).toContain("--report landed --task A");
+  });
+
+  it("shows a landed bug-issue task done with no report gap and keeps it out of the latest-landed mismatch list", () => {
+    const bug = row("BUG-3632", { row: "PICKER-bug-issues", bugIssue: true, issueNumber: 3632 });
+    const rows = board([bug], [report("BUG-3632", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "BUG-3632", state: "done", reportGap: null });
+    expect(rows.filter(r => r.reportGap)).toEqual([]);
+    expect(pick([bug], { reports: [report("BUG-3632", "landed")] })).toMatchObject({ kind: "none" });
+    // The audit flag for an assignment row stays: a done row whose latest report is not landed is still flagged.
+    expect(board([row("A", { status: "done" })], [report("A", "review")])[0]).toMatchObject({ state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("keeps a latest-landed row whose assignment row is done clean", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+
+  it("leaves a latest-review row marked todo open to the picker", () => {
+    expect(pick([row("A")], { reports: [report("A", "review")] })).toMatchObject({ kind: "build", task: { id: "A" } });
+    const rows = board([row("A")], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("flags a done row whose latest report is not landed, without touching the row status", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+    expect(row("A", { status: "done" }).status).toBe("done");
+  });
+
+  it("does not invent a report gap for an old done row that never had a report", () => {
+    const rows = board([row("A", { status: "done" })], []);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+});
+
+describe("D-1042: a registration landing is not the row's landing", () => {
+  const report = (id: string, status: string, note: string): Report => ({ id, status, who: "Claude Code · r1", at: NOW - HOUR, note });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+  const registration = "PR #4369 merged as f53f70e31: registered D-1021 and Tier 2 row A; docs-only";
+
+  it("hands a todo row whose newest report is a registration landing as a build, not a resync", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed", registration)] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = board([row("A")], [report("A", "landed", registration)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("shows the honest done-row gap when a done row's newest report is a registration landing", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed", registration)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("still hands the landed-report resync for a build landing note", () => {
+    const buildNote = "PR #4420 merged as f46e60cc8: fixed the stale pass reason and tests green";
+    expect(pick([row("A")], { reports: [report("A", "landed", buildNote)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", buildNote)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("treats only a landed report with a registered D-nnn note as a registration landing", () => {
+    expect(core.isRegistrationLanding({ status: "landed", note: registration })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "Registered D-1021 and row A" })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "PR #4420 merged: registered D-1021 fix" })).toBe(true);
+    expect(core.isRegistrationLanding({ status: "landed", note: "PR #4420 merged: fixed the row" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed", note: "registered D- and row A" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed", note: "" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "landed" })).toBe(false);
+    expect(core.isRegistrationLanding({ status: "green", note: registration })).toBe(false);
+    expect(core.isRegistrationLanding(null)).toBe(false);
+  });
+});
+
+describe("D-1125: a docs-only merge landing is not the row's landing", () => {
+  const report = (id: string, status: string, note: string, mergeDocsOnly?: boolean): Report => ({
+    id, status, who: "Claude Code · r1", at: NOW - HOUR, note, ...(mergeDocsOnly === undefined ? {} : { mergeDocsOnly }),
+  });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+  // The GROUP-provider replay: PR #4705 merged as 07441e860 changed docs/plans/GROUP-plan-split.md alone.
+  const docsOnlyNote = "PR #4705 merged as 07441e860: verification re-sync recorded in docs/plans/GROUP-plan-split.md; row stays todo";
+
+  it("hands a todo row whose newest report is a docs-only merge landing as a build, not a resync", () => {
+    const picked = pick([row("A")], { reports: [report("A", "landed", docsOnlyNote, true)] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = board([row("A")], [report("A", "landed", docsOnlyNote, true)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("shows the honest done-row gap when a done row's newest report is a docs-only merge landing", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed", docsOnlyNote, true)]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+  });
+
+  it("still hands the landed-report resync for a code merge landing", () => {
+    const codeNote = "PR #5123 merged as 01256b3ac: fixed the job link and tests green";
+    expect(pick([row("A")], { reports: [report("A", "landed", codeNote, false)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", codeNote, false)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("treats an unreadable merge diff as a landing (fail-open)", () => {
+    const note = "PR #4705 merged as 07441e860: verification re-sync";
+    expect(pick([row("A")], { reports: [report("A", "landed", note)] })).toMatchObject({ kind: "resync", task: { id: "A" }, landedReport: true });
+    expect(board([row("A")], [report("A", "landed", note)])[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("reads the merge sha from the report note and treats only a landed report with a docs-only merge as non-build", () => {
+    expect(core.reportMergeSha(docsOnlyNote)).toBe("07441e860");
+    expect(core.reportMergeSha("PR #5124 merged bfd6d78da, row done")).toBe("bfd6d78da");
+    expect(core.reportMergeSha("PR #5113 merged (5afa0151a, 23 Dec 21:31Z)")).toBe("5afa0151a");
+    expect(core.reportMergeSha("PR #5100 (merge `7acbfee44`, head `70ca43e6d`)")).toBe("7acbfee44");
+    expect(core.reportMergeSha("PR #4420 merged: fixed the row")).toBeNull();
+    // D-1212: the EXPLORE-real-device-paint verifier's exact note, and the other "into/to main" forms.
+    expect(core.reportMergeSha("Docs-only PR #5324 merged into main as c6b04863d; row stays todo")).toBe("c6b04863d");
+    expect(core.reportMergeSha("PR #5330 merged into main (`abc1234`, 24 Dec)")).toBe("abc1234");
+    expect(core.reportMergeSha("PR #5331 merged to main as abc1234")).toBe("abc1234");
+    expect(core.reportMergeSha("PR #5332 merged into main: fixed the row")).toBeNull();
+    expect(core.reportMergeSha("")).toBeNull();
+    expect(core.reportMergeSha(null)).toBeNull();
+    expect(core.isDocsOnlyLanding({ status: "landed", mergeDocsOnly: true })).toBe(true);
+    expect(core.isDocsOnlyLanding({ status: "landed", mergeDocsOnly: false })).toBe(false);
+    expect(core.isDocsOnlyLanding({ status: "landed" })).toBe(false);
+    expect(core.isDocsOnlyLanding({ status: "green", mergeDocsOnly: true })).toBe(false);
+    expect(core.isDocsOnlyLanding(null)).toBe(false);
+  });
+
+  it("decides docs-only from one git diff on the named merge and fails open when it cannot be read", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "next-task-merge-docs-"));
+    const run = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    try {
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      mkdirSync(path.join(dir, "docs/plans"), { recursive: true });
+      mkdirSync(path.join(dir, "server"), { recursive: true });
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\n");
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 1;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["switch", "-c", "docs-only"]);
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\nchanged\n");
+      run(["add", "."]);
+      run(["commit", "-m", "docs only"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+      const docsMerge = run(["rev-parse", "HEAD"]);
+      run(["switch", "-c", "code-change"]);
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 2;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "code change"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+      const codeMerge = run(["rev-parse", "HEAD"]);
+      const read = (cmd: string, ...args: string[]) => {
+        try { return execFileSync("git", [cmd, ...args], { cwd: dir, encoding: "utf8" }); }
+        catch { return null; }
+      };
+      expect(reportMergeDocsOnly(`PR #1 merged as ${docsMerge.slice(0, 9)}: docs-only re-sync`, read)).toBe(true);
+      expect(reportMergeDocsOnly(`PR #2 merged as ${codeMerge.slice(0, 9)}: code fix`, read)).toBe(false);
+      expect(reportMergeDocsOnly("PR #3 merged as deadbeef: unreadable", read)).toBeUndefined();
+      expect(reportMergeDocsOnly("PR #4 merged: no sha", read)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// D-1330: a landed report that names only its PR (no merge sha) resolves the PR's merge commit from the
+// merged pull requests the picker already loaded, and runs the same docs-only diff on it (D-1125).
+describe("D-1330: a landed note naming only its PR is still checked for a docs-only merge", () => {
+  const NOTE_5972 = "PR #5972 merged (docs-only re-sync to D-1321: packet Status line + assignments.json syncedTo D-1321; all queue checks passed; D-1310..D-1321 read, only own registration D-1321 applies)";
+
+  it("reads a PR number from a landed note and leaves the merge-sha forms to reportMergeSha", () => {
+    expect(core.reportMergePrNumber(NOTE_5972)).toBe(5972);
+    expect(core.reportMergePrNumber("Pull request #4321 merged: docs only")).toBe(4321);
+    expect(core.reportMergePrNumber("PR #4420 merged: fixed the row")).toBe(4420);
+    expect(core.reportMergePrNumber("docs-only re-sync without a number")).toBeNull();
+    expect(core.reportMergePrNumber(null)).toBeNull();
+    expect(core.reportMergeSha(NOTE_5972)).toBeNull();
+    expect(core.reportMergeSha("PR #4705 merged as 07441e860: verification re-sync")).toBe("07441e860");
+  });
+
+  it("decides docs-only from the resolved PR merge diff and keeps unknown or unreadable PRs fail-open", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "next-task-pr-merge-docs-"));
+    const run = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+    try {
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      mkdirSync(path.join(dir, "docs/plans"), { recursive: true });
+      mkdirSync(path.join(dir, "server"), { recursive: true });
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\n");
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 1;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["switch", "-c", "docs-only"]);
+      writeFileSync(path.join(dir, "docs/plans/a.md"), "# a\nchanged\n");
+      run(["add", "."]);
+      run(["commit", "-m", "docs only"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+      const docsMerge = run(["rev-parse", "HEAD"]);
+      run(["switch", "-c", "code-change"]);
+      writeFileSync(path.join(dir, "server/a.ts"), "export const a = 2;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "code change"]);
+      run(["switch", "main"]);
+      run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+      const codeMerge = run(["rev-parse", "HEAD"]);
+      const read = (cmd: string, ...args: string[]) => {
+        try { return execFileSync("git", [cmd, ...args], { cwd: dir, encoding: "utf8" }); }
+        catch { return null; }
+      };
+      const merged = new Map<number, string>([[5972, docsMerge], [5973, codeMerge], [5974, "0".repeat(40)]]);
+      expect(reportMergeDocsOnly(NOTE_5972, read, merged)).toBe(true);
+      expect(reportMergeDocsOnly("PR #5973 merged (changed server code and tests green)", read, merged)).toBe(false);
+      expect(reportMergeDocsOnly("PR #9999 merged (unknown pull request)", read, merged)).toBeUndefined();
+      expect(reportMergeDocsOnly("PR #5974 merged (no readable merge commit)", read, merged)).toBeUndefined();
+      expect(reportMergeDocsOnly(NOTE_5972, read)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("hands the row as a build for a docs-only PR merge, a resync for a code merge, and stays fail-open for an unknown or unreadable PR", () => {
+    const pickerWith = (note: string) => {
+      const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-pr-note-cli-"));
+      const work = path.join(fixture, "work"), origin = path.join(fixture, "origin.git"), mock = path.join(fixture, "mock.mjs");
+      const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" }).trim();
+      try {
+        mkdirSync(work, { recursive: true });
+        execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+        run(["init", "-b", "main"]);
+        run(["config", "user.name", "Fixture"]);
+        run(["config", "user.email", "fixture@example.test"]);
+        run(["remote", "add", "origin", origin]);
+        mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+        mkdirSync(path.join(work, "server"), { recursive: true });
+        writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+        writeFileSync(path.join(work, "server/a.ts"), "export const a = 1;\n");
+        writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+          "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
+          "| D-001 | 2026-10-19 | **One** | e | Affects tasks: none. | adopted |", "",
+        ].join("\n"));
+        writeSplit({
+          version: 1, repo: "o/r",
+          tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "A", branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
+        }, path.join(work, "docs/plans/rows"));
+        run(["add", "."]);
+        run(["commit", "-m", "root"]);
+        run(["switch", "-c", "docs-only"]);
+        writeFileSync(path.join(work, "docs/plans/a.md"), "# a\n");
+        run(["add", "."]);
+        run(["commit", "-m", "docs only"]);
+        run(["switch", "main"]);
+        run(["merge", "--no-ff", "docs-only", "-m", "merge docs only"]);
+        const docsMerge = run(["rev-parse", "HEAD"]);
+        run(["switch", "-c", "code-change"]);
+        writeFileSync(path.join(work, "server/a.ts"), "export const a = 2;\n");
+        run(["commit", "-am", "code change"]);
+        run(["switch", "main"]);
+        run(["merge", "--no-ff", "code-change", "-m", "merge code change"]);
+        const codeMerge = run(["rev-parse", "HEAD"]);
+        const rootSha = run(["rev-list", "--max-parents=0", "HEAD"]);
+        run(["push", "-u", "origin", "main"]);
+        const reportSha = run(["commit-tree", `${codeMerge}^{tree}`, "-p", codeMerge, "-m", "Report A: landed — Builder · fixture", "-m", note]);
+        run(["push", "origin", `${reportSha}:refs/heads/agent/reports/log`]);
+        run(["fetch", "origin"]);
+        const pull = (number: number, sha: string | undefined, ref: string) => ({ number, merged_at: "2026-12-27T11:25:20Z", ...(sha ? { merge_commit_sha: sha } : {}), head: { ref, sha: rootSha, repo: { full_name: "o/r" } }, html_url: `https://example.test/pr/${number}` });
+        const closed = [pull(5972, docsMerge, "agent/architect/fixture-docs-only"), pull(5973, codeMerge, "agent/architect/fixture-code-change"), pull(5974, undefined, "agent/architect/fixture-no-merge")];
+        writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: '${codeMerge}', head_branch: 'main', updated_at: '2026-12-27T12:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  if (url.includes('/actions/workflows/ci.yml/runs')) return response({ workflow_runs: [] });
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response(${JSON.stringify(closed)});
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+        return spawnSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--claim", "Builder · fixture"], {
+          cwd: work, encoding: "utf8", timeout: 30_000,
+          env: { ...process.env, NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-not-real" },
+        });
+      } finally {
+        rmSync(fixture, { recursive: true, force: true });
+      }
+    };
+    const docsOnly = pickerWith(NOTE_5972);
+    expect(docsOnly.status, docsOnly.stderr).toBe(0);
+    expect(docsOnly.stdout).toContain("NEXT: BUILD A");
+    expect(docsOnly.stdout).not.toContain("NEXT: RESYNC A");
+    const code = pickerWith("PR #5973 merged (changed the server job link code and tests green)");
+    expect(code.status, code.stderr).toBe(0);
+    expect(code.stdout).toContain("NEXT: RESYNC A");
+    const unknown = pickerWith("PR #9999 merged (unknown pull request)");
+    expect(unknown.status, unknown.stderr).toBe(0);
+    expect(unknown.stdout).toContain("NEXT: RESYNC A");
+    const noMerge = pickerWith("PR #5974 merged (no readable merge commit)");
+    expect(noMerge.status, noMerge.stderr).toBe(0);
+    expect(noMerge.stdout).toContain("NEXT: RESYNC A");
+  });
+});
+
+describe("D-986 (PICKER-merged-pr-resync): a row whose own branch pull request merged is verified, never rebuilt", () => {
+  const merge = "b".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const apiPaging = () => {
+    const found = (real as { assignments?: unknown[]; tasks?: unknown[] }).assignments?.find?.(row => (row as { id?: string }).id === "SEARCH-api-paging")
+      ?? (real as { tasks?: { id: string }[] }).tasks?.find(row => row.id === "SEARCH-api-paging")
+      ?? (Array.isArray(real) ? (real as { id: string }[]).find(row => row.id === "SEARCH-api-paging") : undefined);
+    if (!found) throw new Error("SEARCH-api-paging row missing from docs/plans/rows/");
+    return { ...(found as Record<string, unknown>), status: "todo" };
+  };
+
+  it("hands SEARCH-api-paging as a verification re-sync, not a build, when its own branch PR merged", () => {
+    const row = apiPaging();
+    const picked = pick([row as ReturnType<typeof task>], { prFacts: [[String(row.branch), { ownBranchPull: mergedPull(3638) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "SEARCH-api-paging" }, mergedBranchPr: { number: 3638, mergeSha: merge } });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("#3638");
+    expect(text).toContain("live acceptance");
+  });
+
+  it("keeps a merged PR whose live acceptance is still open as a verification re-sync and never marks the row done from the PR alone", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001, mergeSha: merge } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("A merged pull request alone never marks the row done");
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    expect(text).toContain("otherwise leave the row open with the remaining leg recorded");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (merged PR)", health: "progress" });
+  });
+
+  it("tells the verifier to move a row that stays open to a fresh carrier, so the same verification is not handed out again (D-1209, #5357)", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4001) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4001 } });
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-21", claimed: true, register: registerOf([]) });
+    expect(text).toContain("If the row stays open, in the same commit move its \"branch\" to the fresh carrier agent/queue/a-20261221");
+    expect(text).toContain("pull request #4001 on agent/queue/a would otherwise hand this same verification out again");
+    expect(text).toContain("add that row to \"dependsOn\"");
+    expect(text).toContain("reports it blocked instead of rebuilding");
+    // The done path is unchanged: only an open row moves.
+    expect(text).toContain('set A\'s "status" to "done" only when every remaining live acceptance leg is verified');
+    // A missing or malformed date never invents one.
+    const undated = renderPick(picked as never, { who: "DeepSeek · r1", date: "", claimed: true, register: registerOf([]) });
+    expect(undated).toContain("the fresh carrier agent/queue/a-<yyyymmdd>");
+  });
+
+  it("keeps today's state on an unreadable lookup and never invents a verification re-sync", () => {
+    const picked = pick([task("A")], { prFacts: [["agent/queue/a", { ownBranchPull: { unreadable: true } }]] });
+    expect(picked).toMatchObject({ kind: "build", task: { id: "A" } });
+    expect(picked.kind).not.toBe("resync");
+    const rows = statusBoard({ tasks: [task("A")], branches: new Map(), openPrs: new Map(), prFacts: new Map([["agent/queue/a", { ownBranchPull: { unreadable: true } }]]), reports: [], now: NOW });
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo" });
+  });
+
+  it("keeps bug-issue rows on their bug path and ignores a task-style own-branch fact there", () => {
+    const bug = task("BUG-9", { bugIssue: true, issueNumber: 9, row: "PICKER-bug-issues" });
+    const picked = pick([bug], { prFacts: [[bug.branch, { ownBranchPull: mergedPull(77) }]] });
+    expect(picked).not.toHaveProperty("mergedBranchPr");
+  });
+
+  it("hands the verification re-sync ahead of its dependencies without build hand-off when nothing else is free", () => {
+    const picked = pick([task("A", { dependsOn: ["LATER"] }), task("LATER", { status: "owner" })], { prFacts: [["agent/queue/a", { ownBranchPull: mergedPull(4002) }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, mergedBranchPr: { number: 4002 }, ahead: ["LATER"] });
+  });
+});
+
+// D-1348 (PICKER-verify-merged-done): a todo row whose branch merged must show the verify state before it reads done.
+describe("PICKER-verify-merged-done: a merged row shows the verify state before done (D-1348)", () => {
+  const branch = "agent/queue/a";
+  const tip = "b".repeat(40);
+  const merge = "c".repeat(40);
+  const mergedPull = (number: number) => ({ state: "merged", number, mergeSha: merge });
+  const mergedBranches = () => new Map([[branch, { tipMs: NOW - HOUR, tipSha: tip, merged: true, markers: [] }]]);
+  const mergedHeads = new Map([[branch, new Set([tip])]]);
+
+  it("shows verify (merged PR) with its priority and standing report when the branch already merged (mergedHeads populated)", () => {
+    const reports = [{ id: "A", status: "blocked", who: "Kimi · s2", at: NOW - HOUR, note: "live cutover still unverified" }];
+    const rows = statusBoard({
+      tasks: [task("A")], branches: mergedBranches(), openPrs: new Map(), mergedHeads,
+      prFacts: new Map([[branch, { ownBranchPull: mergedPull(4001) }]]), reports, now: NOW,
+    });
+    expect(rows[0]).toMatchObject({
+      id: "A", state: "verify (merged PR)", health: "progress", priority: "P2", priorityRule: "other base and v1 work",
+      report: { status: "blocked", who: "Kimi · s2", note: "live cutover still unverified" },
+    });
+  });
+
+  it("shows verify (landed branch) for a batch-landed branch with no own-branch pull request, keeping its priority", () => {
+    const rows = statusBoard({
+      tasks: [task("A")], branches: mergedBranches(), openPrs: new Map(), mergedHeads,
+      prFacts: new Map([[branch, { ownBranchPull: { state: "landed-branch" } }]]), reports: [], now: NOW,
+    });
+    expect(rows[0]).toMatchObject({ id: "A", state: "verify (landed branch)", health: "progress", priority: "P2", priorityRule: "other base and v1 work" });
+  });
+
+  it("keeps today's state for a row whose row status is done or whose latest report is landed", () => {
+    const doneRow = statusBoard({
+      tasks: [task("A", { status: "done" })], branches: mergedBranches(), openPrs: new Map(), mergedHeads,
+      prFacts: new Map([[branch, { ownBranchPull: mergedPull(4001) }]]), reports: [], now: NOW,
+    });
+    expect(doneRow[0]).toMatchObject({ id: "A", state: "done" });
+    const landedReport = statusBoard({
+      tasks: [task("A")], branches: mergedBranches(), openPrs: new Map(), mergedHeads,
+      prFacts: new Map([[branch, { ownBranchPull: mergedPull(4001) }]]),
+      reports: [{ id: "A", status: "landed", who: "Builder · x", at: NOW - HOUR, note: "PR #4001 merged" }], now: NOW,
+    });
+    expect(landedReport[0]).toMatchObject({ id: "A", state: "stale (landed report)" });
+  });
+
+  it("hands a batch-landed branch with no own-branch PR as a verification re-sync pointing at the packet acceptance line, never a build", () => {
+    const picked = pick([task("A")], { prFacts: [[branch, { ownBranchPull: { state: "landed-branch" } }]] });
+    expect(picked).toMatchObject({ kind: "resync", task: { id: "A" }, landedBranch: true });
+    expect(picked.kind).not.toBe("build");
+    const text = renderPick(picked as never, { who: "DeepSeek · r1", date: "2026-12-27", claimed: true, register: registerOf([]) });
+    expect(text).toContain("verification re-sync");
+    expect(text).toContain("acceptance");
+    expect(text).toContain("never a build");
+  });
+
+  it("resolves a known-merged branch's merged PR from the closed page or lookup, and carries no PR as a landed branch", () => {
+    const pull = (number: number, extra: Record<string, unknown> = {}) => ({ number, merged_at: "2026-12-27T10:00:00Z", merge_commit_sha: merge, head: { ref: branch, sha: tip }, ...extra });
+    expect(mergedBranchPullFact({ branch, pagePull: pull(4001) })).toEqual({ state: "merged", number: 4001, mergeSha: merge });
+    expect(mergedBranchPullFact({ branch, lookup: [pull(4002)] })).toEqual({ state: "merged", number: 4002, mergeSha: merge });
+    expect(mergedBranchPullFact({ branch, pagePull: null, lookup: [] })).toEqual({ state: "landed-branch" });
+    expect(mergedBranchPullFact({ branch, pagePull: null, lookup: null })).toEqual({ unreadable: true });
+  });
+
+  it("--claim on a branch already merged into main reads its merged PR and hands VERIFY, not BUILD", () => {
+    const fixture = mkdtempSync(path.join(os.tmpdir(), "next-task-verify-merged-"));
+    const work = path.join(fixture, "work"), origin = path.join(fixture, "origin.git"), mock = path.join(fixture, "mock.mjs");
+    const run = (args: string[]) => execFileSync("git", args, { cwd: work, encoding: "utf8" }).trim();
+    try {
+      mkdirSync(work, { recursive: true });
+      execFileSync("git", ["init", "--bare", origin], { encoding: "utf8" });
+      run(["init", "-b", "main"]);
+      run(["config", "user.name", "Fixture"]);
+      run(["config", "user.email", "fixture@example.test"]);
+      run(["remote", "add", "origin", origin]);
+      mkdirSync(path.join(work, "docs/plans"), { recursive: true });
+      writeFileSync(path.join(work, "docs/plans/test.md"), "# fixture\n");
+      writeFileSync(path.join(work, "docs/DECISIONS.md"), [
+        "# Decisions", "", "| ID | Date | Decision | Evidence | Notes | Status |", "|---|---|---|---|---|---|",
+        "| D-001 | 2026-10-19 | **One** | e | Affects tasks: none. | adopted |", "",
+      ].join("\n"));
+      writeSplit({
+        version: 1, repo: "o/r",
+        tasks: [{ id: "A", title: "Fixture task", row: "A", packet: "docs/plans/test.md", tier: 2, lane: "A", branch: "agent/queue/a", status: "todo", dependsOn: [], syncedTo: "D-001" }],
+      }, path.join(work, "docs/plans/rows"));
+      run(["add", "."]);
+      run(["commit", "-m", "root"]);
+      run(["checkout", "-b", "agent/queue/a"]);
+      writeFileSync(path.join(work, "work-a.ts"), "export const a = 1;\n");
+      run(["add", "."]);
+      run(["commit", "-m", "work"]);
+      run(["checkout", "main"]);
+      run(["merge", "--no-ff", "agent/queue/a", "-m", "merge work"]);
+      const mergeSha = run(["rev-parse", "HEAD"]);
+      const workSha = run(["rev-parse", "agent/queue/a"]);
+      run(["push", "-u", "origin", "main"]);
+      run(["fetch", "origin"]);
+      const pull = { number: 4001, merged_at: "2026-12-27T10:00:00Z", merge_commit_sha: mergeSha, head: { ref: "agent/queue/a", sha: workSha, repo: { full_name: "o/r" } }, html_url: "https://example.test/pr/4001" };
+      writeFileSync(mock, `
+const response = body => ({ ok: true, status: 200, json: async () => body });
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs')) return response({ workflow_runs: [{ status: 'completed', conclusion: 'success', head_sha: '${mergeSha}', head_branch: 'main', updated_at: '2026-12-27T12:00:00Z', html_url: 'https://example.test/ci/main' }] });
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response(${JSON.stringify([pull])});
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
+`);
+      const claimed = spawnSync(process.execPath, ["--import", mock, path.join(root, "scripts/next-task.mjs"), "--claim", "Builder · fixture"], {
+        cwd: work, encoding: "utf8", timeout: 30_000,
+        env: { ...process.env, NEXT_TASK_LIST_REF: "origin/main", NODE_USE_ENV_PROXY: "1", GH_TOKEN: "fixture-not-real" },
+      });
+      expect(claimed.status, claimed.stderr).toBe(0);
+      expect(claimed.stdout).toContain("NEXT: VERIFY A");
+      expect(claimed.stdout).not.toContain("NEXT: BUILD A");
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
   it("deletes merged local branches whose upstream is gone and reports one line", () => {
     const deleted: string[] = [];
@@ -2312,7 +2967,7 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
-  it("reads N linear refs in two git processes, plus one ordered log per range that holds a merge commit", () => {
+  it("reads N linear refs in two git processes, plus one ordered read for every merge-holding range together", () => {
     const f = fixture();
     try {
       const linear = Array.from({ length: 40 }, (_, i) => f.commit(f.mainTree, [f.b], `Heartbeat TASK-${i}: Fixture · eeee`));
@@ -2320,9 +2975,29 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
       const batched = branchFactsBatched([...linear, f.tips.merged, f.tips.work, f.tips.markerOnly], f.counted);
       expect(f.calls()).toBe(2);
       f.reset();
-      branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
-      expect(f.calls()).toBe(4);
+      // PICKER-branch-order-batch: two merge-holding ranges with no commit in common share one `rev-list --reverse`
+      // instead of one `git log` each, so the scan costs two batched reads plus one ordered read.
+      const disjoint = branchFactsBatched([...linear, f.tips.sideMerge, f.tips.mainMergedIn], f.counted);
+      expect(f.calls()).toBe(3);
       for (const tip of linear) expect(batched.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      for (const tip of [f.tips.sideMerge, f.tips.mainMergedIn]) expect(disjoint.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+    } finally { rmSync(f.dir, { recursive: true, force: true }); }
+  });
+
+  it("keeps its own ordered read for a range that shares a commit with another merge-holding range", () => {
+    const f = fixture();
+    try {
+      // A takeover built on the merge-holding branch reaches every commit of that branch: the combined walk could
+      // interleave them differently, so both keep their own read (2 batched + 2 ordered) and both stay exact.
+      const takeover = f.commit(f.mainTree, [f.tips.sideMerge], "Claim TASK-5: Fixture · gggg");
+      f.reset();
+      const shared = branchFactsBatched([f.tips.sideMerge, takeover], f.counted);
+      expect(f.calls()).toBe(4);
+      for (const tip of [f.tips.sideMerge, takeover]) expect(shared.get(tip)).toEqual(branchFactsPerRef(tip, f.read));
+      // The takeover's order is the branch's own order plus its claim last, never the combined walk's interleaving.
+      const side = branchFactsPerRef(f.tips.sideMerge, f.read);
+      expect(shared.get(takeover)?.commits.map(c => c.subject))
+        .toEqual([...side.commits.map(c => c.subject), "Claim TASK-5: Fixture · gggg"]);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 
@@ -2350,5 +3025,92 @@ describe("PICKER-superseded-bug-pr: board real pull request state", () => {
     });
     expect(rows[0].prState).toBe("closed/reopened");
     expect(renderBoard(rows)).toContain("pr closed/reopened");
+  });
+});
+
+// PICKER-red-main-starvation (D-1231, evidence #5422): on 24 Dec 2026 main stayed red for 70 minutes while four armed
+// pull requests merged; every merge started a main CI run, and running-after-red only waited, so the fix stage was
+// handed out only in the gaps between runs and nobody took it. While main's CI re-runs after a red run, its fix is
+// now handed out exactly as for red, unless a fix is already in flight: a fix-main lock someone is still pushing to, or
+// one that merged after the red run finished (GitHub deletes a lock's branch when its pull request merges, so the
+// merged pull requests are read too).
+describe("PICKER-red-main-starvation: red main's fix is handed out while main's CI re-runs (D-1231)", () => {
+  const RED_SHA = "d".repeat(40);
+  const RED_AT = NOW - HOUR;
+  const rerun = { state: "running-after-red", sha: RED_SHA, url: "https://ci/main/red", at: RED_AT };
+  const LOCK = "agent/queue/fix-main-dddddddd";
+  const EARLIER = "agent/queue/fix-main-cccccccc";
+  type Merge = { lock: string; at: number };
+  const pickRerun = (tasks: ReturnType<typeof task>[], opts: { branches?: [string, Branch][]; claimant?: string; only?: string; ci?: object; fixMainMerges?: Merge[] | null } = {}) =>
+    pickNextTask({
+      tasks, mainCi: opts.ci ?? rerun, branches: new Map(opts.branches ?? []), openPrs: new Map(), prCi: new Map(), prFacts: new Map(),
+      mergedHeads: new Map(), reports: [], now: NOW, claimant: opts.claimant ?? null, register: [],
+      ...(opts.only ? { only: opts.only } : {}), ...(opts.fixMainMerges !== undefined ? { fixMainMerges: opts.fixMainMerges } : {}),
+    });
+  // An owner row with no packet has nothing to build, so the honest answer for the rest of the queue is the wait itself.
+  const nothingElse = () => task("A", { status: "owner", packet: null });
+
+  it("running-after-red with no fix-main lock hands out fix-main for the red commit, and the preview says FIX RED MAIN", () => {
+    const result = pickRerun([task("A")]);
+    expect(result).toMatchObject({ kind: "fix-main", sha: RED_SHA, url: "https://ci/main/red", lock: LOCK, parent: null, from: null });
+    expect(renderPick(result, { who: "Qwen · s1", date: "2026-12-25", claimed: false })).toContain("FIX RED MAIN (P0) — dddddddd");
+  });
+
+  it("running-after-red while someone is fixing main: wait, with branch work where eligible, never a second fix-main", () => {
+    const busy: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.2)];
+    expect(pickRerun([task("A")], { branches: [busy] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    const waited = pickRerun([nothingElse()], { branches: [busy] });
+    expect(waited).toMatchObject({ kind: "wait", mainRed: true });
+    expect(waited.reason).toContain(`Kimi · s2 is fixing it on ${EARLIER}`);
+  });
+
+  it("running-after-red after a fix-main lock merged since the red run: wait for that run, never a second fix-main", () => {
+    // GitHub deleted the lock's branch with the merge, so only the merged pull request records it.
+    const fromPull = pickRerun([nothingElse()], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] });
+    expect(fromPull).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromPull.reason).toContain(`after ${EARLIER} landed`);
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT + 10 * 60_000 }] })).toMatchObject({ kind: "build", task: { id: "A" }, mainRedNote: true });
+    // A merged lock branch that survived (not yet pruned) counts by the same clock as an open lock.
+    const survived: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 0.5, true)];
+    const fromBranch = pickRerun([nothingElse()], { branches: [survived] });
+    expect(fromBranch).toMatchObject({ kind: "wait", mainRed: true });
+    expect(fromBranch.reason).toContain(`after ${EARLIER} landed`);
+  });
+
+  it("running-after-red after a fix-main lock merged before the red run finished: that fix did not hold, so fix-main again", () => {
+    expect(pickRerun([task("A")], { fixMainMerges: [{ lock: EARLIER, at: RED_AT - 10 * 60_000 }] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+    const old: [string, Branch] = [EARLIER, claimBy("Kimi · s2", "fix-main-cccccccc", 1.5, true)];
+    expect(pickRerun([task("A")], { branches: [old] })).toMatchObject({ kind: "fix-main", sha: RED_SHA, lock: LOCK });
+  });
+
+  it("running-after-red with merged pull requests unknown: no fix-main on a guess, today's wait stands", () => {
+    const result = pickRerun([nothingElse()], { fixMainMerges: null });
+    expect(result).toMatchObject({ kind: "wait", mainRed: true });
+    expect(result.reason).toContain("main's CI is running again after a failure");
+  });
+
+  it("running-after-red with the claimant's own fix-main lock: continue it", () => {
+    const mine: [string, Branch] = [LOCK, claimBy("Qwen · s1", "fix-main-dddddddd", 0.3)];
+    expect(pickRerun([task("A")], { branches: [mine], claimant: "Qwen · s1" })).toMatchObject({ kind: "continue", of: "fix-main", lock: LOCK });
+  });
+
+  it("running-after-red with nobody fixing main: --task refuses with the red-main sentence", () => {
+    const result = pickRerun([task("A")], { only: "A" });
+    expect(result).toMatchObject({ kind: "ineligible", task: { id: "A" } });
+    expect(result.reason).toContain("main is red (dddddddd) and nobody is fixing it: its fix comes first (D-324)");
+  });
+
+  it("reads merged fix-main pull requests from the closed list the picker already loads; null when it could not be read", () => {
+    const pull = (ref: string, merged_at: string | null, repo = "o/r") => ({ merged_at, head: { ref, repo: { full_name: repo } } });
+    expect(core.fixMainMergesOf([
+      pull(EARLIER, "2026-12-24T16:20:00Z"), pull(LOCK, null), pull("agent/queue/fix-main-eeeeeeee", "2026-12-24T16:21:00Z", "fork/r"),
+      pull("agent/architect/fix-main-ffffffff", "2026-12-24T16:22:00Z"), pull("agent/queue/a", "2026-12-24T16:23:00Z"),
+    ], "o/r")).toEqual([{ lock: EARLIER, at: Date.parse("2026-12-24T16:20:00Z") }]);
+    expect(core.fixMainMergesOf(null, "o/r")).toBeNull();
+  });
+
+  it("running and green are unchanged: no fix-main is handed out", () => {
+    expect(pickRerun([task("A")], { ci: { state: "running", sha: RED_SHA, url: "https://ci/main/run", at: RED_AT } })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: true });
+    expect(pickRerun([task("A")], { ci: green })).toMatchObject({ kind: "build", task: { id: "A" }, ciRunning: false });
   });
 });

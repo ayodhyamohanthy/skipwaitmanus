@@ -31,15 +31,16 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const pending = { id: 77, status: "pending", targetRoleUrl: "https://careers.acme.com/jobs/1", companyDomain: "acme.com", candidateName: null, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] };
 let stored: string | null = null;
+let claimedResponse: Record<string, unknown> | null = null;
 let review: (body: Record<string, unknown>) => Response;
 const posts: Array<Record<string, unknown>> = [];
 
 beforeEach(() => {
-  stored = null; posts.length = 0; track.mockReset();
+  stored = null; claimedResponse = null; posts.length = 0; track.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/api/company-referrals/77/review")) { const body = JSON.parse(String(init?.body)); posts.push(body); return review(body); }
-    if (path.endsWith("/api/company-referrals/77")) return reply({ request: stored === null ? pending : { ...pending, status: "approved", vouchBasis: stored } });
+    if (path.endsWith("/api/company-referrals/77")) return reply({ request: claimedResponse ?? (stored === null ? pending : { ...pending, status: "approved", vouchBasis: stored }) });
     if (path.includes("/api/notifications")) return reply({ notifications: [] });
     return new Promise<never>(() => undefined);
   }));
@@ -52,6 +53,7 @@ async function approveWith(label: string) {
   expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
   expect(approve.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(screen.getByRole("radio", { name: label }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
   fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
 }
 const vouchCounts = () => track.mock.calls.filter(([name]) => String(name).startsWith("referral_vouch_"));
@@ -61,7 +63,7 @@ describe("claimed review approval with the honest answer", () => {
     review = body => { stored = String(body.vouchBasis); return reply({ status: "approved", revision: 3, replayed: false, vouchBasis: body.vouchBasis }); };
     await approveWith("Profile match: I haven’t worked with them");
     expect(await screen.findByText("Referral approved.")).toBeTruthy();
-    expect(posts).toEqual([{ decision: "approved", vouchBasis: "profile_match" }]);
+    expect(posts).toEqual([{ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }]);
     expect(vouchCounts()).toEqual([["referral_vouch_profile_match"]]);
   });
 
@@ -79,4 +81,29 @@ describe("claimed review approval with the honest answer", () => {
     expect((screen.getByRole("radio", { name: "I know their work" }) as HTMLInputElement).checked).toBe(true);
     await waitFor(() => expect(screen.queryByText("Referral approved.")).toBeNull());
   });
+});
+
+const acceptedView = (status: string) => ({
+  ...pending,
+  status,
+  candidateName: "Maya Rao",
+  vouchBasis: "known_work",
+  documentAccessActive: true,
+  attachments: [{ id: 41, fileName: "Maya-Rao-resume.pdf", mimeType: "application/pdf", fileSize: 12000, url: "/api/documents/41" }],
+});
+
+describe("claimed review revisit after acceptance", () => {
+  for (const status of ["approved", "intro_made", "interview", "offer", "closed"]) {
+    it(`reopening an accepted (${status}) request shows the recorded acceptance, not the pending form`, async () => {
+      claimedResponse = acceptedView(status);
+      render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Page /></QueryClientProvider>);
+      expect(await screen.findByText("Referral approved.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Message Job Seeker/ })).toBeTruthy();
+      expect(screen.getByRole("link", { name: /Return to My Company Inbox/ })).toBeTruthy();
+      expect(screen.queryByText("Maya Rao is requesting your referral")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Approve referral/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Decline respectfully/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Hand off to a colleague/ })).toBeNull();
+    });
+  }
 });

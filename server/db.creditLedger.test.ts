@@ -309,6 +309,25 @@ describe("retired welcome grants still read, and nothing grants new ones", () =>
   });
 });
 
+describe("supply-reward rows in the ledger audit (MONEY-check-supply-reward)", () => {
+  it("a supply-reward spend that shares a numeric creditGrantId with a plan grant leaves that grant's expected sum alone", async () => {
+    db.wallets[0] = wallet({ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: "2026-10", balance: 0 });
+    // planCreditGrants #1 and supplyRewardGrants #1 auto-increment independently, so both name creditGrantId 1.
+    db.grants = [{ id: 1, userId: SEEKER, role: "job_seeker", source: "welcome", grantKey: "welcome:person:1", tokenCount: 3, creditsRemaining: 3, status: "active", grantedAt: at("2026-09-01T00:00:00Z"), expiresAt: null }];
+    db.txns = [
+      { id: 1, userId: SEEKER, role: "job_seeker", tokenCount: 3, kind: "welcome_grant", source: "welcome_grant", referenceType: "credit_grant", referenceId: "1", idempotencyKey: "welcome:1", creditGrantId: 1, createdAt: at("2026-09-01T00:00:00Z") },
+      // The supply-reward unlock audit row (no creditGrantId) and one spend plus its 0-unit reversal, both on supply grant #1.
+      { id: 2, userId: SEEKER, role: "job_seeker", tokenCount: 3, kind: "invite_reward_granted", source: "banded:supply_reward", sourceCycleKey: "supply:1", idempotencyKey: "supply-unlock:1", creditGrantId: null, createdAt: at("2026-10-01T00:00:00Z") },
+      { id: 3, userId: SEEKER, role: "job_seeker", tokenCount: -1, kind: "credit_spend", source: "banded:supply_reward:mid", sourceCycleKey: "supply:1", referenceType: "referral_request", referenceId: "41#1", idempotencyKey: "ask-41#1", creditGrantId: 1, createdAt: at("2026-10-02T00:00:00Z") },
+      { id: 4, userId: SEEKER, role: "job_seeker", tokenCount: 0, kind: "withdrawal_refund", source: "banded:supply_reward:mid", sourceCycleKey: "supply:1", referenceType: "referral_request", referenceId: "41#refund#1", idempotencyKey: "ask-41#refund#1", reversesTransactionId: 3, creditGrantId: 1, createdAt: at("2026-10-03T00:00:00Z") },
+    ];
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
+    // The plan grant still reconciles against its own rows: drift there is still reported.
+    db.grants[0] = { ...db.grants[0], creditsRemaining: 2 };
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([expect.objectContaining({ userId: SEEKER, expected: 3, actual: 2 })]);
+  });
+});
+
 describe("reverse trial credits", () => {
   const freeWallet = () => wallet({ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: "2026-10", balance: 0 });
   // The fixture database stands in for drizzle's transaction handle.

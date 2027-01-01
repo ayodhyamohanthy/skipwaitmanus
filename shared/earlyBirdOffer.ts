@@ -6,7 +6,7 @@ import {
   PLAN_FAMILY,
 } from "./planFamily";
 
-/** Presentation only; release (OFFER-early-bird-release, D-474) turns this on, never checkout eligibility. Rollback: set false. */
+/** Presentation only; on: shared/earlyBirdOffer.ts:10, EARLY_BIRD_OFFER_ENABLED = true (OFFER-early-bird-release, D-474), never checkout eligibility. Rollback: set false. */
 export const EARLY_BIRD_OFFER_ENABLED = true;
 export const CLAIM_OFFER_HREF = "/plans?offer=early-bird";
 

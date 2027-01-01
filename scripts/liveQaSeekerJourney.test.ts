@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNTS } from "./live-qa-signed-in.mjs";
 import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, findUncoveredCompany, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
@@ -39,6 +40,14 @@ describe("seeker write admission", () => {
     expect(allowCreate(body, key, { ...state(), armed: false })).toBe(false);
     expect(allowCreate(body, "different-journey-request-key", { ...state(), key })).toBe(false);
     expect(allowCreate(body, "short", state())).toBe(false);
+  });
+  // FIRSTVISIT-packet-contact (§2.8): the live composer prefills the demo seeker's own sign-in email as contactEmail,
+  // so the run's own send must be admitted while any other contact value is refused.
+  it("admits the demo seeker's own prefilled contact email and refuses any other contact", () => {
+    expect(allowCreate({ ...body, contactEmail: ACCOUNTS.seeker.email }, key, state())).toBe(true);
+    expect(allowCreate({ ...body, contactEmail: "someone-else@example.test" }, key, state())).toBe(false);
+    expect(allowCreate({ ...body, contactPhone: "+91 98765 43210" }, key, state())).toBe(true);
+    expect(allowCreate({ ...body, contactLinkedIn: "https://www.linkedin.com/in/demo" }, key, state())).toBe(true);
   });
   it("refuses wrong actors, pre-existing rows, another company, and irreversible outcome controls before a write", () => {
     const action = { audience: "seeker", email: ACCOUNTS.seeker.email, method: "POST", pathname: "/api/company-referrals/2/withdraw", rows: [row()] };
@@ -282,5 +291,47 @@ describe("release stability retry (Refs #2888)", () => {
     expect(shouldRetryJourney({ start, after: r("a", "c"), cleanup: { ok: false }, attempt: 1 })).toBe(false);
     expect(shouldRetryJourney({ start, after: r("a", "c"), cleanup: null, attempt: 3 })).toBe(false);
     expect(shouldRetryJourney({ start: { api: null, web: null }, after: r("a", "c"), cleanup: null, attempt: 1 })).toBe(false);
+  });
+});
+
+// Issue #3729: the app keeps `html { scroll-behavior: smooth }` on, so the keyboard walk's focus snapshot can read
+// the focused Send button still outside the viewport right after Tab. Reduced motion turns the global smooth scroll
+// off (client/src/index.css `@media (prefers-reduced-motion: reduce)`), so both journey contexts request it.
+describe("reduced motion for the keyboard walk (issue #3729)", () => {
+  it("creates the seeker and referrer contexts with reduced motion beside the existing viewport and serviceWorkers", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const reply = (body: object | null, status = 200) => ({ status: () => status, json: async () => body });
+    const contexts = (["seeker", "referrer"] as const).map(audience => ({
+      request: {
+        post: vi.fn(async () => reply({}, 200)),
+        get: vi.fn(async (target: string) => {
+          const pathname = new URL(target).pathname;
+          if (pathname === "/api/trpc/auth.me") return reply({ result: { data: { json: { email: ACCOUNTS[audience].email } } } });
+          return reply({ error: "stop" }, 503);
+        }),
+      },
+      close: vi.fn(async () => {}),
+    }));
+    let index = 0;
+    const browser = { newContext: vi.fn(async (_options: Record<string, unknown>) => contexts[index++]), close: vi.fn(async () => {}) };
+    const result = await runSeekerJourney({
+      passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" },
+      launch: vi.fn().mockResolvedValue(browser),
+      fetchText: async (url: string) => url.endsWith("/api/health/ready")
+        ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+        : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      makeDir: async () => {}, persist: async () => {},
+    });
+    expect(result.summary.failureCode).toBe("sandbox_company_unavailable");
+    expect(browser.newContext).toHaveBeenCalledTimes(2);
+    for (const [options] of browser.newContext.mock.calls) {
+      expect(options).toEqual({ viewport: VIEWPORTS[0], serviceWorkers: "block", reducedMotion: "reduce" });
+    }
+  });
+
+  it("keeps the quote step's keyboard walk to the Send button", () => {
+    const source = readFileSync(new URL("./live-qa-seeker-journey.mjs", import.meta.url), "utf8");
+    expect(source).toContain("keyboardStep(page, { selector: 'main button[data-g-primary=\"true\"]' })");
   });
 });

@@ -15,7 +15,7 @@
 import { and, asc, eq, gt, isNotNull, isNull, lt, like, or } from "drizzle-orm";
 import { bandedCheckoutIntents, paymentFulfillments, users } from "../drizzle/schema";
 import { retrieveChargebeeHostedPage } from "./chargebee";
-import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
+import { resolveBillingEnvironment, resolveChargebeeRuntime, resolveChargebeeRuntimeForEnvironment } from "./chargebeeEnvironment";
 import { DEMO_TEST_BILLING_EMAIL, demoTestBillingEnabled, resolveBillingRuntimeForAccount } from "./demoTestBilling";
 import { alertDemoTestWebhook } from "./demoTestBillingWebhook";
 import { applyChargebeeSubscriptionEvent, fulfillChargebeePayment, getDb, listPendingSubscriptionCheckoutIntents, markChargebeePaymentForReview, markSubscriptionCheckoutIntentCancelled, markSubscriptionCheckoutIntentReview } from "./db";
@@ -35,13 +35,14 @@ export const PENDING_RECONCILE_BATCH = 50;
 /** A batch where this many rows or more cannot be read from Chargebee at all looks like a broken key or site, not abandoned checkouts. */
 export const UNVERIFIABLE_ALARM_MIN = 3;
 
-export type PendingPayment = { id: number; hostedPageId: string; checkoutIntentId: string; amount: number; currency: string };
+export type PendingPayment = { id: number; hostedPageId: string; checkoutIntentId: string; amount: number; currency: string; billingSite: "test" | "live" | null };
 export type ReconciledHostedPage = { hostedPageId: string; invoiceId?: string; passThruContent?: string; amount?: number; currency?: string; paid: boolean };
 export type ReviewReason = "provider_page_mismatch" | "provider_page_incomplete" | "reconciliation_rejected";
 
 export type PendingReconcileDeps = {
   listPending: (olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number) => Promise<PendingPayment[]>;
-  retrieveHostedPage: (hostedPageId: string) => Promise<ReconciledHostedPage | undefined>;
+  /** `billingSite` is the row's own stamp; the page is read from that site, never another. */
+  retrieveHostedPage: (hostedPageId: string, billingSite: "test" | "live") => Promise<ReconciledHostedPage | undefined>;
   fulfill: (input: { eventId: string; hostedPageId: string; invoiceId?: string; passThruContent: string; amount: number; currency: string }) => Promise<{ status: string }>;
   markReview: (paymentId: number, reason: ReviewReason) => Promise<void>;
   touch: (paymentId: number, checkedAt: Date) => Promise<void>;
@@ -51,7 +52,7 @@ export type PendingReconcileDeps = {
 export async function listPendingChargebeePayments(olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number): Promise<PendingPayment[]> {
   const db = await getDb();
   if (!db) throw new JobRunStoreUnavailableError();
-  const rows = await db.select({ id: paymentFulfillments.id, hostedPageId: paymentFulfillments.providerHostedPageId, checkoutIntentId: paymentFulfillments.checkoutIntentId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency })
+  const rows = await db.select({ id: paymentFulfillments.id, hostedPageId: paymentFulfillments.providerHostedPageId, checkoutIntentId: paymentFulfillments.checkoutIntentId, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, billingSite: paymentFulfillments.billingSite })
     .from(paymentFulfillments)
     .where(and(
       eq(paymentFulfillments.provider, "chargebee"),
@@ -63,7 +64,7 @@ export async function listPendingChargebeePayments(olderThan: Date, newerThan: D
     ))
     .orderBy(asc(paymentFulfillments.createdAt), asc(paymentFulfillments.id))
     .limit(limit);
-  return rows.flatMap(row => row.hostedPageId && row.checkoutIntentId ? [{ id: row.id, hostedPageId: row.hostedPageId, checkoutIntentId: row.checkoutIntentId, amount: row.amount, currency: row.currency }] : []);
+  return rows.flatMap(row => row.hostedPageId && row.checkoutIntentId ? [{ id: row.id, hostedPageId: row.hostedPageId, checkoutIntentId: row.checkoutIntentId, amount: row.amount, currency: row.currency, billingSite: row.billingSite ?? null }] : []);
 }
 
 async function touchPending(paymentId: number, checkedAt: Date) {
@@ -72,14 +73,18 @@ async function touchPending(paymentId: number, checkedAt: Date) {
   await db.update(paymentFulfillments).set({ lastCheckedAt: checkedAt }).where(and(eq(paymentFulfillments.id, paymentId), eq(paymentFulfillments.status, "pending")));
 }
 
-async function retrieveFromConfiguredSite(hostedPageId: string): Promise<ReconciledHostedPage | undefined> {
-  const runtime = resolveChargebeeRuntime(undefined);
+/**
+ * MONEY-check-billing-site-stamp (D-1307): read a pending row's hosted page from the stamped site's own
+ * runtime. The row's stamp selects the site; an unstamped row is never queried at all.
+ */
+export async function retrievePendingHostedPage(hostedPageId: string, billingSite: "test" | "live"): Promise<ReconciledHostedPage | undefined> {
+  const runtime = resolveChargebeeRuntime(undefined, { ...process.env, BILLING_ENV: billingSite });
   return retrieveChargebeeHostedPage(hostedPageId, { site: runtime.site, apiKey: runtime.apiKey });
 }
 
 const DEFAULT_PENDING_RECONCILE_DEPS: PendingReconcileDeps = {
   listPending: listPendingChargebeePayments,
-  retrieveHostedPage: retrieveFromConfiguredSite,
+  retrieveHostedPage: retrievePendingHostedPage,
   fulfill: fulfillChargebeePayment,
   markReview: markChargebeePaymentForReview,
   touch: touchPending,
@@ -93,10 +98,14 @@ export function createChargebeePendingReconcile(injected?: PendingReconcileDeps)
     const pending = await deps.listPending(new Date(nowMs - PENDING_GRACE_MS), new Date(nowMs - PENDING_MAX_AGE_MS), new Date(nowMs - PENDING_RECHECK_MS), PENDING_RECONCILE_BATCH);
     const output: JobRunOutput = { processed: 0, failed: 0 };
     let unverifiable = 0;
+    let unstamped = 0;
     const fail = (error: unknown) => { output.failed += 1; if (output.firstError === undefined) output.firstError = error; };
     for (const row of pending) {
       try {
-        const page = await deps.retrieveHostedPage(row.hostedPageId);
+        // MONEY-check-billing-site-stamp (D-1307): ask a row's own stamped site, never a different site.
+        // A row with no stamp stays explicitly unverifiable rather than being queried at the wrong site.
+        if (!row.billingSite) { unstamped += 1; await deps.touch(row.id, now); continue; }
+        const page = await deps.retrieveHostedPage(row.hostedPageId, row.billingSite);
         if (!page) { unverifiable += 1; await deps.touch(row.id, now); continue; }
         if (!page.paid) { await deps.touch(row.id, now); continue; }
         if (!page.passThruContent || !Number.isInteger(page.amount) || !page.currency) {
@@ -122,6 +131,7 @@ export function createChargebeePendingReconcile(injected?: PendingReconcileDeps)
     // Every row unreadable at once points at a wrong key, site or an outage:
     // fail the window so it is retried and reaches Sentry instead of looking clean.
     if (unverifiable >= UNVERIFIABLE_ALARM_MIN && unverifiable === pending.length) fail(new Error(`Chargebee could not be read for ${unverifiable} pending checkouts in one window; check the API key, site and BILLING_ENV`));
+    if (unstamped > 0) output.notes = [`${unstamped} pending pack checkout row(s) have no billing-site stamp; left unverifiable without querying any site`];
     return output;
   };
   // QA-demo-test-billing-parts (D-393): the production job (no injected deps) also reconciles the fixed
@@ -156,19 +166,28 @@ export type PendingSubscriptionIntentRow = {
   plan: string;
   itemPriceId: string;
   currency: string;
+  /** The site that issued this page (RECOVERY-site-from-intent, 28 Dec 2026). The row is the only thing that knows. */
+  site: "test" | "live" | null;
 };
 
 export type SubscriptionReconcileDeps = {
   listPendingIntents: (olderThan: Date, newerThan: Date, limit: number) => Promise<PendingSubscriptionIntentRow[]>;
-  retrieveCheckout: (hostedPageId: string) => Promise<RetrievedCheckoutSubscription | null>;
+  /** `site` is the row's own stamp: the page is read from the site that issued it, never the process default. */
+  retrieveCheckout: (hostedPageId: string, site: "test" | "live" | null) => Promise<RetrievedCheckoutSubscription | null>;
   applySubscriptionEvent: (input: NonNullable<ReturnType<typeof subscriptionEventFromCheckoutPage>>) => Promise<{ status?: string; reason?: string }>;
   cancelIntent: (hostedPageId: string, failureReason: string) => Promise<void>;
   markIntentReview: (hostedPageId: string, reviewReason: string) => Promise<void>;
   alert: (input: { eventId?: string; eventType?: string; subscriptionId?: string; itemPriceId?: string }) => Promise<unknown>;
 };
 
-async function retrieveCheckoutFromConfiguredSite(hostedPageId: string) {
-  const runtime = resolveChargebeeRuntime(undefined);
+/**
+ * RECOVERY-site-from-intent (28 Dec 2026), job side: the hourly subscription reconciler used to read every page
+ * from the process runtime (BILLING_ENV=live), so a TEST page id was looked up on the LIVE site, answered null and
+ * sat "pending" for three days. The intent row records its site; that is the site the page is read from. Only a row
+ * with no site at all (written before migration 0063) falls back to the configured environment.
+ */
+export async function retrieveCheckoutFromIntentSite(hostedPageId: string, site: "test" | "live" | null) {
+  const runtime = resolveChargebeeRuntimeForEnvironment(site ?? resolveBillingEnvironment());
   return retrieveCheckoutSubscription(runtime, hostedPageId);
 }
 
@@ -183,7 +202,7 @@ async function retrieveCheckoutFromConfiguredSite(hostedPageId: string) {
  */
 export function createSubscriptionPendingReconcile(deps: SubscriptionReconcileDeps = {
   listPendingIntents: (olderThan, newerThan, limit) => listPendingSubscriptionCheckoutIntents(olderThan, newerThan, limit),
-  retrieveCheckout: retrieveCheckoutFromConfiguredSite,
+  retrieveCheckout: retrieveCheckoutFromIntentSite,
   applySubscriptionEvent: applyChargebeeSubscriptionEvent,
   cancelIntent: markSubscriptionCheckoutIntentCancelled,
   markIntentReview: markSubscriptionCheckoutIntentReview,
@@ -198,7 +217,7 @@ export function createSubscriptionPendingReconcile(deps: SubscriptionReconcileDe
     let activated = 0, cancelled = 0, stillPending = 0, review = 0, failed = 0;
     for (const intent of intents) {
       try {
-        const page = await deps.retrieveCheckout(intent.hostedPageId);
+        const page = await deps.retrieveCheckout(intent.hostedPageId, intent.site);
         if (!page) { stillPending += 1; continue; }
         if (page.state === "cancelled" || page.state === "expired") {
           await deps.cancelIntent(intent.hostedPageId, "checkout_expired");

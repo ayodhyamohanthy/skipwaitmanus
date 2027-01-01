@@ -14,7 +14,6 @@ import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { DM_REFERRER_ACCEPTANCE_ERROR } from "@shared/directMessages";
 
 const { openSignIn, spyMode, calls } = vi.hoisted(() => ({
   openSignIn: vi.fn(),
@@ -49,6 +48,13 @@ vi.mock("@/components/auth/DeviceAutoPrompt", async (importOriginal) => {
   return { ...actual, DeviceAutoPrompt: () => null };
 });
 vi.mock("@/lib/clarity", () => ({ identifyClarity: () => {} }));
+// D-16420000: this suite renders the signed-out gate without a QueryClient; the role-aware hook is pinned in
+// messagesGoal.test.tsx, and the passkey control's own ceremony is pinned in ReferrerPasskeySignIn.test.tsx.
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/pages/goal/sign-in/ReferrerPasskeySignIn", () => ({
+  ReferrerPasskeySignInLink: ({ returnTo, primary }: { returnTo: string; primary?: boolean }) =>
+    <button type="button" data-return-to={returnTo} data-primary={String(primary)}>Use a passkey</button>,
+}));
 vi.mock("@/contexts/smokeRuntime", () => ({ smokeState: () => ({ active: false, identity: undefined }) }));
 vi.mock("@/_core/accessToken", () => ({ setGlobalAccessToken: () => {} }));
 vi.mock("wouter", () => ({
@@ -107,7 +113,11 @@ describe("goal /messages signed-out sign-in button (real provider DOM)", () => {
     const { container } = renderSignedOutGoalMessages();
     expect(await screen.findByRole("heading", { level: 1, name: GOAL_PAGE.goalLine })).toBeTruthy();
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByText(DM_REFERRER_ACCEPTANCE_ERROR)).toBeTruthy();
+    expect(screen.getByText("Messages open once a referral request is accepted.")).toBeTruthy();
+    // REFER-messages-referrer-gate (D-16420000; D-716, D-2900000): the referrer work-email door and passkey sit
+    // beside the seeker Sign in, the same way the /inbox and /alerts gates carry them.
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fmessages");
+    expect((await screen.findByRole("button", { name: "Use a passkey" })).getAttribute("data-return-to")).toBe("/messages");
 
     // The production bug: SignInButton adopts only literal <button> children,
     // so the GoalButton component rendered as a nested button in the wrapper.

@@ -6,6 +6,7 @@
 //   GET    /api/privacy/export-requests/latest -> { export: {...} | null }
 //   GET    /api/privacy/export-requests/:id/download -> ZIP
 //   POST   /api/privacy/requests/erasure   -> { request: { alreadyRequested? } }
+//   POST   /api/privacy/account/delete     -> { deleted: true } (self-serve deletion, D-2023)
 //   GET|PUT|DELETE /api/referrer/slack-webhook -> { connected, active }
 //   GET|PUT|DELETE /api/alert-channels (and /slack, /teams, /whatsapp/start|verify) -> masked destination status (D-571)
 //   GET    /api/blocks/mine                -> { blocks: BlockRow[] }
@@ -18,7 +19,9 @@ import {
   type AlertChannelDestination,
 } from "@shared/alertChannels";
 import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
+import { SELF_SERVE_DELETE_CONFIRMATION, selfServeErasureResultSchema } from "@shared/privacyErasure";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 export type TokenSource = () => Promise<string | null | undefined>;
 
@@ -28,6 +31,7 @@ export const EXPORT_ERROR = "We could not prepare your data export";
 export const EXPORT_REQUEST_ERROR = "We could not start your data export";
 export const SESSIONS_ERROR = "We could not load your sessions";
 export const ERASURE_ERROR = "We could not create your request";
+export const SELF_SERVE_DELETION_ERROR = "We could not delete your account";
 export const BLOCKS_ERROR = "We could not load your blocked list";
 export const UNBLOCK_ERROR = "We could not remove this block";
 export const SLACK_STATUS_ERROR = "We could not load your Slack triage status";
@@ -103,6 +107,8 @@ async function call(url: string, getToken: TokenSource, method: Method = "GET", 
 /** Reads a JSON reply, surfacing the server's own error message on a non-2xx. */
 async function readReply<S extends z.ZodType>(response: Response, schema: S, fallback: string): Promise<z.infer<S>> {
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
+  // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
+  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
   if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new Error(fallback);
@@ -124,6 +130,11 @@ export async function fetchPrivacyRequests(getToken: TokenSource): Promise<Priva
 export async function requestErasure(getToken: TokenSource): Promise<{ alreadyRequested: boolean }> {
   const reply = await readReply(await call("/api/privacy/requests/erasure", getToken, "POST"), erasureSchema, ERASURE_ERROR);
   return { alreadyRequested: Boolean(reply.request?.alreadyRequested) };
+}
+
+/** PRIVACY-self-serve-account-deletion (D-2023): typed-confirmation deletion on the existing erasure workflow. */
+export async function deleteOwnAccount(getToken: TokenSource): Promise<void> {
+  await readReply(await call("/api/privacy/account/delete", getToken, "POST", { confirm: SELF_SERVE_DELETE_CONFIRMATION }), selfServeErasureResultSchema, SELF_SERVE_DELETION_ERROR);
 }
 
 /** Downloads the account export as a JSON file through a temporary object URL. */

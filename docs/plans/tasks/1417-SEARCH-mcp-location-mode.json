@@ -1,0 +1,23 @@
+{
+  "id": "SEARCH-mcp-location-mode",
+  "title": "Keep public MCP location preferences when sorting and let callers request local jobs only",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-mcp-location-mode.md",
+  "tier": 2,
+  "lane": "search-mcp-location-mode",
+  "branch": "agent/queue/search-mcp-location-mode",
+  "status": "todo",
+  "syncedTo": "D-1158",
+  "dependsOn": [],
+  "owns": [
+    "server/publicMcp.ts",
+    "server/publicMcp.test.ts",
+    "client/public/llms.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/SYSTEM_MAP.md",
+    "docs/plans/SEARCH-mcp-location-mode.md",
+    "docs/plans/tasks/1417-SEARCH-mcp-location-mode.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 agent-readiness review, D-1158: all three live pairs on 23 Dec 2026 changed from 3,822 to 128 jobs when only sort=newest was added. Offer rank or filter with a location, preserve strict defaults for narrowing filters and optional paging, and report known location facts from the selected job source. No store or permission change."
+}

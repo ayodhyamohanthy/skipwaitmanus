@@ -10,6 +10,11 @@ import type { PasskeyStepProps } from "@/components/goal/PasskeyStep";
 let supported = true;
 const registration = vi.fn();
 vi.mock("@simplewebauthn/browser", () => ({ browserSupportsWebAuthn: () => supported, browserSupportsWebAuthnAutofill: async () => false, startRegistration: vi.fn(), startAuthentication: vi.fn() }));
+const trackSignupComplete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
 vi.mock("@/components/goal/PasskeyStep", () => ({ PasskeyStep: (props: PasskeyStepProps) => {
   const shown = useRef(false);
   // The real PasskeyStep marks the prompt synchronously before it renders its heading, so this
@@ -39,7 +44,7 @@ function view(search = completion(), callback = true) {
 }
 const listCalls = () => request.mock.calls.filter(([url]) => url === "/api/auth/passkey/list");
 beforeEach(() => {
-  supported = true; sessionStorage.clear(); localStorage.clear(); navigate.mockReset(); onContinue.mockReset(); registration.mockReset();
+  supported = true; sessionStorage.clear(); localStorage.clear(); navigate.mockReset(); onContinue.mockReset(); registration.mockReset(); trackSignupComplete.mockClear();
   vi.stubGlobal("PublicKeyCredential", { isUserVerifyingPlatformAuthenticatorAvailable: async () => true });
   request = vi.fn<typeof fetch>().mockImplementation(async url => response(url === "/api/auth/passkey/availability" ? { enabled: true } : listBody()));
   vi.stubGlobal("fetch", request);
@@ -57,6 +62,23 @@ describe("cookie-proven optional completion", () => {
     expect(onContinue).not.toHaveBeenCalled(); expect(registration).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onContinue).toHaveBeenCalledExactlyOnceWith({ plane: "seeker", method, visitNonce: NONCE, returnTo: TARGET, passwordOfferAllowed: false });
+  });
+  it("fires social signup_complete once per consumed social attempt", async () => {
+    render(<StrictMode>{view(completion("social"))}</StrictMode>);
+    await screen.findByRole("heading", { name: "Save a passkey" });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("social");
+  });
+  it.each(["code", "link", "password"] as const)("does not fire signup_complete again for a %s completion", async method => {
+    render(view(completion(method)));
+    await screen.findByRole("heading", { name: "Save a passkey" });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
+  });
+  it("never fires signup_complete for a referrer social completion", async () => {
+    render(view(completion("social", "referrer")));
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ plane: "referrer" })));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
   });
   it.each(["Not now", "Continue after failure"])("does not offer a password after the prompt was shown and %s", async button => {
     render(view()); fireEvent.click(await screen.findByRole("button", { name: button }));

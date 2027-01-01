@@ -36,6 +36,24 @@ describe("seo utilities", () => {
     expect(document.querySelector("script#route-breadcrumb-jsonld")?.textContent).toContain('"@type":"BreadcrumbList"');
   });
 
+  // I18N-lang-hydration (owner, 26 Dec 2026): the second writer of the document language. On /es and /pt-br the
+  // landing calls applySeo with a path the registry does not resolve, and the old default wrote "en" over the lang
+  // the server sent. A path that resolves to nothing is not evidence of English; the location the browser is on is.
+  it("keeps a locale landing's own language when the caller's path does not resolve to a route", () => {
+    window.history.pushState({}, "", "/es");
+    document.documentElement.lang = "es";
+    applySeo({ title: "Referidos", path: "/landing-home" });
+    expect(document.documentElement.lang).toBe("es");
+    window.history.pushState({}, "", "/");
+  });
+
+  it("still declares English when neither the path nor the location is a locale route", () => {
+    window.history.pushState({}, "", "/jobs");
+    document.documentElement.lang = "es";
+    applySeo({ title: "Browse roles", path: "/jobs" });
+    expect(document.documentElement.lang).toBe("en");
+  });
+
   it("builds a FAQPage from entries that are also rendered as page copy", () => {
     const ld = faqJsonLd([{ question: "Is this a public job board?", answer: "No." }]);
     expect(ld["@type"]).toBe("FAQPage");
@@ -50,6 +68,31 @@ describe("seo utilities", () => {
     expect(ld.itemListElement[0].item["@type"]).toBe("JobPosting");
     expect(ld.itemListElement[0].item.hiringOrganization.name).toBe("Acme");
     expect(ld.itemListElement[0].item.url).toBe("https://skipwait.me/jobs?job=3");
+  });
+
+  // AUDIT-structured-data (owner, 23 Dec 2026): Google's job rich result needs the posting's own
+  // employment type, pay and validity. They come from the posting, never from a guess.
+  it("emits employmentType, baseSalary and validThrough when the posting states them", () => {
+    const ld = jobsJsonLd([{
+      id: 9, title: "Product Designer", company: "Stripe", location: "Bengaluru",
+      employmentType: "full_time", postedSalary: { min: 2400000, max: 3200000, currency: "INR", period: "year" },
+      validThrough: "2027-01-31",
+    }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBe("FULL_TIME");
+    expect(item.baseSalary).toEqual({
+      "@type": "MonetaryAmount", currency: "INR",
+      value: { "@type": "QuantitativeValue", minValue: 2400000, maxValue: 3200000, unitText: "YEAR" },
+    });
+    expect(item.validThrough).toBe("2027-01-31");
+  });
+
+  it("omits pay and validity the posting does not state rather than inventing them", () => {
+    const ld = jobsJsonLd([{ id: 10, title: "Designer", company: "Acme", employmentType: null, postedSalary: null, validThrough: null }]);
+    const item = ld.itemListElement[0].item;
+    expect(item.employmentType).toBeUndefined();
+    expect(item.baseSalary).toBeUndefined();
+    expect(item.validThrough).toBeUndefined();
   });
 
   it("resets company robots on an ordinary route and supports explicit absence of a canonical", () => {

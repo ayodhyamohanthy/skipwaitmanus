@@ -30,7 +30,7 @@ export function ReferrerFearsMarks({ className = "mt-3" }: { className?: string 
       {EMPLOYER_RULES_POINTS.map(point => (
         <li key={point.title}>
           <details className="rounded-g-control border border-g-hairline bg-g-surface px-3 py-2">
-            <summary className="cursor-pointer text-g-meta font-semibold text-g-ink">{point.title}</summary>
+            <summary className="g-hit cursor-pointer text-g-meta font-semibold text-g-ink">{point.title}</summary>
             <p className="mt-1.5 text-g-meta leading-[1.6] text-g-ink-2">{point.body}</p>
           </details>
         </li>

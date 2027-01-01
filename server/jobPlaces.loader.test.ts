@@ -69,7 +69,7 @@ describe("bundled job place resolver loader", () => {
     expect(retry).not.toBe(loading);
     expect(loadJobPlaceResolver()).toBe(retry);
     const resolver = await retry;
-    expect(resolver.matcher("India")(["IN"])).toBe(true);
+    expect(resolver.matcher("India")(["Bengaluru, IN"])).toBe(true);
     expect(loadJobPlaceResolver()).toBe(retry);
     expect(mocks.loadGazetteer).toHaveBeenCalledTimes(2);
     expect(mocks.captureServerError).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe("bundled job place resolver loader", () => {
       expect(reported).not.toHaveProperty("cause");
 
       const resolver = await loadJobPlaceResolver();
-      expect(resolver.matcher("India")(["IN"])).toBe(true);
+      expect(resolver.matcher("India")(["Bengaluru, IN"])).toBe(true);
       expect(await loadJobPlaceResolver()).toBe(resolver);
       expect(mocks.loadGazetteer).toHaveBeenCalledTimes(2);
       expect(mocks.captureServerError).toHaveBeenCalledTimes(1);

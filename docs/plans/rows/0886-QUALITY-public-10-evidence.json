@@ -1,0 +1,18 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "syncedTo": "D-572",
+  "status": "done",
+  "epic": "QUALITY-ten",
+  "dependsOn": [],
+  "id": "QUALITY-public-10-evidence",
+  "title": "Close the 10/10 evidence gaps for the live public routes: Gauge 8/8, Agent 4/4, 1280/390 journey captures and true-today links (D-528 audit)",
+  "tier": 3,
+  "lane": "quality-public-10-evidence",
+  "branch": "agent/queue/quality-public-10-evidence",
+  "owns": [
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/quality-public/**"
+  ],
+  "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live public routes carry no recorded Gauge 8/8 (except the scorecard rows), Agent below 4/4 where Act is unproven, no 1280/390 journey captures beyond the a11y set and no pinned true-today evidence. For each public route named in the scorecard: record the Gauge line with evidence links, the Agent score (read from plain fetch; act from a Playwright role/name run), 1280/390 captures and a true-today check; register any real defect as its own row (D-200). No price, money, login or legal-text change."
+}

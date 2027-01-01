@@ -1,11 +1,14 @@
 import { COOKIE_NAME } from "@shared/const";
+import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { and, eq } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
+import { configuredPublicOrigin } from "./authPostGuard";
 import { requestIp } from "./passwordLimits";
 import { allowSignOut, SIGN_OUT_RATE_LIMITED } from "./signOutLimit";
 import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
+import { suspensionSignInNotice } from "../suspensionSignInNotice";
 import * as db from "../db";
 import { isWorkEmailDomain } from "../db";
 import { getSessionCookieOptions } from "./cookies";
@@ -107,8 +110,13 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_sent", "denied", email, { reason: "not_work_email" });
         return res.status(400).json({ error: "Referrers sign in with a company email. Personal email providers are not accepted." });
       }
+      // REFER-signin-email-link-return (D-10000000000000000000): the emailed one-click link returns the referrer
+      // to the page that asked for sign-in. An absent, malformed or external value is ignored (today's link) and
+      // never shown as an error.
+      const origin = configuredPublicOrigin() ?? `${req.protocol}://${req.get("host") ?? "localhost"}`;
+      const returnTo = safeSignInReturnTo(req.body?.returnTo, origin);
       // P0-email-code-server (D-491 (2)): the visitor's own address (the Worker's CF-Connecting-IP), never the container's.
-      const result = await workEmailOtpService.sendCode(email, { ip: requestIp(req), plane: "r" });
+      const result = await workEmailOtpService.sendCode(email, { ip: requestIp(req), plane: "r", ...(returnTo ? { returnTo } : {}) });
       otpEvent(req, "auth.work_email_code_sent", result.sent ? "success" : result.reason === "rate_limited" ? "denied" : "failure", email, result.sent ? {} : { reason: result.reason === "rate_limited" ? "rate_limited" : result.reason === "invalid_domain" ? "not_work_email" : result.reason === "not_configured" ? "unavailable" : "provider_error" });
       if (!result.sent) console.warn("[OTP] send failed:", result.reason, "| zepto key len:", (process.env.ZEPTOMAIL_API_KEY || "").length, "| from:", process.env.ZEPTOMAIL_FROM_EMAIL);
       if (result.sent) return res.json({ sent: true });
@@ -151,11 +159,15 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       // email, and a referrer stays anonymous until they accept. Existing names are untouched.
       const account = await db.resolveLoginIdentity({ provider: "work_email_otp", subject: email, openId: credentialInput, email, emailVerified: true, name: null, loginMethod: "otp_work_email" });
       // Do not refresh profile, sign-in timestamps, or identity state for a
-      // suspended account. Keep this response generic to avoid account-state
-      // disclosure from the OTP endpoint.
+      // suspended account. D-1131 amends the earlier generic refusal: the work-email code has
+      // just been verified, so the person controls the inbox and is the account holder, and the
+      // owner's rule is that a suspension is a consequence they must be told about - which rule,
+      // which call, and the appeal date - on the screen itself. Anyone who has not verified the
+      // code still gets the neutral refusal below.
       if (account.suspended) {
         otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended", userId: account.id });
-        return res.status(403).json({ error: "We could not complete sign-in." });
+        const notice = await suspensionSignInNotice(account.id).catch(() => null);
+        return res.status(403).json({ error: notice?.message ?? "We could not complete sign-in." });
       }
       // A stored alias naming a different canonical owner is ambiguous ownership, never permission to re-issue it.
       if (existingAlias && (existingAlias.canonicalUserId !== account.id

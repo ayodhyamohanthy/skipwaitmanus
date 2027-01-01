@@ -54,10 +54,16 @@ describe("password request contracts are seeker-only and strict", () => {
     for (const name of ["verifyEmailRequestSchema", "resendVerificationRequestSchema", "VERIFICATION_CODE_PATTERN"]) expect(name in contract, name).toBe(false);
   });
 
-  it("forgot takes only an email", () => {
+  it("forgot takes an email and an optional bounded returnTo", () => {
     expect(passwordForgotRequestSchema.parse({ email: " Asha@Gmail.com" })).toEqual({ email: "asha@gmail.com" });
-    expect(passwordForgotRequestSchema.safeParse({ email: "asha@gmail.com", intent: "referrer" }).success).toBe(false);
-    expect(passwordForgotRequestSchema.safeParse({ email: "nope" }).success).toBe(false);
+    expect(passwordForgotRequestSchema.parse({ email: " Asha@Gmail.com", returnTo: "/referrer?request=123" })).toEqual({ email: "asha@gmail.com", returnTo: "/referrer?request=123" });
+    expect(passwordForgotRequestSchema.parse({ email: "asha@gmail.com", returnTo: `/${"a".repeat(2047)}` }).returnTo).toHaveLength(2048);
+    for (const body of [
+      { email: "asha@gmail.com", intent: "referrer" },
+      { email: "asha@gmail.com", returnTo: `/${"a".repeat(2048)}` },
+      { email: "asha@gmail.com", remember: true },
+      { email: "nope" },
+    ]) expect(passwordForgotRequestSchema.safeParse(body).success, JSON.stringify(body).slice(0, 80)).toBe(false);
   });
 
   it("accepts a WorkOS-shaped opaque reset token and bounds the reset body", () => {

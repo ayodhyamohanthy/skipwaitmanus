@@ -1,0 +1,22 @@
+{
+  "id": "SHELL-appshell-signin-return",
+  "title": "The AppShell signed-out header Sign in drops the current page: on /plans?offer=early-bird it points at /sign-in with no returnTo, so a seeker who signs in there lands on /explore instead of the plans and offer; /alerts, /inbox, /help and every other non-referrer AppShell route lose their page while GoalAppShell carries returnTo",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHELL-appshell-signin-return.md",
+  "tier": 2,
+  "lane": "shell-appshell-signin-return",
+  "branch": "agent/queue/shell-appshell-signin-return",
+  "status": "done",
+  "syncedTo": "D-1322",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/AppShell.tsx",
+    "client/src/components/appShell.test.tsx",
+    "client/src/pages/loginRule.test.tsx",
+    "docs/plans/SHELL-appshell-signin-return.md",
+    "docs/plans/tasks/1493-SHELL-appshell-signin-return.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (seeker journey: search, request, pay; D-085, D-515 stand-in; D-1269, D-1281, D-1316, D-1118, D-1206, D-437, D-153, D-434, D-200), 27 Dec 2026, main 66149d85e. Live web/API 4dfa145c8eada8b06517091e924cb18eddc26b36, signed out at 393x844: /plans?offer=early-bird renders two header Sign in links with href /sign-in; /alerts header Sign in is /sign-in; /inbox header Sign in is /sign-in while its work-email link carries /refer?returnTo=%2Finbox; /help header Sign in is /sign-in. GoalAppShell on the same build (/explore?q=... and /ask) renders /sign-in?returnTo=%2F..., using signInRedirectTarget(window.location) ?? /sign-in (GoalAppShell.tsx:52) and referDoorHref(referrerPageReturnTo(...)) (:33). Cause: client/src/components/AppShell.tsx:73 renders onReferrerSurface ? referDoorHref() : \"/sign-in\"; shared/authReturnTo.ts:25-50 has no returnTo so the post-sign-in default landing is /explore; page CTAs use openSignIn() which passes window.location.href (client/src/_core/auth.tsx:99-105). 25 routes wrap AppShell in client/src/App.tsx including /plans, /billing, /alerts, /inbox, /help, /settings, /profile, /work. Not covered by REFER-appshell-signin-nesting (same line, nesting only, keeps hrefs), REFER-request-verify-return (referrer /referrer?request=<n> leg), D-1281 (GoalAppShell) or D-1269/D-1316 (door and password recovery). Fix per packet docs/plans/SHELL-appshell-signin-return.md: non-referrer signed-out AppShell header uses signInRedirectTarget on current path+search+hash ?? /sign-in (as GoalAppShell), referrer routes keep referDoorHref(referrerPageReturnTo(...)), single interactive element preserved; update pins client/src/pages/loginRule.test.tsx:176 and client/src/components/appShell.test.tsx:127,136-145; red-first tests. No login-rule, copy, API, schema, migration, switch, env key, dependency, price, money, identity, privacy, legal-text or ranking-order change."
+}

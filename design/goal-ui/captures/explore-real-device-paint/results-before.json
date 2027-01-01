@@ -1,0 +1,126 @@
+{
+  "origin": "http://127.0.0.1:4181",
+  "api": "https://skipwait.me",
+  "results": [
+    {
+      "width": 390,
+      "sample": 1,
+      "status": 200,
+      "rowAtMs": 7071,
+      "drawerAtMs": 8658,
+      "drawerOpenMs": 1587,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2916,
+      "lcpElement": "P:Ask a verified employee. Your name and resume stay private u",
+      "requests": 156,
+      "buckets": {
+        "assets": 142,
+        "api": 7,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 705863
+    },
+    {
+      "width": 390,
+      "sample": 2,
+      "status": 200,
+      "rowAtMs": 4939,
+      "drawerAtMs": 6514,
+      "drawerOpenMs": 1575,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2892,
+      "lcpElement": "P:Ask a verified employee. Your name and resume stay private u",
+      "requests": 153,
+      "buckets": {
+        "assets": 142,
+        "api": 4,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 704882
+    },
+    {
+      "width": 390,
+      "sample": 3,
+      "status": 200,
+      "rowAtMs": 4922,
+      "drawerAtMs": 6454,
+      "drawerOpenMs": 1532,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2880,
+      "lcpElement": "P:Ask a verified employee. Your name and resume stay private u",
+      "requests": 153,
+      "buckets": {
+        "assets": 142,
+        "api": 4,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 704882
+    },
+    {
+      "width": 1280,
+      "sample": 1,
+      "status": 200,
+      "rowAtMs": 4914,
+      "drawerAtMs": 6889,
+      "drawerOpenMs": 1975,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2876,
+      "lcpElement": "P:Cookies, honestly. Essential cookies only: they keep you sig",
+      "requests": 154,
+      "buckets": {
+        "assets": 143,
+        "api": 4,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 727090
+    },
+    {
+      "width": 1280,
+      "sample": 2,
+      "status": 200,
+      "rowAtMs": 4890,
+      "drawerAtMs": 6838,
+      "drawerOpenMs": 1948,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2900,
+      "lcpElement": "P:Cookies, honestly. Essential cookies only: they keep you sig",
+      "requests": 154,
+      "buckets": {
+        "assets": 143,
+        "api": 4,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 727090
+    },
+    {
+      "width": 1280,
+      "sample": 3,
+      "status": 200,
+      "rowAtMs": 4874,
+      "drawerAtMs": 6821,
+      "drawerOpenMs": 1947,
+      "afterClickRequests": 45,
+      "afterClickAssets": 43,
+      "lcpMs": 2892,
+      "lcpElement": "P:Cookies, honestly. Essential cookies only: they keep you sig",
+      "requests": 154,
+      "buckets": {
+        "assets": 143,
+        "api": 4,
+        "thirdParty": 6,
+        "images": 0
+      },
+      "transferBytes": 727090
+    }
+  ]
+}

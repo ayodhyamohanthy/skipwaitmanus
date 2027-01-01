@@ -1,0 +1,30 @@
+{
+  "id": "D-174-held-ask-reconfirm",
+  "title": "A waiting or held request older than 30 days needs the seeker's one-tap reconfirm before its credit is spent; it never closes (switch off)",
+  "row": "D-193",
+  "packet": "docs/plans/D-193-journey-foundations.md",
+  "tier": 1,
+  "lane": "d174-pool",
+  "branch": "agent/queue/d174-held-ask-reconfirm",
+  "status": "done",
+  "syncedTo": "D-391",
+  "dependsOn": [
+    "D-048-fix-post-copy",
+    "POSTMERGE-oct22-fixes",
+    "D-132-audit",
+    "D-090-BYOR",
+    "BANDED-spend"
+  ],
+  "note": "D-391 reconciles this row to done: PR #1437 merged (4feb94b9b, Nov 21) with ASK_RECONFIRM_ENABLED still false; turning the switch on stays with D-174-no-expiry-release. D-193 section 5.3 and ruling (5): reconfirm before spending on every deliverWaitingAskTx path, never close the waiting request. Transition events, no migration; in-app notice only; ASK_RECONFIRM_ENABLED stays false until QA and expiry-clock removal still waits for this row. Existing post-copy, postmerge, audit and BYOR prerequisites remain. D-367 (6) moves the shared accepted-price guard into BANDED-spend, so the former D-132-item3 output dependency is redirected there. Reuse the current banded quote/spend contract after that output lands; the job-level mapping is D-367, never the superseded per-level credit cost or old band-null assumption. This changes routing only, not delivery, reconfirmation, money, flags or release acceptance.",
+  "epic": "D-174",
+  "owns": [
+    "shared/askReconfirm.ts",
+    "server/db.ts",
+    "server/coverageDelivery.ts",
+    "server/privateReferralRoutes.ts",
+    "shared/moneyCopy.ts",
+    "server/askReconfirm.test.ts",
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/myRequests.reconfirm.test.tsx"
+  ]
+}

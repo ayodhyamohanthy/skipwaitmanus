@@ -127,7 +127,7 @@ function SandboxControl({ request }: { request: SupportRequest }) {
   };
   return (
     <div className="mt-2">
-      <GoalButton variant="outline" onClick={open} disabledReason={ready ? undefined : "Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company."}>
+      <GoalButton variant="outline" onClick={open} disabledReason={ready ? undefined : "This request has no job link to open."}>
         Try this in the sandbox
       </GoalButton>
       <p className="mt-1 text-g-meta text-g-ink-3">Opens the same company and job link for the demo seeker. Use it in the demo seeker's own session; this page never signs in as anyone.</p>

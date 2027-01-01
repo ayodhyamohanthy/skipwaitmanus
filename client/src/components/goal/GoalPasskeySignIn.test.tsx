@@ -11,8 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const startAuthentication = vi.fn();
 const startRegistration = vi.fn();
+const trackSignupComplete = vi.hoisted(() => vi.fn());
 let webauthnSupported = true;
 let autofillSupported = false;
+vi.mock("@/lib/journeyEvents", async importOriginal => {
+  const actual = await importOriginal<typeof import("@/lib/journeyEvents")>();
+  return { ...actual, trackSignupComplete };
+});
 vi.mock("@simplewebauthn/browser", () => ({
   startAuthentication: (...args: unknown[]) => startAuthentication(...args),
   startRegistration: (...args: unknown[]) => startRegistration(...args),
@@ -34,7 +39,7 @@ import { readPasskeyDevicePolicy, readPendingPostSignIn } from "@/pages/goal/sig
 beforeEach(() => {
   webauthnSupported = true; autofillSupported = false;
   startAuthentication.mockReset(); startRegistration.mockReset(); postJSON.mockReset();
-  localStorage.clear(); sessionStorage.clear();
+  localStorage.clear(); sessionStorage.clear(); trackSignupComplete.mockClear();
   vi.stubGlobal("PublicKeyCredential", { isUserVerifyingPlatformAuthenticatorAvailable: async () => true });
 });
 
@@ -88,6 +93,7 @@ describe("enrollment classification and server-confirmed hints", () => {
     render(autofill ? <PasskeyAutofill enabled returnTo="/explore" /> : <PasskeySignInButton enabled returnTo="/explore" />);
     if (!autofill) fireEvent.click(screen.getByRole("button", { name: "Use a saved passkey" }));
     await waitFor(() => expect(readPasskeyDevicePolicy()?.lastSignIn).toMatchObject({ plane: "seeker", method: "passkey" }));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("passkey");
     expect(readPasskeyDevicePolicy()?.credentialIds).toEqual([]);
     expect(readPendingPostSignIn()).toBeNull();
     expect(startRegistration).not.toHaveBeenCalled();
@@ -197,6 +203,7 @@ describe("PasskeySignInButton honest states", () => {
     expect(startAuthentication).not.toHaveBeenCalled();
     fireEvent.click(button);
     await waitFor(() => expect(readPasskeyDevicePolicy()?.lastSignIn).toMatchObject({ plane: "seeker", method: "passkey" }));
+    expect(trackSignupComplete).toHaveBeenCalledExactlyOnceWith("passkey");
     expect(postJSON).toHaveBeenNthCalledWith(1, "/api/auth/passkey/login/options", {});
     expect(startAuthentication).toHaveBeenCalledExactlyOnceWith({ optionsJSON: { challenge: "x", ceremonyId: 101 } });
     expect(postJSON).toHaveBeenNthCalledWith(2, "/api/auth/passkey/login/verify", { id: "credential-A", ceremonyId: 101 });
@@ -221,6 +228,7 @@ describe("PasskeySignInButton honest states", () => {
     fireEvent.click(screen.getByRole("button", { name: /Use a saved passkey/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Use a saved passkey/ })).toBeTruthy());
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(trackSignupComplete).not.toHaveBeenCalled();
   });
   it("a failed ceremony shows an honest error, not silence", async () => {
     postJSON.mockResolvedValueOnce({ ok: true, data: { challenge: "x" } });
@@ -229,6 +237,7 @@ describe("PasskeySignInButton honest states", () => {
     render(<PasskeySignInButton enabled returnTo="/explore" />);
     fireEvent.click(screen.getByRole("button", { name: /Use a saved passkey/ }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("could not be verified"));
+    expect(trackSignupComplete).not.toHaveBeenCalled();
   });
   it.each(["options", "verify"])("recovers from a rejected %s request and permits retry", async leg => {
     if (leg === "verify") {
