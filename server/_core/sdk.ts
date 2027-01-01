@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ENV } from "./env";
 import * as db from "../db";
+import { isPoolQueueFull } from "../poolQueueFull";
 import { isSessionChainRevoked, revokeSessionChain } from "./sessionRevocations";
 
 // D-437: 365-day sliding sessions, renewed daily. Ordinary logout ends one
@@ -39,12 +40,41 @@ export class SessionReadUnavailableError extends Error {
   constructor() { super("SESSION_READ_UNAVAILABLE"); this.name = "SessionReadUnavailableError"; }
 }
 
+/** BUG-8041: mysql2 refuses a waiter with "Queue limit reached" when the request pool's queue is full. */
+function isPoolQueueFullError(error: unknown): boolean {
+  return isPoolQueueFull(error);
+}
+
+// BUG-8041: a page's parallel API calls can briefly fill the request pool's waiter queue, and session verification
+// reads on the same pool. A full-queue refusal is transient capacity pressure, not a bad session; without a retry it
+// made resolveDevIdentity answer "no identity" and every REST route answer a signed-in person 401. Retry only that
+// refusal, a few times with a short wait; every other read failure still fails closed at once.
+const SESSION_POOL_BUSY_RETRY_MS = [150, 350, 600] as const;
+async function retrySessionReadOnPoolBusy<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await run(); }
+    catch (error) {
+      if (attempt >= SESSION_POOL_BUSY_RETRY_MS.length || !isPoolQueueFullError(error)) throw error;
+      await new Promise(resolve => setTimeout(resolve, SESSION_POOL_BUSY_RETRY_MS[attempt]));
+    }
+  }
+}
+
 class SDKServer {
   private getSessionSecret() { return new TextEncoder().encode(ENV.cookieSecret); }
 
   private async readAccount(openId: string) {
     try { return await db.getUserByOpenId(openId); }
     catch { throw new Error("SESSION_ACCOUNT_UNAVAILABLE"); }
+  }
+
+  /** Account read for session verification, keeping a full-queue refusal identifiable so it can be retried. */
+  private async readVerificationAccount(openId: string) {
+    try { return await db.getUserByOpenId(openId); }
+    catch (error) {
+      if (isPoolQueueFullError(error)) throw error;
+      throw new Error("SESSION_ACCOUNT_UNAVAILABLE");
+    }
   }
 
   private legacyChain(claims: z.infer<typeof signedIdentitySchema>): string {
@@ -123,16 +153,24 @@ class SDKServer {
    * verifySession with the two answers kept apart (AUTH-session-read-transient-503, #7693): an absent, malformed, expired,
    * suspended, reset or revoked session answers null, exactly as verifySession; a failed account or revocation read throws
    * SessionReadUnavailableError, so the caller can say "could not check" instead of "signed out". Both refuse access.
+   * One account read serves the whole request: the cookie resolver uses this method so it does not read the account
+   * a second time (BUG-8041 — that duplicate doubled each page's session queries and helped fill the request pool).
+   * A full-queue refusal is retried briefly before it becomes SessionReadUnavailableError.
    */
-  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+  async verifySessionWithAccount(cookieValue: string | undefined | null): Promise<{ session: SessionPayload; account: NonNullable<Awaited<ReturnType<typeof db.getUserByOpenId>>> } | null> {
     const signed = await this.readSignedSession(cookieValue);
     if (!signed) return null;
-    const account = await this.readAccount(signed.session.openId).catch(() => { throw new SessionReadUnavailableError(); });
+    const account = await retrySessionReadOnPoolBusy(() => this.readVerificationAccount(signed.session.openId)).catch(() => { throw new SessionReadUnavailableError(); });
     if (!account || account.suspended) return null;
     // Preserve the existing MySQL TIMESTAMP/JWT one-second cutoff semantics.
     if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > signed.issuedAt) return null;
-    const revoked = await isSessionChainRevoked(signed.session.ssid).catch(() => { throw new SessionReadUnavailableError(); });
-    return revoked ? null : signed.session;
+    const revoked = await retrySessionReadOnPoolBusy(() => isSessionChainRevoked(signed.session.ssid)).catch(() => { throw new SessionReadUnavailableError(); });
+    return revoked ? null : { session: signed.session, account };
+  }
+
+  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+    const verified = await this.verifySessionWithAccount(cookieValue);
+    return verified?.session ?? null;
   }
 
   /** Fails closed: every caller that only needs yes or no keeps answering null when the session could not be checked. */

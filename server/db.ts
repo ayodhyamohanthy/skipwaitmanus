@@ -319,11 +319,8 @@ export const DB_STATEMENT_TIMEOUT_MS = (() => {
   return Number.isFinite(raw) && raw > 0 ? raw : 15_000;
 })();
 
-/** True when mysql2 refused a waiter because the pool's queue was full. */
-export function isPoolQueueFull(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  return /queue limit reached/i.test(message);
-}
+/** True when mysql2 refused a waiter because the pool's queue was full. Shared with the session check (BUG-8041). */
+export { isPoolQueueFull } from "./poolQueueFull";
 
 /**
  * POOL-queue-bound (1 Jan 2027): how many callers this process has refused because the request pool's queue was full,

@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { sessionRevocations, users } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { isPoolQueueFull } from "../poolQueueFull";
 import { revokePushBindingsTx } from "../pushNotificationStore";
 
 const chainSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -27,7 +28,9 @@ export async function isSessionChainRevoked(sessionChainId: string): Promise<boo
     const [receipt] = await database.select({ userId: sessionRevocations.userId }).from(sessionRevocations)
       .where(eq(sessionRevocations.sessionChainId, sessionChainId)).limit(1);
     return receipt !== undefined;
-  } catch {
+  } catch (error) {
+    // BUG-8041: keep a full request-pool queue refusal distinguishable so the session check can retry it.
+    if (isPoolQueueFull(error)) throw error;
     throw new Error("SESSION_REVOCATION_READ_FAILED");
   }
 }
