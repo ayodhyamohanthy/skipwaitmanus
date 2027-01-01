@@ -1564,7 +1564,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(typeof sessionPasses === "boolean" ? { codeRequired: body.verifiedCompanyAccess && !sessionPasses } : {}),
         ...(inboxWanted ? { inboxNew, inboxCompleted } : {}),
       });
-    } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
+    } catch (error) {
+      // OPS-referrer-access-500 (1 Jan 2027): this catch bound nothing, so the route's only 500 - SKIPWAIT-BACKEND-6H,
+      // 11:43:40Z on 032e9501 - named no cause and could not be diagnosed. Report it with the route, the way
+      // /api/search does; the person gets exactly the answer they got before.
+      captureServerError(error instanceof Error ? error : new Error("Company referral access failed"), { route: "/api/company-referrals/access" });
+      res.status(500).json({ error: "We could not check your company-email access" });
+    }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
     try {
