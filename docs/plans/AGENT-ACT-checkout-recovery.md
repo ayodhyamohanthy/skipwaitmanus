@@ -43,3 +43,4 @@
 ## Status
 
 - AGENT-ACT-checkout-recovery: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `1df2aea7d1`, 2 Jan 2027; packet and row only, no runtime change yet.
+- AGENT-ACT-checkout-recovery: in progress — DeepSeek V4 Flash · 45c8 — 2027-01-02 — branch agent/queue/agent-act-checkout-recovery.
