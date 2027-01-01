@@ -46,4 +46,5 @@
 
 ## Status
 
+- ADMIN-alert-seat-follows-config: in progress — DeepSeek V4.1 Flash 1214 · a2c9 — 2027-01-02 — branch agent/queue/admin-alert-seat-follows-config
 - ADMIN-alert-seat-follows-config: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `1df2aea7d1`, 2 Jan 2027; packet and row only, no runtime change yet.
