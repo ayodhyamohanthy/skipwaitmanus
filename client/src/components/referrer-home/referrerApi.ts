@@ -38,12 +38,31 @@ function refusal(status: number, payload: Record<string, unknown>, fallback: str
   return new ReferrerApiError(typeof payload.error === "string" && payload.error ? payload.error : fallback, status, typeof payload.code === "string" && payload.code ? payload.code : null);
 }
 
+// REFER-access-net: a dropped connection must read as plain words, never the browser's raw "Failed to fetch" / "Load failed".
+// Byte-identical to claimedReadFailureMessage (GoalReferrer.tsx, D-1345) so every surface uses the same sentences.
+const OFFLINE_READ_MESSAGE = "You are currently offline. Check your connection and try again.";
+const NETWORK_READ_MESSAGE = "Unable to reach the server. Please check your connection and try again.";
+
+/** Translate a rejected read: an abort stays untouched, a dropped connection becomes the plain sentence, anything else passes through. */
+function readFailureError(reason: unknown, fallback: string): Error {
+  if (reason instanceof Error && reason.name === "AbortError") return reason;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return new Error(OFFLINE_READ_MESSAGE);
+  const network = reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(reason.message));
+  if (network) return new Error(NETWORK_READ_MESSAGE);
+  return reason instanceof Error ? reason : new Error(fallback);
+}
+
 /** The shared referrer read: auth header, the D-057 step-up signal, a plain-words refusal and a Zod parse at the edge. */
 export async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string, early?: Promise<Response | null> | null, signal?: AbortSignal): Promise<T> {
   const token = await getToken();
   // A cookie-only session may take the early answer sw-prefetch.js started; a WorkOS token session asks itself.
   // A caller that owns the read (a query hook) passes its signal, so a screen the person has left stops waiting.
-  const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: authHeaders(token), signal }));
+  let response: Response;
+  try {
+    response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: authHeaders(token), signal }));
+  } catch (reason) {
+    throw readFailureError(reason, fallback);
+  }
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
   if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
