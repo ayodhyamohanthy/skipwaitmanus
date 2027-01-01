@@ -905,6 +905,7 @@ describe.each([
       const verdictWitnessLines = (wf.jobs.get(verdictWitness) ?? []).join("\n");
       expect(verdictWitnessLines).toContain("if: always()");
       expect(verdictWitnessLines).toContain("gh workflow run deploy-verdict.yml");
+      expect(verdictWitnessLines).toContain("GH_REPO: ${{ github.repository }}");
       expect(verdictWitnessLines).toContain("continue-on-error: true");
       for (const s of wf.steps(verdictWitness)) expect(has(s, PRODUCTION)).toBe(false);
     }

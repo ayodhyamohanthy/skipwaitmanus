@@ -696,7 +696,9 @@ jobs:
     steps:
       - name: Raise the Deploy API verdict reader for this run
         # A dispatch hiccup must not turn a shipped deploy red: the dispatcher is a reader's doorbell, not a gate.
+        # GH_REPO is required: this job has no checkout, so gh cannot resolve the repository from git.
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"
