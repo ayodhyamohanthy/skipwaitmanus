@@ -45,5 +45,5 @@
 
 ## Status
 
-- REFER-unlisted: in progress — deepseek-v4-1-flash-1214 · e20c — 2027-01-01 — branch `agent/queue/refer-unlisted` — claimed; red-first tests next.
+- REFER-unlisted: PR open — deepseek-v4-1-flash-1214 · e20c — 2027-01-01 — carried unlisted `?company=` domain offered and default-selected on /verify (`8c1fcd9f6b`, merged with main `3313f4dfb8`); verifyGoal 27/27 + verifyRetirement 1/1, `pnpm check`, `pnpm build`, design-token-audit, lint-deploy-migrations, check-deploy-triggers pass; landing held by red live release (D-212), required CI pending.
 - REFER-unlisted: registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064) on `docs/ceo-review-refer-unlisted-20270101`, 1 Jan 2027. `todo`, no claim or build yet.
