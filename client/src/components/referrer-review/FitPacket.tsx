@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
+import { reviewReadFailureMessage } from "./reviewReadFailure";
 import {
   FIT_PACKET_VOUCH_NOTE, fitPacketPath, fitPacketResponseSchema, type FitPacketResponse,
 } from "@shared/fitPacket";
@@ -39,7 +40,7 @@ export function FitPacket({ requestId }: { requestId: number }) {
       setPacket(parsed.data);
     } catch (reason) {
       setPacket(null);
-      setError(reason instanceof Error && reason.message ? reason.message : "We could not load the fit packet");
+      setError(reviewReadFailureMessage(reason, "We could not load the fit packet"));
     } finally { setLoading(false); }
   }, [getToken, requestId]);
 
