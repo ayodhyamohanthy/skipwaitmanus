@@ -1,6 +1,6 @@
 {
   "id": "PROCESS-decision-id-monotonic",
-  "title": "Decision ids land below the register's highest (a 20-digit and a 21-digit id on 1 Jan, against 250 and 248 digits), so the picker never counts those rulings as newer and their Affects tasks never trigger a re-sync: the id check refuses an added id that is not above origin/main's highest",
+  "title": "Decision ids land below the register's highest (five on 1 Jan, the latest a date-shaped 247-digit id at 19:08Z under main's 250 nines), so the picker never counts those rulings as newer and their Affects tasks never trigger a re-sync: the id check refuses an added id that is not above origin/main's highest",
   "row": "ROADMAP",
   "packet": "docs/plans/PROCESS-decision-id-monotonic.md",
   "tier": 2,

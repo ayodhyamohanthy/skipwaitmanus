@@ -6,7 +6,11 @@
 
 ## Evidence
 
-- `d153c4b3fc` (1 Jan, 05:03Z) added a 20-digit decision id while origin/main's highest was 250 digits. `41545bfbce` (14:36Z) added a 21-digit id against 248 digits.
+- On 1 Jan five decision ids landed below origin/main's highest:
+  - `d153c4b3fc` (05:03Z): 20 digits, against 250;
+  - `fad72f7a1e` (10:14Z): `D-1000…86231`, under `D-9000…0000`;
+  - `41545bfbce` (14:36Z): 21 digits, against 248;
+  - `c1dee6ab97` (17:25Z) and `f42e0c2af2` (19:08Z): date-shaped 247-digit ids, under 250 nines.
 - `compareDecisionIds` (`scripts/nextTaskCore.mjs`) orders by digit count, then lexically. Any task whose `syncedTo` is at the highest id never counts either entry as newer, so their `Affects tasks:` never mark it out of sync (D-202).
 - Hand-chosen ids took the register from 7 to 250 digits in two days and reached the 255-byte file-name limit (BUG-7994, fixed by #7995 with base-36 names that end at about 387 digits).
 - `scripts/decision-id-check.mjs` refuses duplicate decision ids and migration numbers only.
