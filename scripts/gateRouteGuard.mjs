@@ -66,6 +66,12 @@ export function guardServer({ target, allow, log = () => {}, record = false }) {
   const targetUrl = new URL(target);
   return createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://guard.invalid");
+    // GATE-document-test-is-not-a-navigation (owner, 1 Jan 2027): this test asks whether the client would accept HTML,
+    // which is not the same as asking whether this is a navigation. A manifest fetch carries an Accept header that
+    // includes text/html, so /manifest.webmanifest was refused as a document in the record-mode run and appeared in the
+    // inventory next to /ask. Harmless there - the journey continued - but the list is read by people, and one entry in
+    // it that is not a route invites the reader to doubt the rest. Narrowing the test (Sec-Fetch-Dest, or a path
+    // allowlist for assets) is its own change; this is the note so the next reader does not have to rediscover it.
     const isDocument = (req.headers.accept ?? "").includes("text/html");
     if (isDocument && !inScope(url.pathname, allow)) {
       log({ path: url.pathname, allow });
