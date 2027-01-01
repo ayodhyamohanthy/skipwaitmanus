@@ -678,3 +678,25 @@ jobs:
       contents: read
       issues: write
       actions: read
+
+  # DEPLOY-requested-vs-resolved witness (owner, 1 Jan 2027, ruling on PR #7849): the verdict is its own workflow,
+  # .github/workflows/deploy-verdict.yml, and not a job inside this one: a job in deploy-api.yml carrying a
+  # require-green-release step may have no `if:` beyond its needs condition (scripts/requireGreenRelease.test.ts),
+  # and a check inside the deploy job is skipped exactly when the deploy is (run 53094223516 resolved a commit
+  # already live, skipped every job, and concluded green having shipped nothing). It cannot wait for workflow_run:
+  # every automatic deploy comes through `gh workflow run` with the Actions bot's GITHUB_TOKEN, and a workflow_run
+  # caused by the bot's own token raises no run (the finding DEPLOY-reconcile-on-deploy-completion records above).
+  # So this job raises the witness explicitly with this run's id for every run - shipped, skipped, refused or
+  # cancelled - and it carries no production step. It never deploys and never stops a deploy.
+  verdict-witness:
+    needs: [deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Raise the Deploy API verdict reader for this run
+        # A dispatch hiccup must not turn a shipped deploy red: the dispatcher is a reader's doorbell, not a gate.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"

@@ -883,6 +883,11 @@ describe.each([
     // the release gate (the last-green deploy still finishes); held from the other side: needs resolve-target,
     // read-only permissions and no production command.
     const diagnostic = "red-fallback-check";
+    // DEPLOY-requested-vs-resolved witness (owner, 1 Jan 2027, ruling on PR #7849): verdict-witness is a reader
+    // dispatcher after the deploy - it runs whatever the deploy did (shipped, skipped, refused, cancelled), holds
+    // no production command, and never decides whether anything deploys. Held from the other side: it depends
+    // on deploy and its only step raises the separate Deploy API verdict workflow.
+    const verdictWitness = "verdict-witness";
     const apiWorkflow = file === "deploy-api.yml";
     if (apiWorkflow) {
       expect(wf.jobs.has(preGate)).toBe(true);
@@ -895,6 +900,13 @@ describe.each([
       const diagnosticLines = (wf.jobs.get(diagnostic) ?? []).join("\n");
       expect(diagnosticLines).toContain("permissions: {}");
       for (const s of wf.steps(diagnostic)) expect(has(s, PRODUCTION)).toBe(false);
+      expect(wf.jobs.has(verdictWitness)).toBe(true);
+      expect(wf.needs(verdictWitness)).toEqual(["deploy"]);
+      const verdictWitnessLines = (wf.jobs.get(verdictWitness) ?? []).join("\n");
+      expect(verdictWitnessLines).toContain("if: always()");
+      expect(verdictWitnessLines).toContain("gh workflow run deploy-verdict.yml");
+      expect(verdictWitnessLines).toContain("continue-on-error: true");
+      for (const s of wf.steps(verdictWitness)) expect(has(s, PRODUCTION)).toBe(false);
     }
     for (const job of wf.jobs.keys()) {
       // DEPLOY-journeys-gate (31 Dec 2026): journey-gate is a pre-deploy job like resolve-target - it runs before
@@ -904,7 +916,7 @@ describe.each([
       // no production command, and exists because the deploy cannot depend on a job that is skipped when the tip is
       // already the target. What it must NOT become is a way around the release gate: the deploy still reaches the
       // gate through migrate-db, which is what the assertion below keeps true.
-      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic || job === "journey-gate" || job === "gate-decision"))) continue;
+      if (job === "release-gate" || (apiWorkflow && (job === preGate || job === diagnostic || job === "journey-gate" || job === "gate-decision" || job === verdictWitness))) continue;
       expect(reaches(job)).toBe(true);
     }
   });
@@ -962,6 +974,11 @@ describe.each([
         // DEPLOY-red-fallback-loud (#5879): the diagnostic fails the workflow conclusion only when a red main left
         // more than one first-parent merge unshipped; it never gates or cancels the deploy jobs.
         expect(conditions).toEqual(["    if: needs.resolve-target.outputs.fallback_red == 'true'"]);
+      } else if (file === "deploy-api.yml" && job === "verdict-witness") {
+        // DEPLOY-requested-vs-resolved witness (owner, 1 Jan 2027, ruling on PR #7849): `always()` is the point - the
+        // reader must be raised for a run whose deploy was skipped, refused or cancelled, not only for a shipped one,
+        // and carries no production step.
+        expect(conditions).toEqual(["    if: always()"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
