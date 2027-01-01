@@ -1,6 +1,6 @@
 # DEPLOY-incident-8031: Deploy API run 53185752612 failed on a single post-promote 503 and a rollback that cannot move a container image (incident #8031)
 
-**Registration only · 1 Jan 2027 · P0 · Tier 2 · QUEUE.** [Decision](../decisions/D-PENDING-ceo-review-open-issues-20270102.md) · row `docs/plans/rows/202701020230-DEPLOY-incident-8031.json` · branch `agent/queue/deploy-incident-8031`.
+**Registration only · 1 Jan 2027 · P0 · Tier 2 · QUEUE.** [Decision](../decisions/D-z34zzyc9ux5bbp10eqdalzrdzzfawcywms3etngg2rvjljrj6xk9l9bifgxkrl9muo9u319pwbbavir1dc0o6meijnbfylc79l4o1gd9827dbq2ageebkd8zzfeo9bz2t6ar23g93no5rntyhel301nmeqxwgifjjq8ywxjwtx7wejmqjieqxazqs0hwo5wuxz.md) · row `docs/plans/rows/202701020230-DEPLOY-incident-8031.json` · branch `agent/queue/deploy-incident-8031`.
 
 Fixes incident: #8031
 
