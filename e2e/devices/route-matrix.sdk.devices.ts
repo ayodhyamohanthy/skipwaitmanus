@@ -6,6 +6,7 @@ import {
   MATRIX_ORIGIN,
   deviceSummaryLine,
   gateFailures,
+  loadExpectations,
   loadMatrixRoutes,
   measureRoute,
   writeDeviceReport,
@@ -22,7 +23,8 @@ const DISCOVERY_DEVICES = (process.env.MATRIX_DISCOVERY_DEVICES ?? "")
   .filter(Boolean);
 
 test("every route loads, holds the device width, and leaves a screenshot", async ({ page }, info) => {
-  const { routes, scope, shard } = loadMatrixRoutes();
+  const { routes, scope, shard, expected } = loadMatrixRoutes();
+  const { expected404 } = loadExpectations();
   const deviceId = info.project.name || "android";
   const build = (process.env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-matrix-${process.env.GITHUB_RUN_ID ?? "local"}`;
   const startedAt = new Date().toISOString();
@@ -43,12 +45,13 @@ test("every route loads, holds the device width, and leaves a screenshot", async
     startedAt,
     finishedAt: new Date().toISOString(),
     routes: routes.length,
+    expected,
     readings,
   };
   writeDeviceReport(report);
   console.log(deviceSummaryLine(report));
   await info.attach(`matrix-${deviceId}.json`, { body: JSON.stringify(report, null, 2), contentType: "application/json" });
-  const failures = gateFailures(report, { discovery: DISCOVERY_DEVICES.includes(deviceId) });
+  const failures = gateFailures(report, { discovery: DISCOVERY_DEVICES.includes(deviceId), expected404 });
   if (failures.length) {
     const names = failures.map(reading => `${reading.path} (${reading.loaded ? `overflow ${reading.overflowPx}px` : `HTTP ${reading.status ?? "none"}`})`);
     throw new Error(`${deviceId}: ${failures.length} of ${routes.length} route(s) failed on a real device: ${names.slice(0, 12).join("; ")}${names.length > 12 ? `; and ${names.length - 12} more` : ""}`);
