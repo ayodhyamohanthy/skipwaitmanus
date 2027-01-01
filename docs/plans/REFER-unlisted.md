@@ -18,7 +18,7 @@
 
 ## What to do (`owns`)
 
-`client/src/pages/goal/verify/GoalVerify.tsx`, `client/src/pages/goal/verify/verifyGoal.test.tsx`, this packet and its row file.
+`client/src/pages/goal/verify/GoalVerify.tsx`, `client/src/pages/goal/verify/verifyGoal.test.tsx`, `client/src/pages/verifyGoal.test.tsx` (its unmatched `?company=` pin is the same behavior; moved to the new rule), this packet and its row file.
 
 1. **Offer the carried unlisted domain as a selectable company.** In `GoalVerify.tsx`, when `companyParam.domain` is non-empty and `matchedCompany` is undefined, build a factual unlisted company option in the same shape as `ownUnlistedCompany` (`:284-293`: `slug: ownDomainSlug(domain, companies)`, `name` = the domain, `initials: companyInitialsFromDomain(domain)`, empty `industry`/`location`/`functions`/`blurb`, `domains: [domain]`). Include it in the company step's options (filtered by `companyQuery` like the others), let choosing it set `company` to its slug, and make it the default `selected` so the page opens on the email step for that company exactly as a listed match does (`selected` at `:296`; the email step's placeholder and domain check use `primaryDomain`/`selected.domains`). Keep `ownUnlistedCompany`, `matchedCompany`, the invite code read, `sendCode` domain validation and `/suggest-company` unchanged; a bare `/verify` with no `?company=` behaves exactly as today.
 2. **Red-first tests** in `client/src/pages/goal/verify/verifyGoal.test.tsx` (mocked directory without `unlisted.example`): `/verify?company=unlisted.example` shows a selectable option named `unlisted.example` and reaches the email step expecting `@unlisted.example`; a listed `?company=wipro.com` keeps today's match; no `?company=` keeps today's picker; the existing cases and `verifyRetirement.test.ts` stay green.
@@ -45,5 +45,5 @@
 
 ## Status
 
-- REFER-unlisted: PR open — deepseek-v4-1-flash-1214 · e20c — 2027-01-01 — carried unlisted `?company=` domain offered and default-selected on /verify (`8c1fcd9f6b`, merged with main `3313f4dfb8`); verifyGoal 27/27 + verifyRetirement 1/1, `pnpm check`, `pnpm build`, design-token-audit, lint-deploy-migrations, check-deploy-triggers pass; landing held by red live release (D-212), required CI pending.
+- REFER-unlisted: PR open — deepseek-v4-1-flash-1214 · e20c — 2027-01-01 — carried unlisted `?company=` domain offered and default-selected on /verify (`8c1fcd9f6b`, merged with main `3313f4dfb8`); the legacy `client/src/pages/verifyGoal.test.tsx` unmatched-domain pin moved to the new rule; verifyGoal 27/27 + legacy verifyGoal 44/44 + verifyRetirement 1/1, `pnpm check`, `pnpm build`, design-token-audit, lint-deploy-migrations, check-deploy-triggers pass; landing held by red live release (D-212), required CI pending.
 - REFER-unlisted: registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064) on `docs/ceo-review-refer-unlisted-20270101`, 1 Jan 2027. `todo`, no claim or build yet.
