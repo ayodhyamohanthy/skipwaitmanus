@@ -1,6 +1,6 @@
 # PICKER-standin-focus-now: the picker's CEO-review stand-in crashes at the claim (`TypeError: now.getTime is not a function`)
 
-**Registration only · 1 Jan 2027 · P0 · Tier 2 · ROADMAP.** [Decision](../decisions/D-z9t3qidxdkuapm3obddunw62cr2kmnuds3232vcynz8e3w424ggesb125pdrr6q95i83mgfe5ec6bocbdfvoh4tt25i9oy4ntoo1ikn28zqps93blrdr4ue94vo0mfo12qubcur32izl060sr3sa797gsupeg0usk5.md) · `agent/queue/picker-standin-focus-now` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 1 Jan 2027 · P0 · Tier 2 · ROADMAP.** [Decision](../decisions/D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997.md) · `agent/queue/picker-standin-focus-now` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** a coding session that reaches `--claim` while the queue has nothing else eligible (main CI running after red, landing slot held, every task taken, queue empty, or its own task blocked) is supposed to be handed the CEO review (D-515). Since PICKER-stand-in-rotation (`f58cdb3ab0`), that claim dies with `TypeError: now.getTime is not a function` — the session cannot get its assignment, and an idle-capable queue is dead-ended by the picker itself.
 
