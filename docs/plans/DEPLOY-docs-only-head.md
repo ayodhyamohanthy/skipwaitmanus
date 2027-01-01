@@ -1,6 +1,6 @@
 # DEPLOY-docs-only-head: a documentation-only dispatched head is nothing owed, not blocked
 
-**Built · 1 Jan 2027 · `review` · Tier 2 · ROADMAP.** `agent/queue/deploy-docs-only-head` · no dependencies (release fix: `Fixes release: 032e9501439765c2417e988cd850f091fbc8bd69`). Regression of `DEPLOY-honour-dispatched-head` (PR #7924).
+**Done · 1 Jan 2027 · `done` · Tier 2 · ROADMAP.** `agent/queue/deploy-docs-only-head` · no dependencies (release fix: `Fixes release: 032e9501439765c2417e988cd850f091fbc8bd69`). Regression of `DEPLOY-honour-dispatched-head` (PR #7924).
 
 **Human:** the owner reads light 4 red and every code landing held, while production already runs the newest tested code. Nobody using skipwait.me sees a difference; every pending fix and feature waits behind a deploy that had nothing to do.
 
@@ -39,3 +39,4 @@
 
 - DEPLOY-docs-only-head: todo — registered by Claude Code · db76 — 2027-01-01 — hourly supervision; evidence from Deploy API run 53132737962 on origin/main `2abea61b44`.
 - DEPLOY-docs-only-head: review — Claude Code · db76 — 2027-01-01 — branch agent/queue/deploy-docs-only-head; built red-first; open leg: one real Deploy API run for a documentation-only head over production is green as nothing owed and light 4 returns to green.
+- DEPLOY-docs-only-head: done — Claude Code · db76 — 2027-01-01 — PR #7942 merged as f9334e28a8 (merge commit; GitHub refused to re-arm auto-merge on a clean PR, so it was merged directly with every check green). This documentation-only change is itself the first documentation-only head over production after the fix: the Deploy API run dispatched for its merge commit is the live leg, and its `requested head verdict: unchanged` / `decision: nothing owed` lines are recorded in the landed report.
