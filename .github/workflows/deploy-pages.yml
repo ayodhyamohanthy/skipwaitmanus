@@ -462,10 +462,27 @@ jobs:
         run: bash "$RUNNER_TEMP/pages-tools/purge-edge-cache.sh"
 
       - name: Record sync status in workflow summary
+        # DEPLOY-fallback-legible (28 Dec 2026): "built at" and "serving commit" are different facts, and reading
+        # one as the other is how a build timestamped 08:56Z was taken to mean the page carried a commit from
+        # 08:07Z. The summary states the commit production actually answers with after this run, read live, next
+        # to the one this run deployed, so "what is live" is answerable from the run page instead of from three
+        # jobs read in order.
         if: always()
+        env:
+          TARGET: ${{ steps.target.outputs.sha }}
         run: |
+          set -uo pipefail
+          info=$(curl -sS --max-time 15 -H 'cache-control: no-cache' -H 'pragma: no-cache' "https://skipwait.me/build-info.json?cb=$(date +%s%N)" 2>/dev/null || echo '{}')
+          live=$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).targetSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+          built=$(printf '%s' "$info" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).builtAt||"unknown"))}catch{process.stdout.write("unknown")}})')
+          behind=$(git rev-list --count "$live"..origin/main 2>/dev/null || echo unknown)
           printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ steps.target.outputs.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "$TARGET" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          printf -- '- production now serves: `%s`, built `%s`%s\n' \
+            "$live" "$built" "$([ "$behind" = unknown ] && echo '' || echo ", $behind commits behind main's tip")" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$live" != "$TARGET" ]; then
+            echo "::warning::Production serves $live, not the commit this run deployed ($TARGET). Read /build-info.json before assuming this run's tree is live."
+          fi
           # DEPLOY-web-own-target (D-1312): the web deploys its own newest green main merge; the API may stay on an
           # older commit until its next deploy.
           printf -- '- note: the web serves its own newest green main merge; the API may stay on an older commit until its next deploy\n' >> "$GITHUB_STEP_SUMMARY"

@@ -252,8 +252,27 @@ jobs:
     permissions: {}
     steps:
       - name: Fail loudly on an unshipped red main
+        # DEPLOY-fallback-legible (28 Dec 2026): the reason arrives through env, not through a `${{ }}` expression
+        # inside the script. An expression is substituted into the script as text before bash parses it, so a
+        # reason carrying `$(` or a backtick would run as a command; the reason comes from a CI failure message,
+        # which is not ours to trust with that.
+        env:
+          REASON: ${{ needs.resolve-target.outputs.fallback_reason }}
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
         run: |
-          echo "::error::${{ needs.resolve-target.outputs.fallback_reason }}"
+          echo "::error::$REASON"
+          # This job is the only thing that fails, so its summary has to say what the red means. It does not mean
+          # the deploy failed - it means the deploy shipped a tree older than main's tip, and it names which one.
+          {
+            echo "### Why this run is red"
+            echo ""
+            echo "The deploy did not fail. It shipped \`${TARGET}\`, the newest tree with green journeys, because main's tip \`${TIP}\` has not passed them. This check fails after the deploy finishes on purpose, so the gap is loud instead of silent."
+            echo ""
+            echo '```'
+            echo "$REASON"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
@@ -585,6 +604,50 @@ jobs:
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git worktree add --detach .deploy-assertion "$GITHUB_SHA"
           node .deploy-assertion/scripts/assertDeployShipped.mjs
+      - name: Say which tree is live, and whether this was a fallback
+        # DEPLOY-fallback-legible (28 Dec 2026): the deploy job is green, the run is red, and the only place that
+        # said which tree shipped was a log line inside red-fallback-check. A reader who opened the run summary saw
+        # "shipped commit: <target>" and had to work out for themselves whether that target was main's tip. Two
+        # readers got it wrong on 28 Dec 2026 and read a red run as "nothing shipped" while production had moved
+        # from 66e0c00c to e285bb7e. This writes the answer where a person looks first: the commit production
+        # answers with AFTER this run, read live, and, when the target trails main's tip, the plain sentence that
+        # the run is red on purpose because the tree it shipped is the newest one with green journeys.
+        if: always() && steps.changes.outputs.classification == 'runtime'
+        env:
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          LIVE_BEFORE: ${{ needs.resolve-target.outputs.live }}
+          FALLBACK_RED: ${{ needs.resolve-target.outputs.fallback_red }}
+          FALLBACK_REASON: ${{ needs.resolve-target.outputs.fallback_reason }}
+        run: |
+          set -uo pipefail
+          live_after=$(curl -sS --max-time 15 -H 'cache-control: no-cache' -H 'pragma: no-cache' "https://skipwait.me/api/health/ready?cb=$(date +%s%N)" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+          {
+            echo "### Deploy API - which tree is live"
+            echo ""
+            echo "- production answers with: \`${live_after}\`"
+            echo "- this run shipped: \`${TARGET}\`"
+            echo "- main tip when this run started: \`${TIP}\`"
+            echo "- production before this run: \`${LIVE_BEFORE}\`"
+            if [ "$TARGET" = "$TIP" ]; then
+              echo "- fallback: **no** - the shipped tree is main's tip."
+            else
+              echo "- fallback: **yes** - the shipped tree is not main's tip."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$FALLBACK_RED" = "true" ]; then
+            {
+              echo ""
+              echo "**This run is red on purpose.** Main's tip \`${TIP}\` has not passed its journeys, so this run shipped the newest tree that has: \`${TARGET}\`. Nothing untested shipped, and the deploy above succeeded; \`red-fallback-check\` failed afterwards to make the gap visible, which is what turned the run red."
+              echo ""
+              echo "\`\`\`"
+              echo "${FALLBACK_REASON}"
+              echo "\`\`\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$live_after" != "$TARGET" ]; then
+            echo "::warning::Production answers with $live_after, not the shipped target $TARGET. Read /api/health/ready before assuming this run's tree is live."
+          fi
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
@@ -614,10 +677,18 @@ jobs:
 
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
+        # DEPLOY-fallback-legible (28 Dec 2026): the values arrive through env. `live` is read from
+        # /api/health, so it is the one value here the runner did not produce itself, and an expression inside a
+        # `run:` block is substituted before bash parses it - a `$(...)` in the API's answer would run.
+        env:
+          TARGET: ${{ needs.resolve-target.outputs.target }}
+          TIP: ${{ needs.resolve-target.outputs.tip }}
+          LIVE: ${{ needs.resolve-target.outputs.live }}
+          STATUS: ${{ job.status }}
         run: |
           printf '### %s\n- shipped commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
-            "${{ github.workflow }}" "${{ needs.resolve-target.outputs.target }}" "${{ job.status }}" \
-            "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
+            "${{ github.workflow }}" "$TARGET" "$STATUS" \
+            "$TIP" "$LIVE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always() && steps.changes.outputs.classification != 'skip'
