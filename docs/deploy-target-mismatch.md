@@ -157,8 +157,11 @@ no target (cancelled before it ran, never started, or a refused head) is red nam
 silently.
 
 The witness is raised explicitly by `verdict-witness` in `deploy-api.yml` (`needs: [deploy]`, `if: always()`,
-no production step) with `gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"`, for
-every run - shipped, skipped, refused or cancelled. It cannot wait for `workflow_run`: every automatic deploy comes
+no production step, no checkout) with `gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"`
+under `GH_REPO: ${{ github.repository }}`, for every run - shipped, skipped, refused or cancelled. `GH_REPO` is the
+repository context gh needs because this job has no checkout: Deploy API run 53192209234's verdict-witness log (1 Jan
+2027) answered `failed to run git: fatal: not a git repository` and raised no verdict run, while `continue-on-error`
+kept the job green. It cannot wait for `workflow_run`: every automatic deploy comes
 through `gh workflow run` with the Actions bot's own token, and a `workflow_run` caused by the bot's token raises no
 run (the same finding `DEPLOY-reconcile-on-deploy-completion` records in `deploy-api.yml`). `workflow_run` stays
 for runs that do emit it (a manual dispatch), and `workflow_dispatch` takes a run id for a person.
