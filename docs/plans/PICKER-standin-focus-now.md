@@ -57,3 +57,4 @@
 ## Status
 
 - PICKER-standin-focus-now: registered by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows) — 1 Jan 2027.
+- PICKER-standin-focus-now: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3890 — 2027-01-02 — branch agent/queue/picker-standin-focus-now
