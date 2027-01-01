@@ -39,6 +39,11 @@ on:
         description: The commit this deploy resolved. The image and the journeys are both this sha.
         required: true
         type: string
+      scope_mode:
+        description: refuse (default) refuses a document production serves from Pages and reports it as scope. record serves it from the container and logs it, so a complete route inventory can be collected. Never the default.
+        required: false
+        type: string
+        default: refuse
       target:
         description: The target name the deploy resolved (api), for the evidence line only.
         required: false
@@ -381,13 +386,21 @@ jobs:
           # e2e job carries this at job level; the gate passed it to `prepare`, `env` and `seed` but not to the
           # runner that executes the tests. The pull failure had been masking this: the journeys had never run here.
           E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+          SCOPE_MODE: ${{ inputs.scope_mode || 'refuse' }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/journeys.json
         run: |
           set -uo pipefail
           echo "journeys" > "$RUNNER_TEMP/gate-stage"
           # The guard sits in front of the container for the whole run. Its log is printed below whatever the tests do,
           # because the list of routes this gate cannot represent is the useful output of a first run under it.
-          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 --scope-log "$RUNNER_TEMP/gate-scope.jsonl" > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
+          # GATE-scope-record (owner, 1 Jan 2027): record mode is a dispatch input, never the default. It serves an
+          # out-of-scope document from the container and logs it, so one run can inventory every route the suite needs.
+          guard_flags=""
+          if [ "${SCOPE_MODE:-refuse}" = "record" ]; then
+            guard_flags="--record"
+            echo "::warning title=Gate in record mode::out-of-scope documents are served by the container and logged, so this run cannot give a verdict about the site"
+          fi
+          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 --scope-log "$RUNNER_TEMP/gate-scope.jsonl" $guard_flags > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
           guard_pid=$!
           trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do

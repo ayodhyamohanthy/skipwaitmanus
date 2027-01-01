@@ -18,6 +18,11 @@ on:
         description: The commit to build an image for and then pull.
         required: true
         type: string
+      scope_mode:
+        description: refuse (default) or record. Record serves out-of-scope documents from the container and logs them, for a complete route inventory; it cannot give a verdict about the site.
+        required: false
+        type: string
+        default: refuse
 
 permissions:
   contents: read
@@ -31,6 +36,7 @@ jobs:
       # bytes, not to decide what ships.
       sha: ${{ github.event.pull_request.head.sha || inputs.sha }}
       target: api
+      scope_mode: ${{ inputs.scope_mode || 'refuse' }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

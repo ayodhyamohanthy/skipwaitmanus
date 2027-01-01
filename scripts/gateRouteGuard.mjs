@@ -62,17 +62,23 @@ document no user receives from it.</p>
 <p>Recorded as a scope gap for this gate, not as a product defect. See the pull request that introduced this guard.</p>
 </body></html>`;
 
-export function guardServer({ target, allow, log = () => {} }) {
+export function guardServer({ target, allow, log = () => {}, record = false }) {
   const targetUrl = new URL(target);
   return createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://guard.invalid");
     const isDocument = (req.headers.accept ?? "").includes("text/html");
     if (isDocument && !inScope(url.pathname, allow)) {
       log({ path: url.pathname, allow });
-      const body = OUT_OF_SCOPE_PAGE(url.pathname, allow);
-      res.writeHead(418, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(body) });
-      res.end(body);
-      return;
+      // GATE-scope-record (owner, 1 Jan 2027): record mode serves the document from the container anyway, so a journey
+      // that would stop at its first refusal runs to the end and the inventory of what the suite needs is complete
+      // rather than only as far as each journey got. It is off unless asked for, because a guard that serves
+      // out-of-scope documents by default quietly stops being a guard.
+      if (!record) {
+        const body = OUT_OF_SCOPE_PAGE(url.pathname, allow);
+        res.writeHead(418, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(body) });
+        res.end(body);
+        return;
+      }
     }
     const upstream = httpRequest(
       {
@@ -123,10 +129,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.warn(`gate-scope ${JSON.stringify(line)}`);
     if (scopeLog) appendFileSync(scopeLog, `${JSON.stringify(line)}\n`);
   };
+  const record = process.argv.includes("--record");
   guardServer({
     target,
     allow,
     log,
+    record,
   }).listen(port, "127.0.0.1", () => {
     console.log(`gate route guard on http://127.0.0.1:${port} -> ${target}; allowlist: ${allow.join(" ")}`);
   });
