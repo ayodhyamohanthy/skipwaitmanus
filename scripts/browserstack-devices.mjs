@@ -80,7 +80,11 @@ export function planVerdict(plan, sessionCount = 1) {
   // "Automate Mobile" is the student plan this account runs on (D-482): real mobile devices, no billing path. Any
   // marker of a paid state (an overage, a top-up, a billing profile) refuses the run instead.
   const paid = Object.keys(plan ?? {}).some(key => /overage|topup|top_up|billing|invoice|autopay|auto_pay/i.test(key));
-  const free = !paid && /free|student|open ?source|trial|automate mobile/.test(name);
+  // OWNER-PLAN (1 Jan 2027): the account runs Automate Desktop and Mobile as a free trial with testing time unlimited
+  // to 9 June 2027, so a plan with no minute balance and that name is not a metered plan. "unlimited" covers the same
+  // state when the provider spells it that way. A plan that reports minutes is still decided by the branch above, and
+  // any billing marker still refuses here.
+  const free = !paid && /free|student|open ?source|trial|unlimited|automate desktop and mobile|automate mobile/.test(name);
   return free
     ? { ok: true, parallel, minutes: null, sessions, reason: `plan "${name || "unnamed"}" reports no minute balance and has no billing path` }
     : { ok: false, parallel, minutes: null, sessions, reason: `the plan reports neither a minute balance nor a free/student name ("${name || "unnamed"}")` };
