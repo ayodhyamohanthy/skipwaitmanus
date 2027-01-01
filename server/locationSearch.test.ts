@@ -984,3 +984,26 @@ describe("SEARCH-for-connector-query (D-964): the connector for is never a place
     expect(await splitTrailingLocation("engineer Raleigh", index)).toEqual({ query: "engineer", location: "raleigh" });
   });
 });
+
+describe("SEARCH-manger-typo: a role-word typo beside role words is not the place Manger", () => {
+  it.each(["product manger", "sales manger", "marketing manger", "program manger", "project manger"])(
+    "splitTrailingLocation(%j) does not read the role-word typo as a place",
+    async phrase => {
+      expect(await splitTrailingLocation(phrase, index)).toBeNull();
+    },
+  );
+
+  it.each(["manger engineer", "manger developer"])("splitLeadingLocation(%j) does not read the role-word typo as a place", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps the explicit place, a bare place and the place-typo corrections unchanged", async () => {
+    expect(await splitTrailingLocation("engineer in manger", index)).toEqual({ query: "engineer", location: "manger" });
+    expect(await splitTrailingLocation("engineer in banglore", index)).toEqual({ query: "engineer", location: "bengaluru" });
+    expect(await splitTrailingLocation("engineer in hyderbad", index)).toEqual({ query: "engineer", location: "hyderabad" });
+    expect(await splitTrailingLocation("engineer in berln", index)).toEqual({ query: "engineer", location: "berlin" });
+    expect(await splitTrailingLocation("engineer in singapre", index)).toEqual({ query: "engineer", location: "singapore" });
+    expect(await splitTrailingLocation("manger", index)).toBeNull();
+    expect(await splitLeadingLocation("manger", index)).toBeNull();
+  });
+});

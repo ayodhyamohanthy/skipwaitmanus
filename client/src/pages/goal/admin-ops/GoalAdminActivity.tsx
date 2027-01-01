@@ -43,19 +43,30 @@ function saveBlob(blob: Blob, name: string) {
 
 export default function GoalAdminActivity() {
   useGoalPageTitle("adminActivity");
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const [draft, setDraft] = useState<Required<ActivityQuery>>(() => ({ ...BLANK, person: personFromUrl() }));
   const [applied, setApplied] = useState<Required<ActivityQuery>>(draft);
   const [exporting, setExporting] = useState<"idle" | "busy" | "failed">("idle");
   const events = useInfiniteQuery({
     queryKey: ["admin-activity", applied],
-    enabled: Boolean(isSignedIn),
+    enabled: Boolean(isLoaded && isSignedIn),
     retry: false,
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam }) => loadActivity(fetchToken, applied, pageParam),
     getNextPageParam: last => last.nextBefore ?? undefined,
   });
+
+  // ADMIN-auth-loading-gate: isLoaded is false while trpc.auth.me is in flight; wait rather
+  // than claiming the visitor is signed out.
+  if (!isLoaded) {
+    return (
+      <AdminGoalFrame screen="admin-activity-loading">
+        <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
+        <GoalSkeletonRows density="queue" count={3} className="mt-4 px-0" />
+      </AdminGoalFrame>
+    );
+  }
 
   if (!isSignedIn) {
     return (

@@ -65,7 +65,7 @@ export function ReferDoor() {
           )}
         </h1>
         {arrival ? <p className="mt-4 max-w-[60ch] text-g-lead text-g-ink-2">{REFER_DOOR.arrival.lead}</p> : null}
-        <div className="mt-7 grid gap-8 gdesk:grid-cols-2 gdesk:items-start gdesk:gap-10">
+        <div className="mt-7 max-gdesk:mt-[max(0px,calc(1.75rem-var(--sw-consent-height,0px)))] grid gap-8 gdesk:grid-cols-2 gdesk:items-start gdesk:gap-10">
           <PolicyCheck answer={answer} onAnswer={setAnswer} />
           {arrival ? (
             <div className="max-gdesk:order-first">
