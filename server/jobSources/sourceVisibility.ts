@@ -144,10 +144,22 @@ export function classifySourceVisibility(
   return { total: entries.length, byStatus, empty, retired, scheduled: entries.length - overdue.length - retired.length, overdue, entries };
 }
 
-/** One line per named row: status, when it was last attempted, when it is next due. */
-export function describeSourceVisibility(entry: SourceVisibilityEntry, nowMs: number): string {
+/**
+ * One line per named row: status, when it was last attempted, when it is next due.
+ *
+ * SOURCE-CLOCK-wording (owner, 1 Jan 2027): the sentence has to agree with the count. This used to call anything at or
+ * past its due time "overdue", while the classifier that fails the run requires the grace to have passed as well - so
+ * a read printed three rows as overdue beside a count of zero, and the printout is what a person acts on.
+ */
+export function describeSourceVisibility(entry: SourceVisibilityEntry, nowMs: number, graceMs: number = SOURCE_VISIBILITY_GRACE_MS): string {
   const when = (at: number | null) => at === null ? "never" : `${Math.round((nowMs - at) / 3_600_000)}h ago`;
-  const due = (at: number | null) => at === null ? "no probe scheduled" : at <= nowMs ? "overdue" : `due in ${Math.round((at - nowMs) / 3_600_000)}h`;
+  const due = (at: number | null) => at === null
+    ? "no probe scheduled"
+    : at + graceMs <= nowMs
+      ? "overdue"
+      : at <= nowMs
+        ? `due, inside the ${Math.round(graceMs / 60_000)}-minute grace`
+        : `due in ${Math.round((at - nowMs) / 3_600_000)}h`;
   return `${entry.provider} ${entry.boardToken} (${entry.status}): last attempt ${when(entry.lastAttemptAtMs)}, ${due(entry.nextProbeAtMs)}`;
 }
 

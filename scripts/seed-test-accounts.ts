@@ -236,6 +236,43 @@ export function postJsonFrom(source: string, port: number, path: string, headers
 }
 
 /**
+ * OPS-e2e-stepup-cooldown (owner, 1 Jan 2027): the seeded referrer's step-up send waits out the
+ * limiter's own cooldown instead of failing the server start.
+ *
+ * A shard starts the e2e server once per playwright config, and each start re-seeds the same three
+ * fictional people. The second start's send for the same address lands inside `stepup-email30s` (one
+ * send per 30 seconds), so the handler refuses it with 429 `step_up_rate_limited` and the whole shard
+ * reports "Process from config.webServer was not able to start" - a red run that says nothing about
+ * the commit. Observed on main at 4c381c61, shard 1: privacy-erasure's config seeded, ran 17 seconds,
+ * and the next config's seed was refused.
+ *
+ * The limiter is right and stays exactly as it is - same buckets, same windows, same thresholds. The
+ * harness is the caller with the wrong assumption: it asks again immediately and treats the refusal
+ * as an error. So it waits the seconds the refusal names, then asks once more, and only a second
+ * refusal stops the seed.
+ */
+const MAX_STEP_UP_COOLDOWN_WAIT_MS = 35_000;
+
+export async function sendStepUpCodeWithCooldown(
+  post: (path: string, body: object) => Promise<LoopbackPost>,
+  path: string,
+  body: object,
+  log: (message: string) => void,
+  wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  attempts = 2,
+): Promise<LoopbackPost> {
+  for (let attempt = 1; ; attempt += 1) {
+    const sent = await post(path, body);
+    const cooldownRefusal = sent.status === 429 && sent.body.code === "step_up_rate_limited";
+    if (!cooldownRefusal || attempt >= attempts) return sent;
+    const asked = typeof sent.body.retryAfterSeconds === "number" ? sent.body.retryAfterSeconds : 30;
+    const waitMs = Math.min(Math.max(asked, 1) * 1000 + 250, MAX_STEP_UP_COOLDOWN_WAIT_MS);
+    log(`step-up: the limiter asked for ${asked}s before another code for ${String((body as { email?: string }).email ?? "this address")}; waiting ${Math.round(waitMs / 1000)}s, then asking once more`);
+    await wait(waitMs);
+  }
+}
+
+/**
  * D-057 §0b.8a: confirms the seeded referrer's work email inside its own seeded
  * session through the real step-up handlers, mounted on a loopback-only server
  * in this process. Delivery goes to an in-process outbox (the handlers' own
@@ -253,7 +290,7 @@ export async function stepUpSeededReferrer(input: { cookie: string; email: strin
     const headers = { "content-type": "application/json", cookie: `${COOKIE_NAME}=${input.cookie}` };
     // This person's own address, not the machine's (see stepUpSourceAddress).
     const post = (path: string, body: object) => postJsonFrom(stepUpSourceAddress(input.email), port, path, headers, body);
-    const sent = await post(REFERRER_STEP_UP_SEND_PATH, { email: input.email });
+    const sent = await sendStepUpCodeWithCooldown(post, REFERRER_STEP_UP_SEND_PATH, { email: input.email }, log);
     if (!sent.ok || typeof sent.body.challengeId !== "string") throw new Error(`step-up send answered ${sent.status} ${String(sent.body.code ?? sent.body.error ?? "")}`.trim());
     // A re-signed cookie would be a different credential from the one the journeys use.
     const renewed = sent.setCookie;
