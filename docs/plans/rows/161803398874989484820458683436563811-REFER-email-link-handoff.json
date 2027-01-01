@@ -13,6 +13,7 @@
   "owns": [
     "client/src/pages/goal/sign-in/GoalEmailLinkConfirm.tsx",
     "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/sign-in/referrerWorkEmailHandoff.ts",
     "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
     "client/src/pages/goal/referrer/goalReferrer.emailLinkHandoff.test.tsx",
     "docs/plans/REFER-email-link-handoff.md",
