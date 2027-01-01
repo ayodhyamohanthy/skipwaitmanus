@@ -44,7 +44,7 @@ export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
 
 export type CompanySeoRefreshDeps = {
   enabled?: () => boolean;
-  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "reserveRefresh">;
+  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "listRefreshExpired" | "reserveRefresh">;
   /**
    * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how many people have a live referral request at each domain, for the
    * domains given. That is the only demand signal the product records - people asking for a referral, not page views or
