@@ -474,7 +474,9 @@ describe("the first-session offer (owner, 31 Dec 2026)", () => {
 
   it("asks the same route with the session trigger, and every failure reads as do not show", async () => {
     for (const reply of [json(200, { show: false }), json(500, { error: "down" }), "offline"] as Reply[]) {
-      const fetchMock = vi.fn(async () => (reply === "offline" ? Promise.reject(new Error("offline")) : reply));
+      // Typed with the parameters it is read back through: the mock is declared with none, so `mock.calls[0][0]` below
+      // was a tuple of length zero and typecheck refused it. The behaviour is unchanged - only the signature is stated.
+      const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => (reply === "offline" ? Promise.reject(new Error("offline")) : reply));
       vi.stubGlobal("fetch", fetchMock);
       expect(await fetchBothRolesSessionPrompt(async () => "test-token")).toBe(false);
       expect(String(fetchMock.mock.calls[0][0])).toBe(SESSION_READ);
