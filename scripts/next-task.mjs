@@ -495,6 +495,58 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
   }
 }
 
+/** PICKER-worktree-reclaim: at most one reclaim an hour, measured by this stamp in the clone's git dir. */
+export const WORKTREE_RECLAIM_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * PICKER-worktree-reclaim (owner, 1 Jan 2027): every coding-agent session gets its own git worktree under
+ * ~/Documents/GitHub/skipwaitmanus-wt and nothing removes them, so the disk fills and somebody sweeps by hand every few
+ * days - which, on a laptop nobody is typing on, means never. The sweeper existed (scripts/worktreeSweep.mjs) but only as
+ * a command in package.json and a bullet in AGENTS.md: nothing called it.
+ *
+ * The growth is created here, at the picker, so the reclaim belongs here too. This runs sync-tidy - already
+ * owner-approved, and it removes a worktree only when its HEAD is reachable from an origin ref, the tree is clean, it is
+ * not locked, and it has been idle 24 hours - at most once an hour, and it never fails a pick: a picker that stops
+ * handing out work because cleanup errored is worse than a full disk.
+ *
+ * The 24-hour idle guard is the safety, not the reachability check: reachability misses squash-merged heads, and squash
+ * is how everything lands in this repository.
+ */
+export function reclaimIdleWorktrees({
+  commonDir = commonDirOf(),
+  now = Date.now(),
+  // stdio ignored and a short timeout: the sweep's own output must never join the picker's, which the CLI output-drain
+  // tests compare byte for byte, and a sweep that hangs must not hold a pick.
+  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
+  log = console.log,
+  err = console.error,
+  harness = Boolean(process.env.VITEST || process.env.NODE_ENV === "test"),
+} = {}) {
+  // Never inside a test harness: the suites that spawn this CLI replace child_process with fixtures and compare exact
+  // output, and a real sweep there is both a lie about what ran and a source of bytes nobody asked for.
+  if (harness) return { ran: false, reason: "test harness" };
+  const stamp = path.join(commonDir, "sync-tidy.stamp");
+  try {
+    const last = Number(readFileSync(stamp, "utf8").trim() || 0);
+    if (Number.isFinite(last) && last > 0 && now - last < WORKTREE_RECLAIM_INTERVAL_MS) return { ran: false, reason: "reclaimed within the last hour" };
+  } catch { /* no stamp yet: this is the first pick since the change */ }
+  try {
+    // Written before the run, so a sweep that hangs or dies cannot make every following pick try again.
+    writeFileSync(stamp, String(now));
+  } catch (error) {
+    return { ran: false, error };
+  }
+  try {
+    const result = run();
+    if (result?.status !== 0) err(`worktree-reclaim: sync-tidy exited ${result?.status ?? "unknown"}; ignored, a pick must not fail on cleanup`);
+    else log("worktree-reclaim: idle worktrees swept (scripts/sync-tidy.mjs --apply --idle-hours 24)");
+    return { ran: true, status: result?.status ?? null };
+  } catch (error) {
+    err(`worktree-reclaim: ${error instanceof Error ? error.message : String(error)}; ignored, a pick must not fail on cleanup`);
+    return { ran: false, error };
+  }
+}
+
 /**
  * PICKER-fetch-retry (D-324, D-321 (11)): the ref refresh is the run's first network step and one
  * reset there stopped the whole run ("authoritative ref refresh failed"), though replaying the same
@@ -534,6 +586,8 @@ function refreshAuthoritativeRefs() {
   if (!fetchWithRetry(["-c", "fetch.pruneTags=false", "-c", "remote.origin.pruneTags=false", "fetch", "-q", "--prune", "--no-tags", "--refmap=", "origin", ...refspecs])) fail("STOP: authoritative ref refresh failed; check origin access and run again; no marker written", 2);
   ensureCompleteHistory({ tryGit, fail, log: console.log });
   runLocalCleanup({ tryGit, log: console.log, err: console.error });
+  // PICKER-worktree-reclaim: at most once an hour, and never a reason for a pick to fail.
+  reclaimIdleWorktrees({ log: console.log, err: console.error });
   return trackingRefs();
 }
 
@@ -2250,7 +2304,7 @@ async function runCommand(args) {
     // main's CI re-runs is not handed out twice.
     const pick = neverIdle(
       pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, fixMainMerges, ...(args.task ? { only: args.task } : {}) }),
-      { claimant: who, only: args.task },
+      { claimant: who, only: args.task, now },
     );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).

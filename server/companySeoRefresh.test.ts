@@ -1,10 +1,12 @@
-// SEO-company-backend: the scheduled company SEO refresh stays bounded (25 identities, 4 at once, 12 s each),
+// SEO-company-backend: the scheduled company SEO refresh stays bounded (COMPANY_SEO_REFRESH_BATCH identities, 2 at
+// once, 12 s each),
 // keeps failures per item, rotates hidden/unknown rows behind older work and does nothing while off.
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import { buildCompanySeoDirectory } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
+import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
 import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -46,17 +48,17 @@ describe("company-seo-refresh", () => {
     expect(h.refresh).not.toHaveBeenCalled();
   });
 
-  it("takes due rows first, then uninventoried listed companies, never more than 25", async () => {
+  it("takes due rows first, then uninventoried listed companies, never more than the batch", async () => {
     const due = Array.from({ length: 20 }, (_, index) => `firm${index}.com`);
     const h = harness({ due, missing: ["cedar-labs.com", "firm1.com", "z1.com", "z2.com", "z3.com"] });
     await h.run(ctx);
     expect(h.listRefreshDue).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_BATCH, T0);
-    expect(h.listUninventoried).toHaveBeenCalledWith(5);
+    expect(h.listUninventoried).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_BATCH - due.length);
     expect(h.refresh).toHaveBeenCalledTimes(24);
-    const full = harness({ due: Array.from({ length: 25 }, (_, index) => `firm${index}.com`) });
+    const full = harness({ due: Array.from({ length: COMPANY_SEO_REFRESH_BATCH }, (_, index) => `firm${index}.com`) });
     await full.run(ctx);
     expect(full.listUninventoried).not.toHaveBeenCalled();
-    expect(full.refresh).toHaveBeenCalledTimes(25);
+    expect(full.refresh).toHaveBeenCalledTimes(COMPANY_SEO_REFRESH_BATCH);
   });
 
   it("refreshes a directory primary as its directory identity and a candidate as worldwide, reading boards afresh", async () => {
@@ -127,7 +129,18 @@ describe("company-seo-refresh registration", () => {
     const names = SCHEDULED_JOBS.map(job => job.name);
     expect(names.indexOf("company-seo-refresh")).toBe(names.indexOf("careers-site-refresh") + 1);
     const job = SCHEDULED_JOBS.find(entry => entry.name === "company-seo-refresh");
-    expect(job).toMatchObject({ windowMs: 60 * 60_000, leaseMs: 10 * 60_000 });
+    expect(job).toMatchObject({ windowMs: 60 * 60_000, leaseMs: 25 * 60_000 });
     expect(job?.description.length).toBeLessThanOrEqual(200);
+  });
+});
+
+// SEO-company-capacity (owner, 1 Jan 2027): the batch is only large enough if it covers the directory inside one
+// validity window. The directory held 899 companies on 1 Jan 2027 and the window is six hours, so 180 x 6 = 1,080 is
+// the smallest round batch with headroom. At 25 the cycle was 36 hours against a six-hour window, and pages expired in
+// waves: 766 companies in the sitemap at 19:00, 735 at 19:44, 582 at 20:44 on an unmoved build.
+describe("capacity against the validity window", () => {
+  it("re-derives the whole directory inside one validity window", () => {
+    const windowHours = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
+    expect(COMPANY_SEO_REFRESH_BATCH * windowHours).toBeGreaterThanOrEqual(900);
   });
 });

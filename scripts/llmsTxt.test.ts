@@ -75,6 +75,8 @@ describe("llms.txt (D-443)", () => {
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
     expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual([
+      "/api/careers-site$",
+      "/api/careers-site?",
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
@@ -89,6 +91,7 @@ describe("llms.txt (D-443)", () => {
       "/api/mcp/public$",
       "/api/opportunities$",
       "/api/public-proof$",
+      "/api/referral-impact$",
       "/api/safety-report-reasons$",
       "/api/search",
       "/api/wall/job-markers$",
@@ -633,6 +636,32 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/wall/job-markers?url=https%3A%2F%2Fexample.test%2Fjob")).toBe(true);
     expect(crawlerMayRead("/api/wall/careers-jobs")).toBe(false);
     expect(crawlerMayRead("/api/wall/job-markers-private")).toBe(false);
+  });
+
+  // AGENT-READ-public-reads-remaining (D-443, D-432, D-465): the public careers-site, referral-impact and
+  // job-description reads are documented with their live limits and shapes, and crawler-readable.
+  it("documents the public careers-site, referral-impact and job-description reads, their limits and shapes in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/careers-site?name=<name>&domain=<domain>"));
+      expect(line, name).toBeDefined();
+      for (const detail of [
+        "GET /api/careers-site?name=<name>&domain=<domain>",
+        "30 calls per client per minute", "Retry-After", "public, max-age=3600", "public, max-age=300", "private, no-store",
+        "careersUrl", "checkedAt", "Invalid company", "500",
+        "GET /api/referral-impact", "acceptedReferrals", "public, max-age=120", "503",
+        "GET /api/jobs/<id>/description", "60 calls per client per minute", "jobId", "companyName", "sourceUrl", "readAt",
+        "expiresAt", "blocks", "available", "unavailable", "reason", "public, max-age=<seconds left of its 15-minute read, at most 900>", "400", "404",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/careers-site\$$/m);
+    expect(robots).toMatch(/^Allow: \/api\/careers-site\?$/m);
+    expect(robots).toMatch(/^Allow: \/api\/referral-impact\$$/m);
+    expect(crawlerMayRead("/api/careers-site")).toBe(true);
+    expect(crawlerMayRead("/api/careers-site?name=Figma&domain=figma.com")).toBe(true);
+    expect(crawlerMayRead("/api/referral-impact")).toBe(true);
+    expect(crawlerMayRead("/api/jobs/950215/description")).toBe(true);
+    expect(crawlerMayRead("/api/careers-site-private")).toBe(false);
+    expect(crawlerMayRead("/api/referral-impact/private")).toBe(false);
   });
 
   // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented

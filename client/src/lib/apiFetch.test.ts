@@ -5,7 +5,8 @@ vi.mock("./sentry", () => ({
   captureClientError: (error: unknown, context?: Record<string, unknown>) => { captured.push({ error, context }); },
 }));
 
-import { apiFetch, apiRouteTemplate, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
+import { apiFetch, apiRouteTemplate, installValidatingRetry, reportQueryCacheError, resetApiFetchReportsForTests } from "./apiFetch";
+import { POOL_BUSY_MESSAGE } from "../../../shared/poolBusy";
 import { isApiErrorReported, markApiErrorReported } from "./apiResponse";
 
 const fetchMock = vi.fn();
@@ -224,6 +225,97 @@ describe("apiFetch retries the API's own still-validating answer once", () => {
     fetchMock.mockResolvedValue(validating());
     const result = await apiFetch("/api/uploads", { method: "POST", body: stream as unknown as BodyInit });
     expect(result.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// DEPLOY-validating-503-retry-every-call-site (1 Jan 2027): the retry used to reach only the call sites that import
+// apiFetch. A form that posts with a bare fetch is the one that was lost, so the retry is installed on fetch itself.
+describe("installValidatingRetry puts the retry in front of every fetch on the page", () => {
+  const validating = (retryAfter = "0") => new Response(JSON.stringify({ ok: false, state: "validating", service: "skipwait-api" }), { status: 503, headers: { "content-type": "application/json", "retry-after": retryAfter } });
+
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("retries a plain form POST that never went through apiFetch, once", async () => {
+    const ok = new Response(JSON.stringify({ saved: true }), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(ok);
+    installValidatingRetry();
+    const result = await fetch("/api/company-referrals/1/review", { method: "POST", body: new URLSearchParams({ decision: "save" }) });
+    expect(result).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry any other 503, and does not retry a body it cannot send twice", async () => {
+    installValidatingRetry();
+    const down = new Response(JSON.stringify({ error: "down" }), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValue(down);
+    expect((await fetch("/api/asks", { method: "POST", body: "{}" })).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("x")); controller.close(); } });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(validating());
+    expect((await fetch("/api/uploads", { method: "POST", body: stream as unknown as BodyInit })).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("installs once, so a second import cannot stack a second retry", async () => {
+    installValidatingRetry();
+    installValidatingRetry();
+    fetchMock.mockResolvedValue(validating());
+    await fetch("/api/asks", { method: "POST", body: "{}" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves the retry to the wrapper when apiFetch is used, so the request is never sent three times", async () => {
+    installValidatingRetry();
+    fetchMock.mockResolvedValue(validating());
+    const result = await apiFetch("/api/work-email/otp/verify", { method: "POST", body: "{}" });
+    expect(result.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+// POOL-queue-bound (1 Jan 2027): a refusal from the request pool answers 503 carrying the pool-busy sentence, before
+// the handler runs, so the request can be sent again - and it must be, because otherwise a bound turns a slow success
+// into a fast error the person reads. These pin the retry to that sentence, once, and leave every other 503 alone.
+describe("a pool-busy 503 is retried once, and only that answer", () => {
+  const busy = () => new Response(JSON.stringify({ error: POOL_BUSY_MESSAGE }), { status: 503, headers: { "content-type": "application/json", "retry-after": "1" } });
+
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("retries it and returns the retry's answer", async () => {
+    const ok = new Response(JSON.stringify({ jobs: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(busy()).mockResolvedValueOnce(ok);
+    const result = await apiFetch("/api/jobs/results?q=engineer");
+    expect(result).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries once and no more, so a refusal that persists is not hammered", async () => {
+    fetchMock.mockResolvedValue(busy());
+    expect((await apiFetch("/api/jobs/results?q=engineer")).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("recognises the sentence inside a tRPC error envelope, not only a REST body", async () => {
+    const envelope = () => new Response(JSON.stringify([{ error: { json: { message: POOL_BUSY_MESSAGE, code: -32603 } } }]), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(envelope()).mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    expect((await apiFetch("/api/trpc/companies.search")).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves a 503 without that sentence alone, and a body it cannot send twice", async () => {
+    const down = new Response(JSON.stringify({ error: "down" }), { status: 503, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValue(down);
+    expect((await apiFetch("/api/jobs/results")).status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("x")); controller.close(); } });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(busy());
+    expect((await apiFetch("/api/uploads", { method: "POST", body: stream as unknown as BodyInit })).status).toBe(503);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -146,13 +146,19 @@ describe("PICKER-lock-self-heal: no clone stays locked until a person deletes a 
     const when = new Date(Date.now() - ms);
     utimesSync(file, when, when);
   };
+  // #7988: a file's mtime comes from the kernel clock, the reads below compare it with the test's own
+  // Date.now(). Stamping a fresh file with the test's clock keeps "fresh" fresh whatever that clock reads.
+  const writeFresh = (file: string, body: string) => {
+    writeFileSync(file, body);
+    ageFile(file, 0);
+  };
 
   it("ignores a malformed legacy worktree lock once it is older than the takeover bound", () => {
     const f = fixture();
     const dir = path.join(f.work, ".git/worktrees/wt-stale");
     mkdirSync(dir, { recursive: true });
     const file = path.join(dir, "next-task-run.lock");
-    writeFileSync(file, '{"pid":');
+    writeFresh(file, '{"pid":');
     const now = Date.now();
     expect(legacyRunLockHolder(path.join(f.work, ".git"), now)?.unreadable).toBe(true);
 
@@ -164,7 +170,7 @@ describe("PICKER-lock-self-heal: no clone stays locked until a person deletes a 
     const f = fixture();
     const dir = path.join(f.work, ".git/worktrees/wt-fresh");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, "next-task-run.lock"), "not json");
+    writeFresh(path.join(dir, "next-task-run.lock"), "not json");
     const held = legacyRunLockHolder(path.join(f.work, ".git"), Date.now());
     expect(held?.unreadable).toBe(true);
     expect(held?.file).toContain("wt-fresh");
@@ -172,7 +178,7 @@ describe("PICKER-lock-self-heal: no clone stays locked until a person deletes a 
 
   it("takes over a live pid whose lock records no usable startedAt once the file is past the hung bound", () => {
     const f = fixture();
-    writeFileSync(f.lock, JSON.stringify({ pid: alivePid() }));
+    writeFresh(f.lock, JSON.stringify({ pid: alivePid() }));
     const now = Date.now();
     expect(acquireRunLock(f.lock, now, 999_101).acquired).toBe(false);
 

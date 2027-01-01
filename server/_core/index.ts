@@ -18,6 +18,7 @@ import { createFeedbackStatusStore } from "../feedbackStatusStore";
 import { createFeedbackScreenshotStore } from "../feedbackScreenshotStore";
 import { configuredFeedbackR2Provider } from "../feedbackScreenshotR2";
 import { getDb } from "../db";
+import { poolBusyRefusalFacts } from "../db";
 
 initServerSentry();
 if (process.env.NODE_ENV !== "production") {
@@ -374,7 +375,7 @@ async function pingDatabaseRoundTrip() {
   }
 }
 
-registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:pingDatabaseRoundTrip,productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+registerHealthRoutes(app,{poolBusy:poolBusyRefusalFacts,resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:pingDatabaseRoundTrip,productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
 
 
   // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes

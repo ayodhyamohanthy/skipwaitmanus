@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-stand-in-rotation",
+  "title": "A held session's CEO-review stand-in focus is a fixed hash of its name, so the same sessions redo the same exhausted review on every run: 223 stand-in decisions on main, 20 registering nothing (11 D-481 recounts, 6 open-issue sweeps), each a pull request and a full CI run. Rotate the focus each UTC hour (standInFocus(who, now)) and tell the CEO review that a clean review lands nothing",
+  "row": "PICKER",
+  "packet": "docs/plans/PICKER-stand-in-rotation.md",
+  "tier": 2,
+  "lane": "picker-stand-in-rotation",
+  "branch": "agent/queue/picker-stand-in-rotation",
+  "status": "done",
+  "syncedTo": "D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020270101084",
+  "dependsOn": [],
+  "owns": [
+    "scripts/nextTaskStandIn.mjs",
+    "scripts/nextTaskNeverIdle.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "docs/plans/PICKER-stand-in-rotation.md",
+    "docs/plans/rows/20270101085000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000-PICKER-stand-in-rotation.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the D-481 final-version list), 1 Jan 2027, origin/main 1238e51661: the D-481 recount is clean (no switch-set diff over the 366 commits since the last recorded base ac890e9c15), and the stand-in itself is the churn: standInFocus(who) = STAND_IN_FOCUS[hash(who) % 8] pins a session to one focus. Picker-only; no runtime, money, privacy, sign-in or owner-reserved change.",
+  "epic": "D-212"
+}

@@ -23,11 +23,12 @@ export const STAND_IN_FOCUS = Object.freeze([
   "the D-481 final-version list (docs/plans/FINAL-open-all.md): a switched-off feature with no finishing row",
 ]);
 
-/** A stable focus for one session name: the same session keeps its focus between runs. */
-export function standInFocus(who) {
+/** A focus for one session name and UTC hour: the same session keeps its focus within the hour, and rotates each hour. */
+export function standInFocus(who, now = new Date()) {
   let hash = 0;
   for (const ch of String(who ?? "")) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
-  return STAND_IN_FOCUS[hash % STAND_IN_FOCUS.length];
+  const hour = Math.floor(now.getTime() / 3_600_000);
+  return STAND_IN_FOCUS[(hash + hour) % STAND_IN_FOCUS.length];
 }
 
 /** The one line that says why the queue had nothing else, in the words the core picker used. */
@@ -43,11 +44,11 @@ function heldLine(pick) {
  * The pick a named session acts on: the core pick itself, or, when that would leave it idle, the CEO review with
  * the hold attached. `only` (--task) and an unnamed preview keep the core answer.
  */
-export function neverIdle(pick, { claimant, only } = {}) {
+export function neverIdle(pick, { claimant, only, now } = {}) {
   if (!pick || !HELD_KINDS.has(pick.kind) || only || !String(claimant ?? "").trim()) return pick;
   return {
     kind: "ceo",
     skipped: pick.skipped ?? [],
-    standIn: { from: pick.kind, held: heldLine(pick), focus: standInFocus(claimant) },
+    standIn: { from: pick.kind, held: heldLine(pick), focus: standInFocus(claimant, now) },
   };
 }

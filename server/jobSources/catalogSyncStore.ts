@@ -2,7 +2,7 @@ import { and, asc, count, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type C
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
-import { getDb } from "../db";
+import { getJobDb } from "../db";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
@@ -141,7 +141,7 @@ function matchesSnapshot(locked: CatalogSourceRow, expected: CatalogSourceRow): 
     && (locked.lastFetchedAt?.getTime() ?? null) === (expected.lastFetchedAt?.getTime() ?? null);
 }
 
-type CatalogDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type CatalogDb = NonNullable<Awaited<ReturnType<typeof getJobDb>>>;
 type CatalogTx = Parameters<Parameters<CatalogDb["transaction"]>[0]>[0];
 
 async function lockSource(tx: CatalogTx, expected: CatalogSourceRow): Promise<CatalogSourceRow | null> {
@@ -583,7 +583,9 @@ async function readOtherOpenDuplicates(tx: CatalogTx, sourceId: number, companyI
  * an open row was in the source's last complete read (companyJobSources.lastFetchedAt).
  */
 export async function createDrizzleCatalogSyncStore(options: { writeChunk?: number } = {}): Promise<CatalogSyncStore> {
-  const db = await getDb();
+  // POOL-split (1 Jan 2027): the catalog sync is the job that abandons its window, and it is the heaviest reader in the
+  // system. It gets the jobs' pool, so a sweep that saturates its connections fails its own run instead of the site.
+  const db = await getJobDb();
   if (!db) throw new Error("database unavailable");
   const writeChunk = Math.max(1, Math.floor(options.writeChunk ?? JOB_CATALOG_WRITE_CHUNK));
   // JOBS-sync-busy-first (D-614): which candidates gained a job recently, two grouped counts over the candidates' jobs.
@@ -598,7 +600,17 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
   return {
     async loadSources(now = new Date()) {
       try {
-        await seedJobSourcesIfMissing(db);
+        // JOBS-seed-loud (owner, 1 Jan 2027): the seed now names every entry it could not turn into a row. A company
+        // with no row and a write that threw are reported here, because the sweep's own notes never reached them and
+        // ten entries in the serving tree produced nothing while every run said it had seeded.
+        const seeded = await seedJobSourcesIfMissing(db);
+        const stuck = seeded.outcomes.filter(outcome => outcome.result === "company_missing" || outcome.result === "failed");
+        if (stuck.length > 0) {
+          captureServerError(new Error(`job-source seed: ${stuck.length} entr${stuck.length === 1 ? "y" : "ies"} produced no row`), {
+            lane: "job-catalog-seed",
+            entries: stuck.map(outcome => `${outcome.companySlug} (${outcome.result}: ${outcome.detail ?? "no reason given"})`).join("; "),
+          });
+        }
       } catch (error) {
         captureServerError(error, { lane: "job-catalog-seed" });
       }

@@ -660,6 +660,25 @@ jobs:
       # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
       # different /explore than main and production, so a phone layout that fails on main passed every PR.
       VITE_COMPANY_TYPEAHEAD: "true"
+      # CI-flags-for-the-test-process (owner, 1 Jan 2027): the same fourteen client flags at job level, not only on the
+      # Build step. A journey that has to know which build it is looking at reads them from this process's environment -
+      # e2e/impact-card.e2e.ts refuses to run when its build-time flag and the server's flag disagree, and with the flags
+      # on the Build step alone that process saw nothing and the shard died on "run with both switches on or both off".
+      # At job level the build and the journeys read the same values, which is the only way that check can be honest.
+      VITE_BYOR_LINK: "true"
+      VITE_SHARE_IMPACT_CARD: "true"
+      VITE_COMPANY_CLAIM: "true"
+      VITE_BONUS_PAGES: "true"
+      VITE_ONE_TAP_PAY_SIGNIN: "true"
+      VITE_SHARE_WIN_CARD: "true"
+      VITE_COMPANY_RESPONSE_SIGNAL: "true"
+      VITE_GROUP_PLAN: "false"
+      VITE_ERASURE_COMPLETION_ENABLED: "true"
+      VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+      VITE_WEB_PUSH_ENABLED: "true"
+      VITE_REASONS_COACH_ENABLED: "false"
+      VITE_REFERRER_CONTINUITY_ENABLED: "true"
+      VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -798,6 +817,65 @@ jobs:
       - name: Install Chromium
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
+      - name: One Tap stand-ins for this run, never a real WorkOS value
+        # GATE-one-tap-nonce (owner, 1 Jan 2027): the page's One Tap client id is a build-time constant, so the bundle has
+        # to be built with one or the prompt can never initialise; and the e2e server deletes WORKOS_* to run on a local
+        # JWT session, which switches One Tap off at runtime because the ceremony nonce is signed with
+        # WORKOS_COOKIE_PASSWORD. With both missing, three journeys waited fifteen seconds for a prompt this environment
+        # had decided not to produce and reported the absence as a failure. The secret is random per run - never checked
+        # in, never a real WorkOS value, never the same twice - and reaches only the e2e server's own environment.
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "E2E_ONE_TAP_COOKIE_SECRET=$secret"
+            echo "E2E_ONE_TAP_CLIENT_ID=e2e-${{ github.run_id }}.apps.googleusercontent.com"
+          } >> "$GITHUB_ENV"
+      # CI-builds-the-served-page (owner, 1 Jan 2027): this job builds the bundle the perf budget times, and it used to
+      # build it with no VITE_ value at all while deploy-pages.yml set 24. Twelve of those are feature flags client code
+      # reads at build time, and production serves them ON, so the budget was timing a page with twelve surfaces missing.
+      # Seven are read `import.meta.env.VITE_X === "true"` (client/src/lib/flags.ts, shareFlags.ts, oneTap.ts, App.tsx,
+      # ExploreCompany.tsx, AccountMenu.tsx); five go through shared/runtimeFlag.ts, where the shared constant defaults
+      # to false and the inlined VITE_ value is only the override, so absence there also lands on false.
+      # Every value below is the value deploy-pages.yml serves - nothing here is invented, and the two "false" ones are
+      # written out so a reader sees the served state instead of inferring it from absence.
+      # The seven identifier/observability names (WorkOS client id, commit sha, Sentry DSN, Clarity id, Mixpanel token,
+      # Umami endpoint and website id) are deliberately NOT set: they change what the page reports, not what it renders,
+      # and turning the analytics and error SDKs on in CI would send the owner's analytics real CI traffic and put
+      # third-party network inside a timing gate. That residual difference is recorded in the perf row.
+      # scripts/e2eBuildFlags.test.ts keeps this list and deploy-pages.yml from drifting apart; the server halves come
+      # from wrangler.jsonc in the step above, and REASONS_COACH_ENABLED is deliberately "true" there while
+      # VITE_REASONS_COACH_ENABLED is "false" here - that asymmetry is production's, and it is recorded in the PR.
+      # CI-flags-one-source (owner, 1 Jan 2027): the server halves of the same flags, and they come from the file the
+      # deployed Worker reads rather than from a list typed here. Setting only the client half created a state that
+      # exists nowhere - production serves both halves on, the rollback serves both off - and e2e/impact-card.e2e.ts
+      # caught it: its "ordinary CI and rollback state" asserts the referrer home makes no impact-card request, and
+      # with the client flag on and the server flag unset the build asked and the server 404'd.
+      - name: Release flags from wrangler.jsonc
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: node scripts/releaseFlagEnv.mjs --from-wrangler >> "$GITHUB_ENV"
+
+      # GATE-one-tap-collision (owner, 1 Jan 2027): the One Tap stand-in is still the stand-in once every env step has
+      # run. Two steps append to $GITHUB_ENV in the same job, so the last writer wins silently, and a green run would not
+      # show it: the journeys would just start using a different client id. Nothing collides today (the flags step emits
+      # the fourteen rendering flags and the twelve server halves from wrangler.jsonc, and scripts/e2eBuildFlags.test.ts
+      # fails if that ever overlaps), but the check is on the value the run has rather than on the intent of the steps.
+      - name: The One Tap stand-in survived every env step
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: node scripts/e2eOneTapStandIn.mjs --run-id "$GITHUB_RUN_ID"
+
+      # CI-flags-received (owner, 1 Jan 2027): the run records what the server actually got, not what the workflow
+      # handed it. `node scripts/e2e-server.mjs env` writes the environment the harness starts the server with, so this
+      # compares that file against wrangler.jsonc and fails on any difference - the same shape as the database
+      # assertion, and the reason a future edit to either file cannot leave CI proving a state nobody serves.
+      - name: The e2e server receives the release flags the deploy serves
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: |
+          node scripts/e2e-server.mjs env --out "$RUNNER_TEMP/e2e-server.env"
+          node scripts/releaseFlagEnv.mjs --check "$RUNNER_TEMP/e2e-server.env"
+
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: pnpm build
