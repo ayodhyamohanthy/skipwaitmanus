@@ -13,9 +13,6 @@ import { getDb } from "../server/db";
 import { isLocalSeedHarness, stepUpSeededReferrer } from "../scripts/seed-test-accounts";
 
 const SEEDED_REFERRER_OPEN_ID = "test_referrer_qa";
-/** The step-up send limit is one code email per 30 s for the same address (server/referrerStepUpRoutes.ts:63-67). */
-const STEP_UP_EMAIL_COOLDOWN_MS = 31_000;
-const STEP_UP_SEND_ATTEMPTS = 4;
 
 async function mintUnsteppedCookie(): Promise<{ cookie: string; email: string }> {
   const db = await getDb();
@@ -47,19 +44,13 @@ async function main(): Promise<void> {
       return identity ? { account: identity.account, ...(identity.sessionAmr ? { sessionAmr: identity.sessionAmr } : {}), ...(identity.sessionKey ? { sessionKey: identity.sessionKey } : {}) } : undefined;
     },
     recordActivity: async () => undefined,
+    // #7756: fixture step-ups do not spend the send limits (the per-address 30 s window the e2e seeder has just
+    // opened, and the shared 127.0.0.1 bucket). This is fixture setup, not the limiter under test
+    // (server/referrerStepUp.test.ts owns that), exactly as e2e/impactCardStepUp.ts and e2e/openReferralsStepUp.ts.
+    consumeLimits: async () => undefined,
   };
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const result = await stepUpSeededReferrer({ cookie, email }, deps, () => undefined);
-      process.stdout.write(`${JSON.stringify(result)}\n`);
-      return;
-    } catch (error) {
-      // The e2e server's own seeder has just spent this address's 30 s code-send window; wait it out and retry.
-      const message = error instanceof Error ? error.message : String(error);
-      if (!message.includes("answered 429") || attempt >= STEP_UP_SEND_ATTEMPTS) throw error;
-      await new Promise(resolve => setTimeout(resolve, STEP_UP_EMAIL_COOLDOWN_MS));
-    }
-  }
+  const result = await stepUpSeededReferrer({ cookie, email }, deps, () => undefined);
+  process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
 // The database pool stays open after the step-up, so exit explicitly either way.

@@ -8,13 +8,19 @@
 // (scripts/seed-test-accounts.ts). A child helper (e2e/referInboxHomeStepUp.ts) mints a fresh unstepped
 // session cookie for it and later completes the real step-up handlers with the code captured in-process;
 // no provider, no demo credential and no production account is touched.
+//
+// The real step-up renews the account's work-email window (server/referrerStepUpRoutes.ts, renewVerifiedWorkEmail),
+// and a proof older than that renewal stops admitting referrer actions (work_email_reverified_after_proof,
+// server/referrerStepUp.ts). So after this journey the seeded session every later `referrerPage` journey in the shard
+// shares would have no usable proof (PR #7740's red shard 3). The afterEach below steps that seeded session up again,
+// so the journey leaves the seeded referrer exactly as the e2e server's start left it.
 // Captures: REFER_INBOX_HOME_STEPUP_CAPTURE_DIR=design/goal-ui/captures/refer-inbox-home-stepup
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, SEEDED_REFERRER_EMAIL, seededCookie, test } from "./fixtures";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.REFER_INBOX_HOME_STEPUP_CAPTURE_DIR ? join(ROOT, process.env.REFER_INBOX_HOME_STEPUP_CAPTURE_DIR) : null;
@@ -37,11 +43,17 @@ function helper(input: object): Record<string, unknown> {
   return JSON.parse(result.stdout.trim().split("\n").pop() ?? "{}") as Record<string, unknown>;
 }
 
+// Runs whether the journey passed or failed, and reports its own failure instead of hiding the journey's.
+test.afterEach(() => {
+  const restored = helper({ cookie: seededCookie(SEEDED_REFERRER_EMAIL), email: SEEDED_REFERRER_EMAIL });
+  expect(restored.deliveredTo, "the seeded referrer session is stepped up again for the journeys after this one").toBe(SEEDED_REFERRER_EMAIL);
+});
+
 const overflowOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("REFER-inbox-home-stepup: the step-up shows on /inbox and /referrer-home at 1280 and 390, then both open after the real code", async ({ context, page, baseURL }) => {
-  // The helper waits out the per-address 30 s code-send window the e2e server's own seeder just spent.
-  test.setTimeout(180_000);
+  // Two child step-up processes (pnpm exec tsx) plus four page loads at each width.
+  test.setTimeout(120_000);
   const results: Record<string, unknown>[] = [];
   const capture = async (name: string, width: number) => {
     if (!CAPTURE_DIR) return;
@@ -90,8 +102,7 @@ test("REFER-inbox-home-stepup: the step-up shows on /inbox and /referrer-home at
     results.push(result);
   }
 
-  // Complete the real D-057 step-up in a child process that captures the code in-process (retrying after the
-  // per-address 30 s send window when the e2e seeder has just opened it).
+  // Complete the real D-057 step-up in a child process that captures the code in-process.
   const stepped = helper({ cookie, email });
   expect(stepped.deliveredTo, "the step-up code went to the seeded referrer's own work email").toBe(email);
   expect(typeof stepped.expiresAt, "the step-up returned a proof window").toBe("string");

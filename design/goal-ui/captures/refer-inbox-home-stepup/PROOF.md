@@ -40,8 +40,14 @@ both follow the deployed merge (D-547).
 `e2e/refer-inbox-home-stepup.e2e.ts` with the child helper `e2e/referInboxHomeStepUp.ts` runs on the real local
 server and MySQL (`scripts/e2e-server.mjs`) with no demo credential: the helper mints a fresh unstepped session
 cookie for the seeded verified referrer `test_referrer_qa` (`scripts/seed-test-accounts.ts`), and after both
-widths it completes the real step-up handlers (`stepUpSeededReferrer`) with the code captured in-process,
-retrying after the per-address 30 s code-send window the seeder opens.
+widths it completes the real step-up handlers (`stepUpSeededReferrer`) with the code captured in-process.
+Like every other fixture step-up since #7756 it does not spend the send limits (`consumeLimits` is a no-op; the
+limiter is proven in `server/referrerStepUp.test.ts`). Because a real step-up renews the account's work-email
+window and an older proof then stops admitting actions (`work_email_reverified_after_proof`), the journey's
+`afterEach` steps the shared seeded session up again, so the `referrerPage` journeys after it in the shard keep
+their proof (PR #7740 red shard 3 on 1 Jan 2027, reproduced locally and fixed: the journey, then
+`e2e/referral-title.e2e.ts` and `e2e/report-from-conversation.e2e.ts`, 4 passed in 41.6 s; before the fix the two
+`referral-title` tests failed with "the seeded referrer session has no step-up proof").
 
 Result on this branch (`TZ=UTC`, a private copy of the local e2e database, `pnpm build` first):
 
