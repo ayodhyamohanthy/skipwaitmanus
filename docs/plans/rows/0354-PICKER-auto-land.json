@@ -1,0 +1,22 @@
+{
+  "id": "PICKER-auto-land",
+  "title": "Green, in-sync task pull requests are marked ready, updated with main and set to auto-merge by every --claim (D-371)",
+  "row": "D-212",
+  "packet": "docs/plans/PICKER-auto-land.md",
+  "tier": 2,
+  "lane": "picker-auto-land",
+  "branch": "agent/queue/picker-auto-land",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [],
+  "owns": [
+    "scripts/autoLand.mjs",
+    "scripts/autoLand.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "docs/plans/PICKER-auto-land.md",
+    "AGENTS.md"
+  ],
+  "note": "D-371 (3). Build docs/plans/PICKER-auto-land.md.",
+  "epic": "D-212"
+}

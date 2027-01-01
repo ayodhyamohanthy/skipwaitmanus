@@ -38,7 +38,7 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
 /**
  * Reviewed synonym equivalences from docs/plans/P0-search-coverage.md (D-500):
  * - developer = engineer = dev
- * - SDE = software development engineer = software engineer
+ * - SDE = software development engineer = software engineer = swe (SEARCH-swe-prefix-match: "swe" is never "Swedish" or "Sweden")
  * - Sr = senior, Jr = junior
  * - PM = product manager
  * - mgr = manager
@@ -48,11 +48,20 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
  * - design = designer
  * - BA = business analyst
  * - HR = people
+ * - intern = interns = internship (BUG-7438: "intern" is never "Internal" or "International")
+ * - mechanic = mechanics, office = offices, care = carer = caregiver, bar = bartender = barback = barman
+ *   (BUG-7477: never "Mechanical", "Officer", "Career", or a place such as "Barcelona" or "Bareilly")
+ * - car = cars, art = arts = artist, pet = pets, law = lawyer, fire = firefighter, web = website,
+ *   tax = taxation (BUG-7490: never "Care", "Career", "Artificial", "Petaling Jaya", "Lawrence", "Firefly",
+ *   "Webex" or "Taxonomy")
  * Plus common Roman/Arabic level numerals (2 = ii, 3 = iii, 1 = i).
  */
 const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["developer", "engineer", "dev"],
-  ["sde", "software development engineer", "software engineer"],
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" is the everyday short form in live titles ("Technical Lead, SWE",
+  // "Site Reliability Engineer - SWE"), but live GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or
+  // Swedish because "+swe*" read it as a prefix. As a synonym it reads as its own word, never "Swedish" or "Sweden".
+  ["sde", "software development engineer", "software engineer", "swe"],
   ["sr", "senior"],
   ["jr", "junior"],
   ["pm", "product manager"],
@@ -65,6 +74,23 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["design", "designer"],
   ["ba", "business analyst"],
   ["hr", "people"],
+  ["intern", "interns", "internship"],
+  // BUG-7477: each first word reads as a whole word, never the start of another one: "mechanic" is not
+  // "Mechanical", "office" is not "Officer", "care" is not "Career", "bar" is not "Barcelona" or "Bareilly".
+  ["mechanic", "mechanics"],
+  ["office", "offices"],
+  ["care", "carer", "caregiver"],
+  ["bar", "bartender", "barback", "barman"],
+  // BUG-7490: each first word reads as a whole word, never the start of another one: "car" is not "Care",
+  // "Career", "Card" or "Carolina", "art" is not "Artificial", "pet" is not "Petaling", "law" is not
+  // "Lawrence" or "Lawful", "fire" is not "Firefly" or "Firewall", "web" is not "Webex", "tax" is not "Taxonomy".
+  ["car", "cars"],
+  ["art", "arts", "artist"],
+  ["pet", "pets"],
+  ["law", "lawyer"],
+  ["fire", "firefighter"],
+  ["web", "website"],
+  ["tax", "taxation"],
   ["2", "ii"],
   ["3", "iii"],
   ["4", "iv"],
@@ -195,7 +221,7 @@ export function stripTechnicalSkillTerms(rawQuery: string): string {
 /** Role/title words used to prevent loose worldwide discovery hits (e.g. "SOFEL" or "Salesforce") from turning a title query into `company-name`. */
 export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "engineer", "engineering", "developer", "dev", "software", "sde", "swe",
-  "frontend", "backend", "fullstack", "product", "manager", "mgr", "pm",
+  "frontend", "backend", "fullstack", "product", "project", "manager", "mgr", "pm",
   "designer", "design", "ux", "ui", "data", "scientist", "analyst", "analytics",
   "ba", "ml", "ai", "machine", "learning", "artificial", "intelligence",
   "qa", "quality", "assurance", "test", "testing", "sdet",

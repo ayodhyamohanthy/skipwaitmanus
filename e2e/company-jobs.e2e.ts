@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import type { PublicCompany } from "../shared/companies";
 import type { CompanyJobsResponse } from "../shared/jobCatalog";
+import { settleConsent } from "./consent";
 
 let preview: ViteDevServer;
 const PREVIEW_ORIGIN = "http://127.0.0.1:3187";
@@ -84,6 +85,11 @@ for (const width of [1280, 390]) {
       // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
       // writes nothing; it is expected, not unexpected.
       if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Synthetic browse must not write" }, 405);
@@ -111,6 +117,7 @@ for (const width of [1280, 390]) {
     });
     const section = page.getByRole("region", { name: "Jobs from the company careers site" });
     await page.goto(`${PREVIEW_ORIGIN}/explore/example-works`);
+    await settleConsent(page);
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the
@@ -209,6 +216,11 @@ for (const width of [320, 360, 390, 1280]) {
       // prefetch of its own, so this session-free read now fires on the company page too. It reads nothing and
       // writes nothing; it is expected, not unexpected.
       if (url.pathname === "/api/health" && request.method() === "GET") return json({ ok: true });
+      // FUNNEL-drawer-open: opening the locked drawer reports one closed-set step. Unlike the reads above this does
+      // write a row, but it is an aggregate counter with no person, no session and no IP, and the server answers 204
+      // whether it counted or not - so it is expected on this browse and answered here rather than counted as a write
+      // the page should not make.
+      if (url.pathname === "/api/funnel/step" && request.method() === "POST") return route.fulfill({ status: 204, body: "" });
       if (request.method() !== "GET") {
         unexpected.push(`${request.method()} ${url.pathname}`);
         return json({ error: "Signed-out header check must stay read-only" }, 405);

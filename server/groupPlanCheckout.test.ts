@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalPeople, groupPlanAllocations, groupPlanGroups, groupPlanOrders, groupPlanPaymentComponents, users,
 } from "../drizzle/schema";
@@ -12,7 +12,7 @@ import {
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import {
   GROUP_PLAN_CHECKOUT_REPLAY_WINDOW_MS, GROUP_PLAN_CHECKOUT_RESERVATION_TTL_MS,
-  createGroupPlanCheckout, createGroupPlanCheckoutStore,
+  createGroupPlanCheckout, createGroupPlanCheckoutProvider, createGroupPlanCheckoutStore,
   type GroupPlanCheckoutCustomer, type GroupPlanCheckoutDeps, type GroupPlanCheckoutPriceVerdict,
   type GroupPlanCheckoutStore, GroupPlanCheckoutStoreError,
 } from "./groupPlanCheckout";
@@ -451,6 +451,76 @@ describe("GROUP-checkout local refusals before any provider action", () => {
     expect(result).toMatchObject({ ok: false, code: "invalid_input", status: 400 });
     expect(world.storeCalls.withOrder).toBe(0);
     expect(providerCallsTotal(world.providerCalls)).toBe(0);
+  });
+});
+
+describe("configured Group checkout provider", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function configuredProvider() {
+    const lookupItemPrice = vi.fn(async () => ({
+      id: "skipwait_early_to_mid_monthly-INR", status: "active", item_type: "plan", currency_code: "INR",
+      price: 22_900, period_unit: "month", period: 1,
+    }));
+    const http = vi.fn(async () => Response.json({ hosted_page: {
+      id: "hp_fixture", url: `https://${SITE}.chargebee.com/pages/v4/hp_fixture/checkout`,
+    } }));
+    vi.stubGlobal("fetch", http);
+    const provider = createGroupPlanCheckoutProvider({ site: SITE, environment: ENVIRONMENT, apiKey: "fixture-key" }, { lookupItemPrice });
+    return { provider, lookupItemPrice, http };
+  }
+
+  it("refuses a plan even on TEST before reservation, intent writes or provider calls", async () => {
+    const world = setup({ enabled: true });
+    const { provider, lookupItemPrice, http } = configuredProvider();
+    const service = createGroupPlanCheckout({ ...world.deps, provider });
+    const result = await service.start({ scope: SCOPE, orderId: ORDER_ID, input: world.input });
+    expect.soft(result).toMatchObject({ ok: false, code: "unsupported_composition", status: 409 });
+    expect.soft(lookupItemPrice).not.toHaveBeenCalled();
+    expect.soft(http).not.toHaveBeenCalled();
+    expect.soft(world.foundingCalls).toEqual({ reserve: 0, release: 0 });
+    expect.soft(world.storeCalls).toEqual({ withOrder: 1, insertComponents: 0, setOrderState: 0, bindPages: 0, discardIntent: 0 });
+    expect(world.store).toEqual({ order: world.order, allocations: world.allocations, components: [] });
+  });
+
+  it("rejects direct requests with a plan after extras but accepts one-time referrals alone", async () => {
+    const quote = makeQuote({ institutionApproved: false, recipients: [
+      { email: "a@example.com", plan: "early_to_mid", extras: [{ level: "mid", quantity: 1 }] },
+    ] });
+    const world = setup({ quote, provider: { planMode: "real" } });
+    const { provider, lookupItemPrice, http } = configuredProvider();
+    expect((await world.service.start({ scope: SCOPE, orderId: ORDER_ID, input: world.input })).ok).toBe(true);
+    const [request] = world.providerRequests;
+    const extras = request.components.filter(component => component.purpose === "referrals");
+    const mixed = { ...request, components: [...extras, ...request.components.filter(component => component.purpose === "plan")] };
+    const refusal = { code: "unsupported_composition" };
+    expect.soft(() => provider.plan(mixed, SITE)).toThrowError(expect.objectContaining(refusal));
+    await expect.soft(provider.verifyPrices(mixed)).rejects.toMatchObject(refusal);
+    await expect.soft(provider.createPages(mixed)).rejects.toMatchObject(refusal);
+    expect.soft(lookupItemPrice).not.toHaveBeenCalled();
+    expect(http).not.toHaveBeenCalled();
+
+    const oneTime = { ...request, components: extras, componentDiscounts: undefined };
+    expect(provider.plan(oneTime, SITE).pages).toMatchObject([{ kind: "one_time" }]);
+    await expect(provider.createPages(oneTime)).resolves.toMatchObject([{ kind: "one_time", hostedPageId: "hp_fixture" }]);
+    expect(http).toHaveBeenCalledTimes(1);
+    expect(http).toHaveBeenCalledWith(`https://${SITE}.chargebee.com/api/v2/hosted_pages/checkout_one_time_for_items`, expect.objectContaining({ method: "POST" }));
+  });
+
+  it("recovers an already-bound subscription page without initiating checkout", async () => {
+    const world = setup();
+    const { provider, lookupItemPrice, http } = configuredProvider();
+    const args = { scope: SCOPE, orderId: ORDER_ID, input: world.input };
+    const bound = await world.service.start(args);
+    if (!bound.ok || !bound.hostedPageId) throw new Error("Expected a bound fixture page");
+    http.mockImplementationOnce(async () => Response.json({ hosted_page: {
+      id: bound.hostedPageId, type: "checkout_new", state: "acknowledged", pass_thru_content: CHECKOUT_ID,
+    } }));
+    const service = createGroupPlanCheckout({ ...world.deps, provider });
+    await expect(service.recover(args)).resolves.toMatchObject({ ok: true, replayed: true, hostedPageId: bound.hostedPageId });
+    expect(lookupItemPrice).not.toHaveBeenCalled();
+    expect(http).toHaveBeenCalledTimes(1);
+    expect(http).toHaveBeenCalledWith(`https://${SITE}.chargebee.com/api/v2/hosted_pages/${bound.hostedPageId}`, expect.objectContaining({ method: "GET" }));
   });
 });
 

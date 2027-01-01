@@ -1,0 +1,145 @@
+{
+  "chromium": "151.0.7922.34",
+  "labels": [
+    "Got it"
+  ],
+  "desktopCompared": true,
+  "results": [
+    {
+      "name": "home-320",
+      "count": 17,
+      "overflow": 0,
+      "passed": 17,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "how-it-works-320",
+      "count": 17,
+      "overflow": 0,
+      "passed": 17,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "pricing-320",
+      "count": 11,
+      "overflow": 0,
+      "passed": 11,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "privacy-320",
+      "count": 11,
+      "overflow": 0,
+      "passed": 11,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "what-is-skipwait-320",
+      "count": 24,
+      "overflow": 0,
+      "passed": 24,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "home-390",
+      "count": 17,
+      "overflow": 0,
+      "passed": 17,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "how-it-works-390",
+      "count": 17,
+      "overflow": 0,
+      "passed": 17,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "pricing-390",
+      "count": 11,
+      "overflow": 0,
+      "passed": 11,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "privacy-390",
+      "count": 11,
+      "overflow": 0,
+      "passed": 11,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "what-is-skipwait-390",
+      "count": 24,
+      "overflow": 0,
+      "passed": 24,
+      "clipped": 0,
+      "overlap": 0,
+      "missedPixels": 0
+    },
+    {
+      "name": "home-1280",
+      "count": 16,
+      "overflow": 0,
+      "unchanged": 16,
+      "boxesChanged": 0,
+      "hitChanged": 0,
+      "textChanged": 0
+    },
+    {
+      "name": "how-it-works-1280",
+      "count": 17,
+      "overflow": 0,
+      "unchanged": 17,
+      "boxesChanged": 0,
+      "hitChanged": 0,
+      "textChanged": 0
+    },
+    {
+      "name": "pricing-1280",
+      "count": 11,
+      "overflow": 0,
+      "unchanged": 11,
+      "boxesChanged": 0,
+      "hitChanged": 0,
+      "textChanged": 0
+    },
+    {
+      "name": "privacy-1280",
+      "count": 11,
+      "overflow": 0,
+      "unchanged": 11,
+      "boxesChanged": 0,
+      "hitChanged": 0,
+      "textChanged": 0
+    },
+    {
+      "name": "what-is-skipwait-1280",
+      "count": 24,
+      "overflow": 0,
+      "unchanged": 24,
+      "boxesChanged": 0,
+      "hitChanged": 0,
+      "textChanged": 0
+    }
+  ],
+  "failures": []
+}

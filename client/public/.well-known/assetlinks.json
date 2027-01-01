@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "me.skipwait.app",
+      "sha256_cert_fingerprints": [
+        "83:DF:34:76:1E:8C:FE:79:35:6E:EC:7F:84:89:D4:1F:84:51:CD:2B:52:11:4B:4B:F1:7D:29:84:4E:7B:B1:BD"
+      ]
+    }
+  }
+]

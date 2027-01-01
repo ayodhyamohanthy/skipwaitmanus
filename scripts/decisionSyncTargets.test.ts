@@ -1,4 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import { describe, expect, it } from "vitest";
 import { decisionRows, parseRow } from "./decisionsTable.mjs";
 
@@ -13,7 +15,7 @@ const table = new Set(
 const files = new Set(
   readdirSync(new URL("../docs/decisions", import.meta.url)).filter(name => /^D-\d+\.md$/.test(name)).map(name => name.slice(0, -3)),
 );
-const assignments = JSON.parse(readFileSync(new URL("../docs/plans/assignments.json", import.meta.url), "utf8"));
+const assignments = readRowRegister(fileURLToPath(new URL("../docs/plans/rows", import.meta.url)));
 const tasks: { id: string; syncedTo?: string }[] = assignments.tasks ?? assignments;
 
 describe("every syncedTo resolves to a decision, wherever that decision lives", () => {

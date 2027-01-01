@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { entrySnapshots, landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
+import { entrySnapshots, landingIsland, landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../shared/planFamily";
+import { FREE_PLAN } from "../shared/planCatalog";
 import { escapeHtml } from "./prerenderSeo";
 
 const template =
@@ -126,13 +128,19 @@ describe("breadcrumbs point at real pages", () => {
 
 describe("crawlable landing and public snapshots", () => {
   it("writes the goal landing's headline, hero, role entry points, and every explore link", () => {
-    const html = landingSnapshot(policyLinks);
+    // PERF-hero-static-island: the header and the hero moved into the island, outside #root. The cold page is
+    // island plus snapshot, which is what a crawler reads - so the assertions stay on the same user-visible
+    // content, read from where it now lives, rather than on the island merely existing.
+    const html = `${landingIsland()}${landingSnapshot(policyLinks)}`;
     // The concept h1: two light lines plus the visually hidden continuation, then the wordmark slot.
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
-    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    // Both the phone and desktop have the same field before the bundle loads.
-    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(3);
+    // PERF-hero-static-island: the island's hero is responsive, so the cold page carries ONE headline, ONE wordmark
+    // slot and ONE search field, visible at every width - the phone half no longer repeats the hero. The content is
+    // the same as before; what changed is that it is not duplicated per half.
+    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(1);
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(2);
     expect(html).not.toContain("data-sw-bar-tab");
     expect(html).toContain(GLOBAL_LANDING.seekerSubmit);
     expect(html).toContain(GLOBAL_LANDING.rules[0].line);
@@ -170,9 +178,10 @@ describe("crawlable landing and public snapshots", () => {
 
   it("sends every employee-verify CTA in the public snapshots through the referrer's door (D-973)", () => {
     const all = [...publicSnapshots(), ...entrySnapshots()];
-    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify"]) {
+    for (const route of ["/explore", "/wall", "/referrer", "/sign-in", "/verify", "/referrer-setup", "/referrer-home", "/queue", "/referrer/find-candidates", "/referrer/wall-link", "/suggest-company", "/circles"]) {
       const snapshot = all.find(item => item.route === route)!;
       expect(snapshot.markup, route).not.toContain('href="/referrer"');
+      expect(snapshot.markup, route).not.toContain('href="/verify"');
       expect(snapshot.markup, route).toContain('href="/refer"');
     }
     // The wall's post-opportunity link stays: that page now goes through the door itself.
@@ -216,13 +225,29 @@ describe("crawlable landing and public snapshots", () => {
     expect(help.markup).not.toMatch(/credit/i);
   });
 
-  it("describes /explore with the launch companies the page lists, and links every company page", () => {
+  // EXPLORE-snapshot-copy (D-1280): the first paint of /explore and /explore?q=... is the
+  // current goal UI copy ("Get referred."), not the old Kit heading, and its tab title is
+  // the one the live page sets ("Find a referral"), so neither changes on hydration.
+  it("describes /explore with the current goal copy, keeps every company page linked, and drops the old Kit copy", () => {
     const explore = publicSnapshots().find(snapshot => snapshot.route === "/explore")!;
-    const names = new Intl.ListFormat("en-US", { type: "conjunction" }).format(LAUNCH_COMPANY_SEED.map(company => company.name));
-    expect(explore.description).toBe(`Request a referral at ${names}.`);
-    expect(explore.markup).toContain("<h1>Where would you love to work next?</h1>");
+    const entry = route("/explore");
+    expect(entry.title).toBe("Find a referral");
+    expect(explore.title).toBe("Find a referral");
+    expect(explore.description).toBe(entry.description);
+    expect(explore.description).not.toContain("Wipro, Neutrinos, TCS, and Merkle");
+    expect(explore.markup).toContain("<h1>Get referred.</h1>");
+    expect(explore.markup).toContain("Ask a verified employee. Your name and resume stay private until they accept.");
+    expect(explore.markup).toContain("Search a job title, a company or paste a job link.");
+    expect(explore.markup).toContain('placeholder="Job title, company or job link"');
+    expect(explore.markup).not.toContain("Where would you love to work next?");
+    expect(explore.markup).not.toContain("Start with a company.");
+    expect(explore.markup).not.toContain("Explore companies");
     for (const company of LAUNCH_COMPANY_SEED) expect(explore.markup).toContain(`href="/explore/${company.slug}"`);
+    expect(explore.markup).toContain('href="/refer"');
     expect(landingSnapshot(policyLinks)).toContain('href="/explore"');
+    const html = renderPublicPage(template, entry, explore.markup);
+    expect(html).toContain("<title>Find a referral — skipwait.me</title>");
+    expect(html).toContain(`<meta name="description" content="${entry.description}" />`);
   });
 
   // WALL-front (D-568 (3)(d), D-569): the wall snapshot is the curl-readable Referrals offered page.
@@ -247,7 +272,9 @@ describe("crawlable landing and public snapshots", () => {
     // anyone at a company is open to referrals.
     const availability = /open to referral requests?|available referrers?|availability(?! varies)|people at these companies|open doors? at launch/i;
     for (const publicRoute of PUBLIC_ROUTES) expect(publicRoute.description, publicRoute.route).not.toMatch(availability);
-    const snapshot = landingSnapshot(policyLinks);
+    // The h1 is in the island now, so the D-176 check covers the whole cold page: neither half may advertise
+    // employee availability.
+    const snapshot = `${landingIsland()}${landingSnapshot(policyLinks)}`;
     expect(snapshot).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(snapshot).not.toMatch(availability);
     const home = readFileSync(join(__dirname, "..", "client/src/pages/Home.tsx"), "utf8");
@@ -316,6 +343,37 @@ describe("public footer and /plans title say referral, never credit (D-588)", ()
   });
 });
 
+// PLANS-snapshot-verified-card (D-90000, D-219 (3), D-079, D-443, D-153): the /plans snapshot is
+// the HTML a no-JS reader, a crawler or an LLM reads, so it states the verified-card free-allowance
+// condition and no carry-forward like every other money surface.
+describe("the /plans snapshot states the verified-card free-allowance condition (D-90000)", () => {
+  const plans = () => publicSnapshots().find(snapshot => snapshot.route === "/plans")!;
+
+  it("names the verified card, no carry-forward and the open-request cap while the card check is on", () => {
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    const markup = plans().markup;
+    expect(markup).toContain("with a verified card");
+    expect(markup).not.toMatch(/no card needed/i);
+    expect(markup).toContain("no carry-forward");
+    expect(markup).toContain(`up to ${FREE_PLAN.openRequests} can be open at once`);
+  });
+
+  it("keeps the /plans snapshot in referral words, never credits (D-588)", () => {
+    expect(plans().markup).not.toMatch(/\bcredits?\b/i);
+  });
+});
+
+// MONEY-free-card-claims (D-150000, D-219 (3), D-079): the production /employer snapshot states the free
+// allowance too, so it carries the same verified-card condition while the card check is on.
+describe("the /employer snapshot states the verified-card free-allowance condition (D-150000)", () => {
+  it("carries the condition while the card check is on", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
+    expect(employer.markup).toContain("with a verified card");
+    expect(employer.markup).not.toMatch(/no card needed/i);
+  });
+});
+
 // D-048-F-static-frame: the prerender path never fetches, with every goal
 // surface id forced on (VITE_GOAL_SURFACES=all), and each page still renders
 // its own text. A page that starts fetching during prerender fails here
@@ -354,6 +412,98 @@ describe("home snapshot trust and matching copy (D-323)", () => {
     expect(howItWorks).toContain("FAIR");
     for (const retired of ["your ask", "Review asks", "One referral on skipwait.me", "Your odds"]) {
       expect(html).not.toContain(retired);
+    }
+  });
+});
+
+// COPY-ask-words-request-path (D-180, D-173, D-1750): seeker-request surfaces say referral request, never the noun ask.
+describe("COPY-ask-words-request-path: the request path says referral request, never the noun ask", () => {
+  it("the /skippy and /request snapshots and the /request description use referral words", () => {
+    const snapshots = entrySnapshots();
+    const skippy = snapshots.find(page => page.route === "/skippy");
+    const request = snapshots.find(page => page.route === "/request");
+    expect(skippy?.markup).toContain("<h1>Get your referral request ready.</h1>");
+    expect(skippy?.markup).not.toContain("Get your ask ready.");
+    expect(request?.markup).toContain("Start a referral request with the job link you shared.");
+    expect(request?.markup).toContain('<a href="/ask">');
+    expect(request?.markup).not.toContain("Open the ask form");
+    const requestRoute = route("/request");
+    expect(requestRoute.description).toBe("Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.");
+    expect(requestRoute.description.length).toBeLessThanOrEqual(160);
+  });
+});
+
+// COPY-onboarding-ask-words (D-180, D-5400): the no-JS /onboarding snapshot uses the public noun "referral request".
+describe("COPY-onboarding-ask-words: the /onboarding snapshot calls the referral request a referral request", () => {
+  it("carries the referral-request wording and none of the old ask phrases", () => {
+    const onboarding = entrySnapshots().find(page => page.route === "/onboarding");
+    expect(onboarding?.markup).toContain("after they accept your referral request");
+    expect(onboarding?.markup).not.toContain("accept your ask");
+  });
+});
+
+// I18N-chrome-locale: the header is chrome, not page copy, so "Sign in" was the one string a Spanish
+// or Portuguese visitor still met in English in the first screen they saw. The label now comes from the
+// landing content like the nav links beside it, which also fixes the prerendered island and snapshot.
+describe("locale landings translate their header chrome", () => {
+  // The header renders in the island (see landingIsland), not in the #root snapshot, so the island is
+  // where the served HTML carries this label.
+  it("gives the Spanish island the Spanish sign-in label", () => {
+    expect(landingIsland("es")).toContain("Iniciar sesión");
+    expect(landingIsland("es")).not.toContain(">Sign in<");
+  });
+
+  it("gives the Portuguese island the Portuguese sign-in label", () => {
+    expect(landingIsland("pt-BR")).toContain("Entrar");
+    expect(landingIsland("pt-BR")).not.toContain(">Sign in<");
+  });
+
+  it("leaves the English landing on the English label", () => {
+    expect(landingIsland("en")).toContain(">Sign in<");
+  });
+});
+
+// I18N-skip-link-served: the skip link is the first Tab stop on every page and it is written in the SPA
+// template, so every route shipped the English words inside a Spanish or Portuguese document - and with no
+// lang of its own, a screen reader read them with Spanish phonetics. renderPublicPage rewrites it per route.
+describe("the served skip link speaks the document's language", () => {
+  // The real artefact, not a stand-in: this reads the SPA template the build actually rewrites. A
+  // hand-written anchor here would pass while client/index.html drifted, which is the one failure
+  // this test exists to catch.
+  const templateHtml = readFileSync(join(__dirname, "../client/index.html"), "utf8");
+
+  it("finds the anchor in the real template, so the assertions below are about the shipped markup", () => {
+    expect(templateHtml).toMatch(/<a[^>]*id="sw-skip-link"[^>]*>Skip to main content<\/a>/);
+  });
+
+  it("writes the Spanish label into the /es document", () => {
+    const html = renderPublicPage(templateHtml, route("/es"), "<main>hola</main>");
+    expect(html).toContain("Saltar al contenido principal");
+    expect(html).not.toContain("Skip to main content");
+    // Translated, so the anchor needs no own-language declaration.
+    expect(html).not.toMatch(/<a[^>]*id="sw-skip-link"[^>]*\blang=/);
+  });
+
+  it("writes the Portuguese label into the /pt-br document", () => {
+    const html = renderPublicPage(templateHtml, route("/pt-br"), "<main>olá</main>");
+    expect(html).toContain("Pular para o conteúdo principal");
+    expect(html).not.toContain("Skip to main content");
+  });
+
+  it("leaves the English label on the English page", () => {
+    const html = renderPublicPage(templateHtml, route("/"), "<main>hi</main>");
+    expect(html).toContain("Skip to main content");
+  });
+});
+
+// I18N-crawler-nav-own-language: the screen-reader-only site nav is English in every locale because it
+// links to English pages. It must say so on itself rather than inherit lang="es" or lang="pt-BR".
+describe("the crawler-only site nav declares its own language", () => {
+  it("carries lang=en on the localised snapshots", () => {
+    for (const locale of ["es", "pt-BR"] as const) {
+      const snapshot = landingSnapshot(policyLinks, undefined, locale);
+      expect(snapshot).toContain('aria-label="More of skipwait.me" class="sr-only" lang="en"');
+      expect(snapshot).toContain('<div class="sr-only" lang="en">');
     }
   });
 });

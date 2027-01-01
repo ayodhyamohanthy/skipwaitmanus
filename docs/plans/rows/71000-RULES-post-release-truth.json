@@ -1,0 +1,33 @@
+{
+  "id": "RULES-post-release-truth",
+  "title": "A rules request released by its poster (step back, 48h claim lapse, 5-day/8-day referred lapse) reopens to pending with referrerId null and writes the poster's own referralRequestPasses row (server/db.ts:5436-5457, 5223-5246, 5275-5301), so the poster is excluded by their pass row (inbox :3913, preview :4033-4044, claimed detail :5617) while D-517 (4) excludes every colleague (rulesRequestExcludesViewer:2779-2781), leaving a pending request nobody can open or decide (no-expiry keeps it pending) — while the referrer and seeker notices (shared/alertCopy.ts:151-205), the conversation (ReferrerConversation.tsx:269,388) and the rules-post composer and sent screen (Ask.tsx:287, useAskComposer.tsx:233-234,1077) say it opened to other verified employees — close a released rules request truthfully with the credit released, and make the rules-post copy say what really happens, with red-first tests (D-71000, D-517 (4), D-038, D-147, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-71000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/RULES-post-release-truth.md",
+  "lane": "rules-post-release-truth",
+  "branch": "agent/queue/rules-post-release-truth",
+  "owns": [
+    "server/db.ts",
+    "server/referrerAskView.ts",
+    "shared/alertCopy.ts",
+    "shared/alertCopy.test.ts",
+    "server/postRulesDecision.test.ts",
+    "server/db.referredDeadline.test.ts",
+    "server/db.referralTimers.test.ts",
+    "server/referrerAskView.test.ts",
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/ReferrerConversation.rules.test.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore/useAskComposer.sentCopy.test.ts",
+    "client/src/pages/ask.test.tsx",
+    "docs/plans/RULES-post-release-truth.md",
+    "docs/plans/rows/71000-RULES-post-release-truth.json"
+  ],
+  "note": "D-71000 CEO review (D-085, D-515 stand-in, referrer journey — sign-in, review, accept), 30 Dec 2026, origin/main 4be2b81723; code read. Evidence: D-517 (4) sends a rules request to its poster alone with no colleague release (rulesRequestExcludesViewer server/db.ts:2779-2781, firstLookExcludesViewer :2783-2787, inbox marker :3937, preview :4033-4044, email recipients :3688-3708; creation sets posterKeepsRequest/firstLookReferrerId :3477-3482 and answers firstLook:true :3564) and its rationale says the timers close such a request. All three release paths reopen a rules request to pending with referrerId null and write a poster pass row: stepBackFromReferral :5436-5457 (transition :5449, pass row stepped_back :5453, notice :5454), lapseClaimTx :5223-5246 (transition :5237, pass row lapsed_claim :5243, notice :5244; it already selects askRulesVersion at :5224 and skips the colleague notice at :5238-5239), lapseReferredTx :5275-5301 (transition :5292, pass row lapsed_referred :5296, notice :5297; does not select askRulesVersion). The poster's pass row hides the request from their inbox (.where isNull(referralRequestPasses.id) :3913), preview (:4033-4044) and claimed detail (row.passId check :5617), colleagues stay excluded by rulesRequestExcludesViewer, firstLookReferrerId is never cleared, and ASK_NO_EXPIRY_ENABLED=true (shared/askNoExpiry.ts:15) keeps it pending: a pending rules request no one can open, accept or pass. Copy says the opposite: shared/alertCopy.ts:151-205 (claimLapsedReferrerNotice :151, referredLapsedReferrerNotice :165, stepBackReferrerNotice :172, claimLapsedSeekerNotice :179, referredLapsedSeekerNotice :193, stepBackSeekerNotice :200 all say open again/went back to other verified employees at the company); ReferrerConversation.tsx:269 and :388 (open to your colleagues); Ask.tsx:286-288 (postSelection line under the PostRulesGate :184-190 says after 24 hours other verified referrers can pick it up); useAskComposer.tsx:211-237 sentAskDetail firstLook branch :233-234 called at :1077 with firstLook:created.firstLook. Tests today: server/postRulesDecision.test.ts:143-206 covers poster-only preview/inbox and the named-rule decline, not the release paths; shared/alertCopy.test.ts:65-96 pins plain wording only; useAskComposer.sentCopy.test.ts:8 covers plain firstLook; ask.test.tsx has no rules-post line; ReferrerConversation.rules.test.tsx covers pre-accept rules only. Not covered: no row, packet, decision or open PR names released rules requests, stranded pending requests or the rules-post sent-screen line (rows, decisions and open PRs checked 30 Dec 2026; D-9997/D-9998 are the explicit rules decline copy, D-7100/D-886/D-893 and row 988 are the pre-decision display/decline). Fix per packet docs/plans/RULES-post-release-truth.md: in server/db.ts stepBackFromReferral/lapseClaimTx/lapseReferredTx, when hasAskRulesVersion(askRulesVersion), close to declined (allowedFrom pending/approved, existing action and operation key for idempotency, patch referrerId null, referrerMessage null, firstLookReferrerId null, firstLookUntil null), no poster pass row, no colleague notice, release the seeker's charge once through the ledger refund path, truthful rules notices in shared/alertCopy.ts; plain requests keep today's reopen and notices; add rulesPost boolean to the accepted claimed-detail view (server/db.ts select :5608, server/referrerAskView.ts, client/src/lib/threadApi.ts) and pick rules copy in ReferrerConversation.tsx; Ask.tsx rules-post line and useAskComposer sentAskDetail rulesPost branch; red-first tests in server/db.referredDeadline.test.ts, server/db.referralTimers.test.ts, shared/alertCopy.test.ts, server/postRulesDecision.test.ts, server/referrerAskView.test.ts, client/src/pages/explore/useAskComposer.sentCopy.test.ts, client/src/pages/ask.test.tsx and client/src/pages/conversation/ReferrerConversation.rules.test.tsx. No schema, migration, route, switch, env key, dependency, price, money-rule, login, identity, privacy, legal-text or ranking change."
+}

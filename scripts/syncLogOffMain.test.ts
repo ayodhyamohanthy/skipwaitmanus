@@ -66,7 +66,8 @@ describe("SYNC-LOG-off-main deploy audit trail", () => {
   it("preserves the release gate, deploy, live verification and incident notification", () => {
     for (const step of [
       "Require green CI on this exact commit",
-      "Deploy to Cloudflare Pages",
+      "Smoke the preview before it can become production",
+      "Publish the tested output to production",
       "Verify live site carries the deployed commit",
       "Notify sync status",
     ]) {

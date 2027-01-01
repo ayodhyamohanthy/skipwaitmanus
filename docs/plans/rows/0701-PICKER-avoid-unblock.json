@@ -1,0 +1,19 @@
+{
+  "id": "PICKER-avoid-unblock",
+  "title": "Respect avoid when continuing an existing unblock stage (issue #740)",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-avoid-unblock.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-avoid-unblock",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PROCESS-review-gate",
+    "PICKER-architect-landing"
+  ],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskAvoidUnblock.test.ts"
+  ]
+}

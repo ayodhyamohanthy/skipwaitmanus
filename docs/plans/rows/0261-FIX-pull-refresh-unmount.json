@@ -1,0 +1,18 @@
+{
+  "id": "FIX-pull-refresh-unmount",
+  "title": "Red main 5c6d016d: pull-to-refresh never sets state after unmount, and its tests unmount every hook",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "tier": 2,
+  "lane": "fix-pull-refresh-unmount",
+  "branch": "agent/queue/fix-main-5c6d016d",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [],
+  "owns": [
+    "client/src/hooks/usePullToRefresh.ts",
+    "client/src/hooks/usePullToRefresh.test.ts"
+  ],
+  "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+  "epic": "ROADMAP"
+}

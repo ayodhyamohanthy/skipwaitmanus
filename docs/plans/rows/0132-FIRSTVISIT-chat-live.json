@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-chat-live",
+  "title": "Chat messages appear on the other person's open conversation within seconds",
+  "tier": 2,
+  "lane": "firstvisit-chat",
+  "branch": "agent/queue/firstvisit-chat-live",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/conversation/",
+    "client/src/components/conversation/"
+  ],
+  "note": "Packet §2.23."
+}

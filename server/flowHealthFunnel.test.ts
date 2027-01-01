@@ -2,7 +2,7 @@
 // decisions from the durable request history, not the row's current shape. Counts only: no
 // person, email or request text enters or leaves this module.
 import { describe, expect, it } from "vitest";
-import { buildFlowHealthFunnel, type FlowHealthFunnelRequest } from "./flowHealthFunnel";
+import { buildFlowHealthFunnel, FLOW_HEALTH_TRANSITION_ACTIONS, type FlowHealthFunnelRequest } from "./flowHealthFunnel";
 
 const request = (id: number, status: string, referrerId: number | null, waitingForCoverage = false) => ({ id, status, referrerId, waitingForCoverage });
 const transition = (referralRequestId: number, action: string) => ({ referralRequestId, action });
@@ -62,6 +62,24 @@ describe("flow health referral funnel (D-637)", () => {
   it("counts legacy approved and declined statuses with no transition events", () => {
     const funnel = buildFlowHealthFunnel([request(11, "approved", 1), request(12, "declined", 1)], []);
     expect(funnel).toMatchObject({ requestsClaimed: 2, decisionsRecorded: 2 });
+  });
+
+  it("does not count a rules request closed by a release transition as a recorded decision (D-180000)", () => {
+    // claim lapse: the claim is real, the lapse is not a decision
+    const claimLapse = buildFlowHealthFunnel([request(40, "declined", 9)], [transition(40, "claim"), transition(40, "claim_lapse")]);
+    expect(claimLapse).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 0 });
+    // an approved rules request that lapses/step-backs keeps its real approve decision
+    for (const action of ["step_back", "referred_lapse"] as const) {
+      const accepted = buildFlowHealthFunnel([request(41, "declined", 9)], [transition(41, "claim"), transition(41, "approve"), transition(41, action)]);
+      expect(accepted, action).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+    }
+    // explicit decline and legacy declined with no transitions still count decided
+    expect(buildFlowHealthFunnel([request(42, "declined", 9)], [transition(42, "claim"), transition(42, "decline")])).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+    expect(buildFlowHealthFunnel([request(43, "declined", 9)], [])).toMatchObject({ requestsClaimed: 1, decisionsRecorded: 1 });
+  });
+
+  it("reads the rules release actions in the funnel transition set (D-180000)", () => {
+    expect(FLOW_HEALTH_TRANSITION_ACTIONS).toEqual(expect.arrayContaining(["claim_lapse", "step_back", "referred_lapse"]));
   });
 
   it("ignores transitions for ids outside the filtered request list", () => {
@@ -176,5 +194,16 @@ describe("flow health referral funnel real-ask scope (D-807)", () => {
     expect(buildFlowHealthFunnel([ask(1, { companyDomain: "SkipWait.ME" })], [], ["skipwait.me"]))
       .toEqual({ requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 });
     expect(buildFlowHealthFunnel([ask(2)], [])).toEqual({ requestsCreated: 1, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 1 });
+  });
+
+  it("excludes operator-domain account emails from the real-ask scope (D-900000000000)", () => {
+    const funnel = buildFlowHealthFunnel([
+      ask(1, { email: "seeker@acme.com" }),
+      ask(2, { email: "ops@skipwait.me" }),
+      ask(3, { email: "qa@reviewer.skipwait.me" }),
+      ask(4, { email: "sub@careers.skipwait.me" }),
+      ask(5),
+    ], [], operator);
+    expect(funnel).toEqual({ requestsCreated: 2, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 2 });
   });
 });

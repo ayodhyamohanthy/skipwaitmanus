@@ -1,0 +1,30 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-548",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-pricing-consistency",
+  "title": "/plans, /pricing, /premium, the free tier and /developers say the same true thing about what is on sale",
+  "tier": 1,
+  "lane": "firstvisit-pricing",
+  "branch": "agent/queue/firstvisit-pricing-consistency",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/PlansV2.tsx",
+    "client/src/components/plans/",
+    "client/src/pages/goal/developers/",
+    "client/src/pages/goal/premium/",
+    "client/src/pages/goal/pricing/",
+    "shared/planFamily.ts",
+    "shared/moneyCopy.ts"
+  ],
+  "note": "Packet §2.13. No price changes (D-219).",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

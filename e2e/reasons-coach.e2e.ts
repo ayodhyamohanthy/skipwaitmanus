@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type BrowserContext, type Page } from "playwright/test";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { REASONS_COACH_HELP, REASONS_COACH_LIMIT_MESSAGE } from "../shared/reasonsCoach";
+import { settleConsent } from "./consent";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const coachPath = resolve(root, "shared/reasonsCoach.ts");
@@ -42,7 +43,7 @@ let serverProcess: ReturnType<typeof spawn> | undefined;
 let base = "";
 
 test.beforeAll(async () => {
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
   serverProcess = spawn(process.execPath, [serverScript], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   serverProcess.stderr?.on("data", chunk => { stderr += String(chunk); });
@@ -68,7 +69,7 @@ test.afterAll(async () => {
       serverProcess?.once("exit", () => { clearTimeout(timer); resolveExit(undefined); });
     });
   }
-  expect(readFileSync(coachPath, "utf8")).toContain("export const REASONS_COACH_ENABLED = false;");
+  expect(readFileSync(coachPath, "utf8")).toContain('export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);');
 });
 
 async function openContext(browser: Browser, width: number, state: State): Promise<BrowserContext> {
@@ -127,6 +128,11 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     // VOUCH-evidence (D-572) released: the composer reads saved verified employers; none here.
     if (url.pathname === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (url.pathname === "/api/account/signup-language" && method === "POST") return route.fulfill({ status: 204, body: "" });
+    // D-1245: the shell reports the closed campaign labels once per account per device; nothing to record here.
+    if (url.pathname === "/api/account/signup-attribution" && method === "POST") return route.fulfill({ status: 204, body: "" });
+    // FUNNEL-drawer-open: opening the drawer reports one closed-set step to the public counter, which answers 204
+    // whether it counted or not. Intentional, so it is answered here rather than recorded as an unmocked request.
+    if (url.pathname === "/api/funnel/step" && method === "POST") return route.fulfill({ status: 204, body: "" });
     if (url.pathname.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     // OFFER-early-bird-release (D-474): the released Claim offer check reads the banded offer; off here.
     if (url.pathname === "/api/chargebee/banded/offer") return json(200, { onSale: false });
@@ -153,7 +159,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
 }
 
 async function fillAsk(page: Page) {
-  const link = page.getByLabel("Job link");
+  // The /explore search box is labelled "Job title, company or job link", which Playwright's
+  // substring label match also resolves, so the composer field is anchored at the start.
+  const link = page.getByLabel(/^Job link/);
   await link.fill("https://careers.wipro.com/jobs/1234567-product-designer");
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);
@@ -181,6 +189,7 @@ test("shipped switch off: neither real mount shows a coach control, and Send is 
     try {
       const page = await context.newPage();
       await page.goto(`${base}/ask?coach-proof=off`, { waitUntil: "domcontentloaded" });
+      await settleConsent(page);
       await page.getByRole("heading", { name: "Get referred." }).waitFor();
       await fillAsk(page);
       await expect(page.getByRole("button", { name: "Sharpen this" })).toHaveCount(0);

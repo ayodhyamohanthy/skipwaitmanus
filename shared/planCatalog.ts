@@ -26,6 +26,8 @@
  *
  * Amounts are minor units (cents for USD, paise for INR). Changeable data.
  */
+import { bookAmounts, bookAmountsBoth, planTermKey, type PriceBookPlanId } from "./priceBooks";
+
 export type CatalogTier = "free" | "keep_warm" | "start" | "momentum" | "land";
 export const CATALOG_TIER_ORDER: readonly CatalogTier[] = ["free", "keep_warm", "start", "momentum", "land"];
 
@@ -72,11 +74,10 @@ export type CatalogPlan = {
   prices: Partial<Record<CatalogInterval, Record<CatalogCurrency, number>>>;
 };
 
-const usd = (dollars: number) => Math.round(dollars * 100);
-const inr = (rupees: number) => rupees * 100;
-const pass = (usd30: number, inr30: number, usd90: number, inr90: number): CatalogPlan["prices"] => ({
-  "30d": { USD: usd(usd30), INR: inr(inr30) },
-  "90d": { USD: usd(usd90), INR: inr(inr90) },
+/** A pass plan's two terms, read from the price books (shared/priceBooks.ts) rather than written here twice. */
+const planPrices = (plan: PriceBookPlanId): CatalogPlan["prices"] => ({
+  "30d": bookAmountsBoth(planTermKey(plan, "30d")),
+  "90d": bookAmountsBoth(planTermKey(plan, "90d")),
 });
 
 /** A sold plan: every catalog plan except Free. */
@@ -143,12 +144,12 @@ export function singleCreditRetired(args: { currency: CatalogCurrency; anyPackAv
 }
 
 export const CATALOG_PLANS: readonly PaidCatalogPlan[] = [
-  { id: "keep_warm", tier: "keep_warm", level: 1, label: "Keep warm", levelLabel: null, creditsPerMonth: 4, openRequests: 5, carryover: 1, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: false, prices: { yearly: { USD: usd(29), INR: inr(999) } } },
-  { id: "start", tier: "start", level: 1, label: "Start", levelLabel: null, creditsPerMonth: 10, openRequests: 8, carryover: 1, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: false, prices: pass(8, 299, 19, 699) },
-  { id: "momentum", tier: "momentum", level: 1, label: "Momentum", levelLabel: null, creditsPerMonth: 36, openRequests: 15, carryover: 3, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: true, prices: pass(24, 999, 59, 2_499) },
-  { id: "land_focus", tier: "land", level: 1, label: "Land", levelLabel: "Focus", creditsPerMonth: 120, openRequests: 30, carryover: "subscribed", humanTime: { writtenReviews: 1, liveSessions: 0, hours: 0 }, byApplication: false, recommended: false, prices: pass(100, 5_999, 249, 13_999) },
-  { id: "land_sprint", tier: "land", level: 2, label: "Land", levelLabel: "Sprint", creditsPerMonth: 300, openRequests: 50, carryover: "subscribed", humanTime: { writtenReviews: 1, liveSessions: 1, hours: 0 }, byApplication: false, recommended: false, prices: pass(200, 11_999, 499, 27_999) },
-  { id: "land_concierge", tier: "land", level: 3, label: "Land", levelLabel: "Concierge", creditsPerMonth: 1_000, openRequests: 75, carryover: "subscribed", humanTime: { writtenReviews: 0, liveSessions: 0, hours: 6 }, byApplication: true, recommended: false, prices: pass(750, 34_999, 1_990, 84_999) },
+  { id: "keep_warm", tier: "keep_warm", level: 1, label: "Keep warm", levelLabel: null, creditsPerMonth: 4, openRequests: 5, carryover: 1, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: false, prices: { yearly: bookAmountsBoth(planTermKey("keep_warm", "yearly")) } },
+  { id: "start", tier: "start", level: 1, label: "Start", levelLabel: null, creditsPerMonth: 10, openRequests: 8, carryover: 1, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: false, prices: planPrices("start") },
+  { id: "momentum", tier: "momentum", level: 1, label: "Momentum", levelLabel: null, creditsPerMonth: 36, openRequests: 15, carryover: 3, humanTime: NO_HUMAN_TIME, byApplication: false, recommended: true, prices: planPrices("momentum") },
+  { id: "land_focus", tier: "land", level: 1, label: "Land", levelLabel: "Focus", creditsPerMonth: 120, openRequests: 30, carryover: "subscribed", humanTime: { writtenReviews: 1, liveSessions: 0, hours: 0 }, byApplication: false, recommended: false, prices: planPrices("land_focus") },
+  { id: "land_sprint", tier: "land", level: 2, label: "Land", levelLabel: "Sprint", creditsPerMonth: 300, openRequests: 50, carryover: "subscribed", humanTime: { writtenReviews: 1, liveSessions: 1, hours: 0 }, byApplication: false, recommended: false, prices: planPrices("land_sprint") },
+  { id: "land_concierge", tier: "land", level: 3, label: "Land", levelLabel: "Concierge", creditsPerMonth: 1_000, openRequests: 75, carryover: "subscribed", humanTime: { writtenReviews: 0, liveSessions: 0, hours: 6 }, byApplication: true, recommended: false, prices: planPrices("land_concierge") },
 ];
 
 /** The intervals a plan is sold for, in catalog order. */
@@ -176,11 +177,11 @@ export type CreditPack = {
  * Purchased credits never expire and never affect referral access or queue position.
  */
 export const CREDIT_PACKS: readonly CreditPack[] = [
-  { id: "pack_2", credits: 2, prices: { INR: inr(99) }, firstPack: true, recommended: false },
-  { id: "pack_5", credits: 5, prices: { USD: usd(5) }, firstPack: true, recommended: false },
-  { id: "pack_25", credits: 25, prices: { USD: usd(22), INR: inr(1_199) }, firstPack: false, recommended: true },
-  { id: "pack_60", credits: 60, prices: { USD: usd(48), INR: inr(2_599) }, firstPack: false, recommended: false },
-  { id: "pack_150", credits: 150, prices: { USD: usd(105), INR: inr(5_999) }, firstPack: false, recommended: false },
+  { id: "pack_2", credits: 2, prices: bookAmounts("pack_2"), firstPack: true, recommended: false },
+  { id: "pack_5", credits: 5, prices: bookAmounts("pack_5"), firstPack: true, recommended: false },
+  { id: "pack_25", credits: 25, prices: bookAmounts("pack_25"), firstPack: false, recommended: true },
+  { id: "pack_60", credits: 60, prices: bookAmounts("pack_60"), firstPack: false, recommended: false },
+  { id: "pack_150", credits: 150, prices: bookAmounts("pack_150"), firstPack: false, recommended: false },
 ];
 
 export function catalogPackById(id: unknown): CreditPack | undefined {
@@ -211,8 +212,8 @@ export type HumanSession = { id: HumanSessionId; label: string; detail: string; 
 
 /** Reviewers are never employees of, or skipwait.me referrers for, the seeker's target company. */
 export const HUMAN_SESSIONS: readonly HumanSession[] = [
-  { id: "written_review", label: "Written expert review", detail: "Returned within 48 hours", prices: { USD: usd(49), INR: inr(799) } },
-  { id: "live_session", label: "Live 45-minute session", detail: "Mock interview or search strategy", prices: { USD: usd(99), INR: inr(1_499) } },
+  { id: "written_review", label: "Written expert review", detail: "Returned within 48 hours", prices: bookAmountsBoth("written_review") },
+  { id: "live_session", label: "Live 45-minute session", detail: "Mock interview or search strategy", prices: bookAmountsBoth("live_session") },
 ];
 
 export function humanSessionById(id: unknown): HumanSession | undefined {

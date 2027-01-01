@@ -116,3 +116,78 @@ describe("location filter options (FIRSTVISIT-location-facets)", () => {
     expect(facets).toEqual(bruteForce(entries, Object.keys(facets)));
   });
 });
+
+describe("JOBS-place-word-inside-name: facet counts never count a place inside another place's name", () => {
+  // Live 31 Dec 2026 (API b6953ef31): "York, England, United Kingdom" was offered with 4,266 jobs, every one at
+  // New York, because its count read the word "york" inside "New York".
+  const places = () => createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      source,
+      { ...source, file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt" },
+      { ...source, file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt" },
+    ],
+    places: [
+      country(1, "United Kingdom", "GB"), country(2, "United States", "US"), country(3, "France", "FR"),
+      country(4, "Canada", "CA"),
+      region(10, "England", "GB.ENG", "GB"), region(11, "New York", "US.NY", "US"), region(12, "Pennsylvania", "US.PA", "US"),
+      region(13, "Louisiana", "US.LA", "US"), region(14, "Centre-Val de Loire", "FR.24", "FR"),
+      region(15, "Ontario", "CA.08", "CA"),
+      city(100, "York", "GB", "GB.ENG", 153_717), city(101, "York", "US", "US.PA", 44_800),
+      city(102, "New York City", "US", "US.NY", 8_804_190), city(103, "New Orleans", "US", "US.LA", 389_617),
+      city(104, "Orléans", "FR", "FR.24", 116_238), city(105, "Toronto", "CA", "CA.08", 2_794_356),
+    ],
+  })));
+  const entries = [
+    entry(["New York"], 40), entry(["San Francisco", "New York"], 30), entry(["New York, NY"], 20),
+    entry(["York, England"], 2), entry(["New Orleans, LA"], 9), entry(["Orléans, France"], 1),
+  ];
+
+  it("counts York, England's own jobs only, and each option equals what choosing it shows", () => {
+    const resolver = places();
+    const facets = jobPlaceFacets(entries, resolver);
+    expect(facets["York, England, United Kingdom"]).toBe(2);
+    for (const [label, count] of Object.entries(facets)) {
+      const matches = resolver.matcher(label);
+      expect(count, label).toBe(entries.filter(item => matches(item.locations, item.workMode)).reduce((sum, item) => sum + item.count, 0));
+    }
+    const orleans = Object.entries(facets).find(([label]) => label.startsWith("Orléans"));
+    expect(orleans?.[1]).toBe(1);
+  });
+
+  // BUG-7547: the live job with "North York" and "Ontario, Canada" as separate location entries counted under
+  // "York, England, United Kingdom" (API 74fda109b, 31 Dec 2026); the facet must count exactly what the filter shows.
+  it("BUG-7547: never counts North York beside Ontario, Canada under York, England", () => {
+    const resolver = places();
+    const entries = [entry(["North York", "Ontario, Canada"], 2), entry(["York, England, United Kingdom"], 1)];
+    const facets = jobPlaceFacets(entries, resolver);
+    expect(facets["York, England, United Kingdom"]).toBe(1);
+    for (const [label, count] of Object.entries(facets)) {
+      const matches = resolver.matcher(label);
+      expect(count, label).toBe(entries.filter(item => matches(item.locations, item.workMode)).reduce((sum, item) => sum + item.count, 0));
+    }
+  });
+
+  // BUG-7481: the live strings that still counted under "York, England, United Kingdom" after #7418
+  // (API a4a5d436d, 31 Dec 2026: 51 New York / North York jobs of 52).
+  it("never counts the live New York / North York strings under York, England", () => {
+    const resolver = places();
+    const live = [
+      entry(["New York City Metropolitan Area"], 33),
+      entry(["3409-G LLC: New York City"], 9),
+      entry(["New York Metropolitan Area"], 4),
+      entry(["North York (Toronto)"], 2),
+      entry(["New York City Metro"], 1),
+      entry(["New York hubs."], 1),
+      entry(["global hubs (London, New York or San Francisco)"], 1),
+      entry(["York, England, United Kingdom"], 1),
+    ];
+    const facets = jobPlaceFacets(live, resolver);
+    expect(facets["York, England, United Kingdom"]).toBe(1);
+    for (const [label, count] of Object.entries(facets)) {
+      const matches = resolver.matcher(label);
+      expect(count, label).toBe(live.filter(item => matches(item.locations, item.workMode)).reduce((sum, item) => sum + item.count, 0));
+    }
+  });
+});

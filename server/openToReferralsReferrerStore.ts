@@ -49,6 +49,7 @@ export type OpenReferralProfileRecord = {
   readonly accountType: string | null;
   readonly workEmailDomain: string | null;
   readonly workEmailVerifiedAt: Date | null;
+  readonly workEmailBouncedAt: Date | null;
 };
 
 export type OpenReferralDirectoryCompanyRecord = {
@@ -189,6 +190,7 @@ function createDrizzleTransaction(tx: OpenReferralReferrerTx): OpenReferralRefer
       const rows = await tx.select({
         userId: profiles.userId, accountType: profiles.accountType,
         workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+        workEmailBouncedAt: profiles.workEmailBouncedAt,
       }).from(profiles).where(eq(profiles.userId, userId)).limit(1).for("share");
       return rows[0] ?? null;
     },

@@ -1,0 +1,21 @@
+{
+  "id": "SEC-deps-nov24",
+  "title": "Patch the six high dependency advisories on main (vite, undici, follow-redirects) inside their current majors, and let Dependabot patch updates (and devDependency minors) auto-merge on green required CI (D-388)",
+  "row": "D-191",
+  "packet": "docs/plans/SEC-deps-nov24.md",
+  "tier": 2,
+  "lane": "deps",
+  "branch": "agent/queue/sec-deps-nov24",
+  "status": "done",
+  "syncedTo": "D-388",
+  "dependsOn": [],
+  "owns": [
+    "package.json",
+    "pnpm-lock.yaml",
+    ".github/workflows/dependabot-auto-merge.yml",
+    ".github/dependabot.yml",
+    "scripts/dependabotAutoMerge.test.ts",
+    "docs/plans/SEC-deps-nov24.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-388). GitHub reports 26 vulnerabilities on main (8 high); pnpm audit on 84d697b1: 6 high (vite <=7.3.6, undici <8.12.2 on four paths, follow-redirects <=1.16.1), 14 moderate, 4 low. Dependabot PRs #1462 and #1463 open since Nov 22. Version bumps, lockfile and the auto-merge workflow only; stop and report if a bump breaks a type or test. Lands on green required CI (D-370)."
+}

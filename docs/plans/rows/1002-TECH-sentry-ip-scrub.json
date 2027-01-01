@@ -1,0 +1,21 @@
+{
+  "row": "TECH-sentry-ip-scrub",
+  "packet": "docs/plans/TECH-sentry-ip-scrub.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "TECH-sentry-ip-scrub",
+  "title": "Sentry never receives the caller's IP on a sampled transaction",
+  "tier": 1,
+  "lane": "tech-sentry-ip-scrub",
+  "branch": "agent/instinct/sentry-ip-scrub",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/TECH-sentry-ip-scrub.md",
+    "docs/plans/assignments.json",
+    "shared/telemetryScrub.ts",
+    "server/telemetryScrub.test.ts",
+    "server/sentryPrivacy.test.ts"
+  ],
+  "note": "17 Dec: the OpenTelemetry http instrumentation on @sentry/node 10.75 puts the caller's address in http.client_ip on every sampled transaction; the shared scrubber had no address rule, so the visitor IP shipped on 10% of traffic. Address attributes are now dropped, proven by a real-SDK test that fails without the change."
+}

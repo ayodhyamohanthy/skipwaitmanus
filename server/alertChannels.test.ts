@@ -98,7 +98,7 @@ describe("ALERTS channels storage declarations match migration 0172", () => {
       "destinationHint", "isActive", "verifiedAt", "verificationCodeHash", "verificationExpiresAt",
       "verificationAttempts", "verificationSentAt", "createdAt", "updatedAt",
     ]);
-    expect(alertChannelDestinations.channel.getSQLType()).toContain("enum('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
+    expect(alertChannelDestinations.channel.getSQLType()).toContain("ENUM('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(alertChannelDestinations.destinationCiphertext.getSQLType()).toBe("text");
     expect(alertChannelDestinations.destinationLookup.getSQLType()).toContain("char(64) CHARACTER SET ascii COLLATE ascii_bin");
     expect(alertChannelDestinations.destinationHint.getSQLType()).toContain("varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
@@ -129,7 +129,7 @@ describe("ALERTS channels storage declarations match migration 0172", () => {
       "leaseExpiresAt", "attemptCount", "sentAt", "createdAt", "updatedAt",
     ]);
     expect(alertChannelDeliveries.utcDay.getSQLType()).toContain("char(10) CHARACTER SET ascii COLLATE ascii_bin");
-    expect(alertChannelDeliveries.status.getSQLType()).toContain("enum('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
+    expect(alertChannelDeliveries.status.getSQLType()).toContain("ENUM('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin");
     expect(alertChannelDeliveries.leaseOwner.getSQLType()).toContain("char(36) CHARACTER SET ascii COLLATE ascii_bin");
     expect(alertChannelDeliveries.leaseExpiresAt.getSQLType()).toBe("datetime(3)");
     expect(config.indexes.map(index => [index.config.name, Boolean(index.config.unique), index.config.columns.map(column => ("name" in column ? column.name : ""))])).toEqual([

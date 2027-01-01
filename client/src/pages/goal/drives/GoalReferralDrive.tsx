@@ -140,9 +140,10 @@ function CoHostSection({ drive, companyName }: { drive: PublicReferralDrive; com
     }
   };
 
+  const verifyHref = `/verify?returnTo=${encodeURIComponent(`/drive/${drive.slug}`)}`;
   const verifyCard = (
     <div>
-      <Link href="/verify" className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Verify your work email</Link>
+      <Link href={verifyHref} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-[3px]">Verify your work email</Link>
       <p className="mt-1 text-g-meta text-g-ink-3">Verify your {companyName} work email to co-host. {ENDORSEMENT_NOTE}</p>
     </div>
   );
@@ -203,7 +204,7 @@ function RoleRequestAction({ drive, role, primary = false }: { drive: PublicRefe
   if (href) {
     return (
       <GoalButton variant={primary ? "primary" : "outline"} size={primary ? "md" : "sm"} touch={primary ? "large" : "default"} asChild>
-        <Link href={href} aria-label={primary ? undefined : `Request referral for ${role.title}`}>{label}</Link>
+        <Link href={href} onClick={() => saveAskPrefill({ companySlug: null, targetRoleUrl: role.roleUrl ?? "", note: "" })} aria-label={primary ? undefined : `Request referral for ${role.title}`}>{label}</Link>
       </GoalButton>
     );
   }

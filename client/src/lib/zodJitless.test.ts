@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 import "./zodJitless";
 import { z } from "zod";
 
@@ -38,5 +39,40 @@ describe("Zod in the browser bundle (BUG-3042)", () => {
     const main = fs.readFileSync(path.join(__dirname, "..", "main.tsx"), "utf8");
     const firstImport = main.split("\n").find(line => line.startsWith("import "));
     expect(firstImport).toBe('import "./lib/zodJitless";');
+  });
+});
+
+// PERF-zod-eval-csp-report (D-1370): the 26 Dec goal-common chunk constructs Zod schemas at module
+// scope before main.tsx's zodJitless config call runs, so the flag has to be set in <head> by an
+// external same-origin script before any module evaluates.
+describe("Zod jitless head bootstrap (PERF-zod-eval-csp-report)", () => {
+  const clientRoot = path.join(__dirname, "..", "..");
+  type GlobalZodConfig = { jitless?: boolean; memoizer?: Record<string, never> };
+
+  it("loads the external same-origin /zod-jitless.js in <head> before the entry module, without blocking paint", () => {
+    const html = fs.readFileSync(path.join(clientRoot, "index.html"), "utf8");
+    const tag = html.match(/<script\s+src="\/zod-jitless\.js"[^>]*><\/script>/);
+    expect(tag, "client/index.html loads /zod-jitless.js").not.toBeNull();
+    // PERF-zod-jitless-blocking (29 Dec 2026): a plain classic script in <head> blocks first paint on every
+    // route. It has to be deferred - and deferred is safe for the flag, because a deferred classic script and
+    // a module script both run after parsing in document order, so this one still executes before the entry
+    // module that follows it. Both halves are asserted: deferred, and earlier in the document.
+    expect(tag![0], "/zod-jitless.js is deferred, so it never blocks first paint").toContain("defer");
+    const entry = html.indexOf('<script type="module" src="/src/main.tsx"></script>');
+    expect(entry, "the entry module script is in client/index.html").toBeGreaterThan(-1);
+    expect(html.indexOf(tag![0])).toBeLessThan(entry);
+    // An external file, not inline: the container CSP is script-src 'self' with no 'unsafe-inline'.
+    expect(tag![0]).not.toContain("__zod_globalConfig");
+  });
+
+  it("sets __zod_globalConfig.jitless before any module can probe, keeping existing keys", () => {
+    const script = fs.readFileSync(path.join(clientRoot, "public", "zod-jitless.js"), "utf8");
+    const withExisting: { __zod_globalConfig?: GlobalZodConfig } = { __zod_globalConfig: { memoizer: {} } };
+    runInNewContext(script, { window: withExisting });
+    expect(withExisting.__zod_globalConfig?.jitless).toBe(true);
+    expect(withExisting.__zod_globalConfig?.memoizer).toEqual({});
+    const fresh: { __zod_globalConfig?: GlobalZodConfig } = {};
+    runInNewContext(script, { window: fresh });
+    expect(fresh.__zod_globalConfig?.jitless).toBe(true);
   });
 });

@@ -5,7 +5,9 @@
 // never publicly cached (so it can never masquerade as "no such company").
 import type { Express } from "express";
 import { SEARCH_RATE_LIMIT, searchQuerySchema, type SearchResponse } from "../shared/search";
+import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { incrementFunnelStep } from "./funnelCounter";
 import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
@@ -16,6 +18,8 @@ export type SearchRouteDeps = {
   now?: () => number;
   /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
   reachWitness?: ReachWitnessIssuer;
+  /** ANALYTICS-search-executed-route: one aggregate row per admitted search, the same boundary as /api/jobs/results. */
+  countSearch?: (source: JourneySource, device: JourneyDevice, nowMs: number) => Promise<boolean> | boolean;
 };
 
 const WINDOW_MS = 60_000;
@@ -24,6 +28,7 @@ const MAX_CLIENTS = 5_000;
 export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
   const hits = new Map<string, { start: number; count: number }>();
   const now = deps.now ?? (() => Date.now());
+  const countSearch = deps.countSearch ?? ((source: JourneySource, device: JourneyDevice, at: number) => incrementFunnelStep("search_executed", source, device, at));
   let calls = 0;
 
   app.get("/api/search", async (req, res) => {
@@ -46,6 +51,17 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
       return res.status(429).set("Cache-Control", "no-store").json({ error: "Too many searches. Wait a minute and try again." });
     }
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
+
+    // ANALYTICS-search-executed-route: an admitted search is counted once here, so the one-box search
+    // the landing bar hands to /explore counts like /jobs. Invalid and rate-limited requests returned
+    // above; crawlers are dropped, the words are never touched and a counter failure is swallowed.
+    if (!isBotUserAgent(req.get("user-agent"))) {
+      const source = classifySource(req.get("referer"), req.get("host"));
+      const device = classifyDevice(req.get("user-agent"));
+      try {
+        void Promise.resolve(countSearch(source, device, at)).catch(() => undefined);
+      } catch { /* best effort */ }
+    }
 
     try {
       // The extra arguments travel only when asked for, so every other call is exactly as before.

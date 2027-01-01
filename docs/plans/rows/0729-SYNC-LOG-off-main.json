@@ -1,0 +1,23 @@
+{
+  "id": "SYNC-LOG-off-main",
+  "title": "Keep the deploy log without pushing to main (the D-082 ruleset refuses the bot's push)",
+  "row": "D-082",
+  "packet": "docs/plans/SYNC-LOG-off-main.md",
+  "tier": 2,
+  "lane": "deploy-workflows",
+  "branch": "agent/queue/sync-log-off-main",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [],
+  "note": "D-263 packet docs/plans/SYNC-LOG-off-main.md: the Web deploy records its result in the run summary (as deploy-api.yml does), never a push to main; deploy-pages.yml drops contents: write; sync-guard.yml and design-gate.yml retire (D-212 (7)). Tier 2 (deploy workflow). D-373 (6): the REL-rollback-skew edge is removed (D-370 (2) removed D-314 (3)'s reason, and the remaining drill changes no file); integrate main into #1378 and land on green required CI.",
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    ".github/workflows/sync-guard.yml",
+    ".github/workflows/design-gate.yml",
+    "scripts/append-sync-log.sh",
+    "scripts/syncLogOffMain.test.ts",
+    "docs/SYNC_LOG.md",
+    "docs/SYNC_SYSTEM.md",
+    "docs/DESIGN_SYSTEM_SPEC.md"
+  ]
+}

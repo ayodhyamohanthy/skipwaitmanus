@@ -19,6 +19,7 @@ import { createAlertChannelDelivery } from "../server/alertChannelsDelivery";
 import { createAlertChannelsStore } from "../server/alertChannelsStore";
 import { ALERT_CHANNELS_PATH, WHATSAPP_WEBHOOK_PATH } from "../shared/alertChannels";
 import { devSignIn, expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.ALERT_CHANNELS_CAPTURE_DIR ? join(ROOT, process.env.ALERT_CHANNELS_CAPTURE_DIR) : null;
@@ -42,9 +43,30 @@ type CaptureResult = { state: string; width: number; overflow: number; a11y: str
 
 const overflowOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/**
+ * One failure line per violation, then a block per node: target, html, axe's failure summary, the checks'
+ * measured data and the related nodes. A selector alone cannot say whether a target was too small or
+ * something was covering it, and that ambiguity cost a night. Keep this shape identical in all six copies.
+ */
 async function a11yViolations(page: Page): Promise<string[]> {
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return result.violations.map(violation => `${violation.id} (${violation.impact}): ${violation.nodes.map(node => `${node.target.join(" ")} <${node.html.slice(0, 120)}>`).join(" | ")}`);
+  const checks = (node: { any?: unknown[]; all?: unknown[]; none?: unknown[] }) =>
+    [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])] as Array<{ id?: string; data?: unknown; relatedNodes?: Array<{ target?: unknown[] }> }>;
+  return result.violations.map(violation => [
+    `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(" ")).join(" | ")}`,
+    ...violation.nodes.map(node => {
+      const own = checks(node);
+      const related = [...new Set(own.flatMap(check => (check.relatedNodes ?? []).map(item => (item.target ?? []).join(" ")).filter(Boolean)))];
+      const data = own.filter(check => check.data !== undefined).map(check => `${check.id}: ${JSON.stringify(check.data)}`);
+      return [
+        `  target: ${node.target.join(" ")}`,
+        `  html: ${node.html}`,
+        `  why: ${(node.failureSummary ?? "").replace(/\s+/g, " ").trim()}`,
+        ...(data.length ? [`  data: ${data.join(" ; ")}`] : []),
+        ...(related.length ? [`  related: ${related.join(" | ")}`] : []),
+      ].join("\n");
+    }),
+  ].join("\n"));
 }
 
 async function captureState(page: Page, state: string, viewport: (typeof WIDTHS)[number], results: CaptureResult[]): Promise<void> {
@@ -122,6 +144,7 @@ for (const viewport of WIDTHS) {
         await fx.update(users).set({ canonicalPersonId: created }).where(eq(users.id, seeker.id));
       }
       await page.goto("/settings?section=notifications");
+      await settleConsent(page);
       await expect(page.getByRole("heading", { name: "Alerts beyond email" })).toBeVisible();
       const section = page.locator('[data-skipwait-screen="alert-channels"]');
       await expect(section.getByText(/At most one channel message a day/i)).toBeVisible();

@@ -165,3 +165,52 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
     expect(response.body.revenue.banded).toEqual({ totalsByCurrency: [], byKind: [], byPlan: [] });
   });
 });
+
+describe("legacy credit-pack totals follow the billing site (ADMIN-revenue-legacy-site, D-1550)", () => {
+  const siteSeed = () => store.reset([
+    [paymentFulfillments, [
+      fulfillment({ id: 21, providerEventId: "ev_21", providerInvoiceId: "pinv_21", providerHostedPageId: "php_21", checkoutIntentId: "pci_21", amount: 39600, currency: "INR", status: "credited", billingSite: "live" }),
+      fulfillment({ id: 22, providerEventId: "ev_22", providerInvoiceId: "pinv_22", providerHostedPageId: "php_22", checkoutIntentId: "pci_22", amount: 9900, currency: "INR", status: "credited", billingSite: "test" }),
+      fulfillment({ id: 23, providerEventId: "ev_23", providerInvoiceId: "pinv_23", providerHostedPageId: "php_23", checkoutIntentId: "pci_23", amount: 9900, currency: "INR", status: "refunded", billingSite: "test" }),
+      fulfillment({ id: 24, providerEventId: "ev_24", providerInvoiceId: "pinv_24", providerHostedPageId: "php_24", checkoutIntentId: "pci_24", amount: 3900, currency: "INR", status: "refunded", billingSite: "live" }),
+      // Older unstamped rows keep counting in either environment.
+      fulfillment({ id: 25, providerEventId: "ev_25", providerInvoiceId: "pinv_25", providerHostedPageId: "php_25", checkoutIntentId: "pci_25", amount: 1500, currency: "USD", status: "credited" }),
+      fulfillment({ id: 26, providerEventId: "ev_26", providerInvoiceId: "pinv_26", providerHostedPageId: "php_26", checkoutIntentId: "pci_26", amount: 500, currency: "USD", status: "refunded" }),
+    ]],
+  ]);
+
+  it("live mode counts live-stamped and unstamped legacy rows and excludes the test-stamped row", async () => {
+    siteSeed();
+    const live = await getRevenueSummary();
+    expect(live.byProvider).toEqual([
+      { provider: "chargebee", currency: "INR", totalAmount: 39600, count: 1 },
+      { provider: "chargebee", currency: "USD", totalAmount: 1500, count: 1 },
+    ]);
+    expect(live.totalsByCurrency).toEqual([
+      { currency: "INR", totalAmount: 39600, count: 1 },
+      { currency: "USD", totalAmount: 1500, count: 1 },
+    ]);
+    expect(live.refundedTotalByCurrency).toEqual([
+      { currency: "INR", totalAmount: 3900, count: 1 },
+      { currency: "USD", totalAmount: 500, count: 1 },
+    ]);
+  });
+
+  it("test mode counts only the test-stamped row and excludes the live-stamped one", async () => {
+    siteSeed();
+    vi.stubEnv("BILLING_ENV", "test");
+    const test = await getRevenueSummary();
+    expect(test.byProvider).toEqual([
+      { provider: "chargebee", currency: "INR", totalAmount: 9900, count: 1 },
+      { provider: "chargebee", currency: "USD", totalAmount: 1500, count: 1 },
+    ]);
+    expect(test.totalsByCurrency).toEqual([
+      { currency: "INR", totalAmount: 9900, count: 1 },
+      { currency: "USD", totalAmount: 1500, count: 1 },
+    ]);
+    expect(test.refundedTotalByCurrency).toEqual([
+      { currency: "INR", totalAmount: 9900, count: 1 },
+      { currency: "USD", totalAmount: 500, count: 1 },
+    ]);
+  });
+});

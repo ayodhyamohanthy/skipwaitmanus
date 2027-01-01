@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { apiPathsOf, classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
-import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 // DEPLOY-api-catch-up (D-541): a Deploy API run refused while main CI was cancelled or red ships by
 // itself once a later main CI is green, never over a rollback or a real deploy failure.
@@ -12,6 +13,8 @@ const CATCH_UP = workflowText("deploy-api-catch-up.yml");
 
 const LIVE = "a".repeat(40);
 const HEAD = "b".repeat(40);
+// The web's own push paths, read from deploy-pages.yml the same way the decision reads them.
+const WEB = webPathsOf(workflowText("deploy-pages.yml"));
 const base = {
   ciConclusion: "success",
   ciEvent: "push",
@@ -21,6 +24,7 @@ const base = {
   liveSha: LIVE,
   liveIsAncestor: true,
   changedFiles: ["docs/DEPLOY.md", "server/db.ts"],
+  webPaths: WEB,
   paths: apiPathsOf(readFileSync(new URL("../scripts/classify-api-changes.sh", import.meta.url), "utf8")),
   rollback: "none",
   activeDeploy: false,
@@ -58,6 +62,12 @@ describe("the owed-deploy decision", () => {
   });
   it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
     expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
+  });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): live run 53010093764 shipped and verified 8d3245d67 but
+  // concluded failure on the deliberately non-blocking red-fallback-check job; the catch-up must not read that as
+  // a person-only failure.
+  it("deploys after a shipped run whose only failure was the red-fallback-check warning", () => {
+    expect(decideApiCatchUp({ ...base, newestFinished: "shipped-with-warning" })).toMatchObject({ deploy: true, notice: false });
   });
   // DEPLOY-throttle was removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys, so a deploy
   // that finished three minutes ago no longer holds the next one back.
@@ -102,8 +112,28 @@ describe("the owed-deploy decision", () => {
   it("skips with a warning when the live commit is not an ancestor of the head", () => {
     expect(decideApiCatchUp({ ...base, liveIsAncestor: false })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/not an ancestor/) });
   });
-  it("skips when nothing on an API path changed since the live commit", () => {
-    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  it("skips when nothing on an API path or a web path changed since the live commit", () => {
+    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  });
+  // DEPLOY-client-only-merge (29 Dec 2026, owner): the web deploys the commit the live API runs, so a merge that
+  // touches only client paths has no route to the live site unless the API deploy carries it.
+  it("deploys for a client-only change, because the web cannot ship it otherwise", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.notice).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change, but 1 web-path file\(s\) changed, e\.g\. client\/src\/App\.tsx/);
+    expect(decision.reason).toMatch(/client-only merge/);
+  });
+  it("does not deploy for a change on neither path, even with the API behind", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "docs/plans/ROW.json"] });
+    expect(decision.deploy).toBe(false);
+    expect(decision.reason).toMatch(/no API-path change/);
+  });
+  it("still treats an API-path change as the primary reason when both paths changed", () => {
+    const decision = decideApiCatchUp({ ...base, changedFiles: ["server/db.ts", "client/src/App.tsx"] });
+    expect(decision.deploy).toBe(true);
+    expect(decision.reason).toMatch(/1 API-path file\(s\) changed, e\.g\. server\/db\.ts/);
+    expect(decision.reason).not.toMatch(/client-only merge/);
   });
   it("skips with a warning while a rollback is in force or under way", () => {
     expect(decideApiCatchUp({ ...base, rollback: "in-force" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/rollback is in force/) });
@@ -113,7 +143,7 @@ describe("the owed-deploy decision", () => {
     expect(decideApiCatchUp({ ...base, activeDeploy: true })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/already queued or running/) });
   });
   it("skips with a warning when the newest Deploy API run failed after its release gate passed", () => {
-    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/failed after its release gate/) });
+    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, waiting: true, reason: expect.stringMatching(/failed after its release gate/) });
   });
   it("checks in the packet's order: the first failing check names the skip", () => {
     const all = { ...base, ciConclusion: "failure", liveSha: null, rollback: "in-force", activeDeploy: true, newestFinished: "failed-after-gate" };
@@ -207,6 +237,29 @@ describe("classifyNewestFinished", () => {
     expect(classifyNewestFinished({ conclusion: "failure", jobs: jobs("success", "failure") })).toBe("failed-after-gate");
     expect(classifyNewestFinished({ conclusion: "cancelled", jobs: jobs("success", "cancelled") })).toBe("failed-after-gate");
   });
+  // DEPLOY-red-fallback-keeps-shipping (1 Jan 2027): run 53010093764 shipped and verified 8d3245d67 (release-gate,
+  // reviewer-reset-preflight, source-retirement, migrate-db and deploy all success) and concluded failure only on
+  // the deliberately non-blocking red-fallback-check alarm. That is a shipped run, not failed-after-gate.
+  it("is shipped-with-warning when the gate and deploy succeeded and only red-fallback-check failed", () => {
+    const shipped = [
+      { name: "resolve-target", conclusion: "success" },
+      { name: "red-fallback-check", conclusion: "failure" },
+      { name: "release-gate", conclusion: "success" },
+      { name: "reviewer-reset-preflight", conclusion: "success" },
+      { name: "source-retirement", conclusion: "success" },
+      { name: "migrate-db", conclusion: "success" },
+      { name: "deploy", conclusion: "success" },
+      { name: "behind-check / behind", conclusion: "success" },
+    ];
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: shipped })).toBe("shipped-with-warning");
+  });
+  it("stays failed-after-gate when a blocking job after the gate failed or was cancelled beside the warning", () => {
+    const warning = { name: "red-fallback-check", conclusion: "failure" };
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "migrate-db", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "source-retirement", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: [...jobs("success", "success"), { name: "reviewer-reset-preflight", conclusion: "failure" }, warning] })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: [...jobs("success", "success"), { name: "deploy", conclusion: "cancelled" }, warning] })).toBe("failed-after-gate");
+  });
 });
 
 describe("the catch-up workflow", () => {
@@ -217,12 +270,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
   it("lets the newest CI completion decide, per head (D-865)", () => {
-    // The group is the surface, not the head: a group carrying the head sha is a new group on every push, so
-    // an older queued catch-up is never superseded and every push stacks one more run (measured 21 Dec 2026:
-    // two Deploy API catch-up runs queued at once for two different heads). The catch-up itself still skips a
-    // head that an earlier run already decided (scripts/catchUpOncePerHead.mjs), and that check ignores a
-    // cancelled run, so a head whose only run was cancelled can still be decided.
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
+    // DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head. Surface-keyed, an arrival for one
+    // head cancelled the run deciding a different head, so the only survivor for a head was always cancelled and
+    // the next replay found "no earlier run for this head" and decided it again (measured 28 Dec 2026: six Deploy
+    // API catch-up runs for one head, none for that head's own CI). Keyed on the head, a repeat supersedes its
+    // predecessor and the completed run stays visible to scripts/catchUpOncePerHead.mjs, so a replay skips.
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
@@ -266,8 +319,31 @@ describe("the catch-up workflow", () => {
     const catchUp = workflowText("deploy-api-catch-up.yml");
     expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
     const reconcile = workflowText("deploy-reconcile.yml");
-    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    // DEPLOY-reconcile-on-api-ship (29 Dec 2026): a deploy is not a CI run, so a reconcile that waited only for a CI
+    // completion never heard about the thing that moves the API. On 29 Dec 2026 the API shipped 506311f1c at 00:04Z
+    // and the web stayed on 3f6b3cc5c until a person dispatched it. Reconcile now also fires on a completed Deploy API
+    // run - and it still decides first: the dispatch is gated on the queue guard and the failure bound, never
+    // unconditional, which is what this assertion is about.
+    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI", "Deploy API \(Cloudflare Containers\)"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
   });
+  // DEPLOY-reconcile-on-deploy-completion (29 Dec 2026): a workflow_run caused by the Actions bot's own token raises
+  // no run, so a reconcile that listens for a completed Deploy API run never hears the deploys this repo starts
+  // itself. The deploy has to raise it, and only after it has shipped a runtime change.
+  it("raises the reconcile itself once it has shipped a runtime deploy", () => {
+    const lines = API.split("\n");
+    const marker = lines.findIndex(l => /- name: Update deployed runtime marker/.test(l));
+    const raise = lines.findIndex(l => /- name: Raise the reconcile so the web follows this deploy/.test(l));
+    expect(marker).toBeGreaterThan(-1);
+    expect(raise).toBeGreaterThan(marker);
+    const step = lines.slice(raise, raise + 6).join("\n");
+    expect(step).toContain("if: steps.changes.outputs.classification == 'runtime'");
+    expect(step).toContain("run: gh workflow run deploy-reconcile.yml --ref main");
+    // One dispatch, and it is this one: a second would double every deploy's runner spend.
+    expect(lines.filter(l => /gh workflow run deploy-reconcile\.yml/.test(l))).toEqual([
+      "        run: gh workflow run deploy-reconcile.yml --ref main",
+    ]);
+  });
+
   it("passes the API workflow selection assertion against the current dispatch-only trigger shape", () => {
     // P0-deploy-api-workflow-assert (D-932): commit 342e6ba75 removed the workflow_run trigger from
     // deploy-api.yml; the assertion script the deploy job runs must match the workflow it guards, or every
@@ -292,5 +368,28 @@ describe("the API paths the catch-up watches", () => {
 
   it("fails loudly if the classifier's runtime pattern disappears", () => {
     expect(() => apiPathsOf("no pattern here")).toThrow(/no runtime pattern/);
+  });
+});
+
+// DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): the refusal that only a person can clear used to be a line in
+// a log nobody reads, so a post-gate failure left production frozen behind a green catch-up. These pin the flag that
+// makes the workflow say so, and pin that ordinary skips do NOT set it - a summary on every quiet run would be the same
+// noise in a different place.
+describe("a refusal only a person can clear is marked, and quiet skips are not", () => {
+  it("marks the failed-after-gate refusal as waiting for a person", () => {
+    const decision = decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" });
+    expect(decision.waiting).toBe(true);
+  });
+
+  it("does not mark an ordinary skip, so the summary stays meaningful", () => {
+    const decision = decideApiCatchUp({ ...base, liveSha: base.target ?? "a".repeat(40) });
+    expect(decision.waiting === true).toBe(false);
+  });
+
+  it("writes the state and the recovery into the run summary, not only the annotation", () => {
+    const workflow = readFileSync(path.join(process.cwd(), ".github", "workflows", "deploy-api-catch-up.yml"), "utf8");
+    expect(workflow).toContain('if [ "$WAITING" = true ]');
+    expect(workflow).toContain("### Deploy API is waiting for a person");
+    expect(workflow).toContain("Run workflow, ref");
   });
 });

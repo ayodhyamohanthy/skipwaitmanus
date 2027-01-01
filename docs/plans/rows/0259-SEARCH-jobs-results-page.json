@@ -1,0 +1,32 @@
+{
+  "id": "SEARCH-jobs-results-page",
+  "title": "LinkedIn-style /jobs results page: list, detail panel, filters with counts, Apply / Ask / Save per job (Base, D-432)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 2,
+  "lane": "search-jobs-results-page",
+  "branch": "agent/queue/search-jobs-results-page",
+  "status": "done",
+  "syncedTo": "D-437",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/JobExplorer.tsx",
+    "client/src/pages/jobs/**",
+    "shared/jobsResults.ts",
+    "shared/jobsResults.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "server/_core/index.ts",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/BRIEF.md",
+    "design/goal-ui/captures/jobs-results/**",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Dec 1, D-432 (4); checked D-433–D-437, catalog behavior unchanged. Full-catalog disjunctive filters/counts, detail panel (sheet on phones), honest presence; Save omitted (savedRoles references jobs, not catalogJobs). JOBS_RESULTS_V2 off; captures 1280/390. server/_core/index.ts import/register only; mobile-shell row owns chrome. AGENTS/PRD/BRIEF updates only when runtime is added.",
+  "epic": "ROADMAP"
+}

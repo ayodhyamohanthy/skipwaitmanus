@@ -5,9 +5,12 @@ import {
   reasonsCoachMicrosSchema, reasonsCoachPolicySchema, reasonsCoachTimeSchema,
 } from "./reasonsCoachBudget";
 
-// D-264: dark build only. Enabling needs confirmed data terms, sole-provider
-// proof, a durable budget guard and the owner's word; these local caps are not it.
-export const REASONS_COACH_ENABLED = false;
+// D-264: the server is on (wrangler.jsonc:130); the web stays deliberately hidden
+// (.github/workflows/deploy-pages.yml:191). These local caps alone do not prove provider readiness.
+import { runtimeFlag } from "./runtimeFlag";
+
+// The default stays off; the deployed Worker overrides it from REASONS_COACH_ENABLED.
+export const REASONS_COACH_ENABLED = runtimeFlag("REASONS_COACH_ENABLED", false);
 export const REASONS_COACH_USER_DAILY = 5;
 export const REASONS_COACH_GLOBAL_DAILY = 200;
 export const REASONS_COACH_LIMIT_MESSAGE = "You've used today's coaching. Your reasons are fine to send as they are.";

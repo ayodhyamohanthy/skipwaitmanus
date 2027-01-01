@@ -25,6 +25,8 @@ export interface CompiledPlaceQuery {
   readonly placeIds: readonly number[];
   /** Folded whole-word terms looked for in each source location (see `foldPlaceText`). */
   readonly rawTerms: readonly string[];
+  /** D-816: the dominant city's bare name, looked for only in a source location that resolves to no place. */
+  readonly bareNameTerms: readonly string[];
 }
 
 export interface JobPlaceResolver {
@@ -32,6 +34,8 @@ export interface JobPlaceResolver {
   matcher(query: string): (locations: readonly string[], workMode?: string) => boolean;
   compile(query: string): CompiledPlaceQuery;
   option(location: string): JobPlaceOption | null;
+  /** JOBS-place-word-inside-name: whether one source location matches a compiled query's text terms. */
+  textMatches(query: CompiledPlaceQuery, location: string, siblingLocations?: readonly string[]): boolean;
   /** D-1036: the filter options a source location belongs to. One, except a bare code with two meanings ("IN" is
    *  India and Indiana), which is offered as two labelled places and never as one unlabelled option. */
   options?(location: string): JobPlaceOption[];
@@ -381,11 +385,74 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.
     const only = matches.length === 1 ? matches[0] : undefined;
     const widen = Boolean(only && parts.length > 1 && parts.slice(1).some(isRegionQualifier) && dominantCity(only));
-    const rawTerms = widen && only ? Array.from(new Set([...baseRawTerms, ...normalizedTerms(only.name)])) : baseRawTerms;
+    const bareNameTerms = widen && only ? normalizedTerms(only.name).filter(term => !baseRawTerms.includes(term)) : [];
     return Object.freeze({
       remoteOnly: remote && parts.length === 0, requireRemote: remote,
-      placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...rawTerms]),
+      placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...baseRawTerms]),
+      bareNameTerms: Object.freeze([...bareNameTerms]),
     });
+  };
+  /** BUG-7481: inside a part that names no known place, a known place name (a word n-gram that is a `byTerm` key)
+   *  containing the term but not equal to it says the part names that place ("new york" inside "new york city
+   *  metropolitan area"), unless that place lies inside one the term names ("mexico city" inside "Mexico"). */
+  const namesOtherPlace = (term: string, part: string, named: ReadonlySet<number>): boolean => {
+    const words = part.split(" ").filter(Boolean);
+    for (let size = words.length; size >= 1; size -= 1) {
+      for (let start = 0; start + size <= words.length; start += 1) {
+        if (start === 0 && size === words.length) continue;
+        const gram = words.slice(start, start + size).join(" ");
+        if (gram === term || !` ${gram} `.includes(` ${term} `) || !byTerm.has(gram)) continue;
+        if ((byTerm.get(gram) ?? []).some(place => idsOf(place).some(id => named.has(id)))) continue;
+        return true;
+      }
+    }
+    return false;
+  };
+  /** BUG-7481 ruling for "North York (Toronto)": a parenthetical that names a known place away from the term's
+   *  places names the part, unless the text outside it is the term or already names a known place ("Canada (EST)"
+   *  stays unresolved text, D-743). */
+  const parentheticalOtherPlace = (term: string, part: string, namedArea: ReadonlySet<number>): boolean => {
+    const parenthetical = part.match(/^(.*?)\(([^()]*)\)?(.*)$/);
+    if (!parenthetical) return false;
+    const outside = fold(`${parenthetical[1] ?? ""} ${parenthetical[3] ?? ""}`);
+    if (!outside || outside === term || candidatesFor(outside).length > 0) return false;
+    return candidatesFor(parenthetical[2] ?? "").some(place => !idsOf(place).some(id => namedArea.has(id)));
+  };
+  /** JOBS-place-word-inside-name: a term found only inside another known place's name names that place, not
+   *  this one ("york" in "New York", "orleans" in "New Orleans", live 31 Dec 2026: 4,266 New York jobs under
+   *  "York, England, United Kingdom"). A part that equals the term, or text that names no place, still matches;
+   *  BUG-7481: a part that names no known place as a whole still names another place when a known place name
+   *  inside it contains the term ("New York City Metropolitan Area"), or when its parenthetical does
+   *  ("North York (Toronto)"). */
+  const termIn = (term: string, location: string, siblingLocations: readonly string[] = []): boolean => {
+    if (!` ${fold(location)} `.includes(` ${term} `)) return false;
+    const locationParts = parseLocation(location).parts;
+    const containing = locationParts.map(part => ({ raw: part, folded: fold(part) }))
+      .filter(part => ` ${part.folded} `.includes(` ${term} `));
+    if (containing.length === 0) return true;
+    const named = new Set((byTerm.get(term) ?? []).map(place => place.id));
+    const namedArea = new Set<number>();
+    for (const place of byTerm.get(term) ?? []) for (const id of idsOf(place)) namedArea.add(id);
+    // A part keeps the match when it is the term, names a place inside one the term names ("Mexico City"
+    // lies in Mexico), or names no known place at all; "New York" names no York and names a New York place.
+    // BUG-7547: a separate location entry (or another part) naming a known place outside every area the term
+    // names proves an unresolved part belongs there ("North York" beside "Ontario, Canada" is not York, England).
+    return containing.some(({ raw, folded }) => {
+      if (folded === term) return true;
+      if (byTerm.has(folded)) return (byTerm.get(folded) ?? []).some(place => idsOf(place).some(id => named.has(id)));
+      if (namesOtherPlace(term, folded, named) || parentheticalOtherPlace(term, raw, namedArea)) return false;
+      const otherPlaceIds = new Set<number>();
+      for (const part of locationParts) if (part !== raw) for (const id of resolve([part]).placeIds) otherPlaceIds.add(id);
+      for (const sibling of siblingLocations) for (const id of resolve([sibling]).placeIds) otherPlaceIds.add(id);
+      return !Array.from(otherPlaceIds).some(id => !namedArea.has(id));
+    });
+  };
+  const textMatches = (query: CompiledPlaceQuery, location: string, siblingLocations: readonly string[] = []): boolean => {
+    if (query.rawTerms.some(term => termIn(term, location, siblingLocations))) return true;
+    // D-816 widens a state-qualified dominant city to stored bare-name jobs only: a source that resolves to a
+    // place ("York, PA", "New York") is judged by its places, never by sharing the city's name.
+    return query.bareNameTerms.length > 0 && query.bareNameTerms.some(term => termIn(term, location, siblingLocations))
+      && resolve([location]).placeIds.length === 0;
   };
   const matcher = (query: string) => {
     const compiled = compile(query);
@@ -394,10 +461,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       if (compiled.remoteOnly) return resolved.remote;
       if (compiled.requireRemote && !resolved.remote) return false;
       if (compiled.placeIds.some(id => resolved.placeIds.includes(id))) return true;
-      return locations.some(location => {
-        const haystack = ` ${fold(location)} `;
-        return compiled.rawTerms.some(term => haystack.includes(` ${term} `));
-      });
+      return locations.some((location, index) => textMatches(compiled, location, locations.filter((_, other) => other !== index)));
     };
   };
 
@@ -430,7 +494,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       .map(place => ({ label: labelOf(place), kind: "place" as const, name: fold(place.name), city: place.kind === "city" }));
   };
 
-  return Object.freeze({ resolve, matcher, compile, option, options });
+  return Object.freeze({ resolve, matcher, compile, option, options, textMatches });
 }
 
 let bundledResolver: Promise<JobPlaceResolver> | undefined;

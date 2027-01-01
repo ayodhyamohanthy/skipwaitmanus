@@ -38,11 +38,24 @@ import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { RESUME_REMOVED_LINE } from "@shared/referrerAskView";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
+import { NoShowConsequence } from "@/components/trust/NoShowConsequence";
+import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
+
+/** D-038-A (§4.10): the queue's own wording for the viewer's 48-hour decision deadline
+ * (MyCompanyInbox, ClaimedReview). Invalid or absent values render nothing. */
+export function decisionDueText(decisionDueAt: string | null | undefined, nowMs: number = Date.now()): string | null {
+  if (!decisionDueAt) return null;
+  const ms = Date.parse(decisionDueAt);
+  if (Number.isNaN(ms)) return null;
+  const hours = Math.ceil((ms - nowMs) / 3_600_000);
+  return hours <= 0 ? "Decision due now" : `Decide within ${hours} hour${hours === 1 ? "" : "s"}`;
+}
 
 // Pass reasons (D-052) built from the shared list, exactly as the kit decision
 // panels build them: `value` is the legacy decline reason the server routes on,
@@ -101,6 +114,8 @@ export type ReferrerConversationProps = {
   onReload: () => void;
   returnPath: string;
   passed: boolean;
+  /** D-9998: the server closed the request on this decline (a rules decline); a plain pass stays open. */
+  passedClosed?: boolean;
   /** #2078: the referrer stepped back from this accepted request; their access ended, so nothing of it is shown. */
   steppedBack?: boolean;
   /** The referrer's own name, shown to them once they accepted; null before. */
@@ -121,10 +136,21 @@ export type ReferrerConversationProps = {
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
   onStepBack: () => Promise<void>;
+  /** REFER-clarify-claim-event (D-4600): claim a deciding pending ask for review so the pre-accept question panel has a current claim event. */
+  onClaim?: (requestId: number) => Promise<void>;
 };
 
+/**
+ * REFER-consent-clearance (owner, 26 Dec 2026): a first-time visitor's consent card is fixed to the bottom of the
+ * screen, and on this page the accept group sat underneath it - visible, enabled, stable, and not tappable, which is
+ * why the same step passed in sessions that had already stored a choice and failed in sessions that had not. The job
+ * page solved the same collision by paying the band the card publishes; the step pays it here, and its scroll margin
+ * carries the band too so the focus move leaves the controls above the card rather than under it.
+ */
+const STEP_CLASS = "mt-4 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)]";
+
 export function ReferrerConversation(props: ReferrerConversationProps) {
-  const { request, role, failure, loading, onReload, returnPath, passed, viewerId, steppedBack = false } = props;
+  const { request, role, failure, loading, onReload, returnPath, passed, passedClosed = false, viewerId, steppedBack = false } = props;
   const online = useOnlineStatus();
   const phone = usePhoneWidth();
   const [pick, setPick] = useState<PassReasonCode | null>(null);
@@ -151,7 +177,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     if (stepOpen) {
       // The step's first control is the unanswered vouch radio (accept) or the reference field (referred).
       (stepRef.current?.querySelector<HTMLElement>('input[type="radio"], input[type="checkbox"], input, select, textarea, button'))?.focus({ preventScroll: true });
-      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+      // REFER-conversation-accept-step-scroll (owner, 26 Dec 2026): this move must be instant. The document sets
+      // scroll-behavior: smooth, and scrollIntoView's "auto" resolves to the element's computed value - so "auto"
+      // glides here. Measured on an S23 Ultra at 384x692: one call, then about 875px of scrolling over roughly 3.5
+      // seconds of frames, with the radio a person is aiming at moving the whole way. D-1047's focus behaviour is
+      // unchanged; only how the page arrives is.
+      stepRef.current?.scrollIntoView?.({ block: "nearest", behavior: "instant" as ScrollBehavior });
     } else if (stepWasOpen.current) openerRef.current?.focus();
     stepWasOpen.current = stepOpen;
   }, [stepOpen]);
@@ -159,11 +190,37 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     setBusy(true); setActionError("");
     try { await action(); setConfirm(null); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
   };
+  // REFER-clarify-claim-event (D-4600): the released pre-accept question panel only reads can_ask while
+  // this referrer holds a current claim event, and no live surface wrote one. Opening a deciding pending
+  // request claims it once (the server's idempotent claim:<userId> operation), then remounts the panel
+  // so it reads can_ask instead of the earlier unavailable. A refusal shows in the action error area and
+  // never blocks deciding.
+  const [claimState, setClaimState] = useState<{ requestId: number; state: "claimed" | "refused" } | null>(null);
+  const claimAttempted = useRef<number | null>(null);
+  const requestIdRef = useRef<number | null>(null);
+  requestIdRef.current = request?.id ?? null;
+  const decidingPending = request !== null && !passed && role === "referrer-pending" && stageOf(request) === "Requested" && (request.referrerId === null || (viewerId !== undefined && viewerId !== null && request.referrerId === viewerId));
+  const claimForReview = props.onClaim;
+  useEffect(() => {
+    if (!decidingPending || request === null || claimAttempted.current === request.id || !claimForReview) return;
+    const requestId = request.id;
+    claimAttempted.current = requestId;
+    void claimForReview(requestId).then(
+      () => { if (requestIdRef.current === requestId) setClaimState({ requestId, state: "claimed" }); },
+      (reason: unknown) => {
+        if (requestIdRef.current !== requestId) return;
+        setClaimState({ requestId, state: "refused" });
+        setActionError(errorText(reason, "We could not claim this request for review"));
+      },
+    );
+  }, [decidingPending, request, claimForReview]);
 
   const active = returnPath === "/inbox" ? "inbox" : "queue";
+  // D-11000 (REFER-queue-conversation-back-link): the queue is not the inbox, so its return link says so.
+  const returnLabel = returnPath === "/inbox" ? "Inbox" : returnPath === "/queue" ? "Referral queue" : "All requests";
   const back = (
     <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-      <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "All requests"}
+      <ArrowLeft aria-hidden="true" className="size-4" />{returnLabel}
     </Link>
   );
   const offlineLine = online ? null : <p role="status" className="mt-2 text-g-meta text-g-ink-2">You’re offline. Your decision and messages can send once you’re back online.</p>;
@@ -210,14 +267,14 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
     : accepted ? "You referred this person."
     : "This referral request";
 
+  // RULES-post-release-truth (D-517 (4)): an accepted rules request stays with its poster alone.
+  const rulesPost = request.rulesPost === true;
   let reason: string;
-  if (steppedBack) reason = "They’ve been told kindly, and the request is open to your colleagues. No fault.";
-  else if (passed) reason = "The request stays active for other verified employees. Your identity was never revealed.";
+  if (steppedBack) reason = rulesPost ? "They’ve been told kindly. This request stays with its poster alone, so it is closed and does not open to your colleagues. No fault." : "They’ve been told kindly, and the request is open to your colleagues. No fault.";
+  else if (passed) reason = passedClosed ? "The request is closed. The job seeker was told the rule you named - or that it was not a fit for this role. Your identity was never revealed." : "The request stays active for other verified employees. Your identity was never revealed.";
   else if (colleagueHolds) reason = `Another verified employee at ${company} is deciding on it. Nothing is needed from you.`;
-  // #831 F1: no decision deadline here. `GET /api/company-referrals/:id` serves
-  // buildClaimedAskDetailView, whose allow-list carries no decisionDueAt, so no
-  // client source can fill that line; the deadline payload belongs to the P0
-  // acceptance lane and is not promised until it is actually served.
+  // REFER-conversation-decision-deadline (D-038-A): the pending preview now serves decisionDueAt for the
+  // viewer's own claim or allocation; the queue's deadline line renders beside the heading below.
   else if (deciding) reason = referrerPendingCopy(request);
   else if (stage === "Accepted") reason = REFERRED_DEADLINE_ENABLED && request.referredDueAt
     ? `Submit it through ${company}’s official referral process, then mark it Referred by ${new Date(request.referredDueAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} so the seeker knows.`
@@ -226,6 +283,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   else if (stage === "Interviewing" || stage === "Offer" || stage === "Hired") reason = COORDINATE;
   else if (stage === "Requested") reason = referrerPendingCopy(request);
   else reason = "This request is closed. There is nothing more to do here.";
+
+  const decisionDue = deciding ? decisionDueText(request.decisionDueAt) : null;
 
   return (
     <GoalAppShell active={active} pageTitle="Conversation" referrerSurface>
@@ -240,9 +299,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-g-meta text-g-ink-2">
           <span>{request.title ?? "Referral request"}</span>
           {request.targetRoleUrl ? (
-            <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
+            <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 max-gdesk:min-h-11">Official job posting<ExternalLink aria-hidden="true" className="size-3.5" /></a>
           ) : null}
+          {/* SKIPPY-6 (D-142): the same label the queue detail shows, so a claimed ask keeps it here (QA-live-agent-seeker-approves). */}
+          {request.sentViaAssistant ? <span>Sent via the seeker&apos;s assistant</span> : null}
         </p>
+        {decisionDue ? <p data-testid="conversation-decision-due" className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{decisionDue}</GoalNum></p> : null}
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
         <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
         {accepted && request.status !== "closed" ? <AtsSubmitCard requestId={request.id} /> : null}
@@ -257,23 +319,33 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
-              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
+              <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>{returnLabel}</Link></GoalButton>
+            ) : null}
+            {/* REFER-conversation-phone-decision (D-2000000000000000000000000000000000, D-414): the pending decision
+                row sits directly under the heading, deadline and status, before the rules and the evidence, so
+                Accept & connect and Pass privately are in the first screen on a phone. */}
+            {deciding ? (
+              // REFER-pending-actions-consent-band (27 Dec 2026): the pending opener row pays the consent band the
+              // inline steps use, and its buttons carry the scroll margin too, so the fixed card on a first-visit
+              // phone leaves Accept & connect and Pass privately tappable when either the row or a button is brought
+              // into view.
+              <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
+                <GoalButton ref={openerRef} variant="primary" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
+                <GoalButton variant="ghost" size="sm" className="scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
+              </div>
             ) : null}
             {deciding ? (
               <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
             ) : null}
             {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
             {deciding ? <VouchEvidence requestId={request.id} /> : null}
-            {deciding ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <GoalButton ref={openerRef} variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "accept"} aria-controls={confirm === "accept" ? "conversation-accept-step" : undefined} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
-                <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
-              </div>
-            ) : null}
-            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
-            {deciding ? <PreAcceptQuestionPanel requestId={request.id} viewer="referrer" /> : null}
+            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch.
+                REFER-clarify-claim-event (D-4600): remounts after the review claim resolves so it reads can_ask. */}
+            {deciding ? <PreAcceptQuestionPanel key={`${request.id}:${claimState?.requestId === request.id ? claimState.state : "idle"}`} requestId={request.id} viewer="referrer" /> : null}
             {!passed && !steppedBack && stage === "Accepted" ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              // REFER-accepted-actions-consent-band (27 Dec 2026): this row pays the same consent band as the inline
+              // steps, so Mark as referred and I can’t refer this after all clear the fixed card on a first-visit phone.
+              <div className="mt-3 scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] pb-[var(--sw-consent-height,0px)] flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} aria-expanded={confirm === "referred"} aria-controls={confirm === "referred" ? "conversation-referred-step" : undefined} onClick={event => open("referred", event.currentTarget)}>Mark as referred</GoalButton>
                 {REFERRED_DEADLINE_ENABLED && request.referredDueAt && !request.extensionUsed ? <GoalButton variant="outline" size="sm" disabledReason={offline} aria-expanded={confirm === "extend"} aria-controls={confirm === "extend" ? "conversation-extend-step" : undefined} onClick={event => open("extend", event.currentTarget)}>Need 3 more days</GoalButton> : null}
                 {REFERRED_DEADLINE_ENABLED ? <GoalButton variant="ghost" size="sm" disabledReason={offline} aria-expanded={confirm === "stepback"} aria-controls={confirm === "stepback" ? "conversation-stepback-step" : undefined} onClick={event => open("stepback", event.currentTarget)}>I can’t refer this after all</GoalButton> : null}
@@ -281,11 +353,13 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             ) : null}
 
             {confirm === "accept" ? (
-              <div id="conversation-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
+              <div id="conversation-accept-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Accept this request">
                 <p className="text-g-label text-g-ink">Accept this request?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
+                {/* D-1131: the consequence, on the surface a referrer actually accepts from. */}
+                <NoShowConsequence role="referrer" className="mt-1 text-pretty text-g-meta text-g-ink-3" />
                 <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
-                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+                <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink max-gdesk:min-h-11">
                   <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4" />
                   I’ll refer only through {company}’s official process and won’t accept anything in return.
                 </label>
@@ -296,7 +370,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "referred" ? (
-              <div id="conversation-referred-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Mark as referred">
+              <div id="conversation-referred-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Mark as referred">
                 <p className="text-g-label text-g-ink">Mark as referred</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Tell the seeker you submitted this through your company’s process. Optional: add your portal’s referral confirmation or reference ID so the seeker can mention it.</p>
                 <label htmlFor="referrer-reference-id" className="mt-3 block text-g-label text-g-ink">Reference ID or referral confirmation (optional)</label>
@@ -308,7 +382,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "extend" ? (
-              <div id="conversation-extend-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Extend the deadline">
+              <div id="conversation-extend-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Extend the deadline">
                 <p className="text-g-label text-g-ink">Extend the deadline by 3 days?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">This moves your Referred deadline to 8 days from acceptance. You can only do this once per acceptance.</p>
                 <div className="mt-3 flex items-center gap-2">
@@ -318,9 +392,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               </div>
             ) : null}
             {confirm === "stepback" ? (
-              <div id="conversation-stepback-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Step back from this referral">
+              <div id="conversation-stepback-step" ref={stepRef} className={STEP_CLASS} role="group" aria-label="Step back from this referral">
                 <p className="text-g-label text-g-ink">Step back from this referral?</p>
-                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">They’ll be told kindly, and the request opens to your colleagues. No fault.</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">{rulesPost ? "They’ll be told kindly. This request stays with its poster alone, so it closes and does not open to your colleagues. No fault." : "They’ll be told kindly, and the request opens to your colleagues. No fault."}</p>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
                   <GoalButton variant="outline" size="sm" busy={busy} disabledReason={offline} onClick={() => { void run(props.onStepBack, "We could not record your step-back"); }}>Step back</GoalButton>
@@ -398,11 +472,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {request.attachments.map(file => (
                 <li key={file.id} className="text-g-meta text-g-ink">
-                  {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{file.fileName}</a> : <span>{file.fileName}</span>}
+                  {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">{file.fileName}</a> : <span>{file.fileName}</span>}
                 </li>
               ))}
             </ul>
           ) : null}
+          {accepted && request.resumeRemoved ? <p className="mt-2 text-g-meta text-g-ink-2">{RESUME_REMOVED_LINE}</p> : null}
           {accessEnded ? <p className="mt-2 text-g-meta text-g-ink-2">Resume access has ended. Message the Job Seeker here if you still need it.</p> : null}
         </section>
 
@@ -432,7 +507,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                       placeholder="Write a message…"
                       aria-label="Message"
                       maxLength={3000}
-                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem] max-gdesk:h-12"
                     />
                     <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
                   </div>
@@ -444,14 +519,16 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           </section>
         ) : null}
 
+        {accepted ? <ReferralCallPanel requestId={request.id} viewer="referrer" viewerId={viewerId} /> : null}
+
         <div className="mt-6 border-t border-g-hairline pt-4">
           <p className="text-g-meta text-g-ink">{accepted && props.ownName ? props.ownName : "You"}</p>
           <GoalVerifiedMark className="mt-1">Verified via work email</GoalVerifiedMark>
           {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
         </div>
         <p className="mt-4 text-pretty text-g-meta text-g-ink-3">
-          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={accepted && !passed ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2">Report or block</Link>
-          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2">Share proof</Link></> : null}
+          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={accepted && !passed ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Report or block</Link>
+          {accepted ? <> · <Link href="/referral-proof" className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share proof</Link></> : null}
         </p>
       </div>
     </GoalAppShell>

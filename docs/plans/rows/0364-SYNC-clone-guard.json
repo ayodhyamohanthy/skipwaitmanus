@@ -1,0 +1,22 @@
+{
+  "id": "SYNC-clone-guard",
+  "title": "One command keeps any clone and GitHub in sync: committed branch work is pushed to its own branch, main fast-forwards, merged branches are safely deleted, uncommitted work is reported and never touched (D-373, D-205)",
+  "row": "D-212",
+  "packet": "docs/plans/BRANCH-HYGIENE.md",
+  "tier": 2,
+  "lane": "repo-hygiene",
+  "branch": "agent/queue/sync-clone-guard",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [],
+  "owns": [
+    "scripts/sync-check.sh",
+    "scripts/sync-clone.mjs",
+    "scripts/syncCloneCore.mjs",
+    "scripts/syncClone.test.ts",
+    "docs/plans/BRANCH-HYGIENE.md",
+    "AGENTS.md"
+  ],
+  "note": "D-373 (5), owner Nov 21 (\"Make sure the repo is upto date automatically sync\"; \"Yes, push and land it\"). Built by Claude Code (sessions ccr-f3a4e037-1voydq and Claude Code · a71e): scripts/sync-clone.mjs with pure rules in scripts/syncCloneCore.mjs; scripts/sync-check.sh runs it; --install-timer makes it automatic every 15 minutes on a Mac. 19 tests (4 against throwaway repositories), green locally and in CI; a mutation removing the private-branch and never-force rules fails 3. Never pushes main, never forces, never publishes local/, private/ or wip/ branches or a likely secret, never touches uncommitted work.",
+  "epic": "D-212"
+}

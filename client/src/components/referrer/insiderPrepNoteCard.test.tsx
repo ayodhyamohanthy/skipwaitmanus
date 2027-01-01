@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { insiderPrepNoteRequestSchema } from "@shared/insiderPrepNote";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 const feature = vi.hoisted(() => ({ enabled: true }));
 vi.mock("@shared/insiderPrepNote", async importOriginal => {
@@ -112,12 +113,39 @@ describe("InsiderPrepNoteCard", () => {
   });
 
   it("explains a work-email step-up, a duplicate and an unavailable server in plain words", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
     routes[PATH] = (init?: RequestInit) => init?.method === "POST"
-      ? new Response(JSON.stringify({ code: "code_required", error: "Verify your work email." }), { status: 403, headers: { "content-type": "application/json" } })
+      ? new Response(JSON.stringify({ code: "work_email_code_required", error: "Confirm your work email with a code to continue." }), { status: 403, headers: { "content-type": "application/json" } })
       : new Response(JSON.stringify({ note: null }), { status: 200, headers: { "content-type": "application/json" } });
     mount();
     await fillAndSend();
     expect((await screen.findByRole("alert")).textContent).toContain("Verify your work email again to send this note.");
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("raises the work-email step-up signal when the read is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes[PATH] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
+    mount();
+    expect((await screen.findByRole("alert")).textContent).toContain("We couldn't check your interview prep note.");
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("keeps the server sentence and raises no step-up signal for a non-step-up send refusal", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    routes[PATH] = (init?: RequestInit) => init?.method === "POST"
+      ? new Response(JSON.stringify({ code: "forbidden_origin", error: "Use SkipWait to send this prep note." }), { status: 403, headers: { "content-type": "application/json" } })
+      : new Response(JSON.stringify({ note: null }), { status: 200, headers: { "content-type": "application/json" } });
+    mount();
+    await fillAndSend();
+    expect((await screen.findByRole("alert")).textContent).toContain("Use SkipWait to send this prep note.");
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
   });
 
   it("renders a referrer's prep note on the seeker side as its own card and leaves other messages plain", () => {

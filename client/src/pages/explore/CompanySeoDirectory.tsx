@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
+import { deriveCompanyInitials } from "@shared/companies";
 import { GoalAppShell } from "@/components/goal/GoalAppShell";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalEmptyState } from "@/components/goal/GoalStates";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
-import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
+import { CompanySeoRequestError, useCompanySeo, useCompanySeoMetadata, useCompanySeoRetryWait } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 import { CompanyPresence } from "./CompanyPresence";
+import { possessive } from "./jobLinkPrefill";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
@@ -37,7 +39,7 @@ function DirectoryDoor({ slug, renderPage }: Props) {
     const company: PublicCompany = {
       industry: "", location: "", functions: [], blurb: "", domains: [seoDocument.identity.domain],
       ...directory.data,
-      slug, initials: Array.from(seoDocument.name.trim()).slice(0, 2).join("").toUpperCase(),
+      slug, initials: directory.data?.initials ?? deriveCompanyInitials(seoDocument.name),
       name: seoDocument.name,
       referrerPresence: seoDocument.presence === "unknown" ? undefined : seoDocument.presence,
     };
@@ -47,14 +49,15 @@ function DirectoryDoor({ slug, renderPage }: Props) {
   if (seoNotFound || directoryNotFound) {
     // Wait for the company detail read before answering 404 to an SEO not_found, so an opening-only
     // page is not replaced by "This door doesn’t lead anywhere." while that read is still pending.
-    if (seoNotFound && directory.isPending && !directory.isError) return <DirectoryProblem pending retry={query.refetch} />;
+    if (seoNotFound && directory.isPending && !directory.isError) return <DirectoryProblem pending retry={query.refetch} error={query.error} />;
     return <DirectoryProblem notFound />;
   }
-  return <DirectoryProblem pending={query.isPending} retry={query.refetch} />;
+  return <DirectoryProblem pending={query.isPending} retry={query.refetch} error={query.error} />;
 }
 
-function DirectoryProblem({ notFound = false, pending = false, retry }: { notFound?: boolean; pending?: boolean; retry?: () => void }) {
+function DirectoryProblem({ notFound = false, pending = false, retry, error = null }: { notFound?: boolean; pending?: boolean; retry?: () => void; error?: Error | null }) {
   const online = useOnlineStatus();
+  const retryWaiting = useCompanySeoRetryWait(error);
   if (!notFound && pending && online) return <GoalAppShell active="find" pageTitle="Find a referral"><CompanyPageSkeleton /></GoalAppShell>;
   return <GoalAppShell active="find" pageTitle="Find a referral">
     <div className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
@@ -62,23 +65,43 @@ function DirectoryProblem({ notFound = false, pending = false, retry }: { notFou
       {notFound ? <GoalEmptyState className="px-0" title="This door doesn’t lead anywhere." body="The company may have moved, or the link was mistyped." />
         : <div role="alert" className="mt-6">
           <h1 className="text-g-heading text-g-ink">We couldn’t confirm this company’s current jobs.</h1>
-          <p className="mt-2 text-g-body text-g-ink-2">{online ? "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>
-          {retry ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : undefined} onClick={retry}>Try again</GoalButton> : null}
+          <p className="mt-2 text-g-body text-g-ink-2">{online ? error instanceof CompanySeoRequestError ? error.message : "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>
+          {retry ? <GoalButton variant="outline" className="mt-3" disabledReason={!online ? "Go online to try again" : retryWaiting ? "Wait for the server’s retry window before trying again" : undefined} onClick={retry}>Try again</GoalButton> : null}
         </div>}
     </div>
   </GoalAppShell>;
 }
 
-export function CompanySeoSourceState({ document, retry }: { document: DirectorySeoDocument; retry: () => void }) {
+export function CompanySeoSourceState({ document, retry, showPresence = true }: { document: DirectorySeoDocument; retry: () => void; showPresence?: boolean }) {
   const online = useOnlineStatus();
+  // COMPANY-seo-retry-rule (owner, 26 Dec 2026): whether a retry can succeed decides whether the retry is offered.
+  // unsupported_source means the careers site is not one we read, so pressing the button again cannot change the
+  // answer - it only repeats a check that is already known to fail. The copy says that instead, and the route to ask
+  // for the company is the one action that can. read_failed and source_failing are transient and keep their retry.
+  // EXPLORE-empty-source-copy (D-31750): an empty document with no source is a company we cannot read, not a
+  // checked source that returned nothing. The server render already says so and no retry can change it.
+  // COMPANY-seo-no-source-empty (D-24000): the same no-source state also offers the route to ask for the company.
+  const reason = document.state === "unavailable" ? document.reason : undefined;
+  const noSource = document.state === "empty" && document.sources.length === 0;
+  const noSourceState = reason === "unsupported_source" || noSource;
+  const retryHelps = !noSourceState;
+  const status = noSource
+    ? `We can’t read ${possessive(document.name)} job list yet. Its jobs may be on its own careers site.`
+    : document.state === "empty"
+      ? "No listed jobs were found in the latest careers-source check."
+      : reason === "unsupported_source"
+        ? `We don’t read ${document.name}’s careers site yet, so we can’t say which jobs are open.`
+        : "We couldn’t check the careers sources. This does not mean there are no jobs.";
   return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {document.name}</h2>
-    <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} />
-    <p role="status" className="mt-3 text-g-body text-g-ink-2">{document.state === "empty" ? "No listed jobs were found in the latest careers-source check." : "We couldn’t check the careers sources. This does not mean there are no jobs."}</p>
+    {showPresence ? <CompanyPresence part="line" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}
+    <p role="status" className="mt-3 text-g-body text-g-ink-2">{status}</p>
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-      <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton>
+      {retryHelps ? <GoalButton variant="ghost" flush disabledReason={!online ? "Go online to check careers sources" : undefined} onClick={retry}>Retry careers check</GoalButton> : null}
+      {noSourceState ? <Link href="/invite" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Request this company</Link> : null}
       <a href={document.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">Open {document.name}’s website<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
-    <CompanyPresence part="share" presence={document.presence} name={document.name} path={document.canonicalPath} />
+    {/* CompanyJobs below renders both presence parts too, so the fallback asks for them once. */}
+    {showPresence ? <CompanyPresence part="share" presence={document.presence} name={document.name} path={document.canonicalPath} /> : null}
   </section>;
 }

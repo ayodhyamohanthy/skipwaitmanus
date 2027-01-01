@@ -229,7 +229,7 @@ describe("queue empty state follows routing state", () => {
   it("paused referrers see the paused state with a settings path and no open-capacity button", async () => {
     stubRouting("paused");
     render(<Queue />);
-    expect(await screen.findByText("New requests are paused")).toBeTruthy();
+    expect(await screen.findByText("New referral requests are paused")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -237,17 +237,17 @@ describe("queue empty state follows routing state", () => {
   it("active referrers with the review email on see the email promise and no open-capacity button", async () => {
     stubRouting("active", true);
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. We'll email you when a private request for your company arrives.")).toBeTruthy();
-    expect(screen.queryByText(/New requests show up here/)).toBeNull();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. We'll email you when a private referral request for your company arrives.")).toBeTruthy();
+    expect(screen.queryByText(/New referral requests show up here/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
 
   it("active referrers who turned the review email off see the plain quiet line and no email promise", async () => {
     stubRouting("active", false);
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New referral requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -255,8 +255,8 @@ describe("queue empty state follows routing state", () => {
   it("keeps the plain quiet line when the email preference is unknown", async () => {
     stubRouting("active");
     render(<Queue />);
-    expect(await screen.findByText("No requests right now.")).toBeTruthy();
-    expect(screen.getByText("Enjoy the quiet. New requests show up here.")).toBeTruthy();
+    expect(await screen.findByText("No referrals to review right now.")).toBeTruthy();
+    expect(screen.getByText("Enjoy the quiet. New referral requests show up here.")).toBeTruthy();
     expect(screen.queryByText(/email you/)).toBeNull();
   });
 
@@ -294,8 +294,8 @@ describe("queue empty state follows routing state", () => {
   });
 
   const retryCases: Array<[state: "paused" | "active" | "at_capacity", expectedText: string, expectedAction: string | null]> = [
-    ["paused", "New requests are paused", "Open settings"],
-    ["active", "No requests right now.", null],
+    ["paused", "New referral requests are paused", "Open settings"],
+    ["active", "No referrals to review right now.", null],
     ["at_capacity", "Ready to help?", "Open referral capacity"],
   ];
   it.each(retryCases)("retry re-reads only the routing read and then shows the %s state", async (state, expectedText, expectedAction) => {
@@ -460,6 +460,61 @@ describe("queue empty state follows routing state", () => {
       const body = JSON.parse(String(postCall?.[1]?.body));
       expect(body.ethicsConfirmed).toBeUndefined();
     });
+  });
+});
+
+describe("REFER-queue-open-capacity-error: a failed open-capacity request stays in the at-capacity state", () => {
+  it("keeps Ready to help?, shows the server's sentence, and the retry re-posts availability/open until it succeeds", async () => {
+    let openAttempts = 0;
+    const fetchMock = stubFetch((url, init) => {
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/availability/open") && init?.method === "POST") {
+        openAttempts += 1;
+        return openAttempts === 1
+          ? { __status: 500, error: "We could not open a referral slot right now. Nothing changed." }
+          : { availability: { allocatedCount: 0 } };
+      }
+      return {};
+    });
+    render(<Queue />);
+    expect(await screen.findByText("Ready to help?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open referral capacity" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not open a referral slot right now. Nothing changed.");
+    expect(screen.getByText("Ready to help?")).toBeTruthy();
+    expect(screen.queryByText("We could not load your queue")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open referral capacity" })).toBeTruthy();
+    expect(openAttempts).toBe(1);
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(openAttempts).toBe(2));
+    expect(await screen.findByText("No waiting requests at your company right now.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByText("Ready to help?")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url, init]) => String(url).includes("/availability/open") && init?.method === "POST")).toHaveLength(2);
+  });
+
+  it("keeps a failed inbox read on the queue-load error and Try again re-reads /inbox", async () => {
+    let inboxAttempts = 0;
+    const fetchMock = stubFetch((url) => {
+      if (url.includes("/availability/open")) return { availability: { allocatedCount: 0 } };
+      if (url.includes("/inbox?scope=new")) { inboxAttempts += 1; return inboxAttempts === 1 ? { __status: 503, error: "Private company inbox is temporarily unavailable" } : { requests: [] }; }
+      if (url.includes("/inbox")) return { requests: [] };
+      if (url.includes("/api/referrer/home")) return { home: { routing: { state: "at_capacity" } } };
+      if (url.includes("/api/referrer-preferences")) return { preferences: { notifyNewAsk: true } };
+      return {};
+    });
+    render(<Queue />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your queue");
+    expect(alert.textContent).toContain("Private company inbox is temporarily unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Ready to help?")).toBeTruthy();
+    expect(inboxAttempts).toBe(2);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/availability/open"))).toHaveLength(0);
   });
 });
 

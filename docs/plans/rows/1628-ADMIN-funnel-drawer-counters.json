@@ -1,0 +1,22 @@
+{
+  "id": "ADMIN-funnel-drawer-counters",
+  "title": "The three FUNNEL-drawer-open counter steps (search_executed, ask_drawer_opened, ask_drafted_from_search) are written to funnelDaily by live writers but never read or shown: buildActivationFunnel filters funnelDaily rows to VISIT_COUNTER_STEPS only, the contract has no drawer counts, and /admin/flow-health shows none of the searches, drawer opens or saved drafts the server is counting (D-054, D-937, D-1325, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-funnel-drawer-counters.md",
+  "tier": 2,
+  "lane": "admin-funnel-drawer-counters",
+  "branch": "agent/queue/admin-funnel-drawer-counters",
+  "status": "done",
+  "syncedTo": "D-1365",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/activationFunnel.ts",
+    "shared/activationFunnel.test.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-funnel-drawer-counters.md",
+    "docs/plans/rows/1628-ADMIN-funnel-drawer-counters.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check), 27 Dec 2026, main a620b21f6. PR #5989 added FUNNEL_COUNTER_STEPS search_executed, ask_drawer_opened, ask_drafted_from_search (shared/activationFunnel.ts:16-30) and wired live writers: server/jobExplorerRoutes.ts:35,70-71 counts admitted non-crawler searches on /api/jobs/results (JOBS_RESULTS_V2 = true, shared/jobsResults.ts:18); AskDrawer.tsx:153 reports ask_drawer_opened on open; useAskComposer.tsx:1119 reports ask_drafted_from_search after saveDraft(); client reports POST /api/funnel/step (client/src/lib/funnelStep.ts:12-28; server/funnelStepRoutes.ts:33,105-120; mounted server/_core/index.ts:664) into incrementFunnelStep (server/funnelCounter.ts:35-55). readFunnelDailyRows (server/db.ts:4879-4893) loads every funnelDaily row in the 30-day window with no step filter and getReferralFlowHealth passes them as visitCounts: funnelVisitRows (server/db.ts:4937,4959), but buildActivationFunnel (shared/activationFunnel.ts:296-326) uses stepSet = new Set(VISIT_COUNTER_STEPS) (landing_link_valid, ask_link_valid) at :304 and skips every other step at :308; the contract has only the seven fixed steps (:36-44) plus visitCounts, and ask_drafted reads ask_draft.saved activity rows (:328-341). GoalAdminFlowHealth.tsx:116-159 renders the seven steps and visitCounts source/device tables only. Probe on main a620b21f6 (visitCounts rows 3 landing_link_valid, 9 search_executed, 5 ask_drawer_opened, 2 ask_drafted_from_search): visitTotal 3, steps visit/sign_in/ask_drafted/request_sent/seen_by_referrer/accepted/referred counts 3/0/0/0/0/0/0; the 9/5/2 rows appear nowhere. Board rows and 107 open PRs checked 27 Dec 2026 name none of the three counts. Fix per packet docs/plans/ADMIN-funnel-drawer-counters.md: export a closed DRAWER_COUNTER_STEPS list, add an additive optional drawerCounts to activationFunnelSchema (null when the funnelDaily read is absent/failed, otherwise measured with per-step count, bySource, byDevice using the same closed validation and UTC-day window as visitCounts), render the three counts plus honest limits in the Activation funnel panel (Not measured when null, never zero), red-first tests in shared/activationFunnel.test.ts and flowHealth.goal.test.tsx; keep visitCounts, ask_drafted, the seven steps, conversionPct and every writer/route unchanged; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-funnel-drawer-counters.md."
+}

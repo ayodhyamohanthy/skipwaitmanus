@@ -13,7 +13,7 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { ADMIN_ACCESS_MESSAGE, AdminAccessError, adminKeys, adminRequest, adminRetry, companySuggestionsSchema, decisionResultSchema, loadEnrollments, safetyReportsSchema } from "@/components/admin/adminApi";
-import { caseAge, companyCase, enrollmentCase, queueOrder, reportCase, type ReviewCase, statusLabel } from "@/components/admin/reviewCases";
+import { ATTENDANCE_LABEL, caseAge, companyCase, enrollmentCase, queueOrder, reportCase, type ReviewCase, statusLabel } from "@/components/admin/reviewCases";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
@@ -34,6 +34,21 @@ function CaseDetail({ item, choice, onChoice, note, onNote, deciding, error, onR
       {item.kind === "report" && !item.terminal && item.urgent ? <GoalStatus className="mt-2" status="expired" label="Urgent" /> : null}
       <h3 className="mt-6 text-g-label text-g-ink-2">Evidence</h3>
       <ul className="mt-2 grid gap-2">{item.evidence.map(line => <li key={line} className="border-l-2 border-g-hairline pl-3 text-g-body text-g-ink">{line}</li>)}</ul>
+      {item.call ? (
+        <section className="mt-4" aria-label="Call attendance">
+          <h3 className="text-g-label text-g-ink-2">Attendance</h3>
+          <dl className="mt-2 grid grid-cols-2 gap-2">
+            <div className="border-l-2 border-g-hairline pl-3">
+              <dt className="text-g-meta text-g-ink-2">Seeker</dt>
+              <dd className="text-g-body text-g-ink">{ATTENDANCE_LABEL[item.call.seekerAttendance]}</dd>
+            </div>
+            <div className="border-l-2 border-g-hairline pl-3">
+              <dt className="text-g-meta text-g-ink-2">Referrer</dt>
+              <dd className="text-g-body text-g-ink">{ATTENDANCE_LABEL[item.call.referrerAttendance]}</dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
       {item.terminal ? (
         <section className="mt-6 border border-g-hairline p-4">
           <GoalStatus status="accepted" label={`Decision: ${statusLabel(item.status)}`} />

@@ -116,7 +116,11 @@ describe("durable company SEO storage state machine", () => {
   });
   it("derives lastmod on first publish; retains historical lastmod on expired same-digest refresh", async () => {
     const d = durable(); d.rows.set(DOMAIN, successful());
-    expect(await d.store.readByDomain(DOMAIN, NOW + 60_000)).toEqual({ status: "expired" });
+    const expired = await d.store.readByDomain(DOMAIN, NOW + 60_000);
+    expect(expired.status).toBe("expired");
+    // COMPANY-seo-stale-copy: an expired row hands its snapshot back, so a caller can serve the copy it already has
+    // (marked) instead of answering as if the company had never been described.
+    expect(expired.status === "expired" && expired.snapshot.payload.identity.domain).toBe(DOMAIN);
     await d.store.reserveRefresh(DOMAIN, NOW + 60_000);
     expect(await d.store.upsertSuccessful(args("2", NOW + 60_000))).toBe("published");
     expect(d.rows.get(DOMAIN)?.contentLastmod).toEqual(new Date(NOW));

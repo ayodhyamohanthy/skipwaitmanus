@@ -1,0 +1,22 @@
+{
+  "id": "BOARD-owner-batch-verify-issues",
+  "title": "The 2026-12-30 owner batch page asks the owner to confirm #2935, #2914, #2890 and #2850 with the Google account picker on Android and close the four issues, while GitHub shows #2890 and #2850 already closed on 22 Dec 2026 19:26 UTC and only #2935 and #2914 open - the row QA-verify-fixed-bug-issues, its packet and docs/qa/fixed-bug-issues-verification.md still repeat the four-issue condition; correct the ask and record the closure (D-9000000, D-1000000, D-921, D-434, D-437, D-153, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/BOARD-owner-batch-verify-issues.md",
+  "tier": 2,
+  "lane": "board-owner-batch-verify-issues",
+  "branch": "agent/queue/board-owner-batch-verify-issues",
+  "status": "done",
+  "syncedTo": "D-9000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/OWNER-batch-20261230.md",
+    "docs/plans/QA-verify-fixed-bug-issues.md",
+    "docs/plans/rows/1113-QA-verify-fixed-bug-issues.json",
+    "docs/qa/fixed-bug-issues-verification.md",
+    "docs/plans/BOARD-owner-batch-verify-issues.md",
+    "docs/plans/rows/9000000-BOARD-owner-batch-verify-issues.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the board's red, blocked and re-sync rows), 31 Dec 2026 IST (30 Dec 2026 19:04 UTC), origin/main c2cbaabd6c93e2514a77da2bba90549a15613ef1; register, code/docs and live GitHub reads. Evidence: docs/plans/OWNER-batch-20261230.md:30 (table (1), D-1000000) asks: Confirm #2935, #2914, #2890 and #2850 with the Google account picker on Android. | Close the four issues. | docs/plans/QA-verify-fixed-bug-issues.md. GitHub on 30 Dec 2026 19:04 UTC: #2890 CLOSED 2026-12-22T19:26:30Z (completed, closed_by ayodhyamohanthy), #2850 CLOSED 2026-12-22T19:26:12Z (completed), #2935 OPEN, #2914 OPEN. docs/plans/rows/1113-QA-verify-fixed-bug-issues.json (status owner, syncedTo D-921) note ends: remaining condition: the owner confirms #2935 #2914 #2890 #2850 with the Google account picker on Android (docs/qa/fixed-bug-issues-verification.md). docs/plans/QA-verify-fixed-bug-issues.md:90 Status repeats the four-issue condition; last change 20 Dec (D-921). docs/qa/fixed-bug-issues-verification.md:146-148: Left open with the exact remaining check: #2935, #2914, #2890, #2850 (4). Open PR #4083 is another session's draft build-ahead on the row branch (title re-check the four One Tap issues on the current release) and does not change the ask; not touched. Fix per packet docs/plans/BOARD-owner-batch-verify-issues.md: batch page :30 ask becomes Confirm #2935 and #2914 with the Google account picker on Android (#2890 and #2850 are already closed on GitHub, 22 Dec 2026). and outcome Close the two open issues.; packet appends a Status line recording #2890/#2850 closed on GitHub 22 Dec 2026 19:26 UTC and #2935/#2914 remaining; row 1113 note condition updated, syncedTo D-9000000, status stays owner; QA record :146-148 records the two closures and the two open. Out of scope: closing/editing any issue, any row leaving owner, any claim that #2890/#2850 were verified fixed, PR #4083 or the row branch, any other owner-batch row, code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking change. Packet docs/plans/BOARD-owner-batch-verify-issues.md."
+}

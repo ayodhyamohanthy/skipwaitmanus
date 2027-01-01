@@ -43,7 +43,7 @@ Source contract: stateless JSON over POST only; no authentication, authorization
 
 | Tool | Arguments | Read-only result |
 |---|---|---|
-| `search_referrals` | `query`, optional `location` | Public company/job discovery and request-page links |
+| `search_referrals` | `query`, optional `location`, `locationMode`, `offset`, and the same job filters as `/jobs` (`company`, `workMode`, `level`, `function`, `posted`, `employmentType`, `postedSalary`, `referrer`, `industry`, `sort`) | Public company/job discovery and request-page links |
 | `get_company` | `slug` obtained from search | Public company facts, jobs and request-page link |
 | `how_it_works` | No arguments (`{}`) | Privacy, costs link, employee choice and assistant limits |
 
@@ -154,7 +154,7 @@ def fetch(payload=None, expected=200):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = request.Request(URL, data=data, method="GET" if payload is None else "POST",
         headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                 "MCP-Protocol-Version": PROTOCOL})
+                 "MCP-Protocol-Version": PROTOCOL, "User-Agent": "skipwait-listing-smoke/1.0.0"})
     signal.setitimer(signal.ITIMER_REAL, 20)
     try:
         try:
@@ -212,8 +212,8 @@ try:
     require(facts.get("privacy") == "Your name and resume stay hidden until an employee accepts.", "privacy_boundary")
     boundary = facts.get("assistants")
     require(isinstance(boundary, str) and "This public server only reads." in boundary
-            and "person's own signed-in account" in boundary
-            and "A public agent API for acting is not open yet." in boundary, "private_account_boundary")
+            and "person's own live grant" in boundary
+            and "never as a referrer" in boundary, "private_account_boundary")
     print("PASS how_it_works HTTP=200 json_no_guarantee_private_boundary")
     headers, _ = fetch(expected=405)
     require(headers.get("Allow", "").strip() == "POST", "get_allow_post")
@@ -229,10 +229,14 @@ PY
 
 ## Evidence and founder publication checklist
 
-Source claims above were checked against `server/publicMcp.ts`, `server/mcpServer.ts` and `client/public/llms.txt` at `ef073feac`. They are not deployed facts. **Live endpoint and focused-suite verification are pending from the separate verifier worker**; this checkpoint does not wait for or invent that evidence. Local descriptor/schema and embedded-command validation must be recorded in the commit handoff. No Registry acceptance, directory submission, screenshot, growth result or signed-in/device journey is verified here.
+Source claims above were checked against `server/publicMcp.ts`, `server/mcpServer.ts` and `client/public/llms.txt` at `ef073feac`, and re-checked on main `6473eda14` on 24 Dec 2026. **Verified live 24 Dec 2026** (live release `922ef22b4`): the embedded smoke passes against `https://skipwait.me/api/mcp/public` (initialize 200 with `protocolVersion` 2025-03-26 and `serverInfo` `skipwait-public` 1.0.0; notification 202; `tools/list` 200 with exactly three read-only, non-destructive tools; `how_it_works` 200; GET 405 `Allow: POST`); `server/publicMcp.test.ts`, `server/mcpRoutes.test.ts` and `scripts/llmsTxt.test.ts` pass 127/127; the `server.json` descriptor validates against the official 2025-12-11 schema; `https://skipwait.me`, `/llms.txt` and `/pricing` answer 200; the exact-name Registry search answers 200 with 0 servers (not published). No Registry acceptance, directory submission, screenshot, growth result or signed-in/device journey is verified here.
 
 - [ ] Obtain a per-item founder yes before any install/login, account registration, reserved public statement or actual submission/publication in his name. Use public/free routes only; stop on any paid prompt, boost or credit spend.
 - [ ] Recheck the current official routes and notices; verify exact Registry name, version and remote, official-schema validity, and a successful dated public smoke. Do not treat source agreement as deployment proof.
 - [ ] Founder performs the actual approved Registry publication; use Glama's verified hosted route or observed Registry sync. Smithery awaits a verified route; PulseMCP remains paused. Do not claim either action was completed.
 - [ ] Save the resulting public listing URL, approval/pending/rejected state and observation date. Record an actual public capture only if a future form requires one; never invent an initial-field screenshot requirement.
 - [ ] Leave playbook item 10 unchecked until publication evidence and a dated metric exist. Weekly public MCP calls baseline: **unmeasured**; uplift: **unmeasured**, not zero. No analytics implementation belongs to this docs row; no growth/acceptance claim follows from this artifact.
+
+## Status
+
+- GROWTH-assistant-listings-draft: done — `99fee5b00` — new-provider-19/deepseekv4.1-flash-1214 · 6ed0 — 2026-12-24 — verification re-sync (D-986). [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246) merged as `99fee5b00`; the artifact is on main. Verified live 24 Dec 2026 on main `6473eda14` (live release `922ef22b4`): the embedded smoke passes all five checks; focused tests `server/publicMcp.test.ts`, `server/mcpRoutes.test.ts` and `scripts/llmsTxt.test.ts` pass 127/127; the `server.json` descriptor validates against the official 2025-12-11 schema; copy links `https://skipwait.me`, `/llms.txt` and `/pricing` answer 200; the exact-name Registry search answers 200 with 0 servers (not published). The smoke script was stale (it asserted the pre-agent-API boundary text and sent Python-urllib's default User-Agent, which Cloudflare answers 403 Error 1010); fixed to the current live boundary text and a named User-Agent. Not claimed: Registry acceptance, directory submission, screenshots, growth metric; playbook item 10 stays unchecked until the founder publishes and a dated metric exists.

@@ -231,7 +231,6 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "Deel", domain: "deel.com", country: "US" },
   { name: "Chime", domain: "chime.com", country: "US" },
   { name: "Postman", domain: "postman.com", country: "US" },
-  { name: "Canva", domain: "canva.com", country: "AU" },
   { name: "DoorDash", domain: "doordash.com", country: "US" },
   { name: "Unity", domain: "unity.com", country: "US" },
   { name: "Wayfair", domain: "wayfair.com", country: "US" },
@@ -265,7 +264,6 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "Talkdesk", domain: "talkdesk.com", country: "US" },
   { name: "Fiverr", domain: "fiverr.com", country: "IL" },
   { name: "Revolut", domain: "revolut.com", country: "GB" },
-  { name: "Wise", domain: "wise.com", country: "GB" },
   { name: "Starling Bank", domain: "starlingbank.com", country: "GB" },
   { name: "Skyscanner", domain: "skyscanner.net", country: "GB" },
   { name: "Darktrace", domain: "darktrace.com", country: "GB" },
@@ -325,7 +323,9 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "HiBob", domain: "hibob.com", country: "GB" },
   { name: "Armis", domain: "armis.com", country: "US" },
   { name: "Tipalti", domain: "tipalti.com", country: "US" },
-  { name: "Swiggy", domain: "swiggy.com", country: "IN" },
+  // JOBS-swiggy-seed (31 Dec 2026): Swiggy moves to server/jobsIndexSeedBoards.ts with its proven SmartRecruiters
+  // board (token "swiggy"). It is removed here rather than left in both lists because the seed names each employer
+  // once, and the board list carries everything this entry did plus the board.
   { name: "Zomato", domain: "zomato.com", country: "IN" },
   { name: "Flipkart", domain: "flipkart.com", country: "IN" },
   { name: "PhonePe", domain: "phonepe.com", country: "IN" },

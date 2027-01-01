@@ -50,6 +50,16 @@ describe("PROCESS-id-check", () => {
     expect(violations[0]).toContain("D-004");
   });
 
+  it("names the true next free ID when the register runs past 2^53 (D-7663)", () => {
+    // Number("5000000000000000000001") === Number("5000000000000000000000"): the old next-id message read D-5e+21.
+    const big = row("D-5000000000000000000001", "**A big decision on main.**");
+    const bigOther = row("D-5000000000000000000001", "**A different big decision on this branch.**");
+    const violations = check({ main: register(D1, D2, big), head: register(D1, D2, bigOther) });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("D-5000000000000000000001");
+    expect(violations[0]).toContain("D-5000000000000000000002");
+  });
+
   it("passes the same row merged twice (same first 120 characters on main and the head)", () => {
     const sameStart = `${D3.slice(0, 120)} a later wording past the first 120 characters, which may differ. |`;
     expect(check({ main: register(D1, D2, D3), head: register(D1, D2, sameStart) })).toEqual([]);
@@ -77,6 +87,19 @@ describe("PROCESS-id-check", () => {
   it("passes the same migration file already landed on main", () => {
     const landed = [...MAIN_MIGRATIONS, "drizzle/deploy/0003_asks.sql"];
     expect(check({ mainMigrations: landed, headMigrations: landed })).toEqual([]);
+  });
+
+  it("fails a landing branch that still carries a D-PENDING decision file, and names the assigner", () => {
+    const violations = check({ headPendingFiles: ["docs/decisions/D-PENDING-alpha.md"] });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("docs/decisions/D-PENDING-alpha.md");
+    expect(violations[0]).toContain("node scripts/decision-id-assign.mjs");
+    expect(violations[0]).toContain("never chosen by hand");
+  });
+
+  it("passes a branch with no placeholder and ignores a path that only looks like one", () => {
+    expect(check({ headPendingFiles: [] })).toEqual([]);
+    expect(check({ headPendingFiles: ["docs/decisions/D-PENDING-notes.md.bak", "docs/plans/D-PENDING-alpha.md"] })).toEqual([]);
   });
 
   it("main's own register and deploy migrations have no duplicates today", () => {

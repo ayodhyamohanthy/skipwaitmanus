@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // D-083 / D-085: `build`, `resume`, `continue` and `next` for any AI coding
-// agent. Prints the one next task from docs/plans/assignments.json (Claude Code
+// agent. Prints the one next task from docs/plans/rows/ (Claude Code
 // decides the order) and, with --claim, takes it by pushing a marker to origin
 // (first push wins). Your own unfinished work always comes back first.
 //
@@ -31,13 +31,16 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
+import { readRowRegisterAt } from "./rowRegister.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
+import { readMergeTreeVerdict } from "./mergeTreeGate.mjs";
+import { RELEASE_BRANCH } from "./require-green-release.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
@@ -73,7 +76,8 @@ export async function loadPickerModule(load, { err = console.error, exit = proce
 }
 const { changedPathsOf, findGateRow, reviewGateViolation } = await loadPickerModule(() => import("./review-gate.mjs"));
 
-const LIST = "docs/plans/assignments.json";
+// PROCESS-assignments-per-row (D-1267): the register is docs/plans/rows/ (one file per row), read at a pinned commit.
+const ROWS = "docs/plans/rows";
 const REGISTER = "docs/DECISIONS.md";
 const LIST_REF = process.env.NEXT_TASK_LIST_REF || "origin/main";
 const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "land", "architect", "resync", "unblock", "continue"];
@@ -89,6 +93,15 @@ const MAIN_CI_RUN_PAGES = 5;
 // regression exercises these exact bindings instead of a copy of them.
 export const git = boundedGitReader({ env: GIT_ENV });
 export const tryGit = nullableBoundedGitReader({ env: GIT_ENV });
+
+/**
+ * PROCESS-assignments-per-row (D-1267): the row register at one pinned commit, read as the directory
+ * docs/plans/rows/ (one file per row) and returned in the old single-file document shape. Null when the
+ * ref has no readable register, so every caller fails closed instead of guessing.
+ */
+function readAssignments(commit) {
+  return readRowRegisterAt(commit, { env: GIT_ENV });
+}
 
 /**
  * Successful exact-path reads belong only to this immutable state load; failed reads may recover.
@@ -468,12 +481,69 @@ export function runLocalCleanup({ tryGit, log = console.log, err = console.error
     }
     for (const name of failed) err(`branch-cleanup: ${name}: git branch -d refused`);
     for (const r of kept.filter(r => r.reason === "checked-out" || r.reason === "unmerged-local")) {
-      if (r.reason === "checked-out") log(`LOCAL: ${r.name} is merged into main but checked out in ${worktrees.get(r.name)} (kept)`);
-      else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
+      if (r.reason === "checked-out") {
+        // A checked-out branch is kept whatever its ancestry, so the classifier never asked and this line used to
+        // say "merged into main" without checking - it told a lane its branch had landed when it had not
+        // (coordinator, 22 Dec 2026: "that line will send a lane to build on nothing"). Ask now, and say which.
+        const inMain = tryGit("merge-base", "--is-ancestor", r.sha, "refs/remotes/origin/main") !== null;
+        log(`LOCAL: ${r.name} is checked out in ${worktrees.get(r.name)} and ${inMain ? "is merged into main" : "is NOT in main: its commits exist only in this clone, push them"} (kept)`);
+      } else if (r.reason === "unmerged-local") log(`LOCAL: ${r.name} upstream is gone but commits are not in main (kept)`);
     }
     return { deleted, kept, failed };
   } catch (error) {
     return { deleted: [], kept: [], failed: [], error };
+  }
+}
+
+/** PICKER-worktree-reclaim: at most one reclaim an hour, measured by this stamp in the clone's git dir. */
+export const WORKTREE_RECLAIM_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * PICKER-worktree-reclaim (owner, 1 Jan 2027): every coding-agent session gets its own git worktree under
+ * ~/Documents/GitHub/skipwaitmanus-wt and nothing removes them, so the disk fills and somebody sweeps by hand every few
+ * days - which, on a laptop nobody is typing on, means never. The sweeper existed (scripts/worktreeSweep.mjs) but only as
+ * a command in package.json and a bullet in AGENTS.md: nothing called it.
+ *
+ * The growth is created here, at the picker, so the reclaim belongs here too. This runs sync-tidy - already
+ * owner-approved, and it removes a worktree only when its HEAD is reachable from an origin ref, the tree is clean, it is
+ * not locked, and it has been idle 24 hours - at most once an hour, and it never fails a pick: a picker that stops
+ * handing out work because cleanup errored is worse than a full disk.
+ *
+ * The 24-hour idle guard is the safety, not the reachability check: reachability misses squash-merged heads, and squash
+ * is how everything lands in this repository.
+ */
+export function reclaimIdleWorktrees({
+  commonDir = commonDirOf(),
+  now = Date.now(),
+  // stdio ignored and a short timeout: the sweep's own output must never join the picker's, which the CLI output-drain
+  // tests compare byte for byte, and a sweep that hangs must not hold a pick.
+  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
+  log = console.log,
+  err = console.error,
+  harness = Boolean(process.env.VITEST || process.env.NODE_ENV === "test"),
+} = {}) {
+  // Never inside a test harness: the suites that spawn this CLI replace child_process with fixtures and compare exact
+  // output, and a real sweep there is both a lie about what ran and a source of bytes nobody asked for.
+  if (harness) return { ran: false, reason: "test harness" };
+  const stamp = path.join(commonDir, "sync-tidy.stamp");
+  try {
+    const last = Number(readFileSync(stamp, "utf8").trim() || 0);
+    if (Number.isFinite(last) && last > 0 && now - last < WORKTREE_RECLAIM_INTERVAL_MS) return { ran: false, reason: "reclaimed within the last hour" };
+  } catch { /* no stamp yet: this is the first pick since the change */ }
+  try {
+    // Written before the run, so a sweep that hangs or dies cannot make every following pick try again.
+    writeFileSync(stamp, String(now));
+  } catch (error) {
+    return { ran: false, error };
+  }
+  try {
+    const result = run();
+    if (result?.status !== 0) err(`worktree-reclaim: sync-tidy exited ${result?.status ?? "unknown"}; ignored, a pick must not fail on cleanup`);
+    else log("worktree-reclaim: idle worktrees swept (scripts/sync-tidy.mjs --apply --idle-hours 24)");
+    return { ran: true, status: result?.status ?? null };
+  } catch (error) {
+    err(`worktree-reclaim: ${error instanceof Error ? error.message : String(error)}; ignored, a pick must not fail on cleanup`);
+    return { ran: false, error };
   }
 }
 
@@ -516,17 +586,19 @@ function refreshAuthoritativeRefs() {
   if (!fetchWithRetry(["-c", "fetch.pruneTags=false", "-c", "remote.origin.pruneTags=false", "fetch", "-q", "--prune", "--no-tags", "--refmap=", "origin", ...refspecs])) fail("STOP: authoritative ref refresh failed; check origin access and run again; no marker written", 2);
   ensureCompleteHistory({ tryGit, fail, log: console.log });
   runLocalCleanup({ tryGit, log: console.log, err: console.error });
+  // PICKER-worktree-reclaim: at most once an hour, and never a reason for a pick to fail.
+  reclaimIdleWorktrees({ log: console.log, err: console.error });
   return trackingRefs();
 }
 
-function captureDecisionRefs(tasks, refs, register) {
+function captureDecisionRefs(tasks, refs, register, repo) {
   const names = new Set(["main", REPORTS, LAND_SLOT, ...(LIST_REF.startsWith("origin/") ? [LIST_REF.slice(7)] : []),
     ...tasks.flatMap(t => [t.branch, reviewLockOf(t), architectLockOf(t), heartbeatOf(slugOf(t.branch))])]);
   const slugs = tasks.map(t => `/${slugOf(t.branch)}`);
   const includes = name => names.has(name) || (name.startsWith("agent/") && slugs.some(slug => name.endsWith(slug))) || name.startsWith("agent/queue/fix-main-") || name.startsWith("agent/heartbeat/fix-main-");
   const selected = new Map([...refs].filter(([name]) => includes(name)));
   if (!selected.has("main") || tryGit("rev-list", "--count", ...new Set(selected.values())) === null) fail("STOP: authoritative history is incomplete; fetch full origin main and agent history before running again", 2);
-  decisionRefs = { includes, refs: selected, tasks, register };
+  decisionRefs = { includes, refs: selected, tasks, register, repo };
 }
 
 /**
@@ -553,7 +625,7 @@ function writeScopeOf(rows, extra = []) {
 const scopeOfPick = pick => {
   const task = pick.task && (pick.task.branch ? pick.task : decisionRefs?.tasks.find(t => t.id === pick.task.id));
   const writesSlot = pick.of === "land" || pick.kind === "land";
-  return writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]);
+  return { ...writeScopeOf(task ? [task] : [], [pick.work, pick.lock, ...(writesSlot ? [LAND_SLOT] : [])]), gitOnly: pick.gitOnly === true };
 };
 
 /**
@@ -585,10 +657,10 @@ function readDecisionRegister(commit) {
 function mainInputsUnchanged(scope) {
   if (tryGit("fetch", "-q", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main") === null) return null;
   const current = tryGit("rev-parse", "refs/remotes/origin/main");
-  const raw = current && tryGit("show", `${current}:${LIST}`);
-  if (!raw) return null;
+  const doc = current ? readAssignments(current) : null;
+  if (!doc) return null;
   let tasks, register;
-  try { tasks = JSON.parse(raw).tasks; register = readDecisionRegister(current); } catch { return null; }
+  try { tasks = doc.tasks; register = readDecisionRegister(current); } catch { return null; }
   if (!Array.isArray(tasks) || !register) return null;
   const before = new Map(decisionRefs.tasks.map(t => [t.id, t])), after = new Map(tasks.map(t => [t.id, t]));
   // Live bug rows are hydrated from GitHub rather than the static registry. Their branch is the authoritative
@@ -596,9 +668,12 @@ function mainInputsUnchanged(scope) {
   const same = id => before.has(id) && (before.get(id)?.bugIssue === true
     || JSON.stringify(before.get(id)) === JSON.stringify(after.get(id) ?? null));
   const decidedMain = decisionRefs.refs.get("main");
+  const recentMerges = scope.gitOnly ? tryGit("log", "--merges", "--format=%s", `${decidedMain}..${current}`) : "";
+  if (recentMerges === null) return null;
+  const recentlyMerged = scope.gitOnly ? gitOnlyMergedBranches(recentMerges, decisionRefs.repo) : null;
   for (const id of scope.taskIds) {
     const task = before.get(id);
-    if (!task || !same(id) || !(task.dependsOn ?? []).every(same)) return null;
+    if (!task || !same(id) || !(task.dependsOn ?? []).every(same) || recentlyMerged?.has(task.branch)) return null;
     if (task.bugIssue !== true && outOfSyncOf({ task }, decisionRefs.register) !== outOfSyncOf({ task: after.get(id) }, register)) return null;
     const tip = decisionRefs.refs.get(task.branch);
     if (tip && tryGit("merge-base", "--is-ancestor", tip, decidedMain) === null && tryGit("merge-base", "--is-ancestor", tip, current) !== null) return null;
@@ -851,6 +926,12 @@ export async function github(repo, reqPath, {
   sleepAsync = ms => new Promise(r => setTimeout(r, ms)),
   allowWaitOnRateLimit = true,
 } = {}) {
+  // PICKER-git-queue proof (coordinator, 22:57 22 Dec 2026): "prove it by running the picker with the API forced to
+  // fail". This is the seam for that run and for the regression: every read fails the way an exhausted allowance
+  // fails, while git keeps working, which is exactly the state a spent allowance leaves a session in.
+  if (process.env.NEXT_TASK_SIMULATE_API_FAILURE === "1") {
+    throw new GithubRateLimitError("GitHub reads are unavailable: simulated failure (NEXT_TASK_SIMULATE_API_FAILURE=1)", { resetEpochSec: null, remaining: 0, limit: 5000, waitMs: null });
+  }
   // D-109: any token raises GitHub's limit from 60 reads an hour; `gh auth token` covers agents signed in with the GitHub CLI.
   const resolvedToken = token !== undefined ? token : githubTokenOf();
   if (cacheDir && !prunedThisProcess) {
@@ -971,9 +1052,19 @@ async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branch
       (_id, number) => rest(CLOUD_ROUTES.ready(number))),
     updateBranch: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/update-branch`, { expected_head_sha: sha }),
     enableAutoMerge: graphqlOrRest(
-      id => githubWrite(doc.repo, "POST", "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:MERGE}){clientMutationId}}", { id }),
+      id => githubWrite(doc.repo, "POST", "mutation($id:ID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:SQUASH}){clientMutationId}}", { id }),
       (_id, number) => rest(CLOUD_ROUTES.autoMerge(number))),
-    mergeNow: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/merge`, { merge_method: "merge", sha }),
+    mergeNow: (number, sha) => githubWrite(doc.repo, "PUT", `/pulls/${number}/merge`, { merge_method: "squash", sha }),
+    // Tree identity at merge time: the merge commit GitHub builds is tested only while the base has not moved since
+    // the run that went green. Same question the deploy walk asks, asked before the merge rather than after it.
+    mergeTree: async number => {
+      const pull = await github(doc.repo, `/pulls/${number}`);
+      const tip = (await github(doc.repo, `/commits/${RELEASE_BRANCH}`))?.sha;
+      return readMergeTreeVerdict({
+        pull, tip,
+        readChecks: async sha => (await github(doc.repo, `/commits/${sha}/check-runs?per_page=100`))?.check_runs ?? [],
+      });
+    },
     log: line => console.log(line),
   });
 }
@@ -1362,19 +1453,54 @@ export function localState(read = tryGit) {
     if (path && branch) worktrees.set(branch, path);
   }
   const local = [];
-  const localBranches = (read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads") ?? "")
-    .split("\n").filter(Boolean).map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
+  const heads = () => read("for-each-ref", "--format=%(refname:strip=2)%09%(objectname)", "refs/heads");
+  const localBranches = (heads() ?? "").split("\n").filter(Boolean)
+    .map(line => { const [branch, sha] = line.split("\t"); return { branch, sha }; });
   const unpublished = localUnpushedCounts(localBranches, read);
-  for (const { branch, sha } of localBranches) {
+
+  // A failed batch is different from an empty set. Reject the whole snapshot
+  // on malformed or duplicate records so no partial answer can hide local work.
+  function refBatch(raw, { tips = false, prefix = "" } = {}) {
+    if (raw === null) return null;
+    const refs = new Map();
+    for (const line of raw ? raw.split("\n") : []) {
+      const [name, sha, ...extra] = line.split("\t");
+      if (!name.startsWith(prefix) || name.length === prefix.length || /[\s\x00-\x1f]/.test(name)
+        || refs.has(name) || extra.length || (tips ? !/^[a-f0-9]{40}$/.test(sha) : sha !== undefined)) return null;
+      refs.set(name, sha);
+    }
+    return refs;
+  }
+  const names = "--format=%(refname:strip=2)";
+  const mergedHeads = refBatch(read("for-each-ref", "--merged", "refs/remotes/origin/main", names, "refs/heads"));
+  const isMerged = branch => read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+  for (const row of localBranches) {
+    const path = worktrees.get(row.branch);
+    row.merged = mergedHeads?.has(row.branch) ?? isMerged(row.branch);
+    // Dirty merged trees still generate a note. Avoid walking untracked
+    // directories when a tracked edit or staged change already proves it.
+    // NUL separators survive the reader's trim even for whitespace-only paths.
+    row.dirty = Boolean(path && (row.merged
+      ? read("-C", path, "diff", "--no-ext-diff", "--name-only", "-z")
+        || read("-C", path, "diff-index", "-z", "--cached", "--name-only", "HEAD", "--")
+        || read("-C", path, "ls-files", "-z", "--others", "--exclude-standard", "--directory", "--no-empty-directory")
+      : read("-C", path, "status", "--porcelain")));
+  }
+
+  // Recheck tips after the slow worktree reads. A moved or missing tip
+  // invalidates both the unpublished count and the earlier ancestry answer.
+  const current = refBatch(heads(), { tips: true });
+  const origin = refBatch(read("for-each-ref", names, "refs/remotes/origin"), { prefix: "origin/" });
+  for (const row of localBranches) {
+    const { branch, sha, dirty } = row;
     const path = worktrees.get(branch) ?? top;
-    const dirty = worktrees.has(branch) && Boolean(read("-C", path, "status", "--porcelain"));
-    // Another worktree can commit while this scan runs. A moved/missing branch gets the original live read.
-    const current = read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
-    const unpushed = current === sha ? unpublished.get(branch)
+    const tip = current ? current.get(branch) : read("rev-parse", "--verify", "-q", `refs/heads/${branch}`);
+    const unpushed = tip === sha ? unpublished.get(branch)
       : Number(read("rev-list", "--count", branch, "--not", "--remotes=origin") ?? 0);
     if (!unpushed && !dirty) continue;
-    const onOrigin = read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
-    const merged = read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null;
+    const onOrigin = origin ? origin.has(`origin/${branch}`)
+      : read("rev-parse", "--verify", "-q", `refs/remotes/origin/${branch}`) !== null;
+    const merged = tip === sha ? row.merged : isMerged(branch);
     // ahead: commits only this clone has; null means the branch itself is missing from origin with commits on it.
     local.push({ branch, ahead: onOrigin ? unpushed : (unpushed ? null : 0), dirty, path, merged });
   }
@@ -1382,16 +1508,64 @@ export function localState(read = tryGit) {
   return { local, mainBehind };
 }
 
+/**
+ * D-1330: number → merge commit for the merged pull requests the picker already loaded. An entry
+ * exists only when the pull request merged and carries a full merge commit sha.
+ */
+function mergedPullCommitsOf(mergedPulls) {
+  const commits = new Map();
+  for (const pull of Array.isArray(mergedPulls) ? mergedPulls : []) {
+    if (!pull?.merged_at || !Number.isSafeInteger(pull?.number)) continue;
+    const sha = String(pull?.merge_commit_sha ?? "");
+    if (/^[0-9a-f]{40}$/.test(sha)) commits.set(pull.number, sha);
+  }
+  return commits;
+}
+
+/**
+ * D-1125: a landed report whose named merge changed only documentation is not the row's build landing.
+ * One `git diff --name-only <merge>^ <merge>` on the merge the report names; an unreadable or empty diff
+ * returns undefined so the caller keeps today's state (fail-open on evidence it cannot see).
+ * D-1330: when the note names no merge sha but names a pull request ("PR #5972 merged ..."), resolve its
+ * merge commit from the merged pull requests the picker already loaded and run the same diff.
+ */
+export function reportMergeDocsOnly(note, read = tryGit, mergedPullCommits = null) {
+  let sha = reportMergeSha(note);
+  if (!sha) {
+    const prNumber = reportMergePrNumber(note);
+    if (prNumber !== null && mergedPullCommits) {
+      const resolved = typeof mergedPullCommits.get === "function" ? mergedPullCommits.get(prNumber) : mergedPullCommits[prNumber];
+      sha = typeof resolved === "string" ? resolved : null;
+    }
+  }
+  if (!sha) return undefined;
+  const diff = read("diff", "--name-only", "--no-renames", `${sha}^`, sha);
+  if (diff === null || diff === undefined) return undefined;
+  const files = String(diff).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!files.length) return undefined;
+  return documentationOnly(files);
+}
+
 /** D-085: the reports the team sent the CEO, newest first (one marker commit each on agent/reports/log), cleaned again on read. */
 function loadReports(context) {
   const raw = tryGit("log", "-n", "500", "--format=%H%x1f%ct%x1f%s%x1f%b%x1e", `refs/remotes/origin/${REPORTS}`);
   if (!raw) return [];
+  const mergedPullCommits = mergedPullCommitsOf(context?.mergedPulls);
   const restored = new Set();
+  const seen = new Set();
   return raw.split("\x1e").map(rec => rec.trim()).filter(Boolean).flatMap(rec => {
     const [sha, ct, subject, body = ""] = rec.split("\x1f");
     const m = parseMarker(subject ?? "");
     if (m?.verb !== "Report") return [];
     const report = { id: m.id, status: m.status, who: sanitizeName(m.who), at: Number(ct) * 1000, ...parseReportBody(body) };
+    // D-1125: only the newest report per task decides its landing state, so one diff per task at most.
+    if (!seen.has(report.id)) {
+      seen.add(report.id);
+      if (report.status === "landed") {
+        const docsOnly = reportMergeDocsOnly(report.note, tryGit, mergedPullCommits);
+        if (docsOnly !== undefined) report.mergeDocsOnly = docsOnly;
+      }
+    }
     if (report.status === "blocked" && !report.evidence && context && !restored.has(report.id)) {
       restored.add(report.id);
       const task = context.tasks.find(row => row.id === report.id);
@@ -1399,10 +1573,10 @@ function loadReports(context) {
         // The report log's tree is an old marker snapshot, not main at report
         // time. Recover the actual main history rather than that stale tree.
         const mainAt = tryGit("rev-list", "-1", `--before=${Number(ct) + 1}`, "origin/main");
-        const oldList = mainAt ? tryGit("show", `${mainAt}:${LIST}`) : null;
+        const oldDoc = mainAt ? readAssignments(mainAt) : null;
         const oldRegister = mainAt ? readDecisionRegister(mainAt) : null;
-        if (oldList && oldRegister) {
-          const historicalTasks = JSON.parse(oldList).tasks;
+        if (oldDoc && oldRegister) {
+          const historicalTasks = oldDoc.tasks;
           const oldTask = historicalTasks.find(row => row.id === report.id) ?? task;
           const historicalBranches = new Map();
           for (const name of [task.branch, architectLockOf(task)]) {
@@ -1448,8 +1622,9 @@ const originRef = name => `refs/remotes/origin/${name}`;
  * D-986 (PICKER-merged-pr-resync): a todo task row's own branch pull request, found the D-926 way (the closed pull
  * request list it already has, else the exact by-head read). A merged pull request is recorded on the row's prFacts
  * as `ownBranchPull` so the picker hands a verification re-sync instead of a build; a failed lookup is recorded as
- * unreadable and never invents one. An open pull request, or a branch already known merged from the local refs, is
- * left to today's reads.
+ * unreadable and never invents one. D-1348 (PICKER-verify-merged-done): a branch already known merged is looked up
+ * too, and one with no pull request at all (batch-merged into main) is carried as a landed branch awaiting
+ * verification, not silently done. An open pull request alone is left to today's reads.
  */
 async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, prFacts, branches, mergedHeads }) {
   const openBranches = new Set((openPullList ?? []).map(pull => pull?.head?.ref).filter(ref => typeof ref === "string"));
@@ -1464,8 +1639,21 @@ async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, 
       const knownMerged = Boolean(info?.merged && info.emptyLanding !== true)
         || Boolean(info?.tipSha && mergedHeads?.get(branch)?.has(info.tipSha))
         || Boolean(mergedHeads?.has(branch));
-      if (knownMerged || openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
+      if (openBranches.has(branch) || prFacts.get(branch)?.prState === "open") {
         lookups.set(branch, { pull: null, unreadable: false, skip: true });
+      } else if (knownMerged) {
+        // D-1348 (PICKER-verify-merged-done): a branch already known merged still resolves its merged pull request
+        // (the loaded closed page first, else the exact by-head lookup) so the row reads verify (merged PR) instead
+        // of done; with a readable lookup and no pull request at all (batch-merged into main) it is carried as
+        // verify (landed branch), not silently done.
+        const loaded = Array.isArray(closedFirst) ? closedFirst : [];
+        const pagePull = loaded.find(pull => pull?.head?.ref === branch) ?? null;
+        let lookup;
+        if (!mergedPullOf(pagePull)) {
+          const query = bugIssueBranchHeadQuery({ repo, branch });
+          if (query) { try { lookup = await github(repo, query); } catch { lookup = null; } }
+        }
+        lookups.set(branch, { ownBranchPull: mergedBranchPullFact({ branch, pagePull, lookup }) });
       } else {
         const query = bugIssueBranchHeadQuery({ repo, branch });
         let lookup;
@@ -1478,8 +1666,8 @@ async function augmentTaskBranchPulls({ repo, tasks, openPullList, closedFirst, 
   await mapConcurrent(todo, 4, async task => {
     const found = await ownPull(task.branch);
     if (found.skip) return;
-    const merged = found.pull ? mergedPullOf(found.pull) : null;
-    if (merged) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: merged });
+    const fact = found.ownBranchPull ?? (found.pull ? mergedPullOf(found.pull) : null);
+    if (fact) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: fact });
     else if (found.unreadable) prFacts.set(task.branch, { ...(prFacts.get(task.branch) ?? {}), ownBranchPull: { unreadable: true } });
   });
 }
@@ -1640,17 +1828,15 @@ async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
   const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
   if (listCommit === null || listCommit.length !== 40 || !/^[a-f0-9]{40}$/.test(listCommit)) fail(`STOP: task-list ref ${LIST_REF} did not resolve to a lowercase 40-hex commit SHA`, 2);
-  const raw = tryGit("show", `${listCommit}:${LIST}`);
-  if (raw === null) fail(`${LIST} is missing on ${LIST_REF}`);
-  let doc;
-  try { doc = JSON.parse(raw); } catch (e) { fail(`${LIST} is not valid JSON: ${e.message}`); }
+  const doc = readAssignments(listCommit);
+  if (doc === null) fail(`${ROWS} is missing or unreadable on ${LIST_REF}`);
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
   let register;
   try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   if (!register) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
-  if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
+  if (errors.length) fail(`${ROWS} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
   // the same pinned commit; a missing file names none, so no row is called later on a guess.
   const later = laterRowsOf(tryGit("show", `${listCommit}:${ROADMAP_VERSIONS}`));
@@ -1658,13 +1844,15 @@ async function state({ withRelease = false } = {}) {
   try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
   catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
   const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
-  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
+  captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register, doc.repo);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, openPullList = null, mergedHeads = null, closedFirst = null;
   const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
+  let githubFailed = false;
   const noteGithubError = e => {
+    githubFailed = true;
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
@@ -1705,8 +1893,23 @@ async function state({ withRelease = false } = {}) {
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
   } catch (e) { noteGithubError(e); }
+  // Only a spent allowance degrades. A 500 or a thrown read keeps its STOP: that is a broken answer, not a queue
+  // nobody can afford to read, and nextTaskSingleFlight and nextTaskCliOutputDrain both pin the STOP on purpose.
   if (rateLimitErr && (mainCi.state === "unknown" || openPrs === null || mergedHeads === null)) {
-    throw rateLimitErr;
+    // PICKER-git-queue (coordinator, 22:57 22 Dec 2026): "the picker reads its task queue from GitHub over the API,
+    // so when the allowance is gone every agent waits. Point that read at git instead, which costs nothing and
+    // cannot run out." The queue is in git already - the task list, the branches, the claim markers - so a session
+    // can still be handed untouched work with no API read at all. What the API would have told us (open pull
+    // requests, merged heads, main's CI) is missing here, so the pick stays narrow: nothing in review, nothing to
+    // land, nothing that needs CI to judge (scripts/nextTaskCore.mjs, pickGitOnly). Set NEXT_TASK_NO_GIT_QUEUE=1 to
+    // get the old stop back.
+    if (process.env.NEXT_TASK_NO_GIT_QUEUE === "1" && rateLimitErr) throw rateLimitErr;
+    return {
+      doc: effectiveDoc, register, later, mainCi, openPrs: null, mergedHeads: null,
+      landedEvidence: new Map(), landedUnblocks: new Map(), prCi: new Map(), prFacts: new Map(), prBehind: new Map(),
+      branches: loadBranches(effectiveDoc.tasks), release: null, reports: loadReports({ tasks: effectiveDoc.tasks }),
+      degraded: rateLimitErr ?? new Error("GitHub reads are unavailable (rate limit, authentication or network); the queue was read from git"),
+    };
   }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
@@ -1797,7 +2000,8 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks }) };
+  // PICKER-red-main-starvation (D-1231): the merged fix-main pull requests (GitHub deletes their branches on merge).
+  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks, mergedPulls: closedFirst }), fixMainMerges: fixMainMergesOf(closedFirst, doc.repo) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -2010,13 +2214,14 @@ async function runCommand(args) {
     return;
   }
   if (args.heartbeat) {
-    const { doc, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, branches, reports } = await state();
+    const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, branches, reports } = await state();
     // Without the pull requests, a Tier 1 branch under review would look like a build to keep alive, and a claim marker would land on it.
     if (openPrs === null || mergedHeads === null) fail("cannot read the pull requests from GitHub; a heartbeat now could push a claim onto a branch under review (D-085); run this again when GitHub answers", 2);
     const mainSha = mainCi.state === "red" || mainCi.state === "running-after-red" ? mainCi.sha : null;
     // A heartbeat keeps what you hold alive whatever main's CI says (D-085).
     // D-134: every claim you hold stays alive, not only the first one in queue order.
-    const helds = heldAllBy({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, reports, claimant: args.as, mainSha, now: Date.now() });
+    // PICKER-resync-lease (D-1155): with the register, a held D-202 re-sync lock is kept alive too.
+    const helds = heldAllBy({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, reports, register, claimant: args.as, mainSha, now: Date.now() });
     if (!helds.length) fail(`"${args.as}" holds no task, so there is nothing to keep alive; run --claim to take one`);
     // Commits only on this machine are the real heartbeat: push them first, or a marker on origin would leave your branch diverged.
     const { local, mainBehind } = localState();
@@ -2039,15 +2244,51 @@ async function runCommand(args) {
     if (args.task) delete args.task;
   };
   for (let attempt = 1; attempt <= 6; attempt++) {
-    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const loaded = await state({ withRelease: true });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release, degraded, fixMainMerges = null } = loaded;
     const now = Date.now();
+    if (degraded) {
+      // The shared allowance is spent: hand out work from git alone and say plainly what is not being judged.
+      const degradedAvoid = avoidSetOf(args.avoid);
+      const degradedWho = args.claim ? sanitizeName(args.requested ?? args.claim) : null;
+      const mergeSubjects = tryGit("log", "--merges", "--format=%s", decisionRefs.refs.get("main"));
+      if (mergeSubjects === null) fail("STOP: cannot read main merge history for the git-only queue; no claim written", 2);
+      const mergedBranches = gitOnlyMergedBranches(mergeSubjects, doc.repo);
+      const gitPick = pickGitOnly({ tasks: doc.tasks, branches, mergedBranches, avoid: degradedAvoid, only: args.task });
+      console.log("GITHUB UNREADABLE - GIT-ONLY QUEUE");
+      console.log(`next-task: ${degraded.message}\n`);
+      if (gitPick.kind === "none") {
+        console.log(`NEXT: NO FRESH GIT-ONLY BUILD\n${gitPick.reason}`);
+        process.exitCode = EXIT.none;
+        return;
+      }
+      if (!args.claim || !CLAIMABLE.includes(gitPick.kind)) {
+        console.log(renderPick(gitPick, { who: degradedWho ?? "<your session name>", date, claimed: false, register, requestedTask: args.task }));
+        if (gitPick.reason) console.log(`\n${gitPick.reason}`);
+        return;
+      }
+      let degradedClaimed = false;
+      try {
+        degradedClaimed = claim(gitPick, degradedWho, branches);
+      } catch (error) {
+        fail(`the claim push failed (${error?.message ?? String(error)}); nothing was claimed`, 1);
+      }
+      console.log(renderPick(gitPick, { who: degradedWho, date, claimed: degradedClaimed, register }));
+      console.log(`\n${gitPick.reason}`);
+      if (degradedClaimed) {
+        console.log(`${renderResumeCommand(degradedWho)}\n`);
+        saveSession({ model: modelOfSession(args.requested ?? degradedWho), name: degradedWho, at: new Date(now).toISOString() });
+        return;
+      }
+      fail("another session pushed first; run again", 4);
+    }
     // PICKER-short-session (D-401): chosen once per run, on the first loaded state; every retry keeps that name.
     // An agent loop's own name (PICKER-durable-session) was already taken in main, so it is never replaced here.
     if (args.claim && !args.named) {
       const mainSha = mainCi.state === "red" || mainCi.state === "running-after-red" ? mainCi.sha : null;
       const choice = chooseSessionName({
         requested: args.requested, newSession: Boolean(args.newSession), records: readSessionRecords(), tag: args.tag, now, mainSha,
-        tasks: doc.tasks, branches, openPrs, prCi, prFacts, mergedHeads, landedEvidence, landedUnblocks, reports,
+        tasks: doc.tasks, branches, openPrs, prCi, prFacts, mergedHeads, landedEvidence, landedUnblocks, reports, register,
       });
       args.claim = who = choice.name;
       args.named = true;
@@ -2059,8 +2300,10 @@ async function runCommand(args) {
     // PICKER-claim-task (D-353 (2)): --task restricts the pick to that one task.
     // PICKER-never-idle (owner, Dec 13 2026: "no matter what no waiting"): a WAIT or NOTHING TO PICK becomes the CEO
     // review for a named session, with the hold it would have waited on attached (scripts/nextTaskStandIn.mjs).
+    // PICKER-red-main-starvation (D-1231): fixMainMerges are the merged fix-main pull requests, so a fix landed while
+    // main's CI re-runs is not handed out twice.
     const pick = neverIdle(
-      pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) }),
+      pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, fixMainMerges, ...(args.task ? { only: args.task } : {}) }),
       { claimant: who, only: args.task },
     );
     if (args.provenance) pick.provenanceRoute = args.provenance;

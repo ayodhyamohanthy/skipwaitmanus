@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import type { BrowserContext, Page } from "playwright/test";
 import { devSignIn, expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.FEEDBACK_CAPTURE_DIR ? join(ROOT, process.env.FEEDBACK_CAPTURE_DIR) : null;
@@ -82,6 +83,16 @@ async function capture(target: Page, name: string, fullPage = false): Promise<vo
 async function openFeedback(page: Page) {
   const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first();
   await expect(more).toBeVisible();
+  // CONSENT-shell-mount: the cookie notice is mounted once above every route in App.tsx, so a first visit to
+  // /settings opens it. On a phone its sheet sits over the bottom bar's More until the visitor chooses, so answer
+  // it first as a visitor does (the notice and its choices are CookieConsent's own tests).
+  const notice = page.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });
+  if (await notice.count()) {
+    const essential = notice.getByRole("button", { name: "Essential only", exact: true });
+    if (await essential.count()) await essential.click();
+    else await notice.getByRole("button", { name: "Got it", exact: true }).click();
+    await expect(notice).toHaveCount(0);
+  }
   await more.click();
   await page.getByRole("menuitem", { name: "Give Feedback" }).click();
   const dialog = page.getByRole("dialog", { name: "Give Feedback" });
@@ -137,6 +148,7 @@ test.describe("FEEDBACK-release on the real server and MySQL", () => {
         const page = await signIn.newPage();
         await page.setViewportSize({ width, height: HEIGHTS[width] });
         await page.goto("/settings");
+        await settleConsent(page);
         const dialog = await openFeedback(page);
         for (const state of MODAL_STATES) {
           await dialog.getByRole("radio", { name: state.label }).click();
@@ -247,7 +259,16 @@ test.describe("FEEDBACK-release on the real server and MySQL", () => {
       await adminContext.addCookies([{ name: "app_session_id", value: adminCookie, url: baseURL ?? "http://127.0.0.1:3100" }]);
       const adminPage = await adminContext.newPage();
       await adminPage.goto("/admin/feedback");
+      await settleConsent(adminPage);
       await expect(adminPage.getByRole("heading", { name: "Turn feedback into fixes." })).toBeVisible();
+      // CONSENT-shell-mount: answer the shell's cookie notice so the admin captures show the page, not the notice.
+      const adminNotice = adminPage.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });
+      if (await adminNotice.count()) {
+        const essential = adminNotice.getByRole("button", { name: "Essential only", exact: true });
+        if (await essential.count()) await essential.click();
+        else await adminNotice.getByRole("button", { name: "Got it", exact: true }).click();
+        await expect(adminNotice).toHaveCount(0);
+      }
       const bugItem = adminPage.getByRole("button", { name: `${bugRef} · Bug Report` });
       await expect(bugItem).toBeVisible({ timeout: 20_000 });
       await bugItem.click();

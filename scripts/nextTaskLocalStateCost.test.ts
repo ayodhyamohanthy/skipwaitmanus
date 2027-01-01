@@ -1,16 +1,18 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import * as picker from "./next-task.mjs";
+import { localSyncIssues } from "./nextTaskCore.mjs";
 
 function fixture() {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "local-state-cost-")));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
   git("init", "-b", "main"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.test");
-  git("commit", "--allow-empty", "-m", "base");
+  writeFileSync(path.join(dir, "tracked"), "original");
+  git("add", "tracked"); git("commit", "-m", "base");
   const base = git("rev-parse", "HEAD");
   git("update-ref", "refs/remotes/origin/main", base);
   const commit = (message: string, file = "local") => {
@@ -115,4 +117,94 @@ describe("batched local unpublished-commit counts", () => {
     expect(picker.localUnpushedCounts([], read)).toEqual(new Map());
     expect(read).not.toHaveBeenCalled();
   });
+});
+
+// Independent oracle: the original per-branch reads, including the dirty-only
+// rows that still produce a merged-branch note in localSyncIssues.
+function perBranch(f: ReturnType<typeof fixture>, paths: Map<string, string>) {
+  const local = [];
+  for (const [branch, count] of f.expected()) {
+    const dir = paths.get(branch);
+    const dirty = Boolean(dir && f.git("-C", dir, "status", "--porcelain"));
+    if (!dirty && !count) continue;
+    const published = f.read("rev-parse", "--verify", "-q", "refs/remotes/origin/" + branch);
+    local.push({
+      branch, dirty, path: dir ?? f.dir, ahead: published || !count ? count : null,
+      merged: f.read("merge-base", "--is-ancestor", branch, "refs/remotes/origin/main") !== null,
+    });
+  }
+  return { local, mainBehind: Number(f.read("rev-list", "--count", "main..origin/main")) };
+}
+
+function linkedTrees(f: ReturnType<typeof fixture>) {
+  mkdirSync(path.join(f.dir, ".git/info"), { recursive: true });
+  writeFileSync(path.join(f.dir, ".git/info/exclude"), "/trees/\nignored\n");
+  const paths = new Map([["main", f.dir]]);
+  // A whitespace-only path must survive the Git reader's stdout trim.
+  const changes = { merged: " ", staged: " ", edited: "tracked", clean: "ignored", side: "work" };
+  for (const [branch, file] of Object.entries(changes)) {
+    const dir = path.join(f.dir, "trees", branch);
+    if (branch !== "merged" && branch !== "side") f.git("branch", branch, "merged");
+    f.git("worktree", "add", dir, branch);
+    paths.set(branch, dir);
+    writeFileSync(path.join(dir, file), "change");
+  }
+  f.git("-C", paths.get("staged")!, "add", changes.staged);
+  return paths;
+}
+
+describe("local state ref batches", () => {
+  it("preserves rows and warnings with constant ref reads and status only on unmerged trees", () => check(f => {
+    const paths = linkedTrees(f);
+    const expected = perBranch(f, paths);
+    const read = vi.fn(f.read);
+    const actual = picker.localState(read);
+    expect(actual).toEqual(expected);
+    const context = { branches: new Map(), claimant: "Fixture" };
+    expect(localSyncIssues({ ...actual, ...context })).toEqual(localSyncIssues({ ...expected, ...context }));
+    const calls = read.mock.calls;
+    expect(calls.filter(a => a[2] === "status").map(a => a[1])).toEqual([f.dir, paths.get("side")]);
+    // Avoid walking untracked directories when a tracked change already proves dirtiness.
+    expect(calls.filter(a => a[2] === "ls-files").map(a => a[1])).toEqual([paths.get("clean"), paths.get("merged")]);
+    expect(calls.filter(a => a[0] === "for-each-ref")).toHaveLength(4);
+    expect(calls.filter(a => a[0] === "for-each-ref" && a[1].includes("objectname"))).toHaveLength(2);
+    expect(calls.filter(a => a[0] === "merge-base" || (a[0] === "rev-parse" && a[1] === "--verify" && a[3] !== "refs/heads/main"))).toEqual([]);
+  }), 60_000);
+
+  it.each([null, "bad ref"])("falls back to per-ref reads on %s batch output", failure => check(f => {
+    const paths = linkedTrees(f);
+    let batches = 0;
+    const read = vi.fn((...args: string[]) =>
+      args[0] === "for-each-ref" && ++batches > 1 ? failure : f.read(...args));
+    expect(picker.localState(read)).toEqual(perBranch(f, paths));
+    expect(batches).toBe(4);
+    expect(read).toHaveBeenCalledWith("rev-parse", "--verify", "-q", "refs/heads/side");
+    expect(read).toHaveBeenCalledWith("rev-parse", "--verify", "-q", "refs/remotes/origin/main");
+    expect(read).toHaveBeenCalledWith("merge-base", "--is-ancestor", "side", "refs/remotes/origin/main");
+  }), 60_000);
+
+  it("does not assume any branch merged when origin/main is absent", () => check(f => {
+    const paths = linkedTrees(f);
+    f.git("update-ref", "-d", "refs/remotes/origin/main");
+    const read = vi.fn(f.read);
+    expect(picker.localState(read)).toEqual(perBranch(f, paths));
+    expect(read.mock.calls.filter(a => a[2] === "status")).toHaveLength(paths.size);
+  }), 60_000);
+
+  it("rechecks a merged tip that advances during the scan", () => check(f => {
+    const paths = linkedTrees(f);
+    let moved = false;
+    const read = vi.fn((...args: string[]) => {
+      const result = f.read(...args);
+      if (args.includes("--merged") && !moved) {
+        moved = true;
+        f.git("-C", paths.get("merged")!, "commit", "--allow-empty", "-m", "new work");
+      }
+      return result;
+    });
+    const actual = picker.localState(read);
+    expect(moved).toBe(true);
+    expect(actual).toEqual(perBranch(f, paths));
+    expect(read).toHaveBeenCalledWith("rev-list", "--count", "merged", "--not", "--remotes=origin");
+  }), 60_000);
 });

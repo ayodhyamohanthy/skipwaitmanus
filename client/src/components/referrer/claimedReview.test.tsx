@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import type { VouchBasis } from "@shared/referralVouch";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REFER_HANDOFF_COPY, REFER_HANDOFF_PATH } from "@shared/referHandoff";
 import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyRequest } from "./ClaimedReview";
@@ -40,6 +40,14 @@ const isFitPacket = (url: unknown) => String(url).endsWith("/fit-packet");
 const fitPacketResponse = () => new Response(JSON.stringify(FIT_PACKET), { status: 200, headers: { "Content-Type": "application/json" } });
 const isEvidence = (url: unknown) => String(url).endsWith("/evidence");
 const evidenceResponse = () => new Response(JSON.stringify({ requestId: 901, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } }), { status: 200, headers: { "Content-Type": "application/json" } });
+const isQuestionRead = (url: unknown) => String(url).includes("/pre-accept-question");
+const questionReadResponse = (body: unknown = { state: "unavailable" }) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+/** Pending-review cases that do not exercise the panel still answer its read as unavailable. */
+function stubUnavailableQuestionRead() {
+  const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : new Response("no", { status: 404 })));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 describe("legacy claimed review (/referrer?request=:id)", () => {
   it("before acceptance shows locked files as a count with no file name, link, preview or fetch, and still lets the referrer approve", () => {
@@ -150,10 +158,19 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(await screen.findByRole("img", { name: "Preview of Resume.png" })).toBeTruthy();
   });
 
-  it("no files keeps the required-document state", () => {
-    renderReview({ ...base, attachments: [] });
+  it("a pending request whose resumes were removed shows a truthful zero-file line and still lets the referrer approve", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [] });
     expect(screen.getByText("0 attached")).toBeTruthy();
-    expect(screen.getByText("A document is required before this request can be submitted.")).toBeTruthy();
+    expect(screen.getByText("No resume attached.")).toBeTruthy();
+    expect(screen.queryByText("A document is required before this request can be submitted.")).toBeNull();
+    expect(screen.queryByText("A document is needed before approving this request.")).toBeNull();
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("checkbox", { name: /official process/ }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).toHaveBeenCalledWith(true);
   });
 
   // D-332 / D-048-K-kit-claimed-review: the privacy-pinned claimed review is goal UI now, so its
@@ -207,11 +224,93 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   it("records a private pass on goal controls without a second black action", () => {
     render(<DecisionRecorded decision="passed" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
     expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is open again to other verified employees.")).toBeTruthy();
+    expect(screen.queryByText(/Their ask is open again/)).toBeNull();
     expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
     expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
+
+  // D-9998 (REFER-rules-decline-closed-copy): a declined rules request is closed, not reopened.
+  it("records a closed rules decline as a closed request, not an open one (D-9998)", () => {
+    render(<DecisionRecorded decision="declined" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
+    expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(screen.getByText("Your name was never shown. Their referral request is closed, and the job seeker was told the rule you named - or that it was not a fit for this role.")).toBeTruthy();
+    expect(screen.queryByText(/open again to other verified employees/)).toBeNull();
+  });
+
+  // D-1820 (REFER-claimed-review-note): the claimed review shows the seeker's own note before acceptance, as the
+  // queue (Why me), the conversation (Referral request) and the email review (Note) do; the API already sends it.
+  it("shows the seeker's multi-line note before acceptance, above the fit packet, with the files still locked", () => {
+    const fetchDocument = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchDocument);
+    const note = "I led the billing migration at Northwind.\nCut checkout time by 40 percent in two quarters.";
+    renderReview({ ...base, candidateMessage: note, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const section = screen.getByRole("region", { name: "Note from the seeker" });
+    const text = section.querySelector("p");
+    expect(text?.textContent).toBe(note);
+    expect(text?.className).toContain("whitespace-pre-line");
+    expect(text?.className).toContain("break-words");
+    // Above the fit packet, and the decision still waits for the referrer's own answer.
+    const fit = screen.getByLabelText("Fit packet");
+    expect(section.compareDocumentPosition(fit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBe("true");
+    // The note is the seeker's own words; their name and the resume stay locked before acceptance.
+    expect(screen.getByText("1 attached")).toBeTruthy();
+    expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("Asha");
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["whitespace", "  \n\t  "],
+  ])("renders no note section when the seeker sent no note (%s)", (_label, candidateMessage) => {
+    renderReview({ ...base, ...(candidateMessage === undefined ? {} : { candidateMessage }), attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(screen.queryByRole("region", { name: "Note from the seeker" })).toBeNull();
+    expect(screen.queryByText("Note from the seeker")).toBeNull();
+  });
 });
 
+
+// D-4700 (D-038-A): the claimed review page shows the same 48-hour decision deadline the queue shows for the
+// viewer's own claim or allocation, and renders nothing when the server sends no valid deadline.
+describe("decision deadline on the claimed review (D-4700)", () => {
+  const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+  it("a pending request with a deadline 30 hours ahead shows the queue's line", () => {
+    stubUnavailableQuestionRead();
+    renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(30), attachments: [] });
+    expect(screen.getByText("Decide within 30 hours")).toBeTruthy();
+  });
+
+  it("uses the queue's singular and due-now wording", () => {
+    stubUnavailableQuestionRead();
+    const { changeRequest } = renderReview({ ...base, status: "pending", decisionDueAt: hoursFromNow(1), attachments: [] });
+    expect(screen.getByText("Decide within 1 hour")).toBeTruthy();
+    changeRequest({ ...base, status: "pending", decisionDueAt: hoursFromNow(-1), attachments: [] });
+    expect(screen.getByText("Decision due now")).toBeTruthy();
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["invalid", "not-a-date"],
+  ])("renders no deadline when decisionDueAt is %s", (_label, decisionDueAt) => {
+    stubUnavailableQuestionRead();
+    renderReview({ ...base, status: "pending", ...(decisionDueAt === undefined ? {} : { decisionDueAt }), attachments: [] });
+    expect(screen.queryByText(/Decide within/)).toBeNull();
+    expect(screen.queryByText(/Decision due/)).toBeNull();
+  });
+
+  it("renders no deadline once the request is accepted", () => {
+    renderReview({ ...base, status: "approved", candidateName: "Asha R.", decisionDueAt: hoursFromNow(30), attachments: [] });
+    expect(screen.queryByText(/Decide within/)).toBeNull();
+    expect(screen.queryByText(/Decision due/)).toBeNull();
+  });
+});
 
 // REFER-handoff (D-556, D-577): the claimed review surface mounts the one-line hand-off panel
 // only while the switch is on; handing off needs the colleague's exact work email and one line
@@ -298,6 +397,32 @@ describe("goal next step for the claimed decision", () => {
   });
 });
 
+// REFER-claimed-review-consent-band (D-10000000000000000000000000): a first-visit phone's fixed consent card
+// sits over the claimed-review decision on /referrer?request=<id>; the decision block pays the band the card
+// publishes (--sw-consent-height) and the vouch choice, ethics tick and both decision buttons scroll clear of it.
+describe("consent band on the claimed review", () => {
+  const BAND_BOTTOM = "pb-[var(--sw-consent-height,0px)]";
+  const BAND_SCROLL = "scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
+
+  it("pays the consent band under the decision block and its controls", () => {
+    stubUnavailableQuestionRead();
+    renderReview({ ...base, status: "pending", attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const block = screen.getByText("YOUR DECISION").parentElement;
+    expect(block?.className).toContain(BAND_BOTTOM);
+    const vouch = screen.getByRole("radio", { name: "I know their work" }).closest("fieldset");
+    expect(vouch?.className).toContain(BAND_SCROLL);
+    // The focusable inputs carry the scroll margin themselves: scroll-margin does not inherit from the
+    // fieldset or the label, so a focused radio or tick would stay under the card without it.
+    expect(vouch?.className).toContain(`[&_input]:${BAND_SCROLL}`);
+    const ethicsInput = screen.getByRole("checkbox", { name: /official process/ });
+    expect(ethicsInput.className).toContain(BAND_SCROLL);
+    const ethics = ethicsInput.closest("label");
+    expect(ethics?.className).toContain(BAND_SCROLL);
+    expect(screen.getByRole("button", { name: /Approve referral/ }).className).toContain(BAND_SCROLL);
+    expect(screen.getByRole("button", { name: "Decline respectfully" }).className).toContain(BAND_SCROLL);
+  });
+});
+
 // D-970 (D-480, D-511, D-019(e)): the claimed review accepts only after the same official-process confirmation
 // every other accept path asks for; approving waits for both the vouch answer and the tick, and the tick never
 // carries over to another request or a failed decision. Declining stays one step and needs no tick.
@@ -340,5 +465,116 @@ describe("official process confirmation on the claimed review", () => {
     expect(tick().checked).toBe(true);
     changeError("We could not record this referral decision");
     expect(tick().checked).toBe(false);
+  });
+});
+
+// REFER-claimed-review-rules (D-7100, D-517 (4)): a rules request shows the poster's rules beside the seeker's
+// answers in the evidence article and offers the rule-named decline beside the decline action; a plain request
+// renders no rules block.
+describe("rules review on the claimed review (REFER-claimed-review-rules, D-7100)", () => {
+  const RULES = [
+    { kind: "check" as const, text: "Meet every must-have in the job post" },
+    { kind: "ask" as const, text: "Tell me in one line why this role" },
+  ];
+  const ANSWERS = [
+    { kind: "check" as const, met: true as const },
+    { kind: "ask" as const, answer: "I have shipped two payments platforms." },
+  ];
+  const RULES_REQUEST: ClaimedCompanyRequest = { ...base, status: "pending", rules: RULES, ruleAnswers: ANSWERS, rulesStillMatch: true, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] };
+
+  function stubReviewFetches() {
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("shows each poster rule beside the seeker's answer in the evidence article and offers the rule-named decline", () => {
+    stubReviewFetches();
+    renderReview(RULES_REQUEST);
+    const block = screen.getByTestId("post-rules-review");
+    expect(block.textContent).toContain("2 rules before asking");
+    expect(block.textContent).toContain("Meet every must-have in the job post");
+    expect(block.textContent).toContain("Seeker confirmed they meet this.");
+    expect(block.textContent).toContain("Tell me in one line why this role");
+    expect(block.textContent).toContain("Answer: “I have shipped two payments platforms.”");
+    const article = screen.getByRole("heading", { name: "Role and documents" }).closest("article");
+    expect(article?.contains(block)).toBe(true);
+    const choices = screen.getByTestId("post-rules-decline");
+    expect(choices.textContent).toContain("Didn't follow: Meet every must-have in the job post");
+    expect(choices.textContent).toContain("Didn't follow: Tell me in one line why this role");
+    expect(choices.textContent).toContain("Not a fit for this role");
+    // Before acceptance the seeker's name and files stay locked.
+    expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
+    expect(document.body.textContent).not.toContain("Asha");
+  });
+
+  it("sends the chosen rule index on a rule-named decline and null for Not a fit", () => {
+    stubReviewFetches();
+    const { onDecide } = renderReview(RULES_REQUEST);
+    fireEvent.click(screen.getByRole("button", { name: "Didn't follow: Tell me in one line why this role" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false, 1);
+    fireEvent.click(screen.getByRole("button", { name: "Not a fit for this role" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false, null);
+    fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
+    expect(onDecide).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps the stored answers readable when the poster edited the rules and offers no rule-named decline", () => {
+    stubReviewFetches();
+    renderReview({ ...RULES_REQUEST, rules: null, rulesStillMatch: false });
+    const block = screen.getByTestId("post-rules-review");
+    expect(block.textContent).toContain("edited the rules after this request was sent");
+    expect(block.textContent).toContain("Answer: “I have shipped two payments platforms.”");
+    expect(block.textContent).not.toContain("Meet every must-have in the job post");
+    expect(screen.queryByTestId("post-rules-decline")).toBeNull();
+  });
+
+  it("renders no rules block and no rule-named decline for a plain request", () => {
+    stubReviewFetches();
+    renderReview({ ...base, status: "pending", attachments: [] });
+    expect(screen.queryByTestId("post-rules-review")).toBeNull();
+    expect(screen.queryByTestId("post-rules-decline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+  });
+});
+
+// REFER-claimed-review-clarify (D-23000): the released pre-accept anonymous question mounts in the decision
+// column of the claimed review while the request is pending, after the rule-named declines and before the note.
+describe("pre-accept question on the claimed review (REFER-claimed-review-clarify, D-23000)", () => {
+  const deadline = new Date(Date.now() + 30 * 3_600_000).toISOString();
+
+  it("a pending request with a can_ask read shows Ask one anonymous question in the decision column before the note", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse({ state: "can_ask", claimEventId: 7, replyDeadlineAt: deadline }) : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "pending", attachments: [] });
+    const ask = await screen.findByRole("button", { name: "Ask one anonymous question" });
+    const panel = screen.getByTestId("pre-accept-question");
+    const note = screen.getByPlaceholderText("A brief update, if helpful.");
+    const decline = screen.getByRole("button", { name: "Decline respectfully" });
+    expect(panel.contains(ask)).toBe(true);
+    expect(decline.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("an unavailable read renders nothing and no error", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isQuestionRead(url) ? questionReadResponse() : isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "pending", attachments: [] });
+    expect(await screen.findByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(call => isQuestionRead(call[0]))).toBe(true));
+    expect(document.querySelector('[data-testid="pre-accept-question"]')).toBeNull();
+    expect(screen.queryByText(/Clarification could not be confirmed/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an accepted request makes no pre-accept-question read", async () => {
+    const fetchMock = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview({ ...base, status: "approved", candidateName: "Asha R.", attachments: [] });
+    expect(await screen.findByRole("button", { name: "Decline respectfully" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(0));
+    expect(fetchMock.mock.calls.some(call => isQuestionRead(call[0]))).toBe(false);
+    expect(document.querySelector('[data-testid="pre-accept-question"]')).toBeNull();
   });
 });

@@ -8,11 +8,13 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import GoalReferralProof, { GOAL_PAGE } from "./GoalReferralProof";
 import GoalReferralProofPublic from "./GoalReferralProofPublic";
 
-const { auth, routeParams } = vi.hoisted(() => ({
+const { auth, routeParams, referrerAccess } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true },
   routeParams: { token: "A".repeat(43) },
+  referrerAccess: { status: "unverified" },
 }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: referrerAccess.status }) }));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useRoute: () => [true, routeParams],
@@ -37,12 +39,13 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   auth.isLoaded = true; auth.isSignedIn = true;
+  referrerAccess.status = "unverified";
   routeParams.token = TOKEN;
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function listCalls() {
   return fetchMock.mock.calls.filter(([input]) => String(input) === "/api/referral-proof");
@@ -51,11 +54,19 @@ function listCalls() {
 describe("/referral-proof (REFERRAL-proof-link owner page)", () => {
   it("signed out keeps its goal line, one next step and one black commit and fetches nothing", () => {
     auth.isSignedIn = false;
+    window.history.replaceState(null, "", "/referral-proof");
     const { container } = render(<GoalReferralProof />);
     assertGoalPage(container, GOAL_PAGE);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Share proof of a real referral.");
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Freferral-proof");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("carries the referral-proof path and query through the signed-out Sign in link", () => {
+    auth.isSignedIn = false;
+    window.history.replaceState(null, "", "/referral-proof?from=share");
+    render(<GoalReferralProof />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Freferral-proof%3Ffrom%3Dshare");
   });
 
   it("lists an accepted referral and creates a proof link with a client operation id", async () => {
@@ -127,6 +138,43 @@ describe("/referral-proof (REFERRAL-proof-link owner page)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(listCalls().length).toBe(2));
   });
+  it("shows a referrer item with the referrer header and sends My referrals to the queue", async () => {
+    fetchMock.mockResolvedValueOnce(json({ items: [{ ...ITEM, yourRole: "referrer" }] }));
+    render(<GoalReferralProof />);
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    expect(screen.getByText("You referred")).toBeTruthy();
+    expect(screen.getByText(/A proof link shows that you, a verified employee at the company, referred someone for a role\./)).toBeTruthy();
+    expect(screen.queryByText(/referred you for a role/)).toBeNull();
+    expect(screen.getByRole("link", { name: "My referrals" }).getAttribute("href")).toBe("/queue");
+  });
+
+  it("keeps the seeker copy and /requests for a seeker item", async () => {
+    fetchMock.mockResolvedValueOnce(json({ items: [ITEM] }));
+    render(<GoalReferralProof />);
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    expect(screen.getByText("You were referred")).toBeTruthy();
+    expect(screen.getByText(/A proof link shows a verified employee at the company referred you for a role\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "My referrals" }).getAttribute("href")).toBe("/requests");
+  });
+
+  it("uses the referrer next step for an empty verified-referrer list", async () => {
+    referrerAccess.status = "verified";
+    fetchMock.mockResolvedValueOnce(json({ items: [] }));
+    render(<GoalReferralProof />);
+    await screen.findByText("No accepted referrals yet.");
+    expect(screen.getByText("When you accept a referral request, the referral appears here and you can share proof of it.")).toBeTruthy();
+    expect(screen.getByText(/A proof link shows that you, a verified employee at the company, referred someone for a role\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "My referrals" }).getAttribute("href")).toBe("/queue");
+  });
+
+  it("keeps the referrer destination and header in the error state", async () => {
+    referrerAccess.status = "verified";
+    fetchMock.mockResolvedValueOnce(json({ error: "temporarily_unavailable" }, 503));
+    render(<GoalReferralProof />);
+    await screen.findByText("Your referral proofs did not load.");
+    expect(screen.getByText(/A proof link shows that you, a verified employee at the company, referred someone for a role\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "My referrals" }).getAttribute("href")).toBe("/queue");
+  });
 });
 
 describe("/proof/:token (public proof page)", () => {
@@ -143,6 +191,15 @@ describe("/proof/:token (public proof page)", () => {
     expect(screen.getByText(/Only the company, role and date are shown/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/@/);
     expect(screen.queryByRole("link", { name: /email|profile|linkedin/i })).toBeNull();
+  });
+
+  it("gives the What is SkipWait? link a 44px phone hit area", async () => {
+    fetchMock.mockResolvedValueOnce(json(PUBLIC));
+    render(<GoalReferralProofPublic />);
+    await screen.findByRole("heading", { name: "Cedar Labs" });
+    const link = screen.getByRole("link", { name: "What is SkipWait?" });
+    expect(link.className.split(/\s+/)).toContain("g-hit");
+    expect(link.getAttribute("href")).toBe("/");
   });
 
   it("shows an honest unavailable state for a revoked or unknown token and retries a network error", async () => {

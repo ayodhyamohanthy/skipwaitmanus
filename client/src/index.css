@@ -1,13 +1,34 @@
 @import "@fontsource/instrument-sans/400.css";
-@import "@fontsource/instrument-sans/500.css";
 @import "@fontsource/instrument-sans/600.css";
-@import "@fontsource/instrument-sans/700.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/jetbrains-mono/700.css";
 @import "tailwindcss";
 @import "./styles/goalDark.css";
+
+/* CLS-font-swap-fallback: a metrics-matched fallback face for Instrument Sans, so the
+   font-display:swap replacement moves no box when the webfont lands after first paint.
+   font-display stays swap; nothing changes about what a first-time visitor sees.
+   size-adjust is measured, not guessed: the ratio of rendered text width in Instrument
+   Sans to rendered text width in each fallback, over the site's own job-description
+   prose (3,166 characters, 16px, Chrome at a 412px viewport, canvas measureText):
+     Arial        400 102.02%   600 97.30%      (read from Liberation Sans, metric-compatible)
+     Roboto       400 102.48%   600 103.60%     (variable Roboto instanced at 400 / 700)
+     DejaVu Sans  400  89.75%   600 81.53%
+   The per-font ASCII average advance (xAvgCharWidth style) is NOT a good basis here: it
+   gave Arial 103.96% and Roboto 107.13%, which measured as +48px and -380px of drift on
+   the description section; the prose-measured ratios measure 0px drift on every paragraph
+   (section 3547px in all three fallbacks and in the webfont).
+   Vertical metrics come from Instrument Sans' own hhea table (upem 1000, ascent 970,
+   descent 250, lineGap 0), so ascent-override 97%, descent-override 25%, line-gap-override
+   0% on every face and weight: the line box is identical before and after the swap.
+   Each src is a local() the platform already ships, so this adds no download. The faces
+   only resolve when the webfont is not used. */
+@font-face { font-family: "Instrument Sans Fallback Arial"; font-style: normal; font-weight: 400; src: local("Arial"); size-adjust: 102.02%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Arial"; font-style: normal; font-weight: 600; src: local("Arial"); size-adjust: 97.3%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Roboto"; font-style: normal; font-weight: 400; src: local("Roboto"); size-adjust: 102.48%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback Roboto"; font-style: normal; font-weight: 600; src: local("Roboto"); size-adjust: 103.6%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback DejaVu"; font-style: normal; font-weight: 400; src: local("DejaVu Sans"); size-adjust: 89.75%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
+@font-face { font-family: "Instrument Sans Fallback DejaVu"; font-style: normal; font-weight: 600; src: local("DejaVu Sans"); size-adjust: 81.53%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; }
 
 @custom-variant dark (&:is(.dark *));
 
@@ -38,10 +59,29 @@ h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-button, a { touch-action: manipulation; }
+/* MOBILE-touch-action-controls (D-80000; docs/MOBILE-PWA-STANDARD.md item 9): every control row turns off
+   double-tap zoom on the same set the no-select rule names; pinch-zoom for reading stays available. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { touch-action: manipulation; }
+/* MOBILE-no-select-callout (D-41000; docs/MOBILE-PWA-STANDARD.md item 16): controls and rows give no
+   text selection or long-press callout on a phone; inputs, editable text and prose stay selectable. */
+button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], summary, .sw-landing :where(button, a, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+/* MOBILE-press-feedback (D-34000; docs/MOBILE-PWA-STANDARD.md item 13): every tappable control gives a
+   press state on touch-down within the 100-150 ms micro-interaction budget, gone on release; disabled
+   buttons are excluded and keep their disabled look. The tap highlight stays transparent (line 36):
+   this rule is our own press state. */
+:where(button:not(:disabled):active, a:active, [role="button"]:active, [role="link"]:active),
+.sw-landing :where(button:not(:disabled):active, a:active, summary:active, [role="button"]:active, [role="link"]:active) {
+  opacity: 0.72;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:not(:disabled), a, [role="button"], [role="link"]),
+  .sw-landing :where(button:not(:disabled), a, summary, [role="button"], [role="link"]) {
+    transition: opacity var(--g-dur-hover) var(--g-ease-out);
+  }
+}
 /* Disabled language for legacy buttons: one solid grey state. */
 button:disabled { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
 button:disabled svg { color: #505050 !important; }
@@ -104,10 +144,25 @@ input, textarea { caret-color: var(--g-ink); }
 
     @font-face{font-family:"SW Instrument Sans";font-style:normal;font-weight:400;font-display:swap;src:url(/brand/landing/fonts/sw-instrument-sans-400.woff2) format("woff2")}
     @font-face{font-family:"SW Instrument Sans";font-style:normal;font-weight:500;font-display:swap;src:url(/brand/landing/fonts/sw-instrument-sans-500.woff2) format("woff2")}
-    .sw-landing{--sw-paper:#fff;--sw-ink:#0a0a0a;--sw-body:#52525b;--sw-muted:#6b6b73;--sw-line:#ebebeb;--sw-control-line:#8a8a8a;--sw-dark-muted:#b8b8bd;--sw-gutter:clamp(24px,5vw,72px);--sw-type:76px;--sw-motion-duration:22s;--sw-ui-duration:220ms;color-scheme:light;background:var(--sw-paper);color:var(--sw-ink);font-family:"SW Instrument Sans",Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;width:100%;isolation:isolate;-webkit-font-smoothing:antialiased}
+    /* PERF-hero-static-island: the hero now paints before the brand font arrives, so the fallback face has to
+       occupy the same space or the swap reflows the headline (measured CLS 0.35 on one run). Arial is ~2%
+       narrower than SW Instrument Sans on the landing's own strings (49.25 em vs 48.30 em for the h1), so
+       size-adjust widens it to match and the ascent/descent overrides take the real font's metrics. The swap
+       then changes the glyphs and nothing else.
+       PERF-landing-perf: the island no longer waits for the brand font at all, so this fallback is the first frame
+       on most loads. Measured on the island's own strings at every width from 320 to 1440 px: at 103.3% the
+       500 weight wrapped a 1280 px line differently (the company slot dropped 20 px at the swap); 102.9% wraps
+       like the brand font everywhere except 490-530 px, where no value does. Android has no Arial and fell to
+       unadjusted Roboto, which fit the headline in 3 lines where the brand font needs 4 (a 45 px reflow at
+       384-430 px), so it gets its own face: Roboto at 102.6% wraps like the brand font everywhere except 530 px. */
+    @font-face{font-family:"SW Instrument Sans Fallback";font-style:normal;font-weight:400;src:local("Arial");size-adjust:102%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    @font-face{font-family:"SW Instrument Sans Fallback";font-style:normal;font-weight:500;src:local("Arial");size-adjust:102.9%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    @font-face{font-family:"SW Instrument Sans Roboto Fallback";font-style:normal;font-weight:400;src:local("Roboto"),local("Roboto-Regular");size-adjust:102%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    @font-face{font-family:"SW Instrument Sans Roboto Fallback";font-style:normal;font-weight:500;src:local("Roboto Medium"),local("Roboto-Medium"),local("Roboto");size-adjust:102.6%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
+    .sw-landing{--sw-paper:#fff;--sw-ink:#0a0a0a;--sw-body:#52525b;--sw-muted:#6b6b73;--sw-line:#ebebeb;--sw-control-line:#8a8a8a;--sw-dark-muted:#b8b8bd;--sw-gutter:clamp(24px,5vw,72px);--sw-type:76px;--sw-motion-duration:22s;--sw-ui-duration:220ms;color-scheme:light;background:var(--sw-paper);color:var(--sw-ink);font-family:"SW Instrument Sans","SW Instrument Sans Fallback","SW Instrument Sans Roboto Fallback",Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;width:100%;isolation:isolate;-webkit-font-smoothing:antialiased}
     .sw-landing,.sw-landing *{box-sizing:border-box}
     .sw-landing :where(h1,h2,h3,p,figure,ol){margin:0}
-    .sw-landing :is(h1,h2,h3){font-family:"SW Instrument Sans",Arial,sans-serif;font-weight:500}
+    .sw-landing :is(h1,h2,h3){font-family:"SW Instrument Sans","SW Instrument Sans Fallback","SW Instrument Sans Roboto Fallback",Arial,sans-serif;font-weight:500}
     .sw-landing :where(button,a,summary){-webkit-tap-highlight-color:transparent}
     .sw-landing :where(a,button,input,summary):focus-visible{outline:2px solid currentColor;outline-offset:5px}
     .sw-landing a{color:inherit;text-decoration:none}
@@ -302,7 +357,9 @@ input, textarea { caret-color: var(--g-ink); }
   /* One column: the globe leads, sized by the screen's height so the heading and the bar stay on the first screen. */
   .sw-landing .sw-hero { padding-top: 8px; }
   .sw-landing .sw-hero-grid { gap: 8px; }
-  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(260px, calc(100vh - 520px))); width: min(100%, max(260px, calc(100svh - 520px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the phone globe shrinks by the consent band the pinned card publishes, so
+     the search form clears the card on a first visit; with a stored choice (no band) the floor is today's value. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { order: -1; width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100vh - 520px - var(--sw-consent-height, 0px)))); width: min(100%, max(190px, calc(260px - var(--sw-consent-height, 0px)), calc(100svh - 520px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-globe-pick { left: 0; top: 0; width: 100%; }
   .sw-landing .sw-bar { margin-inline: 0; }
   .sw-landing .sw-bar-keys { display: none; }
@@ -311,7 +368,10 @@ input, textarea { caret-color: var(--g-ink); }
 }
 @media (max-width: 600px) {
   .sw-landing { --sw-heading-size: clamp(32px, 10.26vw, 54px); }
-  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(190px, calc(100vh - 416px))); width: min(100%, max(190px, calc(100svh - 416px))); margin-inline: auto; }
+  /* CONSENT-first-step-band (D-10002): the 133px pinned card's band comes out of the 416px budget, and the floor
+     drops from 190px towards 120px only while that band is set, so the form clears the card at 320x640, 360x640,
+     375x667 and 390x844; a stored choice (0px band) keeps today's size exactly. */
+  .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100vh - 416px - var(--sw-consent-height, 0px)))); width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
@@ -404,7 +464,7 @@ input, textarea { caret-color: var(--g-ink); }
   --g-mark-1: #c9c9c9; --g-mark-2: #8a8a8a; --g-mark-3: #0a0a0a;
   --g-trust: #1d4ed8; --g-emerald: #047857; --g-amber: #b45309; --g-crimson: #b91c1c;
   --g-dot: 8px;
-  --g-font-sans: "Instrument Sans", system-ui, sans-serif; --g-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --g-font-sans: "Instrument Sans", "Instrument Sans Fallback Arial", "Instrument Sans Fallback Roboto", "Instrument Sans Fallback DejaVu", system-ui, sans-serif; --g-font-mono: "JetBrains Mono", ui-monospace, monospace;
   --g-shadow-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.02), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.06);
   --g-shadow-drawer: -1px 0 0 var(--g-hairline), -16px 0 32px -24px rgb(0 0 0 / 0.16);
   --g-focus-ring: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-ink);
@@ -416,7 +476,7 @@ input, textarea { caret-color: var(--g-ink); }
 }
 /* Hindi typography is scoped to the active language; numeric mono tokens stay unchanged. */
 html[lang="hi"] {
-  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", system-ui, sans-serif;
+  --g-font-sans: "Noto Sans Devanagari", "Instrument Sans", "Instrument Sans Fallback Arial", "Instrument Sans Fallback Roboto", "Instrument Sans Fallback DejaVu", system-ui, sans-serif;
   --font-ui: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
   --font-sans: "Noto Sans Devanagari", "Instrument Sans", sans-serif;
 }
@@ -481,8 +541,14 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .g-num { font-family: var(--g-font-mono); font-weight: 500; font-size: min(1em, 13px); letter-spacing: 0; word-spacing: -0.2em; white-space: nowrap; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 .g-hit { position: relative; }
 .g-hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+/* PUBLIC-reading-targets (D-9996): every inline anchor inside policy reading prose gets the same centred 44px
+   phone hit box as .g-hit without moving the text, changing colour/underline or touching the desktop layout. */
+@media (width < 40.0625rem) {
+  .g-prose-hit a { position: relative; }
+  .g-prose-hit a::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--g-touch)); height: max(100%, var(--g-touch)); transform: translate(-50%, -50%); }
+}
 
-/* Referrer impact card (slice C, flag off). Structure follows the approved
+/* Referrer impact card (slice C; VITE_SHARE_IMPACT_CARD "true" in deploy-pages.yml:164 and SHARE_IMPACT_CARD_ENABLED "true" in wrangler.jsonc:136). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
 .sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }
@@ -529,3 +595,10 @@ html.g-theme-switching .g-scope *::after { transition: none !important; }
 .share-win-ghost{background:transparent;color:var(--g-ink);border:1px solid var(--g-hairline)}
 .share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--g-ink);outline-offset:3px}
 .share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--g-ink);font-family:var(--g-font-mono)}
+
+/* CONSENT-first-step-band (D-10002): on a tall phone the /pricing step grid closes its 24px gaps by the consent
+   band the pinned card publishes, so See plans and prices clears the card on first load at 390x844; shorter
+   screens keep the button below the first screen. A stored choice (0px band) keeps today's 24px gaps. */
+@media (max-width: 640px) and (min-height: 825px) {
+  [data-goal-page="pricing"] .goal-pricing-grid { row-gap: max(0px, calc(1.5rem - var(--sw-consent-height, 0px))); }
+}

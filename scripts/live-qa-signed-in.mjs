@@ -2,8 +2,8 @@
 // OPS-live-qa-runner (D-373 (3), packet docs/plans/OPS-live-qa-runner.md section 3): signed-in live QA without anyone
 // handing a password around. Run by .github/workflows/live-qa.yml after every production release and on demand.
 //
-// It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280 and
-// 390, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
+// It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280, 390
+// and 320, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
 // for seekers, and the Account menu, verifying Sign out without selecting it, capturing the menu, then pressing Escape.
 // It never submits a form, visits /admin or touches money.
 // Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
@@ -31,7 +31,7 @@ export const ROUTES = Object.freeze({
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
-export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
+export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 }), Object.freeze({ width: 320, height: 640 })]);
 
 /** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
 export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
@@ -40,6 +40,14 @@ export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-
 // header renders the Account menu only after auth.me resolves. A 5 s wait filed false "Account menu is not visible"
 // bugs on /plans, /billing and /suggest-company (issues #4402-#4404) whenever the API was cold or rolling out.
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 15_000, MAX_LINE = 300;
+
+// Issue #7167 (previously filed as #2405, #2447 and #2505, each closed by the next passing run): the Saved alerts click
+// and its response waiter shared one 10 s quiet budget. On a slow or cold page the click's actionability wait can
+// outlast that budget, the waiter expires before the click fires GET /api/seeker-alerts, and the run files a false
+// "failed or timed out" bug while the Saved alerts view loads normally (the 320 px capture in run 52740540416 shows
+// the loaded list). The waiter is still created before the click so no fast response is missed, but its deadline
+// covers the click's own wait plus the response window.
+const SAVED_ALERTS_RESPONSE_TIMEOUT_MS = ACCOUNT_MENU_TIMEOUT_MS + QUIET_TIMEOUT_MS;
 
 /** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
@@ -107,7 +115,7 @@ export function judgeRoute(r) {
   if (r.failedRequests.length) findings.push(`${r.failedRequests.length} request${r.failedRequests.length === 1 ? "" : "s"} answered 5xx`);
   const clientErrors = r.clientErrors ?? [];
   if (clientErrors.length) findings.push(`${clientErrors.length} request${clientErrors.length === 1 ? "" : "s"} answered 4xx: ${[...new Set(clientErrors)].join("; ")}`);
-  if (r.sideways) findings.push("scrolls sideways at 390");
+  if (r.sideways) findings.push(`scrolls sideways at ${r.width}`);
   if (r.finalPath && r.finalPath !== r.route && r.finalPath.startsWith("/sign-in")) findings.push(`redirected to ${r.finalPath}`);
   return { fails, findings };
 }
@@ -139,12 +147,12 @@ const messageOf = error => (error instanceof Error ? error.message : String(erro
 export function markdownOf(summary) {
   const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, ""];
   if (summary.inconclusive) return `${[...rows, "Inconclusive: the live release changed during the run; no route results were recorded and no bugs filed."].join("\n")}\n`;
-  rows.push("| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|");
+  rows.push("| Role | Route | Width | Status | Title | Result | Preferences (capture) |", "|---|---|---|---|---|---|---|");
   for (const role of summary.roles) {
-    if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} |`); continue; }
+    if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} | |`); continue; }
     for (const r of role.routes) {
       const result = r.fails.length ? `FAIL: ${r.fails.join("; ")}` : r.findings.length ? r.findings.join("; ") : "ok";
-      rows.push(`| ${role.role} | ${r.route} | ${r.width} | ${r.status ?? ""} | ${cell(r.title)} | ${cell(result)} |`);
+      rows.push(`| ${role.role} | ${r.route} | ${r.width} | ${r.status ?? ""} | ${cell(r.title)} | ${cell(result)} | ${cell(r.preferenceState)} |`);
     }
   }
   return `${rows.join("\n")}\n`;
@@ -154,12 +162,22 @@ export function markdownOf(summary) {
  * records the live release before and after and retries the whole capture when it changed, like the a11y, network
  * and seeker-journey live QA runs; after the last attempt an unstable release is inconclusive and files no bugs. */
 export const SIGNED_IN_RELEASE_ATTEMPTS = 3;
+/** #7693: the walk's share of the live-qa job's 30-minute timeout (.github/workflows/live-qa.yml): about 4 minutes of
+ * checkout, install and settle run before it and about 2 to write and upload after it. A full pass took 15 minutes on
+ * 31 Dec, so a retry after a mid-run deploy ran the job out (run 53009236047, cancelled with no verdict). A retry now
+ * starts only when another pass as long as the last one fits; otherwise the run records its inconclusive verdict, and
+ * the deploy that changed the release starts its own Live QA run against the new release. */
+export const SIGNED_IN_RUN_BUDGET_MS = 24 * 60_000;
 export function releaseStable(start, after) {
   return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
 }
-export function shouldRetrySignedIn({ start, after, attempt } = {}) {
+function passFits(elapsedMs, lastAttemptMs) {
+  if (!Number.isFinite(elapsedMs) || !Number.isFinite(lastAttemptMs)) return true;
+  return elapsedMs + lastAttemptMs <= SIGNED_IN_RUN_BUDGET_MS;
+}
+export function shouldRetrySignedIn({ start, after, attempt, elapsedMs, lastAttemptMs } = {}) {
   if (releaseStable(start, after)) return false;
-  return Number.isSafeInteger(attempt) && attempt < SIGNED_IN_RELEASE_ATTEMPTS;
+  return Number.isSafeInteger(attempt) && attempt < SIGNED_IN_RELEASE_ATTEMPTS && passFits(elapsedMs, lastAttemptMs);
 }
 
 async function releaseOf(fetchText) {
@@ -175,17 +193,67 @@ async function releaseOf(fetchText) {
   return release;
 }
 
+// D-492: describe the screen, not the account. Probe only fixed, scoped markers, without waiting for
+// a particular outcome or returning page text (including Playwright's diagnostics) to the report.
+async function preferenceStateOf(page, { status, route, finalPath }) {
+  try {
+    if (status !== 200) return "unavailable";
+    if (finalPath !== route || pathOf(page.url()) !== route) return "redirected";
+    const screen = page.locator(`[data-skipwait-screen="${route.slice(1)}"]`);
+    const step = screen.getByRole("region", { name: "Your next step", exact: true });
+    const text = (scope, value) => scope.getByText(value, { exact: true }).isVisible();
+    const control = (scope, role, name) => scope.getByRole(role, { name, exact: true }).isVisible();
+    const home = route === "/referrer-home";
+    const [loading, reconnecting] = await Promise.all([
+      text(step, home ? "We are checking your verified access and referral queue." : "We are checking your verified work email and saved referral preferences."),
+      text(step, home ? "You can still open your referral queue while we reconnect." : "Return to your referrer home while we reconnect."),
+    ]);
+    if (reconnecting) return "unavailable";
+    if (loading) return "loading";
+
+    if (home) {
+      const [saved, edit, prompt, review, queue, waiting] = await Promise.all([
+        text(step, "Your referral preferences are saved. You can update them whenever you need."),
+        control(step, "link", "Edit referral settings"), control(step, "link", "Set referral preferences"),
+        control(step, "link", "Review referral settings"), control(step, "link", "Open referral queue"),
+        text(step, "Review the referral requests waiting for you."),
+      ]);
+      // Pending and failed reads also offer the queue link. Require its waiting reason, not just the link.
+      if (saved !== edit || waiting !== queue || [edit, prompt, review, queue].filter(Boolean).length !== 1) return "unknown";
+      return saved ? "saved-idle" : waiting ? "waiting" : review ? "review-settings" : "setup-prompt";
+    }
+
+    // All four step names appear on desktop. Only the current list item identifies the Ready step.
+    const current = screen.getByRole("list", { name: "Setup progress", exact: true }).locator('li[aria-current="step"]');
+    const summary = step.getByRole("status");
+    const [roles, wizard, ...ready] = await Promise.all([
+      text(current, "Current step: Roles"), control(step, "heading", "Which roles can you judge?"),
+      text(current, "Current step: Ready"), text(summary, "Saved"),
+      control(summary, "button", "Edit"), control(summary, "link", "Go to referrer home"),
+    ]);
+    if (roles || wizard) return roles && wizard && !ready.some(Boolean) ? "wizard" : "unknown";
+    return ready.every(Boolean) ? "ready-summary" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 async function visit(page, role, route, viewport, current, io, redact) {
+  const checkPreferences = role === "referrer" && (route === "/referrer-home" || route === "/referrer-setup");
+  // The account-menu retry reuses this row. A failed revisit must not point to the first capture.
+  if (checkPreferences) Object.assign(current, { status: null, title: null, finalPath: null, capture: null, preferenceState: "unavailable" });
   try {
     const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
     await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
     current.status = response?.status() ?? null;
     current.title = redact(await page.title());
     current.finalPath = pathOf(page.url());
-    if (viewport.width === 390) current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    current.sideways = Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, role, captureName(route, viewport.width));
+    const before = checkPreferences && await preferenceStateOf(page, current);
     await page.screenshot({ path: file, fullPage: true });
     current.capture = path.relative(io.outDir, file);
+    if (checkPreferences) current.preferenceState = before === await preferenceStateOf(page, current) ? before : "unknown";
   } catch (error) {
     current.navigationError = redact(messageOf(error));
   }
@@ -194,17 +262,16 @@ async function visit(page, role, route, viewport, current, io, redact) {
 /** Reads the seeker's real Saved view without creating, pausing or removing an alert. */
 async function captureSavedAlerts(page, viewport, current, io) {
   try {
-    const [response] = await Promise.all([
-      page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: QUIET_TIMEOUT_MS }).catch(() => null),
-      page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS }),
-    ]);
+    const responsePromise = page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: SAVED_ALERTS_RESPONSE_TIMEOUT_MS }).catch(() => null);
+    await page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
+    const response = await responsePromise;
     current.savedAlertsStatus = response?.status() ?? null;
     if (!response?.ok()) current.savedAlertsError = response ? `GET /api/seeker-alerts answered ${response.status()}` : "GET /api/seeker-alerts failed or timed out";
     const saved = page.locator('[data-skipwait-saved-alerts="live"]');
     await saved.getByRole("button", { name: "New alert", exact: true }).or(saved.getByRole("alert")).first().waitFor({ state: "visible", timeout: QUIET_TIMEOUT_MS });
     // Give the optional directory-name read time to finish; domains remain truthful if it cannot.
     await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
-    if (viewport.width === 390) current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
     const file = path.join(io.outDir, "seeker", `alerts-saved-${viewport.width}.png`);
     await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
     current.savedAlertsCapture = path.relative(io.outDir, file);
@@ -218,7 +285,7 @@ async function captureSavedAlerts(page, viewport, current, io) {
  * The whole run with its I/O injected: launch() -> a Playwright-like browser, fetchText(url), mkdir, writeFile,
  * appendSummary, setOutput, log and outDir. Returns { code, summary } (summary is null when nothing ran).
  */
-export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, mkdir: makeDir, writeFile: write, appendSummary, setOutput, log, outDir }) {
+export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, mkdir: makeDir, writeFile: write, appendSummary, setOutput, log, outDir, now = Date.now }) {
   const io = { outDir };
   const redact = redactor(Object.values(passwords));
   const say = line => log(redact(line));
@@ -243,7 +310,9 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   };
   let summary = null;
   let stable = false;
+  const runStart = now();
   for (let attempt = 1; attempt <= SIGNED_IN_RELEASE_ATTEMPTS; attempt += 1) {
+  const attemptStart = now();
   const start = await releaseOf(fetchText);
   summary = { origin: ORIGIN, release: start, roles: [] };
   say(`release: API ${short(start.api)}, web ${short(start.web)}${attempt > 1 ? ` (attempt ${attempt})` : ""}`);
@@ -313,6 +382,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
               }
             }
             Object.assign(current, judgeRoute(current));
+            if (current.preferenceState && current.fails.length) current.preferenceState = "unavailable";
             result.routes.push(current);
             say(`${role} ${route} @${viewport.width}: ${current.status ?? "-"} ${current.fails.length ? `FAIL ${current.fails.join("; ")}` : current.findings.join("; ") || "ok"}`);
           }
@@ -339,7 +409,13 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
   }
   const after = await releaseOf(fetchText);
   if (releaseStable(start, after)) { stable = true; break; }
-  if (!shouldRetrySignedIn({ start, after, attempt })) break;
+  const timing = { elapsedMs: now() - runStart, lastAttemptMs: now() - attemptStart };
+  if (!shouldRetrySignedIn({ start, after, attempt, ...timing })) {
+    if (attempt < SIGNED_IN_RELEASE_ATTEMPTS && !passFits(timing.elapsedMs, timing.lastAttemptMs)) {
+      say(`live QA: live release changed during the run (API ${short(start.api)} -> ${short(after.api)}, web ${short(start.web)} -> ${short(after.web)}); another full pass (${Math.round(timing.lastAttemptMs / 60_000)} min) would not fit the run's time budget, so the new release is left to its own Live QA run`);
+    }
+    break;
+  }
   say(`live QA: live release changed during the run (API ${short(start.api)} -> ${short(after.api)}, web ${short(start.web)} -> ${short(after.web)}); retrying (${attempt + 1}/${SIGNED_IN_RELEASE_ATTEMPTS})`);
   }
   if (!stable) {

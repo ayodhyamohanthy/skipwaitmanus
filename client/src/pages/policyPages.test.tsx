@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
@@ -26,7 +26,7 @@ beforeAll(async () => { await import("./goal/settings/GoalSettings"); });
 
 
 // Independent literal, not MONEY_SENTENCE imported as its own oracle.
-const EXPECTED_ALLOWANCE_COST = "3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.";
+const EXPECTED_ALLOWANCE_COST = "3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.";
 const noBlanketReferralPromise = (text: string) => text.replace(EXPECTED_ALLOWANCE_COST, "");
 
 const { getToken, queryClient } = vi.hoisted(() => ({
@@ -146,7 +146,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getByText(/No money, gifts, or favours — before or after\. Seekers: if anyone asks for payment, report it\./)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText("Never pay a referrer, and never ask a seeker for money.")).toBeTruthy();
-    expect(screen.getByText("3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.")).toBeTruthy();
+    expect(screen.getByText("3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.")).toBeTruthy();
     expect(FREE_PLAN.creditsPerMonth).toBe(3);
     expect((document.body.textContent ?? "").split(EXPECTED_ALLOWANCE_COST)).toHaveLength(2);
     expect(noBlanketReferralPromise(document.body.textContent ?? "")).not.toMatch(/Referrals are free|free referrals|unlimited (?:free )?(?:referrals?|requests?)|guaranteed? referrals?/i);
@@ -326,7 +326,7 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
   it("About states the live on-sale plans and extra referrals, legacy packs paused, and never says credit", () => {
     const { container: about } = render(<About />);
     const text = about.textContent ?? "";
-    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
     expect(text).toContain("Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application.");
     expect(text).toContain("Extra referrals can be bought for the referral levels your plan covers, with volume discounts.");
     expect(text).toContain("Legacy referral packs are paused, and referral requests already bought still work.");
@@ -336,14 +336,66 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
   });
 });
 
+// PUBLIC-reading-targets (D-9996): phone readers get a 44x44 hit box on every inline link in policy prose and on
+// the /support fallback frame's header, breadcrumb, footer and self-serve links without changing copy or hrefs.
+describe("public reading pages give phone links a 44px hit area (D-9996)", () => {
+  it("wraps the Terms prose inline links in the shared phone hit container without changing text or href", () => {
+    const { container } = render(<Terms />);
+    const refund = screen.getAllByRole("link", { name: "Refunds & cancellation policy" })[0];
+    expect(refund.getAttribute("href")).toBe("/refunds");
+    expect(refund.closest(".g-prose-hit")).toBeTruthy();
+    const email = screen.getAllByRole("link", { name: "support@skipwait.me" })[0];
+    expect(email.getAttribute("href")).toBe("mailto:support@skipwait.me");
+    expect(email.closest(".g-prose-hit")).toBeTruthy();
+    expect(container.querySelectorAll(".g-prose-hit").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("gives the /support fallback frame's header, breadcrumb, footer and self-serve links phone 44px boxes", () => {
+    const { container } = render(<Support />);
+    const wordmark = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(wordmark.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
+    const legal = within(screen.getByRole("navigation", { name: "Legal" }));
+    expect(legal.getAllByRole("link").length).toBeGreaterThanOrEqual(5);
+    for (const link of legal.getAllByRole("link")) {
+      expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
+    }
+    const home = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.className.split(/\s+/)).toEqual(expect.arrayContaining(["g-hit", "gdesk:after:hidden"]));
+    const footer = within(screen.getByRole("navigation", { name: "Policies" }));
+    expect(footer.getAllByRole("link")).toHaveLength(10);
+    for (const link of footer.getAllByRole("link")) {
+      const classes = link.className.split(/\s+/);
+      for (const token of ["inline-flex", "min-h-11", "min-w-11", "items-center"]) {
+        expect(classes).toContain(`max-gdesk:${token}`);
+        expect(classes).not.toContain(token);
+      }
+    }
+    const selfServe = container.querySelector('section[aria-label="Solve it yourself"]');
+    expect(selfServe).toBeTruthy();
+    const ctas = within(selfServe as HTMLElement).getAllByRole("link");
+    expect(ctas).toHaveLength(4);
+    for (const cta of ctas) {
+      expect(cta.className.split(/\s+/)).toContain("max-gdesk:min-h-11");
+      expect(cta.className.split(/\s+/)).not.toContain("min-h-11");
+    }
+    for (const name of ["Refunds & cancellation policy", "Settings"]) {
+      expect(screen.getByRole("link", { name }).closest(".g-prose-hit")).toBeTruthy();
+    }
+    for (const link of screen.getAllByRole("link", { name: "Get more referral requests" })) {
+      expect(link.closest(".g-prose-hit")).toBeTruthy();
+    }
+  });
+});
+
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {
-  it("/pricing states 3 free referrals a month at any level, no card needed while the card switch is off, and contains no credit/ask in its free line", () => {
+  it("/pricing states 3 free referrals a month at any level with a verified card, and contains no credit/ask in its free line", () => {
     render(<Pricing />);
     const freeSection = screen.getByRole("heading", { name: "Free" }).closest("section")!;
-    expect(freeSection.textContent).toContain("3 free referrals a month at any level; no carry-forward.");
-    expect(freeSection.textContent).not.toMatch(/verified card/i);
+    expect(freeSection.textContent).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeSection.textContent).toMatch(/verified card/i);
     const freeLine = freeSection.querySelector("p")?.textContent ?? "";
-    expect(freeLine).toBe("3 free referrals a month at any level; no carry-forward.");
+    expect(freeLine).toBe("3 free referrals a month at any level with a verified card; no carry-forward.");
     expect(freeLine).not.toMatch(/\bcredits?\b/i);
     expect(freeLine).not.toMatch(/\basks?\b/i);
     cleanup();

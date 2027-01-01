@@ -91,8 +91,8 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     render(<Pricing />);
     const text = pageText();
     expect(text).toContain(FREE_ALLOWANCE_LINE);
-    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
-    expect(text).not.toContain("verified card");
+    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(text).toContain("verified card");
     expect(text).toContain(PLANS_ON_SALE_LINE);
     expect(text).toContain(EXTRA_REFERRALS_SALE_LINE);
     expect(text).toContain(LEGACY_PACKS_PAUSED_LINE);
@@ -112,6 +112,12 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     expect(pageText()).toContain(CREDIT_RULE);
     const rules = screen.getByRole("region", { name: "How referral requests use your balance" });
     expect(within(rules).getByText(CREDIT_RULE)).toBeTruthy();
+  });
+
+  it("gives the inline Shipping and Hire links a 44px phone hit area (SEEKER-touch-targets)", () => {
+    render(<Pricing />);
+    expect(screen.getByRole("link", { name: "Shipping & delivery" }).className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: "Hire on skipwait.me" }).className).toContain("g-hit");
   });
 
   it("says referrals, never credits or the noun ask (D-173, D-180)", () => {

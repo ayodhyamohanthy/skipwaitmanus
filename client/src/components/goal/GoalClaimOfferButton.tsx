@@ -2,7 +2,7 @@ import { Gift, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { z } from "zod";
-import { readCookieConsent } from "@/components/CookieConsent";
+import { readCookieConsent } from "@/lib/cookieConsent";
 import { readApiJson } from "@/lib/apiResponse";
 import { takePrefetchedCredits } from "@/lib/creditsPrefetch";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
@@ -23,7 +23,7 @@ const summaryPaidCheckSchema = z.object({
   }),
 });
 
-export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating";
+export type ClaimOfferButtonVariant = "sidebar" | "compact" | "floating" | "landing";
 
 export interface GoalClaimOfferButtonProps {
   /** Override switch for deterministic tests; production defaults to shared EARLY_BIRD_OFFER_ENABLED. */
@@ -46,6 +46,9 @@ const VARIANT_CLASSES: Readonly<Record<ClaimOfferButtonVariant, string>> = {
     "g-hit inline-flex min-h-10 max-gdesk:min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-g-ink bg-g-surface px-3 py-1.5 text-g-badge font-semibold text-g-ink whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
   floating:
     "g-hit inline-flex min-h-10 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
+  // Phone landing: a labelled pill in the content column, not a bare icon mid-page.
+  landing:
+    "g-hit inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink bg-g-surface px-4 py-2 text-g-small font-semibold text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover",
 };
 
 /**
@@ -136,6 +139,13 @@ export function useClaimOfferPaidPlanBlocked({
 }
 
 /**
+ * I18N-claim-offer-own-language: the words here stay English on purpose, and the element says so.
+ * The signed-in app is English, so a Spanish label would promise a Spanish experience and then hand
+ * the visitor English screens - worse than announcing English honestly. Same rule as the crawler-only
+ * site nav in scripts/prerender-public-pages.tsx: an element whose text is in a language other than
+ * its document's carries its own lang, so a screen reader reads "Claim offer" in an English voice on
+ * /es and /pt-br instead of with Spanish phonetics. Translating the signed-in shell is its own row.
+ *
  * Rounded outline "Claim offer" pill linking seekers/visitors to `/plans?offer=early-bird`.
  * Never marks `data-g-primary`, preserving each screen's single black primary commit.
  */
@@ -171,7 +181,7 @@ export function GoalClaimOfferButton({
         data-testid="goal-claim-offer-floating"
         className={cn("inline-flex items-center gap-1.5", className)}
       >
-        <a href={CLAIM_OFFER_HREF} data-testid="goal-claim-offer-button" className={VARIANT_CLASSES.floating}>
+        <a href={CLAIM_OFFER_HREF} data-testid="goal-claim-offer-button" className={VARIANT_CLASSES.floating} lang="en">
           <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
           <span>Claim offer</span>
           {badge}
@@ -179,6 +189,7 @@ export function GoalClaimOfferButton({
         <button
           type="button"
           aria-label="Dismiss early bird offer"
+          lang="en"
           onClick={() => setDismissed(true)}
           className="g-hit inline-flex size-10 items-center justify-center rounded-full border border-g-hairline bg-g-surface text-g-ink-3 shadow-g-popover transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
         >
@@ -196,9 +207,25 @@ export function GoalClaimOfferButton({
         href={CLAIM_OFFER_HREF}
         data-testid="goal-claim-offer-button"
         aria-label="Claim offer"
+        lang="en"
         className={cn(VARIANT_CLASSES.compact, "min-w-11 justify-center px-2.5", className)}
       >
         <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      </a>
+    );
+  }
+
+  if (variant === "landing") {
+    return (
+      <a
+        href={CLAIM_OFFER_HREF}
+        data-testid="goal-claim-offer-button"
+        lang="en"
+        className={cn(VARIANT_CLASSES.landing, className)}
+      >
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span>Claim offer</span>
+        {badge}
       </a>
     );
   }
@@ -207,6 +234,7 @@ export function GoalClaimOfferButton({
     <a
       href={CLAIM_OFFER_HREF}
       data-testid="goal-claim-offer-button"
+      lang="en"
       className={cn(VARIANT_CLASSES[variant], className)}
     >
       <span className="inline-flex min-w-0 items-center gap-2">
@@ -247,56 +275,32 @@ export function LandingClaimOfferPill({ enabled = EARLY_BIRD_OFFER_ENABLED }: { 
   );
 }
 
-/**
- * Shell helper that reads route + auth paid-plan status and builds matching desktop sidebar
- * and mobile top-bar offer buttons without violating GoalShell's pure presentational boundary.
- */
-export function useShellClaimOfferSlots({
+/** The lazily loaded half of the shell slot: runs the paid-plan check and renders the matching button. */
+export function ShellClaimOfferButton({
   enabled = EARLY_BIRD_OFFER_ENABLED,
   isLoaded,
   isSignedIn,
   getToken,
   onReferrerSurface,
+  variant,
 }: {
   enabled?: boolean;
   isLoaded: boolean;
   isSignedIn: boolean;
   getToken?: () => Promise<string | null>;
   onReferrerSurface: boolean;
+  variant: "sidebar" | "compact";
 }) {
-  const [path] = useLocation();
-  const onPlansRoute = /^\/plans(?:\/|\?|$)/.test(path);
-  const blockedByPlan = useClaimOfferPaidPlanBlocked({
-    enabled,
-    isLoaded,
-    isSignedIn,
-    getToken,
-    onReferrerSurface,
-    currentPath: path,
-  });
-
-  if (!enabled || onReferrerSurface || onPlansRoute || blockedByPlan) {
-    return { desktop: undefined, mobile: undefined };
-  }
-
-  return {
-    desktop: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="sidebar"
-      />
-    ),
-    mobile: (
-      <GoalClaimOfferButton
-        enabled={enabled}
-        onReferrerSurface={onReferrerSurface}
-        onPlansRoute={onPlansRoute}
-        hasActivePaidPlan={false}
-        variant="compact"
-      />
-    ),
-  };
+  const [currentPath] = useLocation();
+  const blockedByPlan = useClaimOfferPaidPlanBlocked({ enabled, isLoaded, isSignedIn, getToken, onReferrerSurface, currentPath });
+  if (!enabled || onReferrerSurface || blockedByPlan) return null;
+  return (
+    <GoalClaimOfferButton
+      enabled={enabled}
+      onReferrerSurface={onReferrerSurface}
+      onPlansRoute={/^\/plans(?:\/|\?|$)/.test(currentPath)}
+      hasActivePaidPlan={false}
+      variant={variant}
+    />
+  );
 }

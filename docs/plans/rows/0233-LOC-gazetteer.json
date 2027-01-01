@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-universal.md",
+  "syncedTo": "D-468",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "LOC-gazetteer",
+  "tier": 2,
+  "dependsOn": [],
+  "title": "Every place in the world for search: a bundled GeoNames-derived gazetteer (cities over 15,000 people, regions, countries, common alternate names), server-side, with a reproducible build script and attribution (D-464)",
+  "lane": "loc-gazetteer",
+  "branch": "agent/queue/loc-gazetteer",
+  "owns": [
+    "scripts/build-gazetteer.mjs",
+    "scripts/buildGazetteer.test.ts",
+    "server/data/gazetteer.json",
+    "server/gazetteer.ts",
+    "server/gazetteer.test.ts",
+    "docs/plans/SEARCH-universal.md"
+  ],
+  "note": "Source: GeoNames cities15000, admin1CodesASCII, countryInfo and alternate names (CC BY 4.0, free; credit 'Place data: GeoNames' on /about). The build script downloads, trims to id, name, ascii name, alternate names, region, country and population, and writes a versioned JSON file; never a paid or rate-limited geocoding API (D-452). Server-only: no client bundle growth. Tests: Bangalore and Bengaluru resolve to one place; Karnataka is Bengaluru's region; India is its country; ambiguous names (Cambridge) rank by population and show the country. D-468: keep each city's latitude and longitude (2 decimals) and its GeoNames feature code, and drop neighbourhood entries (PPLX), so MOBILE-near-me can pick the nearest city on the server; about 0.4 MB more, server-only."
+}

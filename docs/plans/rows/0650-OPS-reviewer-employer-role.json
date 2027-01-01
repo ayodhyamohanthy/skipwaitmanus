@@ -1,0 +1,28 @@
+{
+  "id": "OPS-reviewer-employer-role",
+  "title": "The reviewer reset and the signed-in Live QA runner cover the employer demo account from one more plaintext secret, so the employer release rows can close (D-416)",
+  "row": "D-212",
+  "packet": "docs/plans/OPS-live-qa-runner.md",
+  "tier": 1,
+  "lane": "ops-deploy-secrets",
+  "branch": "agent/queue/ops-reviewer-employer-role",
+  "status": "done",
+  "syncedTo": "D-416",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-api.yml",
+    ".github/workflows/reviewer-qa-passwords.yml",
+    ".github/workflows/live-qa.yml",
+    "scripts/build-deploy-secrets.mjs",
+    "scripts/buildDeploySecrets.test.ts",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "server/cloudflareContainerRelease.test.ts",
+    "server/configContract.test.ts",
+    ".env.example",
+    "docs/plans/OPS-live-qa-runner.md",
+    "docs/plans/OPS-deploy-secrets-file.md"
+  ],
+  "note": "D-416 (3): after the owner adds REVIEWER_EMPLOYER_PASSWORD, one agent row extends the D-373 reviewer reset and the Live QA runner to the employer role. Registered Nov 30 so it can be built now (D-399); build docs/plans/OPS-live-qa-runner.md section 3b. Backward compatible: with the employer secret unset the reset and the runner behave exactly as today. Lands on green required CI (D-370). Done needs one real reset and a Live QA run with roles=employer signed in on that exact release; that artifact is the signed-in capture D-048-R-employer-talent and D-048-R-employer-billing link.",
+  "epic": "D-212"
+}

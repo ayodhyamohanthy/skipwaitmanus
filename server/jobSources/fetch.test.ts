@@ -115,6 +115,7 @@ describe("conditional reads of one posting (SEARCH-full-description, D-465 (6))"
     [greenhousePosting, "boards-api.greenhouse.io"],
     ["https://api.lever.co/v0/postings/examplelabs/0f1e2d3c-aaaa-bbbb-cccc-123456789abc", "api.lever.co"],
     ["https://api.eu.lever.co/v0/postings/example.labs/0f1e2d3c-aaaa-bbbb-cccc-123456789abc", "api.eu.lever.co"],
+    ["https://api.smartrecruiters.com/v1/companies/BoschGroup/postings/744000168971898", "api.smartrecruiters.com"],
   ])("sends the validator to one posting on a supported board and accepts its 304: %s", async (url, allowedHost) => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 304 }));
     expect(await fetchGuardedJobPostingJson(url, { allowedHost, etag: 'W/"v1"', fetchImpl }))
@@ -157,6 +158,11 @@ describe("conditional reads of one posting (SEARCH-full-description, D-465 (6))"
     "https://api.lever.co/v0/postings/examplelabs/abc/apply",
     "https://api.lever.co/v0/postings/examplelabs/abc?mode=json",
     "https://api.ashbyhq.com/posting-api/job-board/examplelabs/abc",
+    "https://api.smartrecruiters.com/v1/companies/boschgroup/postings",
+    "https://api.smartrecruiters.com/v1/companies/boschgroup/postings/744000168971898/apply",
+    "https://api.smartrecruiters.com/v1/companies/boschgroup/postings/744000168971898?x=1",
+    "https://api.smartrecruiters.com/v1/companies/bosch%2F..%2Fadmin/postings/744000168971898",
+    "https://jobs.smartrecruiters.com/BoschGroup/744000168971898",
     "https://evil.example/v0/postings/examplelabs/abc",
     "https://127.0.0.1/v1/boards/examplelabs/jobs/4012345",
     "not a url",

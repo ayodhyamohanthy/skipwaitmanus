@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-company-fresh-reread.md",
+  "syncedTo": "D-581",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "SEO-company-fresh-reread",
+  "title": "Company SEO pages re-read one stale board on page open instead of answering 503 (issue #2912, D-452 (8))",
+  "lane": "seo-company-fresh-reread",
+  "branch": "agent/queue/seo-company-fresh-reread",
+  "owns": [
+    "server/companySeoSources.ts",
+    "server/companySeoSources.test.ts",
+    "docs/plans/SEO-company-fresh-reread.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-581 CEO review (issue #2912): 12 of 254 live company pages answer 503 unavailable because readDirectory fails closed stale_source past 5h55m and only Ashby re-reads on open. Apply D-452 (8) to every supported provider: one existing guarded catalog.readFresh(source) on page open when the stored copy is too old to publish, answer from the fresh normalized jobs, keep the fresh-copy fast path and the existing 503 when the read fails. Red-first tests in server/companySeoSources.test.ts; reuse PR #2915 diff, do not land #2915; live readback before issue closes; no schema, switch, dependency, price, money, login, identity, privacy or legal change."
+}

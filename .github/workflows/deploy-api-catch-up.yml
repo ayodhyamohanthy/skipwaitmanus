@@ -18,14 +18,19 @@ permissions:
   contents: read
   actions: write
 
-# The newest completion supersedes an older pending decision, and the group is the surface rather
-# than the head: a group that carries the head sha is a different group on every push, so no run ever
-# superseded another and each push added one more queued catch-up instead of replacing the last
-# (measured 21 Dec 2026: two Deploy API catch-up runs queued at once for two different heads, each
-# competing with the API deploy it exists to chase). The decision reads main's tip, so the newest
-# run decides for the newest tip and an older one has nothing left to add.
+# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, which reverses the 21 Dec
+# decision on purpose. Surface-keyed, a burst of completions had every arrival cancel the run that was
+# deciding a *different* head, so the only survivor for a head was always cancelled and the next replay
+# found "no earlier run for this head" and decided it again (measured 28 Dec 2026: six Deploy API
+# catch-up runs for one head, none of them for that head's own CI, while that CI had not finished - and
+# between them they spent enough installation API calls to exhaust the budget the deploy needs). Keyed
+# on the head, a repeat for the same head supersedes its predecessor and the completed run for that head
+# stays visible to scripts/catchUpOncePerHead.mjs, so a replay skips at one read instead of re-deciding.
+# The 21 Dec cost of a per-head group - runs for different heads at once, competing with the deploy they
+# exist to chase - is bounded by the decision itself: it skips while a deploy is queued or running
+# (scripts/deployDispatchGuard.mjs).
 concurrency:
-  group: deploy-api-catch-up
+  group: deploy-api-catch-up-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -63,12 +68,27 @@ jobs:
         env:
           DEPLOY: ${{ steps.owed.outputs.deploy }}
           NOTICE: ${{ steps.owed.outputs.notice }}
+          WAITING: ${{ steps.owed.outputs.waiting }}
           REASON: ${{ steps.owed.outputs.reason }}
         run: |
           kind=notice
           if [ "$NOTICE" = true ]; then kind=warning; fi
           if [ "$DEPLOY" = true ]; then verb=deploying; else verb=skipped; fi
           echo "::${kind}::Deploy API catch-up ${verb}: ${REASON}"
+          # DEPLOY-catch-up-waits-for-a-person (owner, 31 Dec 2026): a refusal only a person can clear is a state, not an
+          # absence. It used to live in this log alone, which is the one place nobody reads - production sat frozen
+          # behind a green catch-up that was behaving correctly. The summary names the state and the command that ends
+          # it, so the next person to open the runs page sees why nothing is moving.
+          if [ "$WAITING" = true ]; then
+            {
+              echo "### Deploy API is waiting for a person"
+              echo ""
+              echo "- reason: ${REASON}"
+              echo "- nothing retries automatically until a person dispatches: the newest Deploy API run failed after its release gate passed, and that rule exists so a broken deploy is looked at rather than retried in a loop."
+              echo "- recovery: **Actions -> Deploy API (Cloudflare Containers) -> Run workflow, ref \`main\`**. One successful dispatch is the look that clears this state: the next catch-up sees a newer completed run and stops refusing."
+              echo "- live API at the time of this decision is in the reason above; this run deployed nothing."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # No inputs: the reviewer password reset keeps its default, off.
       - name: Dispatch Deploy API on main

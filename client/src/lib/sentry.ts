@@ -1,5 +1,6 @@
-import * as Sentry from "@sentry/react";
+import type * as SentryTypes from "@sentry/react";
 import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
+import { cancelledRequestEvidence } from "@/lib/cancelledRequest";
 import {
   scrubTelemetryBreadcrumb,
   scrubTelemetryEvent,
@@ -21,6 +22,28 @@ declare global {
 }
 
 let initialized = false;
+/**
+ * PERF-sentry-dynamic-import: the SDK used to be a static import, which put its ~91KB into goal-common and made
+ * every route evaluate it during boot even though #5932 had already deferred only its init. It is imported on
+ * demand now, so its bytes live in their own chunk and the boot task never parses them. Nothing that captures an
+ * error waits on it: captures raised before it lands go into the buffer below and are delivered on init, which is
+ * the same path the deferred init already used.
+ */
+let sdk: typeof import("@sentry/react") | null = null;
+/**
+ * PERF-jobs-script-budget: a capture made before the SDK is initialised used to be dropped (`if (!initialized) return`),
+ * which is why the init could not simply be deferred to idle. Boot errors are exactly the ones worth keeping, so they
+ * are held here and delivered the moment init succeeds. The cap keeps a page that never initialises - no DSN, our own QA
+ * walks, a headless browser - from growing a list nothing will ever read.
+ */
+const PENDING_CAPTURE_LIMIT = 25;
+const pendingCaptures: Array<{ error: unknown; context?: Record<string, unknown> }> = [];
+function flushPendingCaptures(): void {
+  while (pendingCaptures.length) {
+    const next = pendingCaptures.shift();
+    if (next && sdk) sdk.captureException(next.error, next.context ? { extra: next.context } : undefined);
+  }
+}
 
 // Single-use link prefixes that must never leave the device in error telemetry.
 // Mirrors the route list in client/src/App.tsx, the Clarity deny-list in
@@ -140,7 +163,7 @@ export function scrubClientTelemetryUrl(value: string, origin: string): string {
 }
 
 /** Tests only: a capturing transport, so a privacy test sees exactly what would be sent. */
-export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">;
+export type ClientSentryTestOverrides = Pick<SentryTypes.BrowserOptions, "transport">;
 
 /**
  * D-1110: a page file the deploy replaced fails as "Failed to fetch dynamically imported module" and the app
@@ -157,21 +180,84 @@ export function tagRecoveredStaleChunk<Event extends { tags?: Record<string, unk
   return { ...event, tags: { ...(event.tags ?? {}), stale_chunk: "recovered" }, level: "warning" };
 }
 
-export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
-  if (initialized || typeof window === "undefined") return initialized;
+// SENTRY-qa-headless (23 Dec 2026): a headless browser is not a person. The marker below only covers the
+// walks that set it, and on 23 Dec 2026 twenty-two live-qa scripts launched Chromium without it: 149 of
+// the 155 stale-chunk events on the /jobs issue in one seven-day window were HeadlessChrome, and one
+// 18-minute sweep filed 62 more. The UA check closes the class rather than the instance, because a new
+// walk cannot forget it.
+const HEADLESS_BROWSER = /HeadlessChrome/i;
+
+/**
+ * A per-tab identifier, so "how many distinct sessions" is a query rather than a guess. sessionStorage is
+ * per tab and survives a reload, which is what makes a stale-chunk reload and the failure that preceded it
+ * one session. A browser that refuses storage gets a fresh id per page rather than none, because a
+ * repeated id would merge two people.
+ */
+export function clientSessionId(
+  storage: Storage | undefined = typeof sessionStorage === "undefined" ? undefined : sessionStorage,
+  mint: () => string = () => crypto.randomUUID(),
+): string {
+  try {
+    const existing = storage?.getItem("sw-session-id");
+    if (existing) return existing;
+    const id = mint();
+    storage?.setItem("sw-session-id", id);
+    return id;
+  } catch {
+    return mint();
+  }
+}
+
+/**
+ * Loads the SDK and initialises it. Async since PERF-sentry-dynamic-import: the import cannot settle
+ * synchronously, so the answer is a promise. Returns false, without importing anything, when this page must not
+ * report at all - our own QA walks, a headless browser, a build with no DSN.
+ */
+export async function initClientSentry(overrides: ClientSentryTestOverrides = {}): Promise<boolean> {
+  if (initialized) return true;
+  if (typeof window === "undefined") return false;
   // Our own QA walks mark the page before it boots; they never report as production user errors.
   if (window.__swQaTraffic === true) return false;
+  if (HEADLESS_BROWSER.test(typeof navigator === "undefined" ? "" : navigator.userAgent)) return false;
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!dsn) return false;
   const origin = window.location.origin;
   const scrubUrl = (value: string) => scrubClientTelemetryUrl(value, origin);
-  Sentry.init({
+  const shellSha = (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined;
+  let loadedSdk: typeof import("@sentry/react");
+  try {
+    loadedSdk = await import("@sentry/react");
+  } catch {
+    // A blocked or failed chunk is not a page failure: the app keeps running and reports nothing.
+    return false;
+  }
+  // A second call that resolved while this one was loading leaves the first init in place.
+  if (initialized) return true;
+  sdk = loadedSdk;
+  loadedSdk.init({
     dsn,
-    release: (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined,
+    release: shellSha,
     environment: window.location.hostname === "localhost" ? "development" : "production",
     tracesSampleRate: 0.1,
     sendDefaultPii: false,
+    initialScope: {
+      tags: {
+        // The shell the browser is actually running, kept separate from `release` so a filter never depends
+        // on how that string is parsed. A failure whose shell_sha is older than the deploy is the stale-shell
+        // case; one on the current sha is something else.
+        shell_sha: shellSha ?? "unknown",
+        session_id: clientSessionId(),
+      },
+    },
     beforeSend(event) {
+      // WEBAPP-2Y (88 events): Google Identity Services throws inside its own XHR readystatechange handler and the
+      // browser reports it as an uncaught error on our page. Every frame in the latest event was inside the third-party
+      // script and no SkipWait frame was present:
+      //   _.ol <- (anonymous) <- Pl.<anonymous> <- Vf <- _.n.dispatchEvent <- Jl <- Ml <- _.n.Ud, all /gsi/client
+      // (Chrome 117 on Windows, url /explore, mechanism auto.browser.browserapierrors.xhr.onreadystatechange).
+      // There is nothing here for us to fix, and 88 events of it hide the errors we can. Dropped only when EVERY frame
+      // belongs to that script, so an error of ours that merely passes through GSI still reports.
+      if (isThirdPartyGsiError(event)) return null;
       const scrubbed = tagRecoveredStaleChunk(scrubEvent(event, origin));
       if (scrubbed.user) {
         delete scrubbed.user.ip_address;
@@ -187,13 +273,25 @@ export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boo
     ...overrides,
   });
   initialized = true;
+  // Anything raised between the first script and this line is delivered now, in the order it happened.
+  flushPendingCaptures();
   return true;
+}
+
+/** The GSI script only: `.../gsi/client` optionally with a query string, never a broader `gsi` match. */
+const GSI_SCRIPT = /(^|\/)gsi\/client(\?|$)/;
+
+/** True only when the exception has frames and every one of them is the Google Identity Services script. */
+function isThirdPartyGsiError(event: SentryTypes.ErrorEvent): boolean {
+  const frames = (event.exception?.values ?? []).flatMap(value => value.stacktrace?.frames ?? []);
+  if (frames.length === 0) return false;
+  return frames.every(frame => GSI_SCRIPT.test(String(frame.filename ?? frame.abs_path ?? "")));
 }
 
 // Every field that can echo a page URL, a request or a caught error goes
 // through the same scan, so a token cannot ride in beside the event URL
 // (D-090 post-fix regression round).
-function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent {
+function scrubEvent(event: SentryTypes.ErrorEvent, origin: string): SentryTypes.ErrorEvent {
   if (typeof event.message === "string") event.message = scrubSentryText(event.message);
   if (typeof event.transaction === "string") event.transaction = scrubSentryText(event.transaction);
   if (event.tags) event.tags = scrubDeepValue(event.tags, scrubSentryText) as typeof event.tags;
@@ -218,8 +316,20 @@ function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent
 }
 
 export function captureClientError(error: unknown, context?: Record<string, unknown>): void {
-  if (!initialized) return;
-  Sentry.captureException(error, context ? { extra: context } : undefined);
+  // SENTRY-8X/68: a request the page itself cancelled is not a failure. The rule, and why the URL cannot be the
+  // test, live in lib/cancelledRequest.ts - read it before widening this.
+  const cancelledBy = cancelledRequestEvidence(error);
+  if (cancelledBy) {
+    // Not a silent drop: a debug breadcrumb rides along with the next event this session sends, so the branch
+    // that suppressed it is visible there. Nothing new is sent for a cancellation itself.
+    sdk?.addBreadcrumb({ category: "cancelled-request", level: "debug", message: cancelledBy });
+    return;
+  }
+  if (!initialized) {
+    if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
+    return;
+  }
+  sdk?.captureException(error, context ? { extra: context } : undefined);
 }
 
 export function isClientSentryActive(): boolean {
@@ -230,7 +340,7 @@ export function isClientSentryActive(): boolean {
 // dashboard can be verified without throwing real errors. Returns whether
 // an event was queued.
 export function testClientSentry(): boolean {
-  if (!initialized) return false;
-  Sentry.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
+  if (!initialized || !sdk) return false;
+  sdk.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
   return true;
 }

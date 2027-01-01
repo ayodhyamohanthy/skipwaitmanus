@@ -68,6 +68,16 @@ afterEach(() => {
 });
 
 describe("Settings: Updates on this device", () => {
+  it("says notifications are not available on this site when the server cannot configure them, and does not invite a retry", async () => {
+    stubPushEnv();
+    const fetch = apiFetch({ "GET /api/push/state": () => json({ version: 1, state: "unavailable", reason: "configuration_unavailable" }) });
+    vi.stubGlobal("fetch", fetch);
+    renderSettings();
+    // configuration_unavailable is not transient: no configuration change is coming from trying again.
+    expect(await screen.findByText("Notifications aren't available on this site yet.")).toBeTruthy();
+    expect(screen.queryByText(/Try again later/)).toBeNull();
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
   it("hides the controls entirely while the server switch is off and never prompts", async () => {
     stubPushEnv();
     const fetch = apiFetch({ "GET /api/push/state": () => json({ version: 1, state: "unavailable", reason: "disabled" }) });

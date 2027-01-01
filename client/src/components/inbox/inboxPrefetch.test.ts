@@ -10,10 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const RAW_TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
 // PERF-phone-budget-2500-next: the prefetch is an external same-origin script (CSP-safe in the container); inline it for JSDOM.
 const PREFETCH = readFileSync(path.resolve(__dirname, "../../../public/sw-prefetch.js"), "utf8");
-const TEMPLATE = RAW_TEMPLATE.replace('<script src="/sw-prefetch.js" async></script>', `<script>${PREFETCH}</script>`);
+const PREFETCH_TAG = '<script src="/sw-prefetch.js" async fetchpriority="high"></script>';
+const TEMPLATE = RAW_TEMPLATE.replace(PREFETCH_TAG, `<script>${PREFETCH}</script>`);
 const HINT = "sw-home-prefetch-ok";
 const SIGNED_IN = "sw-signed-in";
-const ACCESS = "/api/company-referrals/access";
+const INBOX_ACCESS = "/api/company-referrals/access?inbox=1";
 const INBOX_BUNDLE = "/api/referrer/home-bundle?parts=inbox";
 
 type Answer = { status: number; body?: unknown } | "network-error";
@@ -60,9 +61,9 @@ function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, a
 const verifiedAccess = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
 
 describe("index.html starts the inbox bundle early (BUG-2178)", () => {
-  it("starts the inbox-only bundle with the session cookie on /inbox when this browser loaded a referrer bundle before", () => {
+  it("starts the one verdict-and-lists call on /inbox when this browser loaded a referrer bundle before", () => {
     const { calls, started } = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
-    expect(calls).toEqual([{ url: INBOX_BUNDLE, credentials: "include" }]);
+    expect(calls).toEqual([{ url: INBOX_ACCESS, credentials: "include" }]);
     expect(typeof started.__swInboxBundle?.at).toBe("number");
     expect(started.__swHomeBundle).toBeUndefined();
   });
@@ -73,24 +74,29 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
     expect(started.__swInboxBundle).toBeUndefined();
   });
 
-  it("on a signed-in device with no referrer bundle yet, asks the access check first and starts the bundle only once it says verified", async () => {
-    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === ACCESS ? { status: 200, body: verifiedAccess } : { status: 200, body: { from: "bundle" } });
-    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }]);
+  // PERF-phone-budget-2500-next (BUG-5926, BUG-2089): one ungated call carries the verdict and, for a verified
+  // referrer whose session needs no work-email code, both lists, so the inbox never waits for a verdict and
+  // then a second gated request.
+  it("on a signed-in device with no referrer bundle yet, reads the verdict and lists in one call", async () => {
+    const lists = { inboxNew: { requests: [] }, inboxCompleted: { requests: [] } };
+    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === INBOX_ACCESS ? { status: 200, body: { ...verifiedAccess, ...lists } } : { status: 200, body: { from: "bundle" } });
+    expect(calls).toEqual([{ url: INBOX_ACCESS, credentials: "include" }]);
     const answer = await started.__swInboxBundle?.response;
-    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }, { url: INBOX_BUNDLE, credentials: "include" }]);
     expect(answer?.status).toBe(200);
+    expect(calls).toEqual([{ url: INBOX_ACCESS, credentials: "include" }]);
   });
 
   it.each([
-    ["a seeker (not verified)", { status: 200, body: { ...verifiedAccess, verifiedCompanyAccess: false, workEmailDomain: null } }],
-    ["a verified referrer whose session needs the work-email code (D-057)", { status: 200, body: { ...verifiedAccess, codeRequired: true } }],
-    ["a session that ended (401)", { status: 401, body: { error: "unauthorized" } }],
-    ["a failed access check (500)", { status: 500, body: {} }],
-    ["a network failure", "network-error" as const],
-  ])("never sends the gated bundle for %s (BUG-2089)", async (_label, reply) => {
-    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === ACCESS ? reply : { status: 200, body: {} });
+    ["a seeker (not verified)", (body: object) => ({ status: 200, body: { ...body, verifiedCompanyAccess: false, workEmailDomain: null } })],
+    ["a verified referrer whose session needs the work-email code (D-057)", (body: object) => ({ status: 200, body: { ...body, codeRequired: true } })],
+    ["a session that ended (401)", () => ({ status: 401, body: { error: "unauthorized" } })],
+    ["a failed access check (500)", () => ({ status: 500, body: {} })],
+    ["a network failure", () => "network-error" as const],
+  ])("never asks for the gated bundle for %s (BUG-2089)", async (_label, reply) => {
+    const body = { ...verifiedAccess, inboxNew: { requests: [] }, inboxCompleted: { requests: [] } };
+    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === INBOX_ACCESS ? reply(body) as Answer : { status: 200, body: {} });
     await expect(started.__swInboxBundle?.response).resolves.toBeNull();
-    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }]);
+    expect(calls).toEqual([{ url: INBOX_ACCESS, credentials: "include" }]);
   });
 
   it("keeps the referrer home's own early request unchanged", () => {
@@ -122,7 +128,7 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
 
 const row = (id: number) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", unreadMessageCount: 0, updatedAt: "2026-12-04T03:30:00.000Z" });
 const verified = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
-const bundle = (ids: number[]) => ({ access: verified, inboxNew: { requests: ids.map(row) }, inboxCompleted: { requests: [] }, failed: [] });
+const bundle = (ids: number[]) => ({ access: verified, inboxNew: { requests: ids.map(row) }, inboxSaved: { requests: [] }, inboxCompleted: { requests: [] }, failed: [] });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const cookieOnly = async () => null;
 const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };
@@ -227,7 +233,7 @@ describe("the inbox starts its prefetch before the stylesheet and never waits on
   afterEach(() => { vi.unstubAllGlobals(); holder.__swInboxBundle = undefined; });
 
   it("loads the prefetch script in <head>, before the blocking stylesheet and entry script", () => {
-    const tagAt = RAW_TEMPLATE.indexOf('<script src="/sw-prefetch.js" async></script>');
+    const tagAt = RAW_TEMPLATE.indexOf(PREFETCH_TAG);
     expect(tagAt).toBeGreaterThan(0);
     expect(tagAt).toBeLessThan(RAW_TEMPLATE.indexOf("</head>"));
     expect(RAW_TEMPLATE.slice(RAW_TEMPLATE.indexOf("<body>"))).not.toContain(HINT);

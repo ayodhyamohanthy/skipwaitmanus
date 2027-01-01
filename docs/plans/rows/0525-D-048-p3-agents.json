@@ -1,0 +1,22 @@
+{
+  "id": "D-048-p3-agents",
+  "title": "Redesign /agents (seeker agent grants) to the goal doctrine (D-150)",
+  "row": "D-048",
+  "packet": "docs/plans/GOAL_UI_COVERAGE.md",
+  "tier": 1,
+  "lane": "d048-agents",
+  "branch": "agent/queue/d048-agents",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-F-goal-check"
+  ],
+  "epic": "D-048-p3",
+  "owns": [
+    "client/src/pages/SeekerAgents.tsx",
+    "client/src/pages/seekerAgents.test.tsx"
+  ],
+  "note": "D-167 §6.5: had no row. Behind SKIPPIE_AGENT_ENABLED (off); every limit, expiry, revoke and pause-all control stays visible (D-141). Assignment (Main, Oct 23): built by the assistants lane (AYO-9) together with D-048-p3-assistants; one PR (#563, agent/queue/d048-assistants) carries both rows with per-row review boundaries in the PR body."
+}

@@ -9,11 +9,16 @@ import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { settleConsent } from "./consent";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_APP_SHELL = true;";
-const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+// GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
+// E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
+// this file's isolate() abort every request as blockedbyclient - ten failures in run 53083851124 that measured this
+// constant rather than the site. The order matches e2e/playwright.config.ts: the external base first, then the port.
+const ORIGIN = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 let slug = "";
 let companyName = "";
 
@@ -64,9 +69,44 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
   await page.getByRole("textbox", { name: "Job title or job link", exact: true }).fill(words);
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
+/**
+ * SEARCH-latency (owner, 24 Dec 2026): the landing's search reaches /explore only after the company lookup
+ * answers, so on a loaded runner the URL arrives later than a default assertion allows. Sightings on e84615949
+ * and 206bfb18f, and again on 1d5aed48d (phone 320x568, 15.5 s at line 231). The wait keeps its meaning - the
+ * URL must be /explore - but uses the run's navigation budget, and a failure names what the page did instead
+ * of only the URL it wanted.
+ */
+const EXPLORE_WAIT_MS = 30_000;
+function recordApi(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("response", response => {
+    try {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/")) seen.push(`${response.status()} ${url.pathname}`);
+    } catch { /* not a URL we can read: not evidence either way */ }
+  });
+  return seen;
+}
+async function expectExplore(page: Page, seen: string[] = []): Promise<void> {
+  try {
+    await expect(page).toHaveURL(/\/explore/, { timeout: EXPLORE_WAIT_MS });
+  } catch (error) {
+    const state = await page.evaluate(() => ({ url: location.href, text: document.body.innerText.slice(0, 300) }))
+      .catch(() => ({ url: page.url(), text: "(page unreadable)" }));
+    throw new Error(`the landing search did not reach /explore within ${EXPLORE_WAIT_MS} ms; url=${state.url}; api seen=${JSON.stringify(seen.slice(-8))}; page text=${JSON.stringify(state.text)}; ${(error as Error).message}`);
+  }
+}
+
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
+
+/** The Alerts door: the bottom-bar tab when the shell offers one, else the header control. */
+async function alertsControl(page: Page): Promise<Locator> {
+  const barTab = tab(page, "Alerts");
+  if ((await barTab.count()) > 0) return barTab.first();
+  return page.locator("header").getByRole("link", { name: "Alerts", exact: true }).first();
+}
 
 /** A finger tap at the control's centre: unlike a scripted click, it never scrolls the page first. */
 async function tap(page: Page, target: Locator) {
@@ -150,30 +190,36 @@ async function pullToRefresh(page: Page) {
   });
 }
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 /** A signed-in seeker sends one request to the seeded company from Find's company drawer; returns its id. */
 async function sendRequestFromFind(context: BrowserContext, page: Page, marker: string): Promise<number> {
   const jobLink = `https://careers.acme.example/jobs/${marker}-product-designer`;
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  const companyInput = page.getByLabel("Search companies", { exact: true });
+  // D-506 renamed the company box to "Job title, company or job link"; the typeahead renders it as a combobox.
+  const companyInput = searchBox(page);
   await companyInput.fill(companyName);
   // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
   // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
   // the value was lost, and prove the field holds it before waiting on the button.
   if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
   await expect(companyInput).toHaveValue(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
   try {
     await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => {
-      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const button = Array.from(document.querySelectorAll('[data-testid="search-dual-bar"] button')).find(element => (element.textContent ?? "").trim() === "Search");
       const describedBy = button?.getAttribute("aria-describedby") ?? "";
       const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
-      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="Job title, company or job link"]');
       return {
         reason, inputValue: input?.value ?? null,
         statuses: Array.from(document.querySelectorAll('[role="status"], [role="alert"]')).map(element => (element.textContent ?? "").trim()).filter(Boolean),
@@ -214,9 +260,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
+      await settleConsent(page);
+      const apiSeen = recordApi(page);
       await searchFromLanding(page, companyName);
-      await expect(page).toHaveURL(/\/explore/);
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expectExplore(page, apiSeen);
+      await expect(searchBox(page)).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
       await expect(tab(page, "Find")).toHaveAttribute("aria-current", "page");
       // Signed out there is no back arrow on a tab, and the referrer door stays in the bar.
@@ -236,7 +284,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await tap(page, topBack(page));
       await expect(page).toHaveURL(`${ORIGIN}/explore`);
       await expectSameDocument(page, "signed-out-jobs");
-      await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+      await expect(searchBox(page)).toBeVisible();
 
       // My referrals signed out is not a dead end: it asks the person to sign in.
       await tap(page, tab(page, "My referrals"));
@@ -296,13 +344,15 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await expectSameDocument(page, "seeker");
         await phoneScreen(page, info, `seeker-inbox-${viewport.width}`, [tab(page, "Inbox")]);
         await tap(page, tab(page, "Find"));
-        await expect(page).toHaveURL(/\/explore/);
+        await expectExplore(page);
         await expectSameDocument(page, "seeker");
         await expect.poll(() => page.evaluate(() => window.scrollY), "Find returns to where it was").toBe(findScroll);
         await expectKeyboardFocusOnTabs(page);
 
         // Detail screens: Alerts and Roles get a back arrow that returns to Find in place.
-        await page.locator("header").getByRole("link", { name: "Alerts", exact: true }).click();
+        // The journey asserts the back arrow, not which chrome carries the Alerts door: the newer shell
+        // makes it a bottom-bar tab, this branch's shell keeps it as the header control.
+        await tap(page, await alertsControl(page));
         await expect(page).toHaveURL(`${ORIGIN}/alerts`);
         await phoneScreen(page, info, `seeker-alerts-${viewport.width}`, [topBack(page)]);
         await markDocument(page, "alerts");
@@ -350,6 +400,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         expect(SEEDED_REFERRER_EMAIL.endsWith("@acme.example")).toBe(true);
 
         await referrerPage.goto("/");
+        await settleConsent(referrerPage);
         await expect(referrerPage).toHaveURL(/\/referrer-home$/);
         await phoneScreen(referrerPage, info, `referrer-home-${viewport.width}`, [tab(referrerPage, "Queue")]);
         // A verified referrer gets the Queue tab and never the "Give a referral" door.
@@ -379,10 +430,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
-        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}$`));
         await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("App Shell Candidate", { exact: true })).toBeVisible();
         // The conversation draws its own back link; the shell adds no second arrow.
-        const ownBack = referrerPage.getByRole("link", { name: /^(All requests|Inbox)$/ }).first();
+        const ownBack = referrerPage.getByRole("link", { name: /^(Referral queue|Inbox)$/ }).first();
         await expect(ownBack).toBeVisible();
         await expect(topBack(referrerPage)).toHaveCount(0);
         await phoneScreen(referrerPage, info, `referrer-conversation-${viewport.width}`, [ownBack]);

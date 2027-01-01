@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,7 +29,7 @@ function fixture(mainOnly = true, decisions: string[] = []) {
   const task = (id: string) => ({ id, title: `${id} title`, row: id, packet: "docs/plans/test.md", tier: 2,
     lane: id, branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [], syncedTo: "D-001" });
   writeFileSync(path.join(work, "docs/plans/test.md"), "# Fixture\n");
-  writeFileSync(path.join(work, "docs/plans/assignments.json"), JSON.stringify({ version: 1, repo: "o/r", tasks: [task("A"), task("W")] }));
+  writeSplit({ version: 1, repo: "o/r", tasks: [task("A"), task("W")] }, path.join(work, "docs/plans/rows"));
   writeFileSync(path.join(work, "docs/DECISIONS.md"), ["# Decisions", "| ID | Date | Decision | Evidence | Notes | Status |",
     "|---|---|---|---|---|---|", "| D-001 | 2026-11-20 | Fixture | e | Affects tasks: none. | adopted |", ...decisions, ""].join("\n"));
   git("add", "docs"); git("commit", "-m", "fixture"); git("push", "-u", "origin", "main");
@@ -367,11 +368,14 @@ describe("authoritative refs in the real picker CLI", () => {
       "commit-tree", `${f.head}^{tree}`, "-p", f.head, "-m", `Claim A: ${OTHER}`], { encoding: "utf8" }).trim();
     const result = f.run({ mutation: { ref: "agent/architect/a", sha: rival } });
     expect(result.status, output(result)).toBe(0);
-    expect(result.stdout).toContain("NEXT: RESYNC A");
     expect(result.stderr).toContain(`another agent claimed A first (attempt 1)`);
     expect(result.stderr).not.toContain("snapshot changed");
     expect(result.stderr).not.toContain("STOP: authoritative refs kept changing");
-    expect(f.git("log", "-1", "--format=%s", f.remoteTip("agent/architect/a"))).toContain(`Takeover A: ${ME}`);
+    // PICKER-resync-lease (D-1155, D-085 §4): the rival's fresh claim holds A, so the re-pick hands the next row and
+    // never takes the lock over (before D-1155 this pushed `Takeover A` on top of a claim seconds old).
+    expect(result.stdout).not.toContain("NEXT: RESYNC A");
+    expect(result.stdout).toContain("NEXT: BUILD W");
+    expect(f.git("log", "-1", "--format=%s", f.remoteTip("agent/architect/a"))).toContain(`Claim A: ${OTHER}`);
   }, true, ["| D-002 | 2026-11-21 | Later | e | Affects tasks: A. | adopted |"]));
 
   it("claims while main keeps moving without changing the picked task's inputs", () => check(f => {
@@ -385,10 +389,10 @@ describe("authoritative refs in the real picker CLI", () => {
   }));
 
   it("rereads when main changes the picked task's own row before the write", () => check(f => {
-    const list = path.join(f.work, "docs/plans/assignments.json");
-    const doc = JSON.parse(readFileSync(list, "utf8"));
-    doc.tasks[0].dependsOn = ["W"];
-    writeFileSync(list, JSON.stringify(doc));
+    const rowFile = path.join(f.work, "docs/plans/rows/0001-A.json");
+    const row = JSON.parse(readFileSync(rowFile, "utf8"));
+    row.dependsOn = ["W"];
+    writeFileSync(rowFile, `${JSON.stringify(row, null, 2)}\n`);
     f.git("commit", "-qam", "A now waits for W");
     const moved = f.git("rev-parse", "HEAD");
     f.git("push", "-q", "origin", `${moved}:refs/heads/fixture-main-next`);

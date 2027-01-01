@@ -9,8 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { sql, type SQL } from "drizzle-orm";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobRows, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { SEARCH_EMPLOYER_PAGE_CAP } from "./jobExplorerStore";
 import type { JobLinkCatalogJobRow } from "./jobLinkCatalogLookup";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -20,6 +21,7 @@ import type { JobLinkPreview } from "./jobLinkPreview";
 import * as jobPlaces from "./jobPlaces";
 import * as locationSearch from "./locationSearch";
 import * as database from "./db";
+import { careerIo } from "./jobSources/careerRead";
 import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -136,6 +138,57 @@ describe("rankJobTitle and searchCatalogJobs", () => {
     const rows = [job({ id: 1, title: "Engineer", locations: ["Bengaluru"] }), job({ id: 2, title: "Engineer", locations: ["Remote"] })];
     expect(searchCatalogJobs(rows, "bengaluru", SEARCH_JOB_LIMIT).map(row => row.id)).toEqual([1]);
     expect(searchCatalogJobs(rows, "engineer", 1)).toHaveLength(1);
+  });
+});
+
+describe("SEARCH-employer-diversity (D-1270): one employer cannot fill a page", () => {
+  const employer = (id: number) => ({ companyId: id, companySlug: `company-${id}`, companyName: `Company ${id}` });
+  // One employer owns 20 consecutive exact-title rows; four other employers have 20 exact-title rows each.
+  const dominant = Array.from({ length: 20 }, (_, index) => job({
+    id: 1000 + index, title: "Software Engineer", ...employer(1),
+    publishedAt: new Date(Date.UTC(2026, 11, 20, 0, index)).toISOString(),
+  }));
+  const others = [2, 3, 4, 5].flatMap(companyId => Array.from({ length: 20 }, (_, index) => job({
+    id: companyId * 100 + index, title: "Software Engineer", ...employer(companyId),
+    publishedAt: new Date(Date.UTC(2026, 11, 10, 0, index)).toISOString(),
+  })));
+  const catalog = [...dominant, ...others];
+  const countsOf = (rows: readonly CatalogJobRow[]) => {
+    const counts = new Map<number, number>();
+    for (const row of rows) counts.set(row.companyId, (counts.get(row.companyId) ?? 0) + 1);
+    return counts;
+  };
+
+  it("page 1 of 20 has at most 4 from one employer, at least 5 employers, and the first row is the exact-title match", () => {
+    const page = searchCatalogJobs(catalog, "software engineer", 20);
+    expect(page).toHaveLength(20);
+    expect(page[0]?.title).toBe("Software Engineer");
+    expect(Math.max(...countsOf(page).values())).toBeLessThanOrEqual(Math.floor(20 * SEARCH_EMPLOYER_PAGE_CAP));
+    expect(countsOf(page).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it("paging to the end returns every matching row exactly once, each page capped", () => {
+    const all = searchCatalogJobs(catalog, "software engineer", catalog.length);
+    expect(all).toHaveLength(catalog.length);
+    expect(new Set(all.map(row => row.id)).size).toBe(catalog.length);
+    for (let offset = 0; offset < all.length; offset += 20) {
+      const page = all.slice(offset, offset + 20);
+      expect(Math.max(...countsOf(page).values())).toBeLessThanOrEqual(Math.floor(20 * SEARCH_EMPLOYER_PAGE_CAP));
+    }
+  });
+
+  it("a diverse result keeps its order", () => {
+    const diverse = [1, 2, 3, 4, 5].map((companyId, index) => job({
+      id: 500 + index, title: "Software Engineer", ...employer(companyId),
+      publishedAt: new Date(Date.UTC(2026, 11, 20 - index)).toISOString(),
+    }));
+    expect(searchCatalogJobs(diverse, "software engineer", 20).map(row => row.id)).toEqual([500, 501, 502, 503, 504]);
+  });
+
+  it("a named company's own jobs stay first", () => {
+    const own = job({ id: 601, title: "Accountant", ...employer(9), publishedAt: "2026-10-01T00:00:00.000Z" });
+    const mention = job({ id: 602, title: "Coinbase Partnerships Lead", ...employer(1), publishedAt: "2026-12-01T00:00:00.000Z" });
+    expect(searchCatalogJobs([mention, own], "coinbase", SEARCH_JOB_LIMIT, new Set([9])).map(row => row.id)).toEqual([601, 602]);
   });
 });
 
@@ -407,6 +460,22 @@ describe("runUniversalSearch", () => {
     const board = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ readJobPosting, findCatalogJobByBoard: async () => null }));
     expect(board.kind).toBe("job-link");
     expect(board.jobs).toEqual([]);
+  });
+
+  it("D-1211: a pasted careers link on a refused host makes no request, robots.txt included", async () => {
+    const text = vi.spyOn(careerIo, "text").mockResolvedValue({ ok: false, reason: "network_error" });
+    const json = vi.spyOn(careerIo, "json").mockResolvedValue({ ok: false, reason: "network_error" });
+    try {
+      const live = createUniversalSearchDeps(async () => undefined);
+      const result = await runUniversalSearch("https://careers.wipro.com/jobs/123", deps({ readJobPosting: live.readJobPosting }));
+      expect(text).not.toHaveBeenCalled();
+      expect(json).not.toHaveBeenCalled();
+      expect(result.kind).toBe("job-link");
+      expect(result.jobs).toEqual([]);
+    } finally {
+      text.mockRestore();
+      json.mockRestore();
+    }
   });
 
   it("answers a company name from the directory, presence included", async () => {
@@ -1440,6 +1509,25 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     expect(result.splitLocation).toBe("bengaluru");
     expect(result.splitQuery).toBe("engineer");
     expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["bengaluru hybrid engineer", "engineer", "hybrid", [701]],
+    ["bengaluru onsite engineer", "engineer", "onsite", [704]],
+  ] as const)("%j reads the leading place and searches %j in the %s work mode", async (query, role, mode, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === mode && location === "bengaluru" && q === role
+        ? catalog.filter(row => row.workMode === mode && row.locations.includes("Bengaluru"))
+        : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(role, SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitQuery).toBe(role);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: role });
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
@@ -3120,6 +3208,75 @@ describe("GET /api/search", () => {
     expect((await request(app).get(`/api/search?q=${"a".repeat(SEARCH_QUERY_MAX + 1)}`)).status).toBe(400);
   });
 
+  describe("D-1142 posting link boundaries", () => {
+    function posting(length: number) {
+      const prefix = "https://boards.greenhouse.io/acme/jobs/123?source=";
+      const suffix = "&ref=design%2Fux+team";
+      return prefix.padEnd(length - suffix.length, "x") + suffix;
+    }
+
+    it.each([200, 201, 300, 2048])("preserves a %i-character HTTPS posting through preview and the strict response", async length => {
+      const link = posting(length);
+      const resolve = vi.fn(async (url: string) => preview({ canonicalUrl: url }));
+      const app = appWith({ search: q => runUniversalSearch(q, deps({ preview: resolve })) });
+      const response = await request(app).get("/api/search").query({ q: `  ${link}  ` });
+      expect(response.status).toBe(200);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(link);
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme" }],
+        jobLink: { url: link, companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer" },
+      });
+    });
+
+    it("echoes a 2048-character tracked Greenhouse link but returns the board job's catalog apply URL without a posting read", async () => {
+      const link = posting(2048);
+      expect(link).toHaveLength(2048);
+      const row = job({ id: 7, title: "Design Engineer", applyUrl: "https://acme.com/careers/design-engineer?gh_jid=123" });
+      const findCatalogJobByBoard = vi.fn(async () => row);
+      const readJobPosting = vi.fn(async () => undefined);
+      const source = deps({ findCatalogJobByUrl: async () => undefined, findCatalogJobByBoard, readJobPosting });
+      const app = appWith({ search: q => runUniversalSearch(q, source) });
+      const response = await request(app).get("/api/search").query({ q: link });
+      expect(response.status).toBe(200);
+      expect(findCatalogJobByBoard).toHaveBeenCalledExactlyOnceWith({ provider: "greenhouse", boardToken: "acme", externalId: "123" });
+      expect(readJobPosting).not.toHaveBeenCalled();
+      expect(searchResponseSchema.parse(response.body)).toMatchObject({
+        kind: "job-link", query: link, companies: [{ slug: "acme", name: "Acme" }], jobLink: null,
+        jobs: [{ id: row.id, companySlug: "acme", companyName: "Acme", title: row.title, applyUrl: row.applyUrl }],
+      });
+    });
+
+    it("still accepts 200 characters of ordinary text", async () => {
+      const q = "a".repeat(200);
+      const response = await request(appWith()).get("/api/search").query({ q });
+      expect(response.status).toBe(200);
+      expect(searchResponseSchema.parse(response.body).query).toBe(q);
+    });
+
+    it.each([
+      ["2,049-character posting", posting(2049)],
+      ["201-character text", "a".repeat(201)],
+      ["HTTP", "http://acme.com/jobs/123?x="],
+      ["bare host", "acme.com/jobs/123?x="],
+      ["root path", "https://acme.com/?x="],
+      ["slash-only path", "https://acme.com///?x="],
+      ["missing host", "https:///acme.com/jobs/123?x="],
+      ["invalid port", "https://acme.com:bad/jobs/123?x="],
+      ["credentials", "https://user:pass@acme.com/jobs/123?x="],
+      ["space", "https://acme.com/jobs/one two?x="],
+      ["control character", "https://acme.com/jobs/1\u00002?x="],
+    ])("rejects long %s before dispatch and in the strict response", async (_reason, input) => {
+      const q = input.padEnd(201, "x");
+      const search = vi.fn((query: string) => runUniversalSearch(query, deps()));
+      const response = await request(appWith({ search })).get("/api/search").query({ q });
+      expect(response.status).toBe(400);
+      expect(search).not.toHaveBeenCalled();
+      expect(searchResponseSchema.safeParse({
+        kind: "job-link", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok",
+      }).success).toBe(false);
+    });
+  });
+
   it("rate limits one client and says when to retry", async () => {
     const app = appWith();
     let last = 0;
@@ -3329,6 +3486,78 @@ describe("role-word typos in the universal search (SEARCH-role-typos)", () => {
   });
 });
 
+describe("SEARCH-manger-typo: manger is a role-word typo, not the place Manger (universal search)", () => {
+  const looseJob = job({ id: 62, title: "Product Marketing Lead", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+  const managerJob = job({ id: 63, title: "Product Manager", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it.each([
+    ["product manger", "product manager"],
+    ["sales manger", "sales manager"],
+    ["marketing manger", "marketing manager"],
+    ["program manger", "program manager"],
+    ["project manger", "project manager"],
+    ["project managr", "project manager"],
+  ])("answers %j as %j with no Manger locationResult", async (typed, corrected) => {
+    const matchingJob = job({ id: 63, title: corrected.replace(/\b\w/g, letter => letter.toUpperCase()), companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const searchJobs = vi.fn(async (q: string) => q === corrected ? [matchingJob] : []);
+    const result = await runUniversalSearch(typed, deps({ searchJobs }), undefined, undefined, true, true);
+    expect(result.correctedQuery).toBe(corrected);
+    expect(result.jobs.map(hit => hit.id)).toEqual([63]);
+    expect(result.locationResult?.location).not.toBe("manger");
+    expect(searchJobs.mock.calls.some(([q]) => q === corrected)).toBe(true);
+  });
+
+  it("forgives a clear role-word typo over a loose literal answer (jobs that match only part of the words)", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "product manager" ? [managerJob] : q === "product manger" ? [looseJob] : []);
+    const result = await runUniversalSearch("product manger", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("product manager");
+    expect(result.jobs.map(hit => hit.id)).toEqual([63]);
+    expect(searchJobs.mock.calls.some(([q]) => q === "product manager")).toBe(true);
+  });
+
+  it("keeps exact=1 literal and leaves the controls unchanged", async () => {
+    const exact = await runUniversalSearch("product manger", deps({ searchJobs: async () => [] }), undefined, undefined, true, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+    expect(exact.locationResult?.location).not.toBe("manger");
+    const sofware = await runUniversalSearch("sofware engineer", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(sofware.correctedQuery).toBe("software engineer");
+    const bareManager = await runUniversalSearch("managr", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(bareManager.correctedQuery).toBe("manager");
+  });
+});
+
+describe("issue #7865: a bare role-word typo is corrected before a company-name prefix typo (universal search)", () => {
+  const deliveroo = company({ id: 7, slug: "deliveroo", name: "Deliveroo", domains: ["deliveroo.com"] });
+  const withDeliveroo = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, deliveroo], presentIds: new Set([acme.id]) }),
+    ...over,
+  });
+  const designerJob = job({ id: 71, title: "Product Designer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+  const deliverooJob = job({ id: 72, title: "Senior Account Manager", companyId: deliveroo.id, companySlug: "deliveroo", companyName: "Deliveroo" });
+  const catalog = (q: string) => q === "designer" || q === "ux designer" ? [designerJob] : q === "Deliveroo" ? [deliverooJob] : [];
+
+  it.each([["desiner"], ["desiger"]])("answers %j as designer jobs, not Deliveroo's", async typed => {
+    const searchJobs = vi.fn(async (q: string) => catalog(q));
+    const result = await runUniversalSearch(typed, withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(result.correctedQuery).toBe("designer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([71]);
+    expect(result.companies.map(hit => hit.slug)).not.toContain("deliveroo");
+  });
+
+  it("keeps the company correction for a real company typo and the controls", async () => {
+    const searchJobs = vi.fn(async (q: string) => catalog(q));
+    const deliverooTypo = await runUniversalSearch("delievroo", withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(deliverooTypo.correctedQuery).toBe("Deliveroo");
+    const stirpe = await runUniversalSearch("stirpe", withDeliveroo(), undefined, undefined, true, true);
+    expect(stirpe.correctedQuery).toBe("Stripe");
+    const ux = await runUniversalSearch("ux desiner", withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(ux.correctedQuery).toBe("ux designer");
+    const exact = await runUniversalSearch("desiner", withDeliveroo({ searchJobs }), undefined, undefined, true, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+  });
+});
+
 describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
   const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
   const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
@@ -3451,6 +3680,117 @@ describe("SEARCH-job-link-location: a pasted job link carries the location verdi
     } finally {
       resolver.mockRestore();
     }
+  });
+});
+
+describe("SEARCH-description-words (D-597): a description can find the open jobs its words match", () => {
+  const catalog = [
+    job({ id: 1, title: "Payments Infrastructure" }),
+    job({ id: 2, title: "Payments Analyst" }),
+    job({ id: 3, title: "Infrastructure Engineer" }),
+    job({ id: 4, title: "Product Designer" }),
+    job({ id: 5, title: "Senior Product Designer" }),
+    job({ id: 6, title: "AI Engineer" }),
+    job({ id: 7, title: "Staff AI Engineer" }),
+    job({ id: 8, title: "Cloud Security Engineer" }),
+    job({ id: 9, title: "Accountant", companyId: stripe.id, companySlug: stripe.slug, companyName: stripe.name }),
+    job({ id: 10, title: "Build Payments Infrastructure", closedAt: "2026-12-01T00:00:00.000Z" }),
+    job({ id: 11, title: "Senior Payments Infrastructure Engineer" }),
+  ];
+
+  function fromCatalog(rows = catalog) {
+    const ranked = (q: string, own?: readonly number[]) => searchCatalogJobs(rows, q, rows.length, new Set(own));
+    const searchJobs = vi.fn(async (q: string, limit: number, location?: string, own?: readonly number[]) =>
+      ranked(q, own).filter(row => !location || row.locations.includes(location)).slice(0, limit));
+    const searchJobsPage = vi.fn(async (q: string, limit: number, offset: number, location?: string, own?: readonly number[]) => {
+      const hits = ranked(q, own);
+      const local = (row: CatalogJobRow) => location !== undefined && row.locations.includes(location);
+      const nearby = hits.filter(local);
+      const ordered = [...nearby, ...hits.filter(row => !local(row))];
+      return { jobs: ordered.slice(offset, offset + limit), total: hits.length, ...(location ? { localTotal: nearby.length } : {}) };
+    });
+    const discover = vi.fn<UniversalSearchDeps["discover"]>(async () => ({ companies: [], degraded: false }));
+    return { ...deps(), searchJobs, searchJobsPage, discover };
+  }
+
+  function api(source: UniversalSearchDeps) {
+    const app = express();
+    registerSearchRoutes(app, { search: (q, ...args) => runUniversalSearch(q, source, ...args) });
+    return request(app).get("/api/search");
+  }
+
+  it.each([
+    ["build payments infrastructure", "Payments Infrastructure", [1, 2, 3, 11]],
+    ["build payments", "Payments", [1, 2, 11]],
+    ["improve cloud security", "Cloud Security", [8]],
+  ] as const)("%j leads with the strongest match without discovering a different phrase", async (query, strongest, eligible) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result).toMatchObject({ query, kind: "job-title", catalogState: "ok", companies: [], discovered: [], jobLink: null });
+    expect(result.jobs).not.toEqual([]);
+    expect(result.jobs[0]?.title).toContain(strongest);
+    for (const hit of result.jobs) expect(eligible).toContain(hit.id);
+    expect(source.discover.mock.calls.length).toBeLessThanOrEqual(1);
+    for (const [text] of source.discover.mock.calls) expect(text).toBe(query);
+    expect(source.searchJobs.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobs.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT * 5);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["payments infrastructure", [1, 11]],
+    ["payments", [2, 1, 11]],
+    ["infrastructure", [3, 11, 1]],
+    ["product design", [4, 5]],
+    ["ai engineer", [6, 7]],
+    ["satellites", []],
+  ] as const)("%j keeps the original order and needs no extra read", async (query, ids) => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch(query, source);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+    expect(source.searchJobsPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["build satellites", "improve cloud security at Stripe"])("keeps %j empty rather than dropping a required employer or inventing a match", async query => {
+    expect(await runUniversalSearch(query, fromCatalog())).toMatchObject({ query, jobs: [], catalogState: "ok" });
+  });
+
+  it("keeps exact=1 literal on the public route", async () => {
+    const source = fromCatalog();
+    const query = "build payments";
+    const response = await api(source).query({ q: query, exact: "1" }).expect(200);
+    expect(searchResponseSchema.parse(response.body)).toMatchObject({ query, jobs: [], catalogState: "ok" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not treat a catalog outage as a zero-match search", async () => {
+    const source = fromCatalog();
+    source.searchJobs.mockRejectedValue(new Error("catalog unavailable"));
+    expect(await runUniversalSearch("build payments", source)).toMatchObject({ jobs: [], catalogState: "unavailable" });
+    expect(source.searchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not broaden an empty page past the last strict match", async () => {
+    const source = fromCatalog();
+    const result = await runUniversalSearch("payments infrastructure", source, undefined, undefined, false, false, false, 2);
+    expect(result).toMatchObject({ jobs: [], total: 2, nextOffset: null });
+    expect(source.searchJobsPage).toHaveBeenCalledTimes(1);
+    expect(source.searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("pages the recovered jobs in place-first order with the full counts and the original query", async () => {
+    const source = fromCatalog(Array.from({ length: 45 }, (_, index) => job({
+      id: index + 1, title: "Payments Engineer", locations: [index < 22 ? "Bengaluru" : "London"],
+    })));
+    const query = "build payments";
+    const response = await api(source).query({ q: query, loc: "Bengaluru", locationDetails: "1", offset: 20 }).expect(200);
+    const result = searchResponseSchema.parse(response.body);
+    expect(result).toMatchObject({ query, total: 45, locationTotal: 22, nextOffset: 40, locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(result.jobs.map(hit => hit.id)).toEqual([2, 1, ...Array.from({ length: 18 }, (_, i) => 45 - i)]);
+    expect(source.searchJobsPage.mock.calls.length).toBeLessThanOrEqual(2);
+    for (const [, limit] of source.searchJobsPage.mock.calls) expect(limit).toBeLessThanOrEqual(SEARCH_JOB_LIMIT);
+    expect(source.searchJobs).not.toHaveBeenCalled();
   });
 });
 
@@ -3588,6 +3928,105 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
     const hostile = render("x'); DROP TABLE jobs;--");
     expect(hostile.sql).not.toContain("DROP TABLE");
     expect(hostile.sql).not.toContain("x');");
+  });
+
+  it("orders the plain candidate read by the same SQL rank as the offset page read", async () => {
+    const candidateOrders: SQL[][] = [];
+    const pageOrders: SQL[][] = [];
+    let orders = candidateOrders;
+    const chain = (captured: SQL[][]) => {
+      const node: Record<string, unknown> = {
+        from: () => node,
+        innerJoin: () => node,
+        where: () => node,
+        orderBy: (...expressions: SQL[]) => { captured.push(expressions); return node; },
+        limit: () => node,
+        offset: async () => [],
+        then: (resolve: (value: unknown) => void) => resolve([]),
+      };
+      return node;
+    };
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        if (Object.keys(fields).length === 1 && "id" in fields) {
+          return { from: () => ({ where: () => ({ limit: async () => [] }) }) };
+        }
+        if ("total" in fields) {
+          const node: Record<string, unknown> = {
+            from: () => node, innerJoin: () => node, where: () => node,
+            then: (resolve: (value: unknown) => void) => resolve([{ total: 0, updatedAt: null }]),
+          };
+          return node;
+        }
+        return chain(orders);
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      orders = candidateOrders;
+      await searchCatalogJobRows("engineer", SEARCH_JOB_LIMIT * 5);
+      orders = pageOrders;
+      await searchCatalogJobPage("engineer", SEARCH_JOB_LIMIT, 0);
+    } finally {
+      getDb.mockRestore();
+    }
+    const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+    const candidateSql = candidateOrders.flat().map(render);
+    const pageSql = pageOrders.flat().map(render);
+    const pageRank = pageSql.find(entry => entry.sql.includes("CASE"));
+    expect(pageRank).toBeDefined();
+    expect(candidateSql.some(entry => entry.sql === pageRank!.sql && JSON.stringify(entry.params) === JSON.stringify(pageRank!.params))).toBe(true);
+  });
+
+  it("SEARCH-employer-diversity (D-1270): the candidate and page reads order by the same employer round-robin", async () => {
+    const candidateOrders: SQL[][] = [];
+    const pageOrders: SQL[][] = [];
+    let orders = candidateOrders;
+    const chain = (captured: SQL[][]) => {
+      const node: Record<string, unknown> = {
+        from: () => node,
+        innerJoin: () => node,
+        where: () => node,
+        orderBy: (...expressions: SQL[]) => { captured.push(expressions); return node; },
+        limit: () => node,
+        offset: async () => [],
+        then: (resolve: (value: unknown) => void) => resolve([]),
+      };
+      return node;
+    };
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        if (Object.keys(fields).length === 1 && "id" in fields) {
+          return { from: () => ({ where: () => ({ limit: async () => [] }) }) };
+        }
+        if ("total" in fields) {
+          const node: Record<string, unknown> = {
+            from: () => node, innerJoin: () => node, where: () => node,
+            then: (resolve: (value: unknown) => void) => resolve([{ total: 0, updatedAt: null }]),
+          };
+          return node;
+        }
+        return chain(orders);
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      orders = candidateOrders;
+      await searchCatalogJobRows("engineer", SEARCH_JOB_LIMIT * 5);
+      orders = pageOrders;
+      await searchCatalogJobPage("engineer", SEARCH_JOB_LIMIT, 0);
+    } finally {
+      getDb.mockRestore();
+    }
+    const render = (statement: SQL) => new MySqlDialect().sqlToQuery(statement);
+    const employerRank = (entries: ReturnType<typeof render>[]) =>
+      entries.find(entry => entry.sql.includes("ROW_NUMBER() OVER (PARTITION BY") && entry.sql.includes("companyId") && entry.sql.includes("ORDER BY"));
+    const candidateRank = employerRank(candidateOrders.flat().map(render));
+    const pageRank = employerRank(pageOrders.flat().map(render));
+    expect(candidateRank).toBeDefined();
+    expect(pageRank).toBeDefined();
+    expect(candidateRank!.sql).toBe(pageRank!.sql);
+    expect(JSON.stringify(candidateRank!.params)).toBe(JSON.stringify(pageRank!.params));
   });
 });
 

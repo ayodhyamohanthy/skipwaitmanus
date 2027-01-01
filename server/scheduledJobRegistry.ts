@@ -5,6 +5,7 @@ import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
+import { createSourceVisibilityJob } from "./jobSources/sourceVisibility";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
@@ -17,6 +18,7 @@ import { createGroupPlanJobs } from "./groupPlanRoutes";
 // is a whole number of cron periods so every period lands in exactly one.
 import { ASK_TTL_DAYS } from "../shared/referral";
 import { createAskExpirySweep } from "./askExpirySweep";
+import { createNoShowLapseJob } from "./noShowLapseJob";
 import { createAskInviteSweep } from "./askInviteSweep";
 import { createCoverageDeliverySweep } from "./coverageDeliverySweep";
 import { createDailyMoneyCheck } from "./dailyMoneyCheck";
@@ -151,7 +153,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email adds job coverage and the D-064 supply reading.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
@@ -193,6 +195,19 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createJobFreshnessWatchdog(),
+  },
+  {
+    // JOBS-source-visibility (owner, 31 Dec 2026): the watchdog above reads the sweep's results, and
+    // SYNCABLE_SOURCE_STATUSES excludes `dead` and `unverified`, so a row in either state produced no failure, no
+    // error line and no alert - "nothing to report" and "nothing is looking" were the same signal. Magic Patterns
+    // failed seventeen times, was marked dead, and the next morning's alert reported a successful sync. This job
+    // enumerates the source table by status instead, so it cannot inherit that blind spot: it names every dead and
+    // unverified row with its last attempt and next due time, and it fails when any row is past its own clock.
+    name: "job-source-visibility",
+    description: "Reads companyJobSources by status rather than from the sweep, names every dead or unverified source with its last attempt and next probe, and fails when a source is past its own cadence",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSourceVisibilityJob(),
   },
   {
     // REL-review-email-retry (D-212): resends referrer review emails left failed,
@@ -258,7 +273,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
     // COMPANY_SEO_ENABLED is false.
     name: "company-seo-refresh",
-    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 25 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
@@ -365,6 +380,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createOutcomeCaptureSweep(),
+  },
+  {
+    name: "no-show-hold-lapse",
+    description: "Restores an account whose provisional no-show suspension nobody reviewed inside the 7-day window, so silence never keeps anyone suspended",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createNoShowLapseJob(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

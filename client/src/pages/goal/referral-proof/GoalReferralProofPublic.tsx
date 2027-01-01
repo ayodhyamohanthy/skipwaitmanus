@@ -101,7 +101,7 @@ export default function GoalReferralProofPublic() {
       </dl>
       <p className="mt-4 text-g-meta text-g-ink-2">Only the company, role and date are shown. The seeker and the referrer stay private, and both agreed to share this proof.</p>
       <p className="mt-2 text-g-meta text-g-ink-2">
-        <a href="/" className="underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a>
+        <a href="/" className="g-hit underline underline-offset-[3px] hover:text-g-ink">What is SkipWait?</a>
       </p>
     </article>,
   );

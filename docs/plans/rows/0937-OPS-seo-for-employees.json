@@ -1,0 +1,32 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-for-employees",
+  "title": "SEO: new /for-employees page (refer people at your company)",
+  "tier": 3,
+  "lane": "ops-seo-for-employees",
+  "branch": "agent/instinct/seo-for-employees",
+  "dependsOn": [],
+  "owns": [
+    "server/sitemapRoutes.test.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "client/src/content/guides.ts",
+    "shared/publicRoutes.ts",
+    "shared/sitemap.ts",
+    "client/src/App.tsx",
+    "client/src/lib/goalSurfaces.ts",
+    "functions/_middleware.ts",
+    "server/cspReport.ts",
+    "server/cspReport.test.ts",
+    "shared/feedback.ts",
+    "shared/landingContent.ts",
+    "scripts/prerender-public-pages.tsx",
+    "client/public/llms.txt",
+    "client/src/pages/GuidePage.tsx",
+    "client/src/pages/goal/policy/GoalGuidePage.tsx"
+  ],
+  "note": "Owner coordinator request, Dec 6 2026. Copy from the Manicule positioning package; facts only from the product, no rivals, no unsourced numbers."
+}

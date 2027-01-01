@@ -6,13 +6,16 @@ import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
   classifyDevicePromptSurface,
+  oneTapFitsViewport,
+  ONE_TAP_MIN_VIEWPORT_WIDTH,
   type DevicePromptIntent,
   type DevicePromptSurface,
 } from "@shared/deviceAutoPrompt";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
+import { signInPagePath } from "@shared/authReturnTo";
 import { createDevicePromptStorage, type DevicePromptStorage } from "./devicePromptStorage";
 
-/** D-510: browser-owned saved-account prompt on seeker surfaces; the switch stays off until release. */
+/** D-510: browser-owned saved-account prompt on seeker surfaces; DEVICE_AUTO_PROMPT_ENABLED is true (shared/deviceAutoPrompt.ts; false is the rollback). */
 export const GOOGLE_ONE_TAP_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 export const PASSKEY_PRESENT_KEY = "skipwait_passkey_present_v1";
 
@@ -148,18 +151,23 @@ function googleGlobal(): GoogleAccountsId | null {
   return (window as unknown as GoogleWindow).google?.accounts?.id ?? null;
 }
 
+/** A script that never fires load or error must not hang the flow: the wait is bounded. */
+const GOOGLE_SCRIPT_WAIT_MS = 4_000;
+
 function loadGoogleScript(): Promise<void> {
   if (googleGlobal()) return Promise.resolve();
   if (typeof document === "undefined") return Promise.resolve();
   return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(), GOOGLE_SCRIPT_WAIT_MS);
+    const done = () => { clearTimeout(timer); resolve(); };
     const existing = document.querySelector(`script[src="${GOOGLE_ONE_TAP_SCRIPT_SRC}"]`);
-    if (existing) { existing.addEventListener("load", () => resolve(), { once: true }); existing.addEventListener("error", () => resolve(), { once: true }); return; }
+    if (existing) { existing.addEventListener("load", done, { once: true }); existing.addEventListener("error", done, { once: true }); return; }
     const script = document.createElement("script");
     script.src = GOOGLE_ONE_TAP_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.addEventListener("load", () => resolve(), { once: true });
-    script.addEventListener("error", () => resolve(), { once: true });
+    script.addEventListener("load", done, { once: true });
+    script.addEventListener("error", done, { once: true });
     document.head.appendChild(script);
   });
 }
@@ -249,6 +257,8 @@ type GoogleOneTapOptions = {
   navigate?: (url: string) => void;
   /** Issue #2850: a refused or failed verify is shown, never swallowed. */
   notify?: (message: string) => void;
+  /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
+  viewportWidth?: number;
 };
 
 export const ONE_TAP_FAILED_FALLBACK = "Google sign-in didn't finish. Try again or use another way to sign in.";
@@ -256,8 +266,8 @@ export const ONE_TAP_NETWORK_FAILED = "We couldn't reach SkipWait to finish Goog
 export const ONE_TAP_UNAVAILABLE_FALLBACK = "Google sign-in isn't available right now. Try again or use another way to sign in.";
 export const ONE_TAP_LOAD_FAILED = "Google sign-in couldn't load. Check your connection and try again, or use another way to sign in.";
 
-function notifyOneTapFailure(message: string, navigate: (url: string) => void): void {
-  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate("/sign-in") } });
+function notifyOneTapFailure(message: string, navigate: (url: string) => void, signInHref: string): void {
+  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate(signInHref) } });
 }
 
 function internalRedirect(value: unknown): string | null {
@@ -265,11 +275,29 @@ function internalRedirect(value: unknown): string | null {
 }
 
 async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions = {}): Promise<void> {
+  // ONE-TAP-narrow-phone (23 Dec 2026): a 240px provider iframe on a 320 or 360 phone covers the hero input and
+  // the create-account link, so the prompt is not asked for where it cannot sit. Checked before the ceremony
+  // request, so a narrow phone makes no network call for a prompt that would never be usable.
+  const viewportWidth = options.viewportWidth ?? (typeof window === "undefined" ? ONE_TAP_MIN_VIEWPORT_WIDTH : window.innerWidth);
+  if (!oneTapFitsViewport(viewportWidth)) return;
   const clientId = (options.googleClientId ?? ((import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID as string | undefined) ?? "")).trim();
   if (!clientId) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
   const now = options.now ?? (() => Date.now());
-  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate));
+  // D-1451 (AUTH-device-prompt-fallback-return): the failure toast's "Other ways to sign in" keeps
+  // the seeker's validated destination through sign-in instead of a bare /sign-in that lands on /explore.
+  const signInHref = signInPagePath(returnTo, "https://skipwait.me");
+  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate, signInHref));
+  // Noise reduction (19 Dec 2026): load Google's own script first and stop here when it did not arrive, instead of
+  // asking the server for a ceremony nonce and then failing. A headless or blocked browser never gets the GSI
+  // script, so that ceremony request could only ever be a request that goes nowhere — and it is the kind of
+  // failure that hides a real one in the same family. Same message to the visitor, one request fewer.
+  await loadGoogleScript();
+  const accounts = googleGlobal();
+  if (!accounts) {
+    notify(ONE_TAP_LOAD_FAILED);
+    return;
+  }
   let ceremony: { ok: boolean; status: number; data: ApiBody };
   try {
     ceremony = await postJson("/api/auth/one-tap/ceremony", {});
@@ -282,12 +310,6 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   if (!ceremony.ok || typeof ceremony.data.nonce !== "string") {
     const reason = typeof ceremony.data.error === "string" && ceremony.data.error.trim() ? ceremony.data.error.trim() : ONE_TAP_UNAVAILABLE_FALLBACK;
     notify(reason);
-    return;
-  }
-  await loadGoogleScript();
-  const accounts = googleGlobal();
-  if (!accounts) {
-    notify(ONE_TAP_LOAD_FAILED);
     return;
   }
   let credentialReturned = false;
@@ -357,6 +379,8 @@ export type DeviceAutoPromptRunInput = {
   googleClientId?: string;
   navigate?: (url: string) => void;
   notify?: (message: string) => void;
+  /** ONE-TAP-narrow-phone: the viewport the prompt must fit in; defaults to the live window. */
+  viewportWidth?: number;
 };
 
 /** Pure orchestration: policy, one reservation, then one provider. Returns what it did. */
@@ -396,7 +420,7 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
   if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
-    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify,
+    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify, viewportWidth: input.viewportWidth,
   });
   return "attempted";
 }

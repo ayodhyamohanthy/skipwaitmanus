@@ -11,6 +11,7 @@ import { GoalButton, GoalEmptyState, GoalNextStep, useOnlineStatus } from "@/com
 import { SEEKER_RADAR_LOAD_ERROR, SEEKER_RADAR_PATH, SEEKER_RADAR_SIGN_IN_ERROR, seekerRadarSchema, type RadarTarget, type RadarTargetSource, type SeekerRadar } from "@shared/seekerRadar";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { signInRedirectTarget } from "@/lib/signInRedirect";
 
 export const GOAL_PAGE = { goalLine: "My radar." } as const;
 export const RADAR_LAST_VISIT_KEY = "sw:radar-last-visit";
@@ -68,7 +69,7 @@ function TargetCard({ target }: { target: RadarTarget }) {
   return (
     <li className="border-b border-g-hairline py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${target.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] hover:underline">{target.name}</Link></h3>
+        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${target.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] max-gdesk:min-h-11 max-gdesk:min-w-11 hover:underline">{target.name}</Link></h3>
         <p className="text-g-meta text-g-ink-2">{target.sources.map(source => SOURCE_LABELS[source]).join(" · ")}</p>
       </div>
       <ul className="mt-2 space-y-1 text-g-meta text-g-ink-2">
@@ -97,7 +98,7 @@ function TargetCard({ target }: { target: RadarTarget }) {
           <ul className="mt-1 space-y-1">
             {target.newRoles.map(role => (
               <li key={role.id} className="text-g-label text-g-ink">
-                <a href={role.applyUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-[3px]">{role.title}</a>
+                <a href={role.applyUrl} target="_blank" rel="noopener noreferrer" className="g-hit underline underline-offset-[3px]">{role.title}</a>
                 {role.location ? <span className="text-g-meta text-g-ink-2"> · {role.location}</span> : null}
               </li>
             ))}
@@ -105,8 +106,8 @@ function TargetCard({ target }: { target: RadarTarget }) {
         )}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Link href={`/explore/${target.slug}`} className="text-g-meta font-medium text-g-ink underline underline-offset-2">Open {target.name}</Link>
-        <Link href={`/ask?company=${encodeURIComponent(target.slug)}`} className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Request a referral</Link>
+        <Link href={`/explore/${target.slug}`} className="g-hit text-g-meta font-medium text-g-ink underline underline-offset-2">Open {target.name}</Link>
+        <Link href={`/explore/${target.slug}?open=1`} className="g-hit text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Request a referral</Link>
       </div>
     </li>
   );
@@ -143,21 +144,22 @@ export default function GoalRadar() {
   );
 
   if (isLoaded && !isSignedIn) {
+    const signInHref = typeof window === "undefined" ? "/sign-in" : signInRedirectTarget(window.location) ?? "/sign-in";
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Sign in to see the companies on your radar.">
-            <GoalButton variant="primary" asChild><Link href="/sign-in">Sign in</Link></GoalButton>
+            <GoalButton variant="primary" asChild><Link href={signInHref}>Sign in</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!isLoaded || load.state === "loading") {
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="Loading the companies on your radar…">
@@ -165,13 +167,13 @@ export default function GoalRadar() {
             <GoalButton variant="primary" className="mt-4" asChild><Link href="/explore">Search jobs</Link></GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (load.state === "error") {
     return (
-      <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+      <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
         {header}
         <div className="mx-4 my-5 gdesk:mx-5">
           <GoalNextStep reason="We could not load your radar right now.">
@@ -179,14 +181,14 @@ export default function GoalRadar() {
             <GoalButton variant="primary" className="mt-4" onClick={reload}>Try again</GoalButton>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   const { radar } = load;
   const targets = radar.targets;
   return (
-    <main data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="radar" data-goal-page="radar" className="g-scope mx-auto w-full max-w-xl pb-10">
       {header}
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. Saved radar facts may be out of date until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">
@@ -211,10 +213,10 @@ export default function GoalRadar() {
       )}
       {WARM_PATH_FINDER_ENABLED ? (
         <p className="mx-4 mt-6 text-g-meta text-g-ink-2 gdesk:mx-5">
-          <Link href="/warm-paths" className="underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link>
+          <Link href="/warm-paths" className="g-hit underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link>
           {" "}— read only in your browser, never uploaded.
         </p>
       ) : null}
-    </main>
+    </div>
   );
 }

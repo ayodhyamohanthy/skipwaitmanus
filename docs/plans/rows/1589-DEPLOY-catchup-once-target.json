@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-catchup-once-target",
+  "title": "Catch-up once-per-head guard spends a head on a decision made before its own CI concluded, so the newest green commit never ships on its own (#5808): count an earlier decision only when it ran after that head's CI concluded",
+  "row": "ROADMAP",
+  "packet": "docs/plans/DEPLOY-catchup-once-target.md",
+  "tier": 2,
+  "lane": "deploy-catchup-once-target",
+  "branch": "agent/queue/deploy-catchup-once-target",
+  "status": "done",
+  "syncedTo": "D-1293",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/catchUpOncePerHead.mjs",
+    "scripts/catchUpOncePerHead.test.ts",
+    "docs/plans/DEPLOY-catchup-once-target.md",
+    "docs/plans/tasks/1485-DEPLOY-catchup-once-target.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Fixes incident: #5808\nCEO review (D-515 stand-in, open incident focus; D-541, D-388, D-551, D-212, D-324, D-965, D-153, D-434, D-200, D-085), 27 Dec 2026, main 922e42d76. Incident #5808 (open, incident label): production sat on d1d7357a1f05 while every deploy run was green and nothing refused; 362a221c56e3 (#5804) merged and its own CI concluded green at 15:07:02Z (CI run 51963635003) yet could not reach production, and Deploy Web could not help because its target is the commit the live API serves. Measured: run 51964332976 (Deploy API catch-up, event head 362a221c5) at 14:55:29Z reached its Decide whether step and judged target d1d7357a1f05 ('no API-path change between live 8a490d504b55 and d1d7357a1f05'); run 51965690092 at 15:07:03Z, raised by 362a221c5's green CI completion, printed 'catch-up-once: 362a221c56e3... was already decided by run 51964332976 (completed/success); skipping this repeat' and dispatched nothing; Deploy API run 51964386979 (head 362a221c5) resolved its target to d1d7357a and shipped it at 15:10:32Z one commit behind its own head. Same shape twice earlier: 51960202520 decided 81866c7fd and 51962438446 was skipped as already decided. Cause: scripts/catchUpOncePerHead.mjs lists the workflow's runs for event.workflow_run.head_sha and counts an earlier run as deciding the head whenever its Decide whether step ran (runReachedItsDecision), regardless of which commit it judged; a catch-up raised while the head's CI is in flight judges the then-newest green target T and spends the head, so the run raised by the head's own green CI is skipped. Fix per packet docs/plans/DEPLOY-catchup-once-target.md: count an earlier decision as deciding the head only when it ran after that head's own CI concluded, using event.workflow_run.updated_at (missing/unparseable keeps today's behaviour); an earlier run updated_at before the CI completion does not consume the head and this run decides (skip=false, log both times); an earlier decision after the CI completion still skips; red-first tests in scripts/catchUpOncePerHead.test.ts for the #5808 shape, the after-completion skip and the existing cases; keep the in-flight sibling rule and skip-is-not-a-decision rule (D-965). No product, schema, migration, switch, env key, dependency, deploy gate, workflow trigger, price, money, login, identity, privacy, legal or ranking-order change. No repair row or open PR existed at registration (board 1,599 rows, main 922e42d76)."
+}

@@ -1,0 +1,31 @@
+{
+  "id": "PREP-ui-release",
+  "title": "Mount Post-Refer 3-Bullet Insider Prep Note in Referrer/Seeker conversation and flip INSIDER_PREP_NOTE_ENABLED true after 1280/390/320 proof (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "prep-ui-release",
+  "branch": "agent/queue/prep-ui-release",
+  "status": "done",
+  "syncedTo": "D-497",
+  "dependsOn": [
+    "PREP-contracts-backend"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/insiderPrepNote.ts",
+    "shared/insiderPrepNote.test.ts",
+    "client/src/components/referrer/InsiderPrepNoteCard.tsx",
+    "client/src/components/referrer/insiderPrepNoteCard.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "design/goal-ui/captures/insider-prep-note/**",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md",
+    "client/src/test/goalPagesBoundary.test.ts",
+    "client/src/components/goal/goalBoundary.test.ts"
+  ],
+  "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (34dd8a085, PR #2894): INSIDER_PREP_NOTE_ENABLED = true in shared/insiderPrepNote.ts (rollback false); InsiderPrepNoteCard mounts in the accepted ReferrerConversation (GET|POST /api/company-referrals/:requestId/prep-note, three prompts, confidentiality reminder and confirmation, read-only once sent, no black commit) and SeekerConversation renders the prep note as its own private message card; goal boundary/coverage updated; focused 56 tests, full local suite 23,624 passed (3 known macOS /var script flakes), pnpm check, token audit, migration lint, deploy triggers and pnpm build green; synthetic 1280/390/320 captures in design/goal-ui/captures/insider-prep-note/. No money, login, legal, dependency or provider change."
+}

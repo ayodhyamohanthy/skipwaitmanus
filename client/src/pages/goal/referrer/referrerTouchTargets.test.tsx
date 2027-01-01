@@ -75,11 +75,14 @@ describe("REFER-signin-touch-targets: disclosure summaries and text buttons carr
     for (const summary of summaries) expect(classesOf(summary)).toContain("g-hit");
   });
 
-  it("gives every /refer band summary a 44px hit area", () => {
+  it("keeps the /refer band's five points open, with no disclosure target left to size", () => {
     const { container } = render(<ReferDoorBand />);
-    const summaries = Array.from(container.querySelectorAll('[data-testid="refer-facts"] summary'));
-    expect(summaries).toHaveLength(EMPLOYER_RULES_POINTS.length);
-    for (const summary of summaries) expect(classesOf(summary)).toContain("g-hit");
+    const facts = container.querySelector('[data-testid="refer-facts"]');
+    expect(facts?.querySelectorAll("li")).toHaveLength(EMPLOYER_RULES_POINTS.length);
+    // Owner, 22 Dec 2026: the band is open, not collapsed, so the five summaries this test used to
+    // measure no longer exist. If the band is ever collapsed again, this fails and the 44px hit area
+    // has to come back with it.
+    expect(facts?.querySelectorAll("summary, button, a")).toHaveLength(0);
   });
 
   it("gives the /referrer dialog's How it works summary and text buttons a 44px hit area", () => {

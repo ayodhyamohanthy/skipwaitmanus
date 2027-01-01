@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, or } from "drizzle-orm";
 import express, { type Express, type Request } from "express";
 import { referralRequests, userBlocks, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { isDuplicateKeyError } from "./dbErrors";
+import { BlockCheckUnavailableError, isDuplicateKeyError } from "./dbErrors";
 import { withPushRecipientGate } from "./pushNotificationStore";
 
 type Account = { id: number; openId: string; role?: "user" | "admin" };
@@ -16,12 +16,7 @@ export type BlockResult = { id: number; blockedUserId: number; created: boolean 
  * established (the database or the block lookup failed). Callers must answer
  * a truthful unavailable response, never an unsupported authorization result.
  */
-export class BlockCheckUnavailableError extends Error {
-  constructor(message = "Block checks are temporarily unavailable") {
-    super(message);
-    this.name = "BlockCheckUnavailableError";
-  }
-}
+export { BlockCheckUnavailableError };
 
 export type BlocksRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;

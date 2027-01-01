@@ -9,8 +9,8 @@ import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema, jobsResultsResponseSch
 import { createGazetteer, gazetteerSchema } from "./gazetteer";
 import { createJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 import {
-  buildJobByIdQuery, buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
-  JOB_EXPLORER_FACET_CACHE_TTL_MS, JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
+  buildJobByIdQuery, buildJobExplorerQueries, createJobExplorerStore, interleaveEmployers, JobExplorerUnavailableError,
+  JOB_EXPLORER_FACET_CACHE_TTL_MS, JOB_EXPLORER_SNAPSHOT_CONFIG, SEARCH_EMPLOYER_PAGE_CAP, type JobExplorerDatabase, type JobExplorerSnapshot,
 } from "./jobExplorerStore";
 
 const connection = vi.hoisted(() => ({ getDb: vi.fn() }));
@@ -306,8 +306,10 @@ describe("job explorer SQL plan", () => {
     expect(newestPlan.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
 
     const relevantWithQuery = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
-    expect(relevantWithQuery.sql).toContain("ORDER BY (LOWER(j.title) = ?) DESC, (j.title LIKE ?) DESC, (j.title LIKE ?) DESC");
-    expect(relevantWithQuery.sql).toContain("j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    // SEARCH-employer-diversity (D-1270): the relevance tiers stay the ranking, inside the employer round-robin.
+    expect(relevantWithQuery.sql).toContain("ROW_NUMBER() OVER (PARTITION BY CASE WHEN 1 = 1 THEN 0 ELSE 1 END, j.companyId ORDER BY (LOWER(j.title) = ?) DESC, (j.title LIKE ?) DESC, (j.title LIKE ?) DESC");
+    expect(relevantWithQuery.sql).toContain("j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC)");
+    expect(relevantWithQuery.sql).toContain("LIMIT ? OFFSET ?");
     expect(relevantWithQuery.params).toContain("frontend developer");
     expect(relevantWithQuery.params).toContain("frontend developer%");
     expect(relevantWithQuery.params).toContain("%frontend developer%");
@@ -326,7 +328,7 @@ describe("job explorer SQL plan", () => {
     expect(summary.params).toContain("stripe%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "stripe", sort: "relevant" }), now).page);
-    expect(relevant.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(relevant.sql).toContain("ORDER BY CASE WHEN LOWER(c.name) LIKE ? THEN 0 ELSE 1 END, ROW_NUMBER() OVER (PARTITION BY CASE WHEN LOWER(c.name) LIKE ? THEN 0 ELSE 1 END, j.companyId ORDER BY (LOWER(j.title) = ?) DESC");
     expect(relevant.params).toContain("stripe%");
 
     const shortExact = render(buildJobExplorerQueries(query({ q: "3M" }), now).summary);
@@ -344,6 +346,37 @@ describe("job explorer SQL plan", () => {
     const mixedSummary = render(mixedPlan.summary);
     expect(mixedSummary.sql).toContain("REGEXP_LIKE");
     expect(mixedSummary.params.some(value => typeof value === "string" && value.toLowerCase().includes("stripe"))).toBe(true);
+  });
+
+  it("SEARCH-employer-diversity (D-1270): the relevant page spreads results across employers, keeping the relevance tiers inside the round-robin", () => {
+    const page = render(buildJobExplorerQueries(query({ q: "software engineer", sort: "relevant" }), now).page);
+    expect(page.sql).toContain("ROW_NUMBER() OVER (PARTITION BY CASE WHEN 1 = 1 THEN 0 ELSE 1 END, j.companyId ORDER BY (LOWER(j.title) = ?) DESC");
+    expect(page.sql).toContain("ROW_NUMBER() OVER (PARTITION BY CASE WHEN 1 = 1 THEN 0 ELSE 1 END ORDER BY (LOWER(j.title) = ?) DESC");
+    // The default newest sort is unchanged.
+    const newest = render(buildJobExplorerQueries(query({ q: "software engineer" }), now).page);
+    expect(newest.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+  });
+
+  it("SEARCH-employer-diversity (D-1270): interleaveEmployers spreads one employer's run across a 20-row page and a 50-row page", () => {
+    const dominant = Array.from({ length: 20 }, (_, index) => ({ id: 1000 + index, companyId: 1 }));
+    const others = [2, 3, 4, 5].flatMap(companyId => Array.from({ length: 20 }, (_, index) => ({ id: companyId * 100 + index, companyId })));
+    const ranked = [...dominant, ...others];
+    const all = interleaveEmployers(ranked);
+    const countsOf = (rows: readonly { companyId: number }[]) => {
+      const counts = new Map<number, number>();
+      for (const row of rows) counts.set(row.companyId, (counts.get(row.companyId) ?? 0) + 1);
+      return counts;
+    };
+    const first20 = all.slice(0, 20);
+    expect(first20[0]?.id).toBe(1000);
+    expect(Math.max(...countsOf(first20).values())).toBeLessThanOrEqual(Math.floor(20 * SEARCH_EMPLOYER_PAGE_CAP));
+    expect(countsOf(first20).size).toBeGreaterThanOrEqual(5);
+    const first50 = all.slice(0, 50);
+    expect(Math.max(...countsOf(first50).values())).toBeLessThanOrEqual(Math.floor(50 * SEARCH_EMPLOYER_PAGE_CAP));
+    expect(all).toHaveLength(ranked.length);
+    expect(new Set(all.map(row => row.id)).size).toBe(ranked.length);
+    // A diverse result keeps its order.
+    expect(interleaveEmployers([1, 2, 3, 4, 5].map((companyId, index) => ({ id: 500 + index, companyId }))).map(row => row.id)).toEqual([500, 501, 502, 503, 504]);
   });
 
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
@@ -450,8 +483,8 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
   });
 
-  it("parses full totals/facets, deduplicates locations, strips internal IDs and loads page-only presence", async () => {
-    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
+  it("parses full totals/facets, deduplicates locations, strips internal IDs and answers page presence from the snapshot's own set", async () => {
+    const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], allPresent: [42] });
     const result = await test.store.results(query());
     expect(result.total).toBe(1234);
     expect(result.facets).toEqual({
@@ -470,8 +503,10 @@ describe("job explorer store", () => {
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
     expect(test.execute).toHaveBeenCalledTimes(6);
-    expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+    // JOBS-results-round-trips: one presence read answers the page too. The second one was the same set
+    // filtered to the page's companies, and it cost two statements on a 96ms hop.
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(test.presentCompanyIds).not.toHaveBeenCalled();
   });
 
   it("D-761: clamps a stored row over the 20-location contract instead of failing the page", async () => {
@@ -533,6 +568,12 @@ describe("job explorer store", () => {
     expect(dublin[0]?.[1]).toBe(5);
     expect(Object.entries(locations).filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 5]]);
     expect(locations.India).toBeUndefined();
+  });
+
+  it("JOBS-full-read: keeps the last full read on the served job row so the page can derive validThrough", async () => {
+    const lastFullReadAt = new Date("2026-12-02T09:00:00.000Z");
+    const result = await fixture({ rows: [{ ...row(), lastFullReadAt }] }).store.results(query());
+    expect(result.jobs[0]?.lastFullReadAt).toBe("2026-12-02T09:00:00.000Z");
   });
 
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
@@ -637,6 +678,34 @@ describe("job explorer store", () => {
     const second = await store.results(query({ q: "engineer", sort: "relevant" }));
     expect(first.updatedAt).toBe("2026-12-19T14:40:00Z");
     expect(second.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(execute).toHaveBeenCalledTimes(7);
+  });
+
+  it("JOBS-results-round-trips: a cached aggregate carries the presence set, so a warm read makes no presence read", async () => {
+    const pageReply = [[row()], []];
+    const aggregates = aggregateReplies(1);
+    aggregates[0] = [[{ ...summaryRowFor(1, DEFAULT_FACETS(), new Set([42])), updated_at: "2026-12-19 14:40:00" }], []];
+    // Five aggregate statements, then one page read per search: the cold one and the warm one.
+    const replies = [...aggregates, pageReply, pageReply];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const presentCompanyIds = vi.fn(async () => new Set<number>());
+    const presentCompanyIdsAll = vi.fn(async () => new Set<number>([42]));
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({ execute, presentCompanyIds, presentCompanyIdsAll }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const cold = await store.results(query({ q: "engineer" }));
+    const warm = await store.results(query({ q: "engineer", sort: "relevant" }));
+    // The same verdict from one read, cold and warm: the page asks the set the count was taken with.
+    expect(cold.jobs[0]?.referrerPresence).toBe("present");
+    expect(warm.jobs[0]?.referrerPresence).toBe("present");
+    expect(presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(presentCompanyIds).not.toHaveBeenCalled();
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
@@ -792,12 +861,7 @@ describe("job explorer store", () => {
     ["recruter", "recruiter", 271],
   ])("SEARCH-role-typos: %j answers %j jobs with correctedQuery", async (typed, corrected, total) => {
     const softwareRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
-    // "product manger" is split as place "manger" before the literal read: the listed-company and
-    // whole-company probes answer empty, then the location vocabulary read, the literal read, the
-    // listed names and the corrected read.
-    const preSplit = typed === "product manger" ? [[[], []], [[], []], [[], []]] : [];
     const replies = [
-      ...preSplit,
       ...aggregateReplies(0), [[], []],
       [[{ slug: "stripe", name: "Stripe" }], []],
       ...aggregateReplies(total), [[softwareRow], []],
@@ -807,9 +871,43 @@ describe("job explorer store", () => {
     expect(result.correctedQuery).toBe(corrected);
     expect(result.total).toBe(total);
     expect(result.jobs[0]?.title).toBe("Software Engineer");
-    expect(execute).toHaveBeenCalledTimes(13 + preSplit.length);
-    const correctedParams = render(execute.mock.calls[7 + preSplit.length]![0] as SQL).params.join(" ").toLowerCase();
+    expect(execute).toHaveBeenCalledTimes(13);
+    const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
     for (const word of corrected.split(" ")) expect(correctedParams).toContain(word);
+  });
+
+  it.each([
+    ["project managr", "project manager", 349],
+    ["project manger", "project manager", 349],
+  ])("SEARCH-manger-typo: %j answers %j jobs with correctedQuery and no Manger split", async (typed, corrected, total) => {
+    const managerRow = { ...row(1), companySlug: "acme", companyName: "Acme", title: "Project Manager" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(total), [[managerRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: typed });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe(corrected);
+    expect(result.total).toBe(total);
+    expect(result.jobs[0]?.title).toBe("Project Manager");
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it("SEARCH-manger-typo: the controls project manager and project stay literal", async () => {
+    const managerRow = { ...row(1), companySlug: "acme", companyName: "Acme", title: "Project Manager" };
+    const literal = storeWithReplies([...aggregateReplies(349), [[managerRow], []]]);
+    const exact = await literal.store.results(jobsResultsQuerySchema.parse({ q: "project manager" }));
+    expect(exact.total).toBe(349);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(literal.execute).toHaveBeenCalledTimes(6);
+    const project = storeWithReplies([...aggregateReplies(693), [[managerRow], []]]);
+    const plain = await project.store.results(jobsResultsQuerySchema.parse({ q: "project" }));
+    expect(plain.total).toBe(693);
+    expect(plain.correctedQuery).toBeUndefined();
+    expect(project.execute).toHaveBeenCalledTimes(6);
   });
 
   it("SEARCH-role-typos: stirpe enginer corrects both the company and the role word", async () => {
@@ -827,6 +925,35 @@ describe("job explorer store", () => {
     const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
     expect(correctedParams).toContain("stripe");
     expect(correctedParams).toContain("engineer");
+  });
+
+  it.each(["desiner", "desiger"])("SEARCH-role-typo-company-match: %j corrects the role word, not the Deliveroo prefix match", async typed => {
+    const designerRow = { ...row(1), companySlug: "block", companyName: "Block", title: "Designer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "deliveroo", name: "Deliveroo" }, { slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(1175), [[designerRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: typed });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe("designer");
+    expect(result.total).toBe(1175);
+    expect(result.jobs[0]?.title).toBe("Designer");
+  });
+
+  it("SEARCH-role-typo-company-match: ux desiner corrects the role word instead of becoming Deliveroo ux", async () => {
+    const uxRow = { ...row(1), companySlug: "act", companyName: "Act", title: "UX Designer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "deliveroo", name: "Deliveroo" }, { slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(339), [[uxRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: "ux desiner" });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe("ux designer");
+    expect(result.total).toBe(339);
   });
 
   it("SEARCH-role-typos: exact=1 returns the literal empty result and a non-typo query stays unchanged", async () => {
@@ -976,17 +1103,29 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all six reads there", async () => {
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
+  it("passes the snapshot configuration to the existing DB connection and runs the combined aggregate and the page there", async () => {
+    // JOBS-results-round-trips (31 Dec 2026): the store defines executeAggregates on the snapshot it builds, so
+    // through the store the five aggregate sets come from ONE statement - this test pins the hop count production
+    // actually takes, not the five-read fallback (which the direct-database tests below still cover).
+    const combined = vi.fn(async (statement: SQL): Promise<object> => {
+      if (render(statement).sql.includes("UNION ALL")) {
+        return [[{ kind: "summary", payload: summaryRowFor(0, DEFAULT_FACETS(), new Set()), n: 0 }], []];
+      }
+      return [[], []];
+    });
     const transaction = vi.fn(async <T>(read: (tx: object) => Promise<T>) => read({
-      execute: empty.execute,
+      execute: combined,
       // presentCompanyIdsAll runs a read-only Drizzle select in the same snapshot; empty domains short-circuit it.
       select: () => ({ from: async () => [] }),
     }));
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(6);
+    // One combined aggregate statement and one page read: seven database round trips became fewer, and the count
+    // is the assertion because the round trip is what the route spends its latency on.
+    expect(combined).toHaveBeenCalledTimes(2);
+    const statements = combined.mock.calls.map(([statement]) => render(statement as SQL).sql);
+    expect(statements.filter(sql => sql.includes("UNION ALL"))).toHaveLength(1);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });
@@ -1063,6 +1202,14 @@ describe("job explorer store", () => {
     const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds: vi.fn(async () => new Set<number>()), presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
     const store = createJobExplorerStore({ database: async () => ({ readSnapshot: read => read(snapshot) }) });
     expect((await store.job(1))?.locations).toEqual(places.slice(0, 20));
+  });
+
+  it("JOBS-full-read: the single-job read carries the last full read for the job page's validThrough", async () => {
+    const lastFullReadAt = new Date("2026-12-02T09:00:00.000Z");
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => [[{ ...row(), lastFullReadAt }], []]);
+    const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds: vi.fn(async () => new Set<number>()), presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
+    const store = createJobExplorerStore({ database: async () => ({ readSnapshot: read => read(snapshot) }) });
+    expect((await store.job(1))?.lastFullReadAt).toBe("2026-12-02T09:00:00.000Z");
   });
 
   it("PERF-jobs-results-latency: the job endpoint reads one row with the minimal predicate and its presence once", async () => {
@@ -1287,7 +1434,7 @@ describe("JOBS-company-careers-query (D-771): a company name plus careers or job
     expect(summary.sql).toContain("j.workMode = ?");
     expect(summary.params).toContain("remote");
     const page = render(test.execute.mock.calls[8]![0] as SQL);
-    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(page.sql).toContain("ORDER BY CASE WHEN LOWER(c.name) LIKE ? THEN 0 ELSE 1 END, ROW_NUMBER() OVER (PARTITION BY CASE WHEN LOWER(c.name) LIKE ? THEN 0 ELSE 1 END, j.companyId ORDER BY (LOWER(j.title) = ?) DESC");
     expect(page.params).toEqual(expect.arrayContaining(["stripe%", "stripe", 50, 50]));
   });
 
@@ -3032,6 +3179,56 @@ describe("SEARCH-leading-place-query (D-815): a leading place plus role words ap
     expect(result.splitLocation).toBe("bengaluru");
   });
 
+  it.each([
+    ["london engineer", "engineer", "london"],
+    ["bengaluru software engineer", "software engineer", "bengaluru"],
+  ] as const)("a connection-default ranked place does not block the leading place in %j", async (q, splitQuery, splitLocation) => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const test = fixture({ total: 485, vocabulary: [{ locations: JSON.stringify([splitLocation]), workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q, ...place }));
+    expect(result.splitQuery).toBe(splitQuery);
+    expect(result.splitLocation).toBe(splitLocation);
+    expect(result.locationTotal).toBeUndefined();
+  });
+
+  it("a connection-default ranked place searches the same plan as the explicit Location filter", async () => {
+    const splitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(jobsResultsQuerySchema.parse({ q: "london engineer", loc: "India", locDefault: "1" }));
+    const explicitTest = fixture({ total: 485, vocabulary: [{ locations: '["london"]', workMode: "hybrid" }] });
+    const explicit = await explicitTest.store.results(jobsResultsQuerySchema.parse({ q: "engineer", location: "london" }));
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement));
+    expect(split.splitQuery).toBe("engineer");
+    expect(split.splitLocation).toBe("london");
+    expect(split.locationTotal).toBeUndefined();
+    expect(explicit.splitLocation).toBeUndefined();
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+
+  it("lets a connection-default ranked place not block the trailing and place-only splits", async () => {
+    const place = { loc: "India", locDefault: "1" as const };
+    const trailing = fixture({ total: 485, vocabulary: [{ locations: '["London"]', workMode: "hybrid" }] });
+    trailing.execute.mockResolvedValueOnce([[], []]);
+    const trailingResult = await trailing.store.results(jobsResultsQuerySchema.parse({ q: "engineer in london", ...place }));
+    expect(trailingResult.splitQuery).toBe("engineer");
+    expect(trailingResult.splitLocation).toBe("london");
+    const placeOnly = fixture({ total: 908, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    placeOnly.execute.mockResolvedValueOnce([[], []]);
+    const placeOnlyResult = await placeOnly.store.results(jobsResultsQuerySchema.parse({ q: "jobs in bengaluru", ...place }));
+    expect(placeOnlyResult.splitPlaceOnly).toBe(true);
+    expect(placeOnlyResult.splitQuery).toBeUndefined();
+    expect(placeOnlyResult.splitLocation).toBe("bengaluru");
+  });
+
+  it("keeps an explicit chosen ranked place (loc without locDefault) over a leading place", async () => {
+    const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const result = await test.store.results(jobsResultsQuerySchema.parse({ q: "bengaluru engineer", loc: "India" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+
   it("keeps an explicit location the seeker chose over a leading place", async () => {
     const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
     const result = await test.store.results(query({ q: "bengaluru engineer", location: "India" }));
@@ -4578,5 +4775,105 @@ describe("SEARCH-company-remote-role-query (D-971): a listed company before remo
     expect(result.splitLocation).toBe("remote");
     expect(result.splitWorkMode).toBeUndefined();
     expect(result.total).toBe(110);
+  });
+});
+
+describe("JOBS-cache-log-key-privacy (D-160000000000): the JOBS_CACHE_LOG line carries a fingerprint, never the query words", () => {
+  const PREFIX = "[jobs-cache] ";
+  const QUERY_TEXT = /visa|sponsorship|relocation|dublin|acme|health|salary|negotiation|coaching|bengaluru|beta|labs/i;
+  const cacheRawLines = (log: { mock: { calls: unknown[][] } }): string[] => log.mock.calls
+    .map(call => call.map(value => String(value)).join(" "))
+    .filter(line => line.startsWith(PREFIX));
+  const parseCacheLine = (raw: string): Record<string, unknown> => JSON.parse(raw.slice(PREFIX.length)) as Record<string, unknown>;
+
+  it("with JOBS_CACHE_LOG on, the logged line is a short fingerprint with no query words, location or company text", async () => {
+    const sameQueryStore = fixture({ total: 1, rows: [row()], pages: 2, vocabulary: [{ locations: '["Dublin"]', workMode: "onsite" }] });
+    const otherQueryStore = fixture({ total: 1, rows: [row()], pages: 1, vocabulary: [{ locations: '["Bengaluru"]', workMode: "onsite" }] });
+    const previous = process.env.JOBS_CACHE_LOG;
+    process.env.JOBS_CACHE_LOG = "1";
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const repeated = query({ q: "visa sponsorship relocation", location: "Dublin", company: ["acme"] });
+      await sameQueryStore.store.results(repeated);
+      await sameQueryStore.store.results(repeated);
+      await otherQueryStore.store.results(query({ q: "salary negotiation coaching", location: "Bengaluru", company: ["beta"] }));
+      const raw = cacheRawLines(log);
+      expect(raw).toHaveLength(3);
+      for (const line of raw) expect(line).not.toMatch(QUERY_TEXT);
+      const lines = raw.map(parseCacheLine);
+      expect(lines[0]?.state).toBe("miss_absent");
+      expect(lines[1]?.state).toBe("hit");
+      expect(lines[2]?.state).toBe("miss_absent");
+      expect(lines[0]?.key).toMatch(/^[0-9a-f]{12}$/);
+      expect(lines[1]?.key).toBe(lines[0]?.key);
+      expect(lines[2]?.key).not.toBe(lines[0]?.key);
+      expect(lines[0]).toMatchObject({ sizeBefore: 0, size: 1, ageMs: null, ttlMs: JOB_EXPLORER_FACET_CACHE_TTL_MS });
+      expect(lines[1]).toMatchObject({ sizeBefore: 1, size: 1, ageMs: 0, ttlMs: JOB_EXPLORER_FACET_CACHE_TTL_MS });
+      expect(typeof lines[0]?.pid).toBe("number");
+      expect(typeof lines[0]?.uptimeMs).toBe("number");
+    } finally {
+      log.mockRestore();
+      if (previous === undefined) delete process.env.JOBS_CACHE_LOG;
+      else process.env.JOBS_CACHE_LOG = previous;
+    }
+  });
+
+  it("with JOBS_CACHE_LOG off, a results read logs no [jobs-cache] line", async () => {
+    const test = fixture({ total: 1, rows: [row()], pages: 1 });
+    const previous = process.env.JOBS_CACHE_LOG;
+    delete process.env.JOBS_CACHE_LOG;
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const quiet = jobsResultsQuerySchema.parse({ q: "visa sponsorship relocation" });
+      await test.store.results(quiet);
+      expect(cacheRawLines(log)).toEqual([]);
+    } finally {
+      log.mockRestore();
+      if (previous === undefined) delete process.env.JOBS_CACHE_LOG;
+      else process.env.JOBS_CACHE_LOG = previous;
+    }
+  });
+});
+
+describe("JOBS-sitemap-latency: bounded sitemap slice read", () => {
+  it("reads the total and one joined id/title/lastmod slice in two statements, preserving order and the cap", async () => {
+    const replies: object[] = [
+      [[{ total: "51778" }], []],
+      [[
+        { id: 9001, title: "Senior Engineer", lastmod: "2026-12-11 10:00:00" },
+        { id: 9002, title: null, lastmod: null },
+      ], []],
+    ];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const sitemapSlice = store.sitemapSlice;
+    if (!sitemapSlice) throw new Error("sitemapSlice missing");
+    const slice = await sitemapSlice(50_000, 50_000);
+    expect(slice).toEqual({
+      total: 51_778,
+      jobs: [
+        { id: 9001, title: "Senior Engineer", lastmod: "2026-12-11" },
+        { id: 9002, title: null, lastmod: null },
+      ],
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    const statements = execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT COUNT(*) AS total");
+    expect(statements[1]?.sql).toContain("SELECT j.id AS id, j.title AS title, j.publishedAt AS lastmod");
+    expect(statements[1]?.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC");
+    expect(statements[1]?.sql).toContain("LIMIT ? OFFSET ?");
+    expect(statements[1]?.params.slice(-2)).toEqual([50_000, 50_000]);
   });
 });

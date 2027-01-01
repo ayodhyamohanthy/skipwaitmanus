@@ -1,12 +1,21 @@
 import { mountPopup, type ActiveTabInfo } from "./popup";
+import { readJobPostingInPage, type JobPostingRead } from "./jobPosting";
 
 type ExtensionTabsApi = {
   query: (queryInfo: { active: boolean; currentWindow: boolean }) => Promise<readonly ActiveTabInfo[]>;
   create: (createProperties: { url: string }) => Promise<unknown>;
 };
 
+type ExtensionScriptingApi = {
+  executeScript: (injection: {
+    target: { tabId: number };
+    func: () => JobPostingRead;
+  }) => Promise<readonly { result?: JobPostingRead }[]>;
+};
+
 type ExtensionGlobal = {
   tabs: ExtensionTabsApi;
+  scripting?: ExtensionScriptingApi;
   i18n?: { getUILanguage?: () => string };
 };
 
@@ -32,6 +41,21 @@ function browserLanguage(): string {
   return (globalThis as ExtensionScope).navigator?.language ?? "en";
 }
 
+/**
+ * Reads the clicked tab's posting. activeTab grants this tab for the click that opened the popup, and nothing else:
+ * there are no host permissions, no content scripts and no background worker, so nothing runs until a click and
+ * nothing survives it. A refusal returns null and the popup falls back to reading the address alone.
+ */
+async function readPage(api: ExtensionGlobal, tab: ActiveTabInfo): Promise<JobPostingRead | null> {
+  if (typeof tab.id !== "number" || !api.scripting) return null;
+  try {
+    const [injection] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: readJobPostingInPage });
+    return injection?.result ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function start(): void {
   const api = extensionApi();
   if (!api) return;
@@ -44,6 +68,7 @@ function start(): void {
     createTab: async url => {
       await api.tabs.create({ url });
     },
+    readPage: async tab => readPage(api, tab),
   });
 }
 

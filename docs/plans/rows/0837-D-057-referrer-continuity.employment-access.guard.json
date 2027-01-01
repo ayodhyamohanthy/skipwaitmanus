@@ -1,0 +1,25 @@
+{
+  "id": "D-057-referrer-continuity.employment-access.guard",
+  "title": "Transaction-local current-employment assertion (readCurrentReferrerEmploymentTx, assertReferrerEmploymentAccessTx), unwired, for the employment-access callers",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-employment-access",
+  "branch": "agent/queue/d057-continuity-employment-access",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.session-provenance"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/referrerEmploymentAccess.ts",
+    "server/referrerEmploymentAccess.test.ts",
+    "AGENTS.md",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Dec 10 split of employment-access (D-223, D-373 (6)): PR #2127's existing work. Under the owner lock, read the person's current employment and refuse stale_employment unless it is verified at the exact company domain (and version when given). Unwired: no caller changes, both creation switches stay off. Landing it leaves the parent row todo on its fresh carrier.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

@@ -16,7 +16,7 @@ Owner, Dec 10 2026: "most are getting scared to sign in because their employer w
 | "I may only refer people I know." | **Depends on the employer** | It is a rule at some companies and a habit at the rest. A referral form usually asks how you know the person; an honest "I reviewed their resume and note" is an answer many forms accept. |
 | "This is selling referrals." | **False here** | Referrers are never paid, no money moves between seeker and referrer, and a request costs the same whether the employee accepts or passes. |
 | "I'll be flooded with strangers." | **False here** | One request is one role with a resume and a note, seen only by verified employees of that company. The employee picks. |
-| "My employer will see I'm on this." | **False as far as the product goes** | SkipWait submits nothing to an employer. The work email gets a one-time code. A referrer's name and work email never appear to job seekers. |
+| "My employer will see I'm on this." | **False as far as the product goes** | SkipWait submits nothing to an employer. The work email gets a one-time code. A referrer's work email never appears to job seekers; their name and title appear only after they accept a request. |
 | Seeker: "It's a scam; nobody real is there." | **False here** | Only work-email-verified employees see a request. Verification shows control of a company address; it does not prove current employment. |
 | Seeker: "My resume will be passed around." | **False here** | Name and resume stay private until the employee accepts. |
 | Seeker: "I'll pay and be ignored." | **Partly true** | A request can wait, and an employee can pass. Say so before they pay, never after. |

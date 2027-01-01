@@ -4,7 +4,7 @@
 // title, description, canonical, h1, facts and matching JSON-LD — and /status gets
 // its matching JSON-LD on its dynamic plain-HTML response. Plain HTTP fetches (no
 // JavaScript) are the measure.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import { SITEMAP_STATIC_ROUTES } from "../shared/sitemap";
 import { renderStatusHtml } from "../functions/status";
 import { onRequest } from "../functions/_middleware";
 import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { GROUP_PLAN_PAGE_ROUTES, GROUP_PLAN_PAGES_ENABLED } from "../shared/groupPlanPages";
 
 const SHELL = [
   "<!doctype html><html lang=\"en\"><head>",
@@ -26,7 +27,10 @@ const SHELL = [
   '<meta property="og:url" content="https://skipwait.me/" />',
   '<meta name="twitter:title" content="shell" />',
   '<meta name="twitter:description" content="shell" />',
-  "</head><body><div id=\"root\"></div></body></html>",
+  // PERF-hero-static-island: the island container is part of the shell contract, so the fixture carries it the
+  // same way client/index.html does; the prerender refuses a template without it.
+  "</head><body><div id=\"sw-hero-island\" data-sw-island=\"hero\" data-sw-island-canonical=\"/\"></div>",
+  "<div id=\"root\"></div></body></html>",
 ].join("");
 
 const INFO = ["/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"];
@@ -41,7 +45,8 @@ const SIGNED_IN = [
   "/admin-review", "/approve", "/assistants", "/agents", "/connect-assistant", "/developer-console",
   "/alerts", "/referral-proof", "/share-target", "/groups/claim", "/groups/permissions", "/drives/new",
   "/employer/billing", "/employer/opportunities", "/employer/talent",
-];
+  // GROUP-buyer-ui (D-826): the Group Plan pages have their own HTML only while the switch is on.
+].filter(routePath => GROUP_PLAN_PAGES_ENABLED || !(GROUP_PLAN_PAGE_ROUTES as readonly string[]).includes(routePath));
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
 const routeFor = (routePath: string): PublicRoute => publicRoute(routePath) ?? ENTRY_ROUTES.find(entry => entry.route === routePath)!;
 
@@ -173,6 +178,27 @@ describe("four released routes added later get their own plain HTML (QUALITY-new
   });
 });
 
+// D-180 / COPY-company-claim-ask-words (D-3700): the /company/claim description and snapshot use the public
+// "referral request" noun, not the internal "ask" noun.
+describe("the company claim page uses referral wording in its description and snapshot (D-180)", () => {
+  it("describes the claim page with referral request wording, keeps the privacy fact and the 160-char limit", () => {
+    const route = routeFor("/company/claim");
+    expect(route).toBeDefined();
+    expect(route.description).toMatch(/referral requests? answered/i);
+    expect(route.description).not.toMatch(/askers?|asks answered|answered asks|referral asks/i);
+    expect(route.description.length).toBeLessThanOrEqual(160);
+    expect(route.description).toMatch(/no seeker names/i);
+  });
+
+  it("writes the claim page snapshot with referral wording, no ask noun, and keeps the free-claim line", () => {
+    const html = readFileSync(path.join(dist, fileFor("/company/claim")), "utf8");
+    expect(html).toContain('data-skipwait-snapshot="company-claim"');
+    expect(html).toContain("Claiming is free.");
+    expect(html).toMatch(/referral requests?/i);
+    expect(html).not.toMatch(/askers?|asks answered|answered asks|referral asks|asks and chats/i);
+  });
+});
+
 describe("the referrer journey's queue, home and setup get their own plain HTML (QUALITY-referrer-routes-identity)", () => {
   it.each([
     ["/queue", "Help the right person get referred.", "Names and resumes stay hidden until you accept"],
@@ -200,6 +226,13 @@ describe("the referrer journey's queue, home and setup get their own plain HTML 
     });
     expect(blocks.some(block => block["@type"] === "BreadcrumbList"), `${routePath} breadcrumb JSON-LD`).toBe(true);
     expect(SITEMAP_STATIC_ROUTES.map(entry => entry.path), `${routePath} stays out of the sitemap`).not.toContain(routePath);
+  });
+});
+
+describe("the Group Plan pages are not prerendered while Group Plan is off (GROUP-buyer-ui, D-826)", () => {
+  it.skipIf(GROUP_PLAN_PAGES_ENABLED).each([...GROUP_PLAN_PAGE_ROUTES])("writes no %s page and declares no route for it", routePath => {
+    expect(existsSync(path.join(dist, fileFor(routePath))), routePath).toBe(false);
+    expect(publicRoute(routePath), routePath).toBeUndefined();
   });
 });
 

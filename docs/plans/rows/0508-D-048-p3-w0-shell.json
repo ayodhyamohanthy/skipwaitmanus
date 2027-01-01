@@ -1,0 +1,15 @@
+{
+  "id": "D-048-p3-w0-shell",
+  "title": "D-048 phase 3 wave 0 (#361): the app shell onto the goal system",
+  "row": "D-048",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 2,
+  "lane": "design-core",
+  "branch": "agent/instinct/goal-ui-w0-shell",
+  "status": "done",
+  "dependsOn": [
+    "D-048-p3-map"
+  ],
+  "note": "Landed as `a89a0e60` (PR #361, Tier 2): the app shell renders inside GoalShell with one navigation, the credits pill (D-055), the carried-over account menu and the beta badge in the top bar (#402); no surface outside the shell re-skinned. Live follow-ups (PR #412) fix the phone shell (main claims row 2, no blank screen under the sticky bottom bar), the clipped rail wordmark (badge now in the top bar) and the desktop rail (sticky viewport height, so account/More stay reachable); corrected 1280/390 captures in design/goal-ui/captures/w0-shell/fix-explore-*.png.",
+  "epic": "D-048-p3"
+}

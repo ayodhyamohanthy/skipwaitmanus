@@ -105,4 +105,14 @@ describe("useReferrerAccess", () => {
     await waitFor(() => expect(result.current.status).toBe("unverified"));
     expect(client.getQueryData(referrerAccessKey("12"))).toMatchObject({ verified: true });
   });
+
+  it("defers the verdict read until after the first paint when asked, keeping the checking state", async () => {
+    const seen: ReferrerAccessState["status"][] = [];
+    const view = renderHook(() => { const state = useReferrerAccess({ defer: true }); seen.push(state.status); return state; }, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> });
+    expect(view.result.current.status).toBe("checking");
+    expect(fetchMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(view.result.current.status).toBe("verified"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(seen[0]).toBe("checking");
+  });
 });

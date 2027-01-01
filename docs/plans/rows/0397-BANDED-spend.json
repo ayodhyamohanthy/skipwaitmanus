@@ -1,0 +1,32 @@
+{
+  "id": "BANDED-spend",
+  "title": "A request spends the included referral at its level, then the free allowance, then a purchased one; outside the band only free; quote equals charge",
+  "row": "PRICING",
+  "packet": "docs/plans/PRICING-banded-checkout.md",
+  "tier": 1,
+  "lane": "banded-spend",
+  "branch": "agent/queue/banded-spend",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "BANDED-levels",
+    "BANDED-schema"
+  ],
+  "owns": [
+    "server/creditLedger.ts",
+    "server/planGates.ts",
+    "server/privateReferralRoutes.ts",
+    "shared/acceptedAskCost.ts",
+    "shared/acceptedAskCost.test.ts",
+    "server/db.ts",
+    "server/_core/index.ts (switch only)",
+    "server/askQuoteWiring.test.ts",
+    "server/askCreateFixtureDb.ts",
+    "server/askCreateFixtureDb.test.ts",
+    "server/db.askPriceGuard.test.ts",
+    "server/askQuoteRoute.test.ts",
+    "server/privateReferralRoutes.integration.test.ts"
+  ],
+  "epic": "BANDED-release",
+  "note": "D-219/D-367/D-370: this is the sole implementation carrier for banded spend and the accepted-price invariant formerly queued as D-132-item3. Re-scope any reusable PR1269/7e1d3649 source and reviewer630a/b53c F1/F2 repairs against current main; the old PR and markers are historical evidence, not a FIX/LAND route or inherited approval. Preserve atomic confirmation/charge equality, rollback, same-key reconfirm and request-bound replay; do not restore ASK_LEVEL_COST or the obsolete band-null policy. See PRICING-banded-checkout.md section 8 and D-132-item3-accepted-price.md section 14. Added companion paths carry that existing guard work; no source implementation, sale, price, flag or production acceptance is claimed by this routing amendment."
+}

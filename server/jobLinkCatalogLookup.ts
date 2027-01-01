@@ -2,11 +2,56 @@
 // The preview route calls this before today's hosted-board answer: a verified companyJobSources row
 // by (provider, boardToken) and a catalogJobs row by (sourceId, externalId) through the existing
 // unique indexes. No migration, no new index, no full scan.
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { catalogJobs, companies, companyDomains, companyJobSources } from "../drizzle/schema";
 import type { JobCatalogProvider } from "../shared/jobCatalog";
+import { canonicalJobApplyUrl, jobApplyUrlCounterpart } from "../shared/jobLinkHosts";
 import { getDb } from "./db";
 import { boardTokenMatches } from "./employerRouting";
+
+/** Raw spellings read per link: canonical, without and with a trailing slash, each with and without `www.`. */
+const APPLY_URL_SPELLINGS = 8;
+/** The pasted link and, for an Ashby or Lever job, its posting page or application form (issue #3054). */
+export const APPLY_URL_VARIANTS = APPLY_URL_SPELLINGS * 2;
+
+/** Raw apply URL spellings that share one canonical form, so the exact lookup stays an indexed equality read. */
+function applyUrlSpellings(canonicalUrl: string): string[] {
+  const forms = new Set<string>([canonicalUrl]);
+  try {
+    const url = new URL(canonicalUrl);
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+    const bare = url.toString();
+    forms.add(bare);
+    const withSlash = url.pathname.length > 1 ? `${url.pathname}/` : url.pathname;
+    if (withSlash !== url.pathname) {
+      const slash = new URL(bare);
+      slash.pathname = withSlash;
+      forms.add(slash.toString());
+    }
+    if (!url.hostname.startsWith("www.")) {
+      for (const path of [url.pathname, withSlash]) {
+        const www = new URL(bare);
+        www.hostname = `www.${url.hostname}`;
+        www.pathname = path;
+        forms.add(www.toString());
+      }
+    }
+  } catch { /* canonicalUrl is already a parsed URL */ }
+  return Array.from(forms).slice(0, APPLY_URL_SPELLINGS);
+}
+
+/**
+ * Every raw spelling of the pasted link and of its Ashby or Lever counterpart. The catalog stores the posting
+ * page, while a row synced before issue #3054 holds the application form until the next hourly sync, and a
+ * seeker may paste either one. Shared with the search lookup so both answer the same link the same way.
+ */
+export function applyUrlQueryForms(canonicalUrl: string): string[] {
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  const forms = new Set([...applyUrlSpellings(canonicalUrl), ...(counterpart ? applyUrlSpellings(counterpart) : [])]);
+  return Array.from(forms).slice(0, APPLY_URL_VARIANTS);
+}
 
 export type JobLinkCatalogLookupInput = {
   provider: JobCatalogProvider;
@@ -23,7 +68,7 @@ export type JobLinkCatalogMatch = {
 
 export type JobLinkCatalogLookup = (input: JobLinkCatalogLookupInput) => Promise<JobLinkCatalogMatch | null>;
 
-export const JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS = 1500;
+export const JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS = 5000;
 
 /** Bound the public preview's wait on the catalog read; a slow or failed read falls back to today's answer. */
 export async function withJobLinkCatalogLookupTimeout<T>(work: Promise<T | null>, ms = JOB_LINK_CATALOG_LOOKUP_TIMEOUT_MS): Promise<T | null> {
@@ -185,6 +230,60 @@ export function createJobLinkCatalogPreviewByIdLookup(): JobLinkCatalogPreviewBy
     if (!row) return null;
     return {
       companyDomain: row.domain.toLowerCase(),
+      companyName: row.companyName,
+      roleTitle: row.title,
+      closed: row.closedAt !== null,
+    };
+  };
+}
+
+/** START-workday-catalog-preview (D-1308): the preview's employer match for a forbidden-host link that matches an open catalog row by canonical apply URL. */
+export type JobLinkCatalogPreviewByUrlLookup = (canonicalUrl: string) => Promise<JobLinkCatalogMatch | null>;
+
+/**
+ * START-workday-catalog-preview (D-1308): the preview route's read-only lookup for a Workday-hosted link
+ * by canonical apply URL, through the same predicates and apply-URL spellings as `findCatalogJobByApplyUrl`
+ * in search.ts (open row, verified source, listed company, posting/form counterpart, primary domain).
+ * No migration, index or outbound request; a closed or unknown link is null.
+ */
+export function createJobLinkCatalogPreviewByUrlLookup(): JobLinkCatalogPreviewByUrlLookup {
+  return async canonicalUrl => {
+    const db = await getDb();
+    if (!db) return null;
+    const canonical = canonicalJobApplyUrl(canonicalUrl);
+    if (!canonical) return null;
+    const forms = applyUrlQueryForms(canonical);
+    const rows = await db.select({
+      companyId: catalogJobs.companyId,
+      companyName: companies.name,
+      title: catalogJobs.title,
+      applyUrl: catalogJobs.applyUrl,
+      closedAt: catalogJobs.closedAt,
+    })
+      .from(catalogJobs)
+      .innerJoin(companies, eq(companies.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .where(and(
+        isNull(catalogJobs.closedAt),
+        eq(companyJobSources.status, "verified"),
+        eq(companies.status, "listed"),
+        inArray(catalogJobs.applyUrl, forms),
+      ))
+      .orderBy(desc(catalogJobs.publishedAt), desc(catalogJobs.id))
+      .limit(APPLY_URL_VARIANTS);
+    const counterpart = jobApplyUrlCounterpart(canonical);
+    // The row holding the exact pasted link wins; the same job's other page (posting or form) answers otherwise.
+    const row = rows.find(item => canonicalJobApplyUrl(item.applyUrl) === canonical)
+      ?? (counterpart ? rows.find(item => canonicalJobApplyUrl(item.applyUrl) === counterpart) : undefined);
+    if (!row) return null;
+    const domain = (await db.select({ domain: companyDomains.domain })
+      .from(companyDomains)
+      .where(eq(companyDomains.companyId, row.companyId))
+      .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id))
+      .limit(1))[0];
+    if (!domain) return null;
+    return {
+      companyDomain: domain.domain.toLowerCase(),
       companyName: row.companyName,
       roleTitle: row.title,
       closed: row.closedAt !== null,

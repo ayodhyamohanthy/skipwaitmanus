@@ -1,0 +1,23 @@
+{
+  "id": "OPEN-schema",
+  "title": "Open to referrals: typed schema and readiness matching the accepted migration, no flow enabled (D-425)",
+  "row": "OPEN",
+  "packet": "docs/plans/OPEN-to-referrals.md",
+  "tier": 1,
+  "lane": "open-schema",
+  "branch": "agent/queue/open-schema",
+  "status": "done",
+  "syncedTo": "D-466",
+  "dependsOn": [
+    "OPEN-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/openToReferralsSchema.test.ts",
+    "docs/plans/OPEN-to-referrals.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Only after production migration acceptance. Match constraints, indexes and nullability; no route or UI.",
+  "epic": "OPEN"
+}

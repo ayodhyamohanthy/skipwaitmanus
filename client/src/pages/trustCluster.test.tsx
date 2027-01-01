@@ -100,7 +100,9 @@ describe("Trust cluster", () => {
     expect(screen.queryByRole("button", { name: /Thank your referrer/ })).toBeNull();
   });
 
-  it("offers intent choice on the goal design, never a password form for referrers", () => {
+  it("offers intent choice on the goal design; Give a referral meets the /refer door and the referrer form has no password", () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     expect(screen.getByRole("heading", { name: "Sign in to find or give a referral." })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
@@ -108,9 +110,14 @@ describe("Trust cluster", () => {
     expect(screen.getByLabelText(/Password/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Forgot password?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    cleanup();
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?intent=referrer" });
+    render(<SignIn />);
     expect(screen.queryByLabelText(/Password/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Forgot password?" })).toBeNull();
     expect(screen.getByText("Sign in with your company email. A one-time code proves where you work.")).toBeTruthy();
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
   });
 });
 
@@ -134,6 +141,16 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(blob).toContain("A monthly fee that includes a set number of referral requests");
     expect(blob).toContain("On skipwait.me the referral request stays used");
     expect(blob).toContain("When is a referral request charged, and what is the refund window?");
+  });
+
+  // COPY-guides-ask-words (D-10001, D-180): the guides call it a "referral request", never the retired noun "ask".
+  it("the guides call a referral request a request, never an ask", async () => {
+    const guides = await import("@/content/guides");
+    const blob = JSON.stringify(guides.GUIDES);
+    expect(blob).not.toMatch(/\b(?:whole|general|each) ask\b/i);
+    expect(blob).toContain("That is the whole referral request.");
+    expect(blob).toContain("than a general request for help finding a job");
+    expect(blob).toContain("since each referral request uses someone's goodwill");
   });
 
   it("the guides include the calm employer-rules answer (D-323)", async () => {
@@ -160,6 +177,36 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
       expect(guide?.callout?.label.length).toBeGreaterThan(10);
     }
     expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
+  });
+});
+
+// GUIDES-comparative-claim-guard (#5818, D-153, D-088): the two guide guards above check vocabulary and our
+// own charge rule; neither can see a comparative claim about what other services do. This narrow lexical
+// guard catches the shape ("usually charge", "most services"), not the substance: a sentence can still be
+// unsourced without matching one of these phrases, so review still reads every claim.
+describe("GUIDES-comparative-claim-guard (#5818)", () => {
+  const MARKET_FREQUENCY_SHAPES = [
+    "are common",
+    "is common",
+    "most services",
+    "most refund rules",
+    "usually charge",
+    "usually visible",
+    "usually free",
+    "typically charge",
+    "Every service in this category",
+  ] as const;
+
+  it("no guide claims what other services usually, mostly or commonly do", async () => {
+    const guides = await import("@/content/guides");
+    const offenders: string[] = [];
+    for (const guide of guides.GUIDES) {
+      const blob = JSON.stringify(guide).toLowerCase();
+      for (const shape of MARKET_FREQUENCY_SHAPES) {
+        if (blob.includes(shape.toLowerCase())) offenders.push(`${guide.route}: ${shape}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 

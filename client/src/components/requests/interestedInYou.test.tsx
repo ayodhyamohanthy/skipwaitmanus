@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// OPEN-interest-inbox UI (D-425, D-471, D-480): default-off, honest loading/empty/error/offline
+// OPEN-interest-inbox UI (D-425, D-471, D-480): OPEN_TO_REFERRALS_ENABLED = true (shared/openToReferrals.ts:9; OPEN-release row 0297 is done), honest loading/empty/error/offline
 // states, quote shown before accept, selected resume and note required, one idempotent write.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

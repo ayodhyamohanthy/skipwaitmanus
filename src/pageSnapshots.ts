@@ -11,10 +11,12 @@ import {
   DIRECTORY_PATH,
   SNAPSHOT_MAX_AGE_MS,
   SNAPSHOT_PATH,
+  SNAPSHOT_STORED_AT_HEADER,
   directoryEdgeCacheKey,
   directorySnapshotKey,
   isDirectorySnapshotRequest,
   parseSnapshotCountries,
+  snapshotBodyBytes,
   snapshotHeaders,
   snapshotKey,
   snapshotUsable,
@@ -29,7 +31,9 @@ import { companyDirectoryResponseSchema } from "../shared/companies";
  * for every country and served as the default first page. Parsing the body against the jobs
  * results contract keeps an empty, truncated or error body out of the store and off a visitor's screen.
  */
-function snapshotBodyProblem(body: ArrayBuffer): string | null {
+function snapshotBodyProblem(raw: unknown): string | null {
+  const body = snapshotBodyBytes(raw);
+  if (body === null) return "unreadable body";
   if (body.byteLength === 0) return "empty body";
   let value: unknown;
   try {
@@ -41,7 +45,9 @@ function snapshotBodyProblem(body: ArrayBuffer): string | null {
 }
 
 /** The same guard for the directory copy: only a real company directory answer is stored or served. */
-function directoryBodyProblem(body: ArrayBuffer): string | null {
+function directoryBodyProblem(raw: unknown): string | null {
+  const body = snapshotBodyBytes(raw);
+  if (body === null) return "unreadable body";
   if (body.byteLength === 0) return "empty body";
   let value: unknown;
   try {
@@ -71,9 +77,13 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS page_snapshots (
 export function d1SnapshotStore(db: D1Database): SnapshotStore {
   return {
     async read(key) {
-      const row = await db.prepare("SELECT body, content_type, stored_at FROM page_snapshots WHERE key = ?").bind(key).first<{ body: ArrayBuffer; content_type: string | null; stored_at: number }>();
-      if (!row || !row.body) return null;
-      return { body: row.body, storedAt: Number(row.stored_at), contentType: row.content_type ?? null };
+      const row = await db.prepare("SELECT body, content_type, stored_at FROM page_snapshots WHERE key = ?").bind(key).first<{ body: unknown; content_type: string | null; stored_at: number }>();
+      if (!row || row.body === null || row.body === undefined) return null;
+      // PERF-snapshot-format-key: D1 promises an ArrayBuffer for a BLOB, and a driver that hands back a string or a
+      // byte array instead must not turn every stored copy into "invalid body" on the read side only.
+      const body = snapshotBodyBytes(row.body);
+      if (body === null) return null;
+      return { body, storedAt: Number(row.stored_at), contentType: row.content_type ?? null };
     },
     async write(key, body, contentType, storedAt) {
       await db.prepare(SCHEMA).run();
@@ -124,8 +134,21 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
       }
     }
   }
-  const row = await context.store.read(snapshotKey(context.buildId, view.location));
-  if (!row || !snapshotUsable(row.storedAt, now) || snapshotBodyProblem(row.body) !== null) return null;
+  const storedKey = snapshotKey(context.buildId, view.location);
+  const row = await context.store.read(storedKey);
+  if (!row) return null;
+  // PERF-snapshot-format-key: a store that is being read and rejected must not be indistinguishable from one that is
+  // empty. The miss this line replaces was silent for days: every copy was stored, fresh and keyed to the serving
+  // build, and every request fell through to the container with nothing in the logs to say why.
+  if (!snapshotUsable(row.storedAt, now)) {
+    console.log(`[snapshot] stale copy for ${storedKey}: stored ${new Date(row.storedAt).toISOString()}, window ${SNAPSHOT_MAX_AGE_MS}ms`);
+    return null;
+  }
+  const problem = snapshotBodyProblem(row.body);
+  if (problem !== null) {
+    console.log(`[snapshot] rejected stored copy for ${storedKey}: ${problem}`);
+    return null;
+  }
   const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
   if (cache && context.waitUntil) {
     const stored = new Headers(response.headers);
@@ -183,22 +206,57 @@ async function serveDirectorySnapshot(store: SnapshotStore, context: SnapshotCon
  */
 export async function storePageSnapshot(request: Request, response: Response, context: SnapshotContext): Promise<boolean> {
   try {
-    if (!context.store || request.method !== "GET") return false;
+    const target = context.store;
+    if (!target || request.method !== "GET") return false;
     if (isPersonalisedRequest(request)) return false;
     const url = new URL(request.url);
     const directory = isDirectorySnapshotRequest(url);
     const view = directory ? null : cacheableJobsLocation(url);
     if (!directory && !view?.cacheable) return false;
     if (response.status !== 200 || response.headers.has("set-cookie")) return false;
-    const body = await response.clone().arrayBuffer();
-    if (directory ? directoryBodyProblem(body) !== null : snapshotBodyProblem(body) !== null) return false;
     const key = directory ? directorySnapshotKey(context.buildId) : snapshotKey(context.buildId, view?.location ?? null);
-    await context.store.write(key, body, response.headers.get("content-type"), context.now());
-    return true;
+    return await coalesceSnapshotWrite(key, async () => {
+      const body = await response.clone().arrayBuffer();
+      if (directory ? directoryBodyProblem(body) !== null : snapshotBodyProblem(body) !== null) return false;
+      await target.write(key, body, response.headers.get("content-type"), context.now());
+      return true;
+    });
   } catch {
     return false;
   }
 }
+
+/**
+ * JOBS-read-write-coalescing (owner, 1 Jan 2027): a read must not be able to start an unbounded number of writes.
+ *
+ * Every read of the default first page stores that page's snapshot, from `src/worker.ts` inside `ctx.waitUntil`. A
+ * burst of reads was therefore a burst of writes, and on 31 Dec 2026 the container answered nothing for eighty
+ * minutes while reads queued behind their own writes. The lease already in place bounds how often a refresh STARTS,
+ * which is not the same as bounding how many RUN AT ONCE.
+ *
+ * One write in flight per key, and a read that arrives while one is running joins that one instead of starting a
+ * second. Nothing here makes a read wait on a refresh that has not started - the write is still in `waitUntil` - and a
+ * source nobody reads still gets no write, so freshness and the unread-page case are exactly as they were.
+ *
+ * The map lives in the isolate, so the bound is per isolate: two isolates may each hold one write in flight for the
+ * same key. That bounds the burst one edge instance produces, which is the burst that wedged the container, and it
+ * costs nothing per request. A durable cross-isolate lease would need a D1 round trip on every read - the cost this
+ * exists to avoid.
+ */
+export function coalesceSnapshotWrite(
+  key: string,
+  start: () => Promise<boolean>,
+  inFlight: Map<string, Promise<boolean>> = snapshotWritesInFlight,
+): Promise<boolean> {
+  const running = inFlight.get(key);
+  if (running) return running;
+  const started = Promise.resolve().then(start).finally(() => { if (inFlight.get(key) === started) inFlight.delete(key); });
+  inFlight.set(key, started);
+  return started;
+}
+
+/** In-flight snapshot writes, one per key. Exported so a test can prove the map is per key and that it empties. */
+export const snapshotWritesInFlight = new Map<string, Promise<boolean>>();
 
 export type WarmResult = { country: string | null; stored: boolean; status?: number; reason?: string };
 

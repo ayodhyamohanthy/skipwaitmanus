@@ -1,0 +1,40 @@
+{
+  "id": "PUSH-backend",
+  "title": "Build default-off push enrollment, encrypted endpoint storage, safe preview and fenced recovery (v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PUSH-notifications.md",
+  "tier": 1,
+  "lane": "push-backend",
+  "branch": "agent/queue/push-backend",
+  "status": "done",
+  "syncedTo": "D-438",
+  "dependsOn": [
+    "PUSH-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/pushNotificationStore.ts",
+    "server/pushNotificationRoutes.ts",
+    "server/pushNotificationDelivery.ts",
+    "server/pushNotificationSweep.ts",
+    "server/pushNotificationEndpoint.ts",
+    "server/pushNotification*.test.ts",
+    "server/_core/index.ts",
+    "server/scheduledJobRegistry.ts",
+    "shared/scheduledJobs.ts",
+    "server/scheduledJobsContract.test.ts",
+    "server/configContract.test.ts",
+    ".env.example",
+    "src/worker.ts",
+    "e2e/push-store.e2e.ts",
+    "AGENTS.md",
+    "docs/PRD.md",
+    "docs/plans/PUSH-notifications.md",
+    "docs/plans/assignments.json",
+    "scripts/e2e-server.mjs",
+    "docs/SYSTEM_MAP.md"
+  ],
+  "note": "Models only after production migration proof. One logical update per canonical person per UTC day (D-475), quiet hours, three devices, durable generation/attempt fencing and no resend after uncertainty. Zero-body VAPID using installed jose; pinned approved endpoint fetch, no p256dh/auth storage. Declare blank secret contracts/passthrough; do not provision or activate. Integration owns source and access-changing hot files.",
+  "epic": "PUSH-notifications"
+}

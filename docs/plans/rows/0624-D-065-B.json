@@ -1,0 +1,11 @@
+{
+  "id": "D-065-B",
+  "title": "Daily money check slice checks: no ask-delivery spend on a waiting ask; no spend reversed twice",
+  "row": "D-065-B",
+  "packet": "docs/plans/D-065-B-slice-checks.md",
+  "tier": 2,
+  "lane": "money-check",
+  "branch": "agent/queue/d065b-slice-checks",
+  "status": "done",
+  "dependsOn": []
+}

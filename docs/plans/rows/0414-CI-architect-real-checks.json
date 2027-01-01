@@ -1,0 +1,20 @@
+{
+  "id": "CI-architect-real-checks",
+  "title": "Close substantive architect PR CI skip through explicit workflow ownership handoff (#748/#752)",
+  "row": "D-082",
+  "packet": "docs/plans/CI-architect-real-checks.md",
+  "tier": 1,
+  "lane": "ci-gate",
+  "branch": "agent/queue/ci-architect-real-checks",
+  "status": "done",
+  "syncedTo": "D-229",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/ciMarkerSkip.test.ts",
+    "scripts/classifyCiChange.mjs",
+    "scripts/classifyCiChange.test.ts",
+    "docs/plans/CI-architect-real-checks.md"
+  ],
+  "note": "Ownership resolved by handoff from PRICING-banded-oct25 (holder's acknowledgment: https://github.com/ayodhyamohanthy/skipwaitmanus/pull/666#issuecomment-6464335154). Carries #666's typecheck heap line byte for byte (c9572fcf, ci.yml hunk only; never cherry-pick that commit) and adds nothing inside the Typecheck step, so #666 merges main without a ci.yml conflict. No dependency on pricing or on P1 (deploy workflows are disjoint). Keep the three required job names, the ci.yml path, push/dispatch behaviour and P1's release-gate inputs. Build only on this task branch, never on an agent/architect/* branch (its required jobs are skipped until this lands). Tier 1: independent review by a model that neither built nor fixed it, plus the real linked draft-PR runs in the packet."
+}

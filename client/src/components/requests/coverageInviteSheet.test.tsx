@@ -4,12 +4,15 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { trackClarityEvent } from "@/lib/clarity";
 import { CoverageInviteSheet, coverageInviteUrl } from "./CoverageInviteSheet";
+
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 
 const CODE = "code-201-abc+/=";
 const ENCODED = encodeURIComponent(CODE);
 
-afterEach(() => { cleanup(); Reflect.deleteProperty(navigator, "clipboard"); });
+afterEach(() => { cleanup(); Reflect.deleteProperty(navigator, "clipboard"); Reflect.deleteProperty(navigator, "share"); vi.clearAllMocks(); });
 
 describe("CoverageInviteSheet (D-1004)", () => {
   it("builds the company-coverage link with the encoded code and the target company", () => {
@@ -63,5 +66,63 @@ describe("CoverageInviteSheet (D-1004)", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Close company invite sheet" }));
     await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
+  });
+});
+
+// REFER-coverage-invite-funnel-events (D-3500): the company-coverage sheet emits its own funnel steps,
+// only after the person's action succeeds, with no invite code, email or domain in any event.
+describe("CoverageInviteSheet funnel events (REFER-coverage-invite-funnel-events)", () => {
+  it("emits the opened event when the sheet is opened from its button", async () => {
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    expect(vi.mocked(trackClarityEvent)).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Invite a colleague at Acme" }));
+    await screen.findByRole("dialog");
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_opened"]]);
+  });
+
+  it("emits the copied event only after the clipboard write resolves, with no identifier", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Invite a colleague at Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("journey_coverage_invite_copied"));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_opened"], ["journey_coverage_invite_copied"]]);
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("code-201");
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("acme.com");
+  });
+
+  it("emits no copied event and keeps the existing error sentence when the clipboard write rejects", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Invite a colleague at Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Copy isn’t available here. The link is still visible above so you can select it.");
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_opened"]]);
+  });
+
+  it("emits the shared event only after the native share resolves, with no identifier", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Invite a colleague at Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    await waitFor(() => expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("journey_coverage_invite_shared"));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_opened"], ["journey_coverage_invite_shared"]]);
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("code-201");
+    expect(JSON.stringify(vi.mocked(trackClarityEvent).mock.calls)).not.toContain("acme.com");
+  });
+
+  it("emits no shared event when the native share is dismissed", async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    render(<CoverageInviteSheet companyName="Acme" companyDomain="acme.com" coverageInviteCode={CODE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Invite a colleague at Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(vi.mocked(trackClarityEvent).mock.calls).toEqual([["journey_coverage_invite_opened"]]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

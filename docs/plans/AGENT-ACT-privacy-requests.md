@@ -7,7 +7,7 @@
 | Packet | `docs/plans/AGENT-ACT-privacy-requests.md` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `ed1751935`, D-1076 |
+| Checked | main `b3886d1d3`, through D-1142; D-1077 and D-1087 register the same read-only scope |
 
 ## Why
 
@@ -41,18 +41,9 @@ control `GET /api/agent/v1/requests` answers `401 {"error":"This agent key is no
 | `GET https://skipwait.me/api/agent/v1/privacy/requests` | `404 {"error":"Not found"}` |
 | `GET https://skipwait.me/api/agent/v1/requests` (control) | `401 {"error":"This agent key is not valid"}` |
 
-The grant surface (`server/seekerAgentRoutes.ts`, 104 `/api/agent/v1/*` routes) has no
-privacy-requests route; `shared/seekerAgents.ts` has no privacy-request schema or error
-(`AGENT_ERROR` at `:704`); `server/seekerAgentDeps.ts` has no privacy-requests dep;
-`client/public/llms.txt` never mentions privacy requests (0 matches). No open row or pull request
-covers it (board and open PRs checked 22 Dec 2026; the other agent rows cover other actions such as
-`AGENT-ACT-data-export`, `AGENT-ACT-verified-history`, `AGENT-ACT-safety-reports` and
-`AGENT-ACT-account-sessions`), and no decision keeps the privacy-requests list person-only.
-
-What a person hits: they ask their assistant "did my account deletion request go through?" or
-"what privacy requests do I have open?", and the assistant can request, check and download their
-data export (`AGENT-ACT-data-export`) but cannot read the privacy-requests list the Settings panel
-shows; the person must open Settings and read it by hand.
+At registration (main `ed1751935`), an assistant could check a data export but could not answer
+“Did my account deletion request go through?” The person had to open Settings to check. This read
+uses the same list without giving the assistant permission to request deletion.
 
 ## What to build (`owns`)
 
@@ -128,4 +119,9 @@ routes or contracts.
 
 ## Status
 
-- Registered by CEO review (D-PENDING), 22 Dec 2026, main `ed1751935`; build pending.
+- AGENT-ACT-privacy-requests: done — 231642035 — verified 2026-12-24 (verification re-sync, D-986) by new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · c13c against main `997235691` and live web `435bda8e` / API `4e6217ac6` (`build-info.json` `targetSha`; `GET /api/health` `commitSha`) — [PR #4578](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4578) (head `b5eae5cee`, merged 2026-12-23T11:03:53Z) is merged as `231642035`, an ancestor of main and both live shas; required CI on the exact head is green (typecheck, unit shards 1-3, production build, e2e shards 1-4, release captures, unit + component + route tests, e2e journeys, CodeQL). Passed live 2026-12-24 12:35–12:52 UTC with a well-formed unusable `swa_` grant Bearer: `GET /api/agent/v1/privacy-requests` → `401 {"error":"This agent key is not valid"}` with `Cache-Control: private, no-store` (was `404 {"error":"Not found"}` on 22 Dec), same as control `GET /api/agent/v1/requests`; `POST /api/agent/v1/privacy-requests` → `404 {"error":"Not found"}` (read-only; account deletion stays person-only, D-774); `GET /api/privacy/requests` → `401 {"error":"Sign in to view privacy requests"}` and `POST /api/privacy/requests/erasure` → `401 {"error":"Sign in to request account deletion"}` (person routes unchanged); live `https://skipwait.me/llms.txt` lists `/privacy-requests` in the `/api/agent/v1/*` path list and states the exact rule (`{ requests: [{ id, kind, status, resolution, createdAt, updatedAt }] }`, newest first, any live grant, read-only, same rows as the person route, never another account's request, requester name, email or reviewer id; account deletion stays in the signed-in session; 404 when the agent switch is off). Focused tests on main `997235691`: `server/seekerAgentPrivacyRequests.test.ts` 12/12, `scripts/llmsTxt.test.ts` 64/64. Not exercised live: a 200 payload with a valid grant and the switch-off 404 (no valid grant or switch control held); both are pinned by the route tests.
+
+## Prior evidence (earlier revisions only)
+
+- 2026-12-22, `7759d879b`: the original build recorded 7/7 privacy-request tests, 52/52 llms.txt tests, typecheck and build passing locally.
+- 2026-12-23, `11dd2cd22` with main `e35fd5720`: the previous integration recorded `server/seekerAgentPrivacyRequests.test.ts` 8/8 (distinct grant and browser owners, including an empty list), `scripts/llmsTxt.test.ts` 59/59, typecheck and build passing locally. These results do not cover the current merge.

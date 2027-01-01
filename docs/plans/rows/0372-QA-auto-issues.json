@@ -1,0 +1,21 @@
+{
+  "id": "QA-auto-issues",
+  "title": "Live QA runs every 6 hours and files one deduplicated bug issue per failing route or step, closing it when a later run passes (D-409)",
+  "row": "D-212",
+  "packet": "docs/plans/QA-automated-testers.md",
+  "tier": 2,
+  "lane": "qa-auto-issues",
+  "branch": "agent/queue/qa-auto-issues",
+  "status": "done",
+  "syncedTo": "D-409",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    "scripts/qa-file-bugs.mjs",
+    "scripts/qaFileBugs.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/QA-automated-testers.md"
+  ],
+  "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them.",
+  "epic": "D-212"
+}

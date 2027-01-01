@@ -9,6 +9,7 @@ import {
   devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
 } from "./DeviceAutoPrompt";
 import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
+import { toast } from "sonner";
 
 const trackSignupComplete = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/journeyEvents", async importOriginal => {
@@ -141,8 +142,13 @@ describe("D-510 prompt suppression source", () => {
   });
 
   it("marks every cookie notice dialog as consent, never as a request dialog", () => {
+    // D-510 (29 Dec 2026): count the dialogs this component RENDERS, not every line that mentions the attribute.
+    // 8c989f965 added a lookup, document.querySelector('[role="dialog"][aria-modal="true"]'), so the notice can
+    // step aside while a modal is open; a substring count read that selector as a fourth dialog and failed main
+    // on 0a27845fd while the component was correct. A dialog is a JSX element here, so the match starts at a tag
+    // and a selector inside a query does not count as one.
     const source = readFileSync("client/src/components/CookieConsent.tsx", "utf8");
-    const dialogLines = source.split("\n").filter(line => line.includes('role="dialog"'));
+    const dialogLines = source.split("\n").filter(line => /<[A-Za-z][^>]*\brole="dialog"/.test(line));
     expect(dialogLines.length).toBe(3);
     expect(dialogLines.every(line => line.includes("data-cookie-consent"))).toBe(true);
   });
@@ -327,6 +333,48 @@ describe("D-510 device prompt orchestration", () => {
     expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
+  it("never asks Google for a prompt on a narrow phone, where the prompt would cover the hero input", async () => {
+    // ONE-TAP-narrow-phone (23 Dec 2026): on production 64f62f284 the One Tap iframe covered the hero input and
+    // the create-account link at 320 and 360. A prompt that cannot sit is not requested, and no ceremony is spent.
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async () => { throw new Error("no network call expected on a narrow phone"); });
+    vi.stubGlobal("fetch", fetchMock);
+    for (const width of [320, 360]) {
+      const attempt = fixture();
+      const result = await maybeRunDeviceAutoPrompt({
+        ...base, storage: attempt.storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+        passkeyHint: () => false, passkeySupported: () => false, viewportWidth: width,
+      });
+      expect(result).toBe("attempted");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(initialize).not.toHaveBeenCalled();
+      expect(prompt).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks Google for the prompt at 390 and wider, where it sits clear of the input and the link", async () => {
+    const { storage } = fixture();
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390,
+    });
+    expect(result).toBe("attempted");
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
     const { storage } = fixture();
     const initialize = vi.fn();
@@ -402,8 +450,30 @@ describe("D-510 device prompt orchestration", () => {
     expect(trackSignupComplete).not.toHaveBeenCalled();
   });
 
+  it("asks for no ceremony nonce when Google's own script did not load", async () => {
+    // Noise reduction (19 Dec 2026): a headless or blocked browser never gets the GSI script, so the ceremony
+    // request could only go nowhere. The visitor still hears the load-failed message, and no request is made.
+    const { storage } = fixture();
+    const notify = vi.fn();
+    const navigate = vi.fn();
+    const fetchMock = vi.fn(async () => { throw new Error("unexpected fetch"); });
+    vi.stubGlobal("fetch", fetchMock);
+    const script = document.createElement("script");
+    script.src = GOOGLE_ONE_TAP_SCRIPT_SRC;
+    document.head.appendChild(script);
+    const run = maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com", navigate, notify,
+    });
+    await Promise.resolve();
+    script.dispatchEvent(new Event("error"));
+    await run;
+    expect(notify).toHaveBeenCalledWith(ONE_TAP_LOAD_FAILED);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("shows the server's reason when the One Tap ceremony cannot start", async () => {
     const { storage } = fixture();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
     const notify = vi.fn();
     await maybeRunDeviceAutoPrompt({
@@ -415,6 +485,7 @@ describe("D-510 device prompt orchestration", () => {
 
   it("fails quietly when the background One Tap ceremony request cannot reach SkipWait before any prompt", async () => {
     const { storage } = fixture();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     const notify = vi.fn();
     await maybeRunDeviceAutoPrompt({
@@ -499,5 +570,48 @@ describe("D-510 device prompt orchestration", () => {
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
     listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "cancel_called" });
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
+  });
+});
+
+// D-1451 (AUTH-device-prompt-fallback-return): the default failure toast's "Other ways to sign in"
+// keeps the seeker's validated destination through sign-in.
+describe("One Tap failure toast keeps the destination (D-1451)", () => {
+  async function failureToastAction(pathname: string, search: string) {
+    const { storage } = fixture();
+    // Noise reduction (19 Dec 2026): the flow now loads Google's own script before it asks for a ceremony nonce, so a
+    // browser without the script never reaches the server at all. These three tests are about the SERVER-unavailable
+    // message and the destination kept with it, so the script has to be present for them to get there. The no-script
+    // path has its own test above ("asks for no ceremony nonce when Google's own script did not load"). No assertion
+    // here changes.
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: vi.fn(), prompt: vi.fn() } } };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
+    const toastError = vi.spyOn(toast, "error").mockImplementation(() => "toast-id" as never);
+    const navigate = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, pathname, search, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    const call = toastError.mock.calls.at(-1);
+    const action = call?.[1] as { action?: { label?: string; onClick?: () => void } } | undefined;
+    expect(action?.action?.label).toBe("Other ways to sign in");
+    action?.action?.onClick?.();
+    return { navigate, message: call?.[0] };
+  }
+
+  it("navigates to /sign-in with an /explore company page kept", async () => {
+    const { navigate, message } = await failureToastAction("/explore/acme", "?tab=jobs");
+    expect(message).toBe("Google sign-in is not available right now.");
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore%2Facme%3Ftab%3Djobs");
+  });
+
+  it("navigates to /sign-in with the /explore search kept", async () => {
+    const { navigate } = await failureToastAction("/explore", "?q=stripe");
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore%3Fq%3Dstripe");
+  });
+
+  it("keeps the safe /explore default on the home page", async () => {
+    const { navigate } = await failureToastAction("/", "");
+    expect(navigate).toHaveBeenCalledWith("/sign-in?returnTo=%2Fexplore");
   });
 });

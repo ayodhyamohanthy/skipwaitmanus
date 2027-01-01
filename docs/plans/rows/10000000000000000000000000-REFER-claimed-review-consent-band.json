@@ -1,0 +1,20 @@
+{
+  "id": "REFER-claimed-review-consent-band",
+  "title": "The claimed-review page /referrer?request=<id> (the email landing) does not pay the consent band: on a first-visit phone the pinned CookieConsent card covers the second vouch radio and the ethics tick at 390x844 on first paint, and after focus/scrollIntoView both Approve referral and Decline respectfully land under the card at 390x844 and 320x568 (elementFromPoint returns [data-cookie-consent]), while /queue and /conversation pay the band (D-1331, D-1304)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-claimed-review-consent-band.md",
+  "tier": 2,
+  "lane": "refer-claimed-review-consent-band",
+  "branch": "agent/queue/refer-claimed-review-consent-band-20270101",
+  "status": "done",
+  "syncedTo": "D-10000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/referrer/ClaimedReview.tsx",
+    "client/src/components/referrer/claimedReview.test.tsx",
+    "docs/plans/REFER-claimed-review-consent-band.md",
+    "docs/plans/rows/10000000000000000000000000-REFER-claimed-review-consent-band.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept on desktop and phone), 31 Dec 2026, origin/main a1dbcfc2d; code, rows and all 152 open PRs read; fixture probe on c622c205a (these files unchanged between the two). Surface: GoalReferrer.tsx:575 renders ClaimedReview for /referrer?request=<id> inside ReviewFrame (ClaimedReview.tsx:49-60, a plain div); email link shared/referrerRequestEmail.ts:51-72 -> door -> shared/referDoorArrival.ts:86-90 /referrer?request=<id>. Controls: VouchChoice ClaimedReview.tsx:109, ethics tick label :110-113, Approve referral :116-118, Decline respectfully :119, inside GoalNextStep decision column :98-143. Card: CookieConsent.tsx keeps the card fixed on phones (:238-242, CARD_FLOATING :177) and publishes --sw-consent-height (:289); measured 177px. Probe (design/goal-ui/captures/refer-review-phone/fixtures/claimed-review__pending.json without skipwait:cookie-consent, local vite 127.0.0.1:48911, its API mocks + POST /api/company-referrals/9/claim {claimed:true}, Chromium, fonts.ready + 600ms): 390x844 card y 667-780; scrollY 0 second vouch radio doc y 706-722 and ethics tick doc y 762-778 inside card, elementFromPoint -> [data-cookie-consent]; after scrollIntoView({block:'nearest'}) approve viewport y 744-788 (scrollY 84) and decline viewport y 744-788 (scrollY 140) both centres inside card -> cookie-consent. 320x568 card y 391-504; approve viewport y 468-512 (scrollY 488) and decline viewport y 468-512 (scrollY 544) centres inside card -> cookie-consent. 1280x900 card floats below fold y 1245-1391, approve 772-812 and decline 824-864 clear. Siblings pay the band: ReferrerConversation.tsx:150 STEP_CLASS, :334, :345 (D-1304, D-1331); MyCompanyInbox.tsx:757-776 (D-1331); D-10002. ClaimedReview.tsx carries no --sw-consent-height class. Not covered (rows, decisions, all 152 open PRs checked): none; no open PR touches ClaimedReview.tsx or claimedReview.test.tsx; PR #5849 owns MyCompanyInbox.tsx only; REFER-claim-deadline-refresh owns GoalReferrer.tsx and ReferralConversation.tsx. Fix per packet: pb-[var(--sw-consent-height,0px)] on the decision block and scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] on VouchChoice className, ethics label and both buttons, with red-first claimedReview.test.tsx class pins; no change to server/API, copy, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal text or ranking order. D-10000000000000000000000000."
+}

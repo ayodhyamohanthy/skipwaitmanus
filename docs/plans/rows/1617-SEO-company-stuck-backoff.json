@@ -1,0 +1,23 @@
+{
+  "id": "SEO-company-stuck-backoff",
+  "title": "A stuck company-SEO domain is retried about once a minute, indefinitely: the service counts consecutive failures for alerting only and never backs off, so every page open of a failing company re-reads the refusing source — add a per-domain exponential backoff with a 30-minute ceiling at the refresh choke point so page opens still answer from the stored copy or unavailable page without calling the source (#5733)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEO-company-stuck-backoff.md",
+  "tier": 2,
+  "lane": "seo-company-stuck-backoff",
+  "branch": "agent/queue/seo-company-stuck-backoff",
+  "status": "done",
+  "syncedTo": "D-1329",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/companySeoService.ts",
+    "server/companySeoService.test.ts",
+    "server/companySeoRefresh.ts",
+    "server/companySeoRefresh.test.ts",
+    "docs/plans/SEO-company-stuck-backoff.md",
+    "docs/plans/tasks/1495-SEO-company-stuck-backoff.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, open bug issues focus; D-200, D-434, D-437, D-153), 27 Dec 2026, main c7fba6315. Issue #5733 (open, 26 Dec 2026, no labels): cisco was retried at 07:15:55, 07:16:56, 07:17:59, 07:19:00, 07:20:02, 07:21:04, 07:22:06 and 07:23:09 on production b0fee6539 — eight attempts roughly 60 s apart, twenty minutes after the API deploy finished; 75 failed refreshes on one domain is a cost with no signal attached. Code: server/companySeoService.ts:37 COMPANY_SEO_STUCK_AFTER = 3; :140 refreshFailures map; refresh() :210-238 increments streak on failure (:216-223) and uses it only for reportable = streak % 3 === 0 (:222), success clears (:231); answerFor :265-289 recomputes fresh against COMPANY_SEO_OPEN_FRESH_MS = 15 * 60_000 (server/companySeoSources.ts:29) at :275 and on !fresh (:279-280) calls refresh({ reserveFirst: false }) on every page open; lookup calls answerFor at :358; routes GET /api/company-seo/directory/:slug (server/companySeoRoutes.ts:217-219) and GET /api/company-seo/worldwide/:domain (:224). The scheduler cannot make a ~1-minute cadence: company-seo-refresh has windowMs 60 * MINUTE (server/scheduledJobRegistry.ts:261-266) and listRefreshDue takes rows untouched for 50 minutes (server/companySeoStore.ts:154-164). So the measured cisco attempts came from repeated page opens hitting the !fresh branch. stale_source and source_failing are the unreadable-source codes (server/companySeoSources.ts:302,320). Precedent: Workday per-host jittered exponential backoff, 5 s base, 30 min ceiling (server/jobSources/workday.ts:37,47,54,69-78; comment :41-48 why hammering a host gets every employer on it blocked). No row, task row, decision or open PR covers #5733 (checked 27 Dec 2026 on main c7fba6315; PR #5897 SEO-company-503-wait covers #5729's 503 message/Retry-After UI, a different defect). Fix per packet docs/plans/SEO-company-stuck-backoff.md: add deferred to CompanySeoRefreshResult, a per-domain retryAfter map and exported COMPANY_SEO_RETRY_BASE_MS 60_000 / COMPANY_SEO_RETRY_MAX_MS 30 * 60_000 in server/companySeoService.ts; refresh() returns deferred without reserving or reading while now() < until, failed() sets until = now() + min(base * 2 ** (streak - 1), max), success clears it, answerFor answers from the stored copy/unavailable page without the 1.5 s wait on deferred; server/companySeoRefresh.ts counts deferred as processed, not itemFailure; red-first clock-driven tests in server/companySeoService.test.ts and server/companySeoRefresh.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; no persistence across restarts."
+}

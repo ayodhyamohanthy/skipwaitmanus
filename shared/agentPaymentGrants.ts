@@ -7,8 +7,11 @@ import {
   checkoutResponseSchema,
 } from "./subscriptionManagement";
 
-/** Contract foundation only. No agent payment or paid-balance path is enabled. */
-export const AGENT_PAYMENT_GRANTS_ENABLED = false;
+import { runtimeFlag } from "./runtimeFlag";
+
+/** Contract foundation only by default. The deployed Worker overrides it from
+ *  AGENT_PAYMENT_GRANTS_ENABLED, so the switch reverses without a rebuild. */
+export const AGENT_PAYMENT_GRANTS_ENABLED = runtimeFlag("AGENT_PAYMENT_GRANTS_ENABLED", false);
 export const AGENT_PAYMENT_SCOPES = ["spend:referrals", "checkout:prepare"] as const;
 export const MAX_AGENT_PAID_REFERRALS_PER_GRANT = 10;
 export const agentPaymentScopeSchema = z.enum(AGENT_PAYMENT_SCOPES);

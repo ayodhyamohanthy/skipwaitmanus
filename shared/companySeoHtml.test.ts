@@ -6,7 +6,7 @@ import {
 } from "./companySeo";
 import { demandLine, toPublicDemand } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
-import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
+import { companyPresenceLabel, noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
 import { REFER_DOOR_ROUTE } from "./referDoorContent";
 import { renderCompanySeoHeadHtml, renderCompanySeoHtml } from "./companySeoHtml";
 
@@ -201,7 +201,12 @@ describe("renderCompanySeoHtml", () => {
     const input = ready({ presence });
     const dom = parse(renderCompanySeoHtml(input, NOW).rootHtml);
     expect(dom.querySelectorAll("[data-company-seo-presence]")).toHaveLength(presence === "unknown" ? 0 : 1);
-    if (presence !== "unknown") expect(dom.body.textContent).toContain(referrerPresenceLabel(presence, input.name));
+    if (presence !== "unknown") expect(dom.body.textContent).toContain(companyPresenceLabel(presence, input.name));
+    if (presence === "present") {
+      // COMPANY-presence-label-consistent (D-10000000, D-818): the server HTML uses the company page's own line.
+      expect(dom.body.textContent).toContain("Verified referrers have joined");
+      expect(dom.body.textContent).not.toContain("Referrers here");
+    }
     if (presence === "none") expect(dom.body.textContent).toContain(noReferrerYetExplainer(input.name));
     expect(dom.body.textContent).not.toMatch(/at capacity|available referrers|guaranteed referral|response rate/i);
   });
@@ -218,17 +223,25 @@ describe("renderCompanySeoHtml", () => {
     if (people < 3) expect(JSON.parse(rendered.bootstrapJson).demand).not.toHaveProperty("people");
   });
 
-  it("leaves omitted demand unknown and emits only truthful page and breadcrumb structured data", () => {
+  it("leaves omitted demand unknown and emits only truthful page, employer and breadcrumb structured data", () => {
     const rendered = renderCompanySeoHtml(ready({ presence: "unknown" }), NOW);
     expect(parse(rendered.rootHtml).querySelector("[data-company-seo-demand]")).toBeNull();
     expect(JSON.parse(rendered.bootstrapJson)).not.toHaveProperty("demand");
     const structured = JSON.parse(rendered.jsonLdJson ?? "");
     expect(structured["@graph"].map((entry: { "@type": string }) => entry["@type"]))
-      .toEqual(["CollectionPage", "BreadcrumbList"]);
+      .toEqual(["CollectionPage", "Organization", "BreadcrumbList"]);
     expect(structured["@graph"][0].url).toBe(rendered.metadata.canonicalUrl);
     expect(structured["@graph"][0].description).toBe(rendered.metadata.description);
-    expect(structured["@graph"][1].itemListElement[2].item).toBe(rendered.metadata.canonicalUrl);
-    expect(rendered.jsonLdJson).not.toMatch(/JobPosting|Organization|Review|Rating/);
+    // SEO-job-posting-required-fields (owner, 24 Dec 2026): the page names the employer it is about.
+    expect(structured["@graph"][0].about).toEqual({ "@id": `${rendered.metadata.canonicalUrl}#company` });
+    expect(structured["@graph"][1]).toEqual({
+      "@type": "Organization",
+      "@id": `${rendered.metadata.canonicalUrl}#company`,
+      name: JSON.parse(rendered.bootstrapJson).name,
+    });
+    expect(structured["@graph"][2].itemListElement[2].item).toBe(rendered.metadata.canonicalUrl);
+    // No employer website, logo or sameAs: neither is ours to claim, and no rating or review markup.
+    expect(rendered.jsonLdJson).not.toMatch(/JobPosting|Review|Rating|logo|sameAs/);
   });
 
   it("reparses clock, canonical, source, total and private-field invariants at the render boundary", () => {

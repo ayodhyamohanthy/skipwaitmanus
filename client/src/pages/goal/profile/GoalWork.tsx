@@ -4,10 +4,11 @@
 // Per-piece visibility is privacy: "What a referrer sees" lists only pieces
 // marked visible on profile, and a failed load renders its error, never the
 // empty state.
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalFilterChip, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
 import type { WorkItem } from "@/components/profile/workItems";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, WorkDialog, WorkRow, requestJson, type NewWorkItem, type WorkPatch } from "./profileParts";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -15,6 +16,8 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 type OwnerCard = { displayName: string; headline: string | null; handle: string | null };
 type ItemPayload = { item?: WorkItem; error?: string };
 
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const LINE = "Put your best work on your profile, pinned pieces first. No feed, no likes, no ranking: you decide who sees each piece.";
 export const GOAL_PAGE = { goalLine: GOAL_LINE } as const;
 
@@ -114,10 +117,10 @@ export default function GoalWork() {
   };
 
   const shell = (children: React.ReactNode, screen = "work") => (
-    <main data-skipwait-screen={screen} data-goal-page="work" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="work" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalHeader line={LINE} />
       {children}
-    </main>
+    </div>
   );
 
   if (!isSignedIn) {
@@ -126,6 +129,13 @@ export default function GoalWork() {
         <GoalNextStep reason="Sign in to put your work on your profile and choose who sees each piece.">
           <div className="mt-4"><SignInButton><GoalButton variant="primary" touch="large">Sign in</GoalButton></SignInButton></div>
         </GoalNextStep>
+        {/* D-716: a referrer opening /work gets the work-email-only sign-in too. */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-g-meta leading-relaxed text-g-ink-3">
+            Give referrals? You can <a href={referDoorHref("/work")} className={INLINE_LINK}>sign in with your work email</a>.
+          </p>
+          <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/work" primary={false} /></Suspense>
+        </div>
       </div>,
       "work-sign-in",
     );

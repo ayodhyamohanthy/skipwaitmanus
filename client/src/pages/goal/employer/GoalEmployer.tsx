@@ -12,7 +12,7 @@ import { Sparkles, UsersRound, BarChart3, CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SignInButton, useAuth } from "@/_core/auth";
-import { GoalButton, GoalErrorState, GoalField, GoalNextStep, GoalNum, GoalSkeletonRows } from "@/components/goal";
+import { GoalButton, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows } from "@/components/goal";
 import {
   activityStats,
   creditActivity,
@@ -26,6 +26,7 @@ import {
 import { applySeo } from "@/lib/seo";
 import { FREE_ASKS_CHIP, REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
 import { EmployerGoalFrame } from "./EmployerGoalFrame";
+import { EmployerCompanyField, employerCompanySubmission } from "./EmployerCompanyField";
 
 /** D-006/D-040 for employers: what a company can never buy, and the seeker money fact from the shared source. */
 const REFERRALS_NOT_FOR_SALE = `Employers never buy referrals. Seekers get ${FREE_ASKS_CHIP} and use extra ones for more requests. ${REFERRERS_NEVER_PAID}`;
@@ -40,7 +41,11 @@ const errorText = (error: unknown, fallback: string) => (error instanceof Error 
 export default function GoalEmployer() {
   const { isLoaded, isSignedIn } = useAuth();
   const queryClient = useQueryClient();
+  // EMPLOYER-signup-company: the typed name, and the directory company the person
+  // picked. The pick is what the account is opened with, so the first urgent post
+  // can name the company (server/employerPosting.ts).
   const [companyName, setCompanyName] = useState("");
+  const [pickedCompany, setPickedCompany] = useState<string | null>(null);
 
   useEffect(() => {
     // Public employer entry point: it keeps its own title instead of inheriting
@@ -52,7 +57,7 @@ export default function GoalEmployer() {
   const account = accountQuery.data ?? null;
   const activityQuery = useQuery({ queryKey: ACTIVITY_KEY, queryFn: fetchEmployerActivity, enabled: Boolean(account), retry: false });
   const start = useMutation({
-    mutationFn: () => openEmployerAccount(companyName),
+    mutationFn: () => openEmployerAccount(employerCompanySubmission(pickedCompany, companyName)),
     onSuccess: opened => { if (opened) { queryClient.setQueryData(ACCOUNT_KEY, opened); void queryClient.invalidateQueries({ queryKey: ACTIVITY_KEY }); } },
   });
 
@@ -81,7 +86,9 @@ export default function GoalEmployer() {
       <Frame>
         <OpenAccountCard
           companyName={companyName}
-          onNameChange={setCompanyName}
+          pickedCompany={pickedCompany}
+          onNameChange={value => { setCompanyName(value); setPickedCompany(null); }}
+          onPickCompany={name => { setCompanyName(name); setPickedCompany(name); }}
           startError={start.isError ? errorText(start.error, "We could not open your employer account") : ""}
           starting={start.isPending}
           onStart={() => start.mutate()}
@@ -128,7 +135,7 @@ function SignInCard() {
   );
 }
 
-function OpenAccountCard({ companyName, onNameChange, startError, starting, onStart }: { companyName: string; onNameChange: (value: string) => void; startError: string; starting: boolean; onStart: () => void }) {
+function OpenAccountCard({ companyName, pickedCompany, onNameChange, onPickCompany, startError, starting, onStart }: { companyName: string; pickedCompany: string | null; onNameChange: (value: string) => void; onPickCompany: (name: string) => void; startError: string; starting: boolean; onStart: () => void }) {
   return (
     <div className="mx-auto mt-6 grid w-full max-w-xl gap-5">
       <section className="border border-g-hairline bg-g-surface p-6 gdesk:p-8">
@@ -142,16 +149,7 @@ function OpenAccountCard({ companyName, onNameChange, startError, starting, onSt
         </ul>
       </section>
       <section className="grid gap-3 border border-g-hairline bg-g-surface p-5 gdesk:p-6">
-        <GoalField label="Company name" htmlFor="goal-employer-company-name">
-          <input
-            id="goal-employer-company-name"
-            data-testid="goal-employer-company-name"
-            value={companyName}
-            onChange={event => onNameChange(event.target.value)}
-            placeholder="Acme Robotics"
-            className="h-(--g-control-h) w-full border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink"
-          />
-        </GoalField>
+        <EmployerCompanyField value={companyName} picked={pickedCompany} onTyped={onNameChange} onPick={onPickCompany} />
         {startError ? <p role="alert" className="border border-g-hairline bg-g-surface-hover p-3 text-g-small text-g-ink">{startError}</p> : null}
       </section>
       <GoalNextStep reason={REFERRALS_NOT_FOR_SALE}>

@@ -1,4 +1,4 @@
-// Build-time client flags (D-097). Each ships off; the matching server flag must also be on.
+// Build-time client flags (D-097). All three are "true" in deploy-pages.yml; the matching server flag must also be on.
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
 /** D-104 company responsiveness signal. Off: no request, nothing rendered. Server twin: COMPANY_RESPONSE_SIGNAL_ENABLED. */

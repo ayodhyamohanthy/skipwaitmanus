@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { writeSplit } from "./splitAssignments.mjs";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -15,9 +16,9 @@ function scopeCheckIn(changedPath: string, renameFrom?: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs", "rowRegister.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
-    writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo" }] }));
+    writeSplit({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo" }] }, join(dir, "docs", "plans", "rows"));
     if (renameFrom) {
       mkdirSync(dirname(join(dir, renameFrom)), { recursive: true });
       writeFileSync(join(dir, renameFrom), "on: schedule\n");
@@ -84,9 +85,9 @@ function scopeCheckOwned(changedPath: string, markerSubject: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs", "rowRegister.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
-    writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] }] }));
+    writeSplit({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] }] }, join(dir, "docs", "plans", "rows"));
     git("init", "-q", "-b", "main");
     git("add", ".");
     git("commit", "-q", "-m", "base");
@@ -232,7 +233,7 @@ function scopeCheckLargeRegistry({
         stdio: "pipe",
       });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) {
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs", "rowRegister.mjs"]) {
       copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     }
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
@@ -242,15 +243,12 @@ function scopeCheckLargeRegistry({
       status: "done",
       note: "x".repeat(900),
     }));
-    writeFileSync(
-      join(dir, "docs", "plans", "assignments.json"),
-      JSON.stringify({
+    writeSplit({
         tasks: [
           { id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] },
           ...fillerTasks,
         ],
-      }),
-    );
+      }, join(dir, "docs", "plans", "rows"));
     git("init", "-q", "-b", "main");
     git("add", ".");
     git("commit", "-q", "-m", "base");

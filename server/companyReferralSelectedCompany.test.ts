@@ -63,3 +63,31 @@ describe("driver error hygiene", () => {
     expect(isDriverErrorMessage("Failed query: select 1\nparams: ")).toBe(true);
   });
 });
+
+describe("POST /api/company-referrals driver error mapping (ASK-concurrent-send-deadlock, D-1261)", () => {
+  function setup(error: Error) {
+    const app = express(); app.use(express.json());
+    registerPrivateReferralRoutes(app, {
+      resolveIdentity: async () => ({ account: { id: 1, openId: "w" } }),
+      createCompanyReferralRequest: async () => { throw error; },
+    } as unknown as PrivateReferralRouteDeps);
+    return app;
+  }
+  const send = (app: express.Express) => request(app).post("/api/company-referrals").set("Idempotency-Key", "0123456789abcdef0123").send({ targetRoleUrl: "https://careers.acme.com/jobs/1", attachmentIds: [1] });
+
+  it.each([
+    "Failed query: select `document` from `referralDocuments` where `credit` = ?\nparams: 12",
+    "Failed query: update `referralRequests` set `link` = ? where id = ?\nparams: https://example.test,7",
+  ])("answers a database driver failure with a retryable 5xx and the generic message, never 400: %s", async message => {
+    const response = await send(setup(new Error(message)));
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe(GENERIC_SERVER_ERROR);
+    expect(JSON.stringify(response.body)).not.toMatch(/Failed query|params:/);
+  });
+
+  it("keeps an ordinary client refusal mapped to 400 with its own message", async () => {
+    const response = await send(setup(new Error("Add a document before sending")));
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Add a document before sending");
+  });
+});

@@ -107,6 +107,10 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
   "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
   "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139_referral_drives.sql
+  // 0141: its model joined drizzle/schema.ts in d9f75a1d7, so the schema push creates the table with foreign keys
+  // 0141 did not write and 0141's deliberate JSON_EXTRACT abort fires before any later migration runs. Dropping it
+  // here is what this list is for: 0141 creates it for real and every guard stays in force.
+  "supplyRewardGrants", // 0141_supply_reward_grants.sql
   "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
   "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162_pre_accept_questions.sql
   "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql
@@ -114,6 +118,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
   "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
   "referrerRequestEmailOutbox", // 0183_referrer_request_email_outbox.sql
+  "referralProofLinks", // 0170_referral_proof_links.sql
 ]);
 
 async function dropDeployOwnedTables(db) {
@@ -299,6 +304,18 @@ function serverEnv() {
     CHARGEBEE_SITE: "e2e-placeholder",
     CHARGEBEE_API_KEY: "e2e-placeholder",
     CHARGEBEE_WEBHOOK_SECRET: "e2e-placeholder",
+    // GATE-one-tap-nonce (owner, 1 Jan 2027): deleting WORKOS_* above is right for sessions - this server runs on a
+    // local JWT - but it also switches One Tap off, because the ceremony nonce is signed with WORKOS_COOKIE_PASSWORD
+    // and the availability endpoint reports oneTap:false without it. Three journeys then spent fifteen seconds waiting
+    // for a prompt this environment had decided not to produce, and reported the absence as a failure: a gate that
+    // fakes a feature away and then counts its absence against the product teaches nobody anything.
+    //
+    // These two are the e2e-only stand-ins. The workflow generates the secret from a random value on every run, so a
+    // nonce minted in CI can never be replayed against anything, and the client id is a fake one built from the run id.
+    // Neither is checked in and neither is a real WorkOS value. Unset means the old behaviour, which is what a
+    // developer running this on their own machine still gets.
+    ...(process.env.E2E_ONE_TAP_COOKIE_SECRET ? { WORKOS_COOKIE_PASSWORD: process.env.E2E_ONE_TAP_COOKIE_SECRET } : {}),
+    ...(process.env.E2E_ONE_TAP_CLIENT_ID ? { VITE_GOOGLE_ONE_TAP_CLIENT_ID: process.env.E2E_ONE_TAP_CLIENT_ID } : {}),
   };
 }
 
@@ -355,7 +372,27 @@ if (mode === "prepare") {
   prepare().then(() => log("database ready")).catch(error => { console.error(`[e2e-server] ${describeThrown(error)}`); process.exit(1); });
 } else if (mode === "start") {
   start().catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
+} else if (mode === "env") {
+  // DEPLOY-journeys-gate (31 Dec 2026): the deploy gate runs the journeys against the container image the deploy will
+  // serve, so the container has to get the same environment this harness gives the local server rather than a second
+  // set invented in the workflow. `--out` names the file; docker --env-file reads this format.
+  const at = process.argv.indexOf("--out");
+  const out = at >= 0 ? process.argv[at + 1] ?? "" : "";
+  if (!out) {
+    console.error("usage: node scripts/e2e-server.mjs env --out FILE");
+    process.exit(2);
+  }
+  const env = serverEnv();
+  // The company SEO directory cache holds a 60-second copy in the server process and a journey seeds a row and reads
+  // it on the next request, so the container gets the same zero lifetime the webServer block gives the local server.
+  env.COMPANY_SEO_DIRECTORY_TTL_MS = "0";
+  writeFileSync(out, `${Object.entries(env).filter(([, value]) => value !== undefined && value !== "").map(([key, value]) => `${key}=${value}`).join("\n")}\n`);
+  log(`wrote the server environment to ${out}`);
+} else if (mode === "seed") {
+  // The seeder writes the session cookies the journeys sign in with. It runs against the same database the container
+  // uses, and it must run before the journeys: `start` used to do both, and the gate runs the image instead of `start`.
+  seed(serverEnv()).then(() => process.exit(0)).catch(error => { console.error(`[e2e-server] ${error.message}`); process.exit(1); });
 } else if (mode) {
-  console.error("usage: node scripts/e2e-server.mjs prepare|start");
+  console.error("usage: node scripts/e2e-server.mjs prepare|start|seed|env --out FILE");
   process.exit(2);
 }

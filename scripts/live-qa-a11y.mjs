@@ -5,17 +5,17 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ACCOUNTS, ORIGIN, VIEWPORTS, redactor, signInMessage } from "./live-qa-signed-in.mjs";
 import {
-  SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
+  EXPLORE_SEARCH_INPUT, SANDBOX_COMPANY, createdRequest, directoryCompany, freeWallet, identityProblem, ledgerEntries, ledgerFor,
   moneyProblems, seekerRequests, transitionProblems, trpcJson, uploadedAttachment,
 } from "./liveQaJourneyContracts.mjs";
-import { MIN_CREDITS, RESUME } from "./live-qa-journeys.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
-import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
+import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, settleScroll, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
 export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
 export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
-const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
+export const SEARCH = `${EXPLORE_SEARCH_INPUT}[role="combobox"]`;
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 
 /** Page traffic cannot mutate business state. The one demo sign-in uses context.request separately. */
@@ -56,9 +56,11 @@ const isDemoRow = row => row.pitch === A11Y_DEMO_NOTE && row.companyDomain === S
 
 /**
  * QA-a11y-precision (#1950): one pending demo request for the referrer checks, made the way the journeys run makes
- * its sandbox requests (scripts/live-qa-journeys.mjs): the demo seeker's free-only allowance, the validated sandbox
+ * its sandbox requests (scripts/live-qa-journeys.mjs): the demo seeker's free-only wallet, the validated sandbox
  * company, a demo resume and an idempotency key, so a lost reply replays the same request instead of a second one.
- * Nothing is uploaded or sent unless the free allowance and the company check pass. api: { get, post } -> { status, body }.
+ * Nothing is uploaded or sent unless the free-only wallet and the company check pass. The free bucket may be 0
+ * while other pending sandbox requests hold the allowance: the server tops up the sandbox seeker's free bucket at
+ * creation (D-393/D-458), so the wallet must be free-only, not currently holding a credit. api: { get, post } -> { status, body }.
  */
 export async function createA11yDemoRequest(api, { key } = {}) {
   const result = { id: null, problems: [] };
@@ -67,7 +69,7 @@ export async function createA11yDemoRequest(api, { key } = {}) {
   try {
     const wallet = await api.get("/api/credits/summary");
     const before = wallet.status === 200 ? freeWallet(wallet.body) : null;
-    if (!before || before.free < MIN_CREDITS) return fail("the demo request needs the demo seeker's free-only allowance; nothing was sent or bought");
+    if (!before) return fail("the demo request needs the demo seeker's free-only wallet; nothing was sent or bought");
     const directory = await api.get(`/api/companies/${SANDBOX_COMPANY.slug}`);
     if (directory.status !== 200 || !directoryCompany(directory.body)) return fail("the validated sandbox company is required; nothing was sent");
     const upload = await api.post("/api/documents", RESUME);
@@ -177,6 +179,7 @@ export function exitCodeOf(summary) {
 
 function markdownOf(summary) {
   const lines = ["## Live accessibility QA", "", `Origin ${ORIGIN} · API \`${summary.release.api ?? "unknown"}\` · web \`${summary.release.web ?? "unknown"}\``, ""];
+  if (summary.inconclusive) return `${[...lines, "Inconclusive: the live release changed during the run; no route results were recorded and no bugs filed."].join("\n")}\n`;
   for (const role of summary.roles) {
     lines.push(`### ${role.role}`, "");
     if (!role.signIn.ok) lines.push(`- **FAIL:** ${role.signIn.message}`, "");
@@ -197,7 +200,7 @@ function markdownOf(summary) {
   return `${lines.join("\n")}\n`;
 }
 
-/** LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release. */
+/** LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release; D-848: a release that changes through every attempt is inconclusive and files no bugs. */
 export const A11Y_RELEASE_ATTEMPTS = 3;
 export const RELEASE_UNSTABLE = "exact web/API releases were not ready and unchanged throughout the run";
 export function releaseStable(start, after) {
@@ -233,6 +236,9 @@ async function measureA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdi
     if (location?.origin !== ORIGIN || location.pathname !== expectedPath) entry.fails.push("requested screen did not remain on its canonical route");
     if (!entry.status || entry.status >= 400) entry.fails.push(`document answered ${entry.status ?? "no answer"}`);
     try {
+      // Issue #5455: a keyboard walk can end mid smooth-scroll (`html { scroll-behavior: smooth }`); axe reads a
+      // settled layout, never a control still sliding under the sticky header.
+      await settleScroll(page);
       const Builder = AxeBuilder ?? (await import("@axe-core/playwright")).default;
       const report = await new Builder({ page }).withTags(WCAG_TAGS).analyze();
       // A target the phone bottom bar covers only at the fold is measured again once scrolled clear of it (#2014).
@@ -376,9 +382,18 @@ async function measureA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdi
           try {
             await page.setViewportSize(viewport);
             await navigate(page, "/sign-in", entry);
-            if (await walk(page, entry, "Select work-email sign-in without sending a code", '[role="group"][aria-label="I am here to"] > button:nth-child(2)', "Space")) {
-              await page.locator('[data-testid="referrer-work-email-otp"]').waitFor({ state: "visible", timeout: TIMEOUT });
-            }
+            if (!await walk(page, entry, "Choose Give a referral", '[role="group"][aria-label="I am here to"] > button:nth-child(2)', "Space")) continue;
+            const keepsDestination = url => url.origin === ORIGIN && url.searchParams.get("returnTo") === "/referrer-setup";
+            await page.waitForURL(url => keepsDestination(url) && url.pathname === "/refer", { timeout: TIMEOUT });
+            // #7480: /refer prerenders the policy before it handles keys. ReferDoor applies SEO on mount.
+            const policy = '[data-testid="refer-policy"]';
+            await page.locator(`html[data-skipwait-seo-build] ${policy}`).waitFor({ state: "visible", timeout: TIMEOUT });
+            if (!await walk(page, entry, "Answer Yes to the employer policy question", `${policy} button:text-is("Yes")`, "Space")) continue;
+            // The link is also present before any answer, so prove the choice took effect first.
+            await page.locator(`${policy}[data-answer="yes"]`).waitFor({ state: "visible", timeout: TIMEOUT });
+            if (!await walk(page, entry, "Open work-email sign-in without sending a code", 'a[data-testid="refer-commit"]', "Enter")) continue;
+            await page.waitForURL(url => keepsDestination(url) && url.pathname === "/sign-in" && url.searchParams.get("intent") === "referrer", { timeout: TIMEOUT });
+            await page.locator('[data-testid="referrer-work-email-otp"] input[type="email"]').waitFor({ state: "visible", timeout: TIMEOUT });
           } catch { entry.fails.push("work-email sign-in screen could not be reached"); }
           finally { await scan(page, role, entry, "/sign-in", "referrer-intent"); await page.close(); }
         }
@@ -446,7 +461,13 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
     }
     const after = await releaseOf(fetchText);
     if (releaseStable(release, after)) break;
-    if (!shouldRetryA11y({ start: release, after, cleanup: a11yCleanupProved(summary), attempt })) {
+    const cleanupProved = a11yCleanupProved(summary);
+    if (!shouldRetryA11y({ start: release, after, cleanup: cleanupProved, attempt })) {
+      if (cleanupProved && attempt >= A11Y_RELEASE_ATTEMPTS) {
+        // D-848: a release that changed during every attempt is inconclusive; record it and file no bugs.
+        summary = { ...summary, roles: [], inconclusive: true };
+        break;
+      }
       const entry = entryOf("/release", 0);
       entry.fails.push(RELEASE_UNSTABLE);
       summary.roles[0].routes.push(entry);
@@ -456,7 +477,7 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
   await makeDir(root, { recursive: true });
   await write(path.join(root, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   await appendSummary(redact(markdownOf(summary)));
-  if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
+  if (!summary.inconclusive && summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
   log(`accessibility QA: ${exitCodeOf(summary) ? "FAIL (see route/width evidence)" : "PASS"}`);
   return { code: exitCodeOf(summary), summary };
 }

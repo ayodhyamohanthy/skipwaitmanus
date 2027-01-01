@@ -18,6 +18,7 @@ import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createRequestShareStore, type RequestShareDb } from "../server/requestShareStore";
 import { registerRequestShareRoutes } from "../server/requestShareRoutes";
 import { installReferrerSessionGate, type ReferrerSessionGateDeps } from "../server/referrerSessionGate";
+import { settleConsent } from "./consent";
 
 const CAPTURE_DIR = path.resolve(import.meta.dirname, "../design/goal-ui/captures/request-sharing");
 const VITE_PORT = 3188;
@@ -44,7 +45,8 @@ CREATE TABLE referralRequests (id INT NOT NULL PRIMARY KEY, jobId INT NOT NULL, 
   firstLookReferrerId INT NULL, firstLookUntil DATETIME(3) NULL, askRulesVersion VARCHAR(64) NULL,
   idempotencyKey VARCHAR(64) NULL) ENGINE=InnoDB;
 CREATE TABLE profiles (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, userId INT NOT NULL,
-  accountType VARCHAR(32) NULL, workEmailDomain VARCHAR(255) NULL, workEmailVerifiedAt DATETIME(3) NULL) ENGINE=InnoDB;
+  accountType VARCHAR(32) NULL, workEmailDomain VARCHAR(255) NULL, workEmailVerifiedAt DATETIME(3) NULL,
+  workEmailBouncedAt DATETIME(3) NULL) ENGINE=InnoDB;
 CREATE TABLE userBlocks (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, blockerUserId INT NOT NULL, blockedUserId INT NOT NULL) ENGINE=InnoDB;
 CREATE TABLE referralTransitionEvents (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, referralRequestId INT NOT NULL,
   action VARCHAR(40) NOT NULL) ENGINE=InnoDB;
@@ -490,7 +492,8 @@ test.describe("request sharing composed privacy and recovery journeys (isolated 
       });
       const page = await owner.newPage();
       await page.goto(`${viteOrigin}/requests`);
-      await expect(page.getByRole("heading", { name: "Get your referral requests answered." })).toBeVisible();
+      await settleConsent(page);
+      await expect(page.getByRole("heading", { name: "Get your referrals answered." })).toBeVisible();
       await page.getByRole("button", { name: "Share this request" }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("heading", { name: "Share this request" })).toBeVisible();

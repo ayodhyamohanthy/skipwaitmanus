@@ -1,0 +1,20 @@
+{
+  "id": "ASK-insider-layout",
+  "title": "Upgrade /ask composer with Ask a verified insider framing, numbered job link/resume/fit cards, and clear Before-you-send guarantee box (D-477)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHELL-sidebar-240.md",
+  "tier": 2,
+  "lane": "ask-insider-layout",
+  "branch": "agent/queue/ask-insider-layout",
+  "status": "done",
+  "syncedTo": "D-477",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/ask.test.tsx",
+    "docs/plans/SHELL-sidebar-240.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Landed as PR #2182 (2026-12-06, green CI). Numbered 01/02/03 AskFields cards, dashed resume dropzone, and calm Before-you-send guarantee box in Ask.tsx."
+}

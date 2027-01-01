@@ -1,0 +1,34 @@
+{
+  "id": "REFER-verify-gate-return",
+  "title": "The 'Verify your work email' gates on five standalone referrer pages (/referrer/impact, /referrer/find-candidates, /drives/new, /post-opportunity, /referrer/wall-link) and the /verified-history empty state link bare /verify, so after the work-email code the done panel lands on /referrer-setup or /referrer-home and drops the page they opened, although referrerPageReturnTo now keeps those six paths (D-1375) and the sibling /referrer?request=<n> gate carries returnTo through /verify — add /verify?returnTo=<encoded page> to those seven links (D-1375, D-1281, D-1356, D-1362, D-057, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-gate-return.md",
+  "tier": 2,
+  "lane": "refer-verify-gate-return",
+  "branch": "agent/queue/refer-verify-gate-return",
+  "status": "done",
+  "syncedTo": "D-1436",
+  "dependsOn": [
+    "REFER-conversation-unverified-gate"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/pages/goal/referrer/referrerImpactContinuity.test.tsx",
+    "client/src/pages/goal/referrer/FindCandidates.tsx",
+    "client/src/pages/goal/referrer/findCandidates.test.tsx",
+    "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+    "client/src/pages/goal/drives/referralDrives.test.tsx",
+    "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+    "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+    "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+    "client/src/pages/goal/verified-history/GoalVerifiedHistory.tsx",
+    "client/src/pages/goal/verified-history/verifiedHistory.test.tsx",
+    "client/src/pages/referrerGoal.test.tsx",
+    "client/src/pages/referrerImpact.test.tsx",
+    "docs/plans/REFER-verify-gate-return.md",
+    "docs/plans/rows/1671-REFER-verify-gate-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept; D-1375, D-1281, D-1356, D-1362, D-057, D-437, D-153, D-434, D-200), 28 Dec 2026, main 6b64b08f6; local dev server fixture probe at 390x844 (clone main cabec7c52, six page files unchanged on 6b64b08f6; signed in unverified with GET /api/company-referrals/access { verifiedCompanyAccess: false, workEmailDomain: null }). Measured hrefs: /referrer/impact 'Verify your work email.' + Add work email href /verify (GoalReferrerImpact.tsx:117); /referrer/find-candidates 'Verify your work email to find opted-in candidates at your company.' + Verify your work email href /verify (FindCandidates.tsx:347); /drives/new 'Verify your work email to publish roles for your own company.' + Verify your work email href /verify (GoalCreateDrive.tsx:292, plus the publish-refusal link /verify at :343); /post-opportunity 'Verify your work email first.' + Verify work email href /verify (GoalPostOpportunity.tsx:100); /referrer/wall-link 'Verify your work email to manage your public referrals link.' + Verify your work email href /verify (GoalWallLink.tsx:95); /verified-history with /api/verified-history/me { entries: [], share: { status: 'none', url: null, expiresAt: null } } shows 'Verify a work email to add your first company...' + Verify your work email href /verify 178x44 (GoalVerifiedHistory.tsx:153). After verification GoalVerify.tsx:133-136 uses finishHref = returnTo || (hasPreferences ? '/referrer-home' : '/referrer-setup'), so a bare /verify link lands on referrer-home or referrer-setup and drops the page. D-1375 added STANDALONE_REFERRER_PAGES to referrerSignIn.ts:72-84 and referrerPageReturnTo :140-148 keeps /referrer-home, /referrer/impact, /referrer/find-candidates, /verified-history, /drives/new, /post-opportunity, and GoalVerify readReturnTo uses safeReturnTo (:56-59); the sibling gate GoalReferrer.tsx:103-111,333,474 carries /verify?returnTo=%2Freferrer%3Frequest%3Dn. Existing tests pin href /verify: referrerImpactContinuity.test.tsx:76, findCandidates.test.tsx:201, referralDrives.test.tsx:138,328,362, goalPostOpportunity.test.tsx:70, GoalWallLink.test.tsx:43, verifiedHistory.test.tsx:60. Not covered (28 Dec 2026, main 6b64b08f6, rows and open PRs checked): D-1375 changed only signed-out header Sign in / Give a referral return; D-1389 is the signed-out header/Refer link on /referrer/wall-link; D-1396 REFER-queue-verify-return (PR #6219) and D-1407 REFER-conversation-unverified-gate (row 1653) cover /queue?request=<n> and /conversation/:id; REFER-impact-verify-link only re-pointed where verify links go; open PR #4173 touches FindCandidates.tsx and GoalReferrerImpact.tsx for D-973 work (coordinate). Fix per packet docs/plans/REFER-verify-gate-return.md: replace each bare /verify href with /verify?returnTo=<encoded page> (/referrer/impact, /referrer/find-candidates, /drives/new, /post-opportunity, /referrer/wall-link, /verified-history; query dropped); in GoalPostOpportunity keep referDoorHref('/post-opportunity') for signed out; keep copy, labels, shell, eligibility and signed-out branches unchanged; do not change /referrer-home or /referrer-setup links; red-first pins updated in the six test files; dependsOn REFER-conversation-unverified-gate (D-1407) whose GoalVerify change labels a page return 'Continue' instead of 'Review the request'; no lib/referrerSignIn.ts, GoalVerify.tsx, GoalReferrer.tsx or server edit. Packet docs/plans/REFER-verify-gate-return.md."
+}

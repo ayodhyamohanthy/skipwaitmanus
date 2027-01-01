@@ -12,7 +12,10 @@ import {
   JOB_CATALOG_FAILING_RETRY_MS,
   JOB_CATALOG_REFRESH_MS,
   JOB_CATALOG_SYNC_WRITERS,
+  boardGone,
   catalogFailureKind,
+  boardCursorOffset,
+  isPartialBoardCursor,
   publishOneRead,
   SYNCABLE_SOURCE_STATUSES,
   createDrizzleCatalogSyncStore,
@@ -44,7 +47,8 @@ function fakeStore() {
     loadSources: Array<[]>;
     applyFetch: Array<Parameters<CatalogSyncStore["applyFetch"]>>;
     markFetchFailed: Array<Parameters<CatalogSyncStore["markFetchFailed"]>>;
-  } = { loadSources: [], applyFetch: [], markFetchFailed: [] };
+    noteFetchFailure: Array<Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>>;
+  } = { loadSources: [], applyFetch: [], markFetchFailed: [], noteFetchFailure: [] };
   return {
     calls,
     async loadSources() { calls.loadSources.push([]); return [verified]; },
@@ -54,6 +58,7 @@ function fakeStore() {
       return { applied: true, closed: publication.notModified ? 0 : 2, count: publication.notModified ? expected.lastCount ?? 0 : publication.jobs.length };
     },
     async markFetchFailed(...args: Parameters<CatalogSyncStore["markFetchFailed"]>) { calls.markFetchFailed.push(args); },
+    async noteFetchFailure(...args: Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>) { calls.noteFetchFailure.push(args); },
   } satisfies CatalogSyncStore & { calls: typeof calls };
 }
 
@@ -120,6 +125,14 @@ describe("catalog refresh (D-174-job-catalog)", () => {
     expect(SYNCABLE_SOURCE_STATUSES).toContain("verified");
     expect(SYNCABLE_SOURCE_STATUSES).toContain("failing");
     expect(SYNCABLE_SOURCE_STATUSES).not.toContain("unverified");
+  });
+
+  // OPS-dead-source-status (owner, 25 Dec 2026): a board that is gone is not a retry. Nothing a run does may read it,
+  // and no successful read may walk it back - the two exits are a repoint and a person's status change.
+  it("never sweeps a dead source, and a successful read leaves it dead", () => {
+    expect(SYNCABLE_SOURCE_STATUSES).not.toContain("dead");
+    expect(statusAfterSuccessfulFetch("dead")).toBe("dead");
+    expect(statusAfterSuccessfulFetch("failing")).toBe("verified");
   });
 
   it("restores a failing source after the next successful fetch (F3)", async () => {
@@ -222,10 +235,12 @@ describe("conditional source refresh", () => {
     expect(source).toMatchObject({ etag: 'W/"old"', lastCount: 17 });
   });
 
-  it("keeps database job bytes and lastSeenAt untouched on 304 and restores a failing source", async () => {
+  it("keeps database job bytes untouched on 304, sights the row, and restores a failing source", async () => {
     const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
     const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
-    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, closedAt: null };
+    // JOBS-full-read: a board that answers 304 is a board read in full recently, so its postings carry the stamp. Without
+    // it the read is unconditional by design and a 304 would be the host refusing a request we never conditioned.
+    const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
     const store = await createDrizzleCatalogSyncStore();
@@ -233,7 +248,9 @@ describe("conditional source refresh", () => {
     expect(rows[0]).toMatchObject({ etag: source.etag, lastCount: 17 });
     const jobsBefore = structuredClone(fixture.rows(catalogJobs));
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
-    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
+    // A 304 says the board's list is unchanged, so the posting is still on it: the bytes stay exactly as they
+    // were and lastSeenAt moves to this pass. A sighting is not a change, so updatedAt does not move.
+    expect(fixture.rows(catalogJobs)).toEqual(jobsBefore.map(row => ({ ...row, lastSeenAt: now })));
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
   });
 
@@ -243,7 +260,7 @@ describe("conditional source refresh", () => {
     const job = {
       id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
       rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
-      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null, dedupeKey: "old-key",
     };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
@@ -322,7 +339,7 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     const rows: CatalogSourceRow[] = [1, 2, 3].map(id => ({ id, companyId: id, provider: "greenhouse", boardToken: "not a token", status: "verified" }));
     const store: CatalogSyncStore = { ...fakeStore(), async loadSources() { return rows; }, async markFetchFailed(source) { failedIds.push(source.id); now += 600; } };
     const out = await createJobCatalogSync(store, () => true, { budgetMs: 1_000, clock: () => now })({ nowMs: T.getTime(), windowKey: "2026-12-02T12:00Z" });
-    expect(out).toEqual({ processed: 2, failed: 2 });
+    expect(out).toEqual({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
     expect(failedIds).toEqual([1, 2]);
   });
 
@@ -376,14 +393,14 @@ describe("a failed read and the last good list (JOBS-catalog-sync-scale, D-503 (
     for (const reason of ["redirect_refused", "over_cap", "refused_host", "unsafe_destination", "invalid_input"] as const) expect(catalogFailureKind({ ok: false, reason })).toBe("lasting");
   });
 
-  it.each([503, 500])("a %s within a day of the last good read writes nothing, so the board keeps its list and is read again next hour", async status => {
+  it.each([503, 500])("a %s within a day of the last good read keeps the board's list (no failing mark, no publication) and is read again next hour; BUG-7814 notes only the attempt", async status => {
     const store = fakeStore();
     expect(await syncOneSource(readAnHourAgo, store, now, answer(status))).toEqual({ ok: false, closed: 0, count: 0 });
     expect(store.calls.markFetchFailed).toHaveLength(0);
     expect(store.calls.applyFetch).toHaveLength(0);
   });
 
-  it("a network failure within a day of the last good read writes nothing", async () => {
+  it("a network failure within a day of the last good read keeps the list: no failing mark", async () => {
     const store = fakeStore();
     expect(await syncOneSource(readAnHourAgo, store, now, async () => { throw new Error("offline"); })).toEqual({ ok: false, closed: 0, count: 0 });
     expect(store.calls.markFetchFailed).toHaveLength(0);
@@ -454,7 +471,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     };
     const { store, applied } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(out).toEqual({ processed: 6, failed: 0 });
+    expect(out).toEqual({ processed: 6, failed: 0, notes: ["publish: 6 read, 0 published, 6 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
     expect(overlapAcrossProviders).toBe(true);
     // Due order is kept inside each provider.
     expect(order.filter(id => [1, 3, 6].includes(id))).toEqual([1, 3, 6]);
@@ -462,16 +479,53 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...applied].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it("a 429 ends that provider's reads for the run, marks nothing, and leaves the other providers running", async () => {
+  it("JOBS-per-org-cadence: a per-org board held back by its six-hour interval is reported, never counted as read", async () => {
+    const heldAt = new Date(T.getTime() - 2 * 3_600_000);
+    const held = { provider: "careers_page", boardToken: "jobs.deel.com", lastFetchedAt: heldAt, nextDueAt: new Date(heldAt.getTime() + 6 * 3_600_000) };
+    const { store, applied } = storeOf([row(1, "greenhouse")]);
+    const out = await createJobCatalogSync({ ...store, async heldForCadence() { return [held]; } }, () => true,
+      { read: async source => notModified(source), gapMs: 0 })(context);
+    // The board it did read is processed; the one it did not read is named, and says when it is next due.
+    expect(out.processed).toBe(1);
+    expect(applied).toEqual([1]);
+    expect(out.notes).toEqual([
+      `per-org cadence: 1 board not read this sweep (careers_page jobs.deel.com, last read ${heldAt.toISOString()}, due ${held.nextDueAt.toISOString()})`,
+      "publish: 1 read, 0 published, 1 unchanged (304), 0 superseded, 0 failed, 0 closed",
+    ]);
+  });
+
+  // JOBS-refusal-record (31 Dec 2026): a 429 used to end the whole provider lane, so every board behind the throttled
+  // one was never read that hour. That is what starved Intuit's radancy board for 21h48m while 753 other boards were
+  // written: one host answering 429 stopped its whole lane. The throttle now backs off that host alone.
+  it("a 429 backs off that host only, marks nothing, and leaves the rest of the lane and the other providers running", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "ashby"), row(5, "ashby")];
     const asked: number[] = [];
     const read = async (source: CatalogSourceRow) => { asked.push(source.id); return source.id === 2 ? failedWith(source, 429) : notModified(source); };
     const { store, applied, marked } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(asked).not.toContain(3);
-    expect([...applied].sort()).toEqual([1, 4, 5]);
+    // Before: expect(asked).not.toContain(3) and applied [1, 4, 5] - the lane stopped at board 2.
+    // After: board 3 sits behind a throttled host on a different host and is still read.
+    // Lanes run in parallel, so the order across providers is not fixed; what matters is that board 3 was asked.
+    expect([...asked].sort()).toEqual([1, 2, 3, 4, 5]);
+    expect([...applied].sort()).toEqual([1, 3, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 4, failed: 0, itemFailures: 1 });
+    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+  });
+
+  // The assertion that would have caught the Intuit row: a throttled board must not stop the next one, and the attempt
+  // must be recorded on the row that was turned away.
+  it("reads the board behind a throttled one and records the attempt on the throttled row", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse")];
+    const { store, applied } = storeOf(rows);
+    const noted: Array<Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>> = [];
+    const out = await createJobCatalogSync({ ...store, async noteFetchFailure(...args: Parameters<NonNullable<CatalogSyncStore["noteFetchFailure"]>>) { noted.push(args); } }, () => true,
+      { read: async source => (source.id === 1 ? failedWith(source, 429) : notModified(source)), gapMs: 0 })(context);
+    expect(applied).toEqual([2]);
+    expect(noted).toHaveLength(1);
+    expect(noted[0][0].id).toBe(1);
+    expect(noted[0][1]).toContain("throttled");
+    expect(out.failed).toBe(0);
+    expect(out.itemFailures).toBe(1);
   });
 
   // P0-catalog-sync-overdue (docs/plans/JOBS-engine.md §3.4): since the jobs-index release the hourly refresh reads
@@ -502,7 +556,10 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const read = async (source: CatalogSourceRow) => failedWith(source, 429);
     const { store } = storeOf(rows);
     const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
-    expect(out).toMatchObject({ processed: 2, failed: 2 });
+    // Before: { processed: 2, failed: 2 } - the lane stopped at the first 429, so the third board was never asked.
+    // After: every board is asked (a throttle backs off one host, not the lane), so all three are counted and the run
+    // still fails, which is the property this control exists to protect.
+    expect(out).toMatchObject({ processed: 3, failed: 3 });
   });
 
   it("P0 control: a store that throws on loadSources still fails the run", async () => {
@@ -510,20 +567,35 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     await expect(createJobCatalogSync(store, () => true, { gapMs: 0 })(context)).rejects.toThrow("database unavailable");
   });
 
-  it("one refused board (403) is skipped; two in a row end that provider's reads", async () => {
+  // JOBS-refusal-record (31 Dec 2026): a 403 is one board's HTTP answer, so it is host-scoped like a 429. Radancy is a
+  // per-org provider: two of its boards refusing us is two employers' sites refusing, not radancy turning us away, and
+  // stopping the lane on that starves every employer behind them. Only refusals from three distinct hosts in a row - an
+  // auth wall or a revoked key, which answer the same way whatever host they sit on - stop the lane.
+  it("a refused board is skipped; the lane stops only when three distinct hosts refuse in a row", async () => {
     const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "greenhouse"), row(4, "greenhouse"), row(5, "greenhouse")];
     const single = storeOf(rows);
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
     expect(single.applied).toEqual([1, 3, 4, 5]);
     expect(single.marked).toEqual([]);
-    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
+    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
 
+    // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
+    // carries on, because each of those hosts is a different employer.
     const double = storeOf(rows);
     const asked: number[] = [];
     await createJobCatalogSync(double.store, () => true, { gapMs: 0, read: async source => { asked.push(source.id); return source.id === 2 || source.id === 3 ? failedWith(source, 403) : notModified(source); } })(context);
-    expect(asked).toEqual([1, 2, 3]);
-    expect(double.applied).toEqual([1]);
+    expect(asked).toEqual([1, 2, 3, 4, 5]);
+    expect(double.applied).toEqual([1, 4, 5]);
     expect(double.marked).toEqual([]);
+
+    // Three distinct hosts refusing in a row is the provider-wide signal: the lane stops and the boards behind it stay
+    // due, which is what the run's notes report.
+    const triple = storeOf(rows);
+    const askedTriple: number[] = [];
+    const out = await createJobCatalogSync(triple.store, () => true, { gapMs: 0, read: async source => { askedTriple.push(source.id); return source.id >= 2 && source.id <= 4 ? failedWith(source, 403) : notModified(source); } })(context);
+    expect(askedTriple).toEqual([1, 2, 3, 4]);
+    expect(triple.applied).toEqual([1]);
+    expect(out.notes?.join(" ")).toContain("lane stopped at greenhouse board-4");
   });
 
   it("holds at most the writer limit of publications open, while the lane's next read is already in flight", async () => {
@@ -541,7 +613,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
       async markFetchFailed() { /* unused */ },
     };
     const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
-    expect(out).toEqual({ processed: 12, failed: 0 });
+    expect(out).toEqual({ processed: 12, failed: 0, notes: ["publish: 12 read, 0 published, 12 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
     expect(most).toBeGreaterThan(1);
     expect(most).toBeLessThanOrEqual(JOB_CATALOG_SYNC_WRITERS);
   });
@@ -575,6 +647,38 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const source = row(9, "greenhouse");
     expect(await publishOneRead(notModified(source), store, T)).toEqual({ ok: true, closed: 0, count: 1 });
     expect(store.calls.applyFetch).toEqual([[source, { notModified: true }, T]]);
+  });
+});
+
+// JOBS-empty-vs-total (owner, 30 Dec 2026): a read that parsed nothing while the board itself reports postings has
+// failed to read a board, not found an empty one. Published as a whole read it would close every posting that board
+// had, because planCatalogPublication closes everything a whole read does not return. Intuit's radancy board emptied
+// this way. A board that genuinely reports zero postings must still be allowed to go to zero.
+describe("an empty parse against a board that reports postings", () => {
+  const T = new Date("2026-12-10T12:00:00.000Z");
+  const source = { ...verified, lastCount: 3 };
+
+  it("refuses the empty list, records why, and closes nothing", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null, whole: false, total: 585 } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: false, closed: 0, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(0);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    expect(String(store.calls.markFetchFailed[0][2])).toContain("585");
+  });
+
+  it("still lets a board that reports no postings go to zero", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null, total: 0 } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: true, closed: 2, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(1);
+  });
+
+  it("leaves a reader that reports no total exactly as it was", async () => {
+    const store = fakeStore();
+    const read: CatalogBoardRead = { expected: source, result: { ok: true, notModified: false, jobs: [], bytes: 0, etag: null } };
+    expect(await publishOneRead(read, store, T)).toEqual({ ok: true, closed: 2, count: 0 });
+    expect(store.calls.applyFetch).toHaveLength(1);
   });
 });
 
@@ -768,5 +872,187 @@ describe("JOBS-search-scale: upsert carries structured fields and the dedupe key
   it("stores null for every field the reader did not state", () => {
     const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
     expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
+
+// JOBS-accumulate (owner, 23 Dec 2026): the cursor a part-read board leaves behind is the offset the next sweep
+// resumes from, and the page's coverage claim is read off the same value as its "partial" label - one reader, so the
+// two cannot disagree.
+describe("the resume cursor in a source etag", () => {
+  it("reads the offset a part-read board left off at", () => {
+    expect(boardCursorOffset("cursor:60")).toBe(60);
+    expect(boardCursorOffset(" cursor:100 ")).toBe(100);
+  });
+
+  it("answers null for a whole read and for a validator that is not a cursor", () => {
+    expect(boardCursorOffset(null)).toBeNull();
+    expect(boardCursorOffset(undefined)).toBeNull();
+    expect(boardCursorOffset('W/"Original"')).toBeNull();
+    expect(boardCursorOffset("cursor:")).toBeNull();
+    expect(isPartialBoardCursor('W/"Original"')).toBe(false);
+    expect(isPartialBoardCursor("cursor:20")).toBe(true);
+  });
+});
+
+// OPS-source-failure-record (25 Dec 2026): a source that goes quiet must say why. Three ways it can: a read that
+// answers badly, a read that is refused or throttled, and a read that throws. Before this only the first left any
+// trace, and that trace was the word "failing" with nothing behind it.
+describe("a failed read leaves the reason on the row", () => {
+  const failing = async () => new Response("nope", { status: 500 });
+  const refused = async () => new Response("forbidden", { status: 403 });
+
+  it("records the kind, the reason and the status when the read fails", async () => {
+    const store = fakeStore();
+    await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), failing);
+    expect(store.calls.markFetchFailed).toHaveLength(1);
+    const failure = store.calls.markFetchFailed[0][2];
+    expect(failure).toContain("passing: http_error");
+    expect(failure).toContain("status 500");
+  });
+
+  it("records a refusal without marking the board failing, because a 403 is the host's answer, not the board's state", async () => {
+    const store = fakeStore();
+    const outcome = await syncOneSource(verified, store, new Date("2026-12-25T00:00:00Z"), refused);
+    expect(outcome).toMatchObject({ ok: false, held: "refused" });
+    expect(store.calls.markFetchFailed).toHaveLength(0);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    const failure = store.calls.noteFetchFailure[0][1];
+    expect(failure).toContain("refused: http_error");
+    expect(failure).toContain("status 403");
+  });
+
+  it("records a read that threw, and the sweep keeps going", async () => {
+    const store = fakeStore();
+    const run = createJobCatalogSync(store, () => true, { read: async () => { throw new Error("socket hang up"); }, writers: 1 });
+    const out = await run({ nowMs: Date.parse("2026-12-25T00:00:00Z") } as never);
+    expect(out.failed).toBe(1);
+    expect(store.calls.noteFetchFailure).toHaveLength(1);
+    expect(store.calls.noteFetchFailure[0][1]).toBe("threw: socket hang up");
+  });
+});
+
+describe("JOBS-not-found-streak: only a board that does not exist counts as gone", () => {
+  const read = (status: number | undefined, reason = "http_error") => (status === undefined
+    ? { ok: false as const, reason }
+    : { ok: false as const, reason, status }) as unknown as Parameters<typeof boardGone>[0];
+
+  it("counts 404 and 410 from the provider's own API", () => {
+    expect(boardGone(read(404))).toBe(true);
+    expect(boardGone(read(410))).toBe(true);
+  });
+
+  it("does not count a throttle, a refusal, an outage or a body that is not the board's shape", () => {
+    expect(boardGone(read(429))).toBe(false);
+    expect(boardGone(read(403))).toBe(false);
+    expect(boardGone(read(503))).toBe(false);
+    expect(boardGone(read(500))).toBe(false);
+    expect(boardGone(read(undefined, "network_error"))).toBe(false);
+    expect(boardGone(read(undefined, "invalid_json"))).toBe(false);
+  });
+});
+
+// DEAD-reprobe (owner, 30 Dec 2026): a dead row is not swept, but a week after its last probe it is read once. Seven of
+// eleven dead rows still answered on 30 Dec and nothing would ever have read them again. A board that answers returns
+// to verified so the next sweep publishes it; one that does not stays dead. The run says how many it spent.
+describe("dead source re-probe", () => {
+  const deadRow: CatalogSourceRow = { id: 41, companyId: 9, provider: "ashby", boardToken: "infinite", status: "dead", lastFetchedAt: new Date("2026-12-24T13:00:36Z") };
+  const answering = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+  const gone = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: false, reason: "http_error", status: 404 } });
+  const context = { nowMs: new Date("2026-12-30T11:00:00Z").getTime(), windowKey: "2026-12-30T11:00Z" };
+  const storeWithProbes = (due: CatalogSourceRow[]) => {
+    const calls = { probed: [] as Array<{ id: number; alive: boolean; failure?: string }>, reads: [] as CatalogSourceRow[] };
+    const store: CatalogSyncStore = {
+      ...fakeStore(),
+      async listDeadDue() { return due; },
+      async reprobeDead(source, _now, probe) { calls.probed.push({ id: source.id, ...probe }); },
+    };
+    return { store, calls };
+  };
+
+  it("probes a due dead row unconditionally and returns an answering board to verified", async () => {
+    const { store, calls } = storeWithProbes([deadRow]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => { calls.reads.push(source); return answering(source); } });
+    const out = await run(context);
+    expect(calls.reads.find(source => source.id === 41)?.fullReadDue).toBe(true);
+    expect(calls.probed).toEqual([{ id: 41, alive: true }]);
+    expect(out.notes?.some(note => note.startsWith("dead re-probe: 1 due, 1 answered and returned to verified, 0 still gone"))).toBe(true);
+  });
+
+  it("keeps a board that is gone again dead and records the failure", async () => {
+    const { store, calls } = storeWithProbes([deadRow]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => gone(source) });
+    const out = await run(context);
+    expect(calls.probed).toHaveLength(1);
+    expect(calls.probed[0]).toMatchObject({ id: 41, alive: false });
+    expect(calls.probed[0].failure).toContain("404");
+    expect(out.notes?.some(note => note.includes("0 answered and returned to verified, 1 still gone"))).toBe(true);
+  });
+
+  it("probes nothing when no dead row's week is up", async () => {
+    const { store, calls } = storeWithProbes([]);
+    const run = createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => answering(source) });
+    const out = await run(context);
+    expect(calls.probed).toEqual([]);
+    expect(out.notes?.some(note => note.startsWith("dead re-probe")) ?? false).toBe(false);
+  });
+});
+
+// OPS-run-record-honest: `processed` counts boards read; the run's publish: note says what was written, unchanged,
+// superseded, failed and closed so a sweep that read hundreds of boards and wrote none can no longer look healthy.
+describe("the sweep's publish note (OPS-run-record-honest)", () => {
+  const T = new Date("2026-12-31T10:00:00.000Z");
+  const context = { nowMs: T.getTime(), windowKey: "2026-12-31T10:00Z" };
+  const row = (id: number): CatalogSourceRow => ({ id, companyId: id, provider: "greenhouse", boardToken: `board-${id}`, status: "verified", lastFetchedAt: new Date(T.getTime() - 3_600_000), lastCount: 1 });
+  const notModified = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: true, bytes: 0, etag: '"same"' } });
+  const changed = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: true, notModified: false, bytes: 0, etag: '"next"', jobs: [], total: 0 } });
+  const failed = (source: CatalogSourceRow): CatalogBoardRead => ({ expected: source, result: { ok: false, reason: "http_error", status: 503 } });
+
+  it("records reads, publications, 304s, failures and closed postings in one publish: note", async () => {
+    const rows = [row(1), row(2), row(3), row(4)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch(_expected, publication) { return publication.notModified ? { applied: true, closed: 0, count: 1 } : { applied: true, closed: 2, count: 2 }; },
+      async markFetchFailed() { /* the failed board is recorded by the store contract */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id <= 2 ? changed(source) : source.id === 3 ? notModified(source) : failed(source)) })(context);
+    expect(out).toEqual({
+      processed: 4, failed: 0, itemFailures: 1,
+      notes: ["publish: 4 read, 2 published, 1 unchanged (304), 0 superseded, 1 failed, 4 closed"],
+    });
+  });
+
+  it("records a 304-only sweep's read and unchanged counts", async () => {
+    const rows = [row(1), row(2), row(3)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: true, closed: 0, count: 1 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
+    expect(out).toEqual({ processed: 3, failed: 0, notes: ["publish: 3 read, 0 published, 3 unchanged (304), 0 superseded, 0 failed, 0 closed"] });
+  });
+
+  it("counts a superseded publication as superseded, not as a failed read", async () => {
+    const rows = [row(1), row(2)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: false, closed: 0, count: 0 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id === 1 ? changed(source) : notModified(source)) })(context);
+    expect(out).toEqual({ processed: 2, failed: 0, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 2 superseded, 0 failed, 0 closed"] });
+  });
+
+  it("omits the publish: note when no board was read", async () => {
+    const rows = [row(1)];
+    const store: CatalogSyncStore = {
+      async loadSources() { return rows; },
+      async applyFetch() { return { applied: true, closed: 0, count: 0 }; },
+      async markFetchFailed() { /* unused */ },
+    };
+    const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async () => { throw new Error("offline"); } })(context);
+    expect(out.processed).toBe(0);
+    expect(out.failed).toBe(1);
+    expect(out.notes).toBeUndefined();
   });
 });

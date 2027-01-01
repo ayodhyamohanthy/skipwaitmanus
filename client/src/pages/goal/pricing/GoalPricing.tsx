@@ -21,6 +21,7 @@ import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalBreadcrumbs } from "@/pages/goal/policy/GoalPolicyPage";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { money } from "@/components/plans/format";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
@@ -31,7 +32,7 @@ import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ALLOWANCE_LINE, ON_SALE_SENTENCE, 
 export const GOAL_PAGE = { goalLine: "Know what a referral request costs." } as const;
 
 const PATH = "/pricing";
-const LINK = "font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+const LINK = "g-hit font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 function Plans() {
   return (
@@ -78,8 +79,11 @@ export default function GoalPricing() {
   }, [route]);
   return (
     <div data-goal-page="pricing" data-skipwait-screen="pricing">
-      <GoalStaticFrame>
-        <div className="grid gap-6">
+      {/* /pricing is the documented sign-in-return exclusion (NO_SIGN_IN_LANDING_PATHS): staticSignInHref leaves its header Sign in bare. */}
+      <GoalStaticFrame signInHref={staticSignInHref("/pricing")}>
+        {/* CONSENT-first-step-band (D-10002): .goal-pricing-grid lets index.css close these gaps by the pinned
+            consent card's published band on tall phones (390x844), lifting See plans and prices clear of it. */}
+        <div className="goal-pricing-grid grid gap-6">
           <GoalBreadcrumbs path={PATH} />
           <section>
             {EARLY_BIRD_OFFER_ENABLED ? <p className="text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.heading}</p> : null}
@@ -92,11 +96,15 @@ export default function GoalPricing() {
             <p className="mt-2 text-g-body text-g-ink">{FREE_ALLOWANCE_LINE}</p>
             <p className="mt-1 text-g-meta text-g-ink-2">{REFERRER_MONEY_SENTENCE}</p>
           </section>
-          <GoalNextStep reason="Compare the plans, what each includes and the extra referral prices before you choose.">
-            <GoalButton asChild variant="primary" touch="large" className="mt-4 w-full gdesk:w-auto">
-              <a href="/plans">See plans and prices <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></a>
-            </GoalButton>
-          </GoalNextStep>
+          {/* CONSENT-first-step-band (D-10002): the next-step block pays the consent card's published band as its
+              scroll margin and bottom padding so the commit clears the pinned card when brought into view. */}
+          <div className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
+            <GoalNextStep reason="Compare the plans, what each includes and the extra referral prices before you choose.">
+              <GoalButton asChild variant="primary" touch="large" className="mt-4 w-full gdesk:w-auto max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
+                <a href="/plans">See plans and prices <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></a>
+              </GoalButton>
+            </GoalNextStep>
+          </div>
           <Plans />
           <section aria-labelledby="goal-pricing-balance" className="grid gap-2">
             <h2 id="goal-pricing-balance" className="text-g-heading text-g-ink">How referral requests use your balance</h2>

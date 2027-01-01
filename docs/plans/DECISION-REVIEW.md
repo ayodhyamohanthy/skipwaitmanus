@@ -43,6 +43,63 @@
 - **Oct 27 renumber (D-162):** #723 reached `main` first with D-216 (the LAUNCH-live-qa block), so this sync's entries move from D-216/D-217/D-218 to D-219/D-220/D-221, with every reference in this PR renumbered. No content change.
 - **Oct 27 queue order after D-217:** `main`'s D-217 unparked `D-048-F-credits` (#568) to unblock `D-048-p3-referrer-home`, so this sync no longer makes that row wait for the pricing row; `PRICING-banded-oct25` waits for `D-048-F-credits` as #718 registered it, and `LAUNCH-legal-copy` (owner-held) still waits for the pricing row.
 
+### 2026-10-29 (evening), Claude Opus 5.5 (session-start re-rating, D-206; no new register entry)
+- **Read receipt (D-225):**
+  - **Source state:** `main` `622d1b0f`, with CI green (run 40873309908). Live web serves `622d1b0f` and live API `4c6bafa4`; the four merges since `4c6bafa4` touched no server code.
+  - **Read:** `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, `AGENTS.md` and `CLAUDE.md`; D-200, D-214 and D-222 to D-232 on `main`; the draft D-233 on #818; D-021 to D-040; this ledger; the `PRICING-banded-oct25` and `FND-4` packets.
+  - **Last outcome:** the morning section, which is on #818 and not on `main` (draft, head `9dd3a6df`, required CI green, behind `main`). In the ten hours since, it got no review and no comment, and nobody took #666's review.
+  - **Picker:** previewed without claiming. It offered the Tier 1 review of #815 (`D-048-p3-inbox`), which this session did not take (D-225).
+- **Scope:**
+  - D-233, the only entry since the last section.
+  - The cursor, D-021 to D-040.
+  - The decisions under the top five open rows. Those rows are unchanged since this morning: `P1-release-gate-strict-compare`, `PRICING-banded-oct25`, `LAUNCH-legal-copy`, `LAUNCH-live-qa` and `SKIPPY-fix`.
+- **Newer than the last section:**
+  - **D-233, 7 (draft).** The diagnosis is right, and I reproduced it: an `in-review` row is never handed out, and D-151 compares spellings. Against: it bundles the one urgent fix (#666's status) with a rule change, a new row and five closures. That needs a careful review, and no route provides one, so nothing moved in ten hours. This session ships the urgent piece alone, as #804 does for #734.
+- **Cursor D-021 to D-040** (D-025 and D-027 are retired IDs; D-020 has no row):
+  - **D-021, 8, active**, as amended by D-066 and D-147. Reopening a request to colleagues gives the seeker a second chance sooner. Against: the seeker's spend stays gone after a claim and a decline; D-147's scope question is still open.
+  - **D-022, 8, active**, as narrowed by D-177 and D-220. Posted roles turn referrers into supply. Against: no session can see how many posts exist or convert.
+  - **D-023, 9, active.**
+  - **D-024, 7, active.** The rule is fine. Its reason ("custom handles as the paid perk") has no current source: no D-219 plan lists the perk, and no code gates one.
+  - **D-026, 10, active.** Its sync clause now lives in D-206 and D-225.
+  - **D-028, 6, half done.** Company pages exist, but a shared company link still unfurls as the generic site card. Live today, `og:title` on `/explore/skipwait` reads "Private job referrals from verified employees", not the company. No queue row owns company link previews, and they are a share loop. Missing evidence: share counts.
+  - **D-029 and D-032, historical** (merged into D-026 by D-059).
+  - **D-030, 9, active and frozen.** Work-email-only sign-in is the trust signal referrers rely on. Against: a code on every visit costs the scarce side effort. The referrer passkey (D-209) is your call.
+  - **D-031, 9, active.**
+  - **D-033, 8, active.** I don't know whether any data shows people picking the wrong role.
+  - **D-034, 9, active and done** (`66801d2b`, `29ba528e`). Spending only when a referrer can see the request is the fairest money rule in the register.
+  - **D-035, historical** (rejected, D-147).
+  - **D-036, historical** (superseded by D-219). One part of it is still live: it said the per-credit route retires once packs sell. On Oct 25, after your pause and after the provider archive, that route still opened a working 10-credit cart (#666 comment 6399494075). #666 is that retirement.
+  - **D-037, historical** (retired by D-059).
+  - **D-038, 8, active and live** (`907bf2cd`). Against: its north-star number (requests referred within 7 days) is reported nowhere a session can read. That is the same gap as D-018.
+  - **D-039, 8, active** as amended by D-219 (3). The card switch is off, so today the 3 a month need no card.
+  - **D-040, 7, active.** The fairness rule is right, but its open half is a live money path. The direct-Razorpay employer unlock checkout is still on `main` (`server/employerRoutes.ts:113`), although D-004 (frozen) and D-040 move employer payments to Chargebee. D-040's sync cell left switching it off to you on Oct 16, and it is still open (owner question 3).
+- **Under the top five open rows** (new evidence only; the morning's ratings stand):
+  - **D-219, 8.** #666 merges cleanly with `main` `622d1b0f` (tree `73c61fde`). All 22 changed files are inside its owns, and its `ci.yml` diff is empty, so a review is the only missing step.
+  - **D-082 9, D-151 9 as a rule and 6 as enforced, D-147 6, D-221 7, D-216 7, D-201 9, D-140 8, D-123 9:** unchanged.
+- **Findings** (no decision needed; each has a named route):
+  - **The default share text breaks the wording rule.** `client/index.html:18,23,29` (description, `og:description` and `twitter:description`, used by every page without its own) says "3 free credits every month; extra asks use credits". D-173 and D-180 keep "credit(s)" and the noun "ask" off pages. #716 (`D-180-a-free-asks-chip`) changes only the first half and waits for eight rows plus a review; `D-180-referral-words` owns the tail. Next CEO session: decide whether this one file gets its own small row.
+  - **`/explore` still claims availability.** Its live description reads "Find people open to referral requests at …", and `/api/companies` still returns `openToReferrals` (D-176; D-193 (5)-(6)). `D-176-public-claims` owns both and is waiting.
+  - **FND-4 is a live rule gap.** On `main` `622d1b0f`, `server/sentry.ts:7-13` redacts browser routes only, and `server/errorAlerting.ts:99` sends `req.originalUrl` with its query. Four token-bearing API routes reach Sentry and alert emails unredacted. Exposure is low, because the review link is bound to the signed-in referrer, but the rule is absolute.
+- **Actions** (docs and registry only; no code, price, flag, legal text or money path):
+  1. **`PRICING-banded-oct25`: `in-review` to `todo`** (D-200 (2)). The note names the builder (Instinct) and the fixer (Claude, `dbb0aa12`); both take the picker with `--avoid`. Run on this branch as an uninvolved model, the picker now hands out "REVIEW PRICING-banded-oct25" first.
+  2. **`FND-4` declares its packet's files and waits for `D-090-BYOR`.** BYOR owns the same Sentry and alert files and is fixing the same leak for its invite route. Packet §0b and the §3b line say why. `DEPLOY-gate-docs-sync` also waits for it, because both own `docs/ARCHITECTURE.md`.
+  3. **Validation:** `validateAssignments` with the parsed register reports 221 rows and 0 errors.
+- **Owner questions** (rated, D-023):
+  1. **Merge two one-line routing fixes, this one and #804: 9/10.**
+     - *What they do:* each moves one stranded Tier 1 row to `todo`, so the picker hands its review to an eligible model. No code changes.
+     - *Against:* you merge without an independent read of a registry diff. Each diff is one status field plus notes, and D-200 (4) lands Tier 2 and 3 docs changes on green CI anyway.
+  2. **Name who lands a registry-only PR that is not a queue row: 8/10.** This sharpens this morning's question 1.
+     - *Proposal:* any session other than its author lands it on green required CI, if it changes only existing rows' status, notes, owns or dependsOn and adds no rule, price, legal text, flag or money path.
+     - *Evidence:* the fix for #666 had no lander for about 57 hours, #804 has waited 19 hours and #818 ten.
+     - *Against:* a reorder can starve a lane. Limiting it to existing rows, with the reason in the PR, keeps that visible.
+  3. **Switch off the direct-Razorpay employer unlock checkout (D-004, D-040): 7/10.**
+     - *Against:* an employer mid-purchase would be stranded, though the reconcile path at `server/employerRoutes.ts:120` stays.
+     - *Unknown:* I don't know whether `RAZORPAY_KEY_ID` is set in production. The cheapest test is `wrangler secret list`, which only you can run.
+  4. **Unchanged from this morning:** the D-018 and D-038 numbers before the Nov 2 day-14 review of D-015, and the seven owner-held rows.
+- **Cursor:** the next session rates D-041 to D-060, then every entry newer than D-233.
+- **Nov 3 merge note (#828 merged `main` `fa462f69`):** this pull request no longer changes any queue row. On `main`, `PRICING-banded-oct25` went to `todo` and was then parked at `owner` by D-266 (Nov 1), because its Tier 1 review gate cannot be handed to any session. FND-4 is `done` at `4762a1e2` (Hark · 3f68), so the BYOR ordering in actions 1 and 2 above is moot. The merge keeps `main`'s rows, plan line and FND-4 packet, so only this section remains. The ratings above are as of Oct 29 and are not re-rated here.
+- **Nov 19 merge note:** this section is placed by date, between the Oct 27 and Nov 11 sections. The sections after it keep the Oct 26 Cursor ("unchanged from the Oct 26 section"), so its own Cursor line above is superseded: the newest section's Cursor governs. On `main`, D-001 to D-020 are still unrated (this session's Oct 29 morning ratings of them are on the unmerged #818), and D-021 to D-040 are rated here as of Oct 29.
+
 ### 2026-11-11, Claude session (D-323 story pivot; a partial review, not the full D-206 pass)
 - **Scope, stated plainly:** only the decisions the story pivot rests on were re-rated. The full D-206 pass (every entry since the last section, the top five open tasks' decisions and the next 20 unreviewed entries) was **not** done in this session; roughly a hundred entries (D-222 to D-320) still have no review here. The Cursor below is unchanged for that reason.
 - **Ratings (against the goal: the go-to global site for job referrals, getting people referred faster):**
@@ -3584,3 +3641,76 @@ The lower newly landed entries are D-951 (8/10), the release-verification decisi
 **Cursor batch (D-644, D-645, D-700–D-704, D-707–D-713, D-715–D-717, D-719–D-721, 20 active entries; re-rated, no score changes):** 9/10: D-645. 8/10: D-644, D-700, D-701, D-708, D-711, D-715, D-716, D-717, D-719. 7/10: D-703, D-704, D-707, D-709, D-710, D-712, D-720, D-721. 6/10: D-702, D-713.
 
 - Cursor: next extant entry **D-722**; no wider audit claimed.
+
+## December 23, 2026 — D-1118–D-1149, the landing-path approvals removed, the deploy workflow fixes, the blocked-row carriers and the D-722 cursor batch — new-provider-19/deepseekv4.1-flash-1214 · 6be8
+
+**Scope:** This is the next D-206 session-start re-rating after the 323d receipt, and the D-085 stand-in assigned under the open-bug/incident starting focus. The register cutoff is `06d5b4cc6` (2026-12-23); the code read was `06d5b4cc6`; the issue/incident audit is 23 Dec 2026. It covers every numbered entry since the last receipt, D-1118–D-1149 (the table rows D-1125 and D-1149 and the decision files D-1118, D-1119, D-1121, D-1122, D-1126–D-1130, D-1142–D-1144, D-1146, D-1148).
+
+**Ratings (against the goal: the go-to global site for job referrals, getting people referred faster):**
+
+- **9/10:** D-1127.
+- **8/10:** D-1119, D-1121, D-1122, D-1128, D-1129, D-1130, D-1142, D-1143, D-1144, D-1146, D-1148, D-1149.
+- **7/10:** D-1118, D-1126.
+
+**Actions and owner questions:** No new product owner question. The open P0 rows at the cutoff are `JOBS-index-seed-boards-5` (owner, Firecrawl credits), `P0-referrer-prefs-prompt` (blocked on demo referrer production state; D-1147 registers `QA-referrer-prefs-fixture` as the P0 prerequisite, PR #4965 open), `SEARCH-universal` (building on `agent/queue/search-universal-links`, D-1142) and `BUG-4987` (P2, building). `P0-deploy-web-build-info-missing` and `P0-deploy-api-runtime-tag-workflows` are done on main.
+
+**Board reds reported, not duplicated:** (1) `P0-referrer-prefs-prompt` is RED (`pr-red`): PR #4843 is a held draft (base `b6e99577c`) whose unit shard 2/3 fails on the main-side `scripts/liveQaWorkflows.test.ts` credential-guard test, fixed on main by #4996 (`550611e3c`); the branch needs a main merge to clear it. The latest report (5a9c, 13:47 IST) keeps #4843 draft with its builder; the packet Status says blocked on demo referrer production state. (2) Main CI was red on `75830917e`/`f74bd82f2` (`liveQaWorkflows`, `releaseCaptures`) and is green at `86b4b4baa` and `4ebe3d7a4` after #4996, #5001 and #5005 (D-1149 moved into the active table). (3) Live release `bf8938515`: light 3 was red from a stale local remote-tracking ref for `docs/ceo-review-blocked-build-carriers-20261223` and is green after `git remote prune origin`; lights 1 and 4 are unknown (main CI running, deploys unknown); no confirmed landing hold.
+
+**Issue and incident audit:** At 23 Dec 2026 the open bug list was eleven: #4994, #4987, #4974, #4968, #4939, #4915, #4818, #4737, #2935, #2914 and #2239; no incident issue was open. #4939 is fixed by PR #4984 (`94153ea46`), #4818 by PR #4848 (`e35fd5720`), #4915 by PR #4998 (`defd69d2a`), #4968 by PR #4997 (`cb99f08d4`) and #4737 by PR #4778 (`cccc96e08`); each closes on a later matching D-409 live QA pass. #4987 (`BUG-4987`) is building; #4994 is covered by the open `PERF-explore-lcp` row (PR #4889); #4974 had no row and is registered by this receipt as `JOBS-page-seed-first-load` (D-1150).
+
+**New decision and conclusion:** The new decision D-1150 (8/10) registers `JOBS-page-seed-first-load` for issue #4974: the `/jobs` page seed is discarded on every first load because the worker seeds `/api/jobs/results?offset=0` while the client asks with `loc=<country>&locDefault=1&offset=0` once the country default applies; the packet is `docs/plans/JOBS-page-seed-first-load.md`, the row is `JOBS-page-seed-first-load` (tier 2, `todo`, `syncedTo` D-1150). The strongest counterargument to adding it is that the country default is itself a ranking choice (D-1122) and the seed must not paint an answer to a different request; option 1 of #4974 (seed the defaulted key as well) preserves that rule. The next picker run after the REST reset can take the next eligible row or hand out the CEO review again.
+
+**Cursor batch (D-722–D-741, 20 active entries; re-rated, no score changes):** 9/10: D-739. 8/10: D-722, D-724, D-725, D-728, D-732, D-734, D-737, D-738. 7/10: D-723, D-726, D-730, D-731, D-735, D-740, D-741. 6/10: D-727, D-729, D-733, D-736.
+
+- Cursor: next extant entry **D-742**; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review 5798 · money and funnel numbers
+
+**Active, 8/10 each.** D-1150: the `/jobs` seed key omits `loc` and `locDefault=1`; the country-defaulted first request misses it. [D-1154](../decisions/D-1154.md): 18 synthetic parses on `ab7f81e24` reproduced a 100% request rate for cohorts with 0%, 50% and 100% matched senders. Registered [one `todo` row](ADMIN-activation-conversion-cohort.md). No new owner choice.
+
+D-204 (3) superseded D-054's tool choice; the aggregate counts stand. D-018/D-065/D-064 private figures remain unmeasured. One `GET /api/public-proof` (`asOf` 23 Dec) returned `insufficient` for 4/4 measures. No values inferred. Refund work: #4949 and #4575.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP reached 4,204 ms against 4,000 ms. Repeat the same live QA check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Four HTTP 200 pages, zero saved-and-idle cases: [the signed-in demo showed Roles and 7 waiting](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4965#issuecomment-7995517200), above the proposed cap of 2. #5036 handles queue integration. The prompt still needs proof.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Board ownership still needs proof; Firecrawl credits remain with the owner.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. Reject both contradictory recovery states. Verify deletion and notice delivery separately from the release flags.
+
+**Cursor · 20 active decisions:** 9/10: D-752, D-761. 8/10: D-742, D-744, D-746, D-749, D-753, D-754, D-756, D-757, D-758, D-759, D-760. 7/10: D-745, D-748, D-750, D-751, D-755. 6/10: D-743, D-747. Two of 37 sweeps were overdue; 23 locations exceeded the limit of 20 and broke remote search. D-753 superseded D-751's initial PR approach. Test incomplete region and city samples against known locations before broadening the rules.
+
+- Cursor: next extant entry **D-762**.
+
+## 23 Dec 2026 · D-515 CEO review db76 · picker re-sync churn
+
+**Active, 9/10.** [D-1155](../decisions/D-1155.md): a verification re-sync is handed to every new picker run while its holder is still working. The D-057 guard lock took 22 takeovers between 10:46 and 14:36 UTC, each cancelling CI on #5007. Registered [one `todo` row](PICKER-resync-lease.md), carrying over #4904's D-1143 draft under a free number. No new owner choice.
+
+- Cursor: unchanged; no wider audit claimed.
+
+## 23 Dec 2026 · D-515 CEO review 4a1c · agent readiness
+
+**Prior decision · active, 9/10.** D-1155: #5045 merged the re-sync lease fix at `31d4d7fd8`; #5046 marked the row done. Check for repeat takeovers while the lease is fresh.
+
+**Two active decisions · 8/10 each.** Registration only; no release or new owner question.
+
+- D-1157 · [AGENT-ACT-request-review-state](AGENT-ACT-request-review-state.md). At `c81901947`, the Express grant list returned identical JSON in 9/9 reads (3 fictional pending states × 3 repeats). A second, independent local probe called private `list_my_requests` through `callMcpTool` with a synthetic grant: 1 distinct result across the same 9/9 cases, 0 referrer identity hits, no live private data. The UI helper distinguished 2 states. Check that the agent can report the same distinction without identifying a referrer.
+- D-1158 · [SEARCH-mcp-location-mode](SEARCH-mcp-location-mode.md). In 3/3 live MCP comparisons for `software engineer` in Bengaluru, adding only `sort: newest` cut the total from 3,822 to 128 (API `51a7c7cfa`, 23 Dec, 15:13:32–15:14:02 UTC). With location mode fixed, the total should stay constant through a sort.
+
+**Top five open items · active decisions:**
+
+- `BUG-4987` · D-409/412/414/548 · **8/10**. Public jobs LCP was 4,204 ms against 4,000 ms at 390 px ([run 51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206)). Repeat that check on the fix.
+- `P0-referrer-prefs-prompt` · D-492/153/030/986/1129 · **8/10**. Saved and idle: 0/4 pages. The demo referrer had 7 waiting (#4965), above the proposed cap of 2. Verify the prompt with saved preferences and an idle queue after #5036.
+- `JOBS-index-seed-boards-5` · D-424/570/606/637/739 · **7/10**. Verify board ownership; Firecrawl credits remain on owner hold.
+- `PRIVACY-erasure-recovery-contracts` and `PRIVACY-erasure-release` · D-436/1148/475/481/538/434 · **8/10**. D-1148 must reject both contradictory recovery states. Verify deletion and notice delivery independently of the D-436 release switches.
+
+**Measurement limits.** D-018/D-065/D-064 private figures remain unmeasured. On 23 Dec, `GET /api/public-proof` returned `insufficient` for 4/4 measures over 90 days; no values inferred. After a direct fetch, `scripts/scorecard.mjs` at local `origin/main` `c81901947` counted 92 merges (31 product, 2 tests, 12 scripts, 47 docs) among the 100 most recently updated closed PRs. The sample spans less than one day.
+
+**Cursor · 20 active decisions:**
+
+- **8/10:** D-763, D-765, D-767, D-770, D-771, D-772, D-773, D-775, D-777, D-779.
+- **7/10:** D-762, D-764, D-766, D-768, D-776, D-780, D-781.
+- **6/10:** D-769, D-774, D-778.
+
+Keep the search and agent checks for pasted links, remote roles, the 28 raw location labels across 77 jobs recorded in D-769 and owner-only exports. D-778 limits D-762: prefer the region for shared canonical names and keep bare New York. D-770 merged in #3712 (`9c1b37631`, ancestor of the cutoff); its [packet](JOBS-inline-place-query.md) still says in progress. D-782 removed the duplicate D-779 restoration. For D-776, `e2928d20b` removed the wait for offer availability; check that the selected plan survives sign-in.
+
+- Cursor: next extant entry **D-782**.

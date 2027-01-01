@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
 import type { Express, Request } from "express";
-import { jobs, messages, notifications, profiles, referralRequests, referralTransitionEvents } from "../drizzle/schema";
+import { jobs, messages, notifications, profiles, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
 import {
   INSIDER_PREP_NOTE_ENABLED, INSIDER_PREP_NOTE_PATH, insiderPrepNoteParamsSchema,
   insiderPrepNoteQuerySchema, insiderPrepNoteReadSchema, insiderPrepNoteRequestSchema,
@@ -9,13 +9,16 @@ import {
   type InsiderPrepNoteInput, type InsiderPrepNoteRead, type InsiderPrepNoteSend,
 } from "../shared/insiderPrepNote";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import { isSandboxSeeker } from "../shared/sandboxRequests";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import { selectBlockedCounterparts } from "./blockedPairs";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { getDb } from "./db";
 import type { LedgerTx } from "./creditLedger";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { isReferrerDocumentAccessStatus } from "./referrerDocumentAccess";
 import { defaultReferrerSessionGateDeps, referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
+import { sandboxAllowsReferrerAction } from "./sandboxAccess";
 import { captureServerError } from "./sentry";
 
 type Transaction = LedgerTx;
@@ -42,8 +45,17 @@ async function authorizedContext(tx: Transaction, userId: number, requestId: num
     accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
     workEmailVerifiedAt: profiles.workEmailVerifiedAt,
   }).from(profiles).where(eq(profiles.userId, userId)).limit(1).for("update");
-  if (!profile || !isVerifiedEmployeeOfCompany(profile, request.companyDomain)) {
-    throw new InsiderPrepNoteError("not_available");
+  // PREP-note-referrer-404: the same authority that accepted the request and opens its conversation. D-393 (a): only the
+  // demo referrer acts on a sandbox request, as the verified employee of whatever company it names, and never on a real
+  // one; a real request needs a verified employee of the company's listed domain family, as review checks it.
+  const people = await tx.select({ id: users.id, email: users.email }).from(users)
+    .where(inArray(users.id, [userId, request.seekerId]));
+  const emailOf = (id: number) => people.find(person => person.id === id)?.email;
+  const seekerEmail = emailOf(request.seekerId);
+  if (!sandboxAllowsReferrerAction(emailOf(userId), seekerEmail)) throw new InsiderPrepNoteError("not_available");
+  if (!isSandboxSeeker(seekerEmail)) {
+    const { domains } = await resolveListedCompanyDomainFamily(tx, request.companyDomain);
+    if (!profile || !isVerifiedEmployeeOfCompany(profile, domains)) throw new InsiderPrepNoteError("not_available");
   }
   // Only the latest acceptance epoch counts; an old self-acceptance cannot authorize a later admin approval.
   const [acceptance] = await tx.select({ id: referralTransitionEvents.id, actorUserId: referralTransitionEvents.actorUserId })

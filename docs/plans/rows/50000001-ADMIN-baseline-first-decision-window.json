@@ -1,0 +1,27 @@
+{
+  "id": "ADMIN-baseline-first-decision-window",
+  "title": "Count only lifetime first decisions in the rolling admin latency sample and distinguish a window with no first decisions (D-50000001, D-018, D-064)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-first-decision-window.md",
+  "tier": 2,
+  "lane": "admin-baseline-first-decision-window",
+  "branch": "agent/queue/admin-baseline-first-decision-window",
+  "status": "done",
+  "syncedTo": "D-1000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.ts",
+    "server/flowBaseline.test.ts",
+    "server/flowBaselineSource.test.ts",
+    "server/flowBaselineEmail.ts",
+    "server/flowBaselineEmail.test.ts",
+    "server/flowHealth.test.ts",
+    "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-baseline-first-decision-window.md",
+    "docs/plans/rows/50000001-ADMIN-baseline-first-decision-window.json"
+  ],
+  "note": "D-085 review, 31 Dec 2026. An earlier pass outside the window disappears before the first-decision calculation, so a later acceptance counts twice across reports. In three paired fixture runs the median was 469 h instead of 2 h. Check older eligible IDs for prior decision events only. Preserve creation time, real-ask scope, genuine late first decisions, activity and expiry. No schema or API change."
+}

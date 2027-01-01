@@ -131,6 +131,15 @@ describe("goal /for-companies (D-048-p3-for-companies)", () => {
     expect(fetchDirectory.mock.calls).toEqual(initialRequests);
   });
 
+  it("EMPLOYER-self-serve-door: an employer ready to post today has a door to /employer, and the demo request stays the single black commit", () => {
+    stubDirectory("ok");
+    const { container } = renderPage(<ForCompanies />);
+    const door = screen.getByRole("link", { name: "Open an employer account" });
+    expect(door.getAttribute("href")).toBe("/employer");
+    expect(door.hasAttribute("data-g-primary")).toBe(false);
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("offers claim-your-company only when the claim flag is on, as a plain link", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "true");
     renderPage();
@@ -140,5 +149,24 @@ describe("goal /for-companies (D-048-p3-for-companies)", () => {
     cleanup(); vi.unstubAllEnvs();
     renderPage();
     expect(screen.queryByRole("link", { name: "Claim your company page" })).toBeNull();
+  });
+
+  it("keeps /for-companies in the header Sign in destination", () => {
+    stubDirectory("ok");
+    renderPage(<GoalForCompanies />);
+    const header = document.querySelector("header");
+    const signIn = Array.from(header?.querySelectorAll("a") ?? []).find(anchor => anchor.textContent?.trim() === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/sign-in?returnTo=%2Ffor-companies");
+    cleanup();
+  });
+
+  it("EMPLOYER-for-companies-form-targets: the three demo form controls are 48px tall on a phone (max-gdesk:h-12)", () => {
+    stubDirectory("ok");
+    renderPage();
+    for (const id of ["goal-for-companies-email", "goal-for-companies-company", "goal-for-companies-size"]) {
+      const control = document.getElementById(id);
+      expect(control).toBeTruthy();
+      expect(control?.className.split(/\s+/)).toContain("max-gdesk:h-12");
+    }
   });
 });

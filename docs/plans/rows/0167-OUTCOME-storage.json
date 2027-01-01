@@ -1,0 +1,29 @@
+{
+  "id": "OUTCOME-storage",
+  "title": "Persist independent outcome reports with epoch authorization, durable replay and private counts (v1.1, D-426)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/OUTCOME-tracking.md",
+  "tier": 1,
+  "lane": "outcome-storage",
+  "branch": "agent/queue/outcome-storage",
+  "status": "done",
+  "syncedTo": "D-431",
+  "dependsOn": [
+    "OUTCOME-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/referralOutcomeStore.ts",
+    "server/referralOutcomeStore.test.ts",
+    "server/referralOutcomeEligibility.ts",
+    "server/referralOutcomeEligibility.test.ts",
+    "server/companyOutcomeCounts.ts",
+    "server/companyOutcomeCounts.test.ts",
+    "e2e/referral-outcomes-store.e2e.ts",
+    "docs/plans/OUTCOME-tracking.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Migration/checksum first. Request-lock authorization and actor revisions; latest reports before consent filtering, canonical deduplication, three-seeker/three-referrer public bucket floors. No lifecycle/ledger/grant/email mutation.",
+  "epic": "ROADMAP"
+}

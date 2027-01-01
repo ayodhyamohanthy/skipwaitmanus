@@ -1,0 +1,24 @@
+{
+  "id": "PERF-job-page-perf",
+  "title": "P0 Job page mobile Lighthouse performance 35 vs 59 best in class: TBT 1402ms and 7518ms main-thread work (#5049, #5052)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PERF-job-page-perf.md",
+  "tier": 2,
+  "lane": "perf-job-page-perf",
+  "branch": "agent/queue/perf-job-page-perf",
+  "status": "todo",
+  "syncedTo": "D-1235",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/jobs/JobsResultsDetail.tsx",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobDescription.tsx",
+    "client/src/pages/jobs/jobDescription.test.tsx",
+    "functions/jobs/[id].ts",
+    "client/src/main.tsx",
+    "docs/plans/PERF-job-page-perf.md",
+    "docs/plans/tasks/1463-PERF-job-page-perf.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1235 CEO review: #5049, #5052 — measured 23 Dec 2026 on sha 21e3717c39597fc2f2ab44c95c7e9f1b271e3372, mobile Lighthouse 12.8.2, simulated 4G, 4x CPU, cache-busted, three runs, worst of three: job page https://skipwait.me/jobs/452421-senior-full-stack-engineer performance 35 (runs 35/35/41) vs 90 bar and 59 best in class (Wellfound); FCP 9.03s, TBT 1402ms, CLS 0.0011, bootup 3138ms, main-thread 7518ms; desktop 57 / LCP 5.33s vs landing 96 / 1.08s. Job page LCP fix (PR #5421, f0a1f013c) and CLS fix (PR #5413, c1ab0fadf) landed 24 Dec; this row is the remaining score (main-thread work and script weight). Code: client/src/pages/jobs/JobsResultsDetail.tsx, JobsResultsPage.tsx, JobDescription.tsx; functions/jobs/[id].ts; client/src/main.tsx. Fix per packet docs/plans/PERF-job-page-perf.md: re-measure first with the same instrument, cut the job page's main-thread work and script weight (route-split what the page does not need on first paint, defer non-critical work, remove the unused JavaScript the audit names), record before and after numbers, target 90 and above 59. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-job-page-perf.md."
+}

@@ -6,7 +6,7 @@ import { useLandingContent } from "@/lib/landingLocale";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { LandingFaq } from "../home/LandingFaq";
 import { AskCardArt, COST_COPY, FAIR_RULES, FOOTER_COLS, Kicker, Reveal } from "../../GoalLanding";
-import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
+import { GOAL_LANDING_COMPARE_COLUMN, GOAL_LANDING_COMPARE_H2, GOAL_LANDING_COMPARE_ROWS, GOAL_LANDING_RULE_ONE, GOAL_LANDING_EMPLOYEE_H2, GOAL_LANDING_EMPLOYEE_LEAD, GOAL_LANDING_FAIR_H2, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_FOOTER_BLURB, GOAL_LANDING_QUOTE, GOAL_LANDING_QUOTE_LEAD, GOAL_LANDING_QUOTE_REST, GOAL_LANDING_STEPS_H2, GOAL_LANDING_TRUST_H2_PARTS, goalLandingSteps, goalLandingTrust } from "@shared/landingContent";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const V9_STEPS = goalLandingSteps(COST_COPY);
@@ -24,6 +24,7 @@ export function LandingProofSections() {
           <Reveal>
             <Kicker>Why not just apply?</Kicker>
             <h2 className="mt-4 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{GOAL_LANDING_COMPARE_H2}</h2>
+            <p className="mt-3 text-g-body text-g-ink-2" data-testid="landing-rule-one">{GOAL_LANDING_RULE_ONE}</p>
           </Reveal>
           <div className="mt-10">
             <div className="hidden grid-cols-[140px_1fr_1fr] gap-6 pb-3 gdesk:grid" aria-hidden="true">
@@ -55,7 +56,7 @@ export function LandingProofSections() {
             </div>
           </Reveal>
           <Reveal>
-            <p className="mt-8 text-g-small leading-[1.6] text-g-ink-3">Figures: Jobvite, &ldquo;4 Reasons to Invest in Employee Referrals&rdquo; - <a href={GOAL_LANDING_FIGURES_HREF} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">jobvite.com</a> - Employer-side averages, not a promise for any one person.</p>
+            <p className="mt-8 text-g-small leading-[1.6] text-g-ink-3">Figures: Jobvite, &ldquo;4 Reasons to Invest in Employee Referrals&rdquo; - <a href={GOAL_LANDING_FIGURES_HREF} target="_blank" rel="noopener noreferrer" className="g-hit gdesk:after:hidden underline underline-offset-2">jobvite.com</a> - Employer-side averages, not a promise for any one person.</p>
             <p className="mt-4 text-g-body font-semibold">{GOAL_LANDING_QUOTE}</p>
           </Reveal>
         </div>
@@ -160,7 +161,7 @@ export function LandingFooter() {
             <h3 className="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">{col.title}</h3>
             <ul className="mt-4 space-y-2.5">
               {col.links.map(([href, label]) => (
-                <li key={label}><Link href={href} className="text-g-small opacity-70 hover:opacity-100">{label}</Link></li>
+                <li key={label}><Link href={href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center text-g-small opacity-70 hover:opacity-100">{label}</Link></li>
               ))}
             </ul>
           </nav>

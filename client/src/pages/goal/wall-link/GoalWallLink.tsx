@@ -92,7 +92,7 @@ export default function GoalWallLink() {
   } else if (access.status === "code_required") {
     body = <GoalWorkEmailStepUp access={access.access} />;
   } else if (access.status === "unverified") {
-    body = <GoalNextStep reason="Verify your work email to manage your public referrals link."><Link href="/verify" className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Verify your work email</Link></GoalNextStep>;
+    body = <GoalNextStep reason="Verify your work email to manage your public referrals link."><Link href={`/verify?returnTo=${encodeURIComponent("/referrer/wall-link")}`} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Verify your work email</Link></GoalNextStep>;
   } else if (query.isPending) {
     body = <div role="status" aria-label="Loading your public link"><GoalSkeletonRows density="queue" count={3} /></div>;
   } else if (query.isError || !query.data) {

@@ -12,9 +12,18 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
+/** The Find search box: D-506's name, resolved inside the visible search bar (the typeahead is a combobox). */
+function searchBox(page: Page) {
+  return page.locator('[data-testid="goal-search-input"]:visible').getByRole("combobox", { name: "Job title, company or job link", exact: true }).first();
+}
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_INSTALL_PROMPT = true;";
-const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+// GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
+// E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
+// this file's isolate() abort every request as blockedbyclient - ten failures in run 53083851124 that measured this
+// constant rather than the site. The order matches e2e/playwright.config.ts: the external base first, then the port.
+const ORIGIN = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const OFFERED_KEY = "skipwait-install-offered-v1";
@@ -130,8 +139,8 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
-  const find = page.getByRole("button", { name: "Find your company", exact: true });
+  await searchBox(page).fill(companyName);
+  const find = page.getByTestId("search-dual-bar").getByRole("button", { name: "Search", exact: true });
   await expect(find).not.toHaveAttribute("aria-disabled", "true");
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
@@ -171,7 +180,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       try {
         await devSignIn(context, "Install Seeker");
         await page.goto("/explore");
-        await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
+        await expect(searchBox(page)).toBeVisible();
         expect(await offerBrowserInstall(page), "a phone holds the browser's install offer for later").toBe(true);
         await settled(page);
         // Never on a first visit: eligibility alone shows nothing.
@@ -217,6 +226,9 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         requestId = await sendRequestFromFind(context, page, marker);
 
         await referrerPage.goto(`/queue?request=${requestId}`);
+        // CONSENT-shell-mount: the cookie notice is mounted above every route now, so the referrer's first visit
+        // opens it on /queue; answer it first as a visitor does, before the queue interaction.
+        await answerCookieNotice(referrerPage);
         const detail = referrerPage.getByRole("region", { name: "Request detail" });
         await expect(detail.getByText(new RegExp(marker)).first()).toBeVisible();
         expect(await offerBrowserInstall(referrerPage), "a phone holds the browser's install offer for later").toBe(true);
@@ -241,7 +253,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
-        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));
+        await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}$`));
         const add = installSheet(referrerPage).getByRole("button", { name: "Add to home screen", exact: true });
         const later = installSheet(referrerPage).getByRole("button", { name: "Not now", exact: true });
         await phoneSheet(referrerPage, info, `install-release-referrer-${viewport.width}`, [add, later]);

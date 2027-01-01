@@ -303,7 +303,7 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
       const [row] = await db.select({ id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId, expiresAt: groupPlanEmailOutbox.tokenExpiresAt, tokenHash: groupPlanEmailOutbox.tokenHash })
         .from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.tokenHash, tokenHash)).limit(1);
       if (!row || !row.expiresAt) return undefined;
-      return { allocationId: Number(row.id), allocationUuid: row.allocationId, expiresAt: row.expiresAt, consumedAt: null };
+      return { allocationId: Number(row.id), allocationUuid: row.allocationId, expiresAt: row.expiresAt };
     },
     async consumeToken(tokenHash, now) {
       const changed = await db.update(groupPlanEmailOutbox).set({ tokenHash: null, tokenExpiresAt: now, updatedAt: now })

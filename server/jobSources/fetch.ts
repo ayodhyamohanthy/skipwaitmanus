@@ -72,9 +72,10 @@ export async function fetchGuardedJobBoardJson(
 }
 
 /**
- * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse or Lever board, read with the
- * same validator rules as the board itself (D-452 (4): conditional reads). The path is one board
- * token and one posting id and the URL carries no query, so nothing a caller typed can be fetched.
+ * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse, Lever or SmartRecruiters board,
+ * read with the same validator rules as the board itself (D-452 (4): conditional reads). The path
+ * is one board token and one posting id and the URL carries no query, so nothing a caller typed
+ * can be fetched.
  */
 export async function fetchGuardedJobPostingJson(
   url: string,
@@ -82,6 +83,7 @@ export async function fetchGuardedJobPostingJson(
 ): Promise<GuardedJobBoardJsonResult> {
   return fetchConditionalJson(url, opts, (host, path, search) => !search && (
     host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs\/[1-9]\d{0,18}$/i.test(path)
+      : host === "api.smartrecruiters.com" ? /^\/v1\/companies\/[a-z0-9][a-z0-9._-]{0,119}\/postings\/[a-z0-9][a-z0-9-]{0,63}$/i.test(path)
       : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+\/[a-z0-9-]+$/i.test(path)));
 }
 
@@ -130,6 +132,49 @@ export async function fetchGuardedWorkdayJobs(
   } catch {
     return { ok: false, reason: "invalid_json" };
   }
+}
+
+/**
+ * JOBS-phenom (D-1126, owner, 23 Dec 2026): a phenom career site answers its posting list on a POST to `/widgets`,
+ * the same call its own search page makes. Same guard as every other job-source read - one allowlisted host, https,
+ * no redirect, the 20-second timeout, the byte cap, the pinned dispatcher - and a path that can only be `/widgets`,
+ * so nothing a caller typed can reach another endpoint on that host.
+ */
+export async function fetchGuardedPhenomWidgets(
+  url: string,
+  body: string,
+  opts: GuardedFetchOptions & { maxBytes?: number }
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  const allowed = Array.isArray(opts.allowedHost) ? opts.allowedHost.includes(parsed.hostname) : parsed.hostname === opts.allowedHost;
+  if (!allowed || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search
+    || parsed.pathname !== "/widgets") {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: opts.maxBytes ?? JOB_SOURCE_MAX_BYTES, method: "POST", body });
+  if (!res.ok) {
+    // JOBS-phenom-evidence (owner, 24 Dec 2026): an admin read "http_error" with no number in it while Adobe's own
+    // board answered every other client. The status is the board's answer, so it travels in the sentence.
+    if (res.reason !== "http_error" || res.detail || res.status === undefined) return res;
+    return { ...res, detail: `the board answered HTTP ${res.status}` };
+  }
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304, detail: "the board answered 304 to a read that sends no validator" };
+  const text = res.body.toString("utf8");
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(text), bytes: res.bytes, etag: null };
+  } catch {
+    return { ok: false, reason: "invalid_json", detail: `the board answered ${res.bytes} bytes that are not JSON: ${phenomBodySnippet(text)}` };
+  }
+}
+
+/**
+ * The first 200 characters of a body a reader could not parse, with runs of whitespace collapsed, so the sentence an
+ * admin reads can tell a challenge page from a JSON error document and from a list that was cut off mid-array.
+ */
+export function phenomBodySnippet(text: string, limit = 200): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  return collapsed.length > limit ? `${collapsed.slice(0, limit)}...` : collapsed;
 }
 
 export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {

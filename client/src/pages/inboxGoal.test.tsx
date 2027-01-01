@@ -71,7 +71,7 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
     if (String(url).includes("/api/referrer/home-bundle")) {
       const list = (scope: string) => { const body = handler(`/api/company-referrals/inbox?scope=${scope}`, init); return body && typeof body === "object" && "__status" in body ? null : body ?? null; };
       const verified = accessState.status === "verified";
-      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
+      return { ok: true, status: 200, json: async () => ({ access: { verifiedCompanyAccess: verified, workEmailDomain: verified ? "quillmint.com" : null }, inboxNew: verified ? list("new") : null, inboxSaved: verified ? list("saved") : null, inboxCompleted: verified ? list("completed") : null, failed: [] }) };
     }
     const body = handler(String(url), init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
@@ -140,7 +140,7 @@ describe("goal inbox", () => {
     stubFetch(() => ({ requests: [] }));
     render(<Page />);
     expect(await screen.findByText("No conversations yet.")).toBeTruthy();
-    const cta = screen.getByRole("link", { name: "Review new requests" });
+    const cta = screen.getByRole("link", { name: "Review new referral requests" });
     expect(cta.getAttribute("href")).toBe("/queue");
     expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
   });
@@ -169,6 +169,38 @@ describe("goal inbox", () => {
     // The list payload carries no seeker identity and the UI invents none.
     expect(screen.queryByText(/candidate/i)).toBeNull();
     expect(screen.getByRole("button", { name: /Referring/ })).toBeTruthy();
+  });
+
+  it("shows a saved pending request in the Inbox and its review next step, never 'Nothing needs you right now.'", async () => {
+    accessState.status = "verified";
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=saved")) return { requests: [referringRow(12)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    const review = await screen.findByRole("link", { name: "Review the request" });
+    expect(review.getAttribute("href")).toBe("/conversation/12?from=inbox");
+    expect(screen.getByRole("heading", { name: /Waiting on you/ })).toBeTruthy();
+    expect(screen.getAllByTestId("goal-list-row").length).toBe(1);
+    expect(screen.getByText("New referral request")).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+    // The saved ask is still identity-hidden until the referrer accepts it.
+    expect(screen.queryByText(/candidate/i)).toBeNull();
+  });
+
+  it("shows fresh and saved pending requests together, deduplicated by id", async () => {
+    accessState.status = "verified";
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return { requests: [] };
+      if (url.includes("scope=new")) return { requests: [referringRow(9), referringRow(12)] };
+      if (url.includes("scope=saved")) return { requests: [referringRow(12), referringRow(13)] };
+      return { requests: [] };
+    });
+    render(<Page />);
+    expect(await screen.findByRole("heading", { name: /Waiting on you/ })).toBeTruthy();
+    expect(screen.getAllByTestId("goal-list-row").length).toBe(3);
+    expect(screen.getAllByRole("link", { name: /Backend Engineer/ }).map(link => link.getAttribute("href")).sort()).toEqual(["/conversation/12?from=inbox", "/conversation/13?from=inbox", "/conversation/9?from=inbox"]);
   });
 
   it("gives the true empty state one black commit inside the next-step block", async () => {

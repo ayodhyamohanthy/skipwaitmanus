@@ -21,6 +21,7 @@ export function isPhoneViewport(): boolean {
 let deferredPrompt: InstallEvent | null = null;
 const installListeners = new Set<() => void>();
 let attached = false;
+let heldForPage = false;
 
 function emitInstallChange(): void {
   for (const listener of Array.from(installListeners)) listener();
@@ -38,12 +39,22 @@ function appInstalledEvent(): void {
   emitInstallChange();
 }
 
-/** Attach the one capture listener; idempotent, so main.tsx can call it at boot and hooks can re-use it. */
-export function attachInstallCapture(): void {
+function listen(): void {
   if (attached || typeof window === "undefined") return;
   attached = true;
   window.addEventListener("beforeinstallprompt", beforeInstallPrompt);
   window.addEventListener("appinstalled", appInstalledEvent);
+}
+
+/**
+ * The boot capture (main.tsx): it holds the browser's event for the page's life. Refs #5167: every page renders its
+ * own shell, so a route change remounts the More menu's install item before the lazy install UI has subscribed; if
+ * that last unsubscribe closed the capture, the browser's one beforeinstallprompt was thrown away and no sheet, bar
+ * or menu item could install the app on that page. Idempotent, and hooks re-use the same listener.
+ */
+export function attachInstallCapture(): void {
+  heldForPage = true;
+  listen();
 }
 
 function detachInstallCapture(): void {
@@ -54,12 +65,20 @@ function detachInstallCapture(): void {
   deferredPrompt = null;
 }
 
+/** Drops the capture and any held event. A page never needs this; tests do, since they have no page to end. */
+export function resetInstallCapture(): void {
+  heldForPage = false;
+  installListeners.clear();
+  detachInstallCapture();
+}
+
 export function subscribeInstallPrompt(listener: () => void): () => void {
-  attachInstallCapture();
+  listen();
   installListeners.add(listener);
   return () => {
     installListeners.delete(listener);
-    if (installListeners.size === 0) detachInstallCapture();
+    // Only a capture the subscribers opened closes with them; the boot capture stays for the page (Refs #5167).
+    if (installListeners.size === 0 && !heldForPage) detachInstallCapture();
   };
 }
 

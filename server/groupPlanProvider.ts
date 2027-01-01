@@ -1,11 +1,8 @@
 /**
  * GROUP-provider: immutable shared components, never candidate identities.
- * GROUP-qa gap 2: the real adapter supports the real composition — one hosted page per
- * component: a recurring plan component opens a subscription checkout
- * (`hosted_pages/checkout_new_for_items`, one subscription per plan component) and a one-time
- * referrals component opens a one-time checkout (`hosted_pages/checkout_one_time_for_items`).
- * Each page carries only its own component; no price override, subscription or entitlement is
- * created here. The seat term starts at candidate claim (D-413 (4)), not at payment.
+ * One-time referrals use one hosted page per component. Recurring checkout is TEST-only:
+ * a subscription per plan component does not prove an independent, provider-confirmed
+ * full month starting at each candidate's claim (D-413 (4)).
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -124,12 +121,9 @@ function validatedOrder(input: GroupCheckoutRequest, configuredSite: string): Gr
   if (order.site !== configuredSite) {
     throw new GroupProviderRefusal("wrong_site", "Group checkout belongs to a different configured site.");
   }
-  // GROUP-qa gap 2: the real composition is a recurring plan component (one per plan item price)
-  // and one-time referrals components (one per referral level item price). Anything else — a
-  // one-time plan, a recurring referrals component, or a component whose purpose and kind
-  // disagree — is refused before any provider call.
+  // Check the whole order before opening even a one-time page for a live order with seats.
   if (order.components.some(component =>
-    !((component.purpose === "plan" && component.kind === "recurring")
+    !((order.environment === "test" && component.purpose === "plan" && component.kind === "recurring")
       || (component.purpose === "referrals" && component.kind === "one_time")))) {
     throw new GroupProviderRefusal("unsupported_composition", "This Group Plan component composition is not supported. No checkout was opened.");
   }
@@ -151,9 +145,7 @@ export function groupIdempotencyKey(input: GroupCheckoutRequest, configuredSite:
 }
 export function planGroupCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
   const order = validatedOrder(input, configuredSite);
-  // GROUP-qa gap 2: one hosted page per component (the migrated page index stores one component
-  // per provider page). A recurring plan component opens a subscription checkout; a one-time
-  // referrals component opens a one-time checkout.
+  // GROUP-qa gap 2: the migrated page index stores one component per provider page.
   return {
     pages: order.components.map(component => ({
       kind: component.kind === "recurring" ? "subscription" as const : "one_time" as const,

@@ -4,9 +4,11 @@
 // config change that is not mirrored in the copy fails here.
 import { readFileSync } from "node:fs";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FREE_REFERRALS_PER_MONTH, includedReferralList } from "@shared/planFamily";
 import PlansV2 from "./PlansV2";
+
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: async () => null, openSignIn: vi.fn() }) }));
 
 afterEach(cleanup);
 

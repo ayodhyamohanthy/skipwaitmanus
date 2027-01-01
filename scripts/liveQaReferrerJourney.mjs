@@ -34,6 +34,9 @@ export function requestLinkSelector(requestId) {
 }
 
 const WRITES = [
+  // D-4600 (REFER-clarify-claim-event): opening a pending request for decision claims it once; the server's
+  // claim:${userId} operation is idempotent, so the referrer journey may claim the pending ask it opens (#7034).
+  ["POST", /^\/api\/company-referrals\/[1-9]\d*\/claim$/],
   ["POST", /^\/api\/company-referrals\/[1-9]\d*\/one-click-review$/],
   ["POST", /^\/api\/company-referrals\/[1-9]\d*\/step-back$/],
   ["PUT", /^\/api\/referrer-preferences$/],
@@ -41,9 +44,10 @@ const WRITES = [
 ];
 
 /**
- * The only writes the referrer's pages may send: accept or pass, step back, pause or resume referral requests, and
- * pause or resume the own link. Mark as referred (/progress) is never confirmed: a referred request cannot be withdrawn,
- * so each run would leave a permanent referral behind (packet JOURNEY-referrer-fixes.md).
+ * The only writes the referrer's pages may send: claim the pending request it opens (D-4600), accept or pass, step
+ * back, pause or resume referral requests, and pause or resume the own link. Mark as referred (/progress) is never
+ * confirmed: a referred request cannot be withdrawn, so each run would leave a permanent referral behind (packet
+ * JOURNEY-referrer-fixes.md).
  */
 export function isAllowedReferrerWrite(method, pathname) {
   return WRITES.some(([allowed, pattern]) => allowed === method && pattern.test(pathname));
@@ -92,6 +96,64 @@ export function ownLinkPrivacyProblems({ text, screenName, email, name }) {
 export function stepOf(route, step, width) {
   if (!STEP.test(step) || typeof route !== "string" || /\s/.test(route)) throw new Error("referrer journey: invalid step");
   return { route: `${route}#${step}`, step, width, status: null, captures: [], snapshots: [], notes: [], fails: [] };
+}
+
+/**
+ * QA-referrer-journey-offline (D-462 (c), D-1292): the live signed-in offline/error step on the canonical referrer
+ * screens at phone and desktop widths. The step writes nothing: it goes offline, triggers a read, asserts the
+ * honest offline/error state, reconnects and asserts the screen recovers.
+ */
+export const OFFLINE_SCREENS = Object.freeze([
+  Object.freeze({ route: "/inbox", step: "offline-inbox" }),
+  Object.freeze({ route: "/referrer-home", step: "offline-referrer-home" }),
+]);
+export const OFFLINE_WIDTHS = Object.freeze(JOURNEY_WIDTHS.filter(viewport => viewport.width === 390 || viewport.width === 1280));
+
+const offlineScreenRoutes = new Set(OFFLINE_SCREENS.map(screen => screen.route));
+const idsValid = ids => Array.isArray(ids) && ids.every(id => Number.isSafeInteger(id) && id > 0) && new Set(ids).size === ids.length;
+const sameIdSet = (left, right) => {
+  const sortedLeft = [...left].sort((a, b) => a - b);
+  const sortedRight = [...right].sort((a, b) => a - b);
+  return sortedLeft.length === sortedRight.length && sortedLeft.every((id, index) => id === sortedRight[index]);
+};
+
+/**
+ * The queue change the offline step proves is scoped to this run's own requests: every live QA lane uses the same
+ * demo accounts, so a device-lane run creating, accepting or withdrawing an unrelated request while the step runs
+ * must not fail it (live run 52065730127 failed both /referrer-home offline steps that way).
+ */
+export function ownQueueIds(queueIds, runIds) {
+  if (!idsValid(queueIds) || !idsValid(runIds)) throw new Error("referrer journey: invalid queue ids");
+  const own = new Set(runIds);
+  return queueIds.filter(id => own.has(id));
+}
+
+/**
+ * What the offline/error step proves, from the runner's observations: while the context is offline the screen
+ * shows an honest offline notice or its GoalErrorState with a Try again control (never a blank page or an invented
+ * success), no write is sent and this run's own requests stay in the queue, and after reconnect the screen recovers.
+ * `proof` fields: screen, width, beforeIds, afterIds (this run's own requests read from the queue), offlineNotice,
+ * errorState, retryVisible, blank, falseSuccess, writesWhileOffline, recovered, restored.
+ */
+export function referrerOfflineProblems(proof) {
+  if (!proof || typeof proof !== "object") return ["Offline evidence is missing or malformed"];
+  const { screen, width, beforeIds, afterIds, offlineNotice, errorState, retryVisible, blank, falseSuccess } = proof;
+  const { writesWhileOffline, recovered, restored } = proof;
+  if (!offlineScreenRoutes.has(screen)
+    || !OFFLINE_WIDTHS.some(viewport => viewport.width === width)
+    || !idsValid(beforeIds) || !idsValid(afterIds)
+    || ![offlineNotice, errorState, retryVisible, blank, falseSuccess, recovered, restored].every(value => typeof value === "boolean")
+    || !Number.isSafeInteger(writesWhileOffline) || writesWhileOffline < 0) return ["Offline evidence is missing or malformed"];
+  const fails = [];
+  if (blank) fails.push("The referrer screen was blank while offline");
+  if (!offlineNotice && !errorState) fails.push("No honest offline notice or error state was shown while offline");
+  if (errorState && !retryVisible) fails.push("The offline error state offered no Try again control");
+  if (falseSuccess) fails.push("The referrer screen showed an invented success while offline");
+  if (writesWhileOffline !== 0) fails.push("A write was sent while offline");
+  if (!sameIdSet(beforeIds, afterIds)) fails.push("This run's referral requests changed while offline");
+  if (!recovered) fails.push("The screen did not recover after reconnecting");
+  if (!restored) fails.push("Connectivity was not restored");
+  return fails;
 }
 
 export function exitCodeOf(summary) {

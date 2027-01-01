@@ -665,3 +665,95 @@ describe("SEARCH-place-space-qualifier (D-856): a space-separated state or count
     expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
   });
 });
+
+describe("JOBS-place-word-inside-name: a place word inside another place's name names that place", () => {
+  // Live 31 Dec 2026 (API b6953ef31): the "York, England, United Kingdom" location filter and facet answered 4,266
+  // jobs, every one at New York; "Orléans" answered 10, nine of them at New Orleans.
+  const places = () => {
+    const base = fixture();
+    return createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [
+        ...base.places,
+        region(7102, "Louisiana", "US.LA", "US"),
+        region(7103, "Centre-Val de Loire", "FR.24", "FR"),
+        city(7111, "York", "York", "GB", "GB.ENG", [], 153_717),
+        city(7112, "York", "York", "US", "US.PA", [], 44_800),
+        city(7113, "New Orleans", "New Orleans", "US", "US.LA", [], 389_617),
+        city(7114, "Orléans", "Orleans", "FR", "FR.24", [], 116_238),
+        city(7115, "New York City", "New York City", "US", "US.NY", ["New York", "NYC"], 8_804_190),
+      ],
+    })));
+  };
+
+  it("a filter for York, England never takes New York jobs", () => {
+    const match = places().matcher("York, England, United Kingdom");
+    expect(match(["New York"])).toBe(false);
+    expect(match(["San Francisco", "New York"])).toBe(false);
+    expect(match(["New York, NY"])).toBe(false);
+    expect(match(["New York City"])).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    expect(match(["York, England"])).toBe(true);
+    // D-816: the dominant city of a shared name still takes the stored bare-name jobs.
+    expect(match(["York"])).toBe(true);
+  });
+
+  it("the D-816 bare-name widening takes only unresolved sources, never another resolved York", () => {
+    const match = places().matcher("York, England, United Kingdom");
+    expect(match(["York, PA"])).toBe(false);
+    expect(match(["York, Pennsylvania, United States"])).toBe(false);
+    expect(places().matcher("York, PA")(["York, PA"])).toBe(true);
+  });
+
+  it("a shared-name filter (Orléans, York) never takes New Orleans or New York jobs", () => {
+    const resolver = places();
+    expect(resolver.matcher("Orléans")(["New Orleans, LA"])).toBe(false);
+    expect(resolver.matcher("Orléans")(["New Orleans"])).toBe(false);
+    expect(resolver.matcher("Orléans")(["Orléans"])).toBe(true);
+    expect(resolver.matcher("York")(["New York"])).toBe(false);
+    expect(resolver.matcher("York")(["York"])).toBe(true);
+  });
+
+  it("text that names no place keeps matching by its words", () => {
+    const resolver = places();
+    expect(resolver.matcher("San Francisco, CA")(["San Francisco Bay Area"])).toBe(true);
+    expect(resolver.matcher("New York, NY")(["New York"])).toBe(true);
+    expect(resolver.matcher("New York City")(["New York City"])).toBe(true);
+  });
+
+  // BUG-7547: live API 74fda109b (31 Dec 2026 11:35Z) returned 3 jobs for location=York, England, two of them at
+  // "North York" / "Ontario, Canada". The sibling entry names a known place outside every area York, England names,
+  // so the unresolved "North York" part belongs there; text with no sibling evidence still matches by its words.
+  it("BUG-7547: North York beside Ontario, Canada never takes York, England jobs", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    expect(match(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York", "Toronto"])).toBe(false);
+    expect(match(["North York", "Ontario"])).toBe(false);
+    expect(resolver.matcher("York")(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York"])).toBe(true);
+    expect(resolver.matcher("York")(["North York"])).toBe(true);
+    expect(match(["North York (Toronto)"])).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+  });
+
+  // BUG-7481: after #7418 the "York, England, United Kingdom" filter went from 4,294 jobs to 52, and 51 of those
+  // were still New York or North York text whose part names no known place as a whole (API a4a5d436d, 31 Dec 2026).
+  it("pins every live New York / North York string the York, England filter slipped through", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    for (const location of [
+      "New York City Metropolitan Area",
+      "3409-G LLC: New York City",
+      "New York Metropolitan Area",
+      "North York (Toronto)",
+      "New York City Metro",
+      "New York hubs.",
+      "global hubs (London, New York or San Francisco)",
+    ]) expect(match([location]), location).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    // The parenthetical names Toronto, so North York never matches even the shared "York" name.
+    expect(resolver.matcher("York")(["North York (Toronto)"])).toBe(false);
+    expect(resolver.matcher("York")(["York"])).toBe(true);
+  });
+});

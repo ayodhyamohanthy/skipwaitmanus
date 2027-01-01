@@ -26,12 +26,14 @@ export type GoalStaticFrameProps = {
   chromeLang?: string;
   /** Where the header's Sign in link goes; defaults to the seeker sign-in (/sign-in). */
   signInHref?: string;
+  /** Opt in to rendering no header Sign in link at all (for example /refer after a No answer, D-1131). */
+  hideSignIn?: boolean;
 };
 
-export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in" }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in", hideSignIn = false }: GoalStaticFrameProps) {
   return (
     <div className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-      <PublicHeader width="reading" signInHref={signInHref} lang={chromeLang} />
+      <PublicHeader width="reading" signInHref={signInHref} hideSignIn={hideSignIn} lang={chromeLang} />
       {status ? (
         <p className="mx-auto flex max-w-3xl items-center gap-2 px-5 pt-6 text-g-meta text-g-ink-2">
           <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-g-ink-3" />
@@ -43,7 +45,7 @@ export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/s
         <div className="mx-auto max-w-3xl px-5 py-8">
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
             {FRAME_FOOTER.map(item => (
-              <a key={item.href} href={item.href} className="transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
+              <a key={item.href} href={item.href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink">
                 {item.label}
               </a>
             ))}

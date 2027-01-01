@@ -1,0 +1,22 @@
+{
+  "id": "PROCESS-unit-aggregate-skip",
+  "title": "The required unit aggregate must fail when any shard failed and skip only when nothing ran - a skipped required check counts as passed, so a docs-only pull request merged red (#5613 on 113ac28fc)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-unit-aggregate-skip.md",
+  "tier": 1,
+  "lane": "unit-aggregate-skip",
+  "branch": "agent/queue/unit-aggregate-skip",
+  "status": "todo",
+  "syncedTo": "D-1271",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    ".github/workflows/ci.yml",
+    "scripts/unitAggregateGate.test.ts",
+    "docs/plans/PROCESS-unit-aggregate-skip.md",
+    "docs/plans/tasks/1474-PROCESS-unit-aggregate-skip.json",
+    "docs/decisions/D-1271.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1271 (25 Dec 2026). The aggregate job ci.yml:398 was gated if: always() && needs.test-shard.outputs.suite_ran == 'true', which skips on every lightened (docs-only) commit; GitHub counts a skipped required check as passed. #5613 merged at 12:02:07Z as 113ac28fc with unit tests (shard 1/3) = failure and the aggregate = skipped, because two rows it added shared a branch (duplicate branch, branch slug used twice) and validateAssignments refuses that. Why it went unnoticed: a skipped check renders green in the UI, so every lane read 'unit tests skipped' as 'nothing to test' rather than 'this gate is open'. Change: if: always() && (needs.test-shard.result != 'success' || needs.test-shard.outputs.suite_ran == 'true'). Test scripts/unitAggregateGate.test.ts reads the condition out of the workflow, evaluates it against five payloads and runs the job's own shell step with the shard result the condition admitted - 2 of 5 fail on the old condition, 5 of 5 pass on the new one (run both ways). Must not land on a red main: #5619 first. Packet docs/plans/PROCESS-unit-aggregate-skip.md."
+}

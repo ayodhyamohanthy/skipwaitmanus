@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Goal company suggestions: validation, duplicate detection, and submit recovery.
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +42,16 @@ describe("goal suggest company", () => {
     fireEvent.click(commit);
     expect(await screen.findByText(/Quillmint is in review/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Invite someone/ }).getAttribute("href")).toBe("/invite?mode=invite");
+  });
+
+  it("sends an employee-role suggestion to work-email verification and returns to the page", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) } as Response)));
+    render(<SuggestCompany />);
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Working there now" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Submit for review/ }));
+    expect(await screen.findByText(/Quillmint is in review/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Verify work email/ }).getAttribute("href")).toBe("/verify?returnTo=%2Fsuggest-company");
   });
 
   it("blocks the commit while sending and posts exactly once with the exact payload", async () => {
@@ -98,6 +109,16 @@ describe("goal suggest company", () => {
     render(<SuggestCompany />);
     expect(await screen.findByTestId("goal-suggest-company")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fsuggest-company");
+  });
+
+  it("pins the referrer work-email door and passkey link on the signed-out suggest-company gate", () => {
+    const source = readFileSync("client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx", "utf8");
+    expect(source).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+    expect(source).toContain("ReferrerPasskeySignInLink");
+    expect(source).toContain('referDoorHref("/suggest-company")');
+    expect(source).toContain('<ReferrerPasskeySignInLink returnTo="/suggest-company" primary={false} />');
+    expect(source).toContain("Give referrals? You can");
   });
 
   it("renders the goal form without a surface override", async () => {

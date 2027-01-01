@@ -1,0 +1,21 @@
+{
+  "id": "DEPLOY-web-catch-up",
+  "title": "A web deploy refused while main was red ships by itself once main is green: Deploy Web also runs after a green main CI and deploys only when the live web is behind with web-path changes (D-388)",
+  "row": "D-212",
+  "packet": "docs/plans/DEPLOY-web-catch-up.md",
+  "tier": 2,
+  "lane": "deploy-web-catch-up",
+  "branch": "agent/queue/deploy-web-catch-up",
+  "status": "done",
+  "syncedTo": "D-388",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "scripts/deployWebCatchUp.mjs",
+    "scripts/deployWebCatchUp.test.ts",
+    "docs/DEPLOY.md",
+    "docs/plans/DEPLOY-web-catch-up.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-388). Deploy Web run 45363223861 was refused at eb0c78cd while main CI was red; main went green but no web deploy re-ran, leaving live web on 651d79c4 with six client/shared commits unshipped and D-212 light 4 red. A manual dispatch was the one-off recovery on Nov 24. All existing release gates unchanged. Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

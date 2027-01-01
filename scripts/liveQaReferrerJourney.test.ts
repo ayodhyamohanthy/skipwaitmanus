@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
-  JOURNEY_NOTE, JOURNEY_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf, isAllowedReferrerWrite, journeyCleanup,
-  markdownOf, ownLinkPrivacyProblems, requestLinkSelector, stepOf,
+  JOURNEY_NOTE, JOURNEY_WIDTHS, OFFLINE_SCREENS, OFFLINE_WIDTHS, PASS_REASON_LABEL, captureName, exitCodeOf,
+  isAllowedReferrerWrite, journeyCleanup, markdownOf, ownLinkPrivacyProblems, ownQueueIds, referrerOfflineProblems,
+  requestLinkSelector, stepOf,
 } from "./liveQaReferrerJourney.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { runReferrerJourney } from "./live-qa-referrer-journey.mjs";
+import { createJourneyRequest, runReferrerJourney } from "./live-qa-referrer-journey.mjs";
+import { RESUME } from "./live-qa-journeys.mjs";
+import { SANDBOX_COMPANY } from "./liveQaJourneyContracts.mjs";
 
 describe("referrer journey widths and names", () => {
   it("drives the three widths the proof asks for, phones first", () => {
@@ -36,6 +39,15 @@ describe("what the referrer page may write", () => {
     expect(isAllowedReferrerWrite("PUT", "/api/referrer-preferences")).toBe(true);
     expect(isAllowedReferrerWrite("POST", "/api/referrer-fast-track/me/deactivate")).toBe(true);
     expect(isAllowedReferrerWrite("POST", "/api/referrer-fast-track/me/resume")).toBe(true);
+  });
+
+  it("lets the referrer journey claim the pending request it opens, and nothing shaped like it", () => {
+    expect(isAllowedReferrerWrite("POST", "/api/company-referrals/42/claim")).toBe(true);
+    for (const [method, target] of [
+      ["GET", "/api/company-referrals/42/claim"],
+      ["POST", "/api/company-referrals/0/claim"],
+      ["POST", "/api/company-referrals/42/claim/extra"],
+    ]) expect(isAllowedReferrerWrite(method, target), `${method} ${target}`).toBe(false);
   });
 
   it("never lets Mark as referred, messages, screen names, payments or the administrator through", () => {
@@ -134,6 +146,120 @@ describe("summary, exit code and bug filing", () => {
     expect(text).toContain("accept · 390px");
     expect(text).toContain("**FAIL:** Accept did not move the request to Accepted");
     expect(text).toContain("Requests made: 11, 12");
+  });
+});
+
+describe("offline and error states on the signed-in referrer screens (QA-referrer-journey-offline, D-462 (c))", () => {
+  const proof = (extra: Record<string, unknown> = {}) => ({
+    screen: "/inbox", width: 390, beforeIds: [11, 12], afterIds: [11, 12],
+    offlineNotice: true, errorState: false, retryVisible: false, blank: false, falseSuccess: false,
+    writesWhileOffline: 0, recovered: true, restored: true, ...extra,
+  });
+
+  it("checks both canonical referrer screens at phone and desktop widths", () => {
+    expect(OFFLINE_SCREENS).toEqual([
+      { route: "/inbox", step: "offline-inbox" },
+      { route: "/referrer-home", step: "offline-referrer-home" },
+    ]);
+    expect(OFFLINE_WIDTHS.map(viewport => viewport.width)).toEqual([390, 1280]);
+  });
+
+  it("passes an honest offline notice while offline and recovery after reconnect", () => {
+    expect(referrerOfflineProblems(proof())).toEqual([]);
+    expect(referrerOfflineProblems(proof({ screen: "/referrer-home", width: 1280 }))).toEqual([]);
+  });
+
+  it("also passes the screen's GoalErrorState with its Try again control", () => {
+    expect(referrerOfflineProblems(proof({ offlineNotice: false, errorState: true, retryVisible: true }))).toEqual([]);
+  });
+
+  it("fails a blank page, an invented success and an error state with no retry", () => {
+    expect(referrerOfflineProblems(proof({ blank: true })).join("\n")).toContain("blank");
+    expect(referrerOfflineProblems(proof({ falseSuccess: true })).join("\n")).toContain("invented success");
+    expect(referrerOfflineProblems(proof({ offlineNotice: false, errorState: true, retryVisible: false })).join("\n")).toContain("Try again");
+    expect(referrerOfflineProblems(proof({ offlineNotice: false, errorState: false })).join("\n")).toContain("No honest offline notice");
+  });
+
+  it("requires recovery after reconnect, unchanged own requests and no write while offline", () => {
+    expect(referrerOfflineProblems(proof({ recovered: false })).join("\n")).toContain("did not recover");
+    expect(referrerOfflineProblems(proof({ beforeIds: [11, 12], afterIds: [11, 12, 13] })).join("\n")).toContain("requests changed");
+    expect(referrerOfflineProblems(proof({ beforeIds: [11, 12], afterIds: [12, 11] }))).toEqual([]);
+    expect(referrerOfflineProblems(proof({ writesWhileOffline: 1 })).join("\n")).toContain("write");
+    expect(referrerOfflineProblems(proof({ restored: false })).join("\n")).toContain("Connectivity was not restored");
+  });
+
+  // Live run 52065730127: the device lanes share the demo accounts and changed unrelated requests while the offline
+  // step ran, so the /referrer-home steps failed on a whole-queue comparison. The proof is scoped to this run's requests.
+  it("scopes the queue comparison to this run's own requests", () => {
+    expect(ownQueueIds([468, 469, 470], [468, 469])).toEqual([468, 469]);
+    expect(ownQueueIds([469, 468], [468, 469])).toEqual([469, 468]);
+    expect(ownQueueIds([470], [468, 469])).toEqual([]);
+    for (const bad of [[null, [11]], [[11], null], [[0], [11]], [[11], [11, 11]], [["11"], [11]]]) {
+      expect(() => ownQueueIds(...(bad as [unknown, unknown]))).toThrow();
+    }
+    expect(referrerOfflineProblems(proof({ beforeIds: ownQueueIds([468, 469], [468, 469]), afterIds: ownQueueIds([468, 469, 470], [468, 469]) }))).toEqual([]);
+  });
+
+  it("fails closed on missing or malformed evidence", () => {
+    for (const bad of [null, undefined, {}, proof({ width: 320 }), proof({ screen: "/explore" }), proof({ screen: undefined }),
+      proof({ beforeIds: null }), proof({ beforeIds: [0] }), proof({ afterIds: [1, 1] }), proof({ writesWhileOffline: -1 }),
+      proof({ offlineNotice: "yes" }), proof({ recovered: undefined })]) {
+      expect(referrerOfflineProblems(bad), JSON.stringify(bad)).toEqual(["Offline evidence is missing or malformed"]);
+    }
+  });
+
+  it("keeps the offline step in the summary, its captures id-free and its failure counted", () => {
+    const entry = { ...stepOf("/inbox", "offline-inbox", 390), captures: [captureName("offline-inbox", 390)], snapshots: [captureName("offline-inbox", 390, "yml")], notes: ["Offline at 390px: honest offline notice shown; recovered after reconnect"] };
+    const offlineSummary = { origin: "https://skipwait.me", mode: "referrer-journey", release: { api: "a".repeat(40), web: "b".repeat(40) }, roles: [{ role: "referrer-journey", signIn: { ok: true, status: 200 }, routes: [entry] }], requests: { made: [11, 12], steppedBack: [], withdrawn: [], passed: [], swept: [], remaining: [] } };
+    const text = markdownOf(offlineSummary);
+    expect(text).toContain("offline-inbox · 390px");
+    expect(text).toContain("Captures: offline-inbox-390.png");
+    expect(text).toContain("recovered after reconnect");
+    expect(entry.captures.concat(entry.snapshots).join(" ")).not.toContain("11");
+    expect(exitCodeOf(offlineSummary)).toBe(0);
+    expect(exitCodeOf({ ...offlineSummary, roles: [{ ...offlineSummary.roles[0], routes: [{ ...entry, fails: referrerOfflineProblems(proof({ recovered: false })) }] }] })).toBe(1);
+  });
+});
+
+describe("sandbox request preflight with the demo seeker's free-only wallet (BUG-5233/BUG-5230, D-393/D-458)", () => {
+  const wallet = (free: number, extra: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: { summary: { plan: "free", monthlyAllowance: 3, monthlyCreditsRemaining: free, purchasedCreditsRemaining: 0, promoCreditsRemaining: 0, totalAvailable: free, ledger: { balance: free }, ...extra } },
+  });
+  function api(free: number, extra: Record<string, unknown> = {}) {
+    const posts: Array<[string, unknown]> = [];
+    return {
+      posts,
+      get: async (path: string) => {
+        if (path === "/api/credits/summary") return wallet(free, extra);
+        if (path === `/api/companies/${SANDBOX_COMPANY.slug}`) return { status: 200, body: { company: { slug: SANDBOX_COMPANY.slug, name: "Wipro", domains: [SANDBOX_COMPANY.domain] } } };
+        throw new Error(`unexpected read ${path}`);
+      },
+      post: async (path: string, body: unknown) => {
+        posts.push([path, body]);
+        if (path === "/api/documents") return { status: 201, body: { id: 77, fileName: RESUME.fileName, mimeType: RESUME.mimeType, fileSize: 70, url: "/api/documents/77" } };
+        if (path === "/api/company-referrals") return { status: 201, body: { requestId: 91, companyDomain: SANDBOX_COMPANY.domain, coverageStatus: "covered" } };
+        throw new Error(`unexpected write ${path}`);
+      },
+    };
+  }
+
+  it("creates the sandbox request when the free-only wallet's bucket reads zero, because the server tops it up at creation", async () => {
+    const fake = api(0);
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
+    expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
+  });
+
+  it("creates the sandbox request for the demo seeker's D-393 TEST-site banded plan wallet (BUG-6791)", async () => {
+    const fake = api(2, { plan: "early_to_mid" });
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).resolves.toBe(91);
+    expect(fake.posts.map(([path]) => path)).toEqual(["/api/documents", "/api/company-referrals"]);
+  });
+
+  it("still refuses a wallet that is not free-only before sending anything", async () => {
+    const fake = api(1, { purchasedCreditsRemaining: 1, totalAvailable: 2, ledger: { balance: 2 } });
+    await expect(createJourneyRequest(fake as never, "fixture-key-0000001")).rejects.toThrow(/free-only/);
+    expect(fake.posts).toEqual([]);
   });
 });
 

@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-503",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-job-link-company",
+  "title": "A pasted job link from a known board resolves to its listed company; the find form promises only what the send does",
+  "tier": 2,
+  "lane": "firstvisit-job-link",
+  "branch": "agent/queue/firstvisit-job-link-company",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "server/db.ts",
+    "server/employerRouting.ts",
+    "server/employerRouting.test.ts",
+    "server/db.jobLinkCompany.test.ts",
+    "client/src/pages/explore/findModel.ts",
+    "client/src/pages/explore/findModel.test.ts"
+  ],
+  "note": "Packet §2.1. Live Dec 9: a real OpenAI Ashby link is 'unreachable' although 1,891 catalog jobs come from that board. D-503: moved up; live Dec 9 23:00 UTC jobs.ashbyhq.com/openai and jobs.lever.co/palantir still answer unreachable."
+}

@@ -72,6 +72,9 @@ Steps:
   - UX = UI = product designer
   - BA = business analyst
   - HR = people
+  - intern = interns = internship (BUG-7438, 31 Dec 2026: each reads as a whole word, so "intern" no longer lists Internal or International roles; "internship" keeps matching from its start)
+  - mechanic = mechanics, office = offices, care = carer = caregiver, bar = bartender = barback = barman (BUG-7477, 31 Dec 2026). Each first word now reads as a whole word. Live before the fix: "mechanic" listed 346 Mechanical roles out of 367, "office" 131 Officer roles out of 303, "care" 62 Career roles out of 219, and "bar" about 45 place names (Barcelona, Bareilly, Barueri). "java" (4 JavaScript titles out of 195) is left for a technical-skill review, because a skill reading moves the query onto the LIKE path
+  - car = cars, art = arts = artist, pet = pets, law = lawyer, fire = firefighter, web = website, tax = taxation (BUG-7490, 31 Dec 2026). Each first word now reads as a whole word. Live before the fix: "car" listed Care 153, Career 53, Card/Cards 40 and Carolina 20 of 382 results, "art" Artificial 39 of 78, "pet" Petaling Jaya / Petaluma / St. Pete of 8, "law" Lawrence / Lawton / Lawful of 57, "fire" Firefly / Firewall / Fireworks of 26, "web" Webex / WebLogic / WebRTC of 159 and "tax" Taxonomy of 154
 - **Rank** whole-phrase matches first, then all words in order, then all words anywhere.
 - **Fix `kind`:** a worldwide (discovered) name counts as a company only when its normalised name equals the query, or starts with it and the query has no title words. So "software engineer" and "sales" stay job-title searches, and their companies show below the jobs.
 - Proof:

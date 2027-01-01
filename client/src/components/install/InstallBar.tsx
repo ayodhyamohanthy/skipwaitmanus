@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trackClarityEvent } from "@/lib/clarity";
 import { InstallSheet } from "./InstallPrompt";
+import { useInstallCopy } from "./installCopy";
 import {
   afterFirstPaint,
   beginInstallVisit,
@@ -31,18 +32,13 @@ import {
 
 export { MOBILE_INSTALL_BAR };
 
-const BAR_LABEL = "Save SkipWait to your home screen";
-/** SCORECARD-install-bar-copy (owner, 21 Dec 2026): the full sentence truncated to "Save SkipWait to your home scre..."
- *  at 360 beside Add and Close, and a clipped label is a defect of its own. The bar shows the short form and keeps the
- *  full sentence as its accessible name, so nothing is lost to a screen reader. */
-const BAR_TEXT = "Save to home screen";
-const INSTALL_ERROR = "Installation didn’t open. You can add SkipWait later from your browser’s menu.";
 
 function rectsIntersect(a: DOMRect, b: DOMRect): boolean {
   return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
 export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean }) {
+  const copy = useInstallCopy();
   const deferred = useDeferredInstallPrompt(enabled);
   const phone = usePhoneViewport();
   const [visit] = useState(() => (enabled && typeof window !== "undefined" ? beginInstallVisit() : { returning: false, storageOk: false }));
@@ -110,8 +106,21 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     measure();
   }, [measure]);
 
+  const currentRefresh = useRef<() => void>(() => undefined);
+  currentRefresh.current = refresh;
   usePageRefresh(refresh, enabled);
   useEffect(() => { if (enabled) refresh(); }, [enabled, refresh]);
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the first-search state can reach the page without
+  // an event or a mutation this component sees - a controlled field's value is a property, not an attribute, and a page
+  // can arrive at its final state in the same commit that mounts the bar. Measured on CI: the failing run and the
+  // passing run had identical DOM (query in the field, result row present) and differed only in whether
+  // `install-search-seen` was ever written, so the gate depended on one refresh happening to land. Four bounded
+  // re-checks over the first second decide it instead, which makes the signal deterministic rather than lucky.
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return undefined;
+    const timers = [0, 120, 400, 900].map(delay => window.setTimeout(() => currentRefresh.current(), delay));
+    return () => { for (const timer of timers) window.clearTimeout(timer); };
+  }, [enabled]);
   // Measures the fixed bar against any visible primary commit before paint, so it is never painted over one.
   useLayoutEffect(() => { measure(); });
 
@@ -201,7 +210,7 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     setBusy(true);
     const result = await promptDeferredInstall();
     setBusy(false);
-    if (!result.ok) setSheet({ mode: "android", error: INSTALL_ERROR });
+    if (!result.ok) setSheet({ mode: "android", error: copy.failed });
   };
 
   return (
@@ -216,19 +225,19 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
           )}
         >
           {showing ? (
-            <section aria-label={BAR_LABEL} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
-              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{BAR_TEXT}</p>
+            <section aria-label={copy.barLabel} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
+              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{copy.barText}</p>
               <button
                 type="button"
-                aria-label="Add to home screen"
+                aria-label={copy.addLabel}
                 onClick={() => { void add(); }}
                 className="g-hit inline-flex h-8 shrink-0 items-center justify-center rounded-g-control border border-g-ink bg-g-surface px-3 text-g-label font-medium text-g-ink whitespace-nowrap select-none transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
               >
-                Add
+                {copy.addButton}
               </button>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={copy.closeLabel}
                 onClick={closeBar}
                 className="g-hit inline-flex size-11 shrink-0 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
               >

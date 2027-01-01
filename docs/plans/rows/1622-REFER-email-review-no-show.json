@@ -1,0 +1,20 @@
+{
+  "id": "REFER-email-review-no-show",
+  "title": "The private review email link's accept page (/email-review/:linkToken) never shows the no-show consequence before Accept & connect while the ladder is live and the other three referrer accept surfaces do, and its official-process line is under the 44px phone target (D-1141 (5), D-1344)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-email-review-no-show.md",
+  "tier": 2,
+  "lane": "refer-email-review-no-show",
+  "branch": "agent/queue/refer-email-review-no-show",
+  "status": "done",
+  "syncedTo": "D-1344",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "client/src/pages/goal/email-review/goalEmailReview.noShow.test.tsx",
+    "docs/plans/REFER-email-review-no-show.md",
+    "docs/plans/rows/1622-REFER-email-review-no-show.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept), 27 Dec 2026, main e1601ab83. Evidence: NO_SHOW_BAN_ENABLED is \"true\" (wrangler.jsonc:147) and D-1141 (5) requires the consequence line to a referrer before they accept; NoShowConsequence.tsx:13-18 renders NO_SHOW_CONSEQUENCE_REFERRER (shared/noShowPolicy.ts:185-186) while useNoShowBan() (lib/noShowBan.ts, session noShowBan at _core/auth.tsx:173) is true, and is mounted on ClaimedReview.tsx:97 (before Approve :98), MyCompanyInbox.tsx:602 (queue accept step, Accept :609-610) and conversation/ReferrerConversation.tsx:307 (Accept :315); the private review email link (/email-review/:linkToken, server/referrerReviewEmail.ts:14-18, poolReviewEmail.ts:136, referralReviewDispatch.ts:39; App.tsx:213 -> pages/EmailReviewAction.tsx -> pages/goal/email-review/GoalEmailReviewAction.tsx) renders the review state with VouchChoice (:419), the official-process checkbox label (:420-428) and Accept & connect (:432-439, decide(\"approved\") at :246-268) with no NoShowConsequence and no @shared/noShowPolicy import, and the strings no-show/suspend/miss a call do not occur in the page, its five test files or the two review email templates. The same label at :420 has no min-h-11 (ClaimedReview.tsx:92 has min-h-11; MyCompanyInbox.tsx:606 and ReferrerConversation.tsx:311 have max-gdesk:min-h-11; REFER-accept-ethics-target D-1303 names only those two). Not covered: board rows/ and open PRs checked 27 Dec 2026 on e1601ab83; REFER-claimed-review-load-error (D-1343, PR #6079) is another page's failed load; NO-SHOW-call-ui (D-1318) is the accepted-conversation call panel; REFER-pending-actions-consent-band (D-1331) is the consent card. Static proof only (needs a valid review token). Fix per packet: mount <NoShowConsequence role=\"referrer\" className=\"mt-4 text-g-meta text-g-ink-2\" /> before the GoalNextStep holding Accept & connect in the review state, add max-gdesk:min-h-11 to the official-process label, red-first client/src/pages/goal/email-review/goalEmailReview.noShow.test.tsx; no server/schema/migration/switch/env/dependency/price/money/login/identity/privacy/legal/ranking change. Packet docs/plans/REFER-email-review-no-show.md. Done — DeepSeek V4.1 Flash · c22c, 27 Dec 2026 (7a4608d48): GoalEmailReviewAction mounts NoShowConsequence role=referrer (mt-4 text-g-meta text-g-ink-2) immediately before the GoalNextStep holding Accept & connect in the review state, so NO_SHOW_CONSEQUENCE_REFERRER renders when useNoShowBan() is true and nothing renders when the server says the ladder is off; the official-process checkbox label gains max-gdesk:min-h-11. Red-first goalEmailReview.noShow.test.tsx (3 tests failed before, pass after); email-review + NoShowConsequence suites 7 files / 42 tests pass; pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; fixture-harness browser readback of the built client at /email-review/tok-1 shows the line above Accept & connect at 1280/390/320 with zero horizontal overflow; live readback on a real one-time review token stays unverified."
+}

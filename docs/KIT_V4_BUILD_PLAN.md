@@ -10,7 +10,7 @@ This is the shared plan for current task status, migrations and owner actions. K
 - **Goal:** become the go-to global site for job referrals and help people get referred faster.
 - **Protocol:** work only from an approved task packet or a P0 incident. A new product decision requires owner approval; any decision or scope conflict is reported through the official picker. Use current evidence, metrics and user impact when a packet calls for a proposal.
 - **Decision register:** `docs/DECISIONS.md` is the complete audit trail. Read entries newer than the task packet (D-202); update only the scoped current guidance, and never add or renumber a decision here.
-- **Queue:** the official picker and `docs/plans/assignments.json` control assignment and order. Any permitted queue change follows D-200 and is explained in its PR; do not select work from this historical plan text.
+- **Queue:** the official picker and `docs/plans/rows/` control assignment and order. Any permitted queue change follows D-200 and is explained in its PR; do not select work from this historical plan text.
 
 ## 1. Current owner decisions (binding)
 - **Design:** the goal-focused UI is the only design authority (D-120/D-150); Kit v4 screens, palette, typography and components are not implementation instructions. Never ship preview scaffolding or fabricated records.
@@ -22,7 +22,7 @@ This is the shared plan for current task status, migrations and owner actions. K
 
 ## 2. Sources of truth
 - Design and interaction: `DESIGN.md`, the goal-UI doctrine and the active migration packet; Kit v4 screens/audits are historical references only.
-- Decision and task status: `docs/DECISIONS.md`, the official picker, `docs/plans/assignments.json` and the assigned task packet.
+- Decision and task status: `docs/DECISIONS.md`, the official picker, `docs/plans/rows/` and the assigned task packet.
 - Pricing and plan contents: `docs/PRICING.md` and the current decision register; do not use historical recommendation or Kit catalog files as authority.
 - Runtime behavior: source code and focused tests; `docs/BUGFREE_GATE.md` defines current verification evidence.
 
@@ -46,7 +46,7 @@ The product goal is in `docs/BRIEF.md`; current decisions are in `docs/DECISIONS
 6. **Schema discipline:** migration work follows the active packet and repository migration rules; allocate the next free number only when authorized and record it in the scoped plan.
 7. **Fairness and safety:** never sell seeker outcomes, guaranteed referrals, or public visibility/rank. D-196’s prospective level-matched first access is referrer-side, not implemented or enabled, and does not authorize code or sale. Never ship preview scaffolding.
 
-**Queue status and order:** use the official picker and `docs/plans/assignments.json`; the table below is status/history, not a substitute for the picker. Every task is delegated through its packet (`docs/plans/`), with dependencies, scope, risk tier and evidence defined there. Follow the official picker and current packets; do not revive rejected refund or pass-sale work.
+**Queue status and order:** use the official picker and `docs/plans/rows/`; the table below is status/history, not a substitute for the picker. Every task is delegated through its packet (`docs/plans/`), with dependencies, scope, risk tier and evidence defined there. Follow the official picker and current packets; do not revive rejected refund or pass-sale work.
 
 November 28 CEO review: [P0-messages-account-menu and P0-support-account-menu](plans/P0-account-menu-pages.md)
 follow the original shell P0 under D-019, addressing automated issues #1708/#1709

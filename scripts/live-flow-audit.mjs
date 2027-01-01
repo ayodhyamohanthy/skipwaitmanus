@@ -48,6 +48,9 @@ async function newPage(browser, { mobile = true } = {}) {
       : undefined,
     deviceScaleFactor: 2,
   });
+  // SENTRY-qa-traffic (D-1091): this walk spoofs a real user agent, so the headless check in the client cannot
+  // tell it from a person. Mark the page before any script runs, the same way live-qa-signed-in.mjs does.
+  await context.addInitScript(() => { window.__swQaTraffic = true; });
   const page = await context.newPage();
   const errors = [];
   const netFails = [];

@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-company-verify-return.md",
+  "syncedTo": "D-702",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "REFER-company-verify-return",
+  "title": "The company-page employee link returns a newly verified referrer to the public company page instead of the referrer setup/queue, hiding the next step at companies seekers ask for most (D-064, D-702)",
+  "lane": "refer-company-verify-return",
+  "branch": "agent/queue/refer-company-verify-return",
+  "owns": [
+    "client/src/pages/ExploreCompany.tsx",
+    "client/src/pages/exploreCompany*.test.tsx",
+    "docs/plans/REFER-company-verify-return.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-702 CEO review (D-064 supply focus): live /explore/openai (referrerPresence none) shows Work at OpenAI? Verify your work email -> /sign-in?intent=referrer&returnTo=%2Fexplore%2Fopenai (ExploreCompany.tsx:249); GoalSignIn.tsx:173 assigns returnTo after the work-email code while the default referrer destination is /referrer-setup (:128), and ExploreCompany.tsx has no referrer-aware branch. User surface: Gauge 8/8, Agent 4/4, captures at 1280 and 390 (D-528). | Board audit 23 Dec 2026 (D-1129): second review reopened this row — its own post-deploy readback is unverified and the packet names no separate row for it."
+}

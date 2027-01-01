@@ -50,6 +50,9 @@ describe("SignedInWelcome (D-493)", () => {
     render(<SignedInWelcome access={access("verified", "Acme")} currentPath="/referrer-home" />);
     expect(screen.getByTestId("welcome-role-switch").getAttribute("href")).toBe("/explore");
     expect(screen.getByTestId("welcome-role-switch").textContent).toBe("Go to asking");
+    // SHELL-welcome-role-switch-target (D-1337): the role-switch link needs a 44x44 phone hit box; on a
+    // phone it measured 90.9x20 px with no g-hit expansion, below the 44 px target rule.
+    expect(screen.getByTestId("welcome-role-switch").className.split(/\s+/)).toContain("g-hit");
   });
 
   it("while checking or on error it shows the name but no role", () => {

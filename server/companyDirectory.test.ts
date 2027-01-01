@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyDirectoryResponseSchema } from "../shared/companies";
-import { attachCompanyIdentities, createCompanyDirectory, isOpenReferrer } from "./companyDirectory";
+import { attachCompanyIdentities, createCompanyDirectory, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
 import { planDomainChanges, CompanyInputError } from "./companyDirectoryAdmin";
 import { seedCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord, type ReferrerCandidate } from "./companyDirectorySource";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -37,6 +37,29 @@ const domains: CompanyDomainRecord[] = [
   { companyId: 2, domain: "beta.io", isPrimary: true },
 ];
 
+// PERF-companies-etag: the tag is what lets a 304 stand for the exact body, so it must move on every input change.
+describe("the public list version tag", () => {
+  it("is stable for the same rows and independent of their order", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toBe(directoryVersionTag([beta, acme], [...domains].reverse()));
+  });
+
+  it.each([
+    ["an edited company", () => directoryVersionTag([{ ...acme, name: "ACME Ltd" }, beta], domains)],
+    // Production hashes only the listed records, so hiding one removes it from the hashed set.
+    ["a hidden company", () => directoryVersionTag([beta], domains.filter(row => row.companyId !== 1))],
+    ["a renamed slug", () => directoryVersionTag([{ ...acme, slug: "acme-inc" }, beta], domains)],
+    ["a new domain", () => directoryVersionTag([acme, beta], [...domains, { companyId: 2, domain: "beta.dev", isPrimary: false }])],
+    ["a removed domain", () => directoryVersionTag([acme, beta], domains.filter(row => row.domain !== "acme.co.uk"))],
+    ["a primary flip", () => directoryVersionTag([acme, beta], domains.map(row => row.domain === "acme.co.uk" ? { ...row, isPrimary: true } : row))],
+  ])("changes on %s", (_label, changed) => {
+    expect(changed()).not.toBe(directoryVersionTag([acme, beta], domains));
+  });
+
+  it("is a quoted strong validator", () => {
+    expect(directoryVersionTag([acme, beta], domains)).toMatch(/^"[a-f0-9]{64}"$/);
+  });
+});
+
 describe("company directory availability", () => {
   it("opens a company for one verified, unpaused, unsuspended referrer with free capacity", async () => {
     const directory = createCompanyDirectory(source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } }));
@@ -46,6 +69,26 @@ describe("company directory availability", () => {
     const listed = await directory.list();
     expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
     expect(listed).not.toHaveProperty("openCount");
+    expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
+  });
+
+  // PERF-companies-list (owner, 22 Dec 2026): the public list carries no presence and no availability (D-176), yet it
+  // used to read every referrer candidate for every directory domain and their slot counts and then drop both. Those
+  // two queries are what made /api/companies slow; the list must not make them at all.
+  it("reads only the two directory tables, never the referrer joins", async () => {
+    const src = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 0 } });
+    const calls = { companies: 0, domains: 0, slots: 0 };
+    const counted: CompanyDirectorySource = {
+      loadCompanies: async () => { calls.companies += 1; return src.loadCompanies(); },
+      loadDomains: async () => { calls.domains += 1; return src.loadDomains(); },
+      loadReferrerCandidates: src.loadReferrerCandidates,
+      loadAllocatedSlotCounts: async ids => { calls.slots += 1; return src.loadAllocatedSlotCounts(ids); },
+    };
+    const listed = await createCompanyDirectory(counted).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(listed.companies.map(entry => entry.domains)).toEqual([["acme.com", "acme.co.uk"], ["beta.io"]]);
+    expect(src.candidateQueries).toEqual([]);
+    expect(calls).toEqual({ companies: 1, domains: 1, slots: 0 });
     expect(companyDirectoryResponseSchema.safeParse(listed).success).toBe(true);
   });
 
@@ -256,5 +299,98 @@ describe("admin domain changes", () => {
   ])("refuses to remove %s", (_label, add, remove, message) => {
     expect(() => planDomainChanges(owned, add, remove)).toThrow(CompanyInputError);
     expect(() => planDomainChanges(owned, add, remove)).toThrow(message);
+  });
+});
+
+describe("the public list does not compute what it strips (P0-api-slowdown-no-deploy)", () => {
+  it("never asks for referrer candidates or allocated slots", async () => {
+    // The public payload carries no availability, no count and no presence (D-176, D-174
+    // public-payload), so reading referrer candidates and allocated slots for every listed
+    // domain was work whose result toPublicCompany threw away. Measured 235-297 ms of app time
+    // per /api/companies call against a 50 ms database round trip before this changed.
+    const stub = source({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")], allocated: { 10: 2 } });
+    const listed = await createCompanyDirectory(stub).list();
+    expect(listed.companies.map(entry => entry.slug)).toEqual(["acme", "beta"]);
+    expect(stub.candidateQueries).toEqual([]);
+  });
+});
+
+// PERF-referral-access-2300: naming one work-email domain used to read and sort both directory tables - 875 companies
+// for a 117-byte answer on /api/company-referrals/access. The targeted read answers it directly, and a source that
+// predates it still gets the old answer rather than an error.
+describe("resolveIdentities", () => {
+  it("answers from the targeted read and never loads both directory tables", async () => {
+    const base = source({ companies: [acme, beta], domains });
+    const calls = { companies: 0, domains: 0 };
+    const targeted: CompanyDirectorySource = {
+      ...base,
+      loadCompanies: async () => { calls.companies += 1; return [acme, beta]; },
+      loadDomains: async () => { calls.domains += 1; return domains; },
+      loadIdentities: async wanted => domains
+        .filter(row => wanted.includes(row.domain))
+        .flatMap(row => {
+          const record = [acme, beta].find(item => item.id === row.companyId);
+          return record ? [{ domain: row.domain, slug: record.slug, name: record.name, initials: record.initials }] : [];
+        }),
+    };
+    const resolved = await createCompanyDirectory(targeted).resolveIdentities(["ACME.com"]);
+    expect(resolved.get("acme.com")).toEqual({ slug: "acme", name: "ACME", initials: "A" });
+    expect(calls).toEqual({ companies: 0, domains: 0 });
+  });
+
+  it("still answers from the two reads for a source that predates the targeted one", async () => {
+    const resolved = await createCompanyDirectory(source({ companies: [acme, beta], domains })).resolveIdentities(["beta.io"]);
+    expect(resolved.get("beta.io")).toEqual({ slug: "beta", name: "BETA", initials: "B" });
+  });
+
+  it("leaves an unknown domain out of the answer", async () => {
+    const resolved = await createCompanyDirectory(seedCompanySource()).resolveIdentities(["not-a-registered-domain.example"]);
+    expect(resolved.size).toBe(0);
+  });
+});
+
+// PERF-wordmarks-batch: /api/landing/wordmarks asked get() once per hero wordmark, and get() is loadWithPresence - four
+// source reads per call, so six wordmarks cost twenty-four reads on a public endpoint every visitor hits. One pass now
+// answers every requested slug, and the two tests below are the before and after on the same fixture: two slugs cost
+// two sets of reads through get() and one through presenceForSlugs.
+describe("presenceForSlugs", () => {
+  const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
+
+  function counted(input: { companies: CompanyRecord[]; domains: CompanyDomainRecord[]; candidates?: ReferrerCandidate[] }) {
+    const base = source(input);
+    const reads = { companies: 0, domains: 0, candidates: 0, allocated: 0 };
+    const directory = createCompanyDirectory({
+      ...base,
+      loadCompanies: async () => { reads.companies += 1; return base.loadCompanies(); },
+      loadDomains: async () => { reads.domains += 1; return base.loadDomains(); },
+      loadReferrerCandidates: async wanted => { reads.candidates += 1; return base.loadReferrerCandidates(wanted); },
+      loadAllocatedSlotCounts: async ids => { reads.allocated += 1; return base.loadAllocatedSlotCounts(ids); },
+    });
+    return { directory, reads };
+  }
+
+  it("answers several slugs from one set of reads, with the same presence get() gives", async () => {
+    const { directory, reads } = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    const presence = await directory.presenceForSlugs(["acme", "beta"], NOW);
+    expect(presence.get("acme")).toBe("present");
+    expect(presence.get("beta")).toBe("none");
+    expect(reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
+  });
+
+  it("costs one pass where the per-slug path costs one per slug", async () => {
+    const perSlug = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    expect((await perSlug.directory.get("acme", NOW))?.referrerPresence).toBe("present");
+    expect((await perSlug.directory.get("beta", NOW))?.referrerPresence).toBe("none");
+    const batched = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    await batched.directory.presenceForSlugs(["acme", "beta"], NOW);
+    expect(perSlug.reads).toEqual({ companies: 2, domains: 2, candidates: 2, allocated: 2 });
+    expect(batched.reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
+  });
+
+  it("leaves a slug that is not a listed company out of the answer", async () => {
+    const { directory } = counted({ companies: [acme], domains });
+    const presence = await directory.presenceForSlugs(["acme", "not-a-company"], NOW);
+    expect(presence.get("acme")).toBe("none");
+    expect(presence.has("not-a-company")).toBe(false);
   });
 });

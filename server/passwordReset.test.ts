@@ -211,6 +211,27 @@ describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
     expect(capture).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: "reset_email", kind: "delivery_failed" }));
     expect(JSON.stringify(capture.mock.calls)).not.toMatch(new RegExp(`${TOKEN}|${EMAIL}`));
   });
+
+  it("the forgot route emails a work-email reset link carrying the safe returnTo and keeps the neutral answer (REFER-password-reset-return)", async () => {
+    const app = await buildApp();
+    state.standings.set("asha@wipro.com", "referrer_work_email");
+    wos.listUsers.mockResolvedValue({ data: [workosUser({ email: "asha@wipro.com" })] });
+    const res = await post(app, FORGOT, { email: "asha@wipro.com", returnTo: "/referrer?request=123" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    await Promise.all(pending);
+    expect(zepto).toHaveBeenCalledWith(expect.objectContaining({ to: "asha@wipro.com", text: expect.stringContaining(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123`) }));
+    // An unsafe returnTo is dropped, never followed, and the answer stays neutral.
+    zepto.mockClear(); wos.createPasswordReset.mockClear();
+    const unsafe = await post(app, FORGOT, { email: "asha@wipro.com", returnTo: "https://evil.example/x" }, "198.51.100.80");
+    expect(unsafe.status).toBe(200);
+    expect(unsafe.body).toEqual({ ok: true });
+    await Promise.all(pending);
+    expect(zepto).toHaveBeenCalledTimes(1);
+    const [unsafeMail] = zepto.mock.calls[0] as [{ text: string }];
+    expect(unsafeMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
+    expect(unsafeMail.text).not.toContain("returnTo");
+  });
 });
 
 describe("every reset path and a referrer's work email (D-078 ruling 3, D-494)", () => {
@@ -239,6 +260,32 @@ describe("every reset path and a referrer's work email (D-078 ruling 3, D-494)",
     expect(workMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
     expect(seekerMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}`);
     expect(seekerMail.text).not.toContain("intent=referrer");
+  });
+
+  it("passwordResetLink carries a safe returnTo for any account and drops unsafe or off-site values (REFER-password-reset-return, AUTH-seeker-password-reset-return)", async () => {
+    await buildApp();
+    const { passwordResetLink } = await import("./passwordLinks");
+    expect(passwordResetLink("https://skipwait.me", TOKEN, "referrer", "/referrer?request=123")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123`);
+    expect(passwordResetLink("https://skipwait.me", TOKEN, undefined, "/ask?jobUrl=https%3A%2F%2Fjobs.example%2F1")).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&returnTo=%2Fask%3FjobUrl%3Dhttps%253A%252F%252Fjobs.example%252F1`);
+    for (const unsafe of ["//evil.example", "https://evil.example", "/api/health", "/sign-in", "/pricing"]) {
+      expect(passwordResetLink("https://skipwait.me", TOKEN, "referrer", unsafe), unsafe).toBe(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer`);
+      expect(passwordResetLink("https://skipwait.me", TOKEN, undefined, unsafe), unsafe).toBe(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    }
+  });
+
+  it("a seeker reset email carries a safe returnTo too; an unsafe one is dropped (AUTH-seeker-password-reset-return)", async () => {
+    await buildApp();
+    const { requestWorkosPasswordReset } = await import("./passwordLinks");
+    const ctx = { emailStanding: async (email: string) => (email === "asha@wipro.com" ? "referrer_work_email" : "unknown") as never, store: createMemoryDurableLimitStore(), now: () => Date.now(), sendEmail: zepto };
+    await requestWorkosPasswordReset(ctx, wos, "asha@wipro.com", "reset", "/referrer?request=123");
+    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset", "/ask?jobUrl=https%3A%2F%2Fjobs.example%2F1");
+    await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset", "//evil.example");
+    const [workMail, seekerMail, unsafeMail] = zepto.mock.calls.map(call => call[0] as { text: string });
+    expect(workMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&intent=referrer&returnTo=%2Freferrer%3Frequest%3D123`);
+    expect(seekerMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}&returnTo=%2Fask%3FjobUrl%3Dhttps%253A%252F%252Fjobs.example%252F1`);
+    expect(seekerMail.text).not.toContain("intent=referrer");
+    expect(unsafeMail.text).toContain(`https://skipwait.me/reset-password?token=${TOKEN}`);
+    expect(unsafeMail.text).not.toContain("returnTo");
   });
 });
 

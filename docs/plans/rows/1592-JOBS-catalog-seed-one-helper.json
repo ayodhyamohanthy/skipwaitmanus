@@ -1,0 +1,21 @@
+{
+  "id": "JOBS-catalog-seed-one-helper",
+  "title": "The company-jobs catalog seeds job sources through two separate closures in server/jobCatalogRoutes.ts (HTTP routes and the public MCP reader), so a seed fix must be made twice and a change that compiles in one leaves the other surface silently on the old behaviour (#5842)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-catalog-seed-one-helper.md",
+  "tier": 2,
+  "lane": "jobs-catalog-seed-one-helper",
+  "branch": "agent/queue/jobs-catalog-seed-one-helper",
+  "status": "done",
+  "syncedTo": "D-1299",
+  "dependsOn": [],
+  "owns": [
+    "server/jobCatalogRoutes.ts",
+    "server/jobCatalogRoutes.test.ts",
+    "server/publicMcp.test.ts",
+    "docs/plans/JOBS-catalog-seed-one-helper.md",
+    "docs/plans/tasks/1488-JOBS-catalog-seed-one-helper.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515, D-200, D-434, D-437, D-153, D-443; changeable; 6/10): issue #5842 — filed from the PR #5841 merge lane 27 Dec 2026 02:32Z on main c2fea36b0. server/_core/index.ts:448 registers registerJobCatalogRoutesWithDrizzle (Express company-jobs routes) and :476 registers registerPublicMcpRoutes with createPublicCompanyJobsReader() (public MCP surface); both build a store whose getSourceForCompany is sourceLookupWithSeed (server/jobCatalogRoutes.ts:979), each with its own inline seed closure: createPublicCompanyJobsReader :1019-1058 (closure :1026-1044, reconcileSeededJobSources(db) :1029, captureServerError lane job-sources-seed-conflict :1034) and registerJobCatalogRoutesWithDrizzle :1063-1100 (closure :1076-1094, reconcileSeededJobSources(db) :1081, lane :1084). The two closures are the same logic twice (getDb, return when no db, reconcileSeededJobSources, loop reconciled.conflicts into captureServerError with the same lane and six fields). PR #5841 changed the seed in one wiring and left the second calling seedJobSourcesIfMissing; typecheck failed there ('Cannot find name seedJobSourcesIfMissing'), which is how the duplication was found; a change that compiled would have left the MCP surface on the old behaviour with green tests. Decision in the issue: one shared seedAuthoritative() helper both wirings call; the MCP surface seeds on read like the HTTP catalog (public in the same way; no read-only constraint exists). Tests: server/jobCatalogRoutes.test.ts:656-700 tests sourceLookupWithSeed with local callbacks; server/publicMcp.test.ts:341-359 uses an injected store (bypasses seeded lookup); nothing pins the two wirings to one helper. Fix per packet: one named helper in server/jobCatalogRoutes.ts holding today's closure verbatim passed to both sourceLookupWithSeed calls (:1024, :1074), delete both closures, keep createSeededSourcePublisher() and memoization; red-first pin test that reconcileSeededJobSources( and job-sources-seed-conflict each appear once and both sourceLookupWithSeed calls name the same helper (plus a unit test of the helper if a db seam is added); existing tests green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/JOBS-catalog-seed-one-helper.md."
+}

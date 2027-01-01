@@ -208,11 +208,11 @@ export function alertChannelDigestFacts(input: AlertChannelDigestInput): AlertCh
   return { companyItems, jobItems };
 }
 
-function summaryLine(companyCount: number, jobCount: number): string {
+function summaryLine(companyCount: number, jobCount: number, prefix = "SkipWait daily alert: "): string {
   const parts: string[] = [];
   if (companyCount > 0) parts.push(`${companyCount} watched ${companyCount === 1 ? "company" : "companies"} with a verified insider`);
   if (jobCount > 0) parts.push(`${jobCount} new job ${jobCount === 1 ? "match" : "matches"}`);
-  return `SkipWait daily alert: ${parts.join(" and ")}`;
+  return `${prefix}${parts.join(" and ")}`;
 }
 
 function escapeHtmlText(value: string): string {
@@ -368,7 +368,7 @@ export type WhatsAppDigestTemplate = {
 export function buildWhatsAppDigestTemplate(input: AlertChannelDigestInput): WhatsAppDigestTemplate | null {
   const { companyItems, jobItems } = alertChannelDigestFacts(input);
   if (companyItems.length === 0 && jobItems.length === 0) return null;
-  const summary = truncate(summaryLine(companyItems.length, jobItems.length), WHATSAPP_TEMPLATE_PARAM_MAX_LENGTH);
+  const summary = truncate(summaryLine(companyItems.length, jobItems.length, ""), WHATSAPP_TEMPLATE_PARAM_MAX_LENGTH);
   const companyLines = companyItems.map(item =>
     `- ${item.companyName}: a verified insider can now review referral requests.${item.companyUrl.length > 0 ? ` ${item.companyUrl}` : ""}`);
   const companiesText = truncate(

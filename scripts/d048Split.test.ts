@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
+import { readRowRegister } from "./nextTaskCore.mjs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +12,7 @@ import { describe, expect, it } from "vitest";
  */
 const root = path.resolve(__dirname, "..");
 const split = readFileSync(path.join(root, "docs/plans/D-048-phase-3-split.md"), "utf8");
-const tasks: { id: string; lane: string; tier: number; dependsOn: string[] }[] = JSON.parse(readFileSync(path.join(root, "docs/plans/assignments.json"), "utf8")).tasks;
+const tasks: { id: string; lane: string; tier: number; dependsOn: string[] }[] = readRowRegister(path.join(root, "docs/plans/rows")).tasks;
 const existing = new Set(tasks.map(t => t.id));
 const tableIds = [...split.matchAll(/^\| `(D-048-[^`]+)`/gm)].map(m => m[1]);
 const listStart = split.indexOf("## Rows each packet adds");

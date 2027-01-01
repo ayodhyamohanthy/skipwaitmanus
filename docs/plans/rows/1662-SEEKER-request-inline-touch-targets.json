@@ -1,0 +1,22 @@
+{
+  "id": "SEEKER-request-inline-touch-targets",
+  "title": "The seeker's own request screens still have inline text links under the 44x44 phone target rule: /requests' full-capacity See plans link (58.2x16) and its empty-tab circles link (330x16), and /conversation/:id's Thank <referrer> (73.7x20), Share proof (71.1x20) and Report or block (93x16) are plain inline anchors with no 44px phone hit area, while the referrer conversation's Report or block and Share proof twins already carry max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center (D-1311, D-1350, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-request-inline-touch-targets.md",
+  "tier": 2,
+  "lane": "seeker-request-inline-touch-targets",
+  "branch": "agent/queue/seeker-request-inline-touch-targets",
+  "status": "done",
+  "syncedTo": "D-1422",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/MyRequests.tsx",
+    "client/src/pages/conversation/SeekerConversation.tsx",
+    "client/src/pages/myRequests.touchTargets.test.tsx",
+    "client/src/pages/conversation/seekerConversation.touchTargets.test.tsx",
+    "docs/plans/SEEKER-request-inline-touch-targets.md",
+    "docs/plans/rows/1662-SEEKER-request-inline-touch-targets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-1311, D-1350, D-437, D-153, D-434, D-200), 28 Dec 2026, main 47ba2763e. Local dev server fixture probe at 390x844 and 1280x900 with mocked API and synthetic signed-in seeker: /requests at the cap (slots free 3/3 full nextPlan start Early to Mid 12) renders the status line ending 'See plans' and the anchor measures 58.2x16 with getComputedStyle(el,'::after').content 'none'; the open-referrals Interested in you tab empty state renders the circles link at 330x16; /conversation/601 status approved measures Share proof 71.1x20 and Report or block 93x16; status closed (stage Hired) measures Thank Maya 73.7x20, Share proof 71.1x20, Report or block 93x16; 1280x900 See plans is the same 58.2x16 so desktop must stay unchanged. Code on main 47ba2763e: MyRequests.tsx:337 See plans class text-g-ink underline underline-offset-[3px], :415 and :455 circles link class text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink (none carries g-hit/min-h-11/max-gdesk sizing; OPEN_TO_REFERRALS_ENABLED true at shared/openToReferrals.ts:9, REFERRAL_CIRCLES_ENABLED true at shared/clientRouteFlags.ts:7); SeekerConversation.tsx:212 Thank link text-g-meta text-g-ink-2 underline underline-offset-2, :213 Share proof same, :307 Report or block underline underline-offset-2; twin referrer links at ReferrerConversation.tsx:481-482 already carry max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center from D-1311 (REFER-conversation-touch-targets done). Not covered: D-1311 ReferrerConversation only, D-1193 seeker explore/jobs/cookie/pricing/sign-in links, ASK-touch-targets /ask, REFER-journey-touch-targets referrer journey; board (docs/plans/rows/ on 47ba2763e) and open PRs checked 28 Dec 2026. Fix per packet docs/plans/SEEKER-request-inline-touch-targets.md: give MyRequests.tsx :337 See plans and :415/:455 circles link a 44px phone hit area (g-hit or max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center), give SeekerConversation.tsx :212/:213/:307 the referrer conversation's max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center classes; red-first myRequests.touchTargets.test.tsx and seekerConversation.touchTargets.test.tsx; keep copy, hrefs and desktop boxes unchanged; no API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEEKER-request-inline-touch-targets.md."
+}

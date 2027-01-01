@@ -1,0 +1,26 @@
+{
+  "id": "FLYWHEEL-supply-migration",
+  "title": "Supply reward: additive supplyRewardGrants table and Drizzle schema, verified apply-twice before runtime (D-473)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLYWHEEL.md",
+  "tier": 1,
+  "lane": "flywheel-supply-migration",
+  "branch": "agent/queue/flywheel-supply-migration-model-20261224",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "FLYWHEEL-supply-contracts"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "drizzle/deploy/",
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/supplyRewardMigration.test.ts",
+    "e2e/supply-reward-migration.e2e.ts",
+    "docs/plans/DECISION-REVIEW.md",
+    "docs/plans/FLYWHEEL.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-473 (2)(a), packet §8.1. Next free deploy SQL number on main at build time; unique (inviterCanonicalPersonId, companyKey), unique (joinerCanonicalPersonId), unique (invitationId); schemaReconcile parity, apply-twice and drizzle-kit serializability test."
+}

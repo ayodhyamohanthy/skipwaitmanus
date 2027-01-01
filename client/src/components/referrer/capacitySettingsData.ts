@@ -5,6 +5,7 @@ import { z } from "zod";
 import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { REFERRER_AREAS } from "@shared/jobFunctions";
 import { readApiJson } from "@/lib/apiResponse";
+import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 export type TokenSource = () => Promise<string | null | undefined>;
 
@@ -33,6 +34,8 @@ async function authedJson(path: string, getToken: TokenSource, fallback: string,
   const token = await getToken();
   const response = await fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
+  // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
+  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
   if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
   return payload;
 }

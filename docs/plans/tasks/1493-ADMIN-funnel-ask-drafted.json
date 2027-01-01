@@ -1,0 +1,24 @@
+{
+  "id": "ADMIN-funnel-ask-drafted",
+  "title": "The D-054 activation funnel's 'Drafted a request' step is marked not measured and the flow-health panel says drafted is not measured server-side, while PUT /api/ask-drafts records an ask_draft.saved activity event: measure it from those events for the same real-seeker cohort",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-funnel-ask-drafted.md",
+  "tier": 2,
+  "lane": "admin-funnel-ask-drafted",
+  "branch": "agent/queue/admin-funnel-ask-drafted",
+  "status": "todo",
+  "syncedTo": "D-1325",
+  "dependsOn": [],
+  "owns": [
+    "shared/activationFunnel.ts",
+    "shared/activationFunnel.test.ts",
+    "server/db.ts",
+    "server/flowHealth.test.ts",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+    "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+    "docs/plans/ADMIN-funnel-ask-drafted.md",
+    "docs/plans/tasks/1493-ADMIN-funnel-ask-drafted.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-054, D-937, D-807, D-086, D-153, D-437, D-434, D-200), 27 Dec 2026, main fe93e473a. shared/activationFunnel.ts:21-26 lists the activation funnel steps; MEASURED_STEPS (:155) omits ask_drafted; counts.ask_drafted is null (:306) and measured is false (:316). The admin panel says so: client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx:120 'Visit counts valid job-link previews; drafted is not measured server-side.'; :134 renders 'Not measured'; :51 'Not measured server-side'. The server event already exists: server/askDraftRoutes.ts:35-46 PUT /api/ask-drafts calls record('ask_draft.saved', identity.account.id) -> recordActivity (recordOperationActivity) wired at server/_core/index.ts:656, writing operationalActivityLogs rows with actorUserId, action ask_draft.saved, outcome success; DELETE records ask_draft.discarded (:52). getReferralFlowHealth (server/db.ts:4856-4917) already reads operationalActivityLogs in the window for sign-in events (:4884-4886) and calls buildActivationFunnel (:4915), but has no query for ask_draft.saved. Real-seeker scope exists: shared/activationFunnel.ts:203-218 excludes sandbox, operator domains and admin/suspended seekers through isDemandEligibleSeeker (shared/companyDemand.ts:83-87); sign-in step counts distinct seeker-plane people (:220-253). D-937 kept ask_drafted unmeasured so a job-link preview (ask_link_valid) is never mapped to it (docs/plans/ANALYTICS-funnel-visit.md:65,103,114,146); ask_draft.saved is the actual draft save, not a preview. Fix per packet: optional draftSaves input rows { actorUserId, createdAt, role, userSuspended, personSuspended } on ActivationFunnelInput; builder counts distinct in-window real-seeker accounts with a save (not sandbox, isDemandEligibleSeeker), marks ask_drafted measured, repeats count once; getReferralFlowHealth adds one bounded query for action ask_draft.saved outcome success createdAt >= activationSince joined to users and canonicalPeople (no metadata/note/email); GoalAdminFlowHealth subtitle names the source and keeps 'Not measured' when measured false; red-first shared/activationFunnel.test.ts, client flowHealth.goal.test.tsx and server/flowHealth.test.ts. No schema or migration (rows and timestamps already exist); activationFunnelSchema unchanged; no switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ADMIN-funnel-ask-drafted.md."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "AGENT-ACT-pitch-card",
+  "title": "An agent acting for a seeker cannot read the strictly shaped pitch-card prefill the /ask panel builds from — server/pitchCardRoutes.ts:7-8 says GET /api/pitch-card is the agent read path under the person's own grant (D-443), but the route resolves the session only (server/_core/index.ts:408, server/pitchCardRoutes.ts:94-101) and ignores the grant bearer (live 401 \"Sign in to see your pitch card details\" with a well-formed unknown swa_ key while /api/agent/v1/me answers 401 \"This agent key is not valid\"), no /api/agent/v1/pitch-card route exists (live 404; 163 agent routes, none pitch-card), and llms.txt/llms-full.txt never mention it — add GET /api/agent/v1/pitch-card (any live grant, same load and shapePitchCardPrefill, strict pitchCardPrefillResponseSchema, outcome-only audit), fix the comment, document both llms files and pin both (D-49000, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "status": "done",
+  "syncedTo": "D-49000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-pitch-card.md",
+  "lane": "agent-act-pitch-card",
+  "branch": "agent/queue/agent-act-pitch-card",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "server/pitchCardRoutes.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentPitchCard.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-pitch-card.md",
+    "docs/plans/rows/49000-AGENT-ACT-pitch-card.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — a person's action with no agent path), 30 Dec 2026, origin/main 0cc14672bb; live reads on https://skipwait.me (API commit e9905f70c7). Evidence: /ask mounts PitchCardPanel (client/src/pages/Ask.tsx:333) and the Explore ask drawer too (client/src/pages/explore/AskDrawer.tsx:415); PitchCardPanel.tsx:41-80 fetches PITCH_CARD_PATH GET /api/pitch-card (shared/pitchCard.ts:12) through the session and builds the device-only card from the strict prefill { prefill: { skills, currentCompany, targetRoles, location } } (pitchCardPrefillSchema / pitchCardPrefillResponseSchema, shared/pitchCard.ts:108-119). server/pitchCardRoutes.ts:69-91 shapes the profiles row through shapePitchCardPrefill (skills split/deduped, openTo JSON parsed to targetRoles, location fallback searchCity, blanks empty, HTML/control chars dropped); :94-101 is the session-only GET; :7-8 says 'The same endpoint is the agent read path under the person's own grant (D-443)'. registerPitchCardRoutes(app, { resolveIdentity }) at server/_core/index.ts:408 passes the session resolver only, never the grant bearer (pattern server/referrerSearchRoutes.ts:178-186). server/seekerAgentRoutes.ts registers 163 /api/agent/v1/* routes and none is /pitch-card (0 matches for pitch-card); client/public/llms.txt and llms-full.txt never mention a pitch card (0 matches). Live probes 30 Dec 2026 with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/me 401 {\"error\":\"This agent key is not valid\"} (control); GET /api/pitch-card 401 {\"error\":\"Sign in to see your pitch card details\"} (session-only, bearer ignored); GET /api/agent/v1/profile 401 {\"error\":\"This agent key is not valid\"}; GET /api/agent/v1/pitch-card 404 {\"error\":\"Not found\"}; GET /api/health/ready 200 commitSha e9905f70c73b9b5793f83756dce4071b05ca4bad. Counterargument: /api/agent/v1/profile returns the raw profile row (skills, company, openTo, location, searchCity) so an assistant can derive most of the prefill, but the route comment promises the shaped prefill and the capabilities. Not covered 30 Dec 2026 (rows, decisions and all open PR files checked): the only row naming the pitch card is done row 1038-PITCH-card; no row, packet, decision or open PR names an agent pitch-card path and no open PR touches server/pitchCardRoutes.ts or client/src/components/pitch-card/. Fix per packet docs/plans/AGENT-ACT-pitch-card.md: add GET /api/agent/v1/pitch-card in server/seekerAgentRoutes.ts (any live grant, deps.enabled 404, agentGuard, 60/min limiter, same loadPitchCardPrefill/shapePitchCardPrefill on grant.userId, strict pitchCardPrefillResponseSchema, 503 AGENT_ERROR.pitchCardUnavailable, audit agent.pitch_card_read outcome only); wire pitchCard dep in server/seekerAgentDeps.ts; export single loadPitchCardPrefill from server/pitchCardRoutes.ts and fix the false comment at :7-8; add AGENT_ERROR.pitchCardUnavailable in shared/seekerAgents.ts; red-first server/seekerAgentPitchCard.test.ts; document route and acting sentence in client/public/llms.txt and client/public/llms-full.txt (D-9995 parity) and pin both in scripts/llmsTxt.test.ts. No change to the person route, shared/pitchCard.ts schemas, UI, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking. Packet docs/plans/AGENT-ACT-pitch-card.md."
+}

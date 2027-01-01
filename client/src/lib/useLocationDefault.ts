@@ -1,12 +1,14 @@
-// D-514: a seeker who has never chosen a location sees jobs in their own country first. The country comes
-// from the connection (Cloudflare's edge country, read by our server), is saved like a typed place with
-// source "network", and is named under the box so it is never a hidden filter. A box the seeker emptied
-// stays empty: "cleared" is remembered and never refilled.
+// D-514/D-1122: a seeker who has never chosen a location sees jobs in their own country first. The country
+// comes from the connection (Cloudflare's edge country, read by our server), is saved like a typed place with
+// source "network", and is named under the box so it is never a hidden filter. A chosen place filters the
+// list (location); a guessed place only ranks it (loc, locDefault=1) and the rest stays listed. A box the
+// seeker emptied stays empty: "cleared" is remembered and never refilled.
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { defaultLocationResponseSchema, type DefaultLocationResponse } from "@shared/locationDefault";
 import { savePreferredLocation, usePreferredLocation, usePreferredLocationSource } from "./preferredLocation";
 import { takePrefetchedExplore } from "./explorePrefetch";
+import { withTimeBound } from "@/lib/abortSignals";
 
 export const LOCATION_DEFAULT_QUERY_KEY = ["location-default"] as const;
 
@@ -18,17 +20,20 @@ export const LOCATION_DEFAULT_TIMEOUT_MS = 2500;
 // that main.tsx logged as "[API Query Error] TimeoutError: signal timed out" on /explore.
 async function fetchLocationDefault(signal: AbortSignal): Promise<DefaultLocationResponse> {
   const prefetched = takePrefetchedExplore("location");
-  const bounded = typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function"
-    ? AbortSignal.any([signal, AbortSignal.timeout(LOCATION_DEFAULT_TIMEOUT_MS)]) : signal;
+  // WEBAPP-61 (24 Dec 2026): the guard this replaces dropped the deadline entirely on Safari before 17.4,
+  // which silently unbound the lookup on exactly the phones that needed the bound. withTimeBound keeps it.
+  const bound = withTimeBound(LOCATION_DEFAULT_TIMEOUT_MS, signal);
   try {
     const response = prefetched
       ? await Promise.race([prefetched, new Promise<null>(resolve => setTimeout(() => resolve(null), LOCATION_DEFAULT_TIMEOUT_MS))])
-      : await fetch("/api/locations/default", { signal: bounded, credentials: "same-origin" });
+      : await fetch("/api/locations/default", { signal: bound.signal, credentials: "same-origin" });
     if (!response || !response.ok) return { place: null };
     const parsed = defaultLocationResponseSchema.safeParse(await response.json());
     return parsed.success ? parsed.data : { place: null };
   } catch {
     return { place: null };
+  } finally {
+    bound.done();
   }
 }
 

@@ -1,0 +1,22 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-no-transition-scope.md",
+  "syncedTo": "D-1313",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "ADMIN-baseline-no-transition-scope",
+  "title": "The D-018 baseline 'Asks with no state-machine record' data-quality row counts in-window operator-domain, admin-role and suspended asks: count the same real-ask cohort as the weekly table",
+  "lane": "admin-baseline-no-transition-scope",
+  "branch": "agent/queue/admin-baseline-no-transition-scope",
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaselineSource.ts",
+    "server/flowBaselineNoTransition.test.ts",
+    "docs/plans/ADMIN-baseline-no-transition-scope.md",
+    "docs/plans/tasks/1488-ADMIN-baseline-no-transition-scope.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-727, D-800, D-910, D-153, D-437, D-200), 27 Dec 2026, main f65fbc957. Code read: buildFlowBaseline reads source.countRequestsWithoutTransitions(windowStartMs) (server/flowBaseline.ts:64-66) and reports it as the asks_without_transition data-quality row (:255-259); drizzleFlowBaselineSource.countRequestsWithoutTransitions (server/flowBaselineSource.ts:67-78) filters only isNull(referralTransitionEvents.id), gte(createdAt, sinceMs) and ne(jobSeekerId, sandboxSeekerId), never joining users/canonicalPeople or reading role/suspended/company domain; the weekly table, latency, north-star share, expiries, waiting demand and the sibling companies_off_directory row (D-910) apply isRealAsk (!operatorSet.has(domain) && !operatorSet.has(companyKey(domain)) && isDemandEligibleSeeker(request), server/flowBaseline.ts:108-110; shared/companyDemand.ts:83-87), which rejects admin role and suspended user/person. D-910's comment at :247-248 already says data-quality rows count the same real-ask cohort inside the window as the weekly table. Reproduced 27 Dec 2026 in Vitest with the in-memory drizzle testkit on main f65fbc957: clock 2026-12-27 12:00 UTC, operatorDomains [skipwait.me], listed acme.com, seven asks (real in-window, skipwait.me operator domain, admin role, suspended user, suspended canonical person, sandbox seeker, 60-day-old real) with no transitions -> source.countRequestsWithoutTransitions(NOW-28d) = 5, buildFlowBaseline weekly asks = 1, dataQuality asks_without_transition count = 5; real-ask answer = 1. Panel says 'Every data-quality check passed in this window.' when empty (client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:108-109). Fix per packet docs/plans/ADMIN-baseline-no-transition-scope.md: in buildFlowBaseline compute the count from the already-loaded requests and windowed transitions with isRealAsk (transitionedIds set, requests with createdAt >= windowStartMs and no transition), remove the duplicate SQL method from FlowBaselineSource/drizzleFlowBaselineSource, update the hint to name the scope, red-first tests in server/flowBaselineNoTransition.test.ts via buildFlowBaseline(drizzleFlowBaselineSource(db)) for the seven-ask fixture (1), an added transition-less real ask (2), a transitioned real ask (not counted) and the D-727 case (1). Shares server/flowBaseline.ts and server/flowBaselineSource.ts with ADMIN-baseline-hired-outcome (todo) and the in-flight ADMIN-baseline-paid-subscribers registration (PR #5855). No schema, migration, API shape, panel copy, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. No row or open PR covered it at registration (board 1,589 rows, main f65fbc957).",
+  "tier": 2
+}

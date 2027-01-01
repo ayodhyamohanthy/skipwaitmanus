@@ -106,4 +106,8 @@ dependency, price, money, login method, identity, privacy, legal-text or ranking
 
 ## Status
 
-- EXPLORE-company-touch-targets: todo — registered by CEO review (D-PENDING) — 2026-12-22.
+- EXPLORE-company-touch-targets: done — 606ea47c0 — DeepSeek V4.1 Flash 1214 · 9291 (takeover of new-provider-17/gpt-6.1-sol · f64b) — 2026-12-22 — branch agent/queue/explore-company-touch-targets.
+- Implementation: the "Company dashboard" link and the claim-row `ReferrerVerifyLink` in `ExploreCompany.tsx`, and the `ReferrerVerifyLink` help links in `CompanyDemandLine.tsx` and `CompanyDemandList.tsx`, carry `max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center` (44x44 on phone widths below 641px; desktop classes untouched), keeping copy, hrefs, click events and layout unchanged.
+- Red-first tests: `client/src/pages/explore/companyTouchTargets.test.tsx` (8 cases) failed 8/8 against the base source files (missing phone classes) and passes 8/8 after; the 19 affected company/demand/explore suites pass 397/397.
+- Captures and measured boxes (`design/goal-ui/captures/explore-company-touch-targets/PROOF.md`, `results.json`): at 320x568 and 390x844 on `/explore/wipro` "Company dashboard" is 128.5x44 and "Work at Wipro? Verify your work email" is 234.9x44 (0 failures, 0 overflow); the `/explore` demand-list verify link is 288x44 / 308.1x44; at 1280x900 the boxes stay 128.5x16, 234.9x20 and 308.1x16 (desktop layout unchanged).
+- Gate: `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 31,087 passed / 70 skipped with 7 failed files that are the 4 known macOS script flakes (`branchHygiene`, `classifyCiChange`, `syncClone`, `syncTidy`) and 3 load flakes that pass alone (`explore`, `JobsResultsPage`, `atsEmployerRoutes`, 165/165).

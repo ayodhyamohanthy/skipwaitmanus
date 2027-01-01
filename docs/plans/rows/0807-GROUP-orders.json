@@ -1,0 +1,25 @@
+{
+  "id": "GROUP-orders",
+  "title": "Group Plan: buyer-owned drafts and immutable orders with initial seats and safe one-seat additions",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-orders",
+  "branch": "agent/queue/group-orders",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [
+    "GROUP-schema"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "server/groupPlanStore.ts",
+    "server/groupPlanStore.test.ts",
+    "server/groupPlanOrders.ts",
+    "server/groupPlanOrders.test.ts",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet section 6.4. Typed repositories, immutable snapshot/fingerprint and allocation ownership. Same-key additions count once; a failed addition changes no original seat; foreign group/order/allocation 404. No account-existence answer or wallet grant. Red-first real store races/rollback plus buyer/candidate isolation; no production commercial default. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+  "priority": "P1",
+  "priorityBy": "D-542"
+}

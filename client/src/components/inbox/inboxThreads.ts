@@ -8,8 +8,9 @@ import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatus
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
+import { takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
-import { setPrefetchHint } from "@/components/referrer-home/referrerData";
+import { setPrefetchHint } from "@/components/referrer-home/referrerApi";
 
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 
@@ -203,19 +204,28 @@ export async function fetchAskingRows(getToken: TokenSource): Promise<AskingRow[
   return (await getList("/api/company-referrals/mine", getToken, askingListSchema, "We could not load your referral requests", takePrefetchedInboxMine())).requests;
 }
 
-/** New asks (the review queue) plus decided ones you handled. */
-export async function fetchReferringRows(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[] }> {
+/** New asks (the review queue), the pending asks you saved, and decided ones you handled. */
+export async function fetchReferringRows(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[]; saved: ReferringRow[] }> {
   const fallback = "We could not load your referrer conversations";
-  const [fresh, completed] = await Promise.all([
+  const [fresh, completed, saved] = await Promise.all([
     getList("/api/company-referrals/inbox?scope=new", getToken, referringListSchema, fallback),
     getList("/api/company-referrals/inbox?scope=completed", getToken, referringListSchema, fallback),
+    getList("/api/company-referrals/inbox?scope=saved", getToken, referringListSchema, fallback),
   ]);
-  return { fresh: fresh.requests, completed: completed.requests };
+  return { fresh: fresh.requests, completed: completed.requests, saved: saved.requests };
+}
+
+/** REFER-inbox-saved-ask: the pending asks the referrer saved (scope=saved), read directly when the bundle lacks them. */
+async function fetchSavedRows(getToken: TokenSource): Promise<ReferringRow[]> {
+  return (await getList("/api/company-referrals/inbox?scope=saved", getToken, referringListSchema, "We could not load your referrer conversations")).requests;
 }
 
 const referringBundleSchema = z.object({
   access: referrerAccessResponseSchema,
   inboxNew: referringListSchema.nullable(),
+  // REFER-inbox-saved-ask: the pending asks the referrer saved. The home bundle carries the section; the early
+  // access?inbox=1 bundle does not, so an absent or failed section is read from the saved scope, never as empty.
+  inboxSaved: referringListSchema.nullish(),
   inboxCompleted: referringListSchema.nullable(),
 });
 
@@ -224,13 +234,30 @@ const referringBundleSchema = z.object({
  * for them alongside the access check instead of after it. The server reads no inbox for an unverified account, which
  * gets no rows here; a list the bundle could not load falls back to the separate reads.
  */
-export async function fetchReferringRowsWithVerdict(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[] }> {
+export async function fetchReferringRowsWithVerdict(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[]; saved: ReferringRow[] }> {
   const started = await startedInboxBundle(getToken, true);
+  if (!started) {
+    // PERF-phone-budget-2500-next: /inbox starts the two list reads with the HTML beside the access check, so
+    // the inbox does not wait for the bundle's server-side access-then-lists order.
+    const earlyFresh = takePrefetchedQueue("fresh");
+    const earlyCompleted = takePrefetchedQueue("completed");
+    const earlySaved = takePrefetchedQueue("saved");
+    if (earlyFresh || earlyCompleted || earlySaved) {
+      const fallback = "We could not load your referrer conversations";
+      const [fresh, completed, saved] = await Promise.all([
+        getList("/api/company-referrals/inbox?scope=new", getToken, referringListSchema, fallback, earlyFresh),
+        getList("/api/company-referrals/inbox?scope=completed", getToken, referringListSchema, fallback, earlyCompleted),
+        getList("/api/company-referrals/inbox?scope=saved", getToken, referringListSchema, fallback, earlySaved),
+      ]);
+      return { fresh: fresh.requests, completed: completed.requests, saved: saved.requests };
+    }
+  }
   const bundle = started ?? await getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, "We could not load your referrer conversations");
-  if (!isVerifiedReferrer(bundle.access)) return { fresh: [], completed: [] };
+  if (!isVerifiedReferrer(bundle.access)) return { fresh: [], completed: [], saved: [] };
   setPrefetchHint(true);
   if (!bundle.inboxNew || !bundle.inboxCompleted) return fetchReferringRows(getToken);
-  return { fresh: bundle.inboxNew.requests, completed: bundle.inboxCompleted.requests };
+  const saved = bundle.inboxSaved ? bundle.inboxSaved.requests : await fetchSavedRows(getToken);
+  return { fresh: bundle.inboxNew.requests, completed: bundle.inboxCompleted.requests, saved };
 }
 
 type ReferringBundle = z.infer<typeof referringBundleSchema>;

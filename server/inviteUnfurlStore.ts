@@ -6,7 +6,7 @@ import {
   type InviteUnfurlRequest, type InviteUnfurlResponse,
 } from "../shared/inviteUnfurl";
 import { byorLinkEnabled } from "./askInvites";
-import { getDb, getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink } from "./db";
+import { getDb, getPublicReferralShareCard, getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink } from "./db";
 
 export interface WaitingInviteUnfurlRow {
   linkStatus: string;
@@ -29,6 +29,19 @@ export async function readInviteUnfurlMetadata(link: InviteUnfurlRequest, nowMs 
   if (link.kind === "invite" && !byorLinkEnabled()) return INVITE_UNFURL_UNAVAILABLE;
   const db = await getDb();
   if (!db) throw new Error("Invite unfurl store unavailable");
+
+  // SHARE-unfurl-company (#97): a share card's public payload carries only its company domain, so
+  // the preview names that company when the directory lists it and the domain itself when it does
+  // not. No referrer, seeker, role or note is read or shown.
+  if (link.kind === "share") {
+    const card = await getPublicReferralShareCard(link.token);
+    if (!card) return INVITE_UNFURL_UNAVAILABLE;
+    const domain = card.companyDomain.trim().toLowerCase();
+    const [company] = await db.select({ slug: companies.slug, name: companies.name })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId))
+      .where(and(eq(companyDomains.domain, domain), eq(companies.status, "listed"))).limit(1);
+    return { available: true, company: company ?? { name: domain } };
+  }
 
   if (link.kind === "invite") {
     const [row] = await db.select({

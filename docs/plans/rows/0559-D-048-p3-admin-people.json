@@ -1,0 +1,23 @@
+{
+  "id": "D-048-p3-admin-people",
+  "title": "W6 /admin/users (suspension, identity) and /admin/privacy-requests",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-admin.md",
+  "tier": 1,
+  "lane": "d048-admin-people",
+  "branch": "agent/queue/d048-p3-admin-people",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-p3-admin",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/AdminUsers.tsx",
+    "client/src/pages/AdminPrivacyRequests.tsx",
+    "client/src/pages/goal/admin-people/**",
+    "design/goal-ui/captures/admin-people/**"
+  ],
+  "note": "Implementation row from the D-048-admin.md packet (AYO-11 design lane). flag: goalSurfaceOn('admin-people').",
+  "epic": "D-048-p3"
+}

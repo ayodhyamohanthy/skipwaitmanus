@@ -4,7 +4,7 @@
 // keeps its scroll position, detail screens get a back arrow, and a pull at
 // the top re-reads the screen's data. Switch off, nothing changes.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
@@ -137,5 +137,47 @@ describe("switch on", () => {
     const css = readFileSync(join(__dirname, "..", "..", "index.css"), "utf8");
     expect(css).toMatch(/\[data-mobile-app-shell\] \[data-goal-bottom-bar\]\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom/);
     expect(css).toMatch(/::view-transition-(old|new)\(root\)[^{]*\{[^}]*animation-duration:\s*200ms/);
+  });
+});
+
+describe("bottom bar layout shift (#5412)", () => {
+  it("holds the fifth tab slot while the lazy More chunk loads, so the four tabs never narrow", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.resetModules();
+    vi.doMock("./GoalMoreMenu", async () => {
+      await gate;
+      return vi.importActual<typeof import("./GoalMoreMenu")>("./GoalMoreMenu");
+    });
+    try {
+      const { GoalShell: FreshGoalShell } = await import("./GoalShell");
+      (await import("@shared/mobileApp")).setMobileAppShellForTests(true);
+      renderAt("/explore", <FreshGoalShell {...PROPS}><p>page</p></FreshGoalShell>);
+      const bar = bottomBar();
+      const links = Array.from(bar.querySelectorAll("a"));
+      expect(links).toHaveLength(4);
+      for (const link of links) expect(link.className).toContain("flex-1");
+      // From first paint the bar already occupies five equal slots: four tabs and the More placeholder.
+      expect(bar.children).toHaveLength(5);
+      const placeholder = Array.from(bar.children).find(child => child.tagName !== "A");
+      if (!placeholder) throw new Error("the pending More tab slot is missing from the bottom bar");
+      expect(placeholder.getAttribute("aria-hidden")).toBe("true");
+      expect(placeholder.getAttribute("role")).toBeNull();
+      expect(placeholder.textContent).toBe("");
+      expect(placeholder.querySelector("a, button, input, select, textarea, [tabindex], [role]")).toBeNull();
+      expect(placeholder.className).toContain("flex-1");
+
+      await act(async () => { release(); });
+      await waitFor(() => expect(within(bar).queryByRole("button", { name: "More" })).not.toBeNull());
+      expect(bar.children).toHaveLength(5);
+      expect(Array.from(bar.children).filter(child => child.tagName !== "A")).toHaveLength(1);
+      expect(bar.querySelector(":scope > [aria-hidden='true']")).toBeNull();
+      const settledLinks = Array.from(bar.querySelectorAll("a"));
+      expect(settledLinks).toHaveLength(4);
+      for (const link of settledLinks) expect(link.className).toContain("flex-1");
+    } finally {
+      vi.doUnmock("./GoalMoreMenu");
+      vi.resetModules();
+    }
   });
 });

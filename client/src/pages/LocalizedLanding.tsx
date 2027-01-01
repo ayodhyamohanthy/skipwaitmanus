@@ -2,12 +2,15 @@
 // Only the two locale routes load this chunk; English / keeps its own lazy Home chunk.
 import Home from "./Home";
 import { LandingContentProvider } from "@/lib/landingLocale";
+import { LandingLocaleProvider } from "@/lib/landingLocaleCode";
 import { landingContentFor } from "@shared/landingLocales";
 
 export default function LocalizedLanding({ locale }: { locale: "es" | "pt-BR" }) {
   return (
-    <LandingContentProvider value={landingContentFor(locale)}>
-      <Home />
-    </LandingContentProvider>
+    <LandingLocaleProvider value={locale}>
+      <LandingContentProvider value={landingContentFor(locale)}>
+        <Home />
+      </LandingContentProvider>
+    </LandingLocaleProvider>
   );
 }

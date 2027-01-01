@@ -79,7 +79,7 @@ describe("My asks pending states", () => {
     expect(screen.getByText("Expires in 6 days")).toBeTruthy();
     // The count comes from createdAt, not a server expiresAt that would extend it.
     expect(screen.getByText("Expires in 3 days")).toBeTruthy();
-    expect(document.querySelector("main")?.textContent).not.toContain("Ref-");
+    expect(document.querySelector('[data-skipwait-screen="my-requests"]')?.textContent).not.toContain("Ref-");
   });
 
   it("names the D-047 hold and the D-034 free wait on their rows, with no countdown", async () => {
@@ -112,7 +112,7 @@ describe("My asks pending states", () => {
     const ask = { ...pendingRequest, id: 41, referrerId: null, queueStatus: null, createdAt: new Date(now - day).toISOString(), updatedAt: new Date(now - day).toISOString() };
     stubRequests([ask], { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: { id: "momentum", label: "Momentum", openRequests: 15 } });
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 1 of 3 · Free plan");
     expect(screen.queryByText(/All 3 slots are in use/)).toBeNull();
   });
 
@@ -136,7 +136,8 @@ describe("My asks pending states", () => {
     stubRequests(asks, { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: null });
     renderPage();
     const lead = await screen.findByText(/All 3 slots are in use\./);
-    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw an ask.");
+    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer or withdraw a request.");
+    expect(lead.closest('[role="status"]')?.textContent).not.toContain("withdraw an ask");
     expect(screen.queryByRole("link", { name: "See plans" })).toBeNull();
   });
 
@@ -146,6 +147,9 @@ describe("My asks pending states", () => {
       if (String(url).includes("/api/credits/summary")) return { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
       if (String(url).includes("/api/trust/score-summary")) return { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) };
       if (String(url).includes("/api/chargebee/banded/offer")) return { ok: true, status: 200, json: async () => ({ onSale: false }) };
+      // Key the failure to this page's own endpoint: the shell fetches its own chrome (the Alerts count,
+      // the credits summary) and any of those must not consume this page's first attempt.
+      if (!String(url).includes("/company-referrals/mine")) return { ok: true, status: 200, json: async () => ({}) };
       attempts += 1;
       return attempts === 1
         ? { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }
@@ -203,7 +207,8 @@ describe("My asks pending states", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let release: (() => void) | undefined;
     vi.stubGlobal("fetch", vi.fn((url: string) => {
-      if (String(url).includes("/api/credits/summary")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) });
+      // The shell's deferred chrome (credits, alerts) must not overwrite this page's pending release.
+      if (!String(url).includes("/company-referrals/mine")) return Promise.resolve({ ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 }, notifications: [], unreadCount: 0 }) });
       return new Promise(resolve => { release = () => resolve({ ok: true, status: 200, json: async () => ({ requests: [] }) }); });
     }));
     renderPage();

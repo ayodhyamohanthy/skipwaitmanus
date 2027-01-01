@@ -1,0 +1,246 @@
+diff --git a/client/src/lib/sentry.ts b/client/src/lib/sentry.ts
+--- a/client/src/lib/sentry.ts
++++ b/client/src/lib/sentry.ts
+@@ -1,4 +1,4 @@
+-import * as Sentry from "@sentry/react";
++import type * as SentryTypes from "@sentry/react";
+ import { staleChunkReloadStarted } from "@/lib/lazyWithReload";
+ import {
+   scrubTelemetryBreadcrumb,
+@@ -22,6 +22,14 @@
+ 
+ let initialized = false;
+ /**
++ * PERF-sentry-dynamic-import: the SDK used to be a static import, which put its ~91KB into goal-common and made
++ * every route evaluate it during boot even though #5932 had already deferred only its init. It is imported on
++ * demand now, so its bytes live in their own chunk and the boot task never parses them. Nothing that captures an
++ * error waits on it: captures raised before it lands go into the buffer below and are delivered on init, which is
++ * the same path the deferred init already used.
++ */
++let sdk: typeof import("@sentry/react") | null = null;
++/**
+  * PERF-jobs-script-budget: a capture made before the SDK is initialised used to be dropped (`if (!initialized) return`),
+  * which is why the init could not simply be deferred to idle. Boot errors are exactly the ones worth keeping, so they
+  * are held here and delivered the moment init succeeds. The cap keeps a page that never initialises - no DSN, our own QA
+@@ -32,7 +40,7 @@
+ function flushPendingCaptures(): void {
+   while (pendingCaptures.length) {
+     const next = pendingCaptures.shift();
+-    if (next) Sentry.captureException(next.error, next.context ? { extra: next.context } : undefined);
++    if (next && sdk) sdk.captureException(next.error, next.context ? { extra: next.context } : undefined);
+   }
+ }
+ 
+@@ -154,7 +162,7 @@
+ }
+ 
+ /** Tests only: a capturing transport, so a privacy test sees exactly what would be sent. */
+-export type ClientSentryTestOverrides = Pick<Sentry.BrowserOptions, "transport">;
++export type ClientSentryTestOverrides = Pick<SentryTypes.BrowserOptions, "transport">;
+ 
+ /**
+  * D-1110: a page file the deploy replaced fails as "Failed to fetch dynamically imported module" and the app
+@@ -199,8 +207,14 @@
+   }
+ }
+ 
+-export function initClientSentry(overrides: ClientSentryTestOverrides = {}): boolean {
+-  if (initialized || typeof window === "undefined") return initialized;
++/**
++ * Loads the SDK and initialises it. Async since PERF-sentry-dynamic-import: the import cannot settle
++ * synchronously, so the answer is a promise. Returns false, without importing anything, when this page must not
++ * report at all - our own QA walks, a headless browser, a build with no DSN.
++ */
++export async function initClientSentry(overrides: ClientSentryTestOverrides = {}): Promise<boolean> {
++  if (initialized) return true;
++  if (typeof window === "undefined") return false;
+   // Our own QA walks mark the page before it boots; they never report as production user errors.
+   if (window.__swQaTraffic === true) return false;
+   if (HEADLESS_BROWSER.test(typeof navigator === "undefined" ? "" : navigator.userAgent)) return false;
+@@ -209,7 +223,17 @@
+   const origin = window.location.origin;
+   const scrubUrl = (value: string) => scrubClientTelemetryUrl(value, origin);
+   const shellSha = (import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined) || undefined;
+-  Sentry.init({
++  let loadedSdk: typeof import("@sentry/react");
++  try {
++    loadedSdk = await import("@sentry/react");
++  } catch {
++    // A blocked or failed chunk is not a page failure: the app keeps running and reports nothing.
++    return false;
++  }
++  // A second call that resolved while this one was loading leaves the first init in place.
++  if (initialized) return true;
++  sdk = loadedSdk;
++  loadedSdk.init({
+     dsn,
+     release: shellSha,
+     environment: window.location.hostname === "localhost" ? "development" : "production",
+@@ -248,7 +272,7 @@
+ // Every field that can echo a page URL, a request or a caught error goes
+ // through the same scan, so a token cannot ride in beside the event URL
+ // (D-090 post-fix regression round).
+-function scrubEvent(event: Sentry.ErrorEvent, origin: string): Sentry.ErrorEvent {
++function scrubEvent(event: SentryTypes.ErrorEvent, origin: string): SentryTypes.ErrorEvent {
+   if (typeof event.message === "string") event.message = scrubSentryText(event.message);
+   if (typeof event.transaction === "string") event.transaction = scrubSentryText(event.transaction);
+   if (event.tags) event.tags = scrubDeepValue(event.tags, scrubSentryText) as typeof event.tags;
+@@ -277,7 +301,7 @@
+     if (pendingCaptures.length < PENDING_CAPTURE_LIMIT) pendingCaptures.push({ error, context });
+     return;
+   }
+-  Sentry.captureException(error, context ? { extra: context } : undefined);
++  sdk?.captureException(error, context ? { extra: context } : undefined);
+ }
+ 
+ export function isClientSentryActive(): boolean {
+@@ -288,7 +312,7 @@
+ // dashboard can be verified without throwing real errors. Returns whether
+ // an event was queued.
+ export function testClientSentry(): boolean {
+-  if (!initialized) return false;
+-  Sentry.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
++  if (!initialized || !sdk) return false;
++  sdk.captureException(new Error("Sentry client test event"), { extra: { source: "manual-test" } });
+   return true;
+ }
+diff --git a/client/src/lib/sentry.test.ts b/client/src/lib/sentry.test.ts
+--- a/client/src/lib/sentry.test.ts
++++ b/client/src/lib/sentry.test.ts
+@@ -3,8 +3,8 @@
+ import { captureClientError, initClientSentry, isClientSentryActive, scrubClientTelemetryUrl, scrubSentryUrl } from "./sentry";
+ 
+ describe("client Sentry wiring", () => {
+-  it("stays inactive without VITE_SENTRY_DSN and never throws", () => {
+-    expect(initClientSentry()).toBe(false);
++  it("stays inactive without VITE_SENTRY_DSN and never throws", async () => {
++    expect(await initClientSentry()).toBe(false);
+     expect(isClientSentryActive()).toBe(false);
+     expect(() => captureClientError(new Error("boom"))).not.toThrow();
+   });
+@@ -54,7 +54,7 @@
+     vi.resetModules();
+     const Sentry = await import("@sentry/react");
+     const fresh = await import("./sentry");
+-    expect(fresh.initClientSentry()).toBe(true);
++    expect(await fresh.initClientSentry()).toBe(true);
+     const envelopes: string[] = [];
+     Sentry.getClient()?.on("beforeEnvelope", envelope => { envelopes.push(JSON.stringify(envelope)); });
+     await run();
+@@ -91,7 +91,7 @@
+     vi.resetModules();
+     const Sentry = await import("@sentry/react");
+     const fresh = await import("./sentry");
+-    expect(fresh.initClientSentry()).toBe(true);
++    expect(await fresh.initClientSentry()).toBe(true);
+     const envelopes: string[] = [];
+     Sentry.getClient()?.on("beforeEnvelope", envelope => { envelopes.push(JSON.stringify(envelope)); });
+     Sentry.captureEvent(event as Parameters<typeof Sentry.captureEvent>[0]);
+diff --git a/client/src/lib/sentryBootBuffer.test.ts b/client/src/lib/sentryBootBuffer.test.ts
+--- a/client/src/lib/sentryBootBuffer.test.ts
++++ b/client/src/lib/sentryBootBuffer.test.ts
+@@ -28,7 +28,7 @@
+     captureClientError(bootError, { source: "window.onerror" });
+     expect(captureException).not.toHaveBeenCalled();
+ 
+-    expect(initClientSentry()).toBe(true);
++    expect(await initClientSentry()).toBe(true);
+     expect(captureException).toHaveBeenCalledTimes(1);
+     expect(captureException.mock.calls[0][0]).toBe(bootError);
+     expect(captureException.mock.calls[0][1]).toEqual({ extra: { source: "window.onerror" } });
+@@ -40,7 +40,7 @@
+     const second = new Error("second");
+     captureClientError(first);
+     captureClientError(second);
+-    initClientSentry();
++    await initClientSentry();
+     expect(captureException.mock.calls.map(call => call[0])).toEqual([first, second]);
+   });
+ 
+@@ -48,13 +48,13 @@
+     vi.stubEnv("VITE_SENTRY_DSN", "");
+     const { captureClientError, initClientSentry } = await import("./sentry");
+     for (let i = 0; i < 40; i++) captureClientError(new Error(`e${i}`));
+-    expect(initClientSentry()).toBe(false);
++    expect(await initClientSentry()).toBe(false);
+     expect(captureException).not.toHaveBeenCalled();
+   });
+ 
+   it("goes straight out once the SDK is up, as before", async () => {
+     const { captureClientError, initClientSentry } = await import("./sentry");
+-    initClientSentry();
++    await initClientSentry();
+     const later = new Error("after init");
+     captureClientError(later);
+     expect(captureException).toHaveBeenCalledTimes(1);
+diff --git a/client/src/lib/sentryPrivacy.test.ts b/client/src/lib/sentryPrivacy.test.ts
+--- a/client/src/lib/sentryPrivacy.test.ts
++++ b/client/src/lib/sentryPrivacy.test.ts
+@@ -25,7 +25,7 @@
+     });
+     window.history.replaceState({}, "", `/reset-password?token=${TOKEN}#section`);
+     const { captureClientError, initClientSentry } = await import("./sentry");
+-    expect(initClientSentry({ transport })).toBe(true);
++    expect(await initClientSentry({ transport })).toBe(true);
+ 
+     // What the reset page does once it holds the token, then a request with an email in its query string.
+     window.history.replaceState(window.history.state, "", "/reset-password");
+diff --git a/client/src/lib/sentryQaTraffic.test.ts b/client/src/lib/sentryQaTraffic.test.ts
+--- a/client/src/lib/sentryQaTraffic.test.ts
++++ b/client/src/lib/sentryQaTraffic.test.ts
+@@ -16,13 +16,13 @@
+   it("never initializes when the page was opened by our own QA walk", async () => {
+     (window as { __swQaTraffic?: boolean }).__swQaTraffic = true;
+     const { initClientSentry } = await import("./sentry");
+-    expect(initClientSentry()).toBe(false);
++    expect(await initClientSentry()).toBe(false);
+     expect(init).not.toHaveBeenCalled();
+   });
+ 
+   it("initializes as before when the marker is absent, so a real user still reports", async () => {
+     const { initClientSentry } = await import("./sentry");
+-    expect(initClientSentry()).toBe(true);
++    expect(await initClientSentry()).toBe(true);
+     expect(init).toHaveBeenCalledTimes(1);
+   });
+ 
+@@ -31,14 +31,14 @@
+     // that launched Chromium without setting __swQaTraffic. A headless browser is not a person.
+     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/151.0.7922.0 Safari/537.36");
+     const { initClientSentry } = await import("./sentry");
+-    expect(initClientSentry()).toBe(false);
++    expect(await initClientSentry()).toBe(false);
+     expect(init).not.toHaveBeenCalled();
+   });
+ 
+   it("tags the shell sha and a per-tab session id, so a count can be per person and per shell", async () => {
+     vi.stubEnv("VITE_GIT_COMMIT_SHA", "a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618");
+     const { initClientSentry } = await import("./sentry");
+-    expect(initClientSentry()).toBe(true);
++    expect(await initClientSentry()).toBe(true);
+     const options = init.mock.calls[0][0] as { initialScope?: { tags?: Record<string, string> } };
+     expect(options.initialScope?.tags?.shell_sha).toBe("a4f3ebfaa83e6cc5d57f6919ad0aabb23cfee618");
+     expect(options.initialScope?.tags?.session_id).toMatch(/[0-9a-f-]{16,}/);
+diff --git a/client/src/main.tsx b/client/src/main.tsx
+--- a/client/src/main.tsx
++++ b/client/src/main.tsx
+@@ -50,12 +50,14 @@
+   if (typeof idle === "function") idle(task, { timeout: 2000 });
+   else setTimeout(task, 1200);
+ }
+-let clientSentryActive = false;
++// PERF-sentry-dynamic-import: initClientSentry now imports the SDK itself, so its ~91KB is fetched here rather
++// than evaluated with the entry. Nothing waits on it: captures raised first are buffered and delivered on init.
+ scheduleIdle(() => {
+-  clientSentryActive = initClientSentry();
+-  if (import.meta.env.DEV) {
+-    console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
+-  }
++  void initClientSentry().then(active => {
++    if (import.meta.env.DEV) {
++      console.info(`[Sentry] client reporting ${active ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
++    }
++  });
+ });
+ // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
+ // letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).

@@ -15,7 +15,7 @@ vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof import("@shared/companySeo")>(),
   COMPANY_SEO_ENABLED: false,
 }));
-vi.mock("@/lib/flags", () => ({ get BONUS_PAGES() { return state.enabled; } }));
+vi.mock("@/lib/flags", () => ({ get BONUS_PAGES() { return state.enabled; }, COMPANY_RESPONSE_SIGNAL: false }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({
     isLoaded: true, isSignedIn: state.signedIn,

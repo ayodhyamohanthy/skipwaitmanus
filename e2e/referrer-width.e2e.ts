@@ -49,6 +49,11 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       const request = route.request();
       const url = new URL(request.url());
       const json = (body: object, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      // Cloudflare Web Analytics beacon (client/index.html, 33f9eb080): an intentional production script, not
+      // app traffic. Answer it locally so this signed-out regression stays hermetic and does not count it.
+      if (url.origin === "https://static.cloudflareinsights.com" && url.pathname === "/beacon.min.js") {
+        return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+      }
       if (url.origin !== ORIGIN) {
         unexpected.push(`Blocked external ${request.method()} ${url.origin}${url.pathname}`);
         return route.abort("blockedbyclient");
@@ -73,15 +78,20 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
       return json({ error: "Unregistered synthetic read" }, 501);
     });
     await page.goto(`${ORIGIN}/referrer`);
-    const main = page.locator("main[data-skipwait-screen]");
+    const main = page.locator("[data-skipwait-screen]");
     await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     // D-973: signed-out /referrer opens no sign-in dialog; its next step goes through the door.
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // CONSENT-shell-mount: the cookie notice is mounted once above every route in App.tsx, so the one dialog this page
+    // carries is that notice - not a sign-in dialog. This page had no notice before the mount moved.
+    const dialogs = page.getByRole("dialog");
+    await expect(dialogs).toHaveCount(1);
+    await expect(dialogs.first()).toHaveAttribute("aria-label", /^Cookie (choices|notice)$/);
+    await expect(page.getByRole("dialog", { name: /sign in|sign-in|log in/i })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Preview incoming referral requests", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await expect(main.getByRole("link", { name: "Set up as a referrer", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await page.evaluate(() => document.fonts.ready);
     const geometry = await page.evaluate(() => {
-      const main = document.querySelector<HTMLElement>("main[data-skipwait-screen]");
+      const main = document.querySelector<HTMLElement>("[data-skipwait-screen]");
       const grid = main?.querySelector<HTMLElement>(":scope > div > section, :scope > section");
       const card = main?.querySelector<HTMLElement>('section[aria-labelledby="goal-next-step-heading"]');
       const button = card?.querySelector<HTMLElement>("[data-g-primary]");
@@ -168,7 +178,11 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await expect(page.getByLabel(/^(Work email|Company email)$/)).toBeVisible();
     await page.goto(`${ORIGIN}/referrer`);
     await page.reload();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // CONSENT-shell-mount: the cookie notice is mounted once above every route, so the one dialog this page carries
+    // after a reload is that notice - not a sign-in dialog, which is what this line used to assert by counting zero.
+    const afterReload = page.getByRole("dialog");
+    await expect(afterReload).toHaveCount(1);
+    await expect(afterReload.first()).toHaveAttribute("aria-label", /^Cookie (choices|notice)$/);
     await expect(main.getByRole("link", { name: "Set up as a referrer", exact: true })).toHaveAttribute("href", "/refer?returnTo=%2Freferrer");
     await writeFile(testInfo.outputPath(`activity-${width}.json`), JSON.stringify({ unexpected, errors, consoleMessages }, null, 2));
     expect(unexpected).toEqual([]);

@@ -1,0 +1,24 @@
+{
+  "id": "AUTH-passkey-first",
+  "title": "Biometrics first: passkey step right after sign-up/first sign-in and a Face ID / fingerprint button first on every sign-in, seekers now and referrers behind their switch",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-passkey-first.md",
+  "tier": 1,
+  "lane": "auth-passkey-first",
+  "branch": "agent/queue/auth-passkey-first",
+  "status": "done",
+  "syncedTo": "D-511",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/goal/GoalPasskeySignIn.tsx",
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/goal/PasskeyStep.tsx",
+    "client/src/pages/goal/sign-in/",
+    "client/src/pages/goal/home/HomeSignedIn.tsx",
+    "client/src/pages/GoalSignIn.tsx",
+    "client/src/_core/auth.tsx",
+    "docs/plans/AUTH-passkey-first.md"
+  ],
+  "note": "Packet docs/plans/AUTH-passkey-first.md (D-495). Passkey step before the D-494 password sheet, one prompt per visit; referrer path gated by REFERRER_PASSKEY_SIGNIN_ENABLED; Playwright virtual-authenticator proof; login pins stay green.",
+  "epic": "AUTH-passkey-first"
+}

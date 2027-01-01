@@ -3,11 +3,12 @@
 // headline and handle only); page visibility is changed on the public page,
 // never here. The "What a referrer sees" summary follows the saved
 // visibility, and a failed load renders its error, never an empty form.
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalFilterChip, GoalNextStep, useOnlineStatus } from "@/components/goal";
 import { asProfileVisibility } from "@/components/profile/profileVisibility";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, TextField, discoverability, requestJson, type ProfileRole } from "./profileParts";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
@@ -15,6 +16,8 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 type Profile = { headline: string | null; company: string | null; workEmailDomain: string | null; workEmailVerifiedAt: string | null; handle: string | null; profileVisibility: string };
 type ProfilePayload = { displayName?: string; profile?: Profile | null; error?: string };
 
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const LINE = "Share the minimum a referrer needs for a useful introduction. You decide what opens, and when.";
 export const GOAL_PAGE = { goalLine: GOAL_LINE } as const;
 
@@ -32,14 +35,14 @@ function SeekerOrReferrerRow({ role, verifiedCompany }: { role: ProfileRole; ver
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-g-hairline pt-4">
         <span className="min-w-0"><strong className="block text-g-label text-g-ink">Resume</strong><small className="block text-g-meta text-g-ink-2">Shared only after you choose and a referral request is accepted.</small></span>
-        <Link href="/ask" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Attach it to a referral request</Link>
+        <Link href="/ask" className="g-hit text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Attach it to a referral request</Link>
       </div>
     );
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-g-hairline pt-4">
       <span className="min-w-0"><strong className="block text-g-label text-g-ink">Company</strong><small className="block text-g-meta text-g-ink-2">{verifiedCompany ? `${verifiedCompany} · verified by work email` : "No verified company yet."}</small></span>
-      {verifiedCompany ? null : <Link href="/verify" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
+      {verifiedCompany ? null : <Link href="/verify?returnTo=%2Fprofile" className="text-g-meta text-g-ink underline underline-offset-[3px] hover:no-underline">Verify your work email</Link>}
     </div>
   );
 }
@@ -106,18 +109,25 @@ export default function GoalProfile() {
   };
 
   const shell = (children: React.ReactNode, screen = "profile") => (
-    <main data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="profile" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalHeader line={LINE} />
       {children}
-    </main>
+    </div>
   );
 
   if (!isSignedIn) {
     return shell(
       <div className="mt-6 max-w-[620px]">
-        <GoalNextStep reason="Sign in to choose what referrers see about you.">
+        <GoalNextStep reason="Sign in to control what you share on your profile.">
           <div className="mt-4"><SignInButton><GoalButton variant="primary" touch="large">Sign in</GoalButton></SignInButton></div>
         </GoalNextStep>
+        {/* D-716: a referrer arriving from /verify, /referrer-home or /referrer-setup gets the work-email-only sign-in too. */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-g-meta leading-relaxed text-g-ink-3">
+            Give referrals? You can <a href={referDoorHref("/profile")} className={INLINE_LINK}>sign in with your work email</a>.
+          </p>
+          <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/profile" primary={false} /></Suspense>
+        </div>
       </div>,
       "profile-sign-in",
     );
@@ -157,9 +167,9 @@ export default function GoalProfile() {
             <PrivacyRow title="Block and report available" hint="Leave a conversation without losing access to support." />
           </div>
           <div className="mt-3 grid gap-2 text-g-meta">
-            {profile?.handle ? <Link href={`/p/${profile.handle}`} className="text-g-ink underline underline-offset-[3px] hover:no-underline">View your public page and who can see it</Link> : null}
-            <button type="button" className="text-left text-g-ink underline underline-offset-[3px] hover:no-underline" onClick={() => setLinkOpen(true)}>{profile?.handle ? "Change your profile link" : "Choose your profile link"}</button>
-            <Link href="/safety" className="text-g-ink underline underline-offset-[3px] hover:no-underline">Review safety boundaries</Link>
+            {profile?.handle ? <Link href={`/p/${profile.handle}`} className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">View your public page and who can see it</Link> : null}
+            <button type="button" className="g-hit text-left text-g-ink underline underline-offset-[3px] hover:no-underline" onClick={() => setLinkOpen(true)}>{profile?.handle ? "Change your profile link" : "Choose your profile link"}</button>
+            <Link href="/safety" className="g-hit text-g-ink underline underline-offset-[3px] hover:no-underline">Review safety boundaries</Link>
           </div>
         </section>
       </div>
@@ -167,10 +177,10 @@ export default function GoalProfile() {
 
     {loaded ? (
       <nav aria-label="More for your profile" className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-g-meta text-g-ink-2">
-        <Link href="/verify" className="underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
-        <Link href="/work" className="underline underline-offset-[3px] hover:text-g-ink">Your work</Link>
-        <Link href="/onboarding" className="underline underline-offset-[3px] hover:text-g-ink">Setup guide</Link>
-        <Link href="/settings" className="underline underline-offset-[3px] hover:text-g-ink">Settings</Link>
+        <Link href="/verify?returnTo=%2Fprofile" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Verify work email</Link>
+        <Link href="/work" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Your work</Link>
+        <Link href="/onboarding" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Setup guide</Link>
+        <Link href="/settings" className="g-hit underline underline-offset-[3px] hover:text-g-ink">Settings</Link>
       </nav>
     ) : null}
 

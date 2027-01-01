@@ -51,7 +51,7 @@ describe("My asks withdraw entry point", () => {
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(row?.textContent).not.toContain("Ref-1012");
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open referrals 1 of 3 · Free plan");
   });
 
   it("shows a claimed ask's review state and still offers no list-level Withdraw", async () => {
@@ -70,7 +70,7 @@ describe("My asks withdraw entry point", () => {
     stubRequestsFetch([claimed(21), claimed(22), { ...claimed(23), unclaimedAssignment: true }], full);
     renderPage();
     const lead = await screen.findByText(/All 3 slots are in use\./);
-    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer, withdraw an ask, or get more slots with Momentum (15).");
+    expect(lead.closest('[role="status"]')?.textContent).toContain("Wait for an answer, withdraw a request, or get more slots with Momentum (15).");
   });
 
   it("does not offer withdrawing when every open ask was picked up", async () => {

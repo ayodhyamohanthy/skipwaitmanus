@@ -1,0 +1,28 @@
+{
+  "id": "GUIDES-inline-page-links",
+  "title": "Guide pages name other pages as bare paths in plain text ('/referral-request-message-template has wording you can copy'): make each a named link in the app and in the prerendered HTML",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QUALITY-ten.md",
+  "status": "done",
+  "syncedTo": "D-566",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "tier": 3,
+  "lane": "guides-inline-page-links",
+  "branch": "agent/queue/guides-inline-page-links",
+  "owns": [
+    "client/src/content/guides.ts",
+    "client/src/content/guidesEs.ts",
+    "client/src/content/guidesPtBr.ts",
+    "client/src/content/guidesEs.test.ts",
+    "client/src/content/guidesPtBr.test.ts",
+    "client/src/pages/goal/policy/GoalGuidePage.tsx",
+    "client/src/pages/GuidePage.tsx",
+    "client/src/pages/goal/policy/policyText.goal.test.tsx",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/QUALITY-ten.md",
+    "design/goal-ui/captures/guides-inline-page-links/**"
+  ],
+  "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Live guide pages (web release ab353dd8, 17 Dec 2026) show internal paths as unlinked text, e.g. /how-to-ask-for-a-referral at 390: 'The steps below show how to do each part, and /referral-request-message-template has wording you can copy.' The same pattern is in client/src/content/guides.ts (12 sentences naming /referral-request-message-template, /how-to-get-a-referral-without-knowing-anyone, /choosing-a-job-referral-platform, /explore and /pricing), guidesEs.ts (3) and guidesPtBr.ts (4); guidesHi.ts has none. A reader meets a dead end where a link was promised. Fix: render each named page as a link with readable text (its title, in the guide's language) in the SPA and in the plain HTML prerender, so people and agents both get a real href; keep every sentence's meaning, add a test that fails on any bare '/path' left in guide prose, and capture 1280/390. No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+}

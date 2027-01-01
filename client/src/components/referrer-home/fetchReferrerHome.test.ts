@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const bundle = (over: Record<string, unknown> = {}) => ({
   access: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" },
   preferences: { referralCapacity: 4, paused: false },
-  inboxNew: { requests: [row] }, inboxCompleted: { requests: [] },
+  inboxNew: { requests: [row] }, inboxSaved: { requests: [] }, inboxCompleted: { requests: [] },
   profile: { profile: { referralCapacity: 4 } }, impact: null, failed: [], ...over,
 });
 
@@ -156,6 +156,26 @@ describe("fetchReferrerHome", () => {
   });
 });
 
+// REFERRER-home-waiting-truth: the saved asks ride in the same bundle, so the page stays one request and the home
+// can count what /queue lists. An older server that has not shipped the section is unknown, never an empty list.
+describe("fetchReferrerHome saved asks", () => {
+  const savedRow = { id: 9, companyDomain: "acme.com", jobFunction: null, status: "pending", createdAt: "2026-10-16T00:00:00.000Z" };
+  it("carries the saved asks from the bundle without a second request", async () => {
+    const fetchMock = vi.fn(async () => json(bundle({ inboxSaved: { requests: [savedRow] } })));
+    vi.stubGlobal("fetch", fetchMock);
+    const data = await fetchReferrerHome(async () => null);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(data.saved?.map(item => item.id)).toEqual([9]);
+  });
+  it("reads a missing saved section as unknown, never as an empty list", async () => {
+    const legacy = { ...bundle() } as Record<string, unknown>;
+    delete legacy.inboxSaved;
+    vi.stubGlobal("fetch", vi.fn(async () => json(legacy)));
+    const data = await fetchReferrerHome(async () => null);
+    expect(data.saved).toBeNull();
+  });
+});
+
 describe("fetchReferrerHome with a prefetched bundle", () => {
   it("uses the page-load request once, without asking again", async () => {
     const fetchMock = vi.fn(async () => json(bundle()));
@@ -188,5 +208,21 @@ describe("fetchReferrerHome with a prefetched bundle", () => {
     (globalThis as unknown as { __swHomeBundle?: unknown }).__swHomeBundle = { at: Date.now(), response: Promise.resolve(json({ error: "Sign in" }, 401)) };
     await fetchReferrerHome(async () => null).catch(() => undefined);
     expect(localStorage.getItem("sw-home-prefetch-ok")).toBeNull();
+  });
+});
+
+// COPY-ask-words-live-pages (D-180, D-5830): a failed new-request read names referral requests, not asks.
+describe("fetchReferrerHome failures use referral-request wording", () => {
+  it("names a failed new-request read with referral-request wording", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("home-bundle")) return json({ error: "Not found" }, 404);
+      if (url.includes("company-referrals/access")) return json({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" });
+      if (url.includes("referrer-preferences")) return json({ preferences: { referralCapacity: 3 } });
+      if (url.includes("scope=new")) return json({}, 200);
+      if (url.includes("inbox")) return json({ requests: [] });
+      return json({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchReferrerHome(async () => null)).rejects.toThrow("We could not load new referral requests.");
   });
 });

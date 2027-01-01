@@ -1,0 +1,25 @@
+{
+  "id": "QA-admin-demo-access",
+  "title": "Live QA can act as the administrator demo on production: scoped owner-approved admin QA credential and REVIEWER_ALLOW_ADMIN release path (D-393, D-534)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PRIVACY-erasure-decline.md",
+  "tier": 1,
+  "lane": "qa-admin-demo-access",
+  "branch": "agent/queue/qa-admin-demo-access",
+  "status": "done",
+  "syncedTo": "D-542",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/reviewer-qa-passwords.yml",
+    ".github/workflows/deploy-api.yml",
+    ".github/workflows/live-qa.yml",
+    "scripts/build-deploy-secrets.mjs",
+    "server/configContract.test.ts",
+    "server/_core/reviewerLogin.test.ts",
+    "docs/plans/PRIVACY-erasure-decline.md",
+    "wrangler.jsonc",
+    "server/_core/reviewerLogin.ts"
+  ],
+  "note": "D-542 (owner, Dec 17): option 1 approved. Build the protected reset path that derives REVIEWER_ADMIN_PASSWORD_HASH from the owner's repository secret REVIEWER_ADMIN_PASSWORD and ship REVIEWER_ALLOW_ADMIN=true through the reviewed release configuration, limited to the fixed admin@reviewer.skipwait.me identity. Acceptance per packet §2: config-contract and reviewerLogin tests prove the demo still refuses without flag and hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in demo alone reaches /api/admin/privacy-requests; then Live QA mode=privacy completes the admin decline at 1280 and 390. The owner reports REVIEWER_ADMIN_PASSWORD added on Dec 17 (unverified here: the proxy cannot list Actions secrets; the reset run proves it). If the reset run finds it missing, land the path dark (refusing) and report the one missing secret; never invent or print a password. No founder powers, company authority or identity rule changes.",
+  "epic": "FINAL-open-all"
+}

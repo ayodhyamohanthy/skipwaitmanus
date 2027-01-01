@@ -68,7 +68,7 @@ describe("journey browser capture boundary", () => {
       ...[3, 4].map(id => `ready:${id}:[aria-labelledby="queue-h"] h2`),
       ...[5, 6].map(id => `ready:${id}:[data-testid="goal-referrer-conversation"] h1:text-is("Submit through your company.")`),
       ...[7, 8].map(id => `ready:${id}:[data-skipwait-screen="referral-conversation"]:not([data-testid="goal-referrer-conversation"]) input[aria-label="Message"]`),
-      ...[9, 10].map(id => `ready:${id}:main[data-skipwait-screen="landed"] section[aria-label="Your next step"]`),
+      ...[9, 10].map(id => `ready:${id}:[data-skipwait-screen="landed"] section[aria-label="Your next step"]`),
     ]);
     for (let id = 1; id <= 10; id++) {
       expect(h.events).toContain(`viewport:${id}:${id % 2 ? "1280x900" : "390x844"}`);
@@ -111,11 +111,23 @@ describe("journey browser capture boundary", () => {
     expect(h.events).toContain("close:1");
   });
 
-  it.each(["goto", "ready", "idle", "title", "screenshot", "viewport", "dom"] as const)("fails %s instead of accepting HTTP 200, and always closes the page", async fault => {
+  it.each(["goto", "ready", "title", "screenshot", "viewport", "dom"] as const)("fails %s instead of accepting HTTP 200, and always closes the page", async fault => {
     const h = fixture({ fault });
     const result = await h.clientFor("seeker").capture(company, 1280);
     expect(result.navigationError).toBeTruthy();
     expect(result.capture).toBeNull();
+    expect(h.events).toContain("close:1");
+  });
+
+  // D-048-K-kit-request-states verification (25 Dec 2026): the accepted conversation polls live messages every 5 s, so
+  // Playwright's network-idle window can elapse without the page ever going quiet. That is a busy page, not a broken
+  // navigation: the ready selector, product-error states and response/error listeners still gate the capture.
+  it("treats a network-idle timeout as a busy page, not a navigation failure", async () => {
+    const h = fixture({ fault: "idle" });
+    const result = await h.clientFor("seeker").capture(company, 1280);
+    expect(result.navigationError).toBeNull();
+    expect(result.capture).toContain(`${company.slice(1).replaceAll("/", "-")}-1280.png`);
+    expect(h.events).toContain("idle:1");
     expect(h.events).toContain("close:1");
   });
 

@@ -1,0 +1,20 @@
+{
+  "id": "ADMIN-baseline-no-transition-buckets",
+  "title": "The D-018 baseline's 'Asks with no state-machine record' data-quality row counts real asks from the unelapsed part of the current UTC week that the weekly table beside it does not bucket: its filter is now - 28 days while the table and the off-directory row use weekKeyFor(createdAt, weeks) (D-1313, D-018, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ADMIN-baseline-no-transition-buckets.md",
+  "tier": 2,
+  "lane": "admin-baseline-no-transition-buckets",
+  "branch": "agent/queue/admin-baseline-no-transition-buckets",
+  "status": "done",
+  "syncedTo": "D-9000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/flowBaseline.ts",
+    "server/flowBaselineNoTransition.test.ts",
+    "docs/plans/ADMIN-baseline-no-transition-buckets.md",
+    "docs/plans/rows/9000-ADMIN-baseline-no-transition-buckets.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-1313, D-153, D-437, D-434, D-200), 27 Dec 2026, main 9cc4b20c2. Evidence: shared/flowBaseline.ts:117-123 baselineWeekStarts returns four UTC week buckets (current week Monday and the three before); server/flowBaseline.ts:127,182 and the off-directory row :255-258 count by weekKeyFor(createdAt, weeks); server/flowBaseline.ts:62 windowStartMs = now - 28 days and the no-transition row (D-1313, ddbfa45f5) filters on createdAt >= windowStartMs (:266-269) although its comment and D-1313 say the same cohort as the weekly table. Gap = 7 days - time since the current week's Monday 00:00 UTC: on 2026-12-27T12:00Z the buckets are 11-30..12-21 and windowStart is 11-29T12:00Z (12 h); on Mon 2026-12-28T00:30Z windowStart is 11-30T00:30Z (6 d 23 h 30 min). Reproduced through buildFlowBaseline on the in-memory drizzle fixture (NOW 2026-12-27T12:00Z): asks #101 at 12-25T12:00Z and #102 at 11-29T15:00Z with no transitions returned weekly asks 1 and asks_without_transition count 2. No row or open PR covers it. Fix per packet docs/plans/ADMIN-baseline-no-transition-buckets.md: use weekKeyFor(toMs(request.createdAt), weeks) !== null in asksWithoutTransition (keep isRealAsk and the transition check; loadTransitionsSince(windowStartMs) unchanged since earliest bucket start >= windowStartMs); red-first tests in server/flowBaselineNoTransition.test.ts for the 11-29 gap ask, a Monday head, an earliest-bucket ask and a transitioned earliest-bucket ask; update the comment. No panel copy, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/ADMIN-baseline-no-transition-buckets.md."
+}

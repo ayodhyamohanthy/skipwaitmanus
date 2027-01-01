@@ -1,0 +1,20 @@
+{
+  "id": "SHARE-win-card-release",
+  "title": "Release the seeker win card: prove the opt-in copy card on an accepted ask at 1280/390, then flip VITE_SHARE_WIN_CARD=true in the Pages build env (D-105, D-481)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-dark-releases-client.md",
+  "tier": 1,
+  "syncedTo": "D-768",
+  "lane": "share-win-card-release",
+  "branch": "agent/queue/share-win-card-release",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    "docs/qa/share-win-card-release.md",
+    "docs/plans/FINAL-dark-releases-client.md",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-105, D-097, D-393, D-434, D-085): the seeker win card is built on main (client/src/components/thread/ShareWinCard.tsx, mounted on client/src/pages/ReferralConversation.tsx:132 for an accepted ask; copy verbatim from design/goal-ui/content.json shareWin, pinned in shared/shareWinCard.test.ts; D-105-win-card done with the flag off), but VITE_SHARE_WIN_CARD is empty in .env.example:385 and absent from the .github/workflows/deploy-pages.yml build env (:88-104 sets every other live VITE_* switch), and no row or open pull request names it. Prove the card in the D-393 sandbox as the seeker at 1280/390 (shows only on an accepted ask, Accepted until Referred truthfully, copy buttons copy the exact text, a blocked clipboard keeps the text selectable, never names the referrer, posts nothing), then set VITE_SHARE_WIN_CARD: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change. Reconciled 21 Dec 2026 (D-373 (6)): the latest report is green and names merged 41e066bbc, so the row stays done on that sha; the report status, not the row, was the stale half."
+}

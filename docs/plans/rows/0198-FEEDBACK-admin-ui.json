@@ -1,0 +1,27 @@
+{
+  "id": "FEEDBACK-admin-ui",
+  "title": "Give Feedback: /admin/feedback inbox with type/status filters, diagnostics, signed screenshot view and triage notes (D-472)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FEEDBACK-give-feedback.md",
+  "tier": 2,
+  "lane": "feedback-admin-ui",
+  "branch": "agent/queue/feedback-admin-ui",
+  "status": "done",
+  "syncedTo": "D-526",
+  "dependsOn": [
+    "FEEDBACK-api"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/admin/GoalAdminFeedback.tsx",
+    "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
+    "client/src/pages/goal/admin/AdminGoalFrame.tsx",
+    "client/src/App.tsx",
+    "client/src/lib/goalSurfaces.ts",
+    "docs/plans/GOAL_UI_COVERAGE.md",
+    "scripts/goalUiCoverage.test.ts",
+    "docs/plans/FEEDBACK-give-feedback.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-472. Goal admin page at /admin/feedback with filter chips, detail pane, signed screenshot viewer and status/note updates; adds Feedback door to AdminGoalFrame and registers the route in goalSurfaces.ts and GOAL_UI_COVERAGE.md."
+}
