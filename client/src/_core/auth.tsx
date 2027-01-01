@@ -73,8 +73,18 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
 
   const serverUser = meQuery.data ?? null;
   const signedIn = Boolean(synthetic) || Boolean(serverUser) || Boolean(auth.user);
-  const isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading);
+  // AUTH-session-transient-503: an auth.me error (e.g. 503 while the account or revocation store
+  // read fails) is not a signed-out answer. Keep the session check un-loaded and retry it until a
+  // later answer arrives (a signed-in user or a genuine null), never flashing the signed-out UI.
+  const sessionCheckUnavailable = Boolean(meQuery.error) && !synthetic && !serverUser && !auth.user;
+  const isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading && !sessionCheckUnavailable);
   const signingOut = useRef(false);
+  const refetchMe = meQuery.refetch;
+  useEffect(() => {
+    if (!sessionCheckUnavailable || typeof refetchMe !== "function") return;
+    const timer = setInterval(() => { void refetchMe(); }, 2000);
+    return () => clearInterval(timer);
+  }, [sessionCheckUnavailable, refetchMe]);
 
   const user: CompatUser = synthetic
     ? { id:String(synthetic.id), fullName:`Synthetic ${synthetic.role}`, imageUrl:null, primaryEmailAddress:{emailAddress:synthetic.email}, emailAddresses:[{emailAddress:synthetic.email,verification:{status:"verified"}}] }

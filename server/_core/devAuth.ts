@@ -24,6 +24,19 @@ import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 
 export type DevEmailAddress = { id: string; emailAddress: string; verification: { status: "verified" | "unverified" } };
 
+/** AUTH-session-transient-503: a cookie session's account/revocation store read failed (never signed out). */
+export const SESSION_STORE_UNAVAILABLE = "SESSION_STORE_UNAVAILABLE";
+/** Structural check so a store-layer classification from sdk.verifySession is recognised without touching its exports. */
+export function isSessionStoreUnavailableError(error: unknown): boolean {
+  return error instanceof Error && error.message === SESSION_STORE_UNAVAILABLE;
+}
+function sessionStoreUnavailable(storeCode: string): Error {
+  const error = new Error(SESSION_STORE_UNAVAILABLE);
+  error.name = "SessionStoreUnavailableError";
+  (error as Error & { storeCode: string }).storeCode = storeCode;
+  return error;
+}
+
 export type DevIdentity = {
   account: { id: number; openId: string; role?: "user" | "admin"; name: string | null; email: string | null; loginMethod: string | null };
   primaryEmail: DevEmailAddress | null;
@@ -80,7 +93,14 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
   try {
     const session = await sdk.verifySession(readSessionToken(req));
     if (!session) return undefined;
-    let account = (await db.getUserByOpenId(session.openId)) as MemoryAccount | undefined;
+    let account: MemoryAccount | undefined;
+    try {
+      account = (await db.getUserByOpenId(session.openId)) as MemoryAccount | undefined;
+    } catch {
+      // AUTH-session-transient-503: the verified cookie's account read failed — an unavailable store,
+      // not a signed-out visitor.
+      throw sessionStoreUnavailable("SESSION_ACCOUNT_UNAVAILABLE");
+    }
     if (!account && !(await databaseAvailable())) account = memoryAccounts.get(session.openId);
     if (!account) return undefined;
     // Suspension choke point: every per-request identity (dev sessions, the
@@ -101,7 +121,10 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
       ...(sessionKey ? { sessionKey } : {}),
       ...(session.authTime ? { authTime: session.authTime } : {}),
     };
-  } catch {
+  } catch (error) {
+    // AUTH-session-transient-503: keep an unavailable session store distinguishable from a signed-out
+    // (no cookie, invalid, expired, suspended or revoked) request.
+    if (isSessionStoreUnavailableError(error)) throw error;
     return undefined;
   }
 }

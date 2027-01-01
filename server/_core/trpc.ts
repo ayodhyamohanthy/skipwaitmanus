@@ -8,6 +8,8 @@ import type { TrpcContext } from "./context";
 // Unexpected failures get one fixed line; only messages classified here as
 // intentional and safe pass through. Never pass an arbitrary exception message.
 export const NEUTRAL_INTERNAL_ERROR_MESSAGE = "Something went wrong. Please try again.";
+/** AUTH-session-transient-503: auth.me could not read the session store; retryable, never "signed out". */
+export const SESSION_CHECK_UNAVAILABLE_MESSAGE = "We could not check your session right now. Please try again.";
 
 // Intentional application auth/permission lines (exact match, explicit list).
 export const SAFE_CLIENT_ERROR_MESSAGES: ReadonlySet<string> = new Set([
@@ -24,6 +26,7 @@ const NEUTRAL_BY_CODE: Partial<Record<TRPCError["code"], string>> = {
   NOT_FOUND: "Not found.",
   METHOD_NOT_SUPPORTED: "That request method is not supported.",
   TIMEOUT: "The request took too long. Please try again.",
+  SERVICE_UNAVAILABLE: SESSION_CHECK_UNAVAILABLE_MESSAGE,
   CONFLICT: "That could not be done right now. Please try again.",
   PRECONDITION_FAILED: "That could not be done right now. Please try again.",
   PAYLOAD_TOO_LARGE: "The request was too large.",
