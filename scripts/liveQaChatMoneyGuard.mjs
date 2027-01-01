@@ -418,6 +418,8 @@ export async function runChatMoneyGuardQa({
     for (const id of plan.stepBack) {
       const reply = await writeJson(referrerContext, `/api/company-referrals/${id}/step-back`, undefined);
       if (reply.status !== 200) fail("leftover_step_back_failed");
+      // A stepped-back request reopens as pending for the company; the seeker withdraws it like the referrer journey does.
+      plan.withdraw.push(id);
     }
     for (const id of plan.withdraw) {
       const reply = await writeJson(seekerContext, `/api/company-referrals/${id}/withdraw`, undefined);
