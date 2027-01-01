@@ -34,6 +34,9 @@ rather than a pipe-delimited cell.
    the second is assigned against a main that already carries the first's file. `--check` exits non-zero while any
    placeholder remains, and `scripts/decision-id-check.mjs` refuses a placeholder on `origin/main`; a pull request may
    carry a placeholder and stay green. The same assigner still numbers `| D-PENDING |` rows in `docs/DECISIONS.md`.
+   A landing branch's new decision id is the next free id above `origin/main`'s highest (the next few, one per
+   decision the branch adds); `scripts/decision-id-check.mjs` refuses an added id below that highest or chosen far
+   above it, so an id always comes from the register, never by hand.
 2a. **The file name always fits one path component (BUG-7994, 1 Jan 2027).** Linux and macOS cap a file name at 255
    bytes, and `D-` + 250 digits + `.md` is already 255. Hand-picked ids had pushed the register to 250 digits, so the
    next assigned id had no decimal name the file system would accept (`ENAMETOOLONG` at land). A decision file is

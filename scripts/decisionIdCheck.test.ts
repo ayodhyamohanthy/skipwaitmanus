@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decisionIdViolations, decisionRows } from "./decision-id-check.mjs";
+import { decisionFileName, decisionIdFromFileName, decisionIdDigits, nextDecisionId } from "./nextTaskCore.mjs";
 
 // PROCESS-id-check (D-166, docs/plans/PROCESS-gates.md): a decision ID or a deploy migration
 // number never lands twice. D-155/D-156 collided twice and 0108 three times on Oct 23.
@@ -117,5 +118,60 @@ describe("PROCESS-id-check", () => {
     const migrations = readdirSync("drizzle/deploy").map(name => `drizzle/deploy/${name}`);
     expect(decisionRows(text).length).toBeGreaterThan(100);
     expect(decisionIdViolations({ base: text, main: text, head: text, baseMigrations: migrations, mainMigrations: migrations, headMigrations: migrations })).toEqual([]);
+  });
+});
+
+// PROCESS-decision-id-monotonic: a new decision id comes from the register (main's highest + 1, +2, ...), never
+// chosen by hand. On 1 Jan five ids landed below origin/main's highest and the picker never counted them as newer.
+describe("PROCESS-decision-id-monotonic", () => {
+  const D10 = row("D-010", "**Ten on main.**");
+  const main = register(D1, D2, D10);
+  const base = register(D1, D2);
+
+  it("refuses an added id below origin/main's highest, naming the next free id and the assigner", () => {
+    const violations = check({ base, main, head: register(D1, D2, D10, row("D-009", "**Below the highest.**")) });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("D-009");
+    expect(violations[0]).toContain("D-011");
+    expect(violations[0]).toContain("node scripts/decision-id-assign.mjs --base origin/main");
+    expect(violations[0]).toContain("never by hand");
+  });
+
+  it("refuses a chosen id far above origin/main's highest", () => {
+    const violations = check({ base, main, head: register(D1, D2, D10, row("D-050", "**Far above the register.**")) });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("D-050");
+    expect(violations[0]).toContain("D-011");
+    expect(violations[0]).toContain("node scripts/decision-id-assign.mjs --base origin/main");
+  });
+
+  it("passes a head adding exactly the assigner's next ids", () => {
+    const head = register(D1, D2, D10, row("D-011", "**Eleven.**"), row("D-012", "**Twelve.**"));
+    expect(check({ base, main, head })).toEqual([]);
+  });
+
+  it("passes a D-z base-36 grouped decision file whose id is the next one", () => {
+    const top250 = `D-${"9".repeat(250)}`;
+    const bigMain = register(D1, row(top250, "**The top of the register.**"));
+    const next = nextDecisionId(["D-001", top250]);
+    expect(decisionIdDigits(next)!.length).toBe(251);
+    const compact = decisionFileName(next);
+    expect(compact.startsWith("D-z")).toBe(true);
+    const id = decisionIdFromFileName(compact);
+    expect(id).toBe(next);
+    const file = { id, number: 0, title: "The next one", date: "2027-01-02", affects: null };
+    expect(check({ base: bigMain, main: bigMain, head: bigMain, headFiles: [file] })).toEqual([]);
+  });
+
+  it("still leaves a D-PENDING placeholder to the existing rule", () => {
+    const violations = check({ headPendingFiles: ["docs/decisions/D-PENDING-monotonic.md"] });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain("D-PENDING-monotonic.md");
+    expect(violations[0]).toContain("node scripts/decision-id-assign.mjs");
+  });
+
+  it("never reports an entry already on origin/main", () => {
+    const far = register(D1, D2, row("D-050", "**Far above, already on main.**"));
+    expect(check({ base: register(D1, D2), main: far, head: far })).toEqual([]);
   });
 });
