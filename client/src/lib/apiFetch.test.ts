@@ -319,3 +319,59 @@ describe("a pool-busy 503 is retried once, and only that answer", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+// DEPLOY-validating-503-request-input (1 Jan 2027): the replayability check reads init.body, so a caller that passes
+// a Request object slips past it and the second send throws "body already used". A copy has to be taken before the
+// first send, and a Request whose body cannot be copied must not be retried at all.
+describe("a Request passed as the fetch input is replayed by copy, never by re-sending the consumed one", () => {
+  const validating = (retryAfter = "0") => new Response(JSON.stringify({ ok: false, state: "validating", service: "skipwait-api" }), { status: 503, headers: { "content-type": "application/json", "retry-after": retryAfter } });
+
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("retries a POST Request once, and the retry still carries the body", async () => {
+    const ok = new Response(JSON.stringify({ saved: true }), { status: 200, headers: { "content-type": "application/json" } });
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(ok);
+    installValidatingRetry();
+    const request = new Request("http://route.invalid/api/company-referrals/1/review", { method: "POST", body: JSON.stringify({ decision: "save" }), headers: { "content-type": "application/json" } });
+    const result = await fetch(request);
+    expect(result).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const retried = fetchMock.mock.calls[1][0] as Request;
+    // A different Request object, with the same request on it - not the consumed original.
+    expect(retried).not.toBe(request);
+    expect(retried.method).toBe("POST");
+    expect(retried.url).toBe(request.url);
+    expect(await retried.text()).toBe(JSON.stringify({ decision: "save" }));
+  });
+
+  it("sends a Request whose body cannot be copied exactly once, and does not pretend to have retried", async () => {
+    fetchMock.mockResolvedValue(validating());
+    installValidatingRetry();
+    const request = new Request("http://route.invalid/api/company-referrals/1/review", { method: "POST", body: "{}" });
+    await request.text(); // the caller already read it, so clone() throws and the request cannot be sent twice
+    const result = await fetch(request);
+    expect(result.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays a bodyless Request as itself, since there is nothing to consume", async () => {
+    const ok = new Response("{}", { status: 200 });
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(ok);
+    installValidatingRetry();
+    const request = new Request("http://route.invalid/api/referrer-search/aggregate");
+    expect(await fetch(request)).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(request);
+  });
+
+  it("does the same in apiFetch when the page-wide wrapper is not installed", async () => {
+    const ok = new Response("{}", { status: 200 });
+    fetchMock.mockResolvedValueOnce(validating()).mockResolvedValueOnce(ok);
+    const request = new Request("http://route.invalid/api/asks", { method: "POST", body: JSON.stringify({ ask: 1 }) });
+    expect(await apiFetch(request)).toBe(ok);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).not.toBe(request);
+    expect(await (fetchMock.mock.calls[1][0] as Request).text()).toBe(JSON.stringify({ ask: 1 }));
+  });
+});
