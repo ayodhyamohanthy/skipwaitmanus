@@ -82,7 +82,9 @@ describe("BUG-7986: REST answers a session read that could not be checked with 5
   });
 
   it("marks only the request whose session read failed", async () => {
-    mocks.getUserByOpenId.mockRejectedValueOnce(new Error("queue limit reached"));
+    // BUG-8041 retries a full pool-queue refusal by design, so a single rejection is now recovered and the route
+    // answers 200. The refusal has to persist for the read to stay unchecked; the assertions are untouched.
+    mocks.getUserByOpenId.mockRejectedValue(new Error("queue limit reached"));
     const token = await cookie();
     const app = appWithRoutes();
     expect((await signedIn(request(app).get("/api/credits/summary"), token)).status).toBe(503);
