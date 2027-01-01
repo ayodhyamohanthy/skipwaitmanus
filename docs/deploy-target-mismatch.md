@@ -80,6 +80,12 @@ green commit) are in [the decision](./decisions/D-100000000000000000000000000000
 
 The incident closes on one real Deploy API run after the merge whose requested, resolved and answered shas agree.
 
+Proven live, 1 Jan 2027: Deploy API run 53129474640 (started 11:04 UTC, after the merge) logged
+`deploy requested: 032e9501439765c2417e988cd850f091fbc8bd69`, a pending verdict (its own CI run 53129078516 was
+running), `deploy target: 032e9501439765c2417e988cd850f091fbc8bd69` and `decision: ship what was requested`; the
+release gate passed once that run went green, the verdict step passed, and `/api/health/ready` answered `commitSha`
+`032e9501439765c2417e988cd850f091fbc8bd69` on three reads at 11:35 UTC. Incident #7856 was closed with that evidence.
+
 ## Correction, 1 Jan 2027: build-info.json never spoke for the API
 
 Every "production answers X" line above that quoted `/api/health/ready` and `/build-info.json` as a pair was
