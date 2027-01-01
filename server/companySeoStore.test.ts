@@ -3,7 +3,7 @@ import { companySeoSnapshots } from "../drizzle/schema";
 import { COMPANY_SEO_ENABLED } from "../shared/companySeo";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import {
-  createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
+  COMPANY_SEO_REFRESH_EXPIRED_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
   type CompanySeoRowAdapter, type CompanySeoStoreRow,
 } from "./companySeoStore";
 
@@ -288,5 +288,45 @@ describe("durable company SEO storage state machine", () => {
       await expect(call()).rejects.not.toThrow("private-sentinel");
     }
     expect(log).not.toHaveBeenCalled(); expect(warn).not.toHaveBeenCalled(); log.mockRestore(); warn.mockRestore();
+  });
+  // COMPANY-seo-expired-named (#7913): an expired publication is read back by expiresAt order, bounded and skipping
+  // corrupt rows, so the refresher can retry it ahead of due work and name it.
+  it("lists only expired intact refresh rows, bounded and skipping corrupt rows", async () => {
+    const d = durable();
+    const scanRows = [
+      successful("lapsed-a.com", NOW - 120_000, 60_000),
+      successful("lapsed-b.com", NOW - 90_000, 30_000),
+      successful("current.com", NOW, 60_000),
+      { ...reserved("reserved-lapsed.com"), expiresAt: new Date(NOW - 60_000) },
+      { ...successful("corrupt-lapsed.com", NOW - 120_000, 60_000), digest: "0".repeat(64) },
+      successful("lapsed-a.com", NOW - 120_000, 60_000),
+    ];
+    const calls: { now: Date; limit: number }[] = [];
+    const adapter = { ...d.adapter, async scanRefreshExpired(now: Date, limit: number) {
+      calls.push({ now, limit });
+      return scanRows.slice(0, limit);
+    } };
+    const result = await createCompanySeoStore(adapter).listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, NOW);
+    expect(result).toEqual(["lapsed-a.com", "lapsed-b.com"]);
+    expect(calls).toEqual([{ now: new Date(NOW), limit: COMPANY_SEO_REFRESH_EXPIRED_MAX }]);
+    expect(JSON.stringify(result)).not.toMatch(/payload|digest|provider|private/);
+  });
+  it("rejects out-of-range expired read bounds and sanitizes missing or failing scans", async () => {
+    const d = durable(), scan = vi.fn(async () => []);
+    const store = createCompanySeoStore({ ...d.adapter, scanRefreshExpired: scan });
+    for (const limit of [0, COMPANY_SEO_REFRESH_EXPIRED_MAX + 1, 1.5, NaN, Infinity])
+      await expect(store.listRefreshExpired(limit, NOW)).rejects.toThrow("Invalid company SEO store arguments");
+    for (const nowMs of [NaN, NOW + 0.5])
+      await expect(store.listRefreshExpired(1, nowMs)).rejects.toThrow("Invalid company SEO store arguments");
+    expect(scan).not.toHaveBeenCalled();
+    await expect(d.store.listRefreshExpired(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
+    const failure = new Error("private-sentinel provider password=secret");
+    const failing = createCompanySeoStore({ ...d.adapter, scanRefreshExpired: async () => { throw failure; } });
+    await expect(failing.listRefreshExpired(1, NOW)).rejects.toThrow("Company SEO storage unavailable");
+    await expect(failing.listRefreshExpired(1, NOW)).rejects.not.toThrow("private-sentinel");
+    const oversized = createCompanySeoStore({ ...d.adapter, scanRefreshExpired: async () => [
+      successful("a.com", NOW - 120_000, 60_000), successful("b.com", NOW - 120_000, 60_000),
+    ] });
+    await expect(oversized.listRefreshExpired(1, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
   });
 });

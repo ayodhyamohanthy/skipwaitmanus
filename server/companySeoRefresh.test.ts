@@ -6,6 +6,7 @@ import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySourc
 import { buildCompanySeoDirectory } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX } from "./companySeoStore";
 import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
 import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
 
@@ -19,8 +20,10 @@ const view = () => buildCompanySeoDirectory(
   [{ companyId: 1, domain: "cedar-labs.com", isPrimary: true }, { companyId: 1, domain: "cedarlabs.io", isPrimary: false }, { companyId: 2, domain: "hush.com", isPrimary: true }] satisfies CompanyDomainRecord[],
 );
 
-function harness(options: { due?: string[]; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
+function harness(options: { due?: string[]; expired?: string[]; candidates?: string[]; demand?: Map<string, number>; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
   const listRefreshDue = vi.fn(async () => options.due ?? []);
+  const listRefreshExpired = vi.fn(async () => options.expired ?? []);
+  const listRefreshCandidates = vi.fn(async (limit: number) => (options.candidates ?? []).slice(0, limit));
   const reserveRefresh = vi.fn(async () => "1");
   const listUninventoried = vi.fn(async () => options.missing ?? []);
   let running = 0, peak = 0;
@@ -31,11 +34,16 @@ function harness(options: { due?: string[]; missing?: string[]; result?: (target
   const loadDirectory = vi.fn(async () => view());
   const deps: CompanySeoRefreshDeps = {
     enabled: () => options.enabled ?? true,
-    store: () => ({ listRefreshDue, reserveRefresh }),
+    store: () => ({
+      listRefreshDue, reserveRefresh,
+      ...(options.expired === undefined ? {} : { listRefreshExpired }),
+      ...(options.candidates === undefined ? {} : { listRefreshCandidates }),
+    }),
+    ...(options.demand ? { demandOf: async () => options.demand! } : {}),
     service: () => ({ refresh }) as never,
     loadDirectory, listUninventoried, itemMs: options.itemMs,
   };
-  return { run: createCompanySeoRefresh(deps), listRefreshDue, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
+  return { run: createCompanySeoRefresh(deps), listRefreshDue, listRefreshExpired, listRefreshCandidates, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
 }
 const ctx = { nowMs: T0, windowKey: "2026-12-17T08:00Z" };
 
@@ -142,5 +150,74 @@ describe("capacity against the validity window", () => {
   it("re-derives the whole directory inside one validity window", () => {
     const windowHours = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
     expect(COMPANY_SEO_REFRESH_BATCH * windowHours).toBeGreaterThanOrEqual(900);
+  });
+});
+
+// COMPANY-seo-expired-named (#7913): an already-lapsed publication is retried ahead of due work, deduplicated
+// against the demand-ranked candidates, and expired or failing identities are named in the run notes.
+describe("expired publications first and named in notes", () => {
+  it("puts expired domains ahead of demand-ranked due candidates even when recently updated, and dedupes them", async () => {
+    const h = harness({
+      due: ["demanded.com", "lapsed.com", "other.com"],
+      expired: ["lapsed.com"],
+      demand: new Map([["demanded.com", 9]]),
+    });
+    const out = await h.run(ctx);
+    expect(h.listRefreshExpired).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_EXPIRED_MAX, T0);
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["lapsed.com", "demanded.com", "other.com"]);
+    expect(out.processed).toBe(3);
+  });
+
+  it("fills the 180 cap with expired first, then demand-ranked candidates, never more than the batch", async () => {
+    const expired = Array.from({ length: COMPANY_SEO_REFRESH_EXPIRED_MAX }, (_, index) => `lapsed${index}.com`);
+    const candidates = Array.from({ length: 300 }, (_, index) => `due${index}.com`);
+    const h = harness({ expired, candidates });
+    const out = await h.run(ctx);
+    const order = h.refresh.mock.calls.map(call => call[0].identity.domain);
+    expect(order).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
+    expect(order.slice(0, COMPANY_SEO_REFRESH_EXPIRED_MAX)).toEqual(expired);
+    expect(new Set(order).size).toBe(COMPANY_SEO_REFRESH_BATCH);
+    expect(h.listUninventoried).not.toHaveBeenCalled();
+    expect(out.processed).toBe(COMPANY_SEO_REFRESH_BATCH);
+  });
+
+  it("dedupes an expired domain that is also in the candidate list", async () => {
+    const h = harness({ expired: ["lapsed.com"], candidates: ["lapsed.com", "other.com"] });
+    await h.run(ctx);
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["lapsed.com", "other.com"]);
+  });
+
+  it("names expired domains still expired at the end of the run and failed domains, and a clean run emits no notes", async () => {
+    const h = harness({
+      due: ["failing.com", "fine.com"],
+      expired: ["lapsed.com"],
+      result: async target => target.identity.domain === "lapsed.com" ? "deferred"
+        : target.identity.domain === "failing.com" ? "unavailable:read_failed" : "published",
+    });
+    const out = await h.run(ctx);
+    expect(out.notes).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^expired: lapsed\.com /),
+      "failed: failing.com (unavailable:read_failed)",
+    ]));
+    expect(out.notes?.join("\n")).not.toContain("fine.com");
+    expect(out).toMatchObject({ itemFailures: 1 });
+    expect(out.notes?.length).toBe(2);
+    const clean = harness({ due: ["fine.com"], expired: ["fine.com"], result: async () => "published" });
+    expect(await clean.run(ctx)).not.toHaveProperty("notes");
+  });
+
+  it("names a thrown refresh error by class without its message", async () => {
+    const h = harness({ due: ["boom.com"], result: async () => { throw new TypeError("private-sentinel detail"); } });
+    const out = await h.run(ctx);
+    expect(out.notes).toEqual(["failed: boom.com (TypeError)"]);
+    expect(JSON.stringify(out.notes)).not.toContain("private-sentinel");
+  });
+
+  it("bounds the notes to 20 lines of 300 characters", async () => {
+    const due = Array.from({ length: 30 }, (_, index) => `fail${index}.com`);
+    const h = harness({ due, result: async () => "unavailable:read_failed" });
+    const out = await h.run(ctx);
+    expect(out.notes).toHaveLength(20);
+    for (const line of out.notes!) expect(line.length).toBeLessThanOrEqual(300);
   });
 });
