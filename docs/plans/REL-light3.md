@@ -44,3 +44,4 @@
 ## Status
 
 - REL-light3: registered — DeepSeek V4.1 Flash 1214 · a4b1 — 2027-01-02 — CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), origin/main `790ee579a3`; repair and its red-first test pending a separate assignment.
+- REL-light3: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 595d — 2027-01-02 — branch agent/queue/rel-light3
