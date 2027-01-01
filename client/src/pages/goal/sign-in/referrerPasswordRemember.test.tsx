@@ -21,7 +21,7 @@ vi.mock("@simplewebauthn/browser", () => ({
 }));
 
 const realLocation = window.location;
-let onSignedIn: ReturnType<typeof vi.fn>;
+let onSignedIn: () => void;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
