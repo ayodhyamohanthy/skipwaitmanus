@@ -105,6 +105,12 @@ export function releaseFlags({ deployPages, wrangler }) {
   return { pairs, clientOnly };
 }
 
+/** A hard failure with a line a reader can act on, never a stack trace and never a quiet pass. */
+function fail(message) {
+  process.stderr.write(`::error title=release flags::${message}\n`);
+  process.exit(1);
+}
+
 function main() {
   const mode = process.argv[2];
   const deployPages = readFileSync(join(root, ".github/workflows/deploy-pages.yml"), "utf8");
@@ -119,12 +125,22 @@ function main() {
 
   if (mode === "--check") {
     const file = process.argv[3];
-    if (!file) throw new Error("usage: releaseFlagEnv.mjs --check FILE");
+    if (!file) fail("--check was given no file to compare; nothing was verified");
+    // CI-flags-received (owner, 1 Jan 2027): a guard whose failure mode is "no file, so nothing to compare, so exit
+    // zero" is the skipped-step bug wearing a different hat - the reader sees green and the check never ran. Missing,
+    // empty and unreadable input are all hard failures with a line saying which.
+    let text;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch (error) {
+      fail(`could not read the e2e server env file ${file} (${error.code ?? error.message}); nothing was verified`);
+    }
     const received = new Map();
-    for (const line of readFileSync(file, "utf8").split("\n")) {
+    for (const line of text.split("\n")) {
       const at = line.indexOf("=");
       if (at > 0) received.set(line.slice(0, at), line.slice(at + 1));
     }
+    if (received.size === 0) fail(`the e2e server env file ${file} is empty; nothing was verified`);
     const problems = [];
     for (const pair of pairs) {
       if (!received.has(pair.server)) problems.push(`${pair.server} is not in the server's environment (wrangler.jsonc says "${pair.serverValue}")`);
@@ -141,4 +157,11 @@ function main() {
   throw new Error("usage: releaseFlagEnv.mjs --from-wrangler | --check FILE");
 }
 
-if (process.argv[1] && process.argv[1].endsWith("releaseFlagEnv.mjs")) main();
+if (process.argv[1] && process.argv[1].endsWith("releaseFlagEnv.mjs")) {
+  // A throw anywhere below is a failure of the guard itself, and a guard that errors must not read as a pass.
+  try {
+    main();
+  } catch (error) {
+    fail(`the flag check itself failed: ${error.message}`);
+  }
+}

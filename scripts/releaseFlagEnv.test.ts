@@ -99,3 +99,62 @@ describe("the --check CLI the workflow runs", () => {
     expect(status).toBe(1);
   });
 });
+
+describe("the guard cannot pass by doing nothing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-flags-hard-"));
+  const run = (args: string[]) => {
+    let status = 0;
+    let stderr = "";
+    try {
+      execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), ...args], { encoding: "utf8", stdio: "pipe" });
+    } catch (error) {
+      status = (error as { status?: number }).status ?? 1;
+      stderr = String((error as { stderr?: string }).stderr ?? "");
+    }
+    return { status, stderr };
+  };
+
+  it("fails on an absent file instead of comparing nothing", () => {
+    const { status, stderr } = run(["--check", join(dir, "never-written.env")]);
+    expect(status).toBe(1);
+    expect(stderr).toContain("could not read the e2e server env file");
+    expect(stderr).toContain("nothing was verified");
+  });
+
+  it("fails on an empty file", () => {
+    const empty = join(dir, "empty.env");
+    writeFileSync(empty, "");
+    const { status, stderr } = run(["--check", empty]);
+    expect(status).toBe(1);
+    expect(stderr).toContain("is empty; nothing was verified");
+  });
+
+  it("fails on an unreadable path", () => {
+    const { status, stderr } = run(["--check", dir]);
+    expect(status).toBe(1);
+    expect(stderr).toContain("could not read the e2e server env file");
+  });
+
+  it("fails when the guard itself errors, rather than exiting zero", () => {
+    const { status, stderr } = run(["--nonsense"]);
+    expect(status).toBe(1);
+    expect(stderr).toContain("the flag check itself failed");
+  });
+});
+
+describe("the file is the environment the server actually gets", () => {
+  const server = readFileSync(join(root, "scripts/e2e-server.mjs"), "utf8");
+  const playwright = readFileSync(join(root, "e2e/playwright.config.ts"), "utf8");
+
+  it("both the writer and the started process build their env from the same serverEnv()", () => {
+    // `env` mode writes serverEnv() and start() spawns with serverEnv(); a second env builder would make the check
+    // prove the writer rather than the server.
+    expect(server.match(/serverEnv\(\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(server).toMatch(/const env = serverEnv\(\);/);
+    expect(server).toMatch(/const env = serverEnv\(\);\s*\n\s*await seed\(env\);/);
+  });
+
+  it("playwright starts the server through that script and not some other command", () => {
+    expect(playwright).toContain('command: "node scripts/e2e-server.mjs start"');
+  });
+});
