@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `1df2aea7d1` (2 Ja
 
 ## Status
 
-- REFER-review-evidence-net: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2ab6 — 2027-01-02 — branch agent/queue/refer-review-evidence-net.
+- REFER-review-evidence-net: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2ab6 — 2027-01-02 — branch agent/queue/refer-review-evidence-net. Evidence — branch @ 9bb7337ef9 (+ merge of origin/main e16505249a): red first 6 failing in reviewEvidence.networkError.test.tsx (raw "Failed to fetch" / "Load failed"); gate: check 0 · token audit OK · vitest 4 files / 28 tests passed / 0 failed · build 0; live pending deploy.
