@@ -312,7 +312,12 @@ export const REQUEST_POOL_QUEUE_LIMIT = 20;
  * A query that is sent and never returns hangs its caller exactly like an acquisition that never completes. MySQL 8
  * applies `max_execution_time` to read statements; a write is bounded by the lock wait timeout instead.
  */
-export const DB_STATEMENT_TIMEOUT_MS = Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 15_000);
+export const DB_STATEMENT_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? "");
+  // Absent, blank or unreadable falls back to the documented default: a statement timeout of NaN is a statement
+  // timeout of none, which is the state this change exists to leave.
+  return Number.isFinite(raw) && raw > 0 ? raw : 15_000;
+})();
 
 /** True when mysql2 refused a waiter because the pool's queue was full. */
 export function isPoolQueueFull(error: unknown): boolean {
