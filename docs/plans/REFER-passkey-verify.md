@@ -46,3 +46,4 @@
 ## Status
 
 - REFER-passkey-verify: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `0d03f59f18`, 1 Jan 2027; packet and row only, no runtime change yet.
+- REFER-passkey-verify: in progress — DeepSeek · 0fe3 — 2027-01-01 — branch agent/queue/refer-passkey-verify
