@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-script-fixes",
+  "title": "Verify the three merged script fixes on main and close their open bug issues: #7998 (picker stand-in numeric clock, PR #8004 a1a1f103aa), #7994 (base-36 decision file names past 255 bytes, PR #7995 822a3f0a56 and PR #8024 28f3d7430f), #7996 (branch-cleanup retry, PR #8012 f3f285bc1c and PR #8026 a322201971) - none carries a live-qa-key or a closure carrier (D-409, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-script-fixes.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-script-fixes",
+  "branch": "agent/queue/qa-close-fixed-script-fixes",
+  "status": "todo",
+  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/fixed-script-fixes-verification.md",
+    "docs/plans/QA-close-fixed-script-fixes.md",
+    "docs/plans/rows/202701020231-QA-close-fixed-script-fixes.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 1 Jan 2027, origin/main a322201971c2e51e066fe4762ecc88fe3b6aa6f3. Evidence: gh issue list --state open --label bug returns 17 issues and --label incident returns #8031; #7998, #7994 and #7996 are open bug/automated issues fixed on main (ancestors a1a1f103aa, 822a3f0a56 + 28f3d7430f, f3f285bc1c + a322201971) with no live-qa-key (so qa-file-bugs.mjs never auto-closes them) and no row, packet, decision or open PR tracking verification or closure. Verify each on main (numeric-clock repro + nextTaskNeverIdle test; first base-36 decision file + picker newest listing + decision tests; next scheduled branch-cleanup run + release light 3), record evidence in docs/qa/fixed-script-fixes-verification.md and close each issue with one evidence comment, leaving any failing check open naming the gap."
+}

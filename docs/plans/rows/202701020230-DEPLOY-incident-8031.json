@@ -1,0 +1,23 @@
+{
+  "id": "DEPLOY-incident-8031",
+  "title": "P0: Deploy API run 53185752612 promoted d1ae9c4a58 and failed on a single /explore/stripe 503 because rollback_to_current used a versions rollout that cannot move the container image (incident #8031) - retry the post-promote page probe within a bounded window and make the image-change rollback path honest, then close #8031 on a real run (D-212, D-520 (5), D-019, D-170000, D-153, D-437)",
+  "row": "QUEUE",
+  "packet": "docs/plans/DEPLOY-incident-8031.md",
+  "tier": 2,
+  "lane": "deploy-incident-8031",
+  "branch": "agent/queue/deploy-incident-8031",
+  "status": "todo",
+  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+  "dependsOn": [],
+  "epic": "QUEUE",
+  "owns": [
+    "scripts/deploy-cloudflare-gated.sh",
+    "scripts/poll-cloudflare-readiness.sh",
+    "scripts/deployGatedProductProbe.test.ts",
+    "scripts/deployContainerImagePath.test.ts",
+    "scripts/poll-cloudflare-readiness.test.sh",
+    "docs/plans/DEPLOY-incident-8031.md",
+    "docs/plans/rows/202701020230-DEPLOY-incident-8031.json"
+  ],
+  "note": "Fixes incident: #8031\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 1 Jan 2027, origin/main a322201971c2e51e066fe4762ecc88fe3b6aa6f3. Evidence: #8031 (incident, open 20:07:28Z) was opened by Deploy API run 53185752612 (dispatch 19:10:23Z, head d1ae9c4a58) after its deploy job failed; resolve-target printed deploy requested = deploy target = d1ae9c4a58 with production c1c9d26f437a; the script took the full deploy path (wrangler deploy, version 88a0b752), readiness passed on d1ae9c4a58a8, the one-shot /explore/stripe curl at scripts/deploy-cloudflare-gated.sh:269 answered 503 at 19:57:11Z, rollback_to_current ran wrangler versions deploy ac121ff9@100% which cannot move a container image, and the 600s rollback poll ended at 20:07:26Z with production still answering d1ae9c4a58a8 state ready (exit 1). Live API serves d1ae9c4a58 healthy and /explore/stripe answers 200; run 53192209234 was in progress at 20:24:56Z. No row, packet, decision, PR, branch or comment carried #8031. Fix: bounded retry on the post-promote page probe and an honest image-change rollback path; red-first pins in deployGatedProductProbe.test.ts and deployContainerImagePath.test.ts; verify on a real run and close #8031 with evidence."
+}
