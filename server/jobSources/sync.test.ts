@@ -339,7 +339,10 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
     const rows: CatalogSourceRow[] = [1, 2, 3].map(id => ({ id, companyId: id, provider: "greenhouse", boardToken: "not a token", status: "verified" }));
     const store: CatalogSyncStore = { ...fakeStore(), async loadSources() { return rows; }, async markFetchFailed(source) { failedIds.push(source.id); now += 600; } };
     const out = await createJobCatalogSync(store, () => true, { budgetMs: 1_000, clock: () => now })({ nowMs: T.getTime(), windowKey: "2026-12-02T12:00Z" });
-    expect(out).toEqual({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
+    expect(out).toMatchObject({ processed: 2, failed: 2, notes: ["publish: 2 read, 0 published, 0 unchanged (304), 0 superseded, 2 failed, 0 closed"] });
+    // OPS-run-record-honest (1 Jan 2027): a run that failed without throwing still records why, so the stored row is
+    // diagnosable. Two boards, no exception, and the reason is on the run rather than only on the source rows.
+    expect(out.firstError).toBeInstanceOf(Error);
     expect(failedIds).toEqual([1, 2]);
   });
 

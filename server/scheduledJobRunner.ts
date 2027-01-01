@@ -97,8 +97,9 @@ export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunn
   const status = error === null ? "succeeded" : "failed";
   const itemFailures = Number.isSafeInteger(output.itemFailures) && (output.itemFailures ?? 0) > 0 ? output.itemFailures ?? 0 : 0;
   const failedCount = output.failed + itemFailures;
-  const context = { job: job.name, windowKey, attempt, processed: output.processed, failed: failedCount };
-  if (status === "failed") deps.capture?.(thrown ?? output.firstError ?? new Error(`Scheduled job ${job.name} failed: ${error}`), context);
+  // Named apart from the JobRunContext above: the two are different objects and the same name shadowed the first.
+  const captureContext = { job: job.name, windowKey, attempt, processed: output.processed, failed: failedCount };
+  if (status === "failed") deps.capture?.(thrown ?? output.firstError ?? new Error(`Scheduled job ${job.name} failed: ${error}`), captureContext);
 
   const recorded = await deps.store.complete({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, status, finishedAt: new Date(deps.now()), processedCount: output.processed, failedCount, error });
   if (!recorded) deps.capture?.(new Error(`Scheduled job ${job.name} lost its lease before recording window ${windowKey}`), context);

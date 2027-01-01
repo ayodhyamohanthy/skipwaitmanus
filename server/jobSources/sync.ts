@@ -592,6 +592,11 @@ export function createJobCatalogSync(
           // for 21h48m while 753 other boards were written, and nothing anywhere said "we tried and were turned away".
           failed += 1;
           refusals += 1;
+          // OPS-run-record-honest (1 Jan 2027): a refusal is a failure of the read, and the run's stored error has to
+          // say so. Before this, a run whose every attempted board was throttled or refused recorded "N item(s) failed"
+          // and nothing else, because nothing threw and `firstError` stayed undefined - twelve stored failures from 3-10
+          // Dec are undiagnosable for exactly that reason.
+          firstError ??= new Error(describeCatalogFailure(kind, failedRead!));
           if (resolved.noteFetchFailure) {
             try { await resolved.noteFetchFailure(source, describeCatalogFailure(kind, failedRead!), now); }
             catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: source.id }); }
@@ -628,6 +633,10 @@ export function createJobCatalogSync(
               boardsSuperseded += 1;
             } else {
               failed += 1;
+              // Same rule on the other path that fails without throwing: a read that could not be published is a
+              // failure of the run, and the reason is the only thing that makes the stored row worth keeping.
+              const held = "held" in outcome && typeof outcome.held === "string" ? outcome.held : "";
+              firstError ??= new Error(`read not published${held ? ` (${held})` : ""}`);
             }
             postingsClosed += outcome.closed;
             if (outcome.skipped) {
