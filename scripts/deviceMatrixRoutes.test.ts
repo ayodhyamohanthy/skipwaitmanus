@@ -83,14 +83,15 @@ describe("the list itself", () => {
     const built = buildMatrixRoutes({
       appSource: APP,
       scope: "all",
-      sitemapUrls: ["https://skipwait.me/", "https://skipwait.me/pricing", "https://skipwait.me/jobs"],
+      sitemapUrls: ["https://skipwait.me/", "https://skipwait.me/a-page-only-the-sitemap-knows"],
     });
     expect(built.total).toBe(built.count);
     expect(new Set(built.routes.map(route => route.path)).size).toBe(built.total);
     // A page in both sources is one page: the router's entry wins because it names the route that renders it.
     const root = built.routes.find(route => route.path === "/");
     expect(root?.source).toBe("router");
-    expect(built.routes.some(route => route.path === "/pricing" && route.source === "sitemap")).toBe(true);
+    const sitemapOnly = built.routes.find(route => route.path === "/a-page-only-the-sitemap-knows");
+    expect(sitemapOnly?.source).toBe("sitemap");
   });
 
   it("refuses a scope it does not know, rather than quietly running nothing", () => {
