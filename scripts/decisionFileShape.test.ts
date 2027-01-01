@@ -108,6 +108,7 @@ describe("the generated index", () => {
     expect(existsSync(join(dir, "INDEX.md"))).toBe(false);
     const generated = generateIndex(dir);
     expect(generated).toContain(`${decisionFiles(dir).length} decisions.`);
-    for (const name of decisionFiles(dir)) expect(generated).toContain(name.slice(0, -3));
+    // BUG-7994: a decision past the decimal file-name limit is spelled D-z<base36>.md; the index lists its decoded id.
+    for (const name of decisionFiles(dir)) expect(generated).toContain(decisionIdFromFileName(name) ?? name.slice(0, -3));
   });
 });
