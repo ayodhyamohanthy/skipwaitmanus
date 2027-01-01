@@ -66,7 +66,7 @@ import { getReferralFlowBaseline } from "../flowBaseline";
 import { getSignupAttributionSplit } from "../signupAttribution";
 import { sql } from "drizzle-orm";
 import { createContext } from "./context";
-import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
+import { answerUncheckedSessionOnRest, registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerFlagsRoute } from "../flagsRoute";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
@@ -264,6 +264,9 @@ async function startServer() {
   // further down, so every route registered earlier - including /api/jobs/:id, the one route in the performance row
   // with no timing - answered without the header, while the health routes registered after it carried one.
   app.use("/api", apiTiming);
+  // AUTH-rest-session-unavailable-503 (#7986): before every REST route, so a 401 sent for a session read that could
+  // not be checked is answered as the retryable 503 ("could not check your sign-in") instead of a false "signed out".
+  answerUncheckedSessionOnRest(app);
   registerInviteUnfurlRoutes(app);
   // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
   registerCompanyCoverageRoutes(app);

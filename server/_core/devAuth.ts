@@ -77,10 +77,52 @@ async function upsertDevUser(input: { openId: string; name: string; email: strin
 }
 
 // AUTH-session-read-transient-503 (#7693): requests whose session could not be checked because a durable read failed.
-// They still resolve as no identity, so every route keeps its existing 401 and nothing is authorized; only the tRPC
-// context reads this mark, so auth.me and the protected procedures answer a retryable 503 instead of "signed out".
+// They still resolve as no identity, so nothing is authorized; the tRPC context and the REST response guard below
+// read this mark, so a protected or would-be-401 answer is a retryable 503 instead of "signed out".
 const sessionReadUnavailable = new WeakSet<Request>();
 export function sessionReadWasUnavailable(req: Request): boolean { return sessionReadUnavailable.has(req); }
+
+// AUTH-rest-session-unavailable-503 (#7986): the REST answer for the same condition. The message is the existing tRPC
+// 503 line (pinned equal in sessionReadTransient.test.ts), with the same code and a retryable flag.
+export const REST_UNCHECKED_SESSION_MESSAGE = "We could not check your sign-in just now. Please try again.";
+export const REST_UNCHECKED_SESSION_BODY = { error: REST_UNCHECKED_SESSION_MESSAGE, code: "SERVICE_UNAVAILABLE", retryable: true } as const;
+
+/**
+ * AUTH-rest-session-unavailable-503 (#7986): every REST route answers `if (!identity) return res.status(401)` when a
+ * session is absent, and a route cannot tell that apart from "the session read itself could not be checked". This one
+ * guard sits in front of the REST routes and rewrites exactly that 401, as it is sent, to a retryable 503 with the
+ * neutral line, Retry-After and no-store. Genuine signed-out answers are untouched, and nothing is authorized.
+ */
+export function answerUncheckedSessionOnRest(app: Express): void {
+  app.use((req: Request, res: Response, next) => {
+    const setStatus = res.status.bind(res);
+    const sendJson = res.json.bind(res);
+    const send = res.send.bind(res);
+    let unchecked = false;
+    let replacing = false;
+    const replaceBody = () => {
+      replacing = true;
+      try { return sendJson({ ...REST_UNCHECKED_SESSION_BODY }); }
+      finally { replacing = false; }
+    };
+    res.status = ((statusCode: number) => {
+      if (statusCode === 401 && sessionReadWasUnavailable(req)) {
+        unchecked = true;
+        res.setHeader("Retry-After", "1");
+        res.setHeader("Cache-Control", "no-store");
+        return setStatus(503);
+      }
+      return setStatus(statusCode);
+    }) as Response["status"];
+    res.json = ((body: unknown) => (unchecked ? replaceBody() : sendJson(body))) as Response["json"];
+    res.send = ((body: unknown) => {
+      if (!unchecked) return send(body);
+      if (replacing) return send(body);
+      return replaceBody();
+    }) as Response["send"];
+    next();
+  });
+}
 
 export async function resolveDevIdentity(req: Request): Promise<DevIdentity | undefined> {
   try {
