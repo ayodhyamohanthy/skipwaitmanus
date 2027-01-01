@@ -9,7 +9,7 @@ import { canonicalPeople, companies, companyDomains, profiles, users } from "../
 import { COMPANY_SLUG_PATTERN, deriveCompanyInitials, deriveCompanySlug, unmatchedWorkDomainsResponseSchema, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, type CompanyStatus, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { isExternalReferrerDomain, isVerifiedReferrerProfile } from "../shared/flowBaseline";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
-import { getAdminCompany } from "./companyDirectory";
+import { getAdminCompany, invalidateDirectoryListing } from "./companyDirectory";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
@@ -67,6 +67,10 @@ export async function createCompany(input: AdminCompanyCreate, now: Date = new D
     if (isDuplicateKeyError(error)) throw new CompanyConflictError("This slug or domain was just taken by another company");
     throw error;
   }
+  // DIRECTORY-list-cache (2 Jan 2027): the read-back below goes through the process listing, which was loaded before this
+  // write. Without dropping it the new company is invisible for up to the bound and the caller gets a 404 for a company it
+  // just created - which is exactly what the mobile-v2 e2e caught.
+  invalidateDirectoryListing();
   return reread(id);
 }
 
@@ -90,6 +94,8 @@ export async function updateCompany(id: number, patch: AdminCompanyUpdate, now: 
     if (isDuplicateKeyError(error)) throw new CompanyConflictError("This domain was just taken by another company");
     throw error;
   }
+  // Same rule as createCompany: an edit must be visible to the read-back that answers the caller.
+  invalidateDirectoryListing();
   return reread(id);
 }
 
