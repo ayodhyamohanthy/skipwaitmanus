@@ -10,10 +10,10 @@ export type CurrentReferrerEmploymentSnapshot = Readonly<Awaited<ReturnType<type
 /** Acquire before referral/request/grant/dispatch locks. Inputs are server-selected;
  * this transaction-local snapshot does not prove selected-session authority. */
 export async function readCurrentReferrerEmploymentTx(
-  tx: ContinuityTx, input: { userId: number; now: Date },
+  tx: ContinuityTx, input: { userId: number; now: Date }, options: { lock?: boolean } = {},
 ): Promise<CurrentReferrerEmploymentSnapshot> {
-  const owner = await lockContinuityUserTx(tx, input.userId);
-  const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, input.now);
+  const owner = await lockContinuityUserTx(tx, input.userId, undefined, options);
+  const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, input.now, options);
   return { ...current, canonicalUserId: owner.user.id, canonicalPersonId: owner.person.id,
     authority: current.employmentVersion === 0 ? "legacy" : "managed" };
 }

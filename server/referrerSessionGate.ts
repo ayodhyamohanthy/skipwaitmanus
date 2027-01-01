@@ -422,10 +422,14 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
       // The transaction only reads, so a deadlock or a lost connection says nothing about this person's
       // employment and one more attempt is safe. A refusal is a decision and is never replayed: the
       // retry is a whitelist of blips, not a second opinion.
+      // BUG-7847: this check only reads, so it runs as a lock-free consistent snapshot (`lock: false`): no FOR UPDATE
+      // row locks on canonicalPeople/users/employment events. A page load fires several gated requests at once; the
+      // exclusive locks serialised them and deadlocked with concurrent writers, and the one retry then ran out,
+      // turning a readable employment guard into "unreadable" (503). Write paths keep the locks (the default).
       const read = () => database.transaction(async tx => {
-        const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now });
+        const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }, { lock: false });
         if (!eligibility.managed) return { managed: false as const };
-        return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
+        return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }, { lock: false }) };
       });
       return retryGuardReadOnce(read, error => {
         console.error("[referrer-gate] employment guard read retried once", { code: guardErrorCode(error) });

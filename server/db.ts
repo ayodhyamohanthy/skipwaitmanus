@@ -192,7 +192,7 @@ export class ReferrerEmploymentAuthorityError extends ContinuityRefusalError {
   }
 }
 
-async function readManagedReferrerEmploymentTx(tx: ContinuityTx, owner: { person: { id: number }; user: { id: number } }, now: Date): Promise<ReferrerEmploymentEligibility> {
+async function readManagedReferrerEmploymentTx(tx: ContinuityTx, owner: { person: { id: number }; user: { id: number } }, now: Date, options: { lock?: boolean } = {}): Promise<ReferrerEmploymentEligibility> {
   const events = await tx.select({ canonicalPersonId: referrerEmploymentEvents.canonicalPersonId, canonicalUserId: referrerEmploymentEvents.canonicalUserId })
     .from(referrerEmploymentEvents).where(or(eq(referrerEmploymentEvents.canonicalPersonId, owner.person.id), eq(referrerEmploymentEvents.canonicalUserId, owner.user.id)));
   if (events.some(event => event.canonicalPersonId !== owner.person.id || event.canonicalUserId !== owner.user.id)) throw new ReferrerEmploymentAuthorityError("identity_review_required");
@@ -201,7 +201,7 @@ async function readManagedReferrerEmploymentTx(tx: ContinuityTx, owner: { person
     if (retired) throw new ReferrerEmploymentAuthorityError("identity_review_required");
     return { managed: false };
   }
-  const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, now);
+  const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, now, options);
   if (current.employment !== "verified" || current.companyDomain === null) throw new ReferrerEmploymentAuthorityError("stale_employment");
   return { managed: true, companyDomain: current.companyDomain, employmentVersion: current.employmentVersion };
 }
@@ -214,7 +214,7 @@ async function readManagedReferrerEmploymentTx(tx: ContinuityTx, owner: { person
  * with no continuity event keep the existing profile-verified checks. The
  * canonical owner lock still serializes a concurrent employment change.
  */
-export async function readReferrerCallerEmploymentTx(tx: ContinuityTx, input: { userId: number; now: Date }): Promise<ReferrerEmploymentEligibility> {
+export async function readReferrerCallerEmploymentTx(tx: ContinuityTx, input: { userId: number; now: Date }, options: { lock?: boolean } = {}): Promise<ReferrerEmploymentEligibility> {
   const discovered = (await tx.select({ canonicalPersonId: users.canonicalPersonId, sessionsValidAfter: users.sessionsValidAfter }).from(users).where(eq(users.id, input.userId)).limit(1))[0];
   if (!discovered) return { managed: false };
   const eventProbe = (await tx.select({ version: referrerEmploymentEvents.employmentVersion }).from(referrerEmploymentEvents).where(eq(referrerEmploymentEvents.canonicalUserId, input.userId)).limit(1))[0];
@@ -230,8 +230,8 @@ export async function readReferrerCallerEmploymentTx(tx: ContinuityTx, input: { 
     if (!person || !(personEpoch instanceof Date) || !Number.isFinite(personEpoch.getTime()) || !(userEpoch instanceof Date) || !Number.isFinite(userEpoch.getTime())) return { managed: false };
   }
   try {
-    const owner = await lockContinuityUserTx(tx, input.userId, canonicalPersonId);
-    return await readManagedReferrerEmploymentTx(tx, owner, input.now);
+    const owner = await lockContinuityUserTx(tx, input.userId, canonicalPersonId, options);
+    return await readManagedReferrerEmploymentTx(tx, owner, input.now, options);
   } catch (error) {
     if (error instanceof ReferrerEmploymentAuthorityError) throw error;
     if (error instanceof ContinuityRefusalError) throw new ReferrerEmploymentAuthorityError(error.code);

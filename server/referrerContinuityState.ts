@@ -42,13 +42,19 @@ const eventSchema = z.strictObject({
 });
 
 /** Discover user->person without locks, then revalidate under the shared order.
- * No canonical-user consolidation, even for apparently empty sibling accounts. */
-export async function lockContinuityUserTx(tx: ContinuityTx, userId: number, expectedPersonId?: number) {
+ * No canonical-user consolidation, even for apparently empty sibling accounts.
+ * `lock: false` (BUG-7847) reads the same rows in a consistent snapshot without FOR UPDATE, for read-only checks
+ * such as the referrer session gate's employment guard: taking exclusive row locks on every parallel gated request
+ * serialised them and could deadlock with a concurrent writer; write paths keep the locks (the default). */
+export async function lockContinuityUserTx(tx: ContinuityTx, userId: number, expectedPersonId?: number, options: { lock?: boolean } = {}) {
+  const lock = options.lock !== false;
   if (!identityId.safeParse(userId).success || (expectedPersonId !== undefined && !identityId.safeParse(expectedPersonId).success)) throw new ContinuityRefusalError("identity_review_required");
   const discovered = (await tx.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, userId)).limit(1))[0];
   if (!discovered?.canonicalPersonId || (expectedPersonId !== undefined && discovered.canonicalPersonId !== expectedPersonId)) throw new ContinuityRefusalError("identity_review_required");
-  const person = (await tx.select().from(canonicalPeople).where(eq(canonicalPeople.id, discovered.canonicalPersonId)).limit(1).for("update"))[0];
-  const user = (await tx.select().from(users).where(eq(users.id, userId)).limit(1).for("update"))[0];
+  const personRow = tx.select().from(canonicalPeople).where(eq(canonicalPeople.id, discovered.canonicalPersonId)).limit(1);
+  const person = (await (lock ? personRow.for("update") : personRow))[0];
+  const userRow = tx.select().from(users).where(eq(users.id, userId)).limit(1);
+  const user = (await (lock ? userRow.for("update") : userRow))[0];
   const siblings = await tx.select({ id: users.id }).from(users).where(eq(users.canonicalPersonId, discovered.canonicalPersonId)).limit(2);
   if (!person || !user || user.canonicalPersonId !== person.id || siblings.length !== 1 || siblings[0]?.id !== user.id || person.reviewReason) throw new ContinuityRefusalError("identity_review_required");
   if (person.suspended || user.suspended) throw new ContinuityRefusalError("reauth_required");
@@ -58,13 +64,14 @@ export async function lockContinuityUserTx(tx: ContinuityTx, userId: number, exp
 
 /** Call under the canonical person/user locks and, for an operation, intent lock.
  * Historical fingerprints are never recomputed after key rotation. */
-export async function readContinuityEmploymentTx(tx: ContinuityTx, personId: number, userId: number, now: Date) {
+export async function readContinuityEmploymentTx(tx: ContinuityTx, personId: number, userId: number, now: Date, options: { lock?: boolean } = {}) {
   if (!identityId.safeParse(personId).success || !identityId.safeParse(userId).success || !date.safeParse(now).success) throw new ContinuityStorageError();
   const profileRows = await tx.select().from(profiles).where(eq(profiles.userId, userId)).limit(2);
   if (profileRows.length > 1) throw new ContinuityRefusalError("identity_review_required");
   const profile = profileRows[0];
-  const rows = await tx.select().from(referrerEmploymentEvents).where(eq(referrerEmploymentEvents.canonicalPersonId, personId))
-    .orderBy(desc(referrerEmploymentEvents.employmentVersion)).limit(1).for("update");
+  const eventsRow = tx.select().from(referrerEmploymentEvents).where(eq(referrerEmploymentEvents.canonicalPersonId, personId))
+    .orderBy(desc(referrerEmploymentEvents.employmentVersion)).limit(1);
+  const rows = await (options.lock !== false ? eventsRow.for("update") : eventsRow);
   const parsed = rows[0] ? eventSchema.safeParse(rows[0]) : null;
   if (parsed !== null && !parsed.success) throw new ContinuityStorageError();
   const event = parsed?.data ?? null;
