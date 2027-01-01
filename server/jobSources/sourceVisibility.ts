@@ -78,6 +78,12 @@ export type SourceVisibilityEntry = {
    * read on 1 Jan 2027 were exactly that, and the list they were printed in read as a coverage list.
    */
   servedBy: Array<{ provider: string; boardToken: string; count: number }>;
+  /**
+   * Carried from the row (SOURCE-CLOCK-served-from): the stored not-found streak, so the line can say how the row
+   * died. Without it here the entry reads undefined and the 404 arm of the sentence can never fire, whatever the row
+   * holds - which is what CI caught on the first run.
+   */
+  consecutiveNotFound: number | null;
   overdue: boolean;
 };
 
@@ -157,6 +163,7 @@ export function classifySourceVisibility(
       id: row.id, provider: row.provider, boardToken: row.boardToken, status: row.status,
       lastAttemptAtMs, nextProbeAtMs, empty: isEmpty, retired, overdue,
       servedBy: liveByCompany.get(row.companyId) ?? [],
+      consecutiveNotFound: row.consecutiveNotFound,
     });
   }
   const overdue = entries.filter(entry => entry.overdue);

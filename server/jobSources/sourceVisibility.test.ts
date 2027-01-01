@@ -163,6 +163,10 @@ describe("the job", () => {
     const closed = row({ companyId: 5, provider: "lever", boardToken: "gone", status: "dead", lastCount: 0, consecutiveNotFound: 3 });
     const moved = row({ companyId: 6, provider: "lever", boardToken: "kpmg", status: "dead", lastCount: 0, consecutiveNotFound: 0 });
     const report = classifySourceVisibility([closed, moved], NOW);
+    // The entry has to carry the streak out of the classifier: reading it off the row alone left it undefined and the
+    // 404 arm could never fire (CI, 1 Jan 2027).
+    expect(report.entries[0].consecutiveNotFound).toBe(3);
+    expect(report.entries[1].consecutiveNotFound).toBe(0);
     expect(describeSourceVisibility(report.entries[0], NOW)).toContain("board answered 404, closed by the not-found streak");
     expect(describeSourceVisibility(report.entries[1], NOW)).toContain("board still answers, nothing on it");
   });
