@@ -139,6 +139,8 @@ jobs:
           #   qualified  its own green run executed the journeys (or an identical tree was tested): ship it;
           #   pending    its own CI is still running: ship it, and the release gate waits for that run and refuses
           #              anything but green with the journeys executed, exactly as it does for any target;
+          #   unchanged  production is an ancestor of it and every file between them is documentation (--deployed
+          #              "$live"): production already serves it, so nothing is owed (DEPLOY-docs-only-head);
           #   refused    it cannot ship: the run fails here with the reason, naming the newest journey-tested commit a
           #              person could dispatch instead. That commit is never shipped in the requested head's place.
           requested="$HEAD_SHA"
@@ -148,7 +150,7 @@ jobs:
           # green. Nothing compared these two values. They are printed here and compared after the deploy by a step that
           # makes the verdict red when they differ.
           echo "deploy requested: $requested"
-          verdict=$(node scripts/releaseTarget.mjs --requested "$requested" --budget-ms 90000) || verdict=""
+          verdict=$(node scripts/releaseTarget.mjs --requested "$requested" --deployed "$live" --budget-ms 90000) || verdict=""
           requested_state=$(printf '%s\n' "$verdict" | sed -n 's/^requested_state=//p')
           requested_why=$(printf '%s\n' "$verdict" | sed -n 's/^requested_why=//p')
           if [ -z "$requested_state" ]; then

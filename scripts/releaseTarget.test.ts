@@ -525,6 +525,66 @@ describe("the head a run was dispatched for is honoured or refused, never swappe
   });
 });
 
+// DEPLOY-docs-only-head (1 Jan 2027): Deploy API run 53132737962 was dispatched for the documentation-only tip
+// 2abea61b44 and was refused, although production 032e950143 already served everything it changed; light 4 went red
+// and, with only documentation able to land, every later dispatch was documentation-only and refused the same way.
+describe("a documentation-only head over production is nothing owed, not refused", () => {
+  const REQUIRED = ["typecheck", "unit + component + route tests", "production build"];
+  const pushJobs = (head: string, journeys: string | null = "success"): Job[] => [
+    ...REQUIRED.map(name => ({ name, status: "completed", conclusion: "success", head_sha: head })),
+    { name: "e2e journeys (shard 1/1)", status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", conclusion: journeys }] },
+  ];
+  const own = (id: number, status: string, conclusion: string | null): Run => ({ ...mainRun(id, TIP), status, conclusion });
+  const docs = { [`${DEPLOYED}...${TIP}`]: ["docs/plans/AUTH-session-transient-503.md", "docs/plans/rows/1-AUTH-session-transient-503.json", "AGENTS.md"] };
+
+  it("answers unchanged for a head whose green run skipped the journeys, when production already serves every non-documentation byte", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(80, "completed", "success")] }, jobs: { 80: pushJobs(TIP, "skipped") }, parents: { [TIP]: [DEPLOYED, TIP_HEAD] }, files: docs });
+    const got = await requestedHeadVerdict({ gh, requested: TIP, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.state).toBe("unchanged");
+    expect(got.why).toContain(DEPLOYED.slice(0, 9));
+    expect(got.why).toContain("documentation");
+    expect(got.why).toContain("3 files");
+  });
+
+  it("answers unchanged before waiting on the head's own run, so a documentation merge never rebuilds the container", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(81, "in_progress", null)] }, files: docs });
+    const got = await requestedHeadVerdict({ gh, requested: TIP, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.state).toBe("unchanged");
+  });
+
+  it("keeps the refusal when any file between production and the head is not documentation", async () => {
+    const gh = fake({
+      green: [], prRuns: { [TIP]: [own(82, "completed", "cancelled")] }, trees: { [TIP]: "tip-tree" },
+      files: { [`${DEPLOYED}...${TIP}`]: ["docs/plans/x.md", "server/db.ts"] },
+    });
+    const got = await requestedHeadVerdict({ gh, requested: TIP, deployed: DEPLOYED, isAncestor: descendant });
+    expect(got.state).toBe("refused");
+    expect(got.why).toContain("no verdict");
+  });
+
+  it("keeps the refusal when production is not an ancestor of the head", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(83, "completed", "cancelled")] }, trees: { [TIP]: "tip-tree" }, files: docs });
+    const got = await requestedHeadVerdict({ gh, requested: TIP, deployed: DEPLOYED, isAncestor: () => false });
+    expect(got.state).toBe("refused");
+  });
+
+  it("keeps the refusal when the comparison is empty or could be truncated, since neither proves the bytes match", async () => {
+    for (const files of [[], Array.from({ length: 300 }, (_, n) => `docs/plans/p${n}.md`)]) {
+      const gh = fake({ green: [], prRuns: { [TIP]: [own(84, "completed", "cancelled")] }, trees: { [TIP]: "tip-tree" }, files: { [`${DEPLOYED}...${TIP}`]: files } });
+      const got = await requestedHeadVerdict({ gh, requested: TIP, deployed: DEPLOYED, isAncestor: descendant });
+      expect(got.state, String(files.length)).toBe("refused");
+    }
+  });
+
+  it("ignores an unreadable production sha and judges the head on its own evidence", async () => {
+    for (const deployed of ["unknown", "", TIP]) {
+      const gh = fake({ green: [], prRuns: { [TIP]: [own(85, "in_progress", null)] }, files: docs });
+      const got = await requestedHeadVerdict({ gh, requested: TIP, deployed, isAncestor: descendant });
+      expect(got.state, deployed).toBe("pending");
+    }
+  });
+});
+
 describe("the --requested CLI the workflow runs", () => {
   it("answers key=value lines and exits 0 for a refused head, so the decision script owns the failure", () => {
     const script = fileURLToPath(new URL("./releaseTarget.mjs", import.meta.url));
@@ -532,5 +592,13 @@ describe("the --requested CLI the workflow runs", () => {
       encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GITHUB_TOKEN: "", GITHUB_REPOSITORY: "o/r" },
     });
     expect(out.trim().split("\n")).toEqual(["requested_state=refused", 'requested_why=the requested head "main" is not a full 40-character sha']);
+  });
+
+  it("accepts the deployed commit beside the requested head", () => {
+    const script = fileURLToPath(new URL("./releaseTarget.mjs", import.meta.url));
+    const out = execFileSync(process.execPath, [script, "--requested", "main", "--deployed", "unknown"], {
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GITHUB_TOKEN: "", GITHUB_REPOSITORY: "o/r" },
+    });
+    expect(out.trim().split("\n")[0]).toBe("requested_state=refused");
   });
 });

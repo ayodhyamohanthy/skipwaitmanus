@@ -80,6 +80,27 @@ green commit) are in [the decision](./decisions/D-100000000000000000000000000000
 
 The incident closes on one real Deploy API run after the merge whose requested, resolved and answered shas agree.
 
+## A documentation-only head is nothing owed, 1 Jan 2027 (DEPLOY-docs-only-head)
+
+Step 1 refused a head it should have skipped. Deploy API run 53132737962 was dispatched for the documentation-only
+tip `2abea61b44`, and the verdict was `refused - documentation only, so the CI classifier sent it down the docs-only
+path and no journey ran on it`, so the run failed as `blocked`. But production already answered `032e950143`, and
+`032e950143..2abea61b44` changes only documentation. Before step 1 the resolver landed on production as the newest
+journey-tested commit and the run was green as `nothing owed`. After it, light 4 went red, and while a light is red only
+documentation lands, so every later dispatch was documentation-only and refused the same way.
+
+`releaseTarget.mjs --requested <head> --deployed <production>` now answers `unchanged` first when production is an
+ancestor of the head and every file between them is a documentation path (`isDocsOnlyPath`, the CI classifier's own
+rule); `deployTargetDecision.mjs` answers `nothing owed` for it. On the real pair the verdict reads `unchanged -
+production 032e95014 already serves everything it changes: every file between them is documentation (2 files)`, and
+the decision is `nothing owed`. An empty comparison, or one that could be truncated (300 files), proves nothing and
+falls through to the head's own evidence.
+
+Still blocked, on purpose: production behind a journey-tested commit `T` with a documentation-only head on top. The
+head cannot ship, because the release gate judges the commit it ships and refuses one whose own tests skipped the
+journeys, and `T` is not shipped in the head's place. That case clears as soon as a journey-tested commit becomes the
+tip.
+
 ## Correction, 1 Jan 2027: build-info.json never spoke for the API
 
 Every "production answers X" line above that quoted `/api/health/ready` and `/build-info.json` as a pair was
