@@ -386,6 +386,19 @@ jobs:
             echo "--- gate route guard: routes this gate cannot represent ---"
             cat "$RUNNER_TEMP/gate-route-guard.log"
           fi
+          # GATE-harness-failure (owner, 1 Jan 2027): a journey that failed because its own fixture server never
+          # started says nothing about the site. When EVERY failure in this shard is that shape, the shard has no
+          # verdict and the gate must say "could not run" rather than "the commit is broken". One assertion anywhere
+          # keeps it a journey failure, so a broken site can never be excused by a fixture that also failed.
+          if [ $status -ne 0 ]; then
+            verdict=$(node scripts/gateHarnessFailure.mjs "$PLAYWRIGHT_JSON_OUTPUT_NAME" || echo '{"kind":"unknown"}')
+            echo "failure class: $verdict"
+            kind=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).kind||""))}catch{process.stdout.write("")}})')
+            if [ "$kind" = "fixture" ]; then
+              echo "infra-fixture" > "$RUNNER_TEMP/gate-stage"
+              echo "::error title=Gate could not run::$verdict"
+            fi
+          fi
           exit $status
 
       - name: Record what this shard actually did
