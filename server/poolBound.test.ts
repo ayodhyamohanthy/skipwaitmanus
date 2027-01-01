@@ -69,6 +69,8 @@ describe("the request pool's queue bound", () => {
     const busy = poolBusyError(new Error("Queue limit reached"));
     expect(busy?.code).toBe("SERVICE_UNAVAILABLE");
     expect(busy?.message).toBe(POOL_BUSY_MSG);
+    // Drizzle wraps the driver's refusal in a DrizzleQueryError whose cause is the mysql2 error (BUG-8041).
+    expect(isPoolQueueFull(new Error("Failed query: select 1", { cause: new Error("Queue limit reached.") }))).toBe(true);
     // Anything that is not the pool's refusal is left exactly as it was.
     expect(poolBusyError(new Error("connect ECONNREFUSED 127.0.0.1:3306"))).toBeNull();
     expect(poolBusyError(undefined)).toBeNull();
