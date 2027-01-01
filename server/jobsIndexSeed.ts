@@ -265,7 +265,6 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "Talkdesk", domain: "talkdesk.com", country: "US" },
   { name: "Fiverr", domain: "fiverr.com", country: "IL" },
   { name: "Revolut", domain: "revolut.com", country: "GB" },
-  { name: "Wise", domain: "wise.com", country: "GB" },
   { name: "Starling Bank", domain: "starlingbank.com", country: "GB" },
   { name: "Skyscanner", domain: "skyscanner.net", country: "GB" },
   { name: "Darktrace", domain: "darktrace.com", country: "GB" },
