@@ -58,4 +58,4 @@ The full evidence is in the decision, recorded on origin/main `005b9eeda0` (1 Ja
 
 ## Status
 
-- REFER-access-net: in progress — DeepSeek V4.1 Flash · b931 — 2027-01-01 — branch agent/queue/refer-access-net
+- REFER-access-net: done — 3ab066dcae — DeepSeek V4.1 Flash · b931 — 2027-01-01 — branch agent/queue/refer-access-net — boundary: translated in `getJson` (`referrerApi.ts`) so every shared-read caller gets the plain sentence and `useReferrerAccess.ts` is unchanged; local helper byte-identical to `claimedReadFailureMessage` (`GoalReferrer.tsx`, D-1345) because that file is outside `owns`; `AbortError`, `ReferrerApiError`, fallback and retry unchanged. Red first: `useReferrerAccess.test.tsx` 4 failed (raw "Failed to fetch" / "Load failed" reached the hook and the `HomeSignedIn` panel), 11 passed; after: 15 passed; focused batch 7 files / 131 tests passed; `pnpm check` exit 0; design-token audit OK; migration lint OK; deploy triggers OK; full local vitest 38,386 passed with 18 failures in 10 env/parallel files (macOS loopback EADDRNOTAVAIL, /var path) — 5 server files rerun serially 73/73 passed; `pnpm build` OK; required CI and live readback pending.
