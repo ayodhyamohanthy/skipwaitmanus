@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, protectedProcedure, publicProcedure, router, SESSION_CHECK_UNAVAILABLE_MESSAGE } from "./_core/trpc";
+import { adminProcedure, protectedProcedure, publicProcedure, refuseUncheckedSession, router } from "./_core/trpc";
 import { noShowBanEnabled } from "./noShowGate";
 import { TRPCError } from "@trpc/server";
 import * as ai from "./ai";
@@ -29,12 +29,8 @@ export const appRouter = router({
     // D-1141: the no-show warning is switched by the same read that decides whether the no-show
     // endpoints exist, and it travels with the session the client already asks for, so the copy and
     // the rule cannot disagree and no extra request is made.
-    // AUTH-session-transient-503: a presented session whose account or revocation store read failed is
-    // unavailable (503, retryable), never a signed-out null; no cookie or an invalid session still answers null.
-    me: publicProcedure.query(opts => {
-      if (opts.ctx.authUnavailable) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: SESSION_CHECK_UNAVAILABLE_MESSAGE });
-      return opts.ctx.user ? { ...opts.ctx.user, noShowBan: noShowBanEnabled() } : null;
-    }),
+    // AUTH-session-read-transient-503 (#7693): a session that could not be checked answers 503, never null ("signed out").
+    me: publicProcedure.query(opts => { refuseUncheckedSession(opts.ctx); return opts.ctx.user ? { ...opts.ctx.user, noShowBan: noShowBanEnabled() } : null; }),
     // D-057-referrer-continuity.revocation (packet step 7): a real sign-out ends the durable
     // session chain and its pending proof. A cookie-only clear is reported as a failure, never
     // as success; no session cookie is already-signed-out and stays idempotent.

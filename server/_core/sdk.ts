@@ -31,26 +31,12 @@ const sessionChainId = (value: unknown): string | undefined => typeof value === 
 const safeAuthTime = (value: unknown): number | undefined => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 const credentialIdentity = (value: unknown): string | undefined => typeof value === "string" && value.length > 0 && value.length <= 64 && !/\s/.test(value) ? value : undefined;
 
-/** AUTH-session-transient-503: the store-layer codes a failed account or revocation read throws. */
-export const SESSION_STORE_UNAVAILABLE_CODES = ["SESSION_ACCOUNT_UNAVAILABLE", "SESSION_REVOCATION_UNAVAILABLE", "SESSION_REVOCATION_READ_FAILED"] as const;
 /**
- * AUTH-session-transient-503: a presented session could not be verified because the durable account
- * or revocation store read failed. Fail-closed like before (never authorized), but distinguishable
- * from an invalid, expired, suspended or revoked session (which verifySession still answers null
- * for), so auth.me can answer 503 and a signed-in person is not shown as signed out.
+ * AUTH-session-read-transient-503 (#7693): a signed, unexpired session whose durable account or revocation read failed,
+ * so it could not be checked. Never a reason to authorize; it carries no cookie, openId, email or provider detail.
  */
-export class SessionStoreUnavailableError extends Error {
-  readonly storeCode: string;
-  constructor(storeCode: string) {
-    super("SESSION_STORE_UNAVAILABLE");
-    this.name = "SessionStoreUnavailableError";
-    this.storeCode = storeCode;
-  }
-}
-function sessionStoreUnavailable(error: unknown, fallbackCode: string): SessionStoreUnavailableError {
-  const message = error instanceof Error ? error.message : "";
-  const storeCode = (SESSION_STORE_UNAVAILABLE_CODES as readonly string[]).includes(message) ? message : fallbackCode;
-  return new SessionStoreUnavailableError(storeCode);
+export class SessionReadUnavailableError extends Error {
+  constructor() { super("SESSION_READ_UNAVAILABLE"); this.name = "SessionReadUnavailableError"; }
 }
 
 class SDKServer {
@@ -133,41 +119,31 @@ class SDKServer {
       .setIssuedAt(issuedAt).setJti(randomUUID()).setExpirationTime(issuedAt + Math.floor(expiresInMs / 1000)).sign(this.getSessionSecret());
   }
 
-  async verifySession(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+  /**
+   * verifySession with the two answers kept apart (AUTH-session-read-transient-503, #7693): an absent, malformed, expired,
+   * suspended, reset or revoked session answers null, exactly as verifySession; a failed account or revocation read throws
+   * SessionReadUnavailableError, so the caller can say "could not check" instead of "signed out". Both refuse access.
+   */
+  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
     const signed = await this.readSignedSession(cookieValue);
     if (!signed) return null;
-    let account: Awaited<ReturnType<typeof db.getUserByOpenId>>;
-    try {
-      account = await this.readAccount(signed.session.openId);
-    } catch (error) {
-      throw sessionStoreUnavailable(error, "SESSION_ACCOUNT_UNAVAILABLE");
-    }
+    const account = await this.readAccount(signed.session.openId).catch(() => { throw new SessionReadUnavailableError(); });
     if (!account || account.suspended) return null;
     // Preserve the existing MySQL TIMESTAMP/JWT one-second cutoff semantics.
     if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > signed.issuedAt) return null;
-    let revoked: boolean;
-    try {
-      revoked = await isSessionChainRevoked(signed.session.ssid);
-    } catch (error) {
-      throw sessionStoreUnavailable(error, "SESSION_REVOCATION_UNAVAILABLE");
-    }
-    if (revoked) return null;
-    return signed.session;
+    const revoked = await isSessionChainRevoked(signed.session.ssid).catch(() => { throw new SessionReadUnavailableError(); });
+    return revoked ? null : signed.session;
+  }
+
+  /** Fails closed: every caller that only needs yes or no keeps answering null when the session could not be checked. */
+  async verifySession(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+    try { return await this.verifySessionStrict(cookieValue); } catch { return null; }
   }
 
   async renewSessionIfDue(cookieValue: string | undefined | null): Promise<string | null> {
     const signed = await this.readSignedSession(cookieValue);
     if (!signed || Date.now() - signed.issuedAt * 1000 < RENEW_AFTER_MS) return null;
-    let verified = false;
-    try {
-      verified = Boolean(await this.verifySession(cookieValue));
-    } catch (error) {
-      // A failed store read is not a reason to renew or to authorize: keep the existing fail-closed
-      // renewal answer (no new token) while auth.me reports the unavailable session as 503.
-      if (error instanceof SessionStoreUnavailableError) return null;
-      throw error;
-    }
-    if (!verified) return null;
+    if (!await this.verifySession(cookieValue)) return null;
     try {
       const session = signed.session;
       const renewed = await this.createSessionToken(session.openId, {

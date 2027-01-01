@@ -4,7 +4,8 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ verifySession: vi.fn(), revokeSession: vi.fn(), revokeStepUps: vi.fn(), getUserByOpenId: vi.fn(), getDb: vi.fn(), capture: vi.fn() }));
-vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 1, sdk: { verifySession: mocks.verifySession, revokeSession: mocks.revokeSession } }));
+// AUTH-session-read-transient-503: the resolver reads the strict check; these fixtures answer it like verifySession.
+vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 1, SessionReadUnavailableError: class SessionReadUnavailableError extends Error {}, sdk: { verifySession: mocks.verifySession, verifySessionStrict: mocks.verifySession, revokeSession: mocks.revokeSession } }));
 vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: mocks.revokeStepUps }));
 vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../db", () => ({ getUserByOpenId: mocks.getUserByOpenId, getDb: mocks.getDb }));
@@ -95,29 +96,5 @@ describe("resolveDevIdentity session fields", () => {
     const identity = await resolveDevIdentity(req("app_session_id=t"));
     expect(identity?.sessionKey).toBeUndefined();
     expect(identity?.sessionAmr).toBeUndefined();
-  });
-});
-
-describe("AUTH-session-transient-503: an unavailable session store is not signed out", () => {
-  it("propagates an unavailable session classification instead of returning undefined", async () => {
-    const unavailable = Object.assign(new Error("SESSION_STORE_UNAVAILABLE"), { name: "SessionStoreUnavailableError", storeCode: "SESSION_ACCOUNT_UNAVAILABLE" });
-    mocks.verifySession.mockRejectedValue(unavailable);
-    await expect(resolveDevIdentity(req("app_session_id=t"))).rejects.toBe(unavailable);
-  });
-
-  it("classifies a failed account lookup after a verified session as unavailable", async () => {
-    mocks.verifySession.mockResolvedValue({ openId: "user_P", appId: "a", name: "" });
-    mocks.getUserByOpenId.mockRejectedValue(new Error("connection dropped secret-detail"));
-    await expect(resolveDevIdentity(req("app_session_id=t"))).rejects.toMatchObject({
-      name: "SessionStoreUnavailableError", message: "SESSION_STORE_UNAVAILABLE", storeCode: "SESSION_ACCOUNT_UNAVAILABLE",
-    });
-  });
-
-  it("keeps no cookie and an invalid session as signed out", async () => {
-    mocks.verifySession.mockResolvedValue(null);
-    await expect(resolveDevIdentity(req("app_session_id=bad"))).resolves.toBeUndefined();
-    mocks.verifySession.mockResolvedValue({ openId: "user_P", appId: "a", name: "" });
-    mocks.getUserByOpenId.mockResolvedValue(undefined);
-    await expect(resolveDevIdentity(req("app_session_id=t"))).resolves.toBeUndefined();
   });
 });

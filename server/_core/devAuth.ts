@@ -4,7 +4,7 @@ import type { Express, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
-import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
+import { sdk, SessionReadUnavailableError, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
 import { captureServerError } from "../sentry";
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 
@@ -23,19 +23,6 @@ import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
  */
 
 export type DevEmailAddress = { id: string; emailAddress: string; verification: { status: "verified" | "unverified" } };
-
-/** AUTH-session-transient-503: a cookie session's account/revocation store read failed (never signed out). */
-export const SESSION_STORE_UNAVAILABLE = "SESSION_STORE_UNAVAILABLE";
-/** Structural check so a store-layer classification from sdk.verifySession is recognised without touching its exports. */
-export function isSessionStoreUnavailableError(error: unknown): boolean {
-  return error instanceof Error && error.message === SESSION_STORE_UNAVAILABLE;
-}
-function sessionStoreUnavailable(storeCode: string): Error {
-  const error = new Error(SESSION_STORE_UNAVAILABLE);
-  error.name = "SessionStoreUnavailableError";
-  (error as Error & { storeCode: string }).storeCode = storeCode;
-  return error;
-}
 
 export type DevIdentity = {
   account: { id: number; openId: string; role?: "user" | "admin"; name: string | null; email: string | null; loginMethod: string | null };
@@ -89,18 +76,17 @@ async function upsertDevUser(input: { openId: string; name: string; email: strin
   return account;
 }
 
+// AUTH-session-read-transient-503 (#7693): requests whose session could not be checked because a durable read failed.
+// They still resolve as no identity, so every route keeps its existing 401 and nothing is authorized; only the tRPC
+// context reads this mark, so auth.me and the protected procedures answer a retryable 503 instead of "signed out".
+const sessionReadUnavailable = new WeakSet<Request>();
+export function sessionReadWasUnavailable(req: Request): boolean { return sessionReadUnavailable.has(req); }
+
 export async function resolveDevIdentity(req: Request): Promise<DevIdentity | undefined> {
   try {
-    const session = await sdk.verifySession(readSessionToken(req));
+    const session = await sdk.verifySessionStrict(readSessionToken(req));
     if (!session) return undefined;
-    let account: MemoryAccount | undefined;
-    try {
-      account = (await db.getUserByOpenId(session.openId)) as MemoryAccount | undefined;
-    } catch {
-      // AUTH-session-transient-503: the verified cookie's account read failed — an unavailable store,
-      // not a signed-out visitor.
-      throw sessionStoreUnavailable("SESSION_ACCOUNT_UNAVAILABLE");
-    }
+    let account = (await db.getUserByOpenId(session.openId).catch(() => { throw new SessionReadUnavailableError(); })) as MemoryAccount | undefined;
     if (!account && !(await databaseAvailable())) account = memoryAccounts.get(session.openId);
     if (!account) return undefined;
     // Suspension choke point: every per-request identity (dev sessions, the
@@ -122,9 +108,7 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
       ...(session.authTime ? { authTime: session.authTime } : {}),
     };
   } catch (error) {
-    // AUTH-session-transient-503: keep an unavailable session store distinguishable from a signed-out
-    // (no cookie, invalid, expired, suspended or revoked) request.
-    if (isSessionStoreUnavailableError(error)) throw error;
+    if (error instanceof SessionReadUnavailableError) sessionReadUnavailable.add(req);
     return undefined;
   }
 }

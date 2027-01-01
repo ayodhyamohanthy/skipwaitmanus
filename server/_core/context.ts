@@ -1,13 +1,17 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
 import { resolveWorkosIdentity, workosConfigured } from "./workosAuth";
-import { isSessionStoreUnavailableError, resolveDevIdentity } from "./devAuth";
+import { resolveDevIdentity, sessionReadWasUnavailable } from "./devAuth";
+import { SessionReadUnavailableError } from "./sdk";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
   user: User | null;
-  /** AUTH-session-transient-503: a session cookie was presented and its account or revocation store read failed. */
+  /**
+   * AUTH-session-read-transient-503 (#7693): the request presented a session that could not be checked because a durable
+   * read failed. user stays null (nothing is authorized); auth.me and the protected procedures answer 503, not signed out.
+   */
   authUnavailable?: boolean;
 };
 
@@ -29,17 +33,16 @@ export async function createContext(
       user = (identity?.account as User | undefined) ?? null;
     }
   } catch (error) {
-    // Authentication is optional for public procedures. A failed account or revocation store read
-    // on a presented session stays distinguishable from an invalid or absent session so auth.me
-    // can answer 503 (AUTH-session-transient-503); every other error keeps the public user: null.
-    if (isSessionStoreUnavailableError(error)) authUnavailable = true;
+    // Authentication is optional for public procedures.
     user = null;
+    if (error instanceof SessionReadUnavailableError) authUnavailable = true;
   }
+  if (!user && sessionReadWasUnavailable(opts.req)) authUnavailable = true;
 
   return {
     req: opts.req,
     res: opts.res,
     user,
-    ...(authUnavailable ? { authUnavailable: true } : {}),
+    authUnavailable,
   };
 }
