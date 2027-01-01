@@ -137,6 +137,12 @@ describe("AppShell on GoalShell (W0)", () => {
       render(<AppShell><p>page</p></AppShell>);
       expect(screen.queryAllByRole("link", { name: "Sign in" })).toEqual([]);
       expect(screen.queryAllByTestId("account-menu")).toEqual([]);
+      // BUG-7881: no dead Account menu button while auth is unresolved. Passing initials "·" with no menu made
+      // GoalShell draw its fallback <button aria-label="Account menu"> with nothing behind it; the live QA clicked
+      // it on /referrer-home and /referrer-setup at 1280 and the run filed "Sign out menu item did not become
+      // visible within 15000 ms" instead of waiting for the real control. GoalAppShell passes "" for the same reason.
+      expect(screen.queryAllByRole("button", { name: "Account menu" })).toEqual([]);
+      expect(screen.queryAllByTestId("goal-avatar")).toEqual([]);
     } finally {
       state.loaded = true;
     }
