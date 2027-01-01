@@ -6,11 +6,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readRowRegister } from "./nextTaskCore.mjs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareDecisionIds, mergeDecisionRegister, nextDecisionId, parseDecisionFile, parseDecisionRegister, validateAssignments } from "./nextTaskCore.mjs";
+import { compareDecisionIds, decisionIdFromFileName, mergeDecisionRegister, nextDecisionId, parseDecisionFile, parseDecisionRegister, validateAssignments } from "./nextTaskCore.mjs";
 
 const root = path.resolve(__dirname, "..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-const decisionFiles = () => readdirSync(path.join(root, "docs/decisions")).filter(name => /^D-\d+\.md$/.test(name)).map(name => parseDecisionFile(read(`docs/decisions/${name}`)));
+const decisionFiles = () => readdirSync(path.join(root, "docs/decisions")).filter(name => decisionIdFromFileName(name) !== null).map(name => parseDecisionFile(read(`docs/decisions/${name}`)));
 const realRegister = () => mergeDecisionRegister([...parseDecisionRegister(read("docs/DECISIONS.md")), ...decisionFiles()]);
 
 describe("decision files join the picker register", () => {

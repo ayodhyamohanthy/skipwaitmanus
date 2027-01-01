@@ -20,7 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
+import { decisionIdFromFileName, nextDecisionId, parseDecisionFile } from "./nextTaskCore.mjs";
 
 const DECISIONS = "docs/DECISIONS.md";
 const DECISIONS_DIR = "docs/decisions";
@@ -129,7 +129,8 @@ const migrationsAt = ref => git(["ls-tree", "--name-only", `${ref}:${DEPLOY_DIR}
 const decisionFilesAt = ref => {
   let names;
   try { names = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]).split("\n").filter(Boolean); } catch { return []; }
-  return names.filter(name => /^docs\/decisions\/D-\d{3,}\.md$/.test(name)).flatMap(name => {
+  // BUG-7994: D-<id>.md or, past 255 bytes, D-z<base36>.md.
+  return names.filter(name => name.startsWith(`${DECISIONS_DIR}/`) && !name.slice(DECISIONS_DIR.length + 1).includes("/") && decisionIdFromFileName(name.slice(DECISIONS_DIR.length + 1)) !== null).flatMap(name => {
     const text = fileAt(ref, name);
     return text ? [parseDecisionFile(text)] : [];
   });
