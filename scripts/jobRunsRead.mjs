@@ -46,6 +46,8 @@ export const STATEMENTS = {
                  COUNT(DISTINCT windowKey) AS windows, MIN(startedAt) AS firstSeen, MAX(startedAt) AS lastSeen
           FROM jobRuns WHERE jobName = 'job-catalog-sync' AND status = 'failed'
           GROUP BY LEFT(COALESCE(error, ''), 500) ORDER BY failures DESC, lastSeen DESC LIMIT 60`,
+  // POOL-ceiling: the server's own ceiling and the user, so a pool size is chosen against a reading rather than a doc.
+  serverCeiling: `SELECT @@max_connections AS maxConnections, @@version AS version, CURRENT_USER() AS user, @@hostname AS host`,
   // SITEMAP-snapshot-identity (2 Jan 2027, coverage lane): 18 companies are state ready with a future validUntil and
   // still absent from the sitemap. verifiedPublicationFromSnapshot refuses a directory snapshot whose stored identity
   // domain no longer matches the live directory, so the discriminator is the stored domain against the current primary
@@ -98,6 +100,18 @@ export const STATEMENTS = {
 };
 
 /** Refuse anything that is not a SELECT, before it reaches the server. */
+/**
+ * POOL-ceiling (2 Jan 2027, owner): the pool resize depends entirely on the server's own connection ceiling, and the
+ * difference between the Azure default and the smallest tier's cap is a config change versus a database upgrade. These
+ * two are the only SHOW statements this file may send, and the name comes from a fixed list rather than from input.
+ */
+export const STATUS_READS = Object.freeze(["Threads_connected", "Max_used_connections"]);
+
+export function statusRead(name) {
+  if (!STATUS_READS.includes(name)) throw new Error(`jobRunsRead: refusing a status read outside the list: ${String(name).slice(0, 40)}`);
+  return `SHOW GLOBAL STATUS LIKE '${name}'`;
+}
+
 export function assertReadOnly(sql) {
   if (!/^\s*(SELECT|WITH)\b/i.test(String(sql))) throw new Error(`jobRunsRead: refusing a statement that is not a read: ${String(sql).slice(0, 60)}`);
   return sql;
@@ -179,6 +193,32 @@ export async function main() {
         );
       }
     }
+    console.log("== connection ceiling ==");
+    {
+      const [ceiling] = await connection.query(assertReadOnly(STATEMENTS.serverCeiling));
+      const row = ceiling[0] ?? {};
+      line("server.maxConnections", row.maxConnections ?? "unreadable");
+      line("server.version", row.version ?? "unreadable");
+      line("server.user", row.user ?? "unreadable");
+      for (const name of STATUS_READS) {
+        try {
+          const [rows] = await connection.query(statusRead(name));
+          const value = Array.isArray(rows) && rows[0] ? rows[0].Value ?? rows[0].VARIABLE_VALUE : undefined;
+          line(`server.${name}`, value ?? "unreadable");
+        } catch (error) {
+          // SHOW GLOBAL STATUS needs no extra privilege on MySQL, but if it is refused the schema view answers the same.
+          try {
+            const [rows] = await connection.query(
+              assertReadOnly(`SELECT VARIABLE_VALUE AS value FROM performance_schema.global_status WHERE VARIABLE_NAME = '${name}'`),
+            );
+            line(`server.${name}`, rows?.[0]?.value ?? "unreadable");
+          } catch (fallbackError) {
+            line(`server.${name}`, `unreadable (${String(error?.message ?? error).slice(0, 80)}; ${String(fallbackError?.message ?? fallbackError).slice(0, 80)})`);
+          }
+        }
+      }
+    }
+
     console.log("== sitemap snapshot identity ==");
     {
       const [rows] = await connection.query(assertReadOnly(STATEMENTS.snapshotIdentity));
