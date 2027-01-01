@@ -5,11 +5,27 @@ import { billingReviewOutbox } from "../drizzle/schema";
 import { getDb } from "./db";
 import { resolveBillingEnvironment } from "./chargebeeEnvironment";
 import type { RetiredPlanAlertInput } from "./errorAlerting";
+import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients, operationalAlertRecipients } from "./_core/adminIdentity";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const inputSchema = z.object({ reason: z.enum(["plan_retired", "unsupported_plan", "gift_claimed", "gift_claim_refused", "unknown_subscription", "unapplied_event"]), detail: z.string().min(1).max(80).optional(), eventId: z.string().min(1).max(255).optional(), eventType: z.string().min(1).max(100).optional(), subscriptionId: z.string().min(1).max(255).optional(), giftId: z.string().min(1).max(255).optional(), itemPriceId: z.string().min(1).max(255).optional() }).strict();
-const envelopeSchema = z.object({ from: z.string().email().max(320), to: z.union([z.tuple([z.literal("ayodhya@skipwait.me"), z.literal("admin@skipwait.me")]), z.tuple([z.literal("ayodhya@skipwait.me")])]), subject: z.string().max(512), text: z.string().max(8192) }).strict();
+/**
+ * D-400 (ADMIN-alert-seat-follows-config): a billing review goes to the founder primary and then to the
+ * administrator seat SKIPWAIT_ADMIN_EMAIL names (`administratorCopyRecipients`). An envelope frozen before the
+ * seat became configurable may address the literal admin@skipwait.me copy or the founder alone; both stay
+ * readable, and no other address is accepted.
+ */
+export function validReviewEnvelopeRecipients(to: readonly string[], configured: string | null | undefined = process.env.SKIPWAIT_ADMIN_EMAIL): boolean {
+  if (!Array.isArray(to) || to.length < 1 || to.length > 2) return false;
+  if (to[0] !== FOUNDER_SUPER_ADMIN_EMAIL) return false;
+  if (to.length === 1) return true;
+  if (to[1] === FOUNDER_SUPER_ADMIN_EMAIL) return false;
+  return to[1] === "admin@skipwait.me" || administratorCopyRecipients(configured).includes(to[1]);
+}
+const envelopeSchema = z.object({ from: z.string().email().max(320), to: z.array(z.string().email().max(320)).min(1).max(2), subject: z.string().max(512), text: z.string().max(8192) }).strict().superRefine((envelope, ctx) => {
+  if (!validReviewEnvelopeRecipients(envelope.to)) ctx.addIssue({ code: "custom", message: "Review envelope recipients must be the founder and the administrator seat" });
+});
 const payloadSchema = z.object({ version: z.literal(1), classification: z.enum(["retired", "unsupported", "unapplied"]), trigger: z.enum(["subscription", "gift"]), evidence: inputSchema }).strict();
 const frozenEnvelopeSchema = z.object({ version: z.literal(1), bytes: z.string().max(16384) }).strict();
 export const reviewStateSchema = z.object({
@@ -87,7 +103,7 @@ export async function enqueueBillingReviewTx(tx: Tx, value: RetiredPlanAlertInpu
 export function reviewEnvelope(input: RetiredPlanAlertInput, sender: string) {
   const unsupported = input.reason === "unsupported_plan";
   const unapplied = input.reason === "unknown_subscription" || input.reason === "unapplied_event";
-  return { from: sender, to: ["ayodhya@skipwait.me", "admin@skipwait.me"], subject: `SkipWait billing review ${input.giftId ?? input.eventId}`, text: JSON.stringify(input) + "\n" + (unapplied
+  return { from: sender, to: [...operationalAlertRecipients()], subject: `SkipWait billing review ${input.giftId ?? input.eventId}`, text: JSON.stringify(input) + "\n" + (unapplied
     ? "A Chargebee event could not be applied to any subscription we hold. Check the subscription in Chargebee and apply the change by hand; do not cancel or refund until it is classified."
     : unsupported ? "Unrecognised item price. Review the subscription; do not cancel or refund until classified." : "Retired plan. In Chargebee, cancel the subscription and refund any payment taken.") };
 }

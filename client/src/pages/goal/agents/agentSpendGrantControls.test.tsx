@@ -5,14 +5,14 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_PAYMENT_GRANTS_ENABLED } from "@shared/agentPaymentGrants";
-import { AgentSpendGrantControls, DISABLED_PAYMENT_GRANT } from "./AgentSpendGrantControls";
+import { AgentSpendGrantControls, DISABLED_PAYMENT_GRANT, type AgentSpendGrantState } from "./AgentSpendGrantControls";
 
 const { auth } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("fixture-token") },
 }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
 
-const SPEND = { scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3, allowedBands: ["mid"], allowedPlanIds: [] };
+const SPEND: AgentSpendGrantState["settings"] = { scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3, allowedBands: ["mid"], allowedPlanIds: [] };
 const response = (body: object, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const originalOnline = Object.getOwnPropertyDescriptor(window.navigator, "onLine");
 
@@ -158,5 +158,16 @@ describe("agent spend grant controls", () => {
     expect(screen.getByText("Payment controls are not turned on yet.")).toBeTruthy();
     const body = String(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body);
     expect(body).not.toMatch(/card|charge|price|amount|currency|customer/i);
+  });
+
+  it("BUG-7986: uses the list's starter state and makes no per-agent GET of its own", () => {
+    const fetchMock = stubServer();
+    const { container } = render(<AgentSpendGrantControls agentId={7} agentName="Fictional helper" enabled initialState={{ settings: SPEND, spentReferrals: 2 }} />);
+    expect(screen.getByRole("heading", { name: "Payment and checkout limits for Fictional helper" })).toBeTruthy();
+    expect(screen.getByText("Payment access on")).toBeTruthy();
+    expect(container.textContent).toContain("Used 2 of 3 referrals from this cap.");
+    expect((screen.getByLabelText(/Most referrals it may spend in total/) as HTMLInputElement).value).toBe("3");
+    expect((screen.getByLabelText("Mid") as HTMLInputElement).checked).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
