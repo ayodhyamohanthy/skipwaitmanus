@@ -857,6 +857,15 @@ jobs:
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: node scripts/releaseFlagEnv.mjs --from-wrangler >> "$GITHUB_ENV"
 
+      # GATE-one-tap-collision (owner, 1 Jan 2027): the One Tap stand-in is still the stand-in once every env step has
+      # run. Two steps append to $GITHUB_ENV in the same job, so the last writer wins silently, and a green run would not
+      # show it: the journeys would just start using a different client id. Nothing collides today (the flags step emits
+      # the fourteen rendering flags and the twelve server halves from wrangler.jsonc, and scripts/e2eBuildFlags.test.ts
+      # fails if that ever overlaps), but the check is on the value the run has rather than on the intent of the steps.
+      - name: The One Tap stand-in survived every env step
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: node scripts/e2eOneTapStandIn.mjs --run-id "$GITHUB_RUN_ID"
+
       # CI-flags-received (owner, 1 Jan 2027): the run records what the server actually got, not what the workflow
       # handed it. `node scripts/e2e-server.mjs env` writes the environment the harness starts the server with, so this
       # compares that file against wrangler.jsonc and fails on any difference - the same shape as the database
