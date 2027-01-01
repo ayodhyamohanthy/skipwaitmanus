@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { companies, companyDomains, operationalActivityLogs, users } from "../drizzle/schema";
 import { cleanCompanySlug, deriveCompanyInitials, discoveredCompanyRequestSchema, discoveredCompanySchema, publicCompanySchema, suffixedCompanySlug } from "../shared/companies";
 import type { AdminCompany, DiscoveredCompanyRequest, PublicCompany } from "../shared/companies";
-import { assembleCompanies, createCompanyDirectory, toPublicCompany } from "./companyDirectory";
+import { assembleCompanies, createCompanyDirectory, invalidateDirectoryListing, toPublicCompany } from "./companyDirectory";
 import { discoverCompanies } from "./companyDiscovery";
 import type { DiscoveryOutcome } from "./companyDiscovery";
 import { CompanyDirectoryUnavailableError, drizzleCompanySource } from "./companyDirectorySource";
@@ -113,7 +113,7 @@ export async function addDiscoveredCompany(userId: number, pick: DiscoveredCompa
     // before even taking the quota lock; the normal creator still owns existing-request replay.
     await assertNotOwnEmployer(drizzleOwnEmployerStore(db), { userId, companyDomain: verified.domain, idempotencyKey: "" });
     try {
-      return await db.transaction(async tx => {
+      const admitted = await db.transaction(async tx => {
         // Every addition for this account takes the same durable row lock before reading quota.
         if (!(await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1).for("update"))[0]) throw unavailable();
         const reused = await existingOwner(tx, verified.domain, true);
@@ -131,6 +131,11 @@ export async function addDiscoveredCompany(userId: number, pick: DiscoveredCompa
         await insertAdmittedCompany(tx, record, { actorUserId: userId, source: "wikidata" }, now);
         return record;
       });
+      // DIRECTORY-list-cache (2 Jan 2027): the company is committed, so the process listing that search and the directory
+      // read is now older than the database. This path has no read-back to break, but a company someone just added must
+      // not be invisible to search for the length of the age bound - invalidate here rather than wait for it to expire.
+      invalidateDirectoryListing();
+      return admitted;
     } catch (error) {
       // Reread only AFTER rollback on the pool: a competing domain owner must not leave an orphan
       // company/audit, nor be hidden by this transaction's earlier repeatable-read snapshot.
