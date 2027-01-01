@@ -798,8 +798,28 @@ jobs:
       - name: Install Chromium
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
+      # MEASURE-ONLY BRANCH (1 Jan 2027): throwaway. The e2e build with the flags deploy-pages.yml serves, plus the two
+      # identifiers CI can read without inventing anything, so one dispatch can price the difference between the page the
+      # perf budget times and the page users get. Never merge this branch.
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        env:
+          VITE_BYOR_LINK: "true"
+          VITE_SHARE_IMPACT_CARD: "true"
+          VITE_COMPANY_CLAIM: "true"
+          VITE_BONUS_PAGES: "true"
+          VITE_ONE_TAP_PAY_SIGNIN: "true"
+          VITE_SHARE_WIN_CARD: "true"
+          VITE_COMPANY_RESPONSE_SIGNAL: "true"
+          VITE_GROUP_PLAN: "false"
+          VITE_ERASURE_COMPLETION_ENABLED: "true"
+          VITE_AGENT_PAYMENT_GRANTS_ENABLED: "true"
+          VITE_WEB_PUSH_ENABLED: "true"
+          VITE_REASONS_COACH_ENABLED: "false"
+          VITE_REFERRER_CONTINUITY_ENABLED: "true"
+          VITE_REFERRER_EMPLOYMENT_CHANGE_ENABLED: "true"
+          VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
+          VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
