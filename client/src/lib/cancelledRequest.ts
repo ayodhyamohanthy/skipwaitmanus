@@ -24,6 +24,14 @@
  * away kills its fetches and their rejections are delivered in the turn after the unload, by construction, so a
  * same-turn rule rejects the very case it was written for. One turn is the browser's own boundary and not a
  * millisecond count nobody can defend; two turns on is not the unload and still reports.
+ *
+ * And one turn after the rejection still missed it, because the ordering itself was assumed rather than measured
+ * (1 Jan 2027, SENTRY-8X/68 still firing on the build carrying the turn rule): a browser kills in-flight fetches as
+ * it starts tearing the document down and dispatches pagehide AFTER that, so at the moment the rejection is handled
+ * no teardown has been noted yet and no window measured from the teardown can ever catch it. The answer is not a
+ * longer window - it is to decide one turn later than the rejection, which catches the teardown whichever side of
+ * the rejection it lands on. `afterOneTurn` is that decision, and the evidence requirement is unchanged: a real
+ * teardown must still happen, and a fetch that dies with none is still reported.
  */
 
 /**
@@ -32,6 +40,12 @@
  */
 let teardownTurnsLeft = 0;
 let turnTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * How many teardowns have been noted, ever. Monotonic, so a caller can take a mark, wait a turn, and ask whether one
+ * arrived in between - the only way to see a teardown that fires AFTER the rejection it caused.
+ */
+let teardownCount = 0;
 
 function scheduleTurnTick(): void {
   if (turnTimer !== null) return;
@@ -49,6 +63,7 @@ function scheduleTurnTick(): void {
  */
 export function notePageTeardown(): void {
   teardownTurnsLeft = 2;
+  teardownCount += 1;
   scheduleTurnTick();
 }
 
@@ -66,13 +81,39 @@ export function notePageTeardown(): void {
 export function noteTabHidden(): void {
   // Never shorten a window an unload already opened: a hide that lands during an unload is still that unload.
   if (teardownTurnsLeft < 1) teardownTurnsLeft = 1;
+  teardownCount += 1;
   scheduleTurnTick();
 }
 
 /** Test-only: forget a noted teardown. */
 export function resetPageTeardownForTest(): void {
   teardownTurnsLeft = 0;
+  teardownCount = 0;
   if (turnTimer !== null) { clearTimeout(turnTimer); turnTimer = null; }
+}
+
+/** Take this before waiting a turn; compare it with `teardownArrivedSince` afterwards. */
+export function teardownMark(): number {
+  return teardownCount;
+}
+
+/** True when a teardown was noted since the mark was taken. */
+export function teardownArrivedSince(mark: number): boolean {
+  return teardownCount !== mark;
+}
+
+/**
+ * The buffered decision: one task turn after the rejection, drop it if a teardown arrived in that turn and report it
+ * if none did. This is what makes the rule independent of the ordering - a teardown before the rejection is handled
+ * by `cancelledRequestEvidence` and never reaches here, a teardown after it is caught here, and a fetch that simply
+ * failed is reported. One turn is the whole grace; do not lengthen it to catch more, because two turns on is not the
+ * unload and a failure arriving then is a real one.
+ */
+export function afterOneTurn(mark: number, onCancelled: () => void, onReport: () => void): void {
+  setTimeout(() => {
+    if (teardownArrivedSince(mark)) onCancelled();
+    else onReport();
+  }, 0);
 }
 
 function isAbortError(error: unknown): boolean {

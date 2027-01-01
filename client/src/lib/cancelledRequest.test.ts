@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cancelledRequestEvidence, isCancelledRequest, notePageTeardown, noteTabHidden, resetPageTeardownForTest } from "./cancelledRequest";
+import { afterOneTurn, cancelledRequestEvidence, isCancelledRequest, notePageTeardown, noteTabHidden, resetPageTeardownForTest, teardownMark } from "./cancelledRequest";
 
 const safariCancelled = () => new TypeError("Load failed");
 const chromeCancelled = () => new TypeError("Failed to fetch");
@@ -78,6 +78,42 @@ describe("isCancelledRequest", () => {
     vi.runOnlyPendingTimers();
     expect(isCancelledRequest(chromeCancelled())).toBe(false);
     expect(cancelledRequestEvidence(chromeCancelled())).toBe(null);
+  });
+
+  it("drops a rejection whose teardown arrives AFTER it, which is the ordering the turn window missed", () => {
+    // Measured on 1 Jan 2027: the events were still firing on the build that carried the one-turn rule, with the
+    // fetches dying 6ms into a fresh document. A browser kills the fetches as it starts tearing down and dispatches
+    // pagehide after that, so no window measured from the teardown can catch them. This is the ordering fix.
+    vi.useFakeTimers();
+    let dropped = false;
+    let reported = false;
+    afterOneTurn(teardownMark(), () => { dropped = true; }, () => { reported = true; });
+    notePageTeardown();
+    vi.runOnlyPendingTimers();
+    expect(dropped).toBe(true);
+    expect(reported).toBe(false);
+  });
+
+  it("reports a rejection whose teardown arrives after the one-turn window has closed", () => {
+    // One turn is the whole grace. A teardown one turn later than that is not the cause of this rejection.
+    vi.useFakeTimers();
+    let dropped = false;
+    let reported = false;
+    afterOneTurn(teardownMark(), () => { dropped = true; }, () => { reported = true; });
+    vi.runOnlyPendingTimers();
+    notePageTeardown();
+    expect(reported).toBe(true);
+    expect(dropped).toBe(false);
+  });
+
+  it("reports a rejection with no teardown at all through the same buffered path", () => {
+    vi.useFakeTimers();
+    let dropped = false;
+    let reported = false;
+    afterOneTurn(teardownMark(), () => { dropped = true; }, () => { reported = true; });
+    vi.runOnlyPendingTimers();
+    expect(reported).toBe(true);
+    expect(dropped).toBe(false);
   });
 
   it("names the branch that suppressed it, so the dashboard can count which one is doing the work", () => {
