@@ -183,6 +183,28 @@ jobs:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
 
+      # GATE-harness-from-workflow-ref (1 Jan 2027): this job checks out the target sha, because the journeys have to run
+      # the bytes that ship. That also meant the tree under test carried this gate's own harness only when the harness had
+      # been merged into it - and at run 53080291890's target it had not: scripts/gateRouteGuard.mjs and
+      # scripts/gateHarnessFailure.mjs existed on the dispatching branch and not at main's tip. So the guard could not
+      # start (every browser and API journey got ECONNREFUSED on 3101, 21/13/16/4 of them) and the failure classifier
+      # could not run at all. A harness that depends on the commit it is testing cannot report on that commit, and on the
+      # deploy path it would refuse every target older than the harness itself. The harness therefore comes from the ref
+      # that supplied this workflow file - the same ref that supplied every step around it - while the product tree stays
+      # at the target sha.
+      - name: Take the gate's own harness from the ref this workflow came from
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          ref="${WORKFLOW_REF#*@}"
+          git fetch -q --depth=1 origin "$ref"
+          for script in scripts/gateRouteGuard.mjs scripts/gateHarnessFailure.mjs; do
+            git show "FETCH_HEAD:$script" > "$script"
+            echo "restored $script from $ref ($(wc -c < "$script") bytes)"
+          done
+          echo "the product tree is still $(git rev-parse HEAD), which is the target"
+
       - name: Start MySQL (retry the pull, never fail a shard on the registry)
         id: mysql
         env:
@@ -512,6 +534,19 @@ jobs:
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 1
+
+      # The verdict module is harness too, and it has the same problem as the guard and the classifier: the tree at the
+      # target sha carries the version that was merged there, not the version this workflow was dispatched with. Read it
+      # from the workflow's own ref so a change to the verdict logic is exercised by the run that dispatches it.
+      - name: Take the verdict module from the ref this workflow came from
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          ref="${WORKFLOW_REF#*@}"
+          git fetch -q --depth=1 origin "$ref"
+          git show "FETCH_HEAD:scripts/journeyGateVerdict.mjs" > scripts/journeyGateVerdict.mjs
+          echo "verdict module from $ref ($(wc -c < scripts/journeyGateVerdict.mjs) bytes)"
 
       - name: Collect what each shard did
         uses: actions/download-artifact@v4
