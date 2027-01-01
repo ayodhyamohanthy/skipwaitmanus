@@ -5,7 +5,7 @@
   "packet": "docs/plans/ADMIN-baseline-expiries-suspended-card.md",
   "tier": 2,
   "lane": "admin-baseline-expiries-suspended-card",
-  "branch": "agent/queue/admin-baseline-expiries-suspended-card",
+  "branch": "agent/queue/admin-baseline-expiries-suspended-card-20270101",
   "status": "todo",
   "syncedTo": "D-1000000000007",
   "dependsOn": [],
