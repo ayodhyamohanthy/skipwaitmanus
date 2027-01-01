@@ -20,7 +20,8 @@ vi.mock("../db", async importOriginal => ({ ...(await importOriginal<typeof impo
 vi.mock("./sessionRevocations", async importOriginal => ({ ...(await importOriginal<typeof import("./sessionRevocations")>()), isSessionChainRevoked: mocks.isSessionChainRevoked }));
 
 import { sdk, SessionReadUnavailableError } from "./sdk";
-import { answerUncheckedSessionOnRest, resolveDevIdentity, REST_UNCHECKED_SESSION_BODY, REST_UNCHECKED_SESSION_MESSAGE, sessionReadWasUnavailable } from "./devAuth";
+import { resolveDevIdentity, sessionReadWasUnavailable } from "./devAuth";
+import { REST_UNCHECKED_SESSION_BODY, REST_UNCHECKED_SESSION_MESSAGE, restUncheckedSessionAs503 } from "./restSessionUnavailable";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { createContext, type TrpcContext } from "./context";
 import { AUTH_TEMPORARILY_UNAVAILABLE_MSG } from "./trpc";
@@ -92,18 +93,57 @@ describe("the session check keeps 'could not check' apart from 'signed out'", ()
     expect(ctx.authUnavailable).toBe(true);
   });
 
-  it("the resolver's own account read failing after a good session check is 'could not check' too", async () => {
-    const token = await cookie();
-    mocks.getUserByOpenId.mockResolvedValueOnce(ACCOUNT).mockRejectedValueOnce(new Error(PRIVATE));
-    const ctx = await contextFor(requestWith(token));
-    expect(ctx.user).toBeNull();
-    expect(ctx.authUnavailable).toBe(true);
+  it("reads the session account once per request, so a page's API burst cannot double the session load", async () => {
+    const ctx = await contextFor(requestWith(await cookie()));
+    expect(ctx.user).toMatchObject({ id: 7 });
+    expect(ctx.authUnavailable).toBe(false);
+    expect(mocks.getUserByOpenId).toHaveBeenCalledTimes(1);
   });
 
   it("a readable session resolves the person as before", async () => {
     const ctx = await contextFor(requestWith(await cookie()));
     expect(ctx.user).toMatchObject({ id: 7 });
     expect(ctx.authUnavailable).toBe(false);
+  });
+});
+
+describe("a full request-pool queue is retried before calling the session unchecked (BUG-8041)", () => {
+  it("retries an account read the pool refused and resolves the identity, never a 401", async () => {
+    const token = await cookie();
+    mocks.getUserByOpenId.mockReset()
+      .mockRejectedValueOnce(new Error("Queue limit reached."))
+      .mockRejectedValueOnce(new Error("Queue limit reached."))
+      .mockResolvedValue(ACCOUNT);
+    const req = requestWith(token);
+    const identity = await resolveDevIdentity(req);
+    expect(identity?.account.id).toBe(ACCOUNT.id);
+    expect(sessionReadWasUnavailable(req)).toBe(false);
+    expect(mocks.getUserByOpenId).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries a revocation read the pool refused, then resolves the session", async () => {
+    const token = await cookie();
+    mocks.isSessionChainRevoked.mockReset()
+      .mockRejectedValueOnce(new Error("Queue limit reached."))
+      .mockResolvedValue(false);
+    await expect(sdk.verifySessionStrict(token)).resolves.toMatchObject({ openId: ACCOUNT.openId });
+    expect(mocks.isSessionChainRevoked).toHaveBeenCalledTimes(2);
+  });
+
+  it("still fails closed when the pool refusal persists, after bounded attempts", async () => {
+    const token = await cookie();
+    mocks.getUserByOpenId.mockReset().mockRejectedValue(new Error("Queue limit reached."));
+    const req = requestWith(token);
+    expect(await resolveDevIdentity(req)).toBeUndefined();
+    expect(sessionReadWasUnavailable(req)).toBe(true);
+    expect(mocks.getUserByOpenId).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not wait or retry a non-queue account failure", async () => {
+    const token = await cookie();
+    mocks.getUserByOpenId.mockRejectedValue(new Error(PRIVATE));
+    await expect(sdk.verifySessionStrict(token)).rejects.toBeInstanceOf(SessionReadUnavailableError);
+    expect(mocks.getUserByOpenId).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -174,7 +214,7 @@ const AUTH_REST_BODY = { error: AUTH_TEMPORARILY_UNAVAILABLE_MSG, code: "SERVICE
 
 function representativeRestApp() {
   const app = express();
-  answerUncheckedSessionOnRest(app);
+  app.use(restUncheckedSessionAs503);
   app.get("/api/notifications", async (req, res) => {
     const identity = await resolveDevIdentity(req);
     if (!identity) return res.status(401).json({ error: "Sign in to view your private updates" });
@@ -190,7 +230,7 @@ function representativeRestApp() {
 
 function realNotificationsApp() {
   const app = express();
-  answerUncheckedSessionOnRest(app);
+  app.use(restUncheckedSessionAs503);
   registerPrivateReferralRoutes(app, {
     resolveIdentity: async req => {
       const identity = await resolveDevIdentity(req);
@@ -266,7 +306,7 @@ describe("REST answers 503 when the session read could not be checked, never a s
 
   it("tRPC's own statusCode/end path is left untouched, so tRPC's 503 and 401 stay exactly as before", async () => {
     const app = express();
-    answerUncheckedSessionOnRest(app);
+    app.use(restUncheckedSessionAs503);
     app.get("/api/trpc/probe", async (req, res) => {
       await resolveDevIdentity(req);
       res.statusCode = 401;

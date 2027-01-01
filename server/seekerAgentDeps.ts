@@ -149,6 +149,9 @@ const toGrant = (row: typeof seekerAgentGrants.$inferSelect): GrantRow => ({
   autoSend: row.autoSend ?? false,
   maxCreditsPerAsk: row.maxCreditsPerAsk, maxCreditsPerDay: row.maxCreditsPerDay, maxCreditsPerWeek: row.maxCreditsPerWeek, maxAsksPerDay: row.maxAsksPerDay,
   expiresAt: row.expiresAt, revokedAt: row.revokedAt, lastUsedAt: row.lastUsedAt, createdAt: row.createdAt,
+  // BUG-7986: the list response carries each agent's payment grant, so these columns ride the same row read.
+  paymentScopes: row.paymentScopes, allowPaidBalanceSpend: row.allowPaidBalanceSpend, maxReferralsPerGrant: row.maxReferralsPerGrant,
+  paidReferralsSpent: row.paidReferralsSpent, allowedBands: row.allowedBands, allowedPlanIds: row.allowedPlanIds,
 });
 const toDraft = (row: typeof seekerAgentDrafts.$inferSelect): DraftRow => ({ id: row.id, grantId: row.grantId, userId: row.userId, companySlug: row.companySlug, targetRoleUrl: row.targetRoleUrl, note: row.note, jobLevel: row.jobLevel, creditCost: row.creditCost, status: row.status, createdAt: row.createdAt });
 const toEvent = (row: typeof seekerAgentEvents.$inferSelect): EventRow => ({ id: row.id, grantId: row.grantId, agentName: row.agentName, action: row.action, outcome: row.outcome, detail: row.detail, createdAt: row.createdAt });
