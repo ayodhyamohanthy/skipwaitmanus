@@ -52,3 +52,4 @@ With `REVERIFY_ENFORCE=true`, the stale-creator read/list pins and the stale pub
 ## Status
 
 - DRIVE-referrer-freshness: todo — registered by CEO review (D-085, D-515) on origin/main `09b963e6f70af1ff0ec27f91886b668c03359a98`, 1 Jan 2027; packet and row only, no runtime change yet.
+- DRIVE-referrer-freshness: in progress — Claude Code · f62e — 2027-01-01 — branch agent/queue/drive-referrer-freshness
