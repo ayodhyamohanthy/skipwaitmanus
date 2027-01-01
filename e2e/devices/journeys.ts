@@ -406,12 +406,17 @@ async function rowReport(page: Page, hrefPart: string): Promise<string> {
       const box = element.getBoundingClientRect();
       return `${describe(element)} ${Math.round(box.top)}-${Math.round(box.bottom)}`;
     });
+    const listRows = [...document.querySelectorAll('[data-testid="goal-list-row"]')];
+    const rowButtons = listRows.filter(row => row.querySelector("button")).length;
+    const locatorCase = anchors.length === 0 && listRows.length > 0
+      ? " anchors=0 with rows present: wrong locator, not an empty queue"
+      : "";
     const listRegion = [...document.querySelectorAll("main,ul,ol,[role=list],[role=main]")]
       .map(element => ({ element, box: element.getBoundingClientRect() }))
       .filter(entry => entry.box.width > 0 && entry.box.height > 0)
       .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
     const regionText = listRegion ? (listRegion.element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 220) : "no list region";
-    return `path=${location.pathname} anchors=${anchors.length} [${rows.join(" | ") || "none"}] overlays=[${overlays.join(" | ") || "none"}] scrollY=${Math.round(scrollY)} region="${regionText}"`;
+    return `path=${location.pathname} anchors=${anchors.length} [${rows.join(" | ") || "none"}] rows=${listRows.length} rowButtons=${rowButtons}${locatorCase} overlays=[${overlays.join(" | ") || "none"}] scrollY=${Math.round(scrollY)} region="${regionText}"`;
   }, hrefPart).catch(() => "unreadable");
 }
 
@@ -1624,24 +1629,50 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
       // with the referrer home - "Review the referral requests waiting for you. Open referral queue" and a counter of 3 -
       // so the row was one tap deeper than this step assumed and the locator below never saw it. Take the route a person
       // takes when the home offers it: tap the queue. /inbox stays the fallback for a referrer whose inbox does list rows.
-      const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
-      if (await queue.isVisible().catch(() => false)) await queue.click();
+      // BUG-8057: the click lands on /queue, where each row is a GoalListRow button (no href, id="queue-row-<id>"), never
+      // the `?from=inbox` anchor only /inbox renders - an anchor wait after the click failed on a working queue (run
+      // 53144373879). Detect which surface arrived, drive that surface's own control, and assert its own end state.
       const queued = page.locator(`a[href="/conversation/${requestId}?from=inbox"]`).first();
+      const queue = page.getByRole("link", { name: "Open referral queue", exact: true }).first();
+      let surface: "inbox" | "queue" | "none" = "none";
       // QA-device-queue-row: this row has timed out three times without saying whether the link was rendered and covered
-      // or never rendered at all. The failure now carries the difference.
+      // or never rendered at all, and anchors=0 hid whether the queue was empty or simply listed buttons. The failure
+      // now carries the difference.
       try {
-        await expect(queued).toBeVisible({ timeout: STEP_TIMEOUT });
-        await queued.click();
+        await expect.poll(async () => {
+          surface = (await queued.isVisible().catch(() => false))
+            ? "inbox"
+            : (await queue.isVisible().catch(() => false)) ? "queue" : "none";
+          return surface;
+        }, { timeout: STEP_TIMEOUT, message: "the referrer's inbox row or the referral queue link is on screen" }).not.toBe("none");
+        if (surface === "queue") {
+          await queue.click();
+          const queueRow = page.locator(`#queue-row-${requestId}`).getByRole("button").first();
+          await expect(queueRow).toBeVisible({ timeout: STEP_TIMEOUT });
+          await queueRow.click();
+        } else {
+          await queued.click();
+        }
       } catch (error) {
         const region = await rowReport(page, `/conversation/${requestId}`);
-        throw new Error(`${(error as Error)?.message ?? error} [queue row: ${region}]`);
+        throw new Error(`${(error as Error)?.message ?? error} [queue row (${surface}): ${region}]`);
       }
       // QA-device-hit-checks (#5465): the iPhone bridge does not report a client-side route change as a navigation, so
       // waiting for the URL timed out on a page that had already opened the request. The conversation's own action is
-      // the proof it opened; the address is then read from the page itself.
+      // the proof it opened; the address is then read from the page itself. On the queue branch that action is the
+      // inline detail's own Accept & connect, from which accepting moves to the conversation.
       await expect(page.getByRole("button", { name: "Accept & connect", exact: true })).toBeVisible({ timeout: STEP_TIMEOUT });
-      await expect.poll(() => page.evaluate(() => location.pathname), { timeout: STEP_TIMEOUT, message: "the referrer is on the request's conversation" })
-        .toBe(`/conversation/${requestId}`);
+      if (surface === "queue") {
+        // A pending row opens the detail in place at ?request=<id>; a row the viewer already holds goes straight to
+        // the conversation. Either is the queue's own end state for this request.
+        await expect.poll(() => page.evaluate((id: number) => {
+          const at = `${location.pathname}${location.search}`;
+          return at === `/queue?request=${id}` || at === `/conversation/${id}`;
+        }, requestId), { timeout: STEP_TIMEOUT, message: "the referrer is reading the request in their referral queue" }).toBe(true);
+      } else {
+        await expect.poll(() => page.evaluate(() => location.pathname), { timeout: STEP_TIMEOUT, message: "the referrer is on the request's conversation" })
+          .toBe(`/conversation/${requestId}`);
+      }
     });
 
     await step(page, info, "accept", async () => {
