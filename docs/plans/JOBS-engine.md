@@ -51,7 +51,7 @@ Steps:
 - **An unchanged board costs one statement.** A `304` updates the source row only.
 - **Boards on different hosts are read at the same time; one host is never asked twice at once.** Lever's one-second crawl delay is kept. A `429` or `403` ends that host's reads for the run.
 - **Honest dates.** A Greenhouse job's "Posted" date is `first_published`, falling back to `updated_at`.
-- **A failed read keeps the last good list.** Search hides the jobs of a source marked failing, and a failing source is retried after 20 hours. So a read that fails for a passing reason (network, timeout, 5xx, a damaged body) writes nothing while the last good read is less than a day old; the board is read again the next hour. A board that answers that it is gone (404, 410) is marked failing at once. A 429 or 403 is the host's answer to us and never marks a board.
+- **A failed read keeps the last good list.** Search hides the jobs of a source marked failing, and a failing source is retried after 20 hours. So a read that fails for a passing reason (network, timeout, 5xx, a damaged body) changes nothing about the board while the last good read is less than a day old - status, list, count and validator stay - and records only the attempt (`lastFailure`, `lastFailureAt`, `lastAttemptAt`, `updatedAt`), so `job-source-visibility` sees a board that is being tried rather than one nobody reads (BUG-7814); the board is read again the next hour. A board that answers that it is gone (404, 410) is marked failing at once. A 429 or 403 is the host's answer to us and never marks a board.
 - No schema change, no new switch, no new source.
 
 Proof:

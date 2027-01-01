@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "picker-verify-wait-until",
   "branch": "agent/queue/picker-verify-wait-until",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-50000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
