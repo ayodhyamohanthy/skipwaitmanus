@@ -160,7 +160,7 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("only under that person's own live grant");
     expect(acting).toContain("pause or revoke it under /agents");
     expect(acting).toContain("sending and withdrawing referral requests, reading and replying in their accepted referral conversations, and reading and answering their \"Interested in you\" inbox through the grant surface");
-    expect(acting).toContain("confirming a held request and answering its pre-accept question");
+    expect(acting).toContain("confirming a held request and reading, asking or answering its one anonymous pre-accept question on the same rules as the person");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
     expect(line).toBeDefined();
@@ -169,8 +169,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`/requests/<id>/pre-accept-question/reply`");
     expect(line).toContain("needs the `send` scope");
     expect(line).toContain("claim window is open");
-    expect(line).toContain("never asks a pre-accept question");
+    expect(line).toContain("The pre-accept question ask route covers");
+    expect(line).not.toContain("An agent never asks a pre-accept question");
     expect(line).toContain("awaitingReconfirm");
+  });
+
+  it("documents the agent pre-accept question ask route and the truthful read rule in both briefs (D-443, AGENT-ACT-pre-accept-question-ask)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      expect(body, name).not.toContain("An agent never asks a pre-accept question");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("confirming a held request and reading, asking or answering its one anonymous pre-accept question on the same rules as the person");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/requests/<id>/pre-accept-question`");
+      expect(line, name).toContain("The pre-accept question ask route covers `POST /api/agent/v1/requests/<id>/pre-accept-question`");
+      expect(line, name).toContain("a live grant for the claiming verified referrer asks the one anonymous question while the claim window is open");
+      expect(line, name).toContain("needs the `send` scope and a verified work email");
+      expect(line, name).toContain("reads the same exchange or the `can_ask` state (with the current `claimEventId` and `replyDeadlineAt`)");
+      expect(line, name).toContain("unverified grant owner or a non-claimant keeps the closed `unavailable` state");
+      expect(line, name).toContain("same one-question, one-reply, deadline, anonymity and idempotent replay rules as the person's panel");
+      expect(line, name).toContain("the audit log records only the outcome and the request id, never the question text");
+    }
   });
 
   it("documents the agent interests routes on the grant REST surface and their scope and auto-send rules (D-443, D-629)", () => {

@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "money-check-employer-credit-spend",
   "branch": "agent/queue/money-check-employer-credit-spend-20270101",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-9000000000000001",
   "dependsOn": [],
   "epic": "ROADMAP",
