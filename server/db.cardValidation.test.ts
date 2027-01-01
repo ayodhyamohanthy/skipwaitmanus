@@ -80,4 +80,16 @@ describe("applyCardValidationEvent (D-079)", () => {
     expect(db.wallets[0].cardValidatedAt).toBeNull();
     expect(planGrants()).toHaveLength(0);
   });
+
+  // BUG-7876: on 1 Jan 2027 the D-393 sandbox demo seeker's monthly roll opened its free cycle locked, so
+  // GET /api/credits/summary dropped below the QA free-only wallet contract (allowance 3) and live QA refused.
+  it("the sandbox demo seeker's summary keeps its free-only wallet and is not card-locked (D-393, BUG-7876)", async () => {
+    fixture.reset({ wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-09", monthlyAllowance: 3, monthlyCreditsRemaining: 1, cardValidatedAt: null })], txns: [{ id: 1, userId: SEEKER, kind: "plan_grant", tokenCount: 3, sourceCycleKey: "2026-09" }], users: [{ id: SEEKER, canonicalPersonId: 1, email: "seeker@reviewer.skipwait.me" }] });
+    const summary = await getTokenWallet(SEEKER, "job_seeker");
+    expect(summary).toMatchObject({
+      plan: "early_to_mid", monthlyAllowance: 3, monthlyCreditsRemaining: 3, purchasedCreditsRemaining: 0,
+      promoCreditsRemaining: 0, totalAvailable: 3, cardValidated: false, freeCreditsLocked: false,
+    });
+    expect(summary.ledger?.balance).toBe(3);
+  });
 });

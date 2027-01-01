@@ -4,11 +4,12 @@
 // the wallet row already locked (see server/creditLedger.ts); dates come from
 // the JS clock the caller passes in.
 import { and, eq } from "drizzle-orm";
-import { planCreditGrants, tokenBalances, tokenTransactions } from "../drizzle/schema";
+import { planCreditGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { BUCKET_SOURCES } from "../shared/creditLedger";
 import { grantShouldExpire, paidPlanLapsed, planCreditsExpireAt, planCycleAt, planCycleByIndex, planCycleIndexOfKey, walletCycleStart } from "../shared/creditCycles";
 import { isPaidPlanActive } from "../shared/planEntitlements";
 import { isBandedPlan } from "../shared/acceptedAskCost";
+import { isSandboxSeeker } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
 import { CreditSpendConflictError, asLedgerGrant, cycleRulesFor, digest, readGrantsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type WalletRole, type WalletRow } from "./creditLedger";
@@ -65,6 +66,16 @@ async function planGrantRecordedTx(tx: LedgerTx, userId: number, role: WalletRol
 }
 
 /**
+ * D-393: the fixed reviewer demo seeker (`seeker@reviewer.skipwait.me`) is the sandbox account and tests every
+ * journey without a card, so the D-079/D-1259 verified-card gate never locks its free month. Every real seeker
+ * stays governed by the gate.
+ */
+async function isSandboxSeekerTx(tx: LedgerTx, userId: number): Promise<boolean> {
+  const row = (await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1))[0];
+  return isSandboxSeeker(row?.email);
+}
+
+/**
  * Opens a cycle: grants the plan's credits for it with one plan_grant row. A
  * paid cycle is keyed (subscription, cycle start), so a second grant for the
  * same cycle fails on the unique index instead of paying twice. A Free cycle is
@@ -79,8 +90,10 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
   // confirmed card opens locked (allowance 0, no plan_grant row) until a
   // provider validation grants the same month once. With the switch off,
   // D-127's sign-up allowance is unchanged; paid plans and other roles are
-  // never gated here.
-  const cardLocked = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null;
+  // never gated here. BUG-7876: the D-393 sandbox demo seeker has no card to
+  // validate and keeps its free month, so the gate never locks it.
+  const cardGate = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null;
+  const cardLocked = cardGate && !(await isSandboxSeekerTx(tx, userId));
   if (cardLocked) return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
   if (allowance > 0) {
     const cycleId = input.subscriptionId ? digest(input.subscriptionId, next.startsAt.toISOString()) : digest("free", next.key);
@@ -96,10 +109,12 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
  * Same month key as openCycleTx, so the once-per-month guard and the daily
  * money check see one ordinary plan_grant row. Strict: the wallet must already
  * be on the current cycle (reconcile owns the roll; this never opens a cycle).
+ * BUG-7876: a banded wallet's cycle is the same calendar-month free allowance,
+ * and the D-393 sandbox seeker's locked month is healed through this grant.
  */
 export async function grantFreeCycleOnValidationTx(tx: LedgerTx, input: { wallet: WalletRow; now: Date }): Promise<{ granted: boolean; patch?: CyclePatch }> {
   const { wallet, now } = input;
-  if (wallet.role !== "job_seeker" || wallet.plan !== "free") return { granted: false };
+  if (wallet.role !== "job_seeker" || (wallet.plan !== "free" && !isBandedPlan(wallet.plan))) return { granted: false };
   const key = currentMonthlyCycleKey(now);
   if (wallet.monthlyCycleKey !== key) return { granted: false };
   const allowance = cycleRulesFor("free", wallet.role).creditsPerMonth;
@@ -177,6 +192,9 @@ function paidCycleSteps(wallet: WalletRow, now: Date): number[] {
  * and expires grants (carryover, trial). Writes the wallet.
  */
 export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, now: Date): Promise<{ wallet: WalletRow; grants: GrantRow[]; changed: boolean }> {
+  // BUG-7876: the D-393 sandbox demo seeker is exempt from the D-1259 card gate (it has no card to validate).
+  // A free month that already rolled locked (1 Jan 2027 rolled it before the exemption) is healed once below.
+  const sandbox = locked.cardValidatedAt == null && freeCreditsRequireCardValidation() && await isSandboxSeekerTx(tx, locked.userId);
   // Banded included cycles live in bandedReferralBalances. The wallet cycle is
   // exclusively the additional calendar-month free allowance, not a paid term.
   if (isBandedPlan(locked.plan)) {
@@ -189,6 +207,10 @@ export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, n
       if (Number(updated[0]?.affectedRows) !== 1) throw new CreditSpendConflictError();
       wallet = { ...wallet, ...cycle };
       changed = true;
+    }
+    if (sandbox && wallet.monthlyAllowance === 0) {
+      const healed = await grantFreeCycleOnValidationTx(tx, { wallet, now });
+      if (healed.granted && healed.patch) { wallet = { ...wallet, ...healed.patch }; changed = true; }
     }
     return { wallet, grants: await readGrantsTx(tx, wallet.userId, wallet.role, true), changed };
   }
@@ -221,8 +243,10 @@ export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, n
   // here once the provider has confirmed a card (covers a missed validation
   // signal). planGrantRecordedTx keeps this once-only per month. A wallet left
   // locked when the flag switches off stays at 0 until the next monthly roll:
-  // flag-off behaviour must stay byte-for-byte today's behaviour.
-  if (wallet.plan === "free" && wallet.monthlyCycleKey === currentMonthlyCycleKey(now) && freeCreditsRequireCardValidation() && wallet.cardValidatedAt) {
+  // flag-off behaviour must stay byte-for-byte today's behaviour. BUG-7876 adds
+  // the D-393 sandbox seeker, which needs no card and opens locked only when it
+  // rolled before the exemption.
+  if (wallet.plan === "free" && wallet.monthlyCycleKey === currentMonthlyCycleKey(now) && freeCreditsRequireCardValidation() && (wallet.cardValidatedAt != null || (sandbox && wallet.monthlyAllowance === 0))) {
     const healed = await grantFreeCycleOnValidationTx(tx, { wallet, now });
     if (healed.granted && healed.patch) { wallet = { ...wallet, ...healed.patch }; changed = true; }
   }

@@ -119,3 +119,47 @@ describe("Free cycle open requires a validated card under FREE_CREDITS_REQUIRE_C
     expect(planGrants()).toHaveLength(0);
   });
 });
+
+// BUG-7876: the fixed D-393 sandbox seeker (`seeker@reviewer.skipwait.me`) tests every journey without a card, so
+// the D-1259 card gate never locks its free month. On 1 Jan 2027 the January roll opened it locked (allowance 0,
+// no plan_grant row) and the live QA preflights (a11y /demo-request, network /ask) refused a non-free wallet.
+describe("D-393 sandbox seeker keeps its Free month under the D-1259 card gate (BUG-7876)", () => {
+  const sandboxUser = [{ id: SEEKER, canonicalPersonId: 1, email: "seeker@reviewer.skipwait.me" }];
+
+  it("a monthly roll opens the sandbox seeker's Free month with 3 credits and one plan_grant row without a card", async () => {
+    fixture.reset({ wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 3, monthlyCreditsRemaining: 2, cardValidatedAt: null })], txns: [{ id: 1, userId: SEEKER, kind: "plan_grant", tokenCount: 3, sourceCycleKey: "2026-10" }], users: sandboxUser });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-11-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-11", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(2);
+    expect(planGrants()[1]).toMatchObject({ tokenCount: 3, sourceCycleKey: "2026-11" });
+  });
+
+  it("a banded sandbox wallet's stale free cycle rolls open at the January boundary instead of locking", async () => {
+    vi.setSystemTime(at("2027-01-01T00:05:00Z"));
+    fixture.reset({ wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-12", monthlyAllowance: 3, monthlyCreditsRemaining: 1, cardValidatedAt: null })], txns: [{ id: 1, userId: SEEKER, kind: "plan_grant", tokenCount: 3, sourceCycleKey: "2026-12" }], users: sandboxUser });
+    expect(await reconcileSeekerCredits(SEEKER, at("2027-01-01T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ plan: "early_to_mid", monthlyCycleKey: "2027-01", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants().filter(row => row.sourceCycleKey === "2027-01")).toHaveLength(1);
+  });
+
+  it("a sandbox wallet already rolled into a locked current month is healed once, on either plan", async () => {
+    fixture.reset({ wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })], txns: [], users: sandboxUser });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-10", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(1);
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:06:00Z"))).toEqual({ changed: false });
+    expect(planGrants()).toHaveLength(1);
+
+    fixture.reset({ wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })], txns: [], users: sandboxUser });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ plan: "early_to_mid", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(1);
+  });
+
+  it("a real seeker in the same locked current month stays locked (D-1259 is unchanged)", async () => {
+    fixture.reset({ wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })], txns: [], users: seekerUser });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: false });
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0 });
+    expect(planGrants()).toHaveLength(0);
+  });
+});
