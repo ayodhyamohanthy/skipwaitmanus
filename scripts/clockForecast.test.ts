@@ -245,6 +245,7 @@ describe("clock-forecast workflow", () => {
 describe("clockForecast git shim", () => {
   const shim = resolve(root, "scripts/clockForecastGit.sh");
   const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const realNow = () => performance.timeOrigin + performance.now();
 
   function commitTime(extra: Record<string, string>): number {
     const dir = mkdtempSync(join(tmpdir(), "clock-forecast-git-"));
@@ -260,7 +261,8 @@ describe("clockForecast git shim", () => {
   }
 
   it("dates a new commit one day ahead under a one-day shift", () => {
-    const drift = commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }) - Date.now();
+    // The real clock, not Date.now(): this file also runs inside the forecast, where Date is shifted.
+    const drift = commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }) - realNow();
     expect(drift).toBeGreaterThan(DAY_MS - 5_000);
     expect(drift).toBeLessThan(DAY_MS + 5_000);
   });
@@ -301,7 +303,7 @@ describe("clockForecast git shim", () => {
   });
 
   it("keeps the real clock with no shift and keeps an explicit committer date", () => {
-    expect(Math.abs(commitTime({}) - Date.now())).toBeLessThan(5_000);
+    expect(Math.abs(commitTime({}) - realNow())).toBeLessThan(5_000);
     expect(commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS), GIT_COMMITTER_DATE: "1700000000 +0000", GIT_AUTHOR_DATE: "1700000000 +0000" })).toBe(1_700_000_000_000);
   });
 });
