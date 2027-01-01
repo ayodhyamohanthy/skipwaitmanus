@@ -127,6 +127,20 @@ describe("the job", () => {
     expect(describeSourceVisibility(report.entries[0], NOW)).toBe("ashby acme (dead): last attempt 50h ago, due in 118h");
   });
 
+  it("says a row inside the grace is due, not overdue, so the sentence agrees with the count", () => {
+    const now = Date.UTC(2027, 0, 1, 7, 0, 0);
+    const row = { id: 9, provider: "ashby", boardToken: "infinite", status: "dead" as const, lastFetchedAt: new Date(now - 7 * 24 * 3_600_000 - 5 * 60_000), updatedAt: new Date(now - 7 * 24 * 3_600_000 - 5 * 60_000), lastCount: 3 };
+    const report = classifySourceVisibility([row], now);
+    expect(report.overdue).toHaveLength(0);
+    expect(describeSourceVisibility(report.entries[0], now)).toContain("due, inside the 30-minute grace");
+    expect(describeSourceVisibility(report.entries[0], now)).not.toContain("overdue");
+
+    const late = { ...row, lastFetchedAt: new Date(now - 7 * 24 * 3_600_000 - 45 * 60_000), updatedAt: new Date(now - 7 * 24 * 3_600_000 - 45 * 60_000) };
+    const lateReport = classifySourceVisibility([late], now);
+    expect(lateReport.overdue).toHaveLength(1);
+    expect(describeSourceVisibility(lateReport.entries[0], now)).toContain("overdue");
+  });
+
   it("carries a job name the scheduled contract knows", () => {
     expect(JOB_SOURCE_VISIBILITY_JOB).toBe("job-source-visibility");
   });
