@@ -62,9 +62,24 @@ async function github(repo, path) {
   const base = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   const headers = { accept: "application/vnd.github+json", "user-agent": "skipwait-branch-cleanup", ...(token ? { authorization: `Bearer ${token}` } : {}) };
-  const res = await fetch(`${base}/repos/${repo}${path}`, { headers, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`GitHub ${path.split("?")[0]} answered ${res.status}`);
-  return res.json();
+  const where = path.split("?")[0];
+  let failure = null;
+  // Issue #7996: inside GitHub Actions a keep-alive socket GitHub closed between two snapshots fails as
+  // "fetch failed" (UND_ERR_SOCKET, "other side closed"). Every read here is an idempotent GET, so retry on a
+  // fresh connection; an HTTP error status is an answer, not a transport failure, and is never retried.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(`${base}/repos/${repo}${path}`, { headers, signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw Object.assign(new Error(`GitHub ${where} answered ${res.status}`), { answered: true });
+      return await res.json();
+    } catch (e) {
+      if (e?.answered) throw e;
+      failure = e;
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 250 * attempt));
+    }
+  }
+  const cause = failure?.cause?.code ?? failure?.cause?.message ?? failure?.message ?? String(failure);
+  throw new Error(`GitHub ${where} fetch failed (${cause})`);
 }
 
 /** Every pull request in a state, page by page; a short page ends it. */

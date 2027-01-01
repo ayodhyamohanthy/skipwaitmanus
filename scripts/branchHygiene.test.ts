@@ -218,8 +218,10 @@ function repos(opts: { retention?: unknown; registry?: string; merged?: number }
   return { dir, origin, work, runner, squashed, open, mainSha };
 }
 type Pull = Record<string, unknown>;
-// The GitHub stand-in. `open(n)` answers the n-th read of the open pull requests (1 = the first snapshot).
-function serve(r: ReturnType<typeof repos>, opts: { open?: (n: number) => Pull[] } = {}) {
+// The GitHub stand-in. `open(n)` answers the n-th read of the open pull requests (1 = the first snapshot);
+// `dropOpenRead(n)` closes the connection instead of answering that read, as GitHub's edge does to an idle
+// keep-alive socket between two snapshots inside Actions (issue #7996: "fetch failed", other side closed).
+function serve(r: ReturnType<typeof repos>, opts: { open?: (n: number) => Pull[]; dropOpenRead?: (n: number) => boolean } = {}) {
   const dependabot = { head: { ref: "dependabot/npm/x", sha: r.open, repo: { full_name: "o/r" } }, base: { ref: "main" } };
   const open = opts.open ?? (() => [dependabot]);
   let reads = 0;
@@ -227,7 +229,12 @@ function serve(r: ReturnType<typeof repos>, opts: { open?: (n: number) => Pull[]
     const url = new URL(req.url ?? "/", "http://local");
     const page = Number(url.searchParams.get("page") ?? "1");
     let body: unknown = [];
-    if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "open") body = page === 1 ? open(++reads) : [];
+    if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "open" && page === 1) {
+      reads++;
+      if (opts.dropOpenRead?.(reads)) { req.socket.destroy(); return; }
+      body = open(reads);
+    }
+    else if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "open") body = [];
     else if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "closed") body = page === 1 ? [{ merged_at: "2026-10-27T00:00:00Z", head: { ref: "feature/squashed", sha: r.squashed, repo: { full_name: "o/r" } } }] : [];
     else if (url.pathname === "/repos/o/r/actions/workflows/ci.yml/runs") body = { workflow_runs: [{ status: "completed", conclusion: "success", head_sha: r.mainSha, html_url: "http://ci/1" }] };
     else { res.writeHead(404); res.end("{}"); return; }
@@ -275,6 +282,29 @@ describe("branch-cleanup.mjs as a process", () => {
       expect(all.code).toBe(0);
       expect(all.out).toMatch(/deleted 1 of 1 \(checked on origin\)/);
       expect(remote(r.origin)).toEqual(["agent/heartbeat/done-1", "agent/queue/open-1", "agent/reports/log", "dependabot/npm/x", "feature/wip", "main"]);
+    } finally { s.close(); }
+  }, 60_000);
+
+  it("retries an idempotent read after the server closes a pooled keep-alive socket between snapshots (issue #7996)", async () => {
+    const r = repos({ retention: EMPTY_HOLDS });
+    // Read 2 is the re-check before batch 1: the stand-in closes that connection once, then answers normally.
+    const s = await serve(r, { dropOpenRead: n => n === 2 });
+    try {
+      const { code, out } = await run(r.runner, s.base, ["--apply"]);
+      expect(code).toBe(0);
+      expect(out).toMatch(/deleted 3 of 3 \(checked on origin\)/);
+      expect(remote(r.origin)).toEqual(["agent/heartbeat/done-1", "agent/queue/open-1", "agent/reports/log", "dependabot/npm/x", "feature/wip", "main"]);
+    } finally { s.close(); }
+  }, 60_000);
+
+  it("stops when every retry of a read is closed before an answer, naming the cause", async () => {
+    const r = repos({ retention: EMPTY_HOLDS });
+    const s = await serve(r, { dropOpenRead: n => n >= 2 });
+    try {
+      const { code, out } = await run(r.runner, s.base, ["--apply"]);
+      expect(code).toBe(2);
+      expect(out).toMatch(/deleted 0 of 0 \(checked on origin\)/);
+      expect(out).toMatch(/cannot read the open pull requests .*fetch failed/);
     } finally { s.close(); }
   }, 60_000);
 
