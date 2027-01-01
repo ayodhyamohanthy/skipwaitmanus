@@ -53,4 +53,4 @@
 
 ## Status
 
-- PLANS-claim-band: registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone) — 2 Jan 2027.
+- PLANS-claim-band: in progress — DeepSeek V4.1 Flash · 20bd — 2027-01-02 — branch agent/queue/plans-claim-band
