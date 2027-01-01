@@ -106,4 +106,19 @@ describe("robots.txt welcomes search and AI crawlers", () => {
       expect(crawlerMayRead(path), path).toBe(false);
     }
   });
+
+  // AGENT-READ-company-seo-public-reads (D-443, D-430, D-537): the three public company SEO reads are open to agents
+  // at their exact paths while every other path under /api/company-seo/ stays closed.
+  it("opens the company SEO directory, worldwide and publications reads while keeping other company-seo paths closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    for (const path of ["/api/company-seo/directory/", "/api/company-seo/worldwide/", "/api/company-seo/publications$", "/api/company-seo/publications?"]) {
+      expect(allows, path).toContain(path);
+    }
+    for (const path of ["/api/company-seo/directory/stripe", "/api/company-seo/worldwide/stripe.com", "/api/company-seo/publications", "/api/company-seo/publications?cursor=addepar.com"]) {
+      expect(crawlerMayRead(path), path).toBe(true);
+    }
+    for (const path of ["/api/company-seo/other", "/api/company-seo/directory", "/api/company-seo/worldwide"]) {
+      expect(crawlerMayRead(path), path).toBe(false);
+    }
+  });
 });
