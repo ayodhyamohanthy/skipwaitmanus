@@ -8,7 +8,8 @@ import { PUSH_DEVICE_KEY } from "@/lib/webPush";
 
 const mocks = vi.hoisted(() => ({
   sdk: { isLoading: false, user: null as null | { id: string; email: string; emailVerified: boolean }, getAccessToken: vi.fn(), signOut: vi.fn(), signIn: vi.fn() },
-  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false },
+  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false, error: null as null | { data: { code: string; httpStatus: number } } },
+  meOptions: {} as Record<string, any>,
   invalidate: vi.fn(),
   setData: vi.fn(),
   cancel: vi.fn(),
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   providerProps: {} as Record<string, any>,
 }));
 const utils = { auth: { me: { invalidate: mocks.invalidate, setData: mocks.setData, cancel: mocks.cancel } } };
-vi.mock("@/lib/trpc", () => ({ trpc: { auth: { me: { useQuery: () => mocks.me } }, useUtils: () => utils } }));
+vi.mock("@/lib/trpc", () => ({ trpc: { auth: { me: { useQuery: (_input: unknown, options: Record<string, any>) => { mocks.meOptions = options; return mocks.me; } } }, useUtils: () => utils } }));
 vi.mock("@workos-inc/authkit-react", () => ({
   AuthKitProvider: (props: { children: React.ReactNode }) => {
     mocks.providerProps = props;
@@ -50,6 +51,7 @@ beforeEach(() => {
   mocks.sdk.signOut.mockReset().mockResolvedValue(undefined);
   mocks.me.data = { id: 1, openId: "workemail_test@example.com", name: "Employee", email: "test@example.com" };
   mocks.me.isLoading = false;
+  mocks.me.error = null;
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
   mocks.cancel.mockReset().mockResolvedValue(undefined);
   mocks.setData.mockReset();
@@ -178,5 +180,61 @@ describe("WorkOS client and server-session compatibility", () => {
     mount();
     await act(async () => { await auth.signOut(); });
     expect(fetch).toHaveBeenCalledWith("/api/dev-auth/logout", { method: "POST", credentials: "include" });
+  });
+
+  // AUTH-session-read-transient-503 (#7693): the server could not check the cookie session (auth.me 503) during a rollout.
+  describe("a session the server could not check is never shown as signed out", () => {
+    const UNAVAILABLE = { data: { code: "SERVICE_UNAVAILABLE", httpStatus: 503 } };
+    const NOTICE = "We could not check your sign-in just now. Trying again.";
+
+    it("stays loading, says so plainly and offers no sign-in state", () => {
+      mocks.me.data = null;
+      mocks.me.error = UNAVAILABLE;
+      const view = mount();
+      expect(auth.isLoaded).toBe(false);
+      expect(auth.isSignedIn).toBe(false);
+      expect(view.getByRole("status").textContent).toBe(NOTICE);
+    });
+
+    it("returns to the signed-in view once a retried read succeeds", () => {
+      mocks.me.data = null;
+      mocks.me.error = UNAVAILABLE;
+      const view = mount();
+      mocks.me.error = null;
+      mocks.me.data = { id: 1, openId: "workemail_test@example.com", name: "Employee", email: "test@example.com" };
+      view.rerender(React.createElement(AuthProvider, null, React.createElement(Probe)));
+      expect(auth.isLoaded).toBe(true);
+      expect(auth.isSignedIn).toBe(true);
+      expect(view.queryByText(NOTICE)).toBeNull();
+    });
+
+    it("a genuine null answer is still signed out, with no notice", () => {
+      mocks.me.data = null;
+      const view = mount();
+      expect(auth.isLoaded).toBe(true);
+      expect(auth.isSignedIn).toBe(false);
+      expect(view.queryByText(NOTICE)).toBeNull();
+    });
+
+    it("an AuthKit session keeps its signed-in view whatever the cookie check says", () => {
+      mocks.me.data = null;
+      mocks.me.error = UNAVAILABLE;
+      mocks.sdk.user = { id: "user_sdk", email: "sdk@example.test", emailVerified: true };
+      const view = mount();
+      expect(auth.isLoaded).toBe(true);
+      expect(auth.isSignedIn).toBe(true);
+      expect(view.queryByText(NOTICE)).toBeNull();
+    });
+
+    it("retries the read only for that answer, and polls only while it lasts", () => {
+      mount();
+      const { retry, refetchInterval } = mocks.meOptions;
+      expect(retry(0, UNAVAILABLE)).toBe(true);
+      expect(retry(2, UNAVAILABLE)).toBe(false);
+      expect(retry(0, { data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } })).toBe(false);
+      expect(retry(0, null)).toBe(false);
+      expect(refetchInterval({ state: { error: UNAVAILABLE } })).toBe(5000);
+      expect(refetchInterval({ state: { error: null } })).toBe(false);
+    });
   });
 });

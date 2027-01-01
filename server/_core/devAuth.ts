@@ -4,7 +4,7 @@ import type { Express, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
-import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
+import { sdk, SessionReadUnavailableError, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
 import { captureServerError } from "../sentry";
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 
@@ -76,11 +76,17 @@ async function upsertDevUser(input: { openId: string; name: string; email: strin
   return account;
 }
 
+// AUTH-session-read-transient-503 (#7693): requests whose session could not be checked because a durable read failed.
+// They still resolve as no identity, so every route keeps its existing 401 and nothing is authorized; only the tRPC
+// context reads this mark, so auth.me and the protected procedures answer a retryable 503 instead of "signed out".
+const sessionReadUnavailable = new WeakSet<Request>();
+export function sessionReadWasUnavailable(req: Request): boolean { return sessionReadUnavailable.has(req); }
+
 export async function resolveDevIdentity(req: Request): Promise<DevIdentity | undefined> {
   try {
-    const session = await sdk.verifySession(readSessionToken(req));
+    const session = await sdk.verifySessionStrict(readSessionToken(req));
     if (!session) return undefined;
-    let account = (await db.getUserByOpenId(session.openId)) as MemoryAccount | undefined;
+    let account = (await db.getUserByOpenId(session.openId).catch(() => { throw new SessionReadUnavailableError(); })) as MemoryAccount | undefined;
     if (!account && !(await databaseAvailable())) account = memoryAccounts.get(session.openId);
     if (!account) return undefined;
     // Suspension choke point: every per-request identity (dev sessions, the
@@ -101,7 +107,8 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
       ...(sessionKey ? { sessionKey } : {}),
       ...(session.authTime ? { authTime: session.authTime } : {}),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof SessionReadUnavailableError) sessionReadUnavailable.add(req);
     return undefined;
   }
 }

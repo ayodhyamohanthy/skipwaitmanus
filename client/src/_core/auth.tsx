@@ -8,6 +8,7 @@ import { identifyClarity } from "@/lib/clarity";
 import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
+import { GoalNotice } from "@/components/goal/wrapper/GoalNotice";
 // PERF-phone-budget-2500 (issue 2239): the device prompt and push bookkeeping are not needed for the
 // first paint; loading them on demand keeps them out of the entry bundle.
 // BUG-stale-chunk: a tab opened before a deploy asks for a chunk the deploy replaced. The auto-prompt is optional, so
@@ -62,18 +63,35 @@ type CompatSdkAuth = {
 
 const CompatContext = createContext<CompatValue | null>(null);
 
+/**
+ * AUTH-session-read-transient-503 (#7693): auth.me answers 503 SERVICE_UNAVAILABLE when the server could not check the
+ * session (a durable read failed, as during an API rollout). That is not "signed out": the person stays in the loading
+ * state, is told plainly, and the read is retried. A genuine null answer still means signed out.
+ */
+type MeQueryError = { data?: { code?: string; httpStatus?: number } | null } | null | undefined;
+export const isSessionCheckUnavailable = (error: MeQueryError): boolean =>
+  Boolean(error?.data && (error.data.code === "SERVICE_UNAVAILABLE" || error.data.httpStatus === 503));
+export const SESSION_CHECK_RETRY_MS = 5_000;
+
 function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth: CompatSdkAuth }) {
   const auth = sdkAuth;
   // Server cookie session is the source of truth: it works for BOTH auth planes
   // (WorkOS AuthKit sign-in AND the referrer work-email OTP login). The AuthKit
   // SDK only knows its own PKCE session, so OTP users would look signed out.
   const synthetic = smokeState().active ? smokeState().identity : undefined;
-  const meQuery = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false, enabled: !synthetic });
+  const meQuery = trpc.auth.me.useQuery(undefined, {
+    retry: (failures, error) => isSessionCheckUnavailable(error) && failures < 2,
+    refetchInterval: query => isSessionCheckUnavailable(query.state.error) ? SESSION_CHECK_RETRY_MS : false,
+    refetchOnWindowFocus: false,
+    enabled: !synthetic,
+  });
   const utils = trpc.useUtils();
 
   const serverUser = meQuery.data ?? null;
   const signedIn = Boolean(synthetic) || Boolean(serverUser) || Boolean(auth.user);
-  const isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading);
+  // The server could not check the cookie session: never report "signed out" (or offer a sign-in prompt) on that.
+  const sessionCheckUnavailable = !synthetic && !serverUser && !auth.user && isSessionCheckUnavailable(meQuery.error);
+  const isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading && !sessionCheckUnavailable);
   const signingOut = useRef(false);
 
   const user: CompatUser = synthetic
@@ -170,7 +188,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
 
   // D-1141: the no-show warning travels with the session, from the server's own answer, so the copy
   // a person reads and the rule that would suspend them are the same read of the same switch.
-  return <CompatContext.Provider value={value}><NoShowBanContext.Provider value={serverUser?.noShowBan === true}>{children}</NoShowBanContext.Provider><DeferredDeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
+  return <CompatContext.Provider value={value}><NoShowBanContext.Provider value={serverUser?.noShowBan === true}>{children}</NoShowBanContext.Provider>{sessionCheckUnavailable ? <GoalNotice icon={null}>We could not check your sign-in just now. Trying again.</GoalNotice> : null}<DeferredDeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {
