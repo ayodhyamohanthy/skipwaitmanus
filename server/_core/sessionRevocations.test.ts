@@ -6,6 +6,7 @@ vi.mock("../db", () => mocks);
 const push = vi.hoisted(() => ({ revokePushBindingsTx: vi.fn<(input: unknown) => Promise<number>>() }));
 vi.mock("../pushNotificationStore", () => ({ revokePushBindingsTx: push.revokePushBindingsTx }));
 import { isSessionChainRevoked, revokeSessionChain } from "./sessionRevocations";
+import { isPoolQueueFull } from "../poolQueueFull";
 
 type Receipt = { sessionChainId: string; userId: number; revokedAt: string; reason: string };
 const CHAIN = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -14,6 +15,7 @@ const input = () => ({ sessionChainId: CHAIN, userId: 7, revokedAt: new Date(AT)
 const rows = new Map<string, Receipt>();
 const queries: Array<{ query: string; params: Array<string | number | Date | null> }> = [];
 let failRead = false;
+let poolFull = false;
 let failWrite = false;
 let loseWriteResponse = false;
 const providerError = () => new Error("database secret-token person@example.test query details");
@@ -35,6 +37,7 @@ const rootDatabase = drizzle(async (query: string, params: Array<string | number
     return { rows: [{ insertId: 0, affectedRows: 1 }] };
   }
   if (query.startsWith("select `userId` from `sessionRevocations`")) {
+    if (poolFull) throw new Error("Queue limit reached.");
     if (failRead) throw providerError();
     const chain = params[0];
     const row = typeof chain === "string" ? rows.get(chain) : undefined;
@@ -54,7 +57,7 @@ const database = {
 
 beforeEach(() => {
   rows.clear(); queries.length = 0;
-  failRead = false; failWrite = false; loseWriteResponse = false;
+  failRead = false; poolFull = false; failWrite = false; loseWriteResponse = false;
   push.revokePushBindingsTx.mockReset().mockResolvedValue(0);
   mocks.getDb.mockReset(); mocks.getDb.mockResolvedValue(database);
 });
@@ -117,6 +120,12 @@ describe("durable session-chain revocations", () => {
   it("refuses a failed read with only a closed error code", async () => {
     failRead = true;
     await expect(isSessionChainRevoked(CHAIN)).rejects.toThrow(/^SESSION_REVOCATION_READ_FAILED$/);
+  });
+
+  it("keeps a full request-pool queue refusal distinguishable, so the session check can retry it (BUG-8041)", async () => {
+    poolFull = true;
+    const thrown = await isSessionChainRevoked(CHAIN).catch((error: unknown) => error);
+    expect(isPoolQueueFull(thrown)).toBe(true);
   });
 
   it("refuses failed writes and failed ownership readback without exposing provider details", async () => {
