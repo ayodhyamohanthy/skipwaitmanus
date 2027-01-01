@@ -12,11 +12,15 @@
 // already uses for the same reason. Two prompts, one rule: FirstSessionReferrerPrompt owns "/", this one owns
 // "/referrer-home". They never render on the same path, so they cannot stack, and neither suppresses the other's
 // dismissal.
-import { Suspense, lazy } from "react";
+import { Suspense } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
+import { QuietBoundary } from "@/components/app-states/QuietBoundary";
+import { lazyWithReload } from "@/lib/lazyWithReload";
 
-const ReferrerFindNudge = lazy(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
+// The chunk stays lazy and keeps the same boundary name the old DiscoveryFrame mount used: a stale chunk on someone's
+// own landing page must cost the offer, not the page (BUG-stale-chunk, owner, 22 Dec 2026).
+const ReferrerFindNudge = lazyWithReload(() => import("@/components/continuity/ReferrerFindNudge").then(module => ({ default: module.ReferrerFindNudge })));
 
 /** The one surface this mounts on: the referrer's landing page, where their record lives. */
 export const FIND_LOGIN_PROMPT_SURFACE = "/referrer-home";
@@ -36,9 +40,11 @@ export function FindLoginPrompt() {
     <div data-testid="find-login-prompt" role="region" aria-label="Keep your referral record"
       className="pointer-events-none fixed inset-x-0 bottom-14 z-40 px-3">
       <div className="pointer-events-auto mx-auto max-w-md rounded-[12px] border border-g-hairline bg-white shadow-lg">
-        <Suspense fallback={null}>
-          <ReferrerFindNudge />
-        </Suspense>
+        <QuietBoundary name="referrer-find-nudge">
+          <Suspense fallback={null}>
+            <ReferrerFindNudge />
+          </Suspense>
+        </QuietBoundary>
       </div>
     </div>
   );
