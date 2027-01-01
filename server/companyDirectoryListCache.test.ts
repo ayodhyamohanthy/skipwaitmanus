@@ -82,3 +82,17 @@ describe("directory list cache", () => {
     expect(DIRECTORY_LIST_MAX_AGE_MS).toBeGreaterThan(0);
   });
 });
+
+describe("the bound a process should use", () => {
+  it("is zero outside production, so a fixture write is visible on the next read", async () => {
+    vi.resetModules();
+    const { directoryListMaxAgeMs } = await import("./companyDirectoryListCache");
+    expect(directoryListMaxAgeMs({ NODE_ENV: "test" })).toBe(0);
+    expect(directoryListMaxAgeMs({ NODE_ENV: "development" })).toBe(0);
+    expect(directoryListMaxAgeMs({})).toBe(0);
+    expect(directoryListMaxAgeMs({ NODE_ENV: "production" })).toBe(60_000);
+    expect(directoryListMaxAgeMs({ NODE_ENV: "production", DIRECTORY_LIST_MAX_AGE_MS: "5000" })).toBe(5_000);
+    // An unreadable value in production falls back to the default rather than to zero, which would switch the cache off.
+    expect(directoryListMaxAgeMs({ NODE_ENV: "production", DIRECTORY_LIST_MAX_AGE_MS: "nope" })).toBe(60_000);
+  });
+});

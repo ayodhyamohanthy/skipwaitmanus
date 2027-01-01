@@ -30,7 +30,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord } from "./companyDirectorySource";
-import { createDirectoryListCache, DIRECTORY_LIST_MAX_AGE_MS } from "./companyDirectoryListCache";
+import { createDirectoryListCache, directoryListMaxAgeMs } from "./companyDirectoryListCache";
 import { correctedMixedCompanyQuery, correctedRoleQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
@@ -1597,7 +1597,7 @@ type ListedDirectory = { companies: AdminCompany[]; domains: CompanyDomainRecord
  */
 export function createDirectorySnapshotLoader(resolveSource: () => Promise<CompanyDirectorySource>, options: { maxAgeMs?: number; now?: () => number; log?: (line: string) => void } = {}) {
   const cache = createDirectoryListCache<ListedDirectory>({
-    maxAgeMs: options.maxAgeMs ?? DIRECTORY_LIST_MAX_AGE_MS,
+    maxAgeMs: options.maxAgeMs ?? directoryListMaxAgeMs(),
     ...(options.now ? { now: options.now } : {}),
     ...(options.log ? { log: options.log } : {}),
     load: async () => {

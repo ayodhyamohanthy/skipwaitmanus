@@ -52,6 +52,17 @@ export const DIRECTORY_LIST_MAX_AGE_MS = (() => {
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 60_000;
 })();
 
+/**
+ * The bound this process should use. Zero outside production, and that is deliberate: a suite that writes a company
+ * fixture expects the next read to see it, and a cache is a capacity measure for a deployment rather than a change to
+ * what a test means. Production reads the configured value, defaulting to a minute.
+ */
+export function directoryListMaxAgeMs(env: Record<string, string | undefined> = process.env): number {
+  if ((env.NODE_ENV ?? "") !== "production") return 0;
+  const raw = Number(env.DIRECTORY_LIST_MAX_AGE_MS ?? "");
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 60_000;
+}
+
 export function createDirectoryListCache<T>(options: {
   load: () => Promise<T>;
   maxAgeMs: number;
