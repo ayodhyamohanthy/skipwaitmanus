@@ -51,11 +51,12 @@ report success, so the queue looks alive and moves backwards relative to main.
 2. The run must fail when the sha it built is not the sha it was asked for.
 3. A deploy that cannot ship the commit it was dispatched for is red, not green.
 
-Not yet implemented. Whoever picks it up: the decision lives in `scripts/releaseTarget.mjs` (the walk) and
-`scripts/deployTargetDecision.mjs` (the decision), and the workflow that prints `deploy target:` is
-`.github/workflows/deploy-api.yml`. The comparison the fix needs is between the resolved target and the
-dispatched head (`github.event.inputs` / the run's `head_sha`), and it belongs in the decision script so it
-is tested rather than only read.
+Status, 1 Jan 2027: step 1 is `DEPLOY-honour-dispatched-head` (landed as PR #7924; "Step 1 built" below);
+steps 2-3 are the separate witness workflow described under "Witness workflow" below, because
+`scripts/requireGreenRelease.test.ts` pins that a job in `deploy-api.yml` carrying a require-green-release step may
+have no `if:` beyond its needs condition and a check inside the deploy job is skipped whenever the deploy is. The
+resolver walk is `scripts/releaseTarget.mjs`, the decision is `scripts/deployTargetDecision.mjs`, and the workflow
+that prints `deploy target:` is `.github/workflows/deploy-api.yml`.
 
 ## Step 1 built, 1 Jan 2027: the run honours the dispatched head or refuses it
 
@@ -71,7 +72,9 @@ journey-tested commit in the dispatched head's place:
   otherwise, naming the requested head, why, and the newest journey-tested commit - which is named so a person knows
   what would ship, and is never shipped in its place.
 - `deploy target:` and `decision:` are printed from the decision, so `deploy requested:` and `deploy target:` agree on
-  every run that ships, and the verdict step (steps 2-3) is unchanged and passes.
+  every run that ships. The requested-vs-shipped verdict (steps 2-3) is the separate witness workflow under "Witness
+  workflow" below: a refused head fails this job and prints an empty `deploy target:`, which the witness reports red
+  as no target resolved.
 
 A pending head ships because a dispatch can only name `main`, and the catch-up dispatches exactly when the tip's own CI
 run starts; the release gate waits for that run and refuses anything but green with the journeys. The ruling and its
@@ -142,3 +145,17 @@ systematically trails the head a dispatch asked for, and before the comparison s
     GET https://skipwait.me/build-info.json?cb=<ns>           -> .targetSha, .builtAt
 
 Compare the three shas: the run's `head_sha`, the resolved `deploy target`, and what production answers.
+
+## Witness workflow (1 Jan 2027)
+
+The requested-vs-shipped verdict is its own workflow, `.github/workflows/deploy-verdict.yml`, running
+`scripts/deployVerdict.mjs` on every completed `Deploy API (Cloudflare Containers)` run (`workflow_run`).
+It never deploys and never stops a deploy. It reads the completed run's `head_sha` and the resolve-target
+job log's `deploy requested:` / `deploy target:` pair, asks the compare API for their ancestry, reads the
+live API commit from `/api/health/ready`, and fails its own run loudly naming both shas, the ancestry and
+the live sha when they differ. A run whose resolve-target output carries no target (cancelled before it ran,
+never started, or a refused head) is red naming that fact rather than passing silently. After
+`DEPLOY-honour-dispatched-head` (PR #7924) every run that ships prints `deploy requested` equal to `deploy target`,
+so the witness passes it; the pair is printed by `resolve-target`
+in `.github/workflows/deploy-api.yml`; the in-workflow step added by PR #7840 was removed because every
+mismatched run failed there instead of only reporting the verdict.
