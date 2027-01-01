@@ -15,9 +15,12 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import type { BrowserContext, Page } from "playwright/test";
-import { canonicalPeople, jobs, profiles, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
+import {
+  canonicalPeople, identityEmailOwners, jobs, profiles, referralRequests, referralTransitionEvents, referrerEmploymentEvents,
+  sessionRevocations, users, webPushEvents, webPushRecipients, webPushSubscriptions,
+} from "../drizzle/schema";
 import * as db from "../server/db";
 import { expect, REFERRER_COMPANY, test } from "./fixtures";
 
@@ -82,6 +85,41 @@ async function freshPerson(context: BrowserContext, fx: Fx, input: { name: strin
   return account.id;
 }
 
+/** This journey's own rows, recorded as each is created so a failure part-way still removes what exists. */
+type JourneyRows = { userIds: number[]; requestIds: number[]; jobIds: number[] };
+
+/**
+ * #7756: removes exactly this journey's rows, children before parents. The referrer it creates is a verified,
+ * unpaused referrer on REFERRER_COMPANY's domain with its own canonical person, so if it outlived the test,
+ * every later journey's request at that company would queue a referrer push event for it (server/poolNudges.ts),
+ * and that journey could no longer delete its own seeker (webPushEvents.requestId is ON DELETE RESTRICT).
+ */
+async function removeJourney(fx: Fx, rows: JourneyRows): Promise<void> {
+  const { userIds, requestIds, jobIds } = rows;
+  if (userIds.length === 0 && requestIds.length === 0 && jobIds.length === 0) return;
+  const people = userIds.length === 0 ? [] : (await fx.select({ id: users.canonicalPersonId }).from(users).where(inArray(users.id, userIds)))
+    .map(row => row.id).filter((id): id is number => typeof id === "number" && id > 0);
+  const pushScope = [
+    ...(userIds.length ? [inArray(webPushEvents.recipientUserId, userIds)] : []),
+    ...(requestIds.length ? [inArray(webPushEvents.requestId, requestIds)] : []),
+    ...(people.length ? [inArray(webPushEvents.canonicalPersonId, people)] : []),
+  ];
+  if (pushScope.length) await fx.delete(webPushEvents).where(or(...pushScope));
+  if (people.length) {
+    await fx.delete(webPushSubscriptions).where(inArray(webPushSubscriptions.canonicalPersonId, people));
+    await fx.delete(webPushRecipients).where(inArray(webPushRecipients.canonicalPersonId, people));
+    await fx.delete(referrerEmploymentEvents).where(inArray(referrerEmploymentEvents.canonicalPersonId, people));
+    await fx.delete(identityEmailOwners).where(inArray(identityEmailOwners.canonicalPersonId, people));
+  }
+  if (userIds.length) await fx.delete(sessionRevocations).where(inArray(sessionRevocations.userId, userIds));
+  // Transition events, saves, passes and the rest of a request's children cascade with it.
+  if (requestIds.length) await fx.delete(referralRequests).where(inArray(referralRequests.id, requestIds));
+  if (jobIds.length) await fx.delete(jobs).where(inArray(jobs.id, jobIds));
+  // Profiles, notifications, step-up proofs and the other per-account rows cascade with the account.
+  if (userIds.length) await fx.delete(users).where(inArray(users.id, userIds));
+  if (people.length) await fx.delete(canonicalPeople).where(inArray(canonicalPeople.id, people));
+}
+
 async function capturePrompt(page: Page, role: "seeker" | "referrer", viewport: (typeof WIDTHS)[number]): Promise<void> {
   const heading = role === "seeker" ? /^Any news on your referral/ : /^Any news on the person you referred/;
   const prompt = page.getByRole("region", { name: heading });
@@ -107,63 +145,72 @@ for (const viewport of WIDTHS) {
     if (!fx) throw new Error("Local e2e MySQL is unavailable");
     const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
     const now = new Date();
+    const created: JourneyRows = { userIds: [], requestIds: [], jobIds: [] };
+    try {
+      const seekerContext = await newContext();
+      await seekerContext.addInitScript(() => { try { localStorage.setItem("skipwait:cookie-consent", "essential"); } catch { /* opaque document */ } });
+      const seekerId = await freshPerson(seekerContext, fx, { name: "Outcome Capture Seeker", email: `outcome.seeker.${suffix}@example.com` });
+      created.userIds.push(seekerId);
 
-    const seekerContext = await newContext();
-    await seekerContext.addInitScript(() => { try { localStorage.setItem("skipwait:cookie-consent", "essential"); } catch { /* opaque document */ } });
-    const seekerId = await freshPerson(seekerContext, fx, { name: "Outcome Capture Seeker", email: `outcome.seeker.${suffix}@example.com` });
+      const referrerContext = await newContext();
+      await referrerContext.addInitScript(() => { try { localStorage.setItem("skipwait:cookie-consent", "essential"); } catch { /* opaque document */ } });
+      const referrerEmail = `outcome.referrer.${suffix}@${REFERRER_COMPANY}`;
+      const referrerId = await freshPerson(referrerContext, fx, { name: "Outcome Capture Referrer", email: referrerEmail });
+      created.userIds.push(referrerId);
+      await fx.insert(profiles).values({
+        userId: referrerId, accountType: "referrer", company: REFERRER_COMPANY, workEmailDomain: REFERRER_COMPANY,
+        workEmailVerifiedAt: now, isOnboarded: true, referralCapacity: 3, paused: false,
+      });
+      stepUp(await sessionCookie(referrerContext), referrerEmail);
 
-    const referrerContext = await newContext();
-    await referrerContext.addInitScript(() => { try { localStorage.setItem("skipwait:cookie-consent", "essential"); } catch { /* opaque document */ } });
-    const referrerEmail = `outcome.referrer.${suffix}@${REFERRER_COMPANY}`;
-    const referrerId = await freshPerson(referrerContext, fx, { name: "Outcome Capture Referrer", email: referrerEmail });
-    await fx.insert(profiles).values({
-      userId: referrerId, accountType: "referrer", company: REFERRER_COMPANY, workEmailDomain: REFERRER_COMPANY,
-      workEmailVerifiedAt: now, isOnboarded: true, referralCapacity: 3, paused: false,
-    });
-    stepUp(await sessionCookie(referrerContext), referrerEmail);
+      const [job] = await fx.insert(jobs).values({
+        company: REFERRER_COMPANY, title: `Outcome capture referral ${suffix}`, location: "Remote", seniority: "Mid",
+        employmentType: "Full-time", workMode: "Remote", description: "Fictional QA job for the outcome-capture journey.",
+        targetRoleUrl: `https://careers.${REFERRER_COMPANY}/job/${suffix}`,
+      }).$returningId();
+      created.jobIds.push(job.id);
+      const referredAt = new Date(now.getTime() - 14 * DAY_MS - HOUR_MS);
+      const acceptedAt = new Date(referredAt.getTime() - DAY_MS);
+      const createdAt = new Date(acceptedAt.getTime() - HOUR_MS);
+      const [request] = await fx.insert(referralRequests).values({
+        jobId: job.id, jobSeekerId: seekerId, referrerId, personalPitch: "Fictional QA request for outcome capture.",
+        status: "intro_made", revision: 3, waitingForCoverage: false, coverageVisibleAt: createdAt,
+        createdAt, updatedAt: referredAt,
+      }).$returningId();
+      created.requestIds.push(request.id);
+      await fx.insert(referralTransitionEvents).values([
+        { referralRequestId: request.id, operationKey: `claim:${referrerId}`, actorUserId: referrerId, action: "claim", fromStatus: "pending", resultingStatus: "pending", resultingRevision: 1, createdAt: acceptedAt },
+        { referralRequestId: request.id, operationKey: `review:${referrerId}:approved`, actorUserId: referrerId, action: "review", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 2, vouchBasis: "profile_match", createdAt: acceptedAt },
+        { referralRequestId: request.id, operationKey: `progress:${referrerId}:intro_made`, actorUserId: referrerId, action: "progress", fromStatus: "approved", resultingStatus: "intro_made", resultingRevision: 3, referenceId: `QA-${suffix}`, createdAt: referredAt },
+      ]);
+      // A second, pending request proves the prompt is absent before acceptance.
+      const [pending] = await fx.insert(referralRequests).values({
+        jobId: job.id, jobSeekerId: seekerId, personalPitch: "Fictional pending QA request.", status: "pending", revision: 0,
+        waitingForCoverage: false, coverageVisibleAt: createdAt, createdAt, updatedAt: createdAt,
+      }).$returningId();
+      created.requestIds.push(pending.id);
 
-    const [job] = await fx.insert(jobs).values({
-      company: REFERRER_COMPANY, title: `Outcome capture referral ${suffix}`, location: "Remote", seniority: "Mid",
-      employmentType: "Full-time", workMode: "Remote", description: "Fictional QA job for the outcome-capture journey.",
-      targetRoleUrl: `https://careers.${REFERRER_COMPANY}/job/${suffix}`,
-    }).$returningId();
-    const referredAt = new Date(now.getTime() - 14 * DAY_MS - HOUR_MS);
-    const acceptedAt = new Date(referredAt.getTime() - DAY_MS);
-    const createdAt = new Date(acceptedAt.getTime() - HOUR_MS);
-    const [request] = await fx.insert(referralRequests).values({
-      jobId: job.id, jobSeekerId: seekerId, referrerId, personalPitch: "Fictional QA request for outcome capture.",
-      status: "intro_made", revision: 3, waitingForCoverage: false, coverageVisibleAt: createdAt,
-      createdAt, updatedAt: referredAt,
-    }).$returningId();
-    await fx.insert(referralTransitionEvents).values([
-      { referralRequestId: request.id, operationKey: `claim:${referrerId}`, actorUserId: referrerId, action: "claim", fromStatus: "pending", resultingStatus: "pending", resultingRevision: 1, createdAt: acceptedAt },
-      { referralRequestId: request.id, operationKey: `review:${referrerId}:approved`, actorUserId: referrerId, action: "review", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 2, vouchBasis: "profile_match", createdAt: acceptedAt },
-      { referralRequestId: request.id, operationKey: `progress:${referrerId}:intro_made`, actorUserId: referrerId, action: "progress", fromStatus: "approved", resultingStatus: "intro_made", resultingRevision: 3, referenceId: `QA-${suffix}`, createdAt: referredAt },
-    ]);
-    // A second, pending request proves the prompt is absent before acceptance.
-    const [pending] = await fx.insert(referralRequests).values({
-      jobId: job.id, jobSeekerId: seekerId, personalPitch: "Fictional pending QA request.", status: "pending", revision: 0,
-      waitingForCoverage: false, coverageVisibleAt: createdAt, createdAt, updatedAt: createdAt,
-    }).$returningId();
+      const seekerPage = await seekerContext.newPage();
+      await seekerPage.setViewportSize({ width: viewport.width, height: viewport.height });
+      await seekerPage.goto(`/conversation/${request.id}`, { waitUntil: "domcontentloaded" });
+      await capturePrompt(seekerPage, "seeker", viewport);
 
-    const seekerPage = await seekerContext.newPage();
-    await seekerPage.setViewportSize({ width: viewport.width, height: viewport.height });
-    await seekerPage.goto(`/conversation/${request.id}`, { waitUntil: "domcontentloaded" });
-    await capturePrompt(seekerPage, "seeker", viewport);
+      const referrerPage = await referrerContext.newPage();
+      await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
+      await referrerPage.goto(`/conversation/${request.id}`, { waitUntil: "domcontentloaded" });
+      await capturePrompt(referrerPage, "referrer", viewport);
 
-    const referrerPage = await referrerContext.newPage();
-    await referrerPage.setViewportSize({ width: viewport.width, height: viewport.height });
-    await referrerPage.goto(`/conversation/${request.id}`, { waitUntil: "domcontentloaded" });
-    await capturePrompt(referrerPage, "referrer", viewport);
+      const pendingPage = await seekerContext.newPage();
+      await pendingPage.setViewportSize({ width: viewport.width, height: viewport.height });
+      await pendingPage.goto(`/conversation/${pending.id}`, { waitUntil: "domcontentloaded" });
+      await expect(pendingPage.getByRole("heading").first()).toBeVisible();
+      await expect(pendingPage.getByRole("region", { name: /^Any news on (your referral|the person you referred)/ })).toHaveCount(0);
 
-    const pendingPage = await seekerContext.newPage();
-    await pendingPage.setViewportSize({ width: viewport.width, height: viewport.height });
-    await pendingPage.goto(`/conversation/${pending.id}`, { waitUntil: "domcontentloaded" });
-    await expect(pendingPage.getByRole("heading").first()).toBeVisible();
-    await expect(pendingPage.getByRole("region", { name: /^Any news on (your referral|the person you referred)/ })).toHaveCount(0);
-
-    await seekerPage.close();
-    await referrerPage.close();
-    await pendingPage.close();
+      await seekerPage.close();
+      await referrerPage.close();
+      await pendingPage.close();
+    } finally {
+      await removeJourney(fx, created);
+    }
   });
 }

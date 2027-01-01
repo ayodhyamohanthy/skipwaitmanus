@@ -17,6 +17,8 @@ type Answers = {
   deployRuns?: string[];
   deployRunObjects?: Array<{ status: string; conclusion: string | null; updated_at?: string; head_sha?: string; created_at?: string }>;
   dispatchStatus?: number;
+  // #7797: what the newest successful push-run of main's CI answers (newest first), for the fallback read.
+  ciGreenRuns?: string[];
 };
 
 // The script talks to two URLs and blocks synchronously, so the server lives in its own process.
@@ -47,6 +49,11 @@ const server = createServer((request, response) => {
   if (url.pathname.endsWith("/dispatches")) {
     dispatched.push(url.pathname);
     if (request.method === "POST") { response.writeHead(answers.dispatchStatus ?? 204); response.end(); return; }
+  }
+  if (url.pathname.endsWith("/actions/workflows/ci.yml/runs")) {
+    const q = url.searchParams;
+    const exact = q.get("branch") === "main" && q.get("event") === "push" && q.get("status") === "success";
+    return json({ workflow_runs: exact ? (answers.ciGreenRuns ?? []).map(sha => ({ name: "CI", head_sha: sha, status: "completed", conclusion: "success" })) : [] });
   }
   if (url.pathname.includes("/actions/workflows/") && url.pathname.endsWith("/runs")) {
     if (answers.deployRunObjects) {
@@ -158,6 +165,50 @@ describe("reconcile production with main", () => {
     expect(dispatched).toHaveLength(1);
   });
 
+  // #7797: on 31 Dec 2026 every main CI run after the green 484f0e3fbd was cancelled by the next merge, so nothing in
+  // the five-commit walk was green, the reconcile said "nothing to deploy" every ten minutes, and production stayed on
+  // d31da0a2fd - 53 merges behind - although main had a green commit the deploy itself would have shipped.
+  const cancelledWalk = { commits: ["c5", "c4", "c3", "c2", "c1"], ci: { c5: "cancelled", c4: "cancelled", c3: "cancelled", c2: "cancelled", c1: "cancelled" } };
+
+  it("falls back to the newest successful main CI run when nothing in the walk is green, and dispatches when production is behind it (#7797)", async () => {
+    const server = await serve({ health: { commitSha: "old1111" }, ...cancelledWalk, ciGreenRuns: ["green999"], compare: { status: "ahead", files: [] } });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("green999");
+    expect(result.stderr).toContain("dispatching deploy-api.yml");
+    expect(dispatched).toHaveLength(1);
+  });
+
+  it("does not dispatch the fallback commit when production already contains it (#7797)", async () => {
+    const server = await serve({ health: { commitSha: "new1111" }, ...cancelledWalk, ciGreenRuns: ["green999"], compare: { status: "behind", files: [] } });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("not overriding");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does nothing when production already serves the fallback commit (#7797)", async () => {
+    const server = await serve({ health: { commitSha: "green999" }, ...cancelledWalk, ciGreenRuns: ["green999"] });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("nothing owed");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("still deploys nothing when main has no successful CI run at all (#7797)", async () => {
+    const server = await serve({ health: { commitSha: "old1111" }, ...cancelledWalk, ciGreenRuns: [] });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("nothing to deploy");
+    expect(dispatched).toHaveLength(0);
+  });
+
   it("refuses to guess when production reports no commit", async () => {
     const server = await serve({ health: {}, commits: ["new2222"], ci: { new2222: "success" } });
     const result = run(server.url);
@@ -190,6 +241,22 @@ describe("reconcile the live web with main (D-982)", () => {
     expect(result.stderr).toContain("dispatching deploy-pages.yml");
     expect(dispatched).toHaveLength(1);
     expect(dispatched[0]).toContain("deploy-pages.yml");
+  });
+
+  it("uses the same fallback for the web when nothing in the walk is green (#7797)", async () => {
+    const server = await serve({
+      webHtml: webHtml(OLD),
+      commits: ["c5", "c4", "c3", "c2", "c1"],
+      ci: { c5: "cancelled", c4: "cancelled", c3: "cancelled", c2: "cancelled", c1: "cancelled" },
+      ciGreenRuns: [NEW],
+      compare: { status: "ahead", files: [{ filename: "client/src/pages/Explore.tsx" }] },
+    });
+    const result = webRun(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("dispatching deploy-pages.yml");
+    expect(dispatched).toHaveLength(1);
   });
 
   it("does nothing when the live web already carries the newest green commit", async () => {

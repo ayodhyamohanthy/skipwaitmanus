@@ -43,16 +43,27 @@ function ResultRow({ item, index }: { item: StatementResult; index: number }) {
 
 export default function GoalAdminSchema() {
   useGoalPageTitle("adminSchema");
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const [showPassed, setShowPassed] = useState(false);
   const [passedShown, setPassedShown] = useState(PASSED_PAGE);
-  const snapshot = useQuery({ queryKey: ["admin-schema-reconcile"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => readSchemaReconcile(fetchToken) });
+  const snapshot = useQuery({ queryKey: ["admin-schema-reconcile"], enabled: Boolean(isLoaded && isSignedIn), retry: false, queryFn: () => readSchemaReconcile(fetchToken) });
   const run = useMutation({
     mutationFn: () => runSchemaReconcile(fetchToken),
     onSuccess: result => queryClient.setQueryData(["admin-schema-reconcile"], result),
   });
+
+  // ADMIN-auth-loading-gate: isLoaded is false while trpc.auth.me is in flight; wait rather
+  // than claiming the visitor is signed out.
+  if (!isLoaded) {
+    return (
+      <AdminGoalFrame screen="admin-schema-loading">
+        <p role="status" className="text-g-meta text-g-ink-2">Checking your sign-in…</p>
+        <GoalSkeletonRows density="ask" count={2} className="mt-4 px-0" />
+      </AdminGoalFrame>
+    );
+  }
 
   if (!isSignedIn) {
     return (

@@ -43,9 +43,9 @@ function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
     <header className="max-w-[720px]">
       <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">Choose the roles you can review and a monthly limit that fits your time.</p>
+      <p className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))] max-w-[620px] text-g-body text-g-ink-2">Choose the roles you can review and a monthly limit that fits your time.</p>
       {companyName ? <GoalVerifiedMark as="p" mutedText className="mt-3">{`Verified at ${companyName}`}</GoalVerifiedMark> : null}
-      <p className="mt-3 text-g-meta text-g-ink-2">{REFERRER_MONEY_SENTENCE}</p>
+      <p className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))] text-g-meta text-g-ink-2">{REFERRER_MONEY_SENTENCE}</p>
     </header>
   );
 }
@@ -222,11 +222,15 @@ export default function GoalReferrerSetup() {
 
   if (!isSignedIn) {
     return (
-      <div data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
         <GoalIntro />
-        <div className="mt-6 max-w-[760px]">
+        {/* REFER-door-setup-verify-consent-band: on a first-visit phone the pinned consent card sits over the
+            signed-out sign-in commit at 320x568, so the block's spacing collapses by the published band
+            (--sw-consent-height) and the commit pays the band as its scroll margin and bottom padding. A stored
+            choice (0px band) leaves today's spacing exactly. */}
+        <div className="mt-6 max-w-[760px] max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section]:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p]:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referDoorHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
+            <div className="flex flex-wrap items-center gap-3 max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"><Link href={referDoorHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
       </div>
