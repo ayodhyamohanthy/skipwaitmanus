@@ -23,27 +23,10 @@ import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@
 import { ReferrerFears, ReferrerFearsLines, ReferrerFearsMarks } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 import { safeReturnTo } from "@/lib/referrerSignIn";
+import { rememberGoalWorkEmail } from "./referrerWorkEmailHandoff";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
 const REFERRER_DEFAULT_RETURN_TO = "/referrer-setup";
-
-/** Same keys WorkEmailSignIn and GoalOtpSignIn write; /referrer's enrollment effect reads them (D-990 / D-064). */
-const EMPLOYEE_SIGN_IN_EMAIL_KEY = "skipwait:employee-sign-in-email";
-const COVERAGE_INVITE_KEY = "skipwait:company-coverage-invite";
-
-/** D-990 / D-064: hand the verified work email and the door returnTo's coverage invite to /referrer's enrollment effect. */
-function rememberGoalWorkEmail(email: string): void {
-  if (typeof window === "undefined") return;
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) return;
-  try {
-    window.sessionStorage.setItem(EMPLOYEE_SIGN_IN_EMAIL_KEY, normalized);
-    const returnTo = new URLSearchParams(window.location.search).get("returnTo") ?? "";
-    const invite = new URLSearchParams(returnTo.split("?")[1] ?? "").get("invite")?.trim();
-    if (invite) window.sessionStorage.setItem(COVERAGE_INVITE_KEY, invite);
-    else window.sessionStorage.removeItem(COVERAGE_INVITE_KEY);
-  } catch { /* storage is best effort; the sign-in still stands */ }
-}
 
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 

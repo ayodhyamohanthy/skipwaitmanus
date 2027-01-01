@@ -28,6 +28,16 @@
  *   node scripts/worktreeSweep.mjs --check    exit 1 if any worktree is removable (a lane's last step)
  *
  * Flags: --no-fetch  do not refresh origin/main first (offline, or a caller that just fetched)
+ *        --github    also treat a head commit that belongs to a MERGED pull request as represented
+ *        --max-github N  cap those lookups (default 200)
+ *
+ * OPS-worktree-sweep-github (owner, 1 Jan 2027): the ancestor check alone keeps most of what the
+ * owner is complaining about, because the normal case here is a worktree parked on a pull request's
+ * head and merged with squash - which writes a different commit to main, so the old head is never an
+ * ancestor. --github asks GitHub whether that head belongs to a merged pull request
+ * (`commits/:sha/pulls`, `merged_at` not null) and counts it as represented. Every conservative
+ * condition still applies: dirty, locked, missing, unmerged and in-use are all kept. The lookups cost
+ * one call per rejected candidate, so the count is capped and the token comes from the environment.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -37,7 +47,9 @@ const USAGE = `Usage:
   node scripts/worktreeSweep.mjs            dry run: report removable worktrees
   node scripts/worktreeSweep.mjs --apply    remove them
   node scripts/worktreeSweep.mjs --check    exit 1 if any worktree is removable
-  --no-fetch                                skip refreshing origin/main first`;
+  --no-fetch                                skip refreshing origin/main first
+  --github                                  count a merged pull request's head as represented
+  --max-github N                            cap those lookups (default 200)`;
 
 /** `git worktree list --porcelain`, as records. Blank-line separated blocks of `key value` lines. */
 export function parseWorktrees(porcelain) {
@@ -63,7 +75,9 @@ export function parseWorktrees(porcelain) {
 /**
  * The decision, separated from the git calls so it can be pinned without a filesystem.
  * `entries` carry what the caller measured: { path, head, locked, missing, isMain,
- * isCurrent, dirty, inMain }. Each comes back with `action` and, when kept, `reason`.
+ * isCurrent, dirty, inMain, mergedPr }. `mergedPr` is a pull request number when the head
+ * belongs to a merged one, and null otherwise. Each comes back with `action` and, when kept,
+ * `reason`.
  */
 export function decideWorktrees(entries) {
   return entries.map(entry => {
@@ -74,7 +88,8 @@ export function decideWorktrees(entries) {
     if (entry.missing) return keep("directory is gone; git worktree prune clears the record");
     if (!entry.head) return keep("no HEAD");
     if (entry.dirty) return keep("uncommitted changes");
-    if (!entry.inMain) return keep("commits not in main");
+    if (!entry.inMain && !entry.mergedPr) return keep("commits not in main");
+    if (entry.mergedPr) return { ...entry, action: "remove", reason: `HEAD ${entry.head.slice(0, 9)} is a merged pull request (#${entry.mergedPr}) and the tree is clean` };
     return { ...entry, action: "remove", reason: `HEAD ${entry.head.slice(0, 9)} is in main and the tree is clean` };
   });
 }
@@ -89,10 +104,35 @@ function sizeMb(path) {
   }
 }
 
-function main(argv) {
+/** `git@github.com:owner/repo.git` and `https://github.com/owner/repo.git` both become owner/repo. */
+export function parseRepoSlug(remoteUrl) {
+  const match = /github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?$/.exec(remoteUrl.trim());
+  return match ? { owner: match[1], repo: match[2] } : null;
+}
+
+/**
+ * The number of a MERGED pull request whose head is this commit, or null. A squash merge writes a
+ * different commit to main, so this is the only local signal that a pull request's work landed.
+ * A closed-but-unmerged pull request answers null: its commits exist only there.
+ */
+export async function mergedPullRequestFor(sha, slug, token, fetchImpl = fetch) {
+  const response = await fetchImpl(`https://api.github.com/repos/${slug.owner}/${slug.repo}/commits/${sha}/pulls`, {
+    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "worktree-sweep" },
+  });
+  if (!response.ok) throw new Error(`commits/${sha.slice(0, 9)}/pulls answered ${response.status}`);
+  const pulls = await response.json();
+  const merged = Array.isArray(pulls) ? pulls.find(pull => pull && pull.merged_at) : undefined;
+  return merged ? merged.number : null;
+}
+
+async function main(argv) {
   const apply = argv.includes("--apply");
   const check = argv.includes("--check");
+  const github = argv.includes("--github");
+  const maxIndex = argv.indexOf("--max-github");
+  const maxGithub = maxIndex === -1 ? 200 : Number(argv[maxIndex + 1]);
   if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return 0; }
+  if (maxIndex !== -1 && !Number.isInteger(maxGithub)) { console.error("--max-github wants a whole number.\n" + USAGE); return 2; }
   if (apply && check) { console.error("--apply and --check ask different questions; pick one.\n" + USAGE); return 2; }
 
   const root = git(["rev-parse", "--show-toplevel"]);
@@ -117,8 +157,23 @@ function main(argv) {
         catch { inMain = false; }
       }
     }
-    return { ...entry, isMain, missing, isCurrent, dirty, inMain };
+    return { ...entry, isMain, missing, isCurrent, dirty, inMain, mergedPr: null };
   });
+
+  if (github) {
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (!token) { console.error("--github needs GITHUB_TOKEN or GH_TOKEN in the environment; without it the lookups would silently find nothing."); return 2; }
+    let remote = "";
+    try { remote = git(["remote", "get-url", "origin"], { cwd: root }); } catch { remote = ""; }
+    const slug = parseRepoSlug(remote);
+    if (!slug) { console.error(`--github cannot tell which repository ${remote || "(no origin remote)"} is.`); return 2; }
+    const candidates = entries.filter(entry => !entry.isMain && !entry.isCurrent && !entry.missing && !entry.locked && entry.head && !entry.dirty && !entry.inMain);
+    if (candidates.length > maxGithub) console.error(`--github: ${candidates.length} candidates, looking at the first ${maxGithub}; raise --max-github to see the rest.`);
+    for (const entry of candidates.slice(0, maxGithub)) {
+      try { entry.mergedPr = await mergedPullRequestFor(entry.head, slug, token); }
+      catch (error) { entry.mergedPr = null; console.error(`--github: ${entry.path}: ${error instanceof Error ? error.message : String(error)}`); }
+    }
+  }
 
   const decided = decideWorktrees(entries);
   const removable = decided.filter(entry => entry.action === "remove");
@@ -158,4 +213,6 @@ function main(argv) {
   return failed === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(code => process.exit(code), error => { console.error(error instanceof Error ? error.message : String(error)); process.exit(1); });
+}
