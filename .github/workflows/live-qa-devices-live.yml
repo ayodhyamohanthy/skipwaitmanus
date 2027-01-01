@@ -96,6 +96,9 @@ jobs:
   # It reads the served build and stops unless that build is untested on a device AND the last device run is older than
   # the cadence. A deploy that republished an already-tested build, or one that arrives while a device run is recent,
   # ends here. Nothing is dropped: the build stays untested, so the next evaluation or the schedule reads it.
+  # QA-device-cadence-count (BUG #8056): the "last device run" is the newest completed run that actually executed the
+  # `devices` job (scripts/liveQaDevicesLastRun.mjs), not the newest run - a deferral skips `devices` and concludes
+  # success, so counting it reset the cadence clock to now and starved the lane after one deferral.
   decide:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -106,6 +109,7 @@ jobs:
       proceed: ${{ steps.gate.outputs.proceed }}
       served: ${{ steps.gate.outputs.served }}
     steps:
+      - uses: actions/checkout@v4
       - name: Decide whether this deploy needs a device run
         id: gate
         shell: bash
@@ -136,8 +140,9 @@ jobs:
             echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
             exit 0
           fi
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/live-qa-devices-live.yml/runs?per_page=30" \
-            --jq '[.workflow_runs[] | select(.conclusion=="success" or .conclusion=="failure")][0].created_at // empty' || true)
+          # QA-device-cadence-count (BUG #8056): only a run that actually executed the `devices` job counts as the
+          # last device run; a deferred run (devices skipped, conclusion success) must not reset the cadence clock.
+          last=$(node scripts/liveQaDevicesLastRun.mjs || true)
           if [ -n "${last:-}" ]; then
             age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
             echo "last device run: $last (${age} minutes ago), cadence ${CADENCE_MINUTES} minutes"
