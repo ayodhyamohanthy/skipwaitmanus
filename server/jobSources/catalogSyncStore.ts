@@ -141,7 +141,7 @@ function matchesSnapshot(locked: CatalogSourceRow, expected: CatalogSourceRow): 
     && (locked.lastFetchedAt?.getTime() ?? null) === (expected.lastFetchedAt?.getTime() ?? null);
 }
 
-type CatalogDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type CatalogDb = NonNullable<Awaited<ReturnType<typeof getJobDb>>>;
 type CatalogTx = Parameters<Parameters<CatalogDb["transaction"]>[0]>[0];
 
 async function lockSource(tx: CatalogTx, expected: CatalogSourceRow): Promise<CatalogSourceRow | null> {
