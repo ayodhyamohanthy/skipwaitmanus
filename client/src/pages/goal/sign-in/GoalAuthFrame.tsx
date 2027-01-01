@@ -23,15 +23,18 @@ export function serverWords(body: unknown, fallback: string): string {
 // routes the foot of the first screen is the one button the page asks the visitor to press. The
 // notice publishes the space it covers as `--sw-consent-height`; /explore, /pricing, /queue and
 // /conversation/:id already pay it. These are the frame's share: the band as the column's bottom
-// reserve, and as the scroll margin every control brought into view must clear. Both are phone-only
-// and both resolve to today's value at a 0px band, so a returning visitor's page is unchanged.
+// reserve, and as the scroll margin every control brought into view must clear. Both are phone-only.
+// The reserve is added to each frame's own bottom padding, never in place of it, so at a 0px band it
+// is today's pb-4 / pb-16 and a returning visitor's page is unchanged. (A bare `pb-[band]` replaced
+// them: measured with a stored choice, /reset-password and /forgot-password lost 64px and /sign-in
+// 16px at the foot of every phone screen.) The classes are written out in full so Tailwind emits them.
 const BAND = "var(--sw-consent-height,0px)";
 const BAND_SCROLL = `max-gdesk:scroll-mb-[calc(0.75rem+${BAND})]`;
-const BAND_RESERVE = `max-gdesk:pb-[${BAND}]`;
+const COMPACT_RESERVE = "max-gdesk:pb-[calc(1rem+var(--sw-consent-height,0px))]";
+const REGULAR_RESERVE = "max-gdesk:pb-[calc(4rem+var(--sw-consent-height,0px))]";
 /** Compact top spacing collapses by the band, so the commit is lifted clear on first load. */
 const COMPACT_MAIN = "mx-auto flex min-h-[calc(100svh-57px)] w-full max-w-[480px] flex-col px-4 pt-4 pb-4 max-gdesk:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]";
 const REGULAR_MAIN = "mx-auto w-full max-w-[480px] px-4 pb-16 pt-8 gdesk:pt-14";
-const BAND_MAIN = `${BAND_RESERVE} ${BAND_SCROLL}`;
 /**
  * The commit row's dock. It carries the band as the commit control's scroll margin, and the pin is
  * added from `useConsentBand()` because `position: sticky` is not a length: `bottom-0` still sticks at
@@ -42,7 +45,7 @@ const BAND_MAIN = `${BAND_RESERVE} ${BAND_SCROLL}`;
  * block, which for a padded wrapper is only the row's own height, so a row inside one cannot shift at
  * all; and on a single element the band padding made the pinned box 157px tall, and sticky resolves
  * `bottom` against the border box, which put the button at y -61 on a 320x568 screen. The reserve
- * therefore lives on the tall ancestor above (`BAND_MAIN`), where it also gives the page the scroll
+ * therefore lives on the tall ancestor above (`COMPACT_RESERVE` / `REGULAR_RESERVE`), where it also gives the page the scroll
  * room the card needs.
  */
 export const SIGN_IN_COMMIT_DOCK = BAND_SCROLL;
@@ -79,7 +82,7 @@ export function GoalAuthFrame({ screen, page, goalLine, lead, back = { href: "/"
           ) : null}
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} data-signin-frame-main className={compact ? `${COMPACT_MAIN} ${BAND_MAIN}` : `${REGULAR_MAIN} ${BAND_MAIN}`}>
+      <main id="main-content" tabIndex={-1} data-signin-frame-main className={compact ? `${COMPACT_MAIN} ${COMPACT_RESERVE} ${BAND_SCROLL}` : `${REGULAR_MAIN} ${REGULAR_RESERVE} ${BAND_SCROLL}`}>
         <h1 className="text-balance text-g-display text-g-ink">{goalLine}</h1>
         {lead ? <div className="mt-3 text-g-body text-g-ink-2">{lead}</div> : null}
         {children}
