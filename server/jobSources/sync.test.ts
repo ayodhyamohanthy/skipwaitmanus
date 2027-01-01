@@ -512,7 +512,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect([...asked].sort()).toEqual([1, 2, 3, 4, 5]);
     expect([...applied].sort()).toEqual([1, 3, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+    expect(out).toEqual({ processed: 5, failed: 0, itemFailures: 1, firstError: expect.any(Error), notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
   });
 
   // The assertion that would have caught the Intuit row: a throttled board must not stop the next one, and the attempt
@@ -580,7 +580,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
     expect(single.applied).toEqual([1, 3, 4, 5]);
     expect(single.marked).toEqual([]);
-    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
+    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1, firstError: expect.any(Error), notes: ["publish: 5 read, 0 published, 4 unchanged (304), 0 superseded, 1 failed, 0 closed"] });
 
     // Before: two 403s ended the lane (asked [1,2,3], applied [1]). After: they back off their own hosts and the lane
     // carries on, because each of those hosts is a different employer.
@@ -1019,7 +1019,7 @@ describe("the sweep's publish note (OPS-run-record-honest)", () => {
     };
     const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => (source.id <= 2 ? changed(source) : source.id === 3 ? notModified(source) : failed(source)) })(context);
     expect(out).toEqual({
-      processed: 4, failed: 0, itemFailures: 1,
+      processed: 4, failed: 0, itemFailures: 1, firstError: expect.any(Error),
       notes: ["publish: 4 read, 2 published, 1 unchanged (304), 0 superseded, 1 failed, 4 closed"],
     });
   });
