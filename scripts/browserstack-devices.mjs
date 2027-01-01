@@ -80,11 +80,7 @@ export function planVerdict(plan, sessionCount = 1) {
   // "Automate Mobile" is the student plan this account runs on (D-482): real mobile devices, no billing path. Any
   // marker of a paid state (an overage, a top-up, a billing profile) refuses the run instead.
   const paid = Object.keys(plan ?? {}).some(key => /overage|topup|top_up|billing|invoice|autopay|auto_pay/i.test(key));
-  // OWNER-PLAN (1 Jan 2027): the account runs Automate Desktop and Mobile as a free trial with testing time unlimited
-  // to 9 June 2027, so a plan with no minute balance and that name is not a metered plan. "unlimited" covers the same
-  // state when the provider spells it that way. A plan that reports minutes is still decided by the branch above, and
-  // any billing marker still refuses here.
-  const free = !paid && /free|student|open ?source|trial|unlimited|automate desktop and mobile|automate mobile/.test(name);
+  const free = !paid && /free|student|open ?source|trial|automate mobile/.test(name);
   return free
     ? { ok: true, parallel, minutes: null, sessions, reason: `plan "${name || "unnamed"}" reports no minute balance and has no billing path` }
     : { ok: false, parallel, minutes: null, sessions, reason: `the plan reports neither a minute balance nor a free/student name ("${name || "unnamed"}")` };
@@ -110,11 +106,28 @@ export function availableDevices(payload) {
 }
 
 /** One device per class: the preferred name when the account lists it, else the closest match by class pattern. */
+/**
+ * The oldest iOS the provider's Playwright CDP endpoint will start. iOS 15 on an iPhone SE 2022 was refused outright
+ * ("Could not start Mobile Browser ... Invalid Command", matrix run 53185686466, 3 seconds, no page read), while iOS 18
+ * and 27 devices started normally, so a small iPhone is picked from the versions the transport actually serves. If the
+ * account offers nothing newer the old device is still resolved, and the matrix records it as unavailable rather than
+ * losing the class silently.
+ */
+export const MIN_CDP_IOS_MAJOR = 16;
+
+const iosMajor = entry => {
+  const version = String(entry.version ?? entry.osVersion ?? "").trim();
+  const major = Number.parseInt(version.split(".")[0], 10);
+  return Number.isFinite(major) ? major : null;
+};
+
 export function resolveDevices(devices, classes = DEVICE_CLASSES) {
   const resolved = [];
   const missing = [];
   for (const group of classes) {
-    const pool = devices.filter(entry => entry.os.startsWith(group.platform) || (group.platform === "ipados" && entry.os.startsWith("ios") && /iPad/i.test(entry.device)));
+    const all = devices.filter(entry => entry.os.startsWith(group.platform) || (group.platform === "ipados" && entry.os.startsWith("ios") && /iPad/i.test(entry.device)));
+    const modern = group.engine === "webkit" ? all.filter(entry => (iosMajor(entry) ?? MIN_CDP_IOS_MAJOR) >= MIN_CDP_IOS_MAJOR) : all;
+    const pool = modern.length ? modern : all;
     const named = group.prefer.map(preference => pool.find(entry => entry.device.toLowerCase() === preference.toLowerCase())).find(Boolean);
     const pattern = named ?? pool.find(entry => group.match.test(entry.device));
     if (!pattern) { missing.push(group.id); continue; }
