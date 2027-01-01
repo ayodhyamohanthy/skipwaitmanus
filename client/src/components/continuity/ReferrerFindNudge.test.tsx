@@ -10,12 +10,14 @@ import type { ContinuityState } from "@shared/referrerContinuity";
 import type { ReferrerContinuityStatus } from "@/hooks/useReferrerContinuity";
 import { ReferrerFindNudge } from "./ReferrerFindNudge";
 
-const { auth, continuity, invalidate, flags } = vi.hoisted(() => ({
+const { auth, continuity, invalidate, flags, captureError } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, userId: "u1" as string | null, getToken: async () => "tok" },
   continuity: { value: null as unknown as ReferrerContinuityStatus },
   invalidate: vi.fn(async () => undefined),
   flags: { enabled: true },
+  captureError: vi.fn(),
 }));
+vi.mock("@/lib/sentry", () => ({ captureClientError: captureError }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
 vi.mock("@/hooks/useReferrerContinuity", () => ({
   useReferrerContinuityState: () => continuity.value,
@@ -42,6 +44,7 @@ beforeEach(() => {
   auth.isLoaded = true; auth.isSignedIn = true; auth.userId = "u1"; auth.getToken = async () => "tok";
   continuity.value = ready(ABSENT_STATE);
   invalidate.mockClear();
+  captureError.mockClear();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -149,17 +152,25 @@ describe("ReferrerFindNudge", () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it("shows a nonblocking retryable check failure on a failed state read and never claims absence", () => {
+  it("draws nothing on a failed state read, counts it as unreachable, and never claims absence", () => {
     const retry = vi.fn();
     continuity.value = { status: "error", code: "provider_unavailable", retrying: false, retry };
     render(<ReferrerFindNudge />);
-    const failure = screen.getByTestId("referrer-find-nudge-error");
-    expect(failure.textContent).toMatch(/couldn't check/i);
-    expect(failure.textContent).toMatch(/search still works/i);
-    expect(within(failure).queryByRole("button", { name: "Add a personal login" })).toBeNull();
-    fireEvent.click(within(failure).getByRole("button", { name: "Try again" }));
-    expect(retry).toHaveBeenCalledTimes(1);
-    expect(within(failure).getByRole("button", { name: "Not now" })).toBeTruthy();
+    // D-057-refusal-is-not-a-failure (owner, 1 Jan 2027): an offer that cannot be made draws nothing, and a retry that
+    // cannot succeed is not offered. The old card's "Try again" was the only path back, which is why the step-up
+    // completion signal now invalidates instead (useReferrerContinuity).
+    expect(screen.queryByTestId("referrer-find-nudge-error")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a personal login" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
+    expect(captureError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ boundary: "referrer-find-nudge-load-failed", code: "provider_unavailable" }));
+  });
+
+  it("counts an account-state refusal as refused, not as a broken offer", () => {
+    continuity.value = { status: "error", code: "reauth_required", retrying: false, retry: vi.fn() };
+    render(<ReferrerFindNudge />);
+    expect(screen.queryByTestId("referrer-find-nudge-error")).toBeNull();
+    expect(captureError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ boundary: "referrer-find-nudge-refused", code: "reauth_required" }));
   });
 
   it("shows a quiet offline notice with no linking action", () => {

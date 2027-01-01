@@ -26,13 +26,21 @@ function runBlock(source: string, name: string): string {
   return body.join("\n");
 }
 
-function decide(updateType: string, dependencyType: string): string {
+/**
+ * DEPENDABOT-group-per-dependency (owner, 1 Jan 2027): the step now judges each dependency in a group, so the
+ * decision is taken by scripts/dependabotUpdateEligibility.mjs and these cases feed it the same inputs the workflow
+ * passes - the per-dependency list when there is one, and the aggregate pair when there is not.
+ */
+function decide(updateType: string, dependencyType: string, dependencies?: unknown[]): string {
   const dir = mkdtempSync(join(tmpdir(), "dependabot-decide-"));
   const output = join(dir, "output");
   try {
     writeFileSync(output, "");
     execFileSync("bash", ["-e", "-c", runBlock(text(), "Decide")], {
-      env: { PATH: process.env.PATH, UPDATE_TYPE: updateType, DEPENDENCY_TYPE: dependencyType, GITHUB_OUTPUT: output },
+      env: {
+        PATH: process.env.PATH, UPDATE_TYPE: updateType, DEPENDENCY_TYPE: dependencyType, GITHUB_OUTPUT: output,
+        UPDATED_DEPENDENCIES: dependencies ? JSON.stringify(dependencies) : "",
+      },
       encoding: "utf8",
     });
     const match = readFileSync(output, "utf8").match(/^allow=(true|false)$/m);
@@ -128,5 +136,17 @@ describe("Dependabot auto-merge workflow (SEC-deps-nov24)", () => {
     expect(decide("version-update:semver-major", "direct:production")).toBe("false");
     expect(decide("", "")).toBe("false");
     expect(decide("version-update:semver-patch; rm -rf /", "direct:production")).toBe("false");
+  });
+
+  // DEPENDABOT-group-per-dependency: a group reports no aggregate update type, so it used to refuse every time
+  // (PR #7861 came back "update: unknown; auto-merge: false"). Each dependency is judged on its own now.
+  it("judges a grouped update per dependency, and allows the group only when every one passes", () => {
+    const patch = (name: string) => ({ dependencyName: name, dependencyType: "direct:production", updateType: "version-update:semver-patch" });
+    const major = (name: string) => ({ dependencyName: name, dependencyType: "direct:production", updateType: "version-update:semver-major" });
+    const unknown = (name: string) => ({ dependencyName: name, dependencyType: "direct:production", updateType: null });
+    expect(decide("", "direct:production", [patch("axios"), patch("mysql2")])).toBe("true");
+    expect(decide("", "direct:production", [patch("axios"), major("mysql2")])).toBe("false");
+    expect(decide("", "direct:production", [patch("axios"), unknown("mysql2")])).toBe("false");
+    expect(decide("", "direct:production", [])).toBe("false");
   });
 });
