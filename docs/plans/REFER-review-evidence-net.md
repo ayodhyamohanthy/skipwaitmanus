@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `1df2aea7d1` (2 Ja
 
 ## Status
 
-- REFER-review-evidence-net: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-review-evidence-net-20270102`. `todo`, no claim or build yet.
+- REFER-review-evidence-net: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2ab6 — 2027-01-02 — branch agent/queue/refer-review-evidence-net.
