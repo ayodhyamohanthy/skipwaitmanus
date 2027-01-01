@@ -84,8 +84,9 @@ describe("BUG-7986: REST answers a session read that could not be checked with 5
   });
 
   it("marks only the request whose session read failed", async () => {
-    // A non-queue failure fails closed at once (BUG-8041 retries only a full-queue refusal, which would recover here).
-    mocks.getUserByOpenId.mockRejectedValue(new Error("account read failed"));
+    // The account read keeps failing: BUG-8041 (#8081) retries a full pool queue three times before giving up, so a
+    // single refusal is absorbed and no longer reaches the route. The second request carries no session and reads no account.
+    mocks.getUserByOpenId.mockRejectedValue(new Error("queue limit reached"));
     const token = await cookie();
     const app = appWithRoutes();
     expect((await signedIn(request(app).get("/api/credits/summary"), token)).status).toBe(503);
