@@ -7,6 +7,9 @@ const CONTAINER_ENV_KEYS = [
   "READY_PRODUCT_BUDGET_MS",
   // PERF-company-access-2s: the slow pooled-connection wait threshold the server logs (warn-only).
   "SLOW_POOL_ACQUIRE_MS",
+  // POOL-statement-timeout (1 Jan 2027): the per-connection cap on a read statement, in milliseconds. Forwarded so a
+  // deploy can tighten it without a build; blank on the server falls back to 15000.
+  "DB_STATEMENT_TIMEOUT_MS",
   // NO-SHOW-ban (D-1141): the pepper a permanent ban's email and mobile hashes are salted with, so
   // the banned identities table never holds an address in the clear. Rotating it invalidates every
   // stored ban hash, so it is a container secret, not a switch.

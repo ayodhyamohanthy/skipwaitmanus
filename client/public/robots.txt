@@ -43,6 +43,9 @@ Allow: /api/landing/wordmarks$
 Allow: /api/safety-report-reasons$
 Allow: /api/wall/job-markers$
 Allow: /api/wall/job-markers?
+Allow: /api/careers-site$
+Allow: /api/careers-site?
+Allow: /api/referral-impact$
 Allow: /api/locations/default$
 Allow: /api/locations/near$
 Allow: /api/mcp/public$

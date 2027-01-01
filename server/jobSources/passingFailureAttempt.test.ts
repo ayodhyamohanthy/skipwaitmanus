@@ -14,7 +14,9 @@ import { JOB_CATALOG_FAILING_GRACE_MS, createDrizzleCatalogSyncStore, syncOneSou
 import { SOURCE_VISIBILITY_GRACE_MS, SOURCE_VISIBILITY_VERIFIED_STALE_MS, classifySourceVisibility, type SourceVisibilityRow } from "./sourceVisibility";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// POOL-split (1 Jan 2027): the catalog store now opens the jobs' pool, so this mock has to answer for that export too.
+// It delegates to the same fake database: these tests are about the attempt record, not about which pool served it.
+vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
 afterEach(() => database.getDb.mockReset());
 
 const HOUR = 60 * 60_000;

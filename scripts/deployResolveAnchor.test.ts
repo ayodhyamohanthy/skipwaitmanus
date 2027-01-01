@@ -42,7 +42,10 @@ describe("resolve-target anchors on the live tip", () => {
     const job = resolveTargetJob();
     // RELEASE-walk-has-a-budget: the walk carries its own deadline so an exhausted walk names what it did not
     // reach instead of being killed silently. The cap and the rule are unchanged.
-    expect(job).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
+    // DEPLOY-honour-dispatched-head (1 Jan 2027): the walk no longer picks what ships - the requested head does, or
+    // the run refuses. The walk still runs with the same cap and budget, only for a refusal, to name the newest
+    // journey-tested commit a person could dispatch instead.
+    expect(job).toContain('newest=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
     expect(resolver).toContain("gh.greenMainRuns(cap)");
     expect(greenRelease).toContain("/actions/workflows/ci.yml/runs?branch=${RELEASE_BRANCH}&status=success&per_page=${limit}");
     expect(greenRelease).toContain("workflow_runs");

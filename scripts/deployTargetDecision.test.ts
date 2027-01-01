@@ -59,11 +59,93 @@ describe("decideDeployTarget", () => {
     expect(decideDeployTarget({ live: "unknown", target: "" })).toMatchObject({ ship: false, blocked: true });
   });
 
-  it("prints the three outputs the workflow reads, with a one-line reason", () => {
+  it("prints the outputs the workflow reads, with a one-line reason", () => {
     const out = decisionOutputs(decideDeployTarget({ live: LIVE, target: TARGET }));
-    expect(out.split("\n").map(line => line.split("=")[0])).toEqual(["is_tip", "blocked", "reason"]);
+    expect(out.split("\n").map(line => line.split("=")[0])).toEqual(["is_tip", "blocked", "reason", "target", "decision"]);
     expect(out).toContain("blocked=true");
     expect(out.split("\n").find(line => line.startsWith("reason="))).not.toContain("\n");
+  });
+});
+
+/**
+ * DEPLOY-honour-dispatched-head (incident #7856; owner fix shape, docs/deploy-target-mismatch.md, 1 Jan 2027): a run
+ * ships the head it was dispatched for or refuses it and says why. The newest journey-tested commit is named in a
+ * refusal so a person knows what would ship, but it is never shipped in the requested head's place.
+ */
+const REQUESTED = "4444444444444444444444444444444444444444";
+describe("the head a run was dispatched for is honoured or refused, never swapped", () => {
+  const honour = (extra: Record<string, unknown>) => decideDeployTarget({ live: LIVE, target: TARGET, tip: TIP, headSha: REQUESTED, ...extra });
+
+  it("ships the requested head when it qualifies and production is behind it", () => {
+    const decision = honour({ requestedState: "qualified", requestedWhy: "its own CI run 70 tested this exact tree", liveIsAncestorOfHead: true });
+    expect(decision).toMatchObject({ ship: true, blocked: false, target: REQUESTED, decision: "ship what was requested" });
+    expect(decision.reason).toContain(REQUESTED);
+  });
+
+  it("ships the requested head while its own CI is still running, and says the release gate judges it", () => {
+    const decision = honour({ requestedState: "pending", requestedWhy: "its own CI run 71 is in_progress; the release gate waits for it", liveIsAncestorOfHead: "true" });
+    expect(decision).toMatchObject({ ship: true, blocked: false, target: REQUESTED });
+    expect(decision.reason).toContain("release gate");
+  });
+
+  it("refuses loudly when the requested head does not qualify, naming both shas and the reason", () => {
+    const decision = honour({ requestedState: "refused", requestedWhy: "its own CI run 73 concluded failure", liveIsAncestorOfHead: true });
+    expect(decision).toMatchObject({ ship: false, blocked: true, target: "" });
+    expect(decision.decision).toMatch(/^blocked: /);
+    expect(decision.reason).toContain(REQUESTED);
+    expect(decision.reason).toContain(TARGET);
+    expect(decision.reason).toContain("concluded failure");
+  });
+
+  it("refuses loudly, and says so, when no journey-tested commit could be named either", () => {
+    const decision = decideDeployTarget({ live: LIVE, target: "", tip: TIP, headSha: REQUESTED, requestedState: "refused", requestedWhy: "it has no CI run of its own", liveIsAncestorOfHead: true });
+    expect(decision).toMatchObject({ ship: false, blocked: true, target: "" });
+    expect(decision.reason).toContain("no journey-tested commit");
+  });
+
+  it("is a quiet no-op when production already runs the requested head", () => {
+    const decision = decideDeployTarget({ live: REQUESTED, target: TARGET, headSha: REQUESTED, requestedState: "refused", requestedWhy: "x" });
+    expect(decision).toMatchObject({ ship: false, blocked: false, decision: "nothing owed" });
+  });
+
+  it("is a quiet no-op when production is already ahead of the requested head, whatever its verdict", () => {
+    for (const requestedState of ["qualified", "pending", "refused"]) {
+      const decision = honour({ requestedState, requestedWhy: "x", headIsAncestorOfLive: true });
+      expect(decision, requestedState).toMatchObject({ ship: false, blocked: false, decision: "nothing owed" });
+      expect(decision.reason, requestedState).toContain("already in it");
+    }
+  });
+
+  it("refuses loudly when production and the requested head diverged", () => {
+    const decision = honour({ requestedState: "qualified", requestedWhy: "x" });
+    expect(decision).toMatchObject({ ship: false, blocked: true });
+    expect(decision.reason).toContain("diverged");
+  });
+
+  it("refuses loudly when production's sha or the requested head is unreadable", () => {
+    expect(decideDeployTarget({ live: "unknown", headSha: REQUESTED, requestedState: "qualified", requestedWhy: "x" })).toMatchObject({ ship: false, blocked: true });
+    const bad = decideDeployTarget({ live: LIVE, headSha: "main", requestedState: "qualified", requestedWhy: "x" });
+    expect(bad).toMatchObject({ ship: false, blocked: true });
+    expect(bad.reason).toContain("not a full sha");
+  });
+
+  it("refuses an unknown verdict instead of guessing", () => {
+    expect(honour({ requestedState: "maybe", requestedWhy: "x", liveIsAncestorOfHead: true })).toMatchObject({ ship: false, blocked: true });
+  });
+
+  // DEPLOY-docs-only-head (1 Jan 2027, Deploy API run 53132737962): a documentation-only head over production.
+  it("is a quiet no-op when production already serves everything the requested head changes", () => {
+    const decision = honour({ requestedState: "unchanged", requestedWhy: "production already serves everything it changes: every file between them is documentation (2 files)", liveIsAncestorOfHead: true });
+    expect(decision).toMatchObject({ ship: false, blocked: false, decision: "nothing owed" });
+    expect(decision.reason).toContain(LIVE);
+    expect(decision.reason).toContain(REQUESTED);
+    expect(decision.reason).toContain("documentation");
+  });
+
+  it("still refuses loudly when an unchanged verdict arrives for diverged histories", () => {
+    const decision = honour({ requestedState: "unchanged", requestedWhy: "x" });
+    expect(decision).toMatchObject({ ship: false, blocked: true });
+    expect(decision.reason).toContain("diverged");
   });
 });
 
@@ -84,8 +166,10 @@ describe("resolve-target uses that decision and fails loudly", () => {
 
   it("asks the tested module instead of its own inline chain", () => {
     expect(job).toContain("node scripts/deployTargetDecision.mjs");
-    expect(job).toContain("--live-ancestor-of-target");
-    expect(job).toContain("--target-ancestor-of-live");
+    // DEPLOY-honour-dispatched-head: the decision is about the requested head, so its ancestry is what it reads.
+    expect(job).toContain("--live-ancestor-of-head");
+    expect(job).toContain("--head-ancestor-of-live");
+    expect(job).toContain('--requested-state "$requested_state"');
     // The output name stays `is_tip`: requireGreenRelease's shape test pins the two `if:` lines that read it.
     expect(job).toContain("echo \"is_tip=$is_tip\"");
   });
@@ -94,6 +178,17 @@ describe("resolve-target uses that decision and fails loudly", () => {
     expect(job).toContain('if [ "$blocked" = "true" ]');
     expect(job).toContain("::error::");
     expect(job).toMatch(/if \[ "\$blocked" = "true" \][\s\S]*?exit 1/);
+  });
+
+  it("asks for the verdict on the requested head, prints the pair and the decision, and ships only what it decided", () => {
+    expect(job).toContain('requested="$HEAD_SHA"');
+    expect(job).toContain('node scripts/releaseTarget.mjs --requested "$requested" --deployed "$live"');
+    expect(job).toContain('echo "deploy requested: $requested"');
+    expect(job).toContain('target=$(printf \'%s\\n\' "$decision" | sed -n \'s/^target=//p\')');
+    expect(job).toContain('echo "deploy target: $target"');
+    expect(job).toContain('echo "decision: $decided"');
+    // The target line is printed from the decision, after it, so it cannot describe a commit the run will not ship.
+    expect(job.indexOf('echo "deploy target: $target"')).toBeGreaterThan(job.indexOf("node scripts/deployTargetDecision.mjs"));
   });
 
   it("skips the ancestor checks when production's sha is unreadable", () => {
