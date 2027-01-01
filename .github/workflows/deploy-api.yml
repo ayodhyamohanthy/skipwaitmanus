@@ -695,6 +695,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Raise the Deploy API verdict reader for this run
+        # A dispatch hiccup must not turn a shipped deploy red: the dispatcher is a reader's doorbell, not a gate.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run deploy-verdict.yml --ref main -f run_id="${{ github.run_id }}"
