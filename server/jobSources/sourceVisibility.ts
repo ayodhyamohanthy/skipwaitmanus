@@ -22,7 +22,7 @@ import { getDb } from "../db";
 import { captureServerError } from "../sentry";
 import { JOB_CATALOG_PER_ORG_REFRESH_MS, isPerOrgCatalogProvider } from "./cadence";
 import { refusedSourceHost } from "./sourceAdmission";
-import { JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_REFRESH_MS } from "./catalogSyncStore";
+import { JOB_CATALOG_FAILING_RETRY_MS, JOB_SOURCE_NOT_FOUND_DEAD_AFTER, JOB_CATALOG_REFRESH_MS } from "./catalogSyncStore";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 
 export const JOB_SOURCE_VISIBILITY_JOB = "job-source-visibility";
@@ -51,12 +51,14 @@ export const SOURCE_VISIBILITY_MAX_NAMES = 25;
 
 export type SourceVisibilityRow = {
   id: number;
+  companyId: number;
   provider: string;
   boardToken: string;
   status: "verified" | "unverified" | "failing" | "dead";
   lastFetchedAt: Date | null;
   updatedAt: Date;
   lastCount: number | null;
+  consecutiveNotFound: number | null;
 };
 
 export type SourceVisibilityEntry = {
@@ -70,6 +72,12 @@ export type SourceVisibilityEntry = {
   empty: boolean;
   /** True for a source whose host is refused on the employer's own terms: retired by decision, never late. */
   retired: boolean;
+  /**
+   * SOURCE-CLOCK-served-from (owner, 1 Jan 2027): the company's other sources that are actually carrying postings.
+   * A dead row on a company served from elsewhere is a stale row, not a coverage hole - four of the five dead rows
+   * read on 1 Jan 2027 were exactly that, and the list they were printed in read as a coverage list.
+   */
+  servedBy: Array<{ provider: string; boardToken: string; count: number }>;
   overdue: boolean;
 };
 
@@ -124,6 +132,14 @@ export function classifySourceVisibility(
   const byStatus: Record<SourceVisibilityRow["status"], number> = { verified: 0, unverified: 0, failing: 0, dead: 0 };
   const entries: SourceVisibilityEntry[] = [];
   let empty = 0;
+  // A source is "live" when it reads and carries at least one posting: that is what a company page is served from.
+  const liveByCompany = new Map<number, Array<{ provider: string; boardToken: string; count: number }>>();
+  for (const row of rows) {
+    if (row.status !== "verified" || (row.lastCount ?? 0) <= 0) continue;
+    const list = liveByCompany.get(row.companyId) ?? [];
+    list.push({ provider: row.provider, boardToken: row.boardToken, count: row.lastCount ?? 0 });
+    liveByCompany.set(row.companyId, list);
+  }
   for (const row of rows) {
     byStatus[row.status] += 1;
     const fetched = ms(row.lastFetchedAt);
@@ -137,7 +153,11 @@ export function classifySourceVisibility(
     // nobody reads - but it is still named, so a retirement cannot become another silent row.
     const retired = refusedSourceHost(row.boardToken) !== null;
     const overdue = !retired && (nextProbeAtMs === null || nextProbeAtMs + graceMs < nowMs);
-    entries.push({ id: row.id, provider: row.provider, boardToken: row.boardToken, status: row.status, lastAttemptAtMs, nextProbeAtMs, empty: isEmpty, retired, overdue });
+    entries.push({
+      id: row.id, provider: row.provider, boardToken: row.boardToken, status: row.status,
+      lastAttemptAtMs, nextProbeAtMs, empty: isEmpty, retired, overdue,
+      servedBy: liveByCompany.get(row.companyId) ?? [],
+    });
   }
   const overdue = entries.filter(entry => entry.overdue);
   const retired = entries.filter(entry => entry.retired);
@@ -160,7 +180,23 @@ export function describeSourceVisibility(entry: SourceVisibilityEntry, nowMs: nu
       : at <= nowMs
         ? `due, inside the ${Math.round(graceMs / 60_000)}-minute grace`
         : `due in ${Math.round((at - nowMs) / 3_600_000)}h`;
-  return `${entry.provider} ${entry.boardToken} (${entry.status}): last attempt ${when(entry.lastAttemptAtMs)}, ${due(entry.nextProbeAtMs)}`;
+  // The row's own board is not "somewhere else": a live source is the place the company is served from, so it says
+  // nothing, and only a row that is not itself carrying postings has to say who is.
+  const others = entry.servedBy.filter(source => !(source.provider === entry.provider && source.boardToken === entry.boardToken));
+  const served = others.length > 0
+    ? ` - company served from ${others.map(source => `${source.provider} ${source.boardToken}, ${source.count} posting${source.count === 1 ? "" : "s"}`).join("; ")}`
+    : entry.servedBy.length === 0
+      ? " - company served from nowhere"
+      : "";
+  // A dead row was killed either by the not-found streak (the board answers 404: the company closed it) or by a
+  // person (the board still answers: the company moved and left an empty one behind). Those are different facts and
+  // a reader should not have to open the board to tell them apart.
+  const cause = entry.status !== "dead"
+    ? ""
+    : (entry.consecutiveNotFound ?? 0) >= JOB_SOURCE_NOT_FOUND_DEAD_AFTER
+      ? "; board answered 404, closed by the not-found streak"
+      : "; board still answers, nothing on it";
+  return `${entry.provider} ${entry.boardToken} (${entry.status}): last attempt ${when(entry.lastAttemptAtMs)}, ${due(entry.nextProbeAtMs)}${served}${cause}`;
 }
 
 export type SourceVisibilityDeps = {
@@ -180,9 +216,11 @@ export function createSourceVisibilityJob(deps: SourceVisibilityDeps = {}) {
     const db = await getDb();
     if (!db) throw new Error("database unavailable");
     const rows = await db.select({
-      id: companyJobSources.id, provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
+      id: companyJobSources.id, companyId: companyJobSources.companyId,
+      provider: companyJobSources.provider, boardToken: companyJobSources.boardToken,
       status: companyJobSources.status, lastFetchedAt: companyJobSources.lastFetchedAt,
       updatedAt: companyJobSources.updatedAt, lastCount: companyJobSources.lastCount,
+      consecutiveNotFound: companyJobSources.consecutiveNotFound,
     }).from(companyJobSources);
     return rows as SourceVisibilityRow[];
   });
