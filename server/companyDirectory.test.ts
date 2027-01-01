@@ -359,14 +359,17 @@ describe("presenceForSlugs", () => {
   function counted(input: { companies: CompanyRecord[]; domains: CompanyDomainRecord[]; candidates?: ReferrerCandidate[] }) {
     const base = source(input);
     const reads = { companies: 0, domains: 0, candidates: 0, allocated: 0 };
-    const directory = createCompanyDirectory({
+    // The counted source is returned beside the directory: a test that hands these same counting reads to a cache has
+    // to be able to name it. Callers already assumed this field existed, so the helper now matches its own contract.
+    const countedSource = {
       ...base,
       loadCompanies: async () => { reads.companies += 1; return base.loadCompanies(); },
       loadDomains: async () => { reads.domains += 1; return base.loadDomains(); },
       loadReferrerCandidates: async wanted => { reads.candidates += 1; return base.loadReferrerCandidates(wanted); },
       loadAllocatedSlotCounts: async ids => { reads.allocated += 1; return base.loadAllocatedSlotCounts(ids); },
-    });
-    return { directory, reads };
+    };
+    const directory = createCompanyDirectory(countedSource);
+    return { directory, reads, source: countedSource };
   }
 
   it("answers several slugs from one set of reads, with the same presence get() gives", async () => {
