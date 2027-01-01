@@ -5,6 +5,7 @@ import {
   buildPhraseCollapsedGroups,
   classifyTextSearchKind,
   correctedRoleTypoQuery,
+  correctedRoleWord,
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
@@ -303,6 +304,21 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     }
     expect(rank("Car", "car")).toBe(0);
     expect(rank("Firefighter", "firefighter")).toBe(0);
+  });
+
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" was read as the start of any word, so live
+  // GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or Swedish (Swedish Speaking, Sweden),
+  // while JOB_TITLE_VOCABULARY and TECH_WORD_PLACE_ALIASES already treat "swe" as a software-engineer word.
+  it("reads swe as software engineer roles, never Swedish or Sweden", () => {
+    expect(rank("Software Engineer", "swe")).toBeDefined();
+    expect(rank("Site Reliability Engineer - SWE", "swe")).toBeDefined();
+    expect(rank("Technical Lead, SWE", "swe")).toBeDefined();
+    expect(rank("Business Development Representative - Swedish Speaking", "swe")).toBeUndefined();
+    expect(rank("Senior Regulatory Counsel, Sweden", "swe")).toBeUndefined();
+    expect(rank("Freelance Learning Content Reviewer: Swedish for English Speakers", "swe")).toBeUndefined();
+    expect(rank("Software Engineer", "swe engineer")).toBeDefined();
+    expect(rank("Enterprise Solutions Engineer - Sweden", "swe engineer")).toBeUndefined();
+    expect(rank("Lead - Solution Engineer(Dutch/Swedish speaking)", "swe engineer")).toBeUndefined();
   });
 
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
@@ -640,5 +656,15 @@ describe("SEARCH-role-typos: misspelled role words (D-498 budget)", () => {
   it("preserves the other words and their order", () => {
     expect(correctedRoleTypoQuery("senior sofware enginer remote")).toBe("senior software engineer remote");
     expect(correctedRoleTypoQuery("sofware engineer at stripe")).toBe("software engineer at stripe");
+  });
+});
+
+describe("SEARCH-manger-typo: project is a reviewed role word, not a typo of product", () => {
+  it("README: correctedRoleWord('project') is null and project managr corrects to project manager", () => {
+    expect(correctedRoleWord("project")).toBeNull();
+    expect(correctedRoleTypoQuery("project managr")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manger")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manager")).toBeNull();
+    expect(correctedRoleTypoQuery("project")).toBeNull();
   });
 });

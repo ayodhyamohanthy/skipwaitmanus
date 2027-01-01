@@ -7,7 +7,7 @@ import AdminFlowHealth from "./AdminFlowHealth";
 import "./goal/admin-ops/GoalAdminFlowHealth";
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
   SignInButton: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -84,7 +84,7 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
     expect(screen.getByText("40 h")).toBeTruthy();
     expect(screen.getByText("2 asks with an accept, pass or decline.")).toBeTruthy();
-    // Coverage, including the paused-or-full column and the D-037 supply caption.
+    // Coverage, including the paused-or-full column and the D-064 3×3 supply caption.
     expect(screen.getByText("Verified coverage by company")).toBeTruthy();
     // acme.com appears in coverage, demand and the funnel's own coverage gaps — assert presence, not uniqueness.
     expect(screen.getAllByText("acme.com").length).toBeGreaterThanOrEqual(3);

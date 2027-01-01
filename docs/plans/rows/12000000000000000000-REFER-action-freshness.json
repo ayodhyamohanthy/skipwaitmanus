@@ -5,9 +5,9 @@
   "packet": "docs/plans/REFER-action-freshness.md",
   "tier": 2,
   "lane": "refer-action-freshness",
-  "branch": "agent/queue/refer-action-freshness",
-  "status": "todo",
-  "syncedTo": "D-12000000000000000000",
+  "branch": "agent/queue/refer-action-freshness-20261231",
+  "status": "done",
+  "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [

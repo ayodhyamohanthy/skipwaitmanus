@@ -99,7 +99,7 @@ function ownDomainSlug(domain: string, companies: readonly PublicCompany[]): str
 /** Dot-and-text stages: /verify's four steps map onto none of GoalStatus's ask states. */
 function StageLine({ current }: { current: number }) {
   return (
-    <ol className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Verification progress">
+    <ol className="mt-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Verification progress">
       {STAGES.map((label, index) => (
         <li key={label} aria-current={index === current ? "step" : undefined} className="flex items-center gap-2">
           <span aria-hidden="true" className={`size-1.5 rounded-full ${index <= current ? "bg-g-ink" : "bg-g-hairline"}`} />
@@ -113,20 +113,23 @@ function StageLine({ current }: { current: number }) {
 /** The one frame every state shares: the goal line is the only h1 on the page. */
 function Frame({ screen, stage, children }: { screen: string; stage: number; children: ReactNode }) {
   return (
-    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen={screen} data-goal-page="verify" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
       <header className="max-w-[720px]">
         <h1 className="text-balance text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-3 max-w-[620px] text-g-body text-g-ink-2">A one-time code to your work email confirms where you work today. People see a verified badge — never your address.</p>
       </header>
       <StageLine current={stage} />
-      <div className="mt-6 max-w-[760px]">{children}</div>
+      {/* REFER-door-setup-verify-consent-band: on a first-visit phone the pinned consent card sits over the
+          signed-out sign-in commit at 360x640, so the frame's spacing collapses by the published band
+          (--sw-consent-height); with the card gone (0px band) the spacing is today's. */}
+      <div className="mt-6 max-w-[760px] max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">{children}</div>
     </div>
   );
 }
 
-function Stage({ title, children }: { title: string; children: ReactNode }) {
+function Stage({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="mt-3">
+    <section className={className ?? "mt-3"}>
       <h2 className="text-g-heading text-g-ink">{title}</h2>
       {children}
     </section>
@@ -208,7 +211,13 @@ function VerifiedResult({ company, fetchToken, inviteOutcome = null, returnTo = 
         ) : preferences.isError ? (
           <>
             <p role="alert" className="mb-3 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{preferences.error.message}</p>
-            <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+            {/* REFER-verify-done-return: the verification succeeded and the carried destination is computed from
+                returnTo alone, so a failed preferences read never drops it. With no returnTo the failed read decides
+                the default destination, so the branch stays as it was. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+              {returnTo ? <GoalButton variant="outline" touch="large" asChild><Link href={finishHref}>{finishLabel}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton> : null}
+            </div>
           </>
         ) : (
           <>
@@ -393,11 +402,14 @@ export default function GoalVerify() {
   if (!isSignedIn) {
     return (
       <Frame screen="verify-signed-out" stage={0}>
+        {/* REFER-door-setup-verify-consent-band: the signed-out block pays the consent band — the spacing collapses
+            by --sw-consent-height on phones and the sign-in commit carries the band scroll margin and bottom
+            padding, so a first-visit phone's pinned card never covers it on first paint or when focused. */}
         <GoalNextStep reason="A work-email sign-in comes first, then the one-time code that proves where you work today.">
-          <Stage title="Sign in to verify">
-            <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
+          <Stage title="Sign in to verify" className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]">
+            <p className="mt-2 max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))] flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
                 <Link href={referDoorHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />

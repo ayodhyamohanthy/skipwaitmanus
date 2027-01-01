@@ -10,7 +10,7 @@ import { ShareWinCard } from "@/components/thread/ShareWinCard";
 import { canMessage, companyName, isAccepted } from "@/components/thread/threadModel";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
-import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, ThreadCodeRequiredError, withdrawThreadRequest, claimReferralRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
+import { acceptReview, authedFetch, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, ThreadCodeRequiredError, withdrawThreadRequest, claimReferralRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
 import { trpc } from "@/lib/trpc";
 
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -115,8 +115,21 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
 
   // REFER-clarify-claim-event (D-4600): claim a deciding pending ask when its conversation opens, so the
   // released pre-accept question panel reads can_ask; a session work-email refusal flips to the same step-up.
+  // REFER-claim-deadline-refresh (D-200000000000000000000): the claim starts the 48-hour decision clock
+  // (D-038-A), so re-read the preview once it resolves and update the loaded request with the server's
+  // own decisionDueAt. A failed or empty re-read invents no deadline and never blocks deciding.
   const claimForReview = useCallback(async (id: number) => {
-    await stepUpOnCodeRequired(async () => { await claimReferralRequest(id, fetchToken); });
+    await stepUpOnCodeRequired(async () => {
+      await claimReferralRequest(id, fetchToken);
+      try {
+        const preview = await authedFetch(`/api/company-referrals/${id}/preview`, fetchToken);
+        const requestPayload = typeof preview === "object" && preview !== null ? (preview as { request?: unknown }).request : undefined;
+        const due = typeof requestPayload === "object" && requestPayload !== null ? (requestPayload as { decisionDueAt?: unknown }).decisionDueAt : undefined;
+        if (typeof due === "string" && due.trim() !== "") setRequest(current => (current && current.id === id ? { ...current, decisionDueAt: due } : current));
+      } catch {
+        /* the claim stands; without a re-read no deadline is shown */
+      }
+    });
   }, [fetchToken, stepUpOnCodeRequired]);
 
   // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages

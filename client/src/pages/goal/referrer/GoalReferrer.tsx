@@ -93,23 +93,28 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
 function GoalOverview({ onPreviewAsks, nextHref, inviteCompany }: { onPreviewAsks?: () => void; nextHref?: string; inviteCompany?: string }) {
   const nextLabel = inviteCompany ? `Verify your work email at ${inviteCompany}` : "Preview incoming referral requests";
   return (
-    <section className="mt-6 grid grid-cols-1 gap-4">
+    // REFER-desk-consent-band (D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+    // on a first-visit phone the pinned cookie notice covers the signed-out desk's one commit. The notice
+    // publishes the space it covers as `--sw-consent-height`; the block's vertical spacing collapses by that
+    // band, the block pays the band as its bottom reserve and the commit as its scroll margin. Every
+    // expression resolves to today's value at a 0px band, so a returning visitor's layout is unchanged.
+    <section className="mt-6 grid grid-cols-1 gap-4 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[var(--sw-consent-height,0px)]">
       <div className="max-w-[640px]">
         <GoalNextStep>
           {inviteCompany ? (
             <>
-              <p className="mt-2 text-g-body font-semibold text-g-ink">Help at {inviteCompany}, on your terms.</p>
-              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
+              <p className="mt-2 text-g-body font-semibold text-g-ink max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Help at {inviteCompany}, on your terms.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))]">Verify your work email at {inviteCompany} to choose whether to help with referral requests there. Passing is private and always okay.</p>
             </>
           ) : (
             <>
-              <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
-              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
+              <p className="mt-2 text-g-body font-semibold text-g-ink max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Help when the fit feels right.</p>
+              <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))]">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
             </>
           )}
-          <div className="mt-4">{nextHref
-            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
-            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
+          <div className="mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))]">{nextHref
+            ? <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2 max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" asChild><Link href={nextHref}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link></GoalButton>
+            : <GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2 max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]" onClick={onPreviewAsks}>{nextLabel}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton>}</div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -211,7 +216,7 @@ function GoalSetupDialog({ initialStep = 0, access, onClose }: { initialStep?: n
               <div className="mt-5">
                 <UserRound className="h-5 w-5 text-g-ink" aria-hidden="true" />
                 <h2 id="goal-setup-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Your private profile.</h2>
-                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see the company, not who refers.</p>
+                <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Your name is not listed publicly. Seekers see your name and title only after you accept; your work email never appears to them.</p>
                 <div className="mt-4 flex items-center gap-3 rounded-[10px] border border-g-hairline p-3"><span className="grid h-9 w-9 place-items-center rounded-[8px] border border-g-hairline font-g-mono text-[13px]">?</span><span><strong className="block text-g-label">Verified person inside</strong><span className="block text-g-meta text-g-ink-3">Identity shown after acceptance</span></span></div>
               </div>
             ) : null}
@@ -509,7 +514,18 @@ export default function GoalReferrer() {
     if (claimAttempted.current.has(requestId)) return;
     claimAttempted.current.add(requestId);
     void companyFetch(`/api/company-referrals/${requestId}/claim`, { method: "POST" })
-      .then(() => { setClaimState("claimed"); })
+      .then(async () => {
+        setClaimState("claimed");
+        // REFER-claim-deadline-refresh (D-200000000000000000000): the claim starts the 48-hour decision
+        // clock (D-038-A), so re-read the request once it resolves and show the server's own deadline.
+        // A failed or empty re-read invents no deadline and never blocks deciding.
+        try {
+          const payload = await companyFetch(`/api/company-referrals/${requestId}`);
+          if (payload.request) setClaimedRequest(payload.request);
+        } catch {
+          /* the claim stands; without a re-read no deadline is shown */
+        }
+      })
       .catch((reason: unknown) => {
         setClaimState("refused");
         setInboxError(reason instanceof Error ? reason.message : "We could not claim this request for review.");
@@ -611,14 +627,14 @@ export default function GoalReferrer() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Kicker>REFERRAL DESK</Kicker>
-            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
-            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
+            <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]">{REFERRAL_DESK_PITCH}</h1>
+            <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2 max-gdesk:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
           </div>
           {isSignedIn
             ? <GoalButton ref={openerRef} variant="outline" onClick={() => setSetupStep(0)}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
             : <GoalButton variant="outline" asChild><Link href={doorHref}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton>}
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]">
           <GoalWorkspaceNav view={view} />
           <Link href="/referrer/impact" className="g-hit inline-flex items-center gap-1 text-g-meta text-g-ink-2 underline underline-offset-2 hover:text-g-ink">Your private impact<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
         </div>

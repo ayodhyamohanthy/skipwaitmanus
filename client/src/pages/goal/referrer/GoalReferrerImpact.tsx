@@ -21,6 +21,7 @@ import { REFERRER_CONTINUITY_ENABLED } from "@shared/referrerContinuity";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useReferrerContinuityState } from "@/hooks/useReferrerContinuity";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { CONSENT_BAND_DOCK_STUCK, CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL, useConsentBand } from "../useConsentBand";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
 
@@ -40,13 +41,20 @@ function Stat({ value, label }: { value: number; label: string }) {
   return <span className="rounded-[10px] border border-g-hairline px-4 py-3"><strong className="block text-[24px] font-semibold leading-none">{value}</strong><span className="mt-1 block text-g-meta text-g-ink-3">{label}</span></span>;
 }
 
-function Frame({ screen, children }: { screen: string; children: React.ReactNode }) {
+function Frame({ screen, children, consentDock = false, consentBanded = false }: { screen: string; children: React.ReactNode; consentDock?: boolean; consentBanded?: boolean }) {
+  // REFER-signedout-gates-consent-band (D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000):
+  // the signed-out gate's commit block pays the published consent band (reserve + scroll margin) and, only
+  // while a notice is present, pins above it; with no notice the classes resolve to today's layout.
   return (
-    <div data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
+    <div data-skipwait-screen={screen} className={`page-content bg-g-canvas font-g-sans text-g-ink${consentDock ? ` ${CONSENT_BAND_RESERVE}` : ""}`}>
       <Kicker>REFERRAL DESK</Kicker>
       <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
       <div className="mt-5"><GoalWorkspaceNav /></div>
-      <div className="mt-6 max-w-[640px]">{children}</div>
+      <div
+        data-consent-commit-dock={consentDock ? "" : undefined}
+        data-consent-banded={consentDock && consentBanded ? "true" : undefined}
+        className={`mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-w-[640px]${consentDock ? ` ${CONSENT_BAND_SCROLL}` : ""}${consentDock && consentBanded ? ` ${CONSENT_BAND_DOCK_STUCK}` : ""}`}
+      >{children}</div>
     </div>
   );
 }
@@ -55,6 +63,7 @@ export default function GoalReferrerImpact() {
   useGoalPageTitle("referrerImpact");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
+  const consentBanded = useConsentBand();
   const [summary, setSummary] = useState<ReferrerImpactSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -90,12 +99,12 @@ export default function GoalReferrerImpact() {
 
   if (!isSignedIn) {
     return (
-      <Frame screen="referrer-impact-sign-in">
+      <Frame screen="referrer-impact-sign-in" consentDock consentBanded={consentBanded}>
         <div className="rounded-[10px] border border-g-hairline p-5 gdesk:p-6">
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email to see your referral impact.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Accepted referrals, pending decisions, and private messages - all in one private view.</p>
-          <div className="mt-5 flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild><Link href={referDoorHref("/referrer/impact")}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer/impact" /></div>
+          <div className="mt-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild><Link href={referDoorHref("/referrer/impact")} className={CONSENT_BAND_SCROLL}>Sign in with work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer/impact" /></div>
         </div>
       </Frame>
     );

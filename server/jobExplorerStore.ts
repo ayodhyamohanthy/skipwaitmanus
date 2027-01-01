@@ -802,28 +802,30 @@ function correctedCompanyNameFrom(companies: readonly { slug: string; name: stri
 }
 
 /**
- * D-773/D-835/SEARCH-role-typos: the words to search instead when the literal query finds no jobs.
- * A bare company-name typo ("stirpe" -> "Stripe"), a mixed company-and-role typo ("stirpe software
- * engineer" -> "Stripe software engineer") and a clearly misspelled role word ("sofware engineer"
- * -> "software engineer", "enginer" -> "engineer") are forgiven in that order; a role-corrected
- * query may still carry a company typo ("stirpe enginer" -> "Stripe engineer"). Null when nothing
- * is clearly meant or the query already names a listed company.
+ * D-773/D-835/SEARCH-role-typos/SEARCH-role-typo-company-match: the words to search instead when
+ * the literal query finds no jobs. A clearly misspelled role word ("sofware engineer" -> "software
+ * engineer", "desiner" -> "designer") is forgiven before a bare company-name typo ("stirpe" ->
+ * "Stripe"), so a company prefix match ("desiner" -> Deliveroo) never beats the role word; a mixed
+ * company-and-role typo ("stirpe software engineer" -> "Stripe software engineer") and a
+ * role-corrected query that still carries a company typo ("stirpe enginer" -> "Stripe engineer")
+ * are forgiven too. Null when nothing is clearly meant or the query already names a listed company.
  */
 async function correctedTypoQuery(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
   let companies: { slug: string; name: string }[] | null = null;
   const listed = async () => companies ??= await listedCompanyNames(snapshot);
+  const roleTypo = correctedRoleTypoQuery(q) !== null;
   if (queryHasJobTitleWords(q)) {
     // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
     if (mixedQueryWords(q) !== null) {
       const mixed = correctedMixedCompanyQuery(await listed(), q)?.correctedQuery ?? null;
       if (mixed) return mixed;
     }
-  } else {
+  } else if (!roleTypo) {
     const company = correctedCompanyNameFrom(await listed(), q);
     if (company) return company;
   }
   // SEARCH-role-typos: a clearly misspelled role word ("sofware engineer" -> "software engineer").
-  if (correctedRoleTypoQuery(q) === null) return null;
+  if (!roleTypo) return null;
   const roleCorrected = correctedRoleQuery(await listed(), q);
   if (!roleCorrected) return null;
   // The role-corrected words may still carry a company typo ("stirpe enginer" -> "stirpe engineer").

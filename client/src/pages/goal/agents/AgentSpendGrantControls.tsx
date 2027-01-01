@@ -158,6 +158,13 @@ export function AgentSpendGrantControls({
       setActionError(parsed.error.issues[0]?.message ?? "Check these payment limits and try again.");
       return;
     }
+    // The lifetime counter never resets, so a cap under what was already spent would read "Used 2 of 1".
+    const spent = state?.spentReferrals ?? 0;
+    if (parsed.data.allowPaidBalanceSpend && parsed.data.maxReferralsPerGrant < spent) {
+      setSavedMessage("");
+      setActionError(`You have already used ${spent} referrals from this cap. Choose ${spent} or more, or turn paid spending off.`);
+      return;
+    }
     setActionError("");
     void save(parsed.data);
   };
@@ -221,7 +228,7 @@ export function AgentSpendGrantControls({
         {spendOn ? (
           <>
             <GoalField label={`Most referrals it may spend in total (1 to ${MAX_AGENT_PAID_REFERRALS_PER_GRANT})`} htmlFor={`agent-spend-cap-${agentId}`}>
-              <GoalTextInput id={`agent-spend-cap-${agentId}`} type="number" min={1} max={MAX_AGENT_PAID_REFERRALS_PER_GRANT} step={1} value={cap} onChange={event => setCap(Number(event.target.value))} />
+              <GoalTextInput id={`agent-spend-cap-${agentId}`} type="number" min={Math.max(1, state.spentReferrals)} max={MAX_AGENT_PAID_REFERRALS_PER_GRANT} step={1} value={cap} onChange={event => setCap(Number(event.target.value))} />
             </GoalField>
             <p className="text-g-meta text-g-ink-2">
               A referral is charged only when a verified employee can see the request. Turning this off or stopping the agent ends paid spending at once, and the cap never resets.

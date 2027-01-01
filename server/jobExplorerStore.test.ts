@@ -861,12 +861,7 @@ describe("job explorer store", () => {
     ["recruter", "recruiter", 271],
   ])("SEARCH-role-typos: %j answers %j jobs with correctedQuery", async (typed, corrected, total) => {
     const softwareRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
-    // "product manger" is split as place "manger" before the literal read: the listed-company and
-    // whole-company probes answer empty, then the location vocabulary read, the literal read, the
-    // listed names and the corrected read.
-    const preSplit = typed === "product manger" ? [[[], []], [[], []], [[], []]] : [];
     const replies = [
-      ...preSplit,
       ...aggregateReplies(0), [[], []],
       [[{ slug: "stripe", name: "Stripe" }], []],
       ...aggregateReplies(total), [[softwareRow], []],
@@ -876,9 +871,43 @@ describe("job explorer store", () => {
     expect(result.correctedQuery).toBe(corrected);
     expect(result.total).toBe(total);
     expect(result.jobs[0]?.title).toBe("Software Engineer");
-    expect(execute).toHaveBeenCalledTimes(13 + preSplit.length);
-    const correctedParams = render(execute.mock.calls[7 + preSplit.length]![0] as SQL).params.join(" ").toLowerCase();
+    expect(execute).toHaveBeenCalledTimes(13);
+    const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
     for (const word of corrected.split(" ")) expect(correctedParams).toContain(word);
+  });
+
+  it.each([
+    ["project managr", "project manager", 349],
+    ["project manger", "project manager", 349],
+  ])("SEARCH-manger-typo: %j answers %j jobs with correctedQuery and no Manger split", async (typed, corrected, total) => {
+    const managerRow = { ...row(1), companySlug: "acme", companyName: "Acme", title: "Project Manager" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(total), [[managerRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: typed });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe(corrected);
+    expect(result.total).toBe(total);
+    expect(result.jobs[0]?.title).toBe("Project Manager");
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it("SEARCH-manger-typo: the controls project manager and project stay literal", async () => {
+    const managerRow = { ...row(1), companySlug: "acme", companyName: "Acme", title: "Project Manager" };
+    const literal = storeWithReplies([...aggregateReplies(349), [[managerRow], []]]);
+    const exact = await literal.store.results(jobsResultsQuerySchema.parse({ q: "project manager" }));
+    expect(exact.total).toBe(349);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(literal.execute).toHaveBeenCalledTimes(6);
+    const project = storeWithReplies([...aggregateReplies(693), [[managerRow], []]]);
+    const plain = await project.store.results(jobsResultsQuerySchema.parse({ q: "project" }));
+    expect(plain.total).toBe(693);
+    expect(plain.correctedQuery).toBeUndefined();
+    expect(project.execute).toHaveBeenCalledTimes(6);
   });
 
   it("SEARCH-role-typos: stirpe enginer corrects both the company and the role word", async () => {
@@ -896,6 +925,35 @@ describe("job explorer store", () => {
     const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
     expect(correctedParams).toContain("stripe");
     expect(correctedParams).toContain("engineer");
+  });
+
+  it.each(["desiner", "desiger"])("SEARCH-role-typo-company-match: %j corrects the role word, not the Deliveroo prefix match", async typed => {
+    const designerRow = { ...row(1), companySlug: "block", companyName: "Block", title: "Designer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "deliveroo", name: "Deliveroo" }, { slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(1175), [[designerRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: typed });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe("designer");
+    expect(result.total).toBe(1175);
+    expect(result.jobs[0]?.title).toBe("Designer");
+  });
+
+  it("SEARCH-role-typo-company-match: ux desiner corrects the role word instead of becoming Deliveroo ux", async () => {
+    const uxRow = { ...row(1), companySlug: "act", companyName: "Act", title: "UX Designer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "deliveroo", name: "Deliveroo" }, { slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(339), [[uxRow], []],
+    ];
+    const { store } = storeWithReplies(replies);
+    const input = jobsResultsQuerySchema.parse({ q: "ux desiner" });
+    const result = await store.results(input);
+    expect(result.correctedQuery).toBe("ux designer");
+    expect(result.total).toBe(339);
   });
 
   it("SEARCH-role-typos: exact=1 returns the literal empty result and a non-typo query stays unchanged", async () => {

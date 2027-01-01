@@ -61,6 +61,7 @@ import { ENV } from "./_core/env";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService, type AtsReferrerSubmitView } from "./atsEmployerSubmit";
+import { countColleagueWaitingRequests } from "./colleagueInviteRoutes";
 import { createAtsProofService } from "./atsReferralProof";
 import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
 import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
@@ -120,12 +121,15 @@ import type { FeedbackActor } from "./feedbackStoreTypes";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
-import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed, employerSponsorshipEnabled } from "./billingSettings";
+import { bandedSalesEnabled, indiaGstRegistered, humanReviewersStaffed, usdRecurringConfirmed, employerSponsorshipEnabled, freeCreditsRequireCardValidation } from "./billingSettings";
+import { createCardValidationPageForUser, reconcileCardValidationFromProvider } from "./cardValidation";
+import { createCardValidationAlerter } from "./errorAlerting";
 import { scheduleChargebeeSubscriptionCancellation } from "./chargebee";
 import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
 import { normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { sendTransactionalEmail } from "./emailDelivery";
-import type { PublicCompany } from "../shared/companies";
+import { companyDomainSchema, type PublicCompany } from "../shared/companies";
+import { COLLEAGUE_INVITE_ENABLED, colleagueInviteResponseSchema, type ColleagueInvite } from "../shared/colleagueInvite";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { Request } from "express";
 import type { AgentAskQuoteResponse, AgentEmployerOpportunityPostInput, AgentLimits, AgentReferrerInboxResponse, AgentReferrerInboxRow, AgentReferrerPreviewRequest } from "../shared/seekerAgents";
@@ -455,7 +459,7 @@ function projectReferrerInboxRow(row: Record<string, unknown>): AgentReferrerInb
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
+export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerAgentRouteDeps["accountSessions"]; storageDelete?: (key: string) => Promise<void> } = {}): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "askQuote" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "clearResumes" | "requestResumes" | "documents" | "resumeAutofill" | "smartPitch" | "pitchCard" | "reasonsCoach" | "askDraft" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "stepBackRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "openReferralsReferrer" | "referrerSearch" | "referrerSearchVisibility" | "referrerPreferences" | "referrerHome" | "referrerAccess" | "referrerImpactMe" | "referrerImpactSummary" | "referrerInbox" | "referrerColleagueInvite" | "referrerAvailability" | "saveReferralRequest" | "jobLinkPreview" | "referrerPreview" | "fitPacket" | "requestDetail" | "jobAlerts" | "companyAlerts" | "savedRoles" | "shareLinks" | "shareCards" | "inviteLinks" | "askInviteClaim" | "blocks" | "safetyReports" | "referralCalls" | "talentHides" | "talentConsent" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "privacyRequests" | "circles" | "atsConsent" | "atsProof" | "referrerAtsSubmit" | "referrerClaim" | "vouchEvidence" | "verifiedHistory" | "impactCard" | "referrerRecord" | "referrerThankYous" | "referrerSlackWebhook" | "referrerBonusTracker" | "wallLink" | "referralLink" | "referralDrives" | "ownEmployerDomains" | "givingCard" | "opportunityWall" | "dms" | "follow" | "bothRolesPrompt" | "alertChannels" | "companySuggestions" | "companyReferralDemand" | "companyClaim" | "personalInvite" | "companyBonusReports" | "feedback" | "credits" | "cardValidation" | "billingReceipts" | "employerTools" | "employerAts" | "trustScore" | "trustScoreEnabled" | "readinessTag" | "bestBets" | "companyResponseTime" | "subscription" | "supplyRewards" | "landedJourney" | "referralProof" | "preferences" | "pushNotifications" | "developerApps" | "assistants" | "assistantsAccess" | "listNotifications" | "markNotificationRead" | "accountSessions" | "skippie" | "seekerRadar" | "prepNote" | "referrerDecision" | "referrerExtendDeadline" | "referrerHandoff" | "appeal"> { let sessionsApi: WorkOS | undefined;
   const accountSessions = options.accountSessions ?? createAccountSessionService({
     listWorkosSubjects: listWorkosSubjectsForUser,
     api: () => {
@@ -970,6 +974,24 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
           hasEverReviewed,
           ...(waitingCount === undefined ? {} : { waitingCount }),
         };
+      },
+    },
+    /**
+     * D-443 (2), D-750000000000 (AGENT-ACT-referrer-colleague-invite): the grant owner's own colleague
+     * invite through the same `getVerifiedWorkEmailAccess` check and `countColleagueWaitingRequests`
+     * aggregate the person's GET /api/referrer/colleague-invite route uses, always on the grant
+     * owner's own id; parsed through the shared `colleagueInviteResponseSchema` so the agent answer
+     * can never drift from the person route's strict `{ companyDomain, waitingCount }`.
+     */
+    referrerColleagueInvite: {
+      enabled: () => COLLEAGUE_INVITE_ENABLED,
+      access: (userId: number) => getVerifiedWorkEmailAccess(userId),
+      load: async (userId: number): Promise<ColleagueInvite> => {
+        const access = await getVerifiedWorkEmailAccess(userId);
+        if (!access) throw new Error("Verify your work email to see your colleague invite.");
+        const companyDomain = companyDomainSchema.parse(access.workEmailDomain);
+        const waitingCount = await countColleagueWaitingRequests(userId, companyDomain);
+        return colleagueInviteResponseSchema.parse({ companyDomain, waitingCount });
       },
     },
     /**
@@ -1851,6 +1873,33 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
         }
       },
       ledger: (userId: number, limit: number) => listCreditLedger(userId, "job_seeker", limit),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-card-validation: the person's own free-allowance card validation through
+     * the same `createCardValidationPageForUser` helper, `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+     * switch, owner alert and fail-open provider reconcile (`reconcileCardValidationFromProvider`)
+     * the person's `POST /api/chargebee/card-validation` and `GET /api/credits/summary` routes use,
+     * always on the grant owner's own user id, email and name. The hosted Chargebee page is the only
+     * card entry; no card data reaches SkipWait or the agent.
+     */
+    cardValidation: {
+      enabled: () => freeCreditsRequireCardValidation(),
+      createPage: createCardValidationPageForUser,
+      ownerContact: async (userId: number) => {
+        const db = await getDb();
+        if (!db) return { email: null, name: null };
+        const [row] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
+        return { email: row?.email ?? null, name: row?.name ?? null };
+      },
+      alertPageError: () => createCardValidationAlerter()({ reason: "hosted_page_creation_failed" }),
+      reconcile: async (userId: number) => {
+        try {
+          await reconcileCardValidationFromProvider({ userId });
+        } catch (error) {
+          console.error("[Chargebee] card-validation reconcile failed", error);
+          void createCardValidationAlerter()({ reason: "provider_reconcile_failed" }).catch(() => undefined);
+        }
+      },
     },
     /**
      * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the person's own settled job-seeker payment

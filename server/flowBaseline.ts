@@ -225,7 +225,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   const coverageRows = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
   const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
-  // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  // D-729: the D-064 3×3 supply count (three outside companies with at least three available referrers each; the old pass bar is superseded by D-046) covers every verified company, not only the top-12 rows the table shows.
   // D-805: the D-064 weekly reading also needs the 1+ and 2+ pipeline counts, from the same full list before the slice.
   // D-1335: the D-064 weekly reading's Verified, Available now and Paused or full columns are referrer totals over the same full list.
   const coverageSummary = {

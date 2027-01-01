@@ -285,6 +285,14 @@ describe("mixed company-and-role queries (SEARCH-company-role-typos, D-835)", ()
     expect(correctedMixedCompanyQuery(directory, "engineer at googel")?.correctedQuery).toBe("Google engineer");
   });
 
+  it("does not forgive a company-position role-word typo as a company (SEARCH-role-typo-company-match)", () => {
+    // A clear role-word typo ("desiner" -> "designer") never becomes a company correction such as
+    // "Deliveroo ux" through the Deliveroo prefix match; the role-word correction owns that word.
+    const withDeliveroo = [...directory, make("deliveroo", "Deliveroo")];
+    expect(correctedMixedCompanyQuery(withDeliveroo, "ux desiner")).toBeNull();
+    expect(correctedMixedCompanyQuery(withDeliveroo, "stirpe engineer")).toEqual({ correctedSlug: "stripe", correctedQuery: "Stripe engineer" });
+  });
+
   it("leaves a query that already names a listed company, has no role words, or has no clear correction unchanged", () => {
     // The whole-query match always wins: a company the seeker already spelled is never "corrected".
     expect(correctedMixedCompanyQuery(directory, "stripe engineer")).toBeNull();
