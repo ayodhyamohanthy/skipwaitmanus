@@ -237,6 +237,7 @@ test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL 
         return satisfied;
       }, { timeout: 45_000, intervals: [25, 50, 100], message: `${route.id}: resolved_content_missing` }).toBe(true);
       // Observe a paint opportunity after all required data and content have resolved.
+      checkpoint("paint");
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       result.ready = await page.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 }) && perfDataReady(route.id, evidence) && !runtimeFailed;
       result.realPageMs = await page.evaluate(() => performance.now());
