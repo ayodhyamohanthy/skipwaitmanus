@@ -59,4 +59,4 @@ State at the review: live `GET https://skipwait.me/api/health/ready` answered `d
 
 ## Status
 
-- DEPLOY-incident-8031: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `a322201971`, 1 Jan 2027; packet and row only, no runtime change.
+- DEPLOY-incident-8031: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 28a5 — 2027-01-02 — branch agent/queue/deploy-incident-8031 (item 1 page-probe retry already landed on main as 04b3c8de5c/BUG-8037; item 2 image-change rollback path remains)
