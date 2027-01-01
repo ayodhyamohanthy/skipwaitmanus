@@ -10,11 +10,21 @@ name: Deploy API verdict
 #
 # This workflow never deploys and never stops a deploy. It reads the completed Deploy API run's requested head
 # and its resolve-target output ("deploy target:"), prints both with their ancestry and the live API sha, and
-# fails its own run loudly when they differ. It is triggered by a completed Deploy API run only.
+# fails its own run loudly when they differ. It is raised by deploy-api.yml for every Deploy API run (shipped,
+# skipped, refused or cancelled) because a workflow_run caused by the Actions bot's own token raises no run: every
+# automatic deploy comes through `gh workflow run` with GITHUB_TOKEN (the same finding deploy-api.yml records for
+# DEPLOY-reconcile-on-deploy-completion). workflow_run stays for runs that do emit it (a manual dispatch), and a
+# person can raise it by hand with a run id.
 on:
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)"]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Deploy API run id to judge"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -22,7 +32,7 @@ permissions:
 
 # Keyed on the Deploy API run it judges: two completed deploy runs never cancel each other's verdict.
 concurrency:
-  group: deploy-api-verdict-${{ github.event.workflow_run.id }}
+  group: deploy-api-verdict-${{ inputs.run_id || github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
@@ -34,5 +44,5 @@ jobs:
       - name: Compare the shipped commit with the one the run was dispatched for
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
+          DEPLOY_RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
         run: node scripts/deployVerdict.mjs --run "$DEPLOY_RUN_ID"

@@ -12,6 +12,7 @@ import {
   MATRIX_ORIGIN,
   deviceSummaryLine,
   gateFailures,
+  loadExpectations,
   loadMatrixRoutes,
   measureRoute,
   writeDeviceReport,
@@ -31,12 +32,35 @@ const DISCOVERY_DEVICES = (process.env.MATRIX_DISCOVERY_DEVICES ?? "")
 test("every route loads, holds the device width, and leaves a screenshot", async ({}, info) => {
   const device = deviceFor(info.project.name);
   test.skip(device.engine !== "webkit", "Android devices run through the provider's SDK entry point");
-  const { routes, scope, shard } = loadMatrixRoutes();
+  const { routes, scope, shard, expected } = loadMatrixRoutes();
+  const { expected404 } = loadExpectations();
   const build = (process.env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-matrix-${process.env.GITHUB_RUN_ID ?? "local"}`;
-  const browser = await openDevice(device, `route matrix ${device.device}`, process.env);
+  const startedAt = new Date().toISOString();
+  let browser;
+  try {
+    browser = await openDevice(device, `route matrix ${device.device}`, process.env);
+  } catch (error) {
+    // The provider refusing a device is not the product failing. Record it as unavailable - no readings, the provider's
+    // own words - and fail on it, so a device that is claimed but never read cannot pass for coverage.
+    const reason = error instanceof Error ? error.message : String(error);
+    writeDeviceReport({
+      device: device.id,
+      deviceName: device.device,
+      origin: MATRIX_ORIGIN,
+      build,
+      scope,
+      shard,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      routes: routes.length,
+      expected,
+      readings: [],
+      unavailable: reason,
+    });
+    throw new Error(`${device.id} (${device.device}) was not started by the provider, so nothing was read on it: ${reason}`);
+  }
   const context = await browser.newContext();
   const page = await context.newPage();
-  const startedAt = new Date().toISOString();
   try {
     const readings: RouteReading[] = [];
     for (const route of routes) {
@@ -55,12 +79,13 @@ test("every route loads, holds the device width, and leaves a screenshot", async
       startedAt,
       finishedAt: new Date().toISOString(),
       routes: routes.length,
+      expected,
       readings,
     };
     writeDeviceReport(report);
     console.log(deviceSummaryLine(report));
     await info.attach(`matrix-${device.id}.json`, { body: JSON.stringify(report, null, 2), contentType: "application/json" });
-    const failures = gateFailures(report, { discovery: DISCOVERY_DEVICES.includes(device.id) });
+    const failures = gateFailures(report, { discovery: DISCOVERY_DEVICES.includes(device.id), expected404 });
     if (failures.length) {
       const names = failures.map(reading => `${reading.path} (${reading.loaded ? `overflow ${reading.overflowPx}px` : `HTTP ${reading.status ?? "none"}${reading.error ? `, ${reading.error}` : ""}`})`);
       await setSessionStatus(page, "failed", `${failures.length} route(s) failed`);

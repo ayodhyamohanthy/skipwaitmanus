@@ -1,4 +1,5 @@
 import { sendTransactionalEmail } from "./emailDelivery";
+import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/adminIdentity";
 // Scheduled job "daily-money-check" (D-065, the payments bar under D-058).
 //
 // Once a day this reads the money tables and emails the owner anything that
@@ -69,7 +70,7 @@ export const DELIVERY_SPEND_REFERENCE_BOUND = 32; // a checked limit shared with
 export const FINDINGS_PREVIEW_LIMIT = 50;
 /** The most finding lines one email carries; the subject keeps the full count. */
 export const FINDINGS_EMAIL_LINE_LIMIT = 60;
-const MONEY_CHECK_RECIPIENT = "ayodhya@skipwait.me";
+const MONEY_CHECK_RECIPIENT = FOUNDER_SUPER_ADMIN_EMAIL;
 
 /**
  * D-100.provider-recon: compare Chargebee's recent payments with our receipts once a day.
@@ -892,8 +893,9 @@ export function compareProviderPayments(input: { providerPayments: ProviderPayme
 async function sendMoneyCheckEmail(input: { subject: string; text: string }): Promise<boolean> {
   try {
     const delivery = await sendTransactionalEmail({ to: MONEY_CHECK_RECIPIENT, subject: input.subject, text: input.text });
-    // Copies (D-400 adds the administrator mailbox); best effort, the primary decides success.
-    for (const copy of ["ayodhya@mail.instinct.com", "admin@skipwait.me"]) {
+    // Copies (D-400 adds the administrator seat SKIPWAIT_ADMIN_EMAIL names, and the copy follows a handover);
+    // best effort, the primary decides success.
+    for (const copy of ["ayodhya@mail.instinct.com", ...administratorCopyRecipients()]) {
       try { await sendTransactionalEmail({ to: copy, subject: input.subject, text: input.text }); } catch { /* copy is best effort */ }
     }
     if (!delivery.sent) throw new Error(delivery.reason === "not_configured" ? "Money check email delivery is not configured" : "Money check email delivery failed");
