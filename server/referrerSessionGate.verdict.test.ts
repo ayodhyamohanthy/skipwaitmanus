@@ -3,8 +3,9 @@
 // told to confirm it again, and the client can retry instead of showing a refusal.
 import express from "express";
 import request from "supertest";
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { installReferrerSessionGate, retryGuardReadOnce, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
+import { installReferrerSessionGate, isRetryableGuardError, retryGuardReadOnce, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { createMemoryStepUpStore } from "./referrerStepUp";
 
 const nowMs = Date.UTC(2026, 11, 28);
@@ -62,5 +63,33 @@ describe("guard read retry", () => {
     let calls = 0;
     await expect(retryGuardReadOnce(async () => { calls += 1; throw deadlock(); })).rejects.toThrow();
     expect(calls).toBe(2);
+  });
+
+  // Production shape: drizzle 0.45 wraps the mysql2 error in DrizzleQueryError with the driver error on `.cause`,
+  // so a top-level-only code read misses the deadlock and the retry never fires.
+  const wrappedDriver = (code: string) => new DrizzleQueryError("select 1", [], Object.assign(new Error("driver error"), { code }));
+
+  it("retries once when a DrizzleQueryError wraps a deadlock", async () => {
+    let calls = 0;
+    const result = await retryGuardReadOnce(async () => { calls += 1; if (calls === 1) throw wrappedDriver("ER_LOCK_DEADLOCK"); return "read"; });
+    expect(result).toBe("read");
+    expect(calls).toBe(2);
+    expect(isRetryableGuardError(wrappedDriver("ER_LOCK_DEADLOCK"))).toBe(true);
+  });
+
+  it("retries once when nested DrizzleQueryErrors wrap a lock wait timeout", async () => {
+    let calls = 0;
+    const nested = new DrizzleQueryError("outer", [], new DrizzleQueryError("inner", [], Object.assign(new Error("Lock wait timeout exceeded"), { code: "ER_LOCK_WAIT_TIMEOUT" })));
+    const result = await retryGuardReadOnce(async () => { calls += 1; if (calls === 1) throw nested; return "read"; });
+    expect(result).toBe("read");
+    expect(calls).toBe(2);
+  });
+
+  it("never replays a wrapped refusal", async () => {
+    let calls = 0;
+    const wrappedRefusal = new DrizzleQueryError("select 1", [], Object.assign(new Error("refused"), { code: "stale_employment" }));
+    await expect(retryGuardReadOnce(async () => { calls += 1; throw wrappedRefusal; })).rejects.toThrow();
+    expect(calls).toBe(1);
+    expect(isRetryableGuardError(wrappedRefusal)).toBe(false);
   });
 });

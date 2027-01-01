@@ -66,3 +66,5 @@
 ## Status
 
 - AGENT-ACT-pre-accept-question-ask: todo — registered by CEO review (D-085, D-515 stand-in, agent readiness focus: a person's action with no agent path — D-443), 1 Jan 2027, origin/main `ac890e9c15`.
+- AGENT-ACT-pre-accept-question-ask: in progress — DeepSeek · 290c — 2027-01-01 — branch agent/queue/agent-act-pre-accept-question-ask
+- AGENT-ACT-pre-accept-question-ask: takeover — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · d6c4 — 2027-01-01 — quiet claim taken over; building the packet on the same branch (push and live check pending)

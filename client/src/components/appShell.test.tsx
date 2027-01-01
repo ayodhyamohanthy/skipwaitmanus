@@ -12,13 +12,14 @@ const { state } = vi.hoisted(() => ({
   state: {
     path: "/requests",
     signedIn: true,
+    loaded: true,
     referrer: "unverified" as "unverified" | "verified" | "code_required" | "checking",
     credits: { state: "ready", count: 9 } as { state: "ready"; count: number } | { state: "error"; onRetry: () => void } | { state: "loading" } | null,
   },
 }));
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, getToken: async () => "tok" }),
+  useAuth: () => ({ isLoaded: state.loaded, isSignedIn: state.loaded && state.signedIn, getToken: async () => "tok" }),
   useUser: () => ({ user: state.signedIn ? { fullName: "Ada Lovelace", firstName: "Ada", primaryEmailAddress: { emailAddress: "ada@example.com" } } : null }),
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
@@ -124,6 +125,21 @@ describe("AppShell on GoalShell (W0)", () => {
     const seekerPills = screen.getAllByTestId("goal-credits-pill");
     expect(seekerPills.length).toBeGreaterThan(0);
     for (const pill of seekerPills) expect(pill.tagName).toBe("A");
+  });
+
+  // AUTH-session-read-transient-503 (#7693): while auth has not answered (first load, or a session check the API
+  // could not complete and is retrying) the shell offers no Sign in, the same rule GoalAppShell carries; a signed-in
+  // person whose check failed is not told they are signed out.
+  it("offers no Sign in control until auth has answered", () => {
+    state.loaded = false;
+    try {
+      window.history.replaceState(null, "", "/requests");
+      render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByRole("link", { name: "Sign in" })).toEqual([]);
+      expect(screen.queryAllByTestId("account-menu")).toEqual([]);
+    } finally {
+      state.loaded = true;
+    }
   });
 
   it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", async () => {

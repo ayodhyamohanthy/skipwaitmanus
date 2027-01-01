@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import type { PublicCompany } from "../shared/companies";
 import type { CompanyJobsResponse } from "../shared/jobCatalog";
+import { settleConsent } from "./consent";
 
 let preview: ViteDevServer;
 const PREVIEW_ORIGIN = "http://127.0.0.1:3187";
@@ -116,6 +117,7 @@ for (const width of [1280, 390]) {
     });
     const section = page.getByRole("region", { name: "Jobs from the company careers site" });
     await page.goto(`${PREVIEW_ORIGIN}/explore/example-works`);
+    await settleConsent(page);
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the
