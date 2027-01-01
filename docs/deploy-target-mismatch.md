@@ -57,6 +57,33 @@ Not yet implemented. Whoever picks it up: the decision lives in `scripts/release
 dispatched head (`github.event.inputs` / the run's `head_sha`), and it belongs in the decision script so it
 is tested rather than only read.
 
+## Correction, 1 Jan 2027: build-info.json never spoke for the API
+
+Every "production answers X" line above that quoted `/api/health/ready` and `/build-info.json` as a pair was
+reading two different deploy tracks and calling them one value. The evidence:
+
+- `scripts/writeBuildInfo.mjs` is invoked in exactly one place, the "Build web app" step of
+  `.github/workflows/deploy-pages.yml`, and writes `dist/public/build-info.json`, which Pages serves at
+  `/build-info.json`.
+- The served file says so itself: `"workflow": "Deploy Web (Cloudflare Pages)"`, with that run's `runId`,
+  `ref: refs/heads/main` and all 24 `VITE_*` values that build was given.
+- No server code writes or reads it (`grep -rn build-info server/` finds nothing), and the response is a static
+  asset: it carries an `etag` and no `server-timing`, while `/api/health/ready` carries `server-timing: app;dur=...`
+  from Express.
+- The page's own `<meta name="git-commit">` matches `build-info.json`'s `targetSha`, because both are the web build.
+
+So `build-info.json` can never carry the API's identity. The API's identity is `/api/health/ready` `.commitSha`
+and nothing else. A comparison of the two values agreeing proved nothing about the API - a tautology, and the same
+shape as the rest of this document: a check that answers a narrower question than the reader assumes.
+
+## How often the substitution actually happens
+
+Measured across the last twenty Deploy API runs (requested = the run's `head_sha`, resolved = the
+`deploy target:` line in that run's resolve-target log): **six shipped the requested head, fourteen shipped a
+different one.** The resolver is not broken - it selects the newest commit on main whose own tree executed and
+passed the journeys, with guards against downgrades and a bounded walk - but the effect is that the API
+systematically trails the head a dispatch asked for, and before the comparison step nothing could see it.
+
 ## How to check it again
 
     GET /repos/ayodhyamohanthy/skipwaitmanus/actions/runs/<run_id>/jobs
