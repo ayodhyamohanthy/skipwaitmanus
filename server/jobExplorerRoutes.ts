@@ -1,5 +1,7 @@
 // Public catalog projection only. Reads JOBS_RESULTS_V2 (true in shared/jobsResults.ts); false is the one-line rollback.
 import type { Express } from "express";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
 import { markTiming } from "./_core/apiTiming";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, withoutTrackingParams, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
@@ -87,6 +89,14 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       try { void countSearch(classifySource(req.get("referer"), req.get("host")), classifyDevice(req.get("user-agent")), at); } catch { /* best effort */ }
     }
 
+    // POOL-queue-bound (1 Jan 2027): a refusal is the bound working, not a fault, so it is counted and answered rather
+    // than reported - and with the sentence the browser retries on, which is what makes this endpoint recoverable.
+    const refuse = (error: unknown): boolean => {
+      if (!isPoolQueueFull(error)) return false;
+      notePoolBusyRefusal();
+      res.status(503).set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+      return true;
+    };
     const fail = (status: 500 | 503, failure: Failure) => {
       res.locals.errorReported = true;
       // SQL/Zod errors can embed user input. Report a closed reason, not the raw error or request.
@@ -109,6 +119,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       if (!result.success) return fail(500, "invalid_response");
       return res.set("Cache-Control", "public, max-age=30").json(result.data);
     } catch (error) {
+      if (refuse(error)) return;
       return fail(503, error instanceof JobExplorerUnavailableError ? "unavailable" : "read_failed");
     }
   });
@@ -124,6 +135,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       const result = await deps.store.sitemapPage(page);
       return res.set("Cache-Control", "public, max-age=3600").json({ total: result.total, page, pageSize: JOB_SITEMAP_PAGE_SIZE, jobs: result.jobs });
     } catch (error) {
+      if (refuse(error)) return;
       res.locals.errorReported = true;
       const context = { route: SITEMAP_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const };
       console.error("[JobsSitemap] load failed", context);
@@ -149,6 +161,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       }
       return res.set("Cache-Control", "public, max-age=60").json({ job });
     } catch (error) {
+      if (refuse(error)) return;
       res.locals.errorReported = true;
       // The alert that found this route named no job, so the captured context carries the id: a single bad row and a
       // database blip read differently once the id is in the report.
