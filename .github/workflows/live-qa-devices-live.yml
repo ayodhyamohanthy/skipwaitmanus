@@ -29,9 +29,11 @@ name: Live QA (real devices, scheduled and on-demand)
 # the served build is not already recorded as device-tested, so a quiet deploy period costs nothing.
 on:
   schedule:
-    # Quick tier every two hours through the working day, 09:00 to 21:00 IST. Two hours bounds how long a device
-    # regression can stand before a run reads it, and seven quick runs a day is about a seventh of the lease time the
-    # every-deploy trigger was taking. The half-hour offset keeps off the on-the-hour rush.
+    # Quick tier every two hours through the working day. GitHub cron is UTC, so "30 3-15/2 * * *" is 03:30, 05:30,
+    # 07:30, 09:30, 11:30, 13:30 and 15:30 UTC, which is 09:00, 11:00, 13:00, 15:00, 17:00, 19:00 and 21:00 IST: on the
+    # hour IST, half past the hour UTC. Two hours bounds how long a device regression can stand before a run reads it,
+    # and seven quick runs a day is about a seventh of the lease time the every-deploy trigger was taking. The half-hour
+    # offset in UTC keeps off the on-the-hour rush.
     - cron: "30 3-15/2 * * *"
     # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush: the full matrix.
     - cron: "47 19 * * *"
