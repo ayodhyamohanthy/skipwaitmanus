@@ -7,6 +7,7 @@ import { BarChart3, CreditCard, UsersRound } from "lucide-react";
 import type { FlowBaseline } from "@shared/flowBaseline";
 import { billingPlanLabel } from "@shared/billingCatalog";
 import { REVERSE_TRIAL, REVERSE_TRIAL_ON_OFFER } from "@shared/planCatalog";
+import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 import { GoalNum } from "@/components/goal/GoalNum";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, hours, number } from "./goalOpsParts";
 
@@ -58,7 +59,9 @@ export function GoalFlowBaselinePanel({ baseline }: { baseline: FlowBaseline | n
       </OpsPanel>
 
       <div className="grid gap-4 gdesk:grid-cols-5">
-        <OpsMetric label="Expiries, last 7 days" value={number(baseline.expiries.last7Days)} detail={`${number(baseline.expiries.total)} unclaimed asks expired in the window.`} />
+        {/* D-1000000000007 / D-174: while ask expiry is suspended no expire transition can be written, so the card
+            would read 0 on every load; it returns by itself when expiry is turned back on. */}
+        {!ASK_NO_EXPIRY_ENABLED ? <OpsMetric label="Expiries, last 7 days" value={number(baseline.expiries.last7Days)} detail={`${number(baseline.expiries.total)} unclaimed asks expired in the window.`} /> : null}
         <OpsMetric label="Median time to first decision" value={hours(baseline.decisionLatency.medianHours)} detail={baseline.decisionLatency.sampleSize === 0 ? "No first decisions in the window yet." : `${number(baseline.decisionLatency.sampleSize)} asks with an accept, pass or decline.`} />
         <OpsMetric label="90th percentile decision" value={hours(baseline.decisionLatency.p90Hours)} detail="The slow tail a seeker actually feels." />
         <OpsMetric label="External referrers active, 7 days" value={number(baseline.externalReferrers.activeLast7Days)} detail={`${number(baseline.externalReferrers.activeInWindow)} in the whole window. Operator domains excluded.`} />
