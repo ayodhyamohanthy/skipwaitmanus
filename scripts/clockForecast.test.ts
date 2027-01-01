@@ -130,10 +130,13 @@ describe("clockForecast preload", () => {
 
   // #7988: vi.spyOn(Date, "now").mockReturnValue(T) replaces `now` on the real Date. A pinned clock
   // must read T, not T plus the shift, and restoring the original must bring the shifted clock back.
+  // The spy keeps the descriptor's value as its call-through, so that value must be the shifted clock:
+  // reachTelemetry computes `Date.now() + 11 min` inside the spy and read the real time instead.
   it("leaves a replaced Date.now alone and shifts again once it is restored", async () => {
     const script = [
       "const real = () => performance.timeOrigin + performance.now();",
       "const original = Object.getOwnPropertyDescriptor(Date, 'now');",
+      "const callThrough = original.value.call(Date) - real();",
       "const before = Date.now;",
       "Object.defineProperty(Date, 'now', { value: () => 1234, configurable: true, writable: true });",
       "const spied = Date.now();",
@@ -144,15 +147,15 @@ describe("clockForecast preload", () => {
       "const assigned = Date.now();",
       "Date.now = before;",
       "const reassigned = Date.now() - real();",
-      "process.stdout.write(JSON.stringify({ spied, freshWhileSpied, restored, assigned, reassigned }));",
+      "process.stdout.write(JSON.stringify({ spied, callThrough, freshWhileSpied, restored, assigned, reassigned }));",
     ].join("\n");
     const result = await run(process.execPath, ["--require", preload, "-e", script], cleanEnv({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }), 30_000);
     expect(result.status, result.stderr).toBe(0);
-    const p = JSON.parse(result.stdout) as { spied: number; freshWhileSpied: number; restored: number; assigned: number; reassigned: number };
+    const p = JSON.parse(result.stdout) as { spied: number; callThrough: number; freshWhileSpied: number; restored: number; assigned: number; reassigned: number };
     expect(p.spied).toBe(1234);
     expect(p.assigned).toBe(5678);
     // new Date() ignores a Date.now spy without the preload, so it keeps the shifted clock here too.
-    for (const drift of [p.freshWhileSpied, p.restored, p.reassigned]) {
+    for (const drift of [p.callThrough, p.freshWhileSpied, p.restored, p.reassigned]) {
       expect(drift).toBeGreaterThan(DAY_MS - TOLERANCE_MS);
       expect(drift).toBeLessThan(DAY_MS + TOLERANCE_MS);
     }

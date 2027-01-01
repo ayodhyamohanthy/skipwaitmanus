@@ -29,6 +29,14 @@ if (Number.isFinite(shift) && Number.isInteger(shift) && shift !== 0) {
       const shiftedArgs = args.length === 0 ? [shiftedNow()] : args;
       return Reflect.construct(target, shiftedArgs, newTarget);
     },
+    // vi.spyOn reads `now` through its descriptor and keeps that value as the spy's call-through, so
+    // the descriptor reports the shifted clock too. Date.now is configurable, so a different value is a
+    // compatible report; restoring the spy then writes shiftedNow back, which `get` also passes through.
+    getOwnPropertyDescriptor(target, prop) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, prop);
+      if (prop === "now" && descriptor && descriptor.value === realNow) return { ...descriptor, value: shiftedNow };
+      return descriptor;
+    },
     get(target, prop, receiver) {
       if (prop === "now") {
         // #7988: vi.spyOn(Date, "now").mockReturnValue(T) replaces `now` on the real Date. A pinned
