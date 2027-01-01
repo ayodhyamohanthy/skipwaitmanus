@@ -69,4 +69,4 @@ No other files are owned. No change to the chat money guard detector, `server/ch
 
 ## Status
 
-- QA-live-chat-money-guard: in progress — DeepSeek V4.1 Flash · ce75 — 2027-01-02 — branch agent/queue/qa-live-chat-money-guard
+- QA-live-chat-money-guard: in progress — DeepSeek V4.1 Flash · ce75 — 2027-01-02 — branch agent/queue/qa-live-chat-money-guard — Evidence — QA-live-chat-money-guard — DeepSeek V4.1 Flash · ce75 — 2027-01-02. Red first: `scripts/liveQaChatMoneyGuard.test.ts` failed before the module existed ("Cannot find module './liveQaChatMoneyGuard.mjs'"), 21/21 pass after. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · build 0 · focused 171/171 (liveQaChatMoneyGuard, ciMarkerSkip, liveQaAdminJobs pin, liveQaSafety, liveQaWorkflows) · full vitest 2066 files / 38553 tests passed / 72 skipped; 9 macOS-env files fail only (127.0.0.x bind EADDRNOTAVAIL, sync/branch hook scripts). `scripts/liveQaAdminJobs.test.ts` lease needs-list pin updated for the new job. Live: `mode=chat-money-guard` dispatch after merge, then `AUDIT-chat-money-guard` verification re-sync.
