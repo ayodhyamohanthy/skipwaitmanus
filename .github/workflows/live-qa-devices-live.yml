@@ -73,6 +73,11 @@ on:
         required: false
         type: string
         default: ""
+      jobsHistory:
+        description: "Optional: '1' runs the history pass - real document loads up to the length the bounce was caught at, a back navigation, then /jobs as the sixth, plus the no-back and first-entry controls - and records history.length before, at commit and at first read. By hand only."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -331,6 +336,7 @@ jobs:
           NO_SHOW_EXPECTED: ${{ env.NO_SHOW_EXPECTED }}
           DEVICE_BUILD_NAME: skipwait-devices-${{ github.run_id }}
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
+          DEVICE_JOBS_HISTORY: ${{ inputs.jobsHistory }}
         # DEVICE-CONTENTION (owner, 27 Dec 2026): full tier had never been green, and every failure was a timeout at a
         # different step on a different device each night - the shape of sessions competing rather than five defects.
         # `serial=1` runs the same journeys on the same devices one at a time: green means the matrix was contention, and
@@ -357,6 +363,7 @@ jobs:
           EXPECTED_PAGE_COMMIT: ${{ inputs.expectCommit }}
           DEVICE_SERIAL: ${{ inputs.serial }}
           DEVICE_HOME_STALE: ${{ inputs.stale }}
+          DEVICE_JOBS_HISTORY: ${{ inputs.jobsHistory }}
         # A step-level timeout and a closed stdin: run 51230082899's Android step sat in progress for over half an hour
         # with no output, and a tool waiting on a prompt nobody can answer looks exactly like that. The timeout makes the
         # step fail with its log instead of holding the job's whole hour.
