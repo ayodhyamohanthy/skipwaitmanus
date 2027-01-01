@@ -131,17 +131,39 @@ jobs:
           # that killed this step before deployTargetDecision could print its BLOCKED line - a bare exit 1 with no
           # output at all (run 52208019749). `|| target=""` lets the decision below answer an empty target, which it
           # already knows how to do loudly, and the resolver's own reason is on stderr where the log keeps it.
-          target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000) || target=""
-          # D-1241 (25 Dec 2026): no fallback to this run's commit when CI reports no green run on main. A
-          # missing target reaches deployTargetDecision.mjs as an empty --target and is answered `blocked`
-          # (loudly red) instead of silently deploying the queued sha.
-          echo "deploy target: $target"
+          # DEPLOY-honour-dispatched-head (incident #7856; owner fix shape, docs/deploy-target-mismatch.md, 1 Jan 2027):
+          # "resolve-target must either honour the dispatched head or refuse and say why it is not honouring it." The
+          # walk above used to pick the newest journey-tested commit and ship it in the dispatched head's place, and the
+          # verdict step below then turned every such run red after it had already deployed (seven in a row on 1 Jan,
+          # incident #7856). Now the head this run was dispatched for is judged on its own evidence first:
+          #   qualified  its own green run executed the journeys (or an identical tree was tested): ship it;
+          #   pending    its own CI is still running: ship it, and the release gate waits for that run and refuses
+          #              anything but green with the journeys executed, exactly as it does for any target;
+          #   refused    it cannot ship: the run fails here with the reason, naming the newest journey-tested commit a
+          #              person could dispatch instead. That commit is never shipped in the requested head's place.
+          requested="$HEAD_SHA"
           # DEPLOY-requested-vs-resolved (owner, 1 Jan 2027): the pair, printed in one place. A run dispatched for the tip
           # can resolve an older target, ship it, and report success: run 53088125303 was dispatched for 5f3a4353,
           # resolved 3cbd0d76, and every job passed, so production ended up 24 commits behind main while the run looked
           # green. Nothing compared these two values. They are printed here and compared after the deploy by a step that
           # makes the verdict red when they differ.
-          echo "deploy requested: $GITHUB_SHA"
+          echo "deploy requested: $requested"
+          verdict=$(node scripts/releaseTarget.mjs --requested "$requested" --budget-ms 90000) || verdict=""
+          requested_state=$(printf '%s\n' "$verdict" | sed -n 's/^requested_state=//p')
+          requested_why=$(printf '%s\n' "$verdict" | sed -n 's/^requested_why=//p')
+          if [ -z "$requested_state" ]; then
+            requested_state=refused
+            requested_why="the verdict on the requested head could not be read"
+          fi
+          echo "requested head verdict: $requested_state - $requested_why"
+          # The newest journey-tested commit is read only for a refusal, so the refusal can say what would ship.
+          newest=""
+          if [ "$requested_state" = "refused" ] && [ "$live" != "unknown" ]; then
+            newest=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000) || newest=""
+          fi
+          # D-1241 (25 Dec 2026): no fallback to this run's commit when CI reports no green run on main. A
+          # missing target reaches deployTargetDecision.mjs as an empty --target and is answered `blocked`
+          # (loudly red) instead of silently deploying the queued sha.
           # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
           # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its
           # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
@@ -165,17 +187,24 @@ jobs:
           # and letting every later job skip to a green run that deployed nothing. That green-nothing shape is
           # what hid a stale API for hours on 20 Dec 2026 and again tonight.
           live_ancestor=false
-          target_ancestor=false
+          head_ancestor=false
           if [ "$live" != "unknown" ]; then
-            if git merge-base --is-ancestor "$live" "$target" 2>/dev/null; then live_ancestor=true; fi
-            if git merge-base --is-ancestor "$target" "$live" 2>/dev/null; then target_ancestor=true; fi
+            if git merge-base --is-ancestor "$live" "$requested" 2>/dev/null; then live_ancestor=true; fi
+            if git merge-base --is-ancestor "$requested" "$live" 2>/dev/null; then head_ancestor=true; fi
           fi
           decision=$(node scripts/deployTargetDecision.mjs \
-            --live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA" \
-            --live-ancestor-of-target "$live_ancestor" --target-ancestor-of-live "$target_ancestor")
+            --live "$live" --target "$newest" --tip "$tip" --head "$requested" \
+            --requested-state "$requested_state" --requested-why "$requested_why" \
+            --live-ancestor-of-head "$live_ancestor" --head-ancestor-of-live "$head_ancestor")
           is_tip=$(printf '%s\n' "$decision" | sed -n 's/^is_tip=//p')
           blocked=$(printf '%s\n' "$decision" | sed -n 's/^blocked=//p')
           why=$(printf '%s\n' "$decision" | sed -n 's/^reason=//p')
+          # The target every later job builds, gates, migrates, tags and compares is the one the decision chose, and it
+          # is printed from the decision so the line cannot name a commit this run will not ship.
+          target=$(printf '%s\n' "$decision" | sed -n 's/^target=//p')
+          decided=$(printf '%s\n' "$decision" | sed -n 's/^decision=//p')
+          echo "deploy target: $target"
+          echo "decision: $decided"
           {
             echo "tip=$tip"
             echo "live=$live"
@@ -186,10 +215,10 @@ jobs:
           echo "decision: is_tip=$is_tip ($why)"
           if [ "$blocked" = "true" ]; then
             # Loud on purpose: a red run is the only thing a person or the catch-up cannot mistake for a deploy.
-            echo "::error::Deploy API cannot move production: $why. main tip: $tip; resolved target: $target; production: $live. Re-dispatch once main's CI is green, or decide the divergence by hand."
+            echo "::error::Deploy API cannot move production: $why. main tip: $tip; requested head: $requested; production: $live. Re-dispatch once main's CI is green, or decide the divergence by hand."
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-              printf '### Deploy API (Cloudflare Containers)\n- result: **BLOCKED** - %s\n- production: `%s`\n- resolved target: `%s`\n- main tip: `%s`\n' \
-                "$why" "$live" "$target" "$tip" >> "$GITHUB_STEP_SUMMARY"
+              printf '### Deploy API (Cloudflare Containers)\n- result: **BLOCKED** - %s\n- production: `%s`\n- requested head: `%s`\n- newest journey-tested commit (not shipped in its place): `%s`\n- main tip: `%s`\n' \
+                "$why" "$live" "$requested" "${newest:-none}" "$tip" >> "$GITHUB_STEP_SUMMARY"
             fi
             exit 1
           fi
