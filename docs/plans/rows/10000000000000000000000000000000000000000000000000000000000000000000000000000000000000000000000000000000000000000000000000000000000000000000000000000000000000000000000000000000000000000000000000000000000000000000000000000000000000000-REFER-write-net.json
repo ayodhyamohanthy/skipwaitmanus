@@ -1,0 +1,24 @@
+{
+  "id": "REFER-write-net",
+  "title": "The shared referrer write sendJson (referrerApi.ts:57-66) and the workspace settings helper authedJson (capacitySettingsData.ts:33-42) await fetch with no catch, so a dropped connection while a referrer saves /referrer-setup, pauses or resumes on /referrer-home or saves the Setup & capacity form shows the browser's raw Failed to fetch / Load failed in the alert instead of the existing plain offline/network sentences (D-1345, D-153, D-437, D-434)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-write-net.md",
+  "tier": 2,
+  "lane": "refer-write-net",
+  "branch": "agent/queue/refer-write-net",
+  "status": "todo",
+  "syncedTo": "D-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/referrer-home/referrerApi.ts",
+    "client/src/components/referrer/capacitySettingsData.ts",
+    "client/src/components/referrer-home/referrerApi.test.ts",
+    "client/src/components/referrer/capacitySettings.test.tsx",
+    "client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx",
+    "client/src/pages/referrerHome.test.tsx",
+    "docs/plans/REFER-write-net.md",
+    "docs/plans/rows/10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000-REFER-write-net.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in, review, accept on desktop and phone; D-1345, D-057, D-153, D-437, D-434, D-200), 2 Jan 2027, origin/main 28f3d7430f; code, tests, rows and open pull requests read. sendJson (client/src/components/referrer-home/referrerApi.ts:57-66) awaits fetch at :59 with no try/catch (readApiJson at :60 guards only body parsing; a server refusal is a ReferrerApiError at :62); it backs saveReferrerPreferences (client/src/components/referrer-home/referrerData.ts:121-122, PUT /api/referrer-preferences), referralLinkApi.ts:62,66,71, wallPicksApi.ts:41,45, OpenCandidateInterest.tsx:38 and referrerData.ts:418. capacitySettingsData.ts authedJson (:33-42) has the same shape at :35 and backs fetchCapacitySettings (:49-53) and saveCapacitySettings (:78-83). Raw error.message renders in role=alert: GoalReferrerSetup.tsx:167 (/referrer-setup Finish, mutation :95-98; offline guard :170), GoalReferrerHome.tsx:415 (/referrer-home Pause/Resume, mutation :318-320; offline guards :357,412,497), GoalReferrer.tsx:232,255,256,330,355 (setup dialog :182-183 and Setup & capacity :294-295), GoalWallLink.tsx:81 and WallCareersPicksPanel.tsx:43. Plain words already exist: GoalReferrer.tsx:63-70 claimedReadFailureMessage (offline -> You are currently offline. Check your connection and try again.; network TypeError -> Unable to reach the server. Please check your connection and try again.), GoalEmailReviewAction.tsx:88-99, threadApi.ts:21 NETWORK_ERROR. Tests today pin a 500 server message only (referrerHome.test.tsx:191-203); goalReferrerSetup.test.tsx and capacitySettings.test.tsx have no dropped-connection case. Not covered: REFER-access-net (open PR #7931) owns referrerApi.ts getJson and useReferrerAccess.ts and its packet explicitly names sendJson writes as not in scope; REFER-claimed-review-network-error-copy (open PR #7783) owns GoalReferrer.tsx page bodies; REFER-queue-network-copy (open PR #7807) owns MyCompanyInbox.tsx; SEEKER-ask-draft-net-copy owns useAskComposer.tsx. Static proof only; no signed-in live probe. Fix per packet docs/plans/REFER-write-net.md: wrap fetch in sendJson (:59) and authedJson (:35) to throw a plain Error with the existing offline/network sentences via one small helper in referrerApi.ts imported by capacitySettingsData.ts (byte-identical to claimedReadFailureMessage; do not move it out of GoalReferrer.tsx, an open PR owns that file), keep AbortError, server refusals and non-Error fallbacks as today, do not edit getJson/useReferrerAccess.ts (merge origin/main, keep both); red-first tests for both boundaries, GoalReferrerSetup Finish and ReferrerHome Resume alerts with fetch rejecting TypeError(Failed to fetch) plus navigator.onLine false; pnpm check, affected Vitest files, pnpm build, design-token audit, lint-deploy-migrations, check-deploy-triggers; required CI green on exact head. No server, schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal or ranking change. Packet docs/plans/REFER-write-net.md."
+}
