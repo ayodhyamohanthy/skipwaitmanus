@@ -72,17 +72,29 @@ describe("reclaimIdleWorktrees", () => {
     let calls = 0;
     const run = () => { calls += 1; return { status: 0, stdout: "" }; };
     const now = 1_800_000_000_000;
-    expect(reclaimIdleWorktrees({ commonDir, now, run, ...quiet }).ran).toBe(true);
-    expect(reclaimIdleWorktrees({ commonDir, now: now + 60_000, run, ...quiet }).ran).toBe(false);
-    expect(reclaimIdleWorktrees({ commonDir, now: now + WORKTREE_RECLAIM_INTERVAL_MS + 1, run, ...quiet }).ran).toBe(true);
+    expect(reclaimIdleWorktrees({ commonDir, now, run, harness: false, ...quiet }).ran).toBe(true);
+    expect(reclaimIdleWorktrees({ commonDir, now: now + 60_000, run, harness: false, ...quiet }).ran).toBe(false);
+    expect(reclaimIdleWorktrees({ commonDir, now: now + WORKTREE_RECLAIM_INTERVAL_MS + 1, run, harness: false, ...quiet }).ran).toBe(true);
     expect(calls).toBe(2);
   });
 
   it("never fails a pick when the sweep throws or exits non-zero", async () => {
     const { reclaimIdleWorktrees } = await import("./next-task.mjs");
-    const thrown = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, run: () => { throw new Error("spawn failed"); }, ...quiet });
+    const thrown = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, harness: false, run: () => { throw new Error("spawn failed"); }, ...quiet });
     expect(thrown.ran).toBe(false);
-    const failed = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, run: () => ({ status: 2, stdout: "" }), ...quiet });
+    const failed = reclaimIdleWorktrees({ commonDir: tmp(), now: 1, harness: false, run: () => ({ status: 2, stdout: "" }), ...quiet });
     expect(failed).toMatchObject({ ran: true, status: 2 });
+  });
+});
+
+// The guard itself: inside a test harness the sweep must stand down, because the suites that spawn this CLI replace
+// child_process with fixtures and compare exact output.
+describe("reclaimIdleWorktrees in a harness", () => {
+  it("stands down and says why", async () => {
+    const { reclaimIdleWorktrees } = await import("./next-task.mjs");
+    let calls = 0;
+    const result = reclaimIdleWorktrees({ commonDir: mkdtempSync(join(tmpdir(), "reclaim-h-")), now: 1, harness: true, run: () => { calls += 1; return { status: 0 }; }, log: () => {}, err: () => {} });
+    expect(result).toEqual({ ran: false, reason: "test harness" });
+    expect(calls).toBe(0);
   });
 });

@@ -515,10 +515,16 @@ export const WORKTREE_RECLAIM_INTERVAL_MS = 60 * 60 * 1000;
 export function reclaimIdleWorktrees({
   commonDir = commonDirOf(),
   now = Date.now(),
-  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { encoding: "utf8", timeout: 120_000, env: GIT_ENV }),
+  // stdio ignored and a short timeout: the sweep's own output must never join the picker's, which the CLI output-drain
+  // tests compare byte for byte, and a sweep that hangs must not hold a pick.
+  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
   log = console.log,
   err = console.error,
+  harness = Boolean(process.env.VITEST || process.env.NODE_ENV === "test"),
 } = {}) {
+  // Never inside a test harness: the suites that spawn this CLI replace child_process with fixtures and compare exact
+  // output, and a real sweep there is both a lie about what ran and a source of bytes nobody asked for.
+  if (harness) return { ran: false, reason: "test harness" };
   const stamp = path.join(commonDir, "sync-tidy.stamp");
   try {
     const last = Number(readFileSync(stamp, "utf8").trim() || 0);
@@ -532,9 +538,8 @@ export function reclaimIdleWorktrees({
   }
   try {
     const result = run();
-    const out = String(result?.stdout ?? "").trim();
-    if (out) log(out.split("\n").slice(-3).join("\n"));
     if (result?.status !== 0) err(`worktree-reclaim: sync-tidy exited ${result?.status ?? "unknown"}; ignored, a pick must not fail on cleanup`);
+    else log("worktree-reclaim: idle worktrees swept (scripts/sync-tidy.mjs --apply --idle-hours 24)");
     return { ran: true, status: result?.status ?? null };
   } catch (error) {
     err(`worktree-reclaim: ${error instanceof Error ? error.message : String(error)}; ignored, a pick must not fail on cleanup`);
