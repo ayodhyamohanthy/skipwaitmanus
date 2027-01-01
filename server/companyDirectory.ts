@@ -156,7 +156,7 @@ export function createDirectoryListing(resolveSource: () => Promise<CompanyDirec
     ...(options.log ? { log: options.log } : {}),
     load: async () => {
       const source = await resolveSource();
-      const { records, domains } = await listing.read();
+      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
       return { records, domains };
     },
   });
