@@ -322,14 +322,13 @@ jobs:
       # The image's own dist is copied out rather than rebuilt here: same bytes, the same env the image was built
       # with, and no second build that could differ from the artifact under test.
       - name: Give the fixtures the image's own build
-        env:
-          REFERENCE: ${{ needs.image.outputs.reference }}
         run: |
           set -euo pipefail
           echo "infra-dist" > "$RUNNER_TEMP/gate-stage"
-          cid=$(docker create "$REFERENCE")
-          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-          docker cp "$cid:/app/dist" ./dist
+          # Copy out of the container that is already running, not from a tag: this branch deliberately has no
+          # registry reference output (GATE-reference-not-an-output), and an empty one made `docker create` fail with
+          # "invalid reference format" on the first attempt at this step. The running container is the artifact.
+          docker cp deploy-journeys-api:/app/dist ./dist
           if [ ! -f dist/index.js ]; then
             echo "::error title=Gate could not run::the image has no /app/dist/index.js, so the journeys that start their own server cannot run and this shard has no verdict about the site"
             exit 1
