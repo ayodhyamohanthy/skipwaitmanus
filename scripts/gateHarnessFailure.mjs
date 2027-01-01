@@ -31,15 +31,20 @@ export function fixtureSignature(message) {
   return null;
 }
 
-/** Every failed test's error message, walked out of Playwright's JSON report. */
-export function failureMessages(report) {
-  const messages = [];
+/** Every failed test, with its error message and the window it ran in, walked out of Playwright's JSON report. */
+export function failures(report) {
+  const found = [];
   const walk = suite => {
     for (const spec of suite?.specs ?? []) {
       for (const test of spec.tests ?? []) {
         for (const result of test.results ?? []) {
           if (result?.status === "failed" || result?.status === "timedOut" || result?.status === "interrupted") {
-            messages.push(String(result?.error?.message ?? result?.error?.value ?? ""));
+            found.push({
+              message: String(result?.error?.message ?? result?.error?.value ?? ""),
+              startTime: Number(result?.startTime) || 0,
+              duration: Number(result?.duration) || 0,
+              title: `${spec?.file ?? ""} ${spec?.title ?? ""}`.trim(),
+            });
           }
         }
       }
@@ -47,7 +52,25 @@ export function failureMessages(report) {
     for (const child of suite?.suites ?? []) walk(child);
   };
   for (const suite of report?.suites ?? []) walk(suite);
-  return messages;
+  return found;
+}
+
+/** Every failed test's error message. Kept because the classifier's callers and tests read it by name. */
+export function failureMessages(report) {
+  return failures(report).map(failure => failure.message);
+}
+
+/**
+ * GATE-scope-attribution (owner, 1 Jan 2027): a journey that navigated to a route this gate cannot represent failed on
+ * the guard's own page, not on the site. The guard writes one JSON line per refusal with the instant it refused; a
+ * failed test is attributed to the scope gap when a refusal falls inside the window that test ran in. Windows are
+ * widened by two seconds at the end because Playwright records a test's duration without the teardown that follows.
+ */
+export function scopeRefusalsFor(failure, refusals) {
+  if (!failure.startTime) return 0;
+  const from = failure.startTime - 500;
+  const to = failure.startTime + failure.duration + 2000;
+  return refusals.filter(refusal => Number(refusal?.at) >= from && Number(refusal?.at) <= to).length;
 }
 
 /**
@@ -57,37 +80,54 @@ export function failureMessages(report) {
  * The rule is deliberately strict: ONE assertion failure anywhere in the shard keeps the shard a journey failure. A
  * broken site must never be excused by a fixture that also failed to start.
  */
-export function classifyShard(report) {
-  const failures = failureMessages(report);
-  if (!failures.length) return { kind: "none", failures: 0, fixture: 0, reason: "no failed journey in this shard" };
-  const matched = failures.filter(message => fixtureSignature(message) !== null);
-  if (matched.length === failures.length) {
+export function classifyShard(report, { refusals = [] } = {}) {
+  const failed = failures(report);
+  const messages = failed.map(failure => failure.message);
+  const inScope = failed.filter(failure => scopeRefusalsFor(failure, refusals) > 0);
+  if (!messages.length) return { kind: "none", failures: 0, fixture: 0, blocked: 0, scope: 0, reason: "no failed journey in this shard" };
+  const matched = messages.filter(message => fixtureSignature(message) !== null);
+  if (matched.length === messages.length) {
     const example = fixtureSignature(matched[0]);
     return {
       kind: "fixture",
-      failures: failures.length,
+      failures: messages.length,
       fixture: matched.length,
-      reason: `every one of the ${failures.length} failed journeys came from a server that never started (${example}); this shard has no verdict about the site`,
+      scope: inScope.length,
+      reason: `every one of the ${messages.length} failed journeys came from a server that never started (${example}); this shard has no verdict about the site`,
     };
   }
   // GATE-not-every-red-is-an-assertion (1 Jan 2027): the first version called every non-fixture failure "an assertion",
   // and run 53083851124 showed what that costs - 10 of 12 failures in shard 4 were `net::ERR_BLOCKED_BY_CLIENT` on a
   // navigation, which is a browser refusing a request rather than a test asserting something about the page. The count
   // is the same either way, but a reader decides what to fix from the words, so the words now name the class.
-  const other = failures.filter(message => fixtureSignature(message) === null);
+  const scopeMessages = new Set(inScope.map(failure => failure.message));
+  const other = messages.filter(message => fixtureSignature(message) === null && !scopeMessages.has(message));
   const blocked = other.filter(message => BLOCKED_BY_CLIENT.test(message));
   const assertions = other.length - blocked.length;
   const parts = [];
   if (assertions > 0) parts.push(`${assertions} on an assertion`);
   if (blocked.length > 0) parts.push(`${blocked.length} with the browser refusing a navigation (${firstLine(blocked[0])})`);
   if (matched.length > 0) parts.push(`${matched.length} from a server that never started`);
+  if (inScope.length > 0) parts.push(`${inScope.length} on a route this gate cannot represent (${scopeRoutes(refusals).join(" ") || "the guard's page"})`);
   return {
-    kind: "journeys",
-    failures: failures.length,
+    // A shard whose every failure is a route this gate cannot represent has no verdict about the site at all.
+    kind: inScope.length === messages.length ? "scope" : "journeys",
+    failures: messages.length,
     fixture: matched.length,
     blocked: blocked.length,
-    reason: `${failures.length} journeys failed: ${parts.join(", ")}`,
+    scope: inScope.length,
+    reason: `${messages.length} journeys failed: ${parts.join(", ")}`,
   };
+}
+
+/** The routes the guard refused, deduplicated, in the order they first appeared. */
+export function scopeRoutes(refusals) {
+  const seen = [];
+  for (const refusal of refusals) {
+    const path = String(refusal?.path ?? "");
+    if (path && !seen.includes(path)) seen.push(path);
+  }
+  return seen;
 }
 
 /** A navigation the browser itself refused: not a fixture server, and not an assertion about the page either. */
@@ -108,7 +148,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch {
     report = null;
   }
-  const result = report ? classifyShard(report) : { kind: "unknown", failures: 0, fixture: 0, reason: `the report at ${file} could not be read` };
+  let refusals = [];
+  const scopeFile = process.argv[3];
+  if (scopeFile) {
+    try {
+      refusals = readFileSync(scopeFile, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
+    } catch {
+      refusals = [];
+    }
+  }
+  const result = report ? classifyShard(report, { refusals }) : { kind: "unknown", failures: 0, fixture: 0, scope: 0, reason: `the report at ${file} could not be read` };
   process.stdout.write(JSON.stringify(result));
   process.exit(0);
 }

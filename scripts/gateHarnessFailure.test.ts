@@ -76,4 +76,38 @@ describe("GATE-harness-failure: a server that never started is not a broken site
     expect(result.reason).toContain("1 on an assertion");
     expect(result.reason).not.toContain("3 of them on an assertion");
   });
+
+  // GATE-scope-as-a-class (owner, 1 Jan 2027): a journey that navigated to a route this gate cannot represent fails on
+  // the guard's page, not on the site. The guard writes one JSON line per refusal with the instant; a failure is that
+  // class when a refusal falls inside the window the test ran in.
+  it("counts a failure the guard caused as scope, not as an assertion", () => {
+    const timed = at => ({
+      suites: [{ specs: [{ file: "e2e/referrer-sign-in.e2e.ts", title: "signs in", tests: [{ results: [{ status: "failed", startTime: at, duration: 90_000, error: { message: "locator.click: Test timeout of 90000ms exceeded." } }] }] }] }],
+    });
+    const scoped = classifyShard(timed(1_000_000), { refusals: [{ at: 1_045_000, path: "/sign-in" }] });
+    expect(scoped.kind).toBe("scope");
+    expect(scoped.scope).toBe(1);
+    expect(scoped.reason).toContain("route this gate cannot represent (/sign-in)");
+    // The same failure with no refusal in its window is not scope: a broken site must never be excused by the guard.
+    const alone = classifyShard(timed(1_000_000), { refusals: [{ at: 5_000_000, path: "/sign-in" }] });
+    expect(alone.kind).toBe("journeys");
+    expect(alone.scope).toBe(0);
+    // A refusal from another test's window does not count either.
+    expect(classifyShard(timed(1_000_000), { refusals: [{ at: 900_000, path: "/ask" }] }).scope).toBe(0);
+  });
+
+  it("keeps a shard with a container failure a journey failure even when the guard also refused routes", () => {
+    const mixed = {
+      suites: [{ specs: [
+        { file: "e2e/a.e2e.ts", title: "a", tests: [{ results: [{ status: "failed", startTime: 1_000_000, duration: 5_000, error: { message: assertion } }] }] },
+        { file: "e2e/b.e2e.ts", title: "b", tests: [{ results: [{ status: "failed", startTime: 2_000_000, duration: 5_000, error: { message: "locator.click: Test timeout of 90000ms exceeded." } }] }] },
+      ] }],
+    };
+    const result = classifyShard(mixed, { refusals: [{ at: 2_001_000, path: "/ask" }] });
+    expect(result.kind).toBe("journeys");
+    expect(result.failures).toBe(2);
+    expect(result.scope).toBe(1);
+    expect(result.reason).toContain("1 on an assertion");
+    expect(result.reason).toContain("1 on a route this gate cannot represent");
+  });
 });

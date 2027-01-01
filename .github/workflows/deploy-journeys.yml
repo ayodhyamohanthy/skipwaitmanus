@@ -387,7 +387,7 @@ jobs:
           echo "journeys" > "$RUNNER_TEMP/gate-stage"
           # The guard sits in front of the container for the whole run. Its log is printed below whatever the tests do,
           # because the list of routes this gate cannot represent is the useful output of a first run under it.
-          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
+          node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 --scope-log "$RUNNER_TEMP/gate-scope.jsonl" > "$RUNNER_TEMP/gate-route-guard.log" 2>&1 &
           guard_pid=$!
           trap 'kill "$guard_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 40); do
@@ -472,12 +472,19 @@ jobs:
           # verdict and the gate must say "could not run" rather than "the commit is broken". One assertion anywhere
           # keeps it a journey failure, so a broken site can never be excused by a fixture that also failed.
           if [ $status -ne 0 ]; then
-            verdict=$(node scripts/gateHarnessFailure.mjs "$PLAYWRIGHT_JSON_OUTPUT_NAME" || echo '{"kind":"unknown"}')
+            verdict=$(node scripts/gateHarnessFailure.mjs "$PLAYWRIGHT_JSON_OUTPUT_NAME" "$RUNNER_TEMP/gate-scope.jsonl" || echo '{"kind":"unknown"}')
             echo "failure class: $verdict"
             kind=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).kind||""))}catch{process.stdout.write("")}})')
+            # GATE-scope-as-a-class (owner, 1 Jan 2027): the count of failures the guard itself caused, so the evidence can
+            # say "K could not be measured here" instead of folding them into "the commit is broken".
+            echo "failures=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).failures||0))}catch{process.stdout.write("0")}})')" >> "$GITHUB_OUTPUT"
+            echo "scope=$(printf '%s' "$verdict" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).scope||0))}catch{process.stdout.write("0")}})')" >> "$GITHUB_OUTPUT"
             if [ "$kind" = "fixture" ]; then
               echo "infra-fixture" > "$RUNNER_TEMP/gate-stage"
               echo "::error title=Gate could not run::$verdict"
+            fi
+            if [ "$kind" = "scope" ]; then
+              echo "::error title=Gate cannot represent these routes (scope, not a verdict about the site)::$verdict"
             fi
           fi
           exit $status
@@ -489,6 +496,8 @@ jobs:
           TARGET_SHA: ${{ inputs.sha }}
           IMAGE_REFERENCE: skipwait-api-gate:${{ inputs.sha }} (from the build job's artifact)
           JOURNEYS_RAN: ${{ steps.journeys.outputs.ran }}
+          JOURNEYS_FAILED: ${{ steps.journeys.outputs.failures }}
+          JOURNEYS_SCOPE: ${{ steps.journeys.outputs.scope }}
         run: |
           set -uo pipefail
           # The stage file is written before each step that can fail, so it names what was being attempted even when the
@@ -496,7 +505,7 @@ jobs:
           # gate could not run": one is a broken site, the other a broken pipeline.
           stage=$(cat "$RUNNER_TEMP/gate-stage" 2>/dev/null || echo "not-started")
           cat > "$RUNNER_TEMP/gate-outcome.json" <<JSON
-          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}}
+          {"shard": ${SHARD}, "sha": "${TARGET_SHA}", "image": "${IMAGE_REFERENCE}", "stage": "${stage}", "journeysRan": ${JOURNEYS_RAN:-0}, "failed": ${JOURNEYS_FAILED:-0}, "scope": ${JOURNEYS_SCOPE:-0}}
           JSON
           cat "$RUNNER_TEMP/gate-outcome.json"
 

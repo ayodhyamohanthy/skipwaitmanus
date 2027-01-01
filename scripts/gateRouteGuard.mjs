@@ -26,7 +26,7 @@
  *   node scripts/gateRouteGuard.mjs --target http://127.0.0.1:3100 --port 3101 [--allow /extra/prefix]
  */
 import { createServer, request as httpRequest } from "node:http";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 
 /** Path prefixes the Worker answers on the zone, derived from wrangler.jsonc's routes for skipwait.me. */
 export function allowlistFromWrangler(text, zone = "skipwait.me") {
@@ -80,7 +80,11 @@ export function guardServer({ target, allow, log = () => {} }) {
         port: targetUrl.port || 80,
         path: req.url,
         method: req.method,
-        headers: { ...req.headers, host: targetUrl.host },
+        // GATE-transparent-host (1 Jan 2027): the guard forwards the browser's Host, not the container's. Production's
+        // Worker forwards the real host, so a route that builds absolute URLs from it - /sitemap*.xml does exactly that
+        // - was handed the container's own 127.0.0.1:3100 here and answered with URLs for an address no user has. Run
+        // 53083851124 failed company-seo's sitemap assertion on that difference alone.
+        headers: { ...req.headers },
       },
       response => {
         res.writeHead(response.statusCode ?? 502, response.headers);
@@ -109,10 +113,20 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error("gate route guard: wrangler.jsonc yielded no routes for skipwait.me, refusing to guard with an empty allowlist");
     process.exit(1);
   }
+  // GATE-scope-as-a-class (owner, 1 Jan 2027): a refused document used to be a ::warning a human had to notice in a
+  // log. It is a fact about the run, so it is written as one: one JSON line per refusal, with the instant, to the file
+  // the classifier reads, so a journey that failed on a route this gate cannot represent is counted and named apart
+  // from a journey that failed on the site.
+  const scopeLog = arg("scope-log", "");
+  const log = ({ path }) => {
+    const line = { at: Date.now(), path };
+    console.warn(`gate-scope ${JSON.stringify(line)}`);
+    if (scopeLog) appendFileSync(scopeLog, `${JSON.stringify(line)}\n`);
+  };
   guardServer({
     target,
     allow,
-    log: ({ path }) => console.log(`::warning title=Out of scope for the gate::this journey navigated to ${path}, which production serves from Pages; allowlist: ${allow.join(" ")}`),
+    log,
   }).listen(port, "127.0.0.1", () => {
     console.log(`gate route guard on http://127.0.0.1:${port} -> ${target}; allowlist: ${allow.join(" ")}`);
   });

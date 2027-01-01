@@ -3,7 +3,7 @@
 // from outside that refusal looks the same whether the commit is broken or the pipeline is. These pin the distinction,
 // because the person paged reads the reason before anything else and the two have different first moves.
 import { describe, expect, it } from "vitest";
-import { GATE_VERDICT, journeyGateVerdict, main } from "./journeyGateVerdict.mjs";
+import { GATE_VERDICT, gateAnnotation, journeyGateVerdict, main } from "./journeyGateVerdict.mjs";
 
 const SHA = "a".repeat(40);
 const shard = (n: number, stage: string, journeysRan = 0) => ({ shard: n, stage, journeysRan });
@@ -100,5 +100,33 @@ describe("the CLI the workflow runs", () => {
     );
     expect(verdict.kind).toBe(GATE_VERDICT.PASSED);
     expect(summary.join("\n")).toContain("420 journeys");
+  });
+
+  // GATE-scope-as-a-class (owner, 1 Jan 2027): the gate can only measure container routes. A run where every failure
+  // was a route it cannot represent has no verdict about the site, and must not borrow "the commit is broken".
+  it("names a scope-only failure as the gate's own limit, never as a broken commit", () => {
+    const verdict = journeyGateVerdict({
+      imageResult: "success",
+      journeysResult: "failure",
+      outcomes: [
+        { shard: 1, stage: "journeys", journeysRan: 149, failed: 10, scope: 10 },
+        { shard: 2, stage: "journeys", journeysRan: 210, failed: 13, scope: 13 },
+      ],
+    });
+    expect(verdict.kind).toBe(GATE_VERDICT.SCOPE_GAP);
+    expect(verdict.reason).toContain("every failure (23) was on a route this gate cannot represent");
+    expect(verdict.reason).toContain("23 could not be measured here");
+    expect(verdict.reason).not.toContain("the commit is broken");
+    expect(gateAnnotation(verdict)).toContain("scope, not a verdict about the site");
+  });
+
+  it("splits a mixed run into container failures and scope, and still says the commit is broken", () => {
+    const verdict = journeyGateVerdict({
+      imageResult: "success",
+      journeysResult: "failure",
+      outcomes: [{ shard: 3, stage: "journeys", journeysRan: 283, failed: 35, scope: 21 }],
+    });
+    expect(verdict.kind).toBe(GATE_VERDICT.JOURNEYS_FAILED);
+    expect(verdict.reason).toContain("14 failed on container routes and 21 could not be measured here");
   });
 });
