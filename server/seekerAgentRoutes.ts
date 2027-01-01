@@ -461,7 +461,7 @@ import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
 import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
-import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
+import { AgentPaymentError, agentPaymentGrantState, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, ReferralTransitionConflict, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
@@ -531,6 +531,14 @@ export type GrantRow = {
   revokedAt: Date | null;
   lastUsedAt: Date | null;
   createdAt: Date;
+  // AGENT-PAY (D-443): optional on the store row so the list response can carry each agent's payment grant in the
+  // same read; the drizzle store fills them from the same seekerAgentGrants row (BUG-7986).
+  paymentScopes?: unknown;
+  allowPaidBalanceSpend?: boolean;
+  maxReferralsPerGrant?: number;
+  paidReferralsSpent?: number;
+  allowedBands?: unknown;
+  allowedPlanIds?: unknown;
 };
 export type DraftRow = { id: number; grantId: number; userId: number; companySlug: string; targetRoleUrl: string; note: string; jobLevel: number; creditCost: number; status: "draft" | "discarded"; createdAt: Date };
 export type EventRow = { id: number; grantId: number | null; agentName: string; action: string; outcome: "success" | "denied" | "failure"; detail: string | null; createdAt: Date };
@@ -2101,6 +2109,24 @@ const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActi
 });
 const draftView = (row: DraftRow): AgentDraftView => ({ id: row.id, companySlug: row.companySlug, targetRoleUrl: row.targetRoleUrl, note: row.note, jobLevel: row.jobLevel, creditCost: row.creditCost, status: row.status, createdAt: row.createdAt.toISOString() });
 const eventView = (row: EventRow): AgentEventView => ({ id: row.id, agentName: row.agentName, action: row.action, outcome: row.outcome, detail: row.detail, createdAt: row.createdAt.toISOString() });
+
+/**
+ * BUG-7986: the seeker's agent list carries each agent's payment grant in the same response, so /agents renders every
+ * payment panel from this one read instead of firing one GET /api/seeker/agents/:id/payment-grant per agent into the
+ * request pool at once. The pool's queue filled on a many-agent account and the refused session reads came back 401.
+ * Only the signed-in owner's own grants are read here, exactly the state the person route returns.
+ */
+const listGrantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive: boolean) => ({
+  ...grantView(grant, paused, nowMs, autoSendActive),
+  paymentGrant: agentPaymentGrantState({
+    paymentScopes: grant.paymentScopes ?? null,
+    allowPaidBalanceSpend: grant.allowPaidBalanceSpend === true,
+    maxReferralsPerGrant: grant.maxReferralsPerGrant ?? 0,
+    paidReferralsSpent: grant.paidReferralsSpent ?? 0,
+    allowedBands: grant.allowedBands ?? null,
+    allowedPlanIds: grant.allowedPlanIds ?? null,
+  }),
+});
 
 const isoOf = (value: unknown): string | null => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
@@ -12847,7 +12873,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (userId === undefined) return;
     const [grants, paused] = await Promise.all([deps.store.listGrants(userId), deps.store.isPaused(userId)]);
     noStore(res).json({
-      agents: grants.map(g => grantView(g, paused, nowMs(), autoSendOn())),
+      agents: grants.map(g => listGrantView(g, paused, nowMs(), autoSendOn())),
       paused,
       autoSendAvailable: autoSendOn(),
     });

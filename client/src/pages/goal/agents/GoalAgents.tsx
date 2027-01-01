@@ -5,7 +5,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { seekerAgentAccessSchema } from "@shared/seekerAgents";
 import { GoalButton, GoalField, GoalTextInput, GoalNum, GoalStatus, useOnlineStatus } from "@/components/goal";
 import { AssistantLayout, NetworkButton, NextStep, Section } from "../assistants/AssistantLayout";
-import { AgentSpendGrantControls } from "./AgentSpendGrantControls";
+import { AgentSpendGrantControls, type AgentSpendGrantState } from "./AgentSpendGrantControls";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /*
@@ -16,7 +16,7 @@ import { useGoalPageTitle } from "@/pages/goal/pageTitle";
  */
 
 type Limits = { creditsPerAsk: number; creditsPerDay: number; creditsPerWeek: number; asksPerDay: number };
-type Agent = { id: number; name: string; keyPrefix: string; scopes: string[]; limits: Limits; autoSend?: boolean; status: "active" | "paused" | "expired" | "revoked"; expiresAt: string; lastUsedAt: string | null; createdAt: string };
+type Agent = { id: number; name: string; keyPrefix: string; scopes: string[]; limits: Limits; autoSend?: boolean; status: "active" | "paused" | "expired" | "revoked"; expiresAt: string; lastUsedAt: string | null; createdAt: string; paymentGrant?: AgentSpendGrantState };
 type Draft = { id: number; companySlug: string; targetRoleUrl: string; note: string; jobLevel: number; creditCost: number; status: string; createdAt: string };
 type AgentEvent = { id: number; agentName: string; action: string; outcome: string; detail: string | null; createdAt: string };
 
@@ -152,7 +152,7 @@ export default function GoalSeekerAgents() {
     {!loadError && !loading ? <Section title="Granted agents"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><GoalStatus status="queue_new" label={paused ? "All agents paused" : "You control each grant"}/>{agents.length ? <NetworkButton blocked={busy ? "An action is in progress" : undefined} onClick={() => void act(paused ? "/api/seeker/agents/resume-all" : "/api/seeker/agents/pause-all")}>{paused ? "Resume all agents" : "Pause all agents"}</NetworkButton> : null}</div>{!agents.length ? <p className="text-g-body text-g-ink-2">No agents yet. Create a key above when you are ready.</p> : null}<ul>{agents.map(agent => <li key={agent.id} className="border-t border-g-hairline py-5">
       <div className="flex flex-wrap justify-between gap-3"><div className="min-w-0"><h3 className="break-words text-g-label">{agent.name}</h3><p className="mt-1 break-all font-g-mono text-g-mono text-g-ink-3">{agent.keyPrefix}...</p><GoalStatus status={agent.status === "expired" || agent.status === "revoked" ? "expired" : "queue_new"} label={agent.status}/></div><div className="flex flex-wrap items-start gap-2"><GoalButton onClick={() => void openDetail(agent.id)}>{openId === agent.id ? "Hide activity" : "Activity"}</GoalButton>{agent.status === "active" || agent.status === "paused" ? <NetworkButton blocked={busy ? "An action is in progress" : undefined} onClick={() => void act(`/api/seeker/agents/${agent.id}/revoke`)}>Revoke</NetworkButton> : null}</div></div>
       <p className="mt-3 text-g-meta text-g-ink-2">Expires <GoalNum>{fmt(agent.expiresAt)}</GoalNum> · last used <GoalNum>{fmt(agent.lastUsedAt)}</GoalNum></p><p className="mt-2 text-g-meta text-g-ink-2">May: {agent.scopes.join(", ")} · <GoalNum>{agent.limits.creditsPerAsk}</GoalNum> referrals/send, <GoalNum>{agent.limits.creditsPerDay}</GoalNum>/day, <GoalNum>{agent.limits.creditsPerWeek}</GoalNum>/week · <GoalNum>{agent.limits.asksPerDay}</GoalNum> sends/day</p>
-      <AgentSpendGrantControls agentId={agent.id} agentName={agent.name} />
+      <AgentSpendGrantControls agentId={agent.id} agentName={agent.name} initialState={agent.paymentGrant} />
       {autoSendAvailable && agent.scopes.includes("send") ? <div className="mt-3 flex flex-wrap items-center gap-3">
         {agent.autoSend ? <>
           <span className="text-g-meta text-g-ink-1">Auto-send is on</span>

@@ -32,6 +32,8 @@ const grantStateSchema = z.strictObject({
   spentReferrals: z.number().int().min(0),
 });
 type GrantState = z.infer<typeof grantStateSchema>;
+/** The saved payment grant state the seeker's agent list carries per agent (GET /api/seeker/agents). */
+export type AgentSpendGrantState = GrantState;
 
 const paymentGrantPath = (agentId: number) => `/api/seeker/agents/${agentId}/payment-grant`;
 const NO_ACCESS = "Payment controls are not available for this agent yet.";
@@ -45,6 +47,11 @@ export type AgentSpendGrantControlsProps = {
   enabled?: boolean;
   /** Test override for the per-agent endpoint; production uses /api/seeker/agents/:id/payment-grant. */
   endpoint?: string;
+  /**
+   * BUG-7986: the saved state from the /agents list response. When present the panel renders from it and makes no
+   * per-agent GET, so a seeker with many agents no longer fires one request per agent at mount into the request pool.
+   */
+  initialState?: AgentSpendGrantState;
 };
 
 export function AgentSpendGrantControls({
@@ -52,13 +59,14 @@ export function AgentSpendGrantControls({
   agentName,
   enabled = AGENT_PAYMENT_GRANTS_ENABLED,
   endpoint,
+  initialState,
 }: AgentSpendGrantControlsProps) {
   const { getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const path = endpoint ?? paymentGrantPath(agentId);
 
-  const [state, setState] = useState<GrantState | null>(null);
+  const [state, setState] = useState<GrantState | null>(initialState ?? null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,11 +74,11 @@ export function AgentSpendGrantControls({
   const [savedMessage, setSavedMessage] = useState("");
 
   // Draft fields, edited locally and validated with the shared contract before any request.
-  const [spendOn, setSpendOn] = useState(false);
-  const [cap, setCap] = useState(0);
-  const [bands, setBands] = useState<ReferralLevel[]>([]);
-  const [checkoutOn, setCheckoutOn] = useState(false);
-  const [plans, setPlans] = useState<PlanFamilyId[]>([]);
+  const [spendOn, setSpendOn] = useState(initialState?.settings.allowPaidBalanceSpend ?? false);
+  const [cap, setCap] = useState(initialState?.settings.maxReferralsPerGrant ?? 0);
+  const [bands, setBands] = useState<ReferralLevel[]>(() => [...(initialState?.settings.allowedBands ?? [])]);
+  const [checkoutOn, setCheckoutOn] = useState(initialState?.settings.scopes.includes("checkout:prepare") ?? false);
+  const [plans, setPlans] = useState<PlanFamilyId[]>(() => [...(initialState?.settings.allowedPlanIds ?? [])]);
 
   const headers = useCallback(async (): Promise<Record<string, string>> => {
     const token = await fetchToken();
@@ -102,7 +110,8 @@ export function AgentSpendGrantControls({
       setLoading(false);
     }
   }, [enabled, path, headers, applyState]);
-  useEffect(() => { void load(); }, [load]);
+  // BUG-7986: a starter state from the /agents list already holds this agent's saved grant, so no GET is fired at mount.
+  useEffect(() => { if (!initialState) void load(); }, [initialState, load]);
 
   if (!enabled) return null;
 
