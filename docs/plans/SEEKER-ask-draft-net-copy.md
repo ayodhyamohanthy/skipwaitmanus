@@ -50,4 +50,4 @@ The full evidence is in the decision, recorded on origin/main `197dc5c771` (1 Ja
 
 ## Status
 
-- SEEKER-ask-draft-net-copy: registered by CEO review (D-085, D-515 stand-in, the seeker journey search/request/pay focus) on `docs/ceo-review-seeker-ask-draft-net-20270101`. `todo`, no claim or build yet.
+- SEEKER-ask-draft-net-copy: in progress — DeepSeek · 7cc2 — 2027-01-01 — branch agent/queue/seeker-ask-draft-net-copy. Registered by CEO review (D-085, D-515 stand-in, the seeker journey search/request/pay focus) on `docs/ceo-review-seeker-ask-draft-net-20270101`.
