@@ -56,4 +56,5 @@
 
 ## Status
 
+- MONEY-check-agent-checkout-proposals: in progress — DeepSeek · 58d1 — 2027-01-02 — branch agent/queue/money-check-agent-checkout-proposals.
 - MONEY-check-agent-checkout-proposals: todo — registered by CEO review (D-085, D-515 stand-in, money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check) — 2 Jan 2027, origin/main `28f3d7430f`; session `new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2ab6`.
