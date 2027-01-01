@@ -1,0 +1,12 @@
+{
+  "id": "PICKER-review-independence",
+  "title": "A Tier 1 review or landing never goes to a session of the model that built or fixed the work (D-151)",
+  "row": "D-134",
+  "packet": "docs/plans/PICKER-PARALLEL.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-review-independence",
+  "status": "done",
+  "dependsOn": [],
+  "note": "D-151: implemented on main by PR #530 (`ff4e0546`) — `did()` compares models at the review and landing hand-outs, `fixers` counts `Fixed` markers as well as `Fix claim`, and the printed review step names the model and outside-picker checks, with red-first tests in `scripts/nextTask.test.ts` (\"D-151 model-independent reviews and landings\"). Takeover (DeepSeek V4.1 Flash Free · a54e) found no packet item left to build and closed the row without a code change; focused picker tests 159 passed on main `d27959aa`."
+}

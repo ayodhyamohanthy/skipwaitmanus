@@ -1,0 +1,2827 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-24T09:51:51.145Z",
+  "results": [
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "referrer-1280.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Set up as a referrer",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Your private impact",
+          "href": "/referrer/impact",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Preview incoming referral requests",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-390.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Set up as a referrer",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Your private impact",
+          "href": "/referrer/impact",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Preview incoming referral requests",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer",
+      "path": "/referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-320.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Set up as a referrer",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Your private impact",
+          "href": "/referrer/impact",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Preview incoming referral requests",
+          "href": "/refer?returnTo=%2Freferrer",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-home",
+      "path": "/referrer-home",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "referrer-home-1280.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-home",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-home",
+      "path": "/referrer-home",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-home-390.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-home",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-home",
+      "path": "/referrer-home",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-home-320.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-home",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer-setup",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "referrer-setup-1280.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer-setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-setup-390.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-setup",
+      "path": "/referrer-setup",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-setup-320.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "referrer-impact-1280.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer%2Fimpact",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "referrer-impact-390.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Back",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer%2Fimpact",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "referrer-impact",
+      "path": "/referrer/impact",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "referrer-impact-320.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Back",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Overview",
+          "href": "/referrer",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Request queue",
+          "href": "/queue",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Setup & capacity",
+          "href": "/referrer?view=setup",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Freferrer%2Fimpact",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "verify",
+      "path": "/verify",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "verify-1280.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Fverify",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "verify",
+      "path": "/verify",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "verify-390.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Fverify",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "verify",
+      "path": "/verify",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "verify-320.png",
+      "expectHref": "/refer?returnTo=%2Freferrer-setup",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in with work email",
+          "href": "/refer?returnTo=%2Fverify",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Use a passkey",
+          "href": null,
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/refer?returnTo=%2Freferrer-setup",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "settings",
+      "path": "/settings",
+      "viewport": {
+        "width": 1280,
+        "height": 840
+      },
+      "phone": false,
+      "screenshot": "settings-1280.png",
+      "expectHref": "/sign-in",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 36
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "skipwait.me",
+          "href": "/",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Referrals offered",
+          "href": "/wall",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Ask",
+          "href": "/ask",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Refer",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Claim offerBETA",
+          "href": "/plans?offer=early-bird",
+          "testid": "goal-claim-offer-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Region",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Notifications",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "App",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Privacy",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Account",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "See plans in INR",
+          "href": "/plans",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Asia/Kolkata · this deviceAfrica/AbidjanAfrica/AccraAfrica/A",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Dec 24, 2026 · this device8 Oct 2026Oct 8, 20262026-10-08",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Plans",
+          "href": "/plans",
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "settings",
+      "path": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "phone": true,
+      "screenshot": "settings-390.png",
+      "expectHref": "/sign-in",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Region",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Notifications",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "App",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Privacy",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Account",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "See plans in INR",
+          "href": "/plans",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Asia/Kolkata · this deviceAfrica/AbidjanAfrica/AccraAfrica/A",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Dec 24, 2026 · this device8 Oct 2026Oct 8, 20262026-10-08",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Plans",
+          "href": "/plans",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "route": "settings",
+      "path": "/settings",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phone": true,
+      "screenshot": "settings-320.png",
+      "expectHref": "/sign-in",
+      "nestedLinkButton": 0,
+      "nestedButtonLink": 0,
+      "signInLinks": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": false,
+          "box": {
+            "width": 0,
+            "height": 0
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        },
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "visibleSignIn": [
+        {
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true,
+          "box": {
+            "width": 71.6,
+            "height": 44
+          },
+          "nestedInteractive": 0,
+          "tabIndex": 0
+        }
+      ],
+      "overflow": 0,
+      "tabStops": [
+        {
+          "tag": "a",
+          "name": "Skip to main content",
+          "href": "#main-content",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Give a referralWork email only",
+          "href": "/refer",
+          "testid": "goal-give-referral",
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Region",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Notifications",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "App",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Privacy",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "Account",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "See plans in INR",
+          "href": "/plans",
+          "testid": "goal-button",
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Asia/Kolkata · this deviceAfrica/AbidjanAfrica/AccraAfrica/A",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "select",
+          "name": "Dec 24, 2026 · this device8 Oct 2026Oct 8, 20262026-10-08",
+          "href": null,
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Plans",
+          "href": "/plans",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Find",
+          "href": "/explore",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "My referrals",
+          "href": "/requests",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Alerts",
+          "href": "/alerts",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "a",
+          "name": "Inbox",
+          "href": "/inbox",
+          "testid": null,
+          "visible": true
+        },
+        {
+          "tag": "button",
+          "name": "More",
+          "href": null,
+          "testid": null,
+          "visible": true
+        }
+      ],
+      "signInStops": [
+        {
+          "tag": "a",
+          "name": "Sign in",
+          "href": "/sign-in",
+          "testid": "goal-button",
+          "visible": true
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

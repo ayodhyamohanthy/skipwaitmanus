@@ -1,0 +1,29 @@
+{
+  "id": "I18N-language-control",
+  "title": "There is no language control anywhere: /es, /pt-br and / offer no way to change language while the hreflang clusters already name every translated twin; add a route-aware control that offers only languages the current route exists in, else that language's landing (#5837)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/I18N-language-control.md",
+  "tier": 2,
+  "lane": "i18n-language-control",
+  "branch": "agent/queue/i18n-language-control",
+  "status": "done",
+  "syncedTo": "D-1300",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/hreflang.ts",
+    "shared/hreflang.test.ts",
+    "client/src/components/goal/GoalLanguageLinks.tsx",
+    "client/src/components/goal/goalLanguageLinks.test.tsx",
+    "client/src/pages/LocalizedLanding.tsx",
+    "client/src/pages/goal/home/LandingBar.tsx",
+    "client/src/pages/goal/home/landingBar.test.tsx",
+    "client/src/pages/goal/policy/GoalGuidePage.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "docs/plans/I18N-language-control.md",
+    "docs/plans/tasks/1485-I18N-language-control.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-515 stand-in, seeker journey focus: search, request, pay; D-085, D-093, D-430, D-437, D-153, D-434, D-200): issue #5837 (open, 26 Dec 2026 22:19Z). Live browser read 27 Dec 2026 ~09:51 IST (Playwright, 390x844, fresh context, signed out, live web 91dc60d58): / lang=en, 0 selects, no language link; /es lang=en, 0 selects, no language link; /pt-br lang=en, 0 selects, no language link; /hi/job-referral-kaise-maange lang=hi shows twin links 'Read this guide in English', 'Leer en español', 'Ler em português'. shared/hreflang.ts:7-30 already holds HI_TWINS, ES_TWINS, PT_BR_TWINS (including {en:'/',es:'/es'} and {en:'/',ptBr:'/pt-br'}) and hreflangFor(path) (:47-60) returns en/hi/es/pt-BR/x-default, emitted by scripts/prerender-public-pages.tsx and client/src/lib/seo.ts; GoalGuidePage.tsx:60,79-81 is the only place rendering the twin links; LocalizedLanding.tsx:8-16 renders Home inside the locale providers with no language control; LandingBar.tsx has none; GoalLanguagePicker.tsx:42-45 returns null while selectableLanguages().length < 2, shared/i18n/catalog.ts:10-12,189-191 governs visibility by reviewed in shared/languages.ts, es/pt/hi are registered hidden until human review (I18N-es-pt-landing, I18N-hindi); FIRSTVISIT-language-switch (done) keeps the setting honest. Fix per packet: add languageLinksFor(path) in shared/hreflang.ts (twins for a clustered route, otherwise that language's landing), one GoalLanguageLinks component (endonyms, lang, hrefLang, no flags, accessible name Language), render on the two locale landings, the English landing's bar and guide pages; red-first tests in shared/hreflang.test.ts, goalLanguageLinks.test.tsx and landing tests. Not in scope: the html lang reset on /es and /pt-br (separate defect named in #5837), the D-093 reviewed-language gate, new translations, I18N-hindi (owner). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/I18N-language-control.md."
+}

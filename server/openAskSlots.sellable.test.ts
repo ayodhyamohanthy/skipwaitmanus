@@ -13,6 +13,6 @@ describe("slot nudge only names plans that are on sale", () => {
     const slots = openAskSlots(planEntitlementsFor("free"), 3);
     expect(slots).toMatchObject({ cap: 3, full: true, nextPlan: null });
     expect(slotCapNudgeCopy(slots)).toEqual({ title: "Your 3 requests are all open", body: "Wait for an answer to free a slot. Queue position stays equal either way.", cta: null });
-    expect(slotsFullCopy(slots, true).next).toBe("Wait for an answer or withdraw an ask.");
+    expect(slotsFullCopy(slots, true).next).toBe("Wait for an answer or withdraw a request.");
   });
 });

@@ -1,0 +1,21 @@
+{
+  "id": "MATCH-best-bets-posting",
+  "title": "Open the original posting from a Best Bets title on /explore and /jobs and preserve the saved draft until the seeker chooses Ask for a referral (D-562, D-1347)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MATCH-best-bets-posting.md",
+  "tier": 2,
+  "lane": "match-best-bets-posting",
+  "branch": "agent/queue/match-best-bets-posting",
+  "status": "done",
+  "syncedTo": "D-1347",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/home/BestBets.tsx",
+    "client/src/components/home/BestBets.test.tsx",
+    "client/src/pages/bestBets.integration.test.tsx",
+    "docs/plans/MATCH-best-bets-posting.md",
+    "docs/plans/rows/10000-MATCH-best-bets-posting.json"
+  ],
+  "note": "Seeker review, 29 Dec 2026 IST. In 6/6 local clicks the title opened Ask and replaced the saved URL and note in both stores. Reuse GoalJobTitleLink as in regular results. Only explicit Ask should save the prefill. Repeat the desktop and touch fixture and document BrowserStack coverage per packet."
+}

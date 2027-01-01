@@ -8,7 +8,11 @@ import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalSearchInput } from "@/components/goal/GoalSearchInput";
+import { GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import type { CompanyAccess } from "@/components/referrer-home/referrerData";
 import type { WallCareersJob, WallPolicyAnswer } from "@shared/wallCareersPicks";
@@ -175,6 +179,7 @@ export function WallCareersPicksPanel({ access, headingLevel = 2 }: { access: Co
         ) : (
           <>
             <WallPolicyGate answer={policyAnswer} onAnswer={next => { setPolicyAnswer(next); setAlert(""); }} companyName={companyName} />
+            {alert ? <p data-testid="wall-picks-alert" role="alert" className="mt-3 text-g-meta text-g-ink">{alert}</p> : null}
             {policyAnswer === "no" ? null : canTick ? (
               <>
                 <div className="mt-4 grid gap-3 gdesk:grid-cols-[minmax(0,1fr)_220px]">
@@ -199,7 +204,6 @@ export function WallCareersPicksPanel({ access, headingLevel = 2 }: { access: Co
                   <input type="checkbox" className="size-4 shrink-0 accent-g-ink" checked={showFirstName} onChange={event => setShowFirstName(event.target.checked)} />
                   Show my first name on the posts I tick. Otherwise the wall says “a verified employee”.
                 </label>
-                {alert ? <p data-testid="wall-picks-alert" role="alert" className="mt-3 text-g-meta text-g-ink">{alert}</p> : null}
                 {capReached ? (
                   <p data-testid="wall-picks-cap" role="status" className="mt-3 text-g-meta text-g-ink-2">
                     You have <GoalNum>{data.maxOpenPosts}</GoalNum> open posts. Untick one to add another.

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// ALERTS-ui: saved job searches on /alerts. Off by default (no UI, no fetch); when on, each row says what it watches
+// ALERTS-ui: saved job searches on /alerts are on (shared/seekerJobAlerts.ts:7, ALERTS_DIGEST_ENABLED = true).
+// When false there is no UI or fetch; when on, each row says what it watches
 // and its state, pause/resume/delete change a row only on the server's word, and loading, empty, error and offline
 // each say what is true and what to do.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

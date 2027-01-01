@@ -15,6 +15,7 @@ import { sendTransactionalEmail, type TransactionalEmailResult } from "./emailDe
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import { emailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
+import { blockedCounterpartsFailOpen } from "./blockedPairs";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 
 export const DM_NOTIFICATION_DIGEST_JOB = "dm-notification-digest" as const;
@@ -28,6 +29,7 @@ export type DmNotificationOutboxCandidate = {
   id: number;
   messageId: number;
   recipientId: number;
+  senderId: number;
   attemptCount: number;
   readAt: Date | null;
 };
@@ -45,6 +47,8 @@ export type DmNotificationDigestDeps = {
   markSkipped: (ids: readonly number[]) => Promise<void>;
   markFailed: (ids: readonly number[], now: Date, nextAttemptAt: Date) => Promise<void>;
   sendEmail: (input: DmNotificationDigestSendInput) => Promise<Pick<TransactionalEmailResult, "sent" | "reason">>;
+  /** DM-block-enforcement (D-600000000000): the sender ids blocked with the recipient (either direction), fail-open. */
+  blocked: (recipientId: number, senderIds: readonly number[]) => Promise<ReadonlySet<number>>;
   origin: () => string | undefined;
   capture: (error: unknown, context: Record<string, unknown>) => void;
 };
@@ -92,6 +96,7 @@ export async function listDueDmOutbox(now: Date, limit: number): Promise<DmNotif
     id: directMessageNotificationOutbox.id,
     messageId: directMessageNotificationOutbox.messageId,
     recipientId: directMessageNotificationOutbox.recipientId,
+    senderId: messages.senderId,
     attemptCount: directMessageNotificationOutbox.attemptCount,
     readAt: messages.readAt,
   }).from(directMessageNotificationOutbox)
@@ -165,6 +170,12 @@ export async function markDmOutboxFailed(ids: readonly number[], _now: Date, nex
     .where(and(inArray(directMessageNotificationOutbox.id, [...ids]), eq(directMessageNotificationOutbox.status, "leased")));
 }
 
+export async function blockedDmDigestSenders(recipientId: number, senderIds: readonly number[]): Promise<ReadonlySet<number>> {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  return blockedCounterpartsFailOpen(db, recipientId, senderIds, "dm_digest");
+}
+
 const defaultDeps: DmNotificationDigestDeps = {
   enabled: () => emailStepsEnabled(),
   listDue: listDueDmOutbox,
@@ -175,6 +186,7 @@ const defaultDeps: DmNotificationDigestDeps = {
   markSkipped: markDmOutboxSkipped,
   markFailed: markDmOutboxFailed,
   sendEmail: input => sendTransactionalEmail(input),
+  blocked: blockedDmDigestSenders,
   origin: configuredPublicOrigin,
   capture: (error, context) => captureServerError(error, context),
 };
@@ -191,14 +203,32 @@ export function createDmNotificationDigest(overrides: Partial<DmNotificationDige
     const unread = rows.filter(row => row.readAt === null);
     if (readIds.length) await deps.markSkipped(readIds);
     if (!unread.length) return output;
+    const groups = new Map<number, DmNotificationOutboxCandidate[]>();
+    for (const row of unread) groups.set(row.recipientId, [...(groups.get(row.recipientId) ?? []), row]);
+    // DM-block-enforcement (D-600000000000): a message from a sender blocked with the recipient (either direction) is
+    // skipped like a read row — it never counts toward the "You have N unread messages" email.
+    const blockedIds: number[] = [];
+    for (const recipientId of Array.from(groups.keys())) {
+      const items = groups.get(recipientId) ?? [];
+      const senderIds = Array.from(new Set(items.map(item => item.senderId)));
+      let blocked: ReadonlySet<number> = new Set();
+      try { blocked = await deps.blocked(recipientId, senderIds); }
+      catch (error) { deps.capture(error, { job: DM_NOTIFICATION_DIGEST_JOB, recipientId, area: "dm_digest" }); }
+      if (!blocked.size) continue;
+      const visible: DmNotificationOutboxCandidate[] = [];
+      for (const item of items) {
+        if (blocked.has(item.senderId)) blockedIds.push(item.id); else visible.push(item);
+      }
+      if (visible.length) groups.set(recipientId, visible); else groups.delete(recipientId);
+    }
+    if (blockedIds.length) await deps.markSkipped(blockedIds);
+    if (!groups.size) return output;
     const origin = deps.origin();
     if (!origin) {
       const error = new Error("Public origin is not configured (PUBLIC_BASE_URL or WORKOS_REDIRECT_URI); message digests cannot be sent");
       deps.capture(error, { job: DM_NOTIFICATION_DIGEST_JOB });
       throw error;
     }
-    const groups = new Map<number, DmNotificationOutboxCandidate[]>();
-    for (const row of unread) groups.set(row.recipientId, [...(groups.get(row.recipientId) ?? []), row]);
     const recipients = Array.from(groups.keys()).sort((a, b) => a - b);
     const [dayStart, dayEnd] = utcDayBounds(now);
     const sentToday = await deps.hasSentDigestToday(recipients, dayStart, dayEnd);

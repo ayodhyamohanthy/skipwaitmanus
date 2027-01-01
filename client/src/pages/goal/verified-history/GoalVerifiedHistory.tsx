@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalNextStep, useOnlineStatus } from "@/components/goal";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { useGoalTitle } from "@/pages/goal/pageTitle";
 import {
   VERIFIED_HISTORY_EXPIRY_DAYS, VERIFIED_HISTORY_LINK_RULE_LINE, VERIFIED_HISTORY_PRIVACY_LINE,
@@ -112,17 +112,17 @@ export default function GoalVerifiedHistory() {
   );
 
   const frame = (body: ReactNode) => (
-    <main data-skipwait-screen="verified-history" data-goal-page="verified-history" className="g-scope mx-auto w-full max-w-xl pb-10">
+    <div data-skipwait-screen="verified-history" data-goal-page="verified-history" className="g-scope mx-auto w-full max-w-xl pb-10">
       <div className="px-4 pt-6 gdesk:px-5 gdesk:pt-7">{header}</div>
       {!online ? <p role="status" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">You’re offline. Changes cannot be saved until you reconnect.</p> : null}
       <div className="mx-4 my-5 gdesk:mx-5">{body}</div>
-    </main>
+    </div>
   );
 
   if (isLoaded && !isSignedIn) {
     return frame(
       <GoalNextStep reason="Sign in with your work email to see the companies you proved.">
-        <GoalButton variant="primary" asChild><Link href={referrerSignInHref("/verified-history")}>Sign in with your work email</Link></GoalButton>
+        <GoalButton variant="primary" asChild><Link href={referDoorHref("/verified-history")}>Sign in with your work email</Link></GoalButton>
       </GoalNextStep>,
     );
   }
@@ -150,7 +150,7 @@ export default function GoalVerifiedHistory() {
     return frame(
       <>
         <GoalNextStep reason="Verify a work email to add your first company. Each company you prove appears here with the dates of that proof.">
-          <GoalButton variant="primary" asChild><Link href="/verify">Verify your work email</Link></GoalButton>
+          <GoalButton variant="primary" asChild><Link href={`/verify?returnTo=${encodeURIComponent("/verified-history")}`}>Verify your work email</Link></GoalButton>
         </GoalNextStep>
         <div className="mt-4">
           <GoalEmptyState title="No verified work history yet." body="Only companies you proved with a work-email code appear here." />
@@ -182,7 +182,7 @@ export default function GoalVerifiedHistory() {
           <GoalButton variant="ghost" busy={busy === "revoke"} busyLabel="Revoking…" onClick={() => { void revoke(); }}>Revoke link</GoalButton>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <a href={share.url} target="_blank" rel="noopener noreferrer" className="text-g-meta text-g-ink underline underline-offset-[3px]">Open the shared page</a>
+          <a href={share.url} target="_blank" rel="noopener noreferrer" className="g-hit text-g-meta text-g-ink underline underline-offset-[3px]">Open the shared page</a>
           <p role="status" className="text-g-meta text-g-ink-2">{copied ? "Link copied." : "Copy the link to share it. Revoking breaks it at once."}</p>
         </div>
         <p className="mt-2 text-g-meta text-g-ink-3">{VERIFIED_HISTORY_LINK_RULE_LINE}</p>

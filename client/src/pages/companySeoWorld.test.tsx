@@ -15,10 +15,11 @@ const { state, go, read, retry, metadata, access } = vi.hoisted(() => {
   return { state, go: vi.fn(), read: vi.fn(), retry: vi.fn(), metadata: vi.fn(), access };
 });
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access }));
-// These module-boundary mocks preserve the real strict schemas while exercising both dark flags.
+// These module-boundary mocks preserve the real strict schemas while exercising both flags (COMPANY_SEO_ENABLED = true, shared/companySeo.ts:10; DISCOVERED_REQUEST_ENABLED = true, shared/companies.ts:263).
 vi.mock("@shared/companySeo", async importOriginal => ({ ...await importOriginal<typeof CompanySeoModule>(), get COMPANY_SEO_ENABLED() { return state.enabled; } }));
 vi.mock("@shared/companies", async importOriginal => ({ ...await importOriginal<typeof CompaniesModule>(), get DISCOVERED_REQUEST_ENABLED() { return state.requests; } }));
-vi.mock("@/lib/companySeo", () => ({
+vi.mock("@/lib/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/companySeo")>(),
   useCompanySeo: (lookup: CompanySeoModule.CompanySeoLookup) => { read(lookup); return { document: state.document, redirectPath: state.redirect, isPending: state.pending, isError: state.error, error: null, refetch: retry }; },
   useCompanySeoMetadata: (...args: [CompanySeoDocument | undefined, string]) => metadata(...args),
 }));
@@ -99,7 +100,8 @@ describe("worldwide company door consumer edges", () => {
   it("follows the signed-in referrer verdict on the work-email invitation (D-940)", () => {
     access.status = "unverified"; access.access = { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null };
     const unverified = render(<CompanySeoWorldwidePage domain="acme.com" />);
-    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified invitation keeps the company it came from.
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify?company=acme.com");
     unverified.unmount();
     access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
     render(<CompanySeoWorldwidePage domain="acme.com" />);

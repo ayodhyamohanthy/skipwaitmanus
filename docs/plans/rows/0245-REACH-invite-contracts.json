@@ -1,0 +1,25 @@
+{
+  "id": "REACH-invite-contracts",
+  "title": "Weekly invitation arrival contracts: strict schemas for the two invite-origin counts, arrival evidence and honest coverage state (Base, D-450 (5))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REACH-dashboard.md",
+  "tier": 1,
+  "lane": "reach-invite-contracts",
+  "branch": "agent/queue/reach-invite-contracts",
+  "status": "done",
+  "syncedTo": "D-532",
+  "dependsOn": [],
+  "owns": [
+    "shared/reachInvites.ts",
+    "shared/reachInvites.test.ts",
+    "shared/reach.ts",
+    "shared/reach.test.ts",
+    "server/reachRoutes.ts",
+    "server/reachRoutes.test.ts",
+    "docs/plans/REACH-dashboard.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "D-532, packet sections 4.4/5. Lock strict Zod shapes in shared/reachInvites.ts for the two weekly invitation counts (verified referrers who arrived through an invite; seekers who arrived through one), the canonical-person arrival event (authoritative app-supplied arrival time, invitation channel, role evidence) and the coverage state (ok/partial/unavailable with stated coverage, never zero for incomplete attribution); extend shared/reach.ts reachReportSchema additively with the invite field and update server/reachRoutes.ts buildReachReport plus its tests to emit the honest unavailable placeholder when no invitation evidence exists yet. Red-first contract tests: reject extra query/email/userId/IP/hash fields, unsafe counts, wrong week/day, zero-for-incomplete coverage and mismatched totals; valid shapes and unavailable states round-trip. No runtime collection, switch, storage or UI change.",
+  "epic": "ROADMAP"
+}

@@ -50,10 +50,10 @@ describe("open-ask slots contract", () => {
 
   it("writes the kit slots-full sentence with catalog numbers, naming only real options", () => {
     const full = slotsOnSale(ent("free"), 3);
-    expect(slotsFullCopy(full, true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw an ask, or get more slots with Start (8)." });
+    expect(slotsFullCopy(full, true)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer, withdraw a request, or get more slots with Start (8)." });
     expect(slotsFullCopy(full, false)).toEqual({ lead: "All 3 slots are in use.", next: "Wait for an answer or get more slots with Start (8)." });
-    expect(slotsFullCopy(slotsOnSale(ent("land_focus"), 30), true).next).toBe("Wait for an answer, withdraw an ask, or get more slots with Land Sprint (50).");
-    expect(slotsFullCopy(slotsOnSale(ent("land_sprint"), 50), true).next).toBe("Wait for an answer or withdraw an ask.");
+    expect(slotsFullCopy(slotsOnSale(ent("land_focus"), 30), true).next).toBe("Wait for an answer, withdraw a request, or get more slots with Land Sprint (50).");
+    expect(slotsFullCopy(slotsOnSale(ent("land_sprint"), 50), true).next).toBe("Wait for an answer or withdraw a request.");
   });
 
   it("writes the UPGRADE_NUDGES slot-cap moment, saying queue position never changes", () => {
@@ -92,7 +92,7 @@ describe("per-company cap contract (every plan)", () => {
     expect(companyCapReachedSchema.parse(body)).toEqual(body);
     expect(companyCapReachedSchema.safeParse({ ...body, cap: 3 }).success).toBe(false);
     expect(companyCapReachedSchema.safeParse({ ...body, plan: "momentum" }).success).toBe(false);
-    expect(companyCapCopy("acme.com")).toBe("You already have 2 open asks at acme.com. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.");
+    expect(companyCapCopy("acme.com")).toBe("You already have 2 open referral requests at acme.com. Wait for an answer or withdraw one before requesting a referral there again. This limit is the same on every plan.");
   });
 });
 

@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { referralDriveCreateSchema, type PublicReferralDrive } from "@shared/referralDrives";
+
+/** D-1017: the employer-policy door comes before the work-email sign-in (D-508 (5)). */
+const doorHref = (path: string) => `/refer?returnTo=${encodeURIComponent(path)}`;
 
 const { auth, routeState, navigate, access } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, userId: "user-1" as string | null, getToken: async (): Promise<string | null> => "test-token" },
@@ -123,17 +125,17 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     mountDrive();
     await screen.findByText("Backend roles on our payments team");
     const cohost = screen.getByRole("link", { name: "Co-host this drive (colleagues at Acme Labs)" });
-    expect(cohost.getAttribute("href")).toBe(referrerSignInHref(`/drive/${SLUG}`));
-    expect(cohost.getAttribute("href")).toContain("intent=referrer");
+    expect(cohost.getAttribute("href")).toBe(doorHref(`/drive/${SLUG}`));
+    expect(cohost.getAttribute("href")).toContain("returnTo=");
     expect(cohost.getAttribute("href")).toContain(encodeURIComponent(`/drive/${SLUG}`));
   });
 
-  it("an unverified signed-in visitor sees /verify in the co-host section, never the standalone sign-in", async () => {
+  it("an unverified signed-in visitor sees the drive's /verify?returnTo link in the co-host section, never the standalone sign-in", async () => {
     access.current = { status: "unverified", access: UNVERIFIED_ACCESS };
     mountDrive();
     await screen.findByText("Backend roles on our payments team");
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe(`/verify?returnTo=%2Fdrive%2F${SLUG}`);
     expect(verify.getAttribute("href")).not.toContain("intent=referrer");
     expect(screen.queryByRole("link", { name: /Co-host this drive/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
@@ -196,6 +198,17 @@ describe("/drive/:driveSlug (DRIVE-ui)", () => {
     expect(screen.getByRole("button", { name: "Co-host this drive" })).toBeTruthy();
   });
 
+  it("a verify_work_email co-host refusal shows the Verify your work email link keeping this drive and never the raw code", async () => {
+    routes[CO_HOST_API_PATH] = json({ error: "verify_work_email" }, 403);
+    mountDrive();
+    await screen.findByText("Backend roles on our payments team");
+    fireEvent.click(screen.getByRole("button", { name: "Co-host this drive" }));
+    const verify = await screen.findByRole("link", { name: "Verify your work email" });
+    expect(verify.getAttribute("href")).toBe(`/verify?returnTo=%2Fdrive%2F${SLUG}`);
+    expect(document.body.textContent).not.toContain("verify_work_email");
+    expect(screen.queryByRole("button", { name: "Co-host this drive" })).toBeNull();
+  });
+
   it("prefills the company request for an employee-shared role without a link and never invents a URL", async () => {
     mountDrive();
     await screen.findByText("Backend roles on our payments team");
@@ -241,8 +254,8 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     const { container } = mountCreate();
     assertGoalPage(container, CREATE_GOAL_PAGE);
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe(referrerSignInHref("/drives/new"));
-    expect(verify.getAttribute("href")).toContain("intent=referrer");
+    expect(verify.getAttribute("href")).toBe(doorHref("/drives/new"));
+    expect(verify.getAttribute("href")).toContain("returnTo=");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -323,7 +336,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     const { container } = mountCreate();
     assertGoalPage(container, CREATE_GOAL_PAGE);
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
     expect(verify.getAttribute("href")).not.toContain("intent=referrer");
     expect(screen.queryByLabelText("Drive title")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -357,7 +370,7 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     expect(alert.textContent).toContain("Verify your work email before publishing a drive.");
     expect(alert.textContent).not.toContain("verify_work_email");
     const verify = screen.getByRole("link", { name: "Verify your work email" });
-    expect(verify.getAttribute("href")).toBe("/verify");
+    expect(verify.getAttribute("href")).toBe("/verify?returnTo=%2Fdrives%2Fnew");
   });
 
   it("maps rate_limited, operation_conflict and work_email_code_required refusals to plain copy, never raw codes", async () => {
@@ -376,5 +389,26 @@ describe("/drives/new composer (DRIVE-ui)", () => {
     publish();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Confirm your work email with a code to continue."));
     expect(screen.getByRole("alert").textContent).not.toContain("work_email_code_required");
+  });
+
+  it("says plainly when the clipboard rejects or is missing, and keeps the copied label when it resolves", async () => {
+    routes[DRIVE_CREATE_API_PATH] = json(makeDrive({ slug: SLUG }), 201);
+    mountCreate();
+    fillCreateForm();
+    publish();
+    await screen.findByText(`/drive/${SLUG}`);
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Link copied" })).toBeNull();
+    vi.stubGlobal("navigator", {});
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeTruthy();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy drive link" }));
+    expect(await screen.findByRole("button", { name: "Link copied" })).toBeTruthy();
+    expect(screen.queryByText("Copy is unavailable in this browser. Select the drive link and copy it.")).toBeNull();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/drive/${SLUG}`);
   });
 });

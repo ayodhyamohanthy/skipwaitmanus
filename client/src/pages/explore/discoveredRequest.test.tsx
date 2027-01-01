@@ -254,6 +254,20 @@ describe("discovered /ask composer", () => {
     expect(posts(fetchMock)).toHaveLength(0);
   });
 
+  it("tells a signed-out visitor what is missing before the press, and leaves the press enabled (D-45001)", async () => {
+    // 30 Dec 2026: "Sign in and send" showed no reason at all while reasons were empty, so a stranger's press
+    // looked like a broken send. The reason now appears before the press. The press itself stays enabled on
+    // purpose - it saves the prefill and opens /sign-in (D-45001) - so this pins both halves.
+    state.signedIn = false;
+    const fetchMock = stub();
+    saveDiscoveryHandoff(PICK);
+    renderAsk();
+    expect((await screen.findAllByText(/Write your reasons first/)).length).toBeGreaterThan(0);
+    const button = screen.getByRole("button", { name: "Sign in and send" });
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    expect(posts(fetchMock)).toHaveLength(0);
+  });
+
   it.each(["", LINK])("retains the pick, note and optional link through sign-in (%s)", async value => {
     state.signedIn = false;
     const fetchMock = stub();

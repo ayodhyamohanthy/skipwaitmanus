@@ -39,7 +39,9 @@ const response = (questions: ReasonsCoachResponse["questions"], status = 200) =>
 // it mid-test) and, while Referral Circles is on, WARM-first-routing's circle coverage. Those are answered "not
 // found" and recorded; any request outside COMPOSER_READS fails the test, so the drawer gains no unexpected call.
 const COACH_PATH = "/api/ask/reasons-coach";
-const COMPOSER_READS = new Set(["/api/job-link/preview", "/api/circles"]);
+// FUNNEL-drawer-open: opening the drawer reports one closed-set step to the public counter, which is an expected call
+// rather than an unexpected one - the counter is the point of it, and the server answers 204 whether it counted or not.
+const COMPOSER_READS = new Set(["/api/job-link/preview", "/api/circles", "/api/funnel/step"]);
 const fetchMock = vi.fn<typeof fetch>();
 const otherRequests: string[] = [];
 const routedFetch: typeof fetch = (input, init) => {

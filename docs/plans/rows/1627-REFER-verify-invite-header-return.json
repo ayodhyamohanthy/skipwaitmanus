@@ -1,0 +1,21 @@
+{
+  "id": "REFER-verify-invite-header-return",
+  "title": "A colleague who opens a personal invite link (/verify?invite=<code>) signed out loses the verify page on the header Sign in: AppShell's signed-out Sign in goes to /refer?returnTo=%2Freferrer-setup because referrerPageReturnTo keeps only /referrer?request=<n>, while the page's own button keeps /verify?invite=<code> (D-561, D-1362, D-1281, D-1340, D-1356, D-437, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-verify-invite-header-return.md",
+  "tier": 2,
+  "lane": "refer-verify-invite-header-return",
+  "branch": "agent/queue/refer-verify-invite-header-return",
+  "status": "done",
+  "syncedTo": "D-1362",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/appShell.test.tsx",
+    "docs/plans/REFER-verify-invite-header-return.md",
+    "docs/plans/rows/1627-REFER-verify-invite-header-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus: sign-in), 27 Dec 2026, main 3ac26a5ed. Live readback ~16:40Z, signed out, 390x844 and 1280x840 on https://skipwait.me/verify?invite=r7-abcd1234: header Sign in (two links) goes to /refer?returnTo=%2Freferrer-setup, Give a referral goes to bare /refer, body 'Sign in with work email' goes to /refer?returnTo=%2Fverify%3Finvite%3Dr7-abcd1234. GoalInvite.tsx:112 builds every signed-in account's personal invite link as ${origin}/verify?invite=<code> (D-561; server/db.ts:6440-6441 code r<userId>-<8hex>). GoalVerify.tsx:35,39-59,290 reads invite against /^[A-Za-z0-9_-]{1,64}$/, company via normalizeAlertDomain and safe returnTo, and posts inviteCode to /api/company-referrals/verify-work-email; GoalReferrer.tsx:103-108 builds /verify?company=<domain>&returnTo=<safe>. /verify renders in AppShell (App.tsx:220-222); AppShell.tsx:59 computes referrerDoorHref = referDoorHref(referrerPageReturnTo(path+search)); referrerPageReturnTo (referrerSignIn.ts:59-67) keeps only /referrer?request=<n> and returns /referrer-setup otherwise, so /verify loses invite/company/returnTo on the header Sign in and the person lands on /referrer-setup instead of the verify page. PersonalInviteAttribution (App.tsx:433) still stores r<id>-<8hex> codes in sessionStorage and claims them after sign-in, so the personal code is not lost there; a coverage INVITE_CODE carried on /verify?invite= has no such fallback, and a GoalVerifyGate /verify?company=...&returnTo=/referrer?request=n URL loses both. Give a referral on /verify is fixed by D-1340's AppShell giveReferralHref pass (isReferrerSurfacePath('/verify') true). Not covered: rows/ and 115 open PRs checked 27 Dec 2026; D-1281 covers /referrer?request=, D-1340 /referrer?company=&invite=, D-1356 /queue?request=. Fix: extend referrerPageReturnTo with a /verify branch keeping valid invite (INVITE_CODE), company (normalizeAlertDomain) and returnTo (only when safeReturnTo accepts and referrerPageReturnTo keeps it as a request target), fixed order, invalid/unknown params fall back to /referrer-setup; red-first tests in referrerSignIn.test.ts and appShell.test.tsx; no server/API/schema/switch/env/dependency/money/login/identity/privacy/legal/ranking change. Packet docs/plans/REFER-verify-invite-header-return.md. Re-synced to main 2af99eadf after D-1340 landed: AppShell now calls referrerDoorReturnTo (referrerSignIn.ts:88-96) and Give a referral uses the same door target (AppShell.tsx:114), so the /verify branch belongs in referrerDoorReturnTo and referrerPageReturnTo stays unchanged; syncedTo stays D-1362 (no newer decision changes the packet)."
+}

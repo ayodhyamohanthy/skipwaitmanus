@@ -112,8 +112,114 @@ pending. The listing renders, the job drawer opens and the screenshots are in th
 request is the harness's 405 `/api/auth/one-tap/ceremony` artifact. The 1280 sample 2 is the slowest
 (3784/4420 ms) and still inside both budgets.
 
+## PERF-jobs-lcp-live: the remaining live cause and fix (D-925, Refs #3633)
+
+The 21 Dec 2026 report (`f7a79b221`) gave cold LCP of 9,200 ms and usable time of 9,199 ms on
+web `1bec87b3` (API `d9d5eb90d`). The [saved waterfall](../../design/goal-ui/captures/perf-jobs-lcp/live-waterfall-390.json)
+has no release SHA. These are its three 390 × 844 samples, captured by [live.mjs](../../design/goal-ui/captures/perf-jobs-lcp/live.mjs)
+with the Live QA throttle and selector, allowing only GET, HEAD and OPTIONS:
+
+| Live sample | TTFB | Document response end | DOMContentLoaded | LCP | Commit usable |
+|---|---:|---:|---:|---:|---:|
+| 1 (cold `/api/jobs/results`) | 802 ms | 9,255 ms | 9,725 ms | 10,172 ms | 10,170 ms |
+| 2 (warm API) | 885 ms | 942 ms | 4,364 ms | 2,916 ms | 4,834 ms |
+| 3 (warm API) | 831 ms | 971 ms | 4,325 ms | 2,724 ms | 4,791 ms |
+
+`GET /api/jobs/results?offset=0` took 5–8 s cold and ~0.7 s warm. The streamed document waited for
+`readPublicPageJson` (2.5 s timeout, then a retry capped at 6 s). In sample 1 the response ended
+9,255 ms after navigation, 8,453 ms after the first byte. The deferred entry waited for parsing,
+and Live QA checked usability after `domcontentloaded` (`scripts/live-qa-network.mjs`). The warm
+samples left 166–209 ms of the 5,000 ms budget.
+
+The 21 Dec report measured `/assets/index-C5wxhIhz.js` on web `1bec87b3` before the entry split
+(#4126): 367,361 B Brotli (raw 1,182,084 B), with 29 shell assets totalling 461,997 B Brotli.
+The local build had `index-DpJgyIB2.js` at 153,259 B Brotli (raw 550,104 B) and 61 preloaded
+assets totalling 333,623 B Brotli.
+
+### Fix
+
+- `shared/jobsListPageHtml.ts`: the streamed head now carries an inline classic
+  `<script>import("/assets/index-<hash>.js");</script>` immediately before `<div id="root">`
+  (`streamEntryStartScript` / `streamedEntryModule`). A classic inline script runs during parsing, so
+  the app entry's module graph evaluates as soon as it is ready instead of waiting for the document to
+  close; the deferred `<script type="module">` tag later resolves to the already-evaluated module and
+  runs it once. Shells without exactly one same-origin module entry are unchanged.
+- `functions/jobs/index.ts`: `STREAMED_LIST_WAIT_MS = 2000` bounds how long the streamed page holds
+  the document open for the server-rendered list. An answer within 2 s (warm API ~0.7 s) still injects
+  the whole no-JS list, page links, JSON-LD and the same headers; after the bound the shell closes
+  and the app loads its own results. Pages past the end and HEAD keep the full render.
+- No visible content, copy, URL, layout, dependency, switch or schema changed.
+
+### Local slow-4G A/B (21 Dec production build, live API proxy)
+
+Capture: `design/goal-ui/captures/perf-jobs-lcp/capture.mjs`; same throttle (390/1280, 150 ms latency,
+200,000 B/s down, 93,750 B/s up, 4× CPU, cache off, service workers blocked) and selector as Live QA.
+Both capture scripts wait 4 s after the action becomes usable. Live QA waits 1.5 s.
+`PERF_API_DELAY_MS=5000` delays the `/api/jobs/results` answer
+(honouring the read's abort signal), reproducing the measured cold API deterministically.
+
+| Build | Width | LCP (ms) | Commit usable (ms) | Artifacts |
+|---|---|---:|---:|---|
+| before (`PERF_LABEL=before`, cold 5000 ms) | 390 | 9,016; 8,952 | 9,012; 8,949 | `results-cold5000-before.json` |
+| before (`PERF_LABEL=before`, cold 5000 ms) | 1280 | 8,960; 7,648 | 8,949; 8,151 | `results-cold5000-before.json` |
+| fixed (cold 5000 ms) | 390 | 3,332; 3,304 | 3,338; 3,318 | `results-cold5000.json` |
+| fixed (cold 5000 ms) | 1280 | 3,348; 3,336 | 3,357; 3,343 | `results-cold5000.json` |
+| fixed (live API, 3 samples) | 390 | 1,960; 1,908; 1,920 | 3,392; 3,278; 3,297 | `results.json` |
+| fixed (live API, 3 samples) | 1280 | 3,300; 2,220; 1,912 | 3,308; 3,459; 3,303 | `results.json` |
+
+All fixed samples are GREEN (LCP ≤ 4000 ms, commit ≤ 5000 ms). In the cold run the page shows the H1,
+search, filters and skeleton rows at ~3.3 s and fills in when `/api/jobs/results` answers; in the warm
+run the server-rendered list ("2,985 jobs match this search") is in the injected chunk and the page is
+complete. Screenshots: `jobs-390-cold5000-sample1.png`, `jobs-1280-cold5000-sample1.png`,
+`jobs-390-sample1.png`, `jobs-1280-sample1.png` (and the before pair).
+
+Post-merge spot check on the merged head build (`PERF_LABEL=merged`, one sample each): warm 390 LCP
+3,356 / commit 3,360 ms, 1280 LCP 3,328 / commit 3,350 ms; cold 5000 ms 390 LCP 3,332 / commit 3,348 ms,
+1280 LCP 3,336 / commit 3,349 ms (`results-merged.json`, `results-cold5000-merged.json`). The warm 390
+sample this time hit a >2 s `/api/jobs/results` answer, so it exercised the bounded-wait path too and
+still met both budgets.
+
+### Tests
+
+- `shared/jobsListPageHtml.test.ts`: red first — streamed head starts the single same-origin entry module
+  before `#root`, keeps the whole no-JS list in the body; shells with no entry, a foreign URL or two
+  module scripts get no starter.
+- `scripts/jobsListPageFunction.test.ts`: red first — the first chunk carries the entry starter while the
+  API is pending; the page closes at `STREAMED_LIST_WAIT_MS` when the API stays pending, still holding the
+  no-JS list injection for an answer inside the bound.
+- Focused: `shared/jobsListPageHtml.test.ts`, `scripts/jobsListPageFunction.test.ts`,
+  `scripts/routePreload.test.ts`, `scripts/prerenderOutput.test.ts`, `client/src/pages/jobs` — 13 files,
+  289 tests pass; `pnpm check` passes.
+
 ## Unverified
 
 Live acceptance is a signed-in Live QA `network-public` run at 390 on a web release containing the fix
 showing `/jobs` LCP at or below 4000 ms and commit usable at or below 5000 ms; the QA filer closes #3528 on
 that pass (D-409).
+
+## PERF-jobs-lcp-live QA results (D-925)
+
+[PR #4191](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/4191) merged as `9b3e00f04` on 21 Dec 2026 UTC after [CI 50755552069](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50755552069) passed.
+The #3633 pass predates the merge. All six later web builds below contain it.
+The `Live QA (signed in)` workflow [measures `/jobs` before sign-in](../../scripts/live-qa-network.mjs).
+These 390 px slow-4G results cover only the `network-public:/jobs` key used by the [QA filer](../../scripts/qa-file-bugs.mjs).
+
+| Date (UTC) | Network run | Web / API | LCP / usable (ms) | QA filer history |
+|---|---|---|---:|---|
+| 20 Dec | [50683900975](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50683900975) | `baea85aeb` / `0b9d70002` | 2780 / 4150 | [#3633](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3633) pass |
+| 22 Dec | [50938027625](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50938027625) | `916713cd3` / `2685f9e7d` | 3860 / 3865 | [#4355](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4355) pass |
+| 23 Dec | [51263246067](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51263246067) | `ae88c1517` / `88fd0fc24` | 2628 / 4537 | [#4817](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4817) pass |
+| 23 Dec | [51295301206](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51295301206) | `9419cc7d6` / `597bd3963` | 4204 / 4206 | [#4987](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987) first LCP failure |
+| 23 Dec | [51349820955](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51349820955) | `61738f170` / `61738f170` | 4184 / 4182 | [#4987](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987) LCP over budget |
+| 23 Dec | [51372572765](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51372572765) | `21e3717c3` / `c81901947` | 4260 / 4255 | [#4987 bot update](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987#issuecomment-7998911797) LCP over budget |
+| 23 Dec | [51442493831](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51442493831) | `ddc46007` / `2cd4eca1` | 4324 / 4314 | [#4987 bot update](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/4987#issuecomment-8009756979) LCP over budget |
+
+**Still `todo`.** The [latest network summary and `slow--jobs-390.png`](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/51442493831/artifacts/17710285786) show HTTP 200 for `/jobs` and one failure: LCP was 324 ms over budget.
+Only the QA filer can close the issue on a matching pass at 390 on a stable release containing #4191
+(LCP ≤ 4000 ms, usable ≤ 5000 ms; D-409).
+
+**Lab only, 23 Dec 15:49–15:50 UTC.** Same web/API as run 51372572765, Chromium 151, GET only,
+same CDP throttle and 1.5 s wait, three fresh contexts per width. Median TTFB / LCP / Search usable:
+390 px **819 / 3012 / 5125 ms** (Search 5265, 5125, 4810 ms; 2/3 over), 1280 px **857 / 3060 / 4796 ms** (0/3 over).
+All six HTML responses had 50 job links. Each page had 0 Details buttons at the 1.5 s check and 50 after rendering.
+Real-device timing remains unverified: the BrowserStack workflow lacks `/jobs` and this CDP throttle.

@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-status-probes.md",
+  "syncedTo": "D-717",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "OPS-status-probes",
+  "title": "Public /status page and watchdog probe two healthy services as degraded/down: home probe goes through the API binding (404) and email-code-send sends no Origin (403) — use the API binding only for /api/ probes and send a trusted-origin header on POST probes (D-019, D-153, D-212)",
+  "lane": "ops-status-probes",
+  "branch": "agent/queue/ops-status-probes",
+  "owns": [
+    "watchdog/src/core.ts",
+    "watchdog/src/index.ts",
+    "functions/status.ts",
+    "scripts/watchdogCore.test.ts",
+    "scripts/statusPage.test.ts",
+    "docs/plans/OPS-status-probes.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-717 CEO review (D-019, D-153, D-212, D-406, D-443, D-434, D-085): live web/API 46641d085 /status shows Search degraded and Email codes degraded while GET / is 200 with git-commit meta and GET /api/health/ready is 200 ready. functions/status.ts:135-136 passes context.env.API (the skipwaitmanus API Worker service binding in wrangler.toml) to readProbeStatus, which uses it for every probe; src/worker.ts:104-110 allows only /api/*, sitemaps and company SEO paths and answers 404 for /, so the home probe always fails. watchdog/src/index.ts:42-48 and functions/status.ts:77-83 send no Origin or Sec-Fetch-Site on POST probes, so /api/auth/workos/email-code/send answers 403 through isTrustedAuthPost (server/_core/seekerEmailCode.ts:66, server/_core/authPostGuard.ts:37-49) instead of the 400 evaluateProbe expects (watchdog/src/core.ts:124-128); with Origin: https://skipwait.me or Sec-Fetch-Site: same-origin it answers 400 Enter a valid email address. The external watchdog runs the same probe, so it stays down with hourly email-code-send (403) alerts. Add probeRequestHeaders(spec, baseUrl) in watchdog/src/core.ts (Origin for POST), use it in watchdog/src/index.ts and functions/status.ts, use the API binding only for /api/ probes and public fetch (or ASSETS) for home, and add red-first tests in scripts/watchdogCore.test.ts and scripts/statusPage.test.ts. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+}

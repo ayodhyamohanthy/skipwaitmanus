@@ -7,6 +7,7 @@ import { catalogJobs, companies, companyDomains, companyJobSources, jobs, notifi
 import * as db from "../server/db";
 import { databaseReaders } from "../server/adminSupport";
 import { devSignIn, expect, REASONS, REFERRER_COMPANY, resumePdfBuffer, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
 if (!["127.0.0.1", "localhost"].includes(target.hostname) || target.pathname !== "/skipwait") throw new Error("Referral title QA requires the isolated local e2e database");
@@ -66,12 +67,14 @@ for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await referrerPage.setViewportSize({ width, height: 900 });
       await page.goto(`/explore/${company.slug}`);
+      await settleConsent(page);
       const section = page.getByRole("region", { name: "Jobs from the company careers site" });
       const role = section.locator("li").filter({ has: page.getByRole("heading", { name: SOURCE_TITLE, exact: true }) });
       await expect(role).toBeVisible();
       // Wait for the catalogue query so the pick is the existing catalogue job path.
       await expect(section.getByTestId("company-jobs-count")).toBeVisible();
-      await role.getByRole("button", { name: "Ask for a referral", exact: true }).click();
+      // The ask button names the role it asks about (a11y fix), so match the prefix within the row.
+      await role.getByRole("button", { name: /^Ask for a referral/ }).click();
       const drawer = page.getByTestId("goal-drawer");
       await expect(drawer.getByRole("heading", { name: SOURCE_TITLE, exact: true })).toBeVisible();
       for (const [index, placeholder] of [/One result/, /Another result/, /A third reason/].entries()) await drawer.getByPlaceholder(placeholder).fill(REASONS[index]);
@@ -100,6 +103,7 @@ for (const width of [1280, 390]) {
       expect((await fx.select().from(jobs).where(eq(jobs.id, requestRow.jobId)))[0].referralRoleTitle).toBe(TITLE);
 
       await referrerPage.goto("/queue");
+      await settleConsent(referrerPage);
       await referrerPage.getByRole("listitem").filter({ hasText: TITLE }).click();
       await expect(referrerPage.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
       await expect(referrerPage.getByText("Identity and resume are shared after you accept", { exact: true })).toBeVisible();

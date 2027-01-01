@@ -1,0 +1,17 @@
+{
+  "id": "REVIEW-GATE-fetch-parity",
+  "title": "The named CI step \"Review gate (independent Tier 1 pass)\" fetches origin/main (and keeps fetching the review lock) so it evaluates instead of failing open, and a review-only red fails at that step for the D-286/D-291 picker classifier (D-292)",
+  "row": "D-200",
+  "packet": "docs/plans/REVIEW-GATE-fetch-parity.md",
+  "tier": 2,
+  "lane": "process",
+  "branch": "agent/queue/review-gate-fetch-parity",
+  "status": "done",
+  "syncedTo": "D-292",
+  "dependsOn": [],
+  "owns": [
+    "scripts/review-gate.mjs",
+    "scripts/reviewGateFetchParity.test.ts"
+  ],
+  "note": "D-292 (2026-11-07, decided under D-200; cites D-286, D-291, D-032). Measured on PR #878 head e1128076, run 42339003779, typecheck job 128302286336: the named review-gate step printed 'could not run (… invalid object name origin/main) — not failing the branch' and passed, and the Scope check step's internal review-gate call (after queue-gate.mjs ensureOriginMainHistory fetched origin/main) failed the job, so gateOnlyRedFromJobs can never be true on a real run. Fix: a local copy of queue-gate.mjs:15-28 ensureOriginMainHistory in scripts/review-gate.mjs, called before its first origin/main read, keeping the existing review-lock fetch after it. Genuine fetch errors still fail open (scope-check's unchanged internal call is the backstop); definite verdicts fail closed. No change to .github/workflows/ci.yml, scripts/scope-check.mjs, scripts/queue-gate.mjs, any required check or branch protection. Red-first tests in scripts/reviewGateFetchParity.test.ts; live proof on a real gate-only-red Tier 1 PR (the failed step is the review gate alone and the picker prints REVIEW). Lands no parked row."
+}

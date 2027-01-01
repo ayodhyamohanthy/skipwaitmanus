@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import { basicAuthMatches, CHARGEBEE_TOKEN_PACKS, createChargebeeCheckout, isTokenPackId, isTokenQuantity, parseGiftEvent, parsePaidPaymentEvent, parsePaymentSourceEvent, parseRefundEvent, parseSubscriptionEvent, retrieveChargebeeHostedPage, scheduleChargebeeSubscriptionCancellation, tokenPackFromAmount } from "./chargebee";
 import type { TokenRole, VerifiedChargebeeHostedPage } from "./chargebee";
-import { resolveChargebeeRuntime, resolveChargebeeWebhookSecret } from "./chargebeeEnvironment";
+import { resolveBillingEnvironment, resolveChargebeeRuntime, resolveChargebeeRuntimeForEnvironment, resolveChargebeeWebhookSecret } from "./chargebeeEnvironment";
 import { retrieveCheckoutSubscription, subscriptionEventFromCheckoutPage, type RetrievedCheckoutSubscription } from "./chargebeeSubscriptionApi";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
 import { giftClaimRequestSchema } from "../shared/giftSubscriptions";
@@ -12,22 +12,22 @@ import { LEGACY_PACK_SALES_PAUSED, SINGLE_CREDIT_RETIRED_CODE, SINGLE_CREDIT_RET
 import { anyPackAvailableForCurrency, refusalBody, startKitPackCheckout, startKitPlanCheckout, type KitCheckoutDeps } from "./kitCheckout";
 import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isReferrerPurchaseRefused } from "../shared/referrerPurchases";
 import type { RetiredPlanAlertInput } from "./errorAlerting";
-import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
+import { isWebhookProbe, recordWebhookProbeRefused, recordWebhookUnauthorized, WEBHOOK_PROBE_HEADER } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
 
 export type ChargebeeIdentity = { account: { id: number; email?: string | null; name?: string | null }; primaryEmail?: { emailAddress?: string | null } | null };
 
-type SubscriptionCheckoutIntentRow = { hostedPageId: string; checkoutIntentId: string; userId: number; role: "job_seeker" | "referrer"; plan: string; itemPriceId: string; currency: string; status: string; failureReason?: string | null };
+type SubscriptionCheckoutIntentRow = { hostedPageId: string; checkoutIntentId: string; userId: number; role: "job_seeker" | "referrer"; plan: string; itemPriceId: string; currency: string; status: string; failureReason?: string | null; site?: "test" | "live" | null };
 
 type Deps = {
   resolveIdentity: (req: Request) => Promise<ChargebeeIdentity | undefined>;
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> }) => Promise<void>;
   createCheckout?: typeof createChargebeeCheckout;
-  createPaymentIntent: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; tokenCount: number; amount: number; currency: string }) => Promise<unknown>;
+  createPaymentIntent: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; tokenCount: number; amount: number; currency: string; billingSite: "test" | "live" }) => Promise<unknown>;
   fulfillPayment: (input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string; site?: "test" | "live" }) => Promise<unknown>;
-  createSubscriptionIntent?: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change" }) => Promise<unknown>;
+  createSubscriptionIntent?: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change"; site: "test" | "live" }) => Promise<unknown>;
   /** Kit checkout (a 30/90-day pass, Keep warm yearly, a credit pack): availability and provider calls. */
   kitCheckout?: KitCheckoutDeps;
   /** `site` lets the demo TEST webhook apply a TEST-site event through the same handler (D-393). */
@@ -49,6 +49,14 @@ type Deps = {
   applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
   alertUnmatchedPayment?: (input: { eventId: string; invoiceId?: string; hostedPageId?: string; reason: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
+  /**
+   * PAY-invoice-queued (owner, 22 Dec 2026): a paid invoice we cannot tie to anything becomes a durable queue entry,
+   * not only an activity line. Invoice #1 was parked as billing.payment_unmatched at 23:21:05Z and the plan was
+   * granted at 00:00:22Z, and because the park was only a log line nothing could ever go back and resolve it.
+   */
+  enqueueBillingReview?: (input: { eventId: string; eventType?: string; subscriptionId?: string; reason: "unapplied_event" | "unknown_subscription"; detail?: string }) => Promise<unknown>;
+  /** PAY-invoice-reconcile: re-answer parked rows once a subscription lands, so a park that predates it is not stranded. */
+  reconcileBillingReview?: () => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
   recordGiftEvent?: (input: { eventId: string; eventType: string; giftId: string; status: string; receiverEmail?: string; receiverCustomerId?: string; subscriptionId?: string; buyerUserId?: number }) => Promise<{ giftId: string; fulfillmentStatus: string; parked: boolean }>;
   listBuyerGifts?: (buyerUserId: number) => Promise<Array<{ giftId: string; plan: RetiredPlanId | null; currency: string | null; amount: number | null; receiverEmail: string | null; providerStatus: string | null; fulfillmentStatus: string; subscriptionId: string | null; creditedAt: Date | null; createdAt: Date }>>;
@@ -65,7 +73,7 @@ type Deps = {
   createCardValidationPage?: (input: { userId: number; email?: string | null; name?: string | null; origin: string }) => Promise<{ url: string }>;
   /** D-079: a failure to create that page reaches the owner at once (validation is broken until fixed). */
   alertCardValidationPageError?: (error: unknown) => Promise<unknown>;
-  /** BANDED-checkout (D-367): banded plan and extra-referral checkout, behind BANDED_SALES_ENABLED (off). */
+  /** BANDED-checkout (D-367): banded plan and extra-referral checkout, behind BANDED_SALES_ENABLED ("true" in wrangler.jsonc; false is the one-line rollback). */
   banded?: Omit<BandedRouteDeps, "resolveIdentity" | "recordActivity">;
   /** GROUP-payments (§6.5, D-413): durable group payment dispatch; owned=false leaves legacy obligations unchanged. */
   settleGroupPayment?: (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome>;
@@ -131,7 +139,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
           deps: deps.kitCheckout,
         });
         if (!started.ok) return res.status(started.status).json(refusalBody(started));
-        await deps.createPaymentIntent({ hostedPageId: started.checkout.hostedPageId, checkoutIntentId: started.checkoutIntentId, userId: identity.account.id, role: kitPack.data.role, tokenCount: started.price.credits, amount: started.price.amount, currency: started.price.currency });
+        await deps.createPaymentIntent({ hostedPageId: started.checkout.hostedPageId, checkoutIntentId: started.checkoutIntentId, userId: identity.account.id, role: kitPack.data.role, tokenCount: started.price.credits, amount: started.price.amount, currency: started.price.currency, billingSite: started.billingSite });
         record({ actorUserId: identity.account.id, action: "billing.credit_checkout_started", outcome: "success", resourceType: "payment_intent", resourceId: started.checkout.hostedPageId, metadata: { role: kitPack.data.role, packId: kitPack.data.packId, tokenCount: started.price.credits, amount: started.price.amount, currency: started.price.currency, billingCountry: kitPack.data.billingCountry } });
         return res.json({ checkoutUrl: started.checkout.checkoutUrl, hostedPageId: started.checkout.hostedPageId });
       }
@@ -170,7 +178,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         redirectUrl: `${origin}/premium?role=${role}&payment=pending`,
         cancelUrl: `${origin}/premium?role=${role}&payment=cancelled`,
       });
-      await deps.createPaymentIntent({ hostedPageId: checkout.hostedPageId, checkoutIntentId: checkout.checkoutIntentId, userId: identity.account.id, role, tokenCount: pack.tokenCount * quantity, amount: pack.amount * quantity, currency: pack.currency });
+      await deps.createPaymentIntent({ hostedPageId: checkout.hostedPageId, checkoutIntentId: checkout.checkoutIntentId, userId: identity.account.id, role, tokenCount: pack.tokenCount * quantity, amount: pack.amount * quantity, currency: pack.currency, billingSite: runtime?.environment ?? resolveBillingEnvironment() });
       record({ actorUserId: identity.account.id, action: "billing.credit_checkout_started", outcome: "success", resourceType: "payment_intent", resourceId: checkout.hostedPageId, metadata: { role, tokenCount: pack.tokenCount * quantity, amount: pack.amount * quantity, currency: pack.currency, billingCountry } });
       return res.json({ checkoutUrl: checkout.checkoutUrl, hostedPageId: checkout.hostedPageId });
     } catch (error) {
@@ -199,7 +207,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
           deps: deps.kitCheckout,
         });
         if (!started.ok) return res.status(started.status).json(refusalBody(started));
-        await deps.createSubscriptionIntent({ hostedPageId: started.checkout.hostedPageId, checkoutIntentId: started.checkoutIntentId, userId: identity.account.id, role: kitPlan.data.role, plan: started.price.plan, itemPriceId: started.price.itemPriceId, amount: started.price.amount, currency: started.price.currency, billingPeriod: started.price.interval, kind: "new" });
+        await deps.createSubscriptionIntent({ hostedPageId: started.checkout.hostedPageId, checkoutIntentId: started.checkoutIntentId, userId: identity.account.id, role: kitPlan.data.role, plan: started.price.plan, itemPriceId: started.price.itemPriceId, amount: started.price.amount, currency: started.price.currency, billingPeriod: started.price.interval, kind: "new", site: resolveBillingEnvironment() });
         record({ actorUserId: identity.account.id, action: "billing.subscription_checkout_started", outcome: "success", resourceType: "subscription_intent", resourceId: started.checkout.hostedPageId, metadata: { role: kitPlan.data.role, plan: started.price.plan, interval: started.price.interval, amount: started.price.amount, currency: started.price.currency, billingCountry: kitPlan.data.billingCountry } });
         return res.json({ checkoutUrl: started.checkout.checkoutUrl, hostedPageId: started.checkout.hostedPageId });
       }
@@ -364,8 +372,13 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       if (deps.retrieveCheckout) {
         page = await deps.retrieveCheckout(hostedPageId);
       } else {
-        const runtime = resolveChargebeeRuntime(req.hostname);
-        if (!runtime) return res.status(503).json({ error: "Chargebee is not configured" });
+        // RECOVERY-site-from-intent (28 Dec 2026): ask the site that issued this page, not the process current pair.
+        let runtime: ReturnType<typeof resolveChargebeeRuntimeForEnvironment>;
+        try {
+          runtime = resolveChargebeeRuntimeForEnvironment(intent.site ?? resolveBillingEnvironment());
+        } catch {
+          return res.status(503).json({ error: "Chargebee is not configured" });
+        }
         page = await retrieveCheckoutSubscription(runtime, hostedPageId);
       }
       if (!page) return res.json({ status: "pending", summary: await summary() });
@@ -429,7 +442,10 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     const secret = resolveChargebeeWebhookSecret(req.hostname);
     if (!secret || !basicAuthMatches(req.header("authorization"), secret)) {
       // D-212: a drifted secret refuses every refund and renewal; record it (no headers or body) and tell Sentry, throttled.
-      recordWebhookUnauthorized(deps.recordActivity);
+      // PAY-probe-signature: our own probe carries the exact probe header, so its refusal is recorded under the probe
+      // action and never counted as a delivery a provider attempted. The refusal itself is unchanged.
+      if (isWebhookProbe(req.header(WEBHOOK_PROBE_HEADER))) recordWebhookProbeRefused(deps.recordActivity);
+      else recordWebhookUnauthorized(deps.recordActivity);
       return res.status(401).send("Unauthorized");
     }
     const subscription = parseSubscriptionEvent(req.body);
@@ -510,12 +526,32 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         console.error("[Chargebee] subscription entitlement error", error);
         return res.status(500).json({ error: "Subscription synchronization retry required" });
       }
+      // PAY-event-log (owner, 22 Dec 2026): a subscription changing state leaves a trace in the activity log, not only
+      // in the current state. If a customer disputes a cancellation, the moment it changed is the evidence, and until
+      // this row existed the only thing we held was what the wallet says now. One row per event, applied, parked or
+      // dropped, carrying the provider's event id and the outcome so a support read can follow the thread.
+      const eventOutcome = obligations.subscription as { status?: string; reason?: string } | undefined;
+      record({
+        action: "billing.subscription_event",
+        outcome: eventOutcome?.status === "applied" ? "success" : "failure",
+        resourceType: "chargebee_subscription",
+        resourceId: subscription.subscriptionId,
+        metadata: {
+          eventId: subscription.eventId,
+          eventType: subscription.eventType,
+          status: eventOutcome?.status ?? "unknown",
+          reason: eventOutcome?.reason ?? null,
+        },
+      });
       // D-067: an event that was recorded and granted nothing because of its plan reaches a human.
       // A retired Pro/Max item price, or a wallet/intent still stored as Pro/Max (plan_retired), is
       // cancelled and refunded in Chargebee. Any other price skipwait.me cannot place (unsupported_plan,
       // e.g. a renamed item price on a kit subscription) is reviewed under its own neutral label,
       // never called Pro/Max, so nobody refunds a paying kit customer on a wrong label.
       const applied = obligations.subscription as { status?: string; reason?: string } | undefined;
+      // A subscription landing is exactly when a parked invoice can become answerable, so the reconciler runs here as
+      // well as on its hourly sweep: a park that predates the subscription is never left for the next tick alone.
+      if (applied?.status === "applied") void deps.reconcileBillingReview?.().catch(() => undefined);
       const retired = isRetiredPlanItemPrice(subscription.itemPriceId) || applied?.reason === PLAN_RETIRED_CODE;
       const unsupported = !retired && applied?.status === "ignored" && applied.reason === "unsupported_plan";
       // A redelivery of an event already recorded (duplicate) was alerted on its first delivery.
@@ -607,7 +643,13 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // A paid invoice naming a subscription is a PLAN purchase. Bind it through
     // the subscription arm with the resolved ids, so a plan payment credits the
     // plan the same way a pack payment credits credits.
+    // The status is the subscription's own, never a blind "active": a paid invoice can arrive for a
+    // subscription already cancelled upstream (the 21 Dec Rs 229 case, paid 04:50 and cancelled 05:14).
+    // Stamping active there would leave an account looking subscribed forever with nothing to correct it.
+    // When the delivery carries no subscription object, the term is granted as active and left to the
+    // reconciliation check to correct.
     type SubscriptionEventInput = Parameters<NonNullable<typeof deps.applySubscriptionEvent>>[0];
+    const planStatus = subscription?.status ?? "active";
     let planApplied: { status?: string; reason?: string } | undefined;
     if (!groupOwned && payment?.subscriptionId && paidHostedPageId && paidCheckoutIntent && deps.applySubscriptionEvent) {
       handled = true;
@@ -618,7 +660,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
           hostedPageId: paidHostedPageId,
           passThruContent: paidCheckoutIntent,
           subscriptionId: payment.subscriptionId,
-          status: "active",
+          status: planStatus,
           currency: payment.currency as "INR" | "USD",
           currentTermStart: payment.occurredAt,
           // site is the billing ENVIRONMENT ("test" | "live"), not the Chargebee site name.
@@ -626,7 +668,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
         } as unknown as SubscriptionEventInput)) as { status?: string; reason?: string } | undefined;
         obligations.subscription = planApplied;
         if (planApplied?.status === "applied") {
-          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId } });
+          record({ action: "billing.plan_payment_fulfilled", outcome: "success", resourceType: "chargebee_subscription", resourceId: payment.subscriptionId, metadata: { eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: paidHostedPageId, subscriptionStatus: planStatus } });
         } else if (planApplied?.status !== "duplicate") {
           console.error("[Chargebee] plan payment granted nothing", { eventId: payment.eventId, subscriptionId: payment.subscriptionId, reason: planApplied?.reason });
         }
@@ -677,6 +719,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       obligations.payment = { status: "requires_review", reason };
       console.error("[Chargebee] unmatched paid invoice needs review", { eventId: payment.eventId, invoiceId: payment.invoiceId, reason });
       record({ action: "billing.payment_unmatched", outcome: "failure", resourceType: "chargebee_invoice", resourceId: payment.invoiceId ?? payment.eventId, metadata: { eventId: payment.eventId, hostedPageId: payment.hostedPageId, reason, amount: payment.amount, currency: payment.currency } });
+      // The queue row is the durable half and the alert is the immediate half: he asked for failures to reach him at
+      // once, and a row nobody reads is slower than an email, so both fire.
+      void deps.enqueueBillingReview?.({
+        eventId: payment.eventId,
+        eventType: "payment_succeeded",
+        subscriptionId: payment.subscriptionId,
+        reason: "unapplied_event",
+        detail: `unmatched_invoice invoice=${(payment.invoiceId ?? "unknown").slice(0, 24)} amount=${payment.amount} ${payment.currency} reason=${reason}`.slice(0, 80),
+      })?.catch(() => undefined);
       void deps.alertUnmatchedPayment?.({ eventId: payment.eventId, invoiceId: payment.invoiceId, hostedPageId: payment.hostedPageId, reason, paidAmount: payment.amount, paidCurrency: payment.currency });
     }
 

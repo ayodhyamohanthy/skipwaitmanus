@@ -1,0 +1,13 @@
+{
+  "id": "D-107-claim-company",
+  "title": "Free claim-your-company (#384): mailbox link, aggregate-only dashboard, flags off",
+  "row": "D-107",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "company",
+  "branch": "agent/instinct/claim-company",
+  "status": "done",
+  "dependsOn": [
+    "D-104-company-signal"
+  ]
+}

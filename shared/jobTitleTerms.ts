@@ -10,6 +10,7 @@
 // as a regular expression for the database, so the rows it returns are the rows the ranking keeps. A
 // term the title does not say may be the company's own name ("stripe frontend engineer").
 import type { DiscoveredCompany } from "./companies";
+import { buildCompanyTypoIndex, companyTypoBudget } from "./companyTypos";
 
 export const MAX_JOB_TITLE_GROUPS = 8;
 
@@ -37,7 +38,7 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
 /**
  * Reviewed synonym equivalences from docs/plans/P0-search-coverage.md (D-500):
  * - developer = engineer = dev
- * - SDE = software development engineer = software engineer
+ * - SDE = software development engineer = software engineer = swe (SEARCH-swe-prefix-match: "swe" is never "Swedish" or "Sweden")
  * - Sr = senior, Jr = junior
  * - PM = product manager
  * - mgr = manager
@@ -47,11 +48,20 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
  * - design = designer
  * - BA = business analyst
  * - HR = people
+ * - intern = interns = internship (BUG-7438: "intern" is never "Internal" or "International")
+ * - mechanic = mechanics, office = offices, care = carer = caregiver, bar = bartender = barback = barman
+ *   (BUG-7477: never "Mechanical", "Officer", "Career", or a place such as "Barcelona" or "Bareilly")
+ * - car = cars, art = arts = artist, pet = pets, law = lawyer, fire = firefighter, web = website,
+ *   tax = taxation (BUG-7490: never "Care", "Career", "Artificial", "Petaling Jaya", "Lawrence", "Firefly",
+ *   "Webex" or "Taxonomy")
  * Plus common Roman/Arabic level numerals (2 = ii, 3 = iii, 1 = i).
  */
 const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["developer", "engineer", "dev"],
-  ["sde", "software development engineer", "software engineer"],
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" is the everyday short form in live titles ("Technical Lead, SWE",
+  // "Site Reliability Engineer - SWE"), but live GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or
+  // Swedish because "+swe*" read it as a prefix. As a synonym it reads as its own word, never "Swedish" or "Sweden".
+  ["sde", "software development engineer", "software engineer", "swe"],
   ["sr", "senior"],
   ["jr", "junior"],
   ["pm", "product manager"],
@@ -59,10 +69,28 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["qa", "quality assurance", "test"],
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
+  ["it", "information technology"],
   ["ux", "ui", "product designer"],
   ["design", "designer"],
   ["ba", "business analyst"],
   ["hr", "people"],
+  ["intern", "interns", "internship"],
+  // BUG-7477: each first word reads as a whole word, never the start of another one: "mechanic" is not
+  // "Mechanical", "office" is not "Officer", "care" is not "Career", "bar" is not "Barcelona" or "Bareilly".
+  ["mechanic", "mechanics"],
+  ["office", "offices"],
+  ["care", "carer", "caregiver"],
+  ["bar", "bartender", "barback", "barman"],
+  // BUG-7490: each first word reads as a whole word, never the start of another one: "car" is not "Care",
+  // "Career", "Card" or "Carolina", "art" is not "Artificial", "pet" is not "Petaling", "law" is not
+  // "Lawrence" or "Lawful", "fire" is not "Firefly" or "Firewall", "web" is not "Webex", "tax" is not "Taxonomy".
+  ["car", "cars"],
+  ["art", "arts", "artist"],
+  ["pet", "pets"],
+  ["law", "lawyer"],
+  ["fire", "firefighter"],
+  ["web", "website"],
+  ["tax", "taxation"],
   ["2", "ii"],
   ["3", "iii"],
   ["4", "iv"],
@@ -155,18 +183,26 @@ export function queryHasTechnicalSkill(rawQuery: string): boolean {
  * whitespace-separated "at" token is removed, only when a role word sits before it and a word after it;
  * "AT&T" stays one token, "jobs at stripe"/"careers at stripe" (no role word) and every query without
  * "at" are unchanged.
+ * SEARCH-for-connector-query (D-964): the connector "for" is read the same way, including a leading
+ * "for" ("for software engineer", "for stripe"); whole words such as "Forbes" and a bare "for" stay.
  */
 export function stripRoleAtConnector(rawQuery: string): string {
   const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length < 3) return rawQuery;
-  if (!tokens.some(token => token.toLowerCase() === "at")) return rawQuery;
-  const kept: string[] = [];
+  if (tokens.length < 2) return rawQuery;
+  const isConnector = (token: string) => token.toLowerCase() === "at" || token.toLowerCase() === "for";
+  if (!tokens.some(isConnector)) return rawQuery;
+  let connectorTokens = tokens;
   let removed = false;
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]!;
-    if (token.toLowerCase() === "at" && index > 0 && index < tokens.length - 1) {
-      const before = tokens.slice(0, index).filter(word => word.toLowerCase() !== "at");
-      const after = tokens.slice(index + 1).filter(word => word.toLowerCase() !== "at");
+  while (connectorTokens.length > 1 && connectorTokens[0]?.toLowerCase() === "for") {
+    connectorTokens = connectorTokens.slice(1);
+    removed = true;
+  }
+  const kept: string[] = [];
+  for (let index = 0; index < connectorTokens.length; index += 1) {
+    const token = connectorTokens[index]!;
+    if (isConnector(token) && index > 0 && index < connectorTokens.length - 1) {
+      const before = connectorTokens.slice(0, index).filter(word => !isConnector(word));
+      const after = connectorTokens.slice(index + 1).filter(word => !isConnector(word));
       if (before.length > 0 && after.length > 0 && queryHasJobTitleWords(before.join(" "))) {
         removed = true;
         continue;
@@ -185,7 +221,7 @@ export function stripTechnicalSkillTerms(rawQuery: string): string {
 /** Role/title words used to prevent loose worldwide discovery hits (e.g. "SOFEL" or "Salesforce") from turning a title query into `company-name`. */
 export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "engineer", "engineering", "developer", "dev", "software", "sde", "swe",
-  "frontend", "backend", "fullstack", "product", "manager", "mgr", "pm",
+  "frontend", "backend", "fullstack", "product", "project", "manager", "mgr", "pm",
   "designer", "design", "ux", "ui", "data", "scientist", "analyst", "analytics",
   "ba", "ml", "ai", "machine", "learning", "artificial", "intelligence",
   "qa", "quality", "assurance", "test", "testing", "sdet",
@@ -198,6 +234,41 @@ export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "customer", "success", "consultant", "consulting", "research", "researcher",
   "cplusplus", "csharp", "dotnet", "nodejs", "nextjs", "reactjs", "vuejs",
 ]);
+
+/** SEARCH-role-typos: the reviewed role words indexed by the D-498 typo matcher (one edit for 4-6 characters, two for 7+). */
+const ROLE_TYPO_INDEX = buildCompanyTypoIndex(Array.from(JOB_TITLE_VOCABULARY, word => ({ value: word, names: [word] })));
+
+/**
+ * SEARCH-role-typos: the reviewed role word a typed token clearly misspells, or null. Only a whole
+ * token within the D-498 edit budget (none under 4 characters, 1 for 4-6, 2 for 7+) that is a clear
+ * unique match to JOB_TITLE_VOCABULARY is corrected; an exact vocabulary word, a technical skill
+ * term, a short token or an ambiguous typo is left alone. Never invents a role.
+ */
+export function correctedRoleWord(token: string): string | null {
+  const folded = foldTitleLetters(token).replace(/[^a-z0-9]+/g, "");
+  if (!folded || JOB_TITLE_VOCABULARY.has(folded) || isTechnicalSkillTerm(folded)) return null;
+  if (companyTypoBudget(folded.length) < 0) return null;
+  return ROLE_TYPO_INDEX.lookup(folded).corrected;
+}
+
+/**
+ * SEARCH-role-typos: the query with each clearly misspelled role word replaced by its reviewed
+ * vocabulary word, preserving every other word and the typed order; null when nothing is corrected.
+ * A token that is already an exact vocabulary word or a technical skill term is never changed, and
+ * the caller (which has the directory) decides whether the query names a real company.
+ */
+export function correctedRoleTypoQuery(rawQuery: string): string | null {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let changed = false;
+  const corrected = tokens.map(token => {
+    const word = correctedRoleWord(token);
+    if (!word) return token;
+    changed = true;
+    return word;
+  });
+  return changed ? corrected.join(" ") : null;
+}
 
 /** Fold accents, case and whitespace; turn hyphens/slashes into spaces while keeping alphanumeric words. */
 export function normalizeTitleText(value: string): string {

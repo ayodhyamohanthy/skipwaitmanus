@@ -1,0 +1,20 @@
+{
+  "id": "SHELL-developers-header-signin-return",
+  "title": "The /developers page's header Sign in drops the page the seeker is on: GoalDevelopers renders GoalStaticFrame with no signInHref (GoalDevelopers.tsx:40), so the header takes the bare /sign-in default and sign-in lands on /explore instead of /developers — the same gap SHELL-public-header-signin-return (D-1369, PR #6208) fixed for policy pages, seeker guides, /how-it-works, /status, /for-companies and /company/claim, and its evidence and owns omitted /developers (D-1369, D-1349, D-1322, D-153, D-437, D-434, D-200, D-085)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHELL-developers-header-signin-return.md",
+  "tier": 2,
+  "lane": "shell-developers-header-signin-return",
+  "branch": "agent/queue/shell-developers-header-signin-return",
+  "status": "done",
+  "syncedTo": "D-1562",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/developers/GoalDevelopers.tsx",
+    "client/src/pages/goal/developers/developersGoal.test.tsx",
+    "docs/plans/SHELL-developers-header-signin-return.md",
+    "docs/plans/rows/1723-SHELL-developers-header-signin-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in), 28 Dec 2026, origin/main 3deef9155. GoalDevelopers.tsx:40 renders <GoalStaticFrame status='Open to every account'> with no signInHref; Developers.tsx:3-6 lazy-loads GoalDevelopers; App.tsx:277 mounts /developers. GoalStaticFrame.tsx:31 defaults signInHref='/sign-in' and :34 passes it to PublicHeader; PublicNav.tsx:79,82 defaults signInHref='/sign-in' and renders <a href={signInHref}>Sign in</a> (:134-140). Bare /sign-in lands on /explore: seekerReturnTo.ts:5,15-18 SEEKER_DEFAULT_RETURN_TO='/explore'; safeSignInReturnTo (shared/authReturnTo.ts:33-40) rejects only auth pages, root and /pricing (NO_SIGN_IN_LANDING_PATHS :24), so /developers is a valid destination: signInPagePath('/developers','https://skipwait.me') -> /sign-in?returnTo=%2Fdevelopers (:47-50). client/src/lib/staticSignInHref.ts:11 exists from D-1369 (PR #6208 merged f72ad7aec, in main 3deef9155); GoalForCompanies.tsx:137, GoalPricing.tsx:83, GoalPolicyPage.tsx:79, GoalGuidePage.tsx:59, GoalHowItWorks.tsx:18, Status.tsx:20 and CompanyClaim.tsx:76,97 already pass it; GoalDevelopers is the one remaining static public page on GoalStaticFrame without signInHref (HomeSignedIn is the signed-in transition; ReferDoor passes its own door href). Not covered 28 Dec 2026 on main 3deef9155 and open PRs #6304-#6316: no row, packet, decision or open PR names /developers' header Sign in; SHELL-public-header-signin-return (D-1369) names other surfaces only; A11Y-developers-code-region (1052) and AGENT-ACT-developer-apps (1341) are different rows. Fix per packet docs/plans/SHELL-developers-header-signin-return.md: import staticSignInHref from @/lib/staticSignInHref and pass signInHref={staticSignInHref('/developers')} to GoalStaticFrame in GoalDevelopers.tsx; red-first pin in developersGoal.test.tsx that the public /developers header Sign in is /sign-in?returnTo=%2Fdevelopers (fails before: /sign-in), keeping /developer-console and connected-assistant tests green. GoalStaticFrame keeps its bare default; /pricing stays bare by the documented exclusion. No route, API, server, schema, migration, switch, env key, dependency, copy, price, money, login rule, identity, privacy, legal-text or ranking-order change. Packet docs/plans/SHELL-developers-header-signin-return.md."
+}

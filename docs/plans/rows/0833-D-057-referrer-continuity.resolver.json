@@ -1,0 +1,31 @@
+{
+  "id": "D-057-referrer-continuity.resolver",
+  "title": "One email-owner resolver: a later personal email code, password or Google sign-in returns the same canonical person (cutover step 1)",
+  "row": "D-057-referrer-continuity",
+  "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+  "tier": 1,
+  "lane": "d057-continuity-resolver",
+  "branch": "agent/queue/d057-continuity-resolver",
+  "status": "done",
+  "syncedTo": "D-553",
+  "dependsOn": [
+    "D-057-referrer-continuity.linking",
+    "D-057-referrer-continuity.employment"
+  ],
+  "epic": "D-057",
+  "owns": [
+    "server/db.ts",
+    "server/db.loginIdentityLinking.test.ts",
+    "server/db.loginIdentityFastPath.test.ts",
+    "server/db.referrerContinuity.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md",
+    "server/founderAdminRole.test.ts",
+    "docs/plans/DECISION-REVIEW.md",
+    "docs/SYSTEM_MAP.md"
+  ],
+  "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. Closed 2026-12-23: the work landed as PR #2177 merge c8a5eff38b19e72e120a8a6dd72b3082f3db23ec (2026-12-16) after the shared 0137 E2E prerequisite repair; the resolver and its six focused suites are on main. Real-MySQL contention, provider completion and signed-in browser journeys stay with the QA/release rows.",
+  "priority": "P1",
+  "priorityBy": "D-553"
+}

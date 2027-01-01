@@ -1,0 +1,25 @@
+{
+  "id": "D-048-p3-home-signed-in",
+  "title": "W7 home (/) signed-in: seeker -> /explore, verified referrer -> /referrer-home (server verdict); fetch-free loading frame",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-marketing.md",
+  "tier": 2,
+  "lane": "d048-home",
+  "branch": "agent/queue/d048-p3-home-signed-in",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-P-marketing",
+    "D-048-F-flags",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Home.tsx",
+    "client/src/pages/goal/home/**",
+    "client/src/pages/homeSignedIn.goal.test.tsx",
+    "design/goal-ui/captures/home/**"
+  ],
+  "note": "Oct 23 owns reconciliation (coordinator): added D-048-F-flags dependency - both rows edit client/src/pages/Home.tsx; the foundation row lands first and this row adds its switch on top (D-167 one-owner-per-file). Implementation row from the D-048-marketing.md packet (AYO-11 design lane). flag: goalSurfaceOn('home-signed-in'). Waits for D-176-public-claims: both own client/src/pages/Home.tsx, and the small live D-176 fix goes first (landing of the lane packets, Oct 25).",
+  "epic": "D-048-p3"
+}

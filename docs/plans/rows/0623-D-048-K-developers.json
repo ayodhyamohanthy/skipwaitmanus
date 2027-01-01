@@ -1,0 +1,24 @@
+{
+  "id": "D-048-K-developers",
+  "title": "Delete the old developers design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 1,
+  "lane": "d048-retire-developers",
+  "branch": "agent/queue/d048-k-developers",
+  "status": "done",
+  "syncedTo": "D-366",
+  "dependsOn": [
+    "D-048-release-platform"
+  ],
+  "owns": [
+    "client/src/pages/Developers.tsx",
+    "client/src/pages/DeveloperConsole.tsx",
+    "client/src/pages/goal/developers/**",
+    "client/src/pages/systemGalleries.test.tsx",
+    "client/src/pages/developerConsole.test.tsx",
+    "client/src/components/developers/**"
+  ],
+  "note": "Done: protected1342 merge5519d1f80874b50d3677003637ed424cbe03a369; finalCI44589186613,mainCI44590222165,Pages44590222324/releaseverify44591404902 green. Canonical receipt/status1343 merged5cd74ff3. Goal-only lazy exports,2Kit modules removed,shared API/auth/permissions unchanged;33focused tests and30byteidentical1280/390pairs/equal payloads pass. InitialCI failure was missing inline assertiontable/inherited scopefixture; correctedmetadata/newCIgreen,no oldjobrerun or gate/testcodechange. Canonical4cases exactwebSHA/HTTP200,0private reads/writes/errors/overflow;API53e4 CONVERGED/direct404/Sentry2queries0. Existing authwrapper2roles/1nestedbutton limitation retained,no authclick/fixclaim or inventedowner. Single full-local chain reachedheartbeat+Vitest then3600s tooldeadline: incomplete/notgreen,no finaltotals/rerun; observed5unedited-file failureprogress/no cause in local-gate.json. Source/main fullCIpasses remain separate. Premerge reporta6141356 recorded;postmergeCLI refused afterbranchdeletion,no role spoof/recreation. All proof/limits docs/evidence/D-048-K-developers/ and D-048-retire.md;developers remains RELEASED;rollback protectedrevert1342.",
+  "epic": "D-048-p3"
+}

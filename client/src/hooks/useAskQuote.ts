@@ -32,7 +32,8 @@ import type { AcceptedAskCost } from "@shared/acceptedAskCost";
 
 export type AskCostQuote = {
   cost: number;
-  totalAvailable: number;
+  /** Null when the server could not read the balance: the price stands, the balance line is unknown. */
+  totalAvailable: number | null;
   shortfall: number;
   level?: number;
   coverageStatus?: "covered" | "waiting_for_company_coverage";
@@ -118,15 +119,22 @@ export function useAskQuote(url: string, enabled: boolean, options?: UseAskQuote
         coverageStatus?: unknown;
         acceptedCost?: unknown;
       };
-      if (typeof payload.cost !== "number" || typeof payload.totalAvailable !== "number" || typeof payload.shortfall !== "number") return null;
+      if (typeof payload.cost !== "number") return null;
+      // BUG-quote-500: a quote whose balance could not be read still prices the ask; only the balance is unknown.
+      const totalAvailable = typeof payload.totalAvailable === "number" ? payload.totalAvailable : null;
+      const shortfall = typeof payload.shortfall === "number" ? payload.shortfall : 0;
       const acceptedCost = payload.acceptedCost as AcceptedAskCost | undefined;
       // D-193 §5.8: the accepted cost must price the same units the quote charges;
       // a mismatch is an unpriceable ask, never a silently different charge.
-      if (acceptedCost && acceptedCost.units !== payload.cost) return null;
+      // P0 zero-balance: a wallet that cannot fund the ask answers units 0 while the
+      // ask still costs 1 (shortfall 1). That is a price with a gap - "this costs 1 and
+      // you have 0" - not a mismatch, so it must render as a price and a way to get the
+      // referral. Only an allocation claiming MORE units than the quote charges is one.
+      if (acceptedCost && acceptedCost.units > payload.cost) return null;
       return {
         cost: payload.cost,
-        totalAvailable: payload.totalAvailable,
-        shortfall: payload.shortfall,
+        totalAvailable,
+        shortfall,
         ...(typeof payload.level === "number" ? { level: payload.level } : {}),
         ...(typeof payload.coverageStatus === "string" ? { coverageStatus: payload.coverageStatus as "covered" | "waiting_for_company_coverage" } : {}),
         ...(acceptedCost ? { acceptedCost } : {}),

@@ -1,0 +1,26 @@
+{
+  "id": "PICKER-bug-issues",
+  "title": "The picker hands open automated bug issues to agents as fix work ahead of new features (D-409)",
+  "row": "D-212",
+  "packet": "docs/plans/QA-automated-testers.md",
+  "tier": 2,
+  "lane": "picker-bug-issues",
+  "branch": "agent/queue/picker-bug-issues",
+  "status": "done",
+  "syncedTo": "D-412",
+  "dependsOn": [
+    "QA-auto-issues"
+  ],
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/queue-gate.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/scope-check.mjs",
+    "scripts/nextTaskBugIssues.test.ts",
+    "docs/plans/QA-automated-testers.md"
+  ],
+  "note": "Owner D-409, Nov 26: automated testers raise bugs before users hit them. D-412 (7)(c) (Nov 27): scope unchanged; build it next so automated and ai-tester bug issues reach agents.",
+  "epic": "D-212"
+}

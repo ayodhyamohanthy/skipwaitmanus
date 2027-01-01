@@ -4,7 +4,7 @@
 |---|---|
 | Task / tier | `ANALYTICS-mixpanel-live` / Tier 2 |
 | Lane / branch | `analytics-mixpanel-live` / `agent/queue/analytics-mixpanel-live` |
-| Status | todo — the owner added `VITE_MIXPANEL_TOKEN` on 2026-12-20; live proof waits on the Pages deploy (incident #4166) |
+| Status | done — live proof on deployed head `528555206` (bundle token present; consent gate; `landing_view` and `signup_start` at 1280/390; `signup_complete` and `first_qualified_action` unverified live) |
 | Depends on | none |
 | Tracked issue | #3462 (D-715) |
 | Checked | main `ef4667279`, live web `1bec87b3a`, live API `d9d5eb90d`, D-962 |
@@ -137,3 +137,12 @@ redeploy; the sink never loads. No data is stored on our side and there is no se
   with the real library and `api-js.mixpanel.com` intercepted in `docs/qa/mixpanel-live.md` (consent gate,
   `signup_start`, `landing_view` with labels, Essential only and withdrawal silent). Live proof still waits on a Pages
   deploy after the variable (incident #4166).
+- ANALYTICS-mixpanel-live: live proof — new-provider-18/deepseekv4.1-flash-1214 · c24c — 2026-12-21 — branch
+  agent/queue/analytics-mixpanel-live. Deploy Web shipped `528555206` (bundle `assets/index-CI-dO5aH.js`) and incident
+  #4166 closed; the bundle's Mixpanel token reader inlines a non-empty token. Playwright at 1280 and 390: before
+  consent, after "Essential only" and after withdrawal no `cdn.mxpnl.com` script and no event; after "Accept all" the
+  SDK loads and `landing_view` and `signup_start` are sent to `api-js.mixpanel.com` with `source`, `device`,
+  `experiment` and `channel` labels; no email, free text or person id in any payload. `signup_complete` and
+  `first_qualified_action` are unverified live (need a signed-in seeker; demo password is in repository secrets) and
+  are covered by `client/src/lib/mixpanel.test.ts` and the `useAskComposer.tsx:964` call site. Proof:
+  `docs/qa/mixpanel-live.md`.

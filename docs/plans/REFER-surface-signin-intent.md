@@ -103,4 +103,21 @@ Google form, the opposite of the work-email-only rule, at the exact step where s
 
 ## Status
 
+- REFER-surface-signin-intent: done — 9c9fde75c — verified 2026-12-24 (verification re-sync, D-986) by Claude Code · db76.
+  - **The build.** PR #3558 (head `0cc5a3d3c`, exact-head CI 13 passed / 2 skipped) merged as `9c9fde75c`, an ancestor of live web `a9eeb0544`.
+  - **The rule since then.** D-1118 (REFER-appshell-door, done) routes every referrer Sign in through the employer-policy door `/refer?returnTo=…` before the work-email sign-in. So this packet's literal `/sign-in?intent=referrer` destination is now reached through the door.
+  - **Pins on main, updated for the door.**
+    - `loginRule.test.tsx` pins `FindCandidates.tsx` and `AppShell.tsx` (`referDoorHref`).
+    - `findCandidates.test.tsx` covers the signed-out gate (`/refer?returnTo=%2Freferrer%2Ffind-candidates`, no fetch).
+    - `appShell.test.tsx` checks referrer routes, while `/requests` keeps `/sign-in`.
+  - **Live readback, signed out, Playwright on `https://skipwait.me` at 1280×840 and 390×844.**
+    - `/referrer/find-candidates` gate **Sign in** → `/refer?returnTo=%2Freferrer%2Ffind-candidates` → **Continue with work email** → `/sign-in?intent=referrer&returnTo=%2Freferrer%2Ffind-candidates`.
+      - At 1280: **Give a referral** selected, "Company email" `you@company.com`.
+      - At 390: "Sign in with your work email.", "You chose I can refer someone", `you@company.com`.
+    - The `/referrer` header **Sign in** → `/refer?returnTo=%2Freferrer-setup` → `/sign-in?intent=referrer&returnTo=%2Freferrer-setup`, in the same state.
+    - The header **Sign in** on `/referrer-home`, `/verify`, `/referrer-setup`, `/referrer/impact` and `/referrer/find-candidates` is `/refer?returnTo=%2Freferrer-setup`.
+    - The seeker control `/requests` keeps `/sign-in?returnTo=%2Frequests`.
+    - No referrer surface opens the seeker personal-email/Google sign-in.
+  - **Captures:** `design/goal-ui/captures/refer-surface-signin-intent/`.
+  - **Related, but not this row's acceptance:** the nested button-in-link (D-1206) belongs to `REFER-appshell-signin-nesting`.
 - REFER-surface-signin-intent: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2f8d — 2026-12-19 — branch agent/queue/refer-surface-signin-intent

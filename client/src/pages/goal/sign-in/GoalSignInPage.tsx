@@ -7,11 +7,13 @@
 // referrers use their work-email account (code first, with D-494 password or released
 // passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Link } from "wouter";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, Redirect } from "wouter";
+import { useAuth } from "@/_core/auth";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
-import { safeReturnTo } from "@/lib/referrerSignIn";
+import { referDoorHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY, USE_PASSWORD_SIGN_IN_REASON, USE_WORK_EMAIL_CODE_REASON } from "@shared/passwordAuth";
@@ -59,10 +61,32 @@ const COPY: Readonly<Record<Intent, { lead: string; reason: string }>> = {
   },
 };
 
-const LINK = "underline decoration-g-control-edge underline-offset-[3px] transition-colors duration-(--g-dur-hover) ease-g-out hover:decoration-g-ink";
+const LINK = "g-hit underline decoration-g-control-edge underline-offset-[3px] transition-colors duration-(--g-dur-hover) ease-g-out hover:decoration-g-ink";
 
 function searchParam(name: string): string | null {
   return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
+}
+
+/**
+ * REFER-signin-existing-session (D-1421): the live session and referrer verdict when /sign-in is
+ * mounted under its providers. Unit tests that mount the page alone (no AuthProvider or React
+ * Query client) are treated as a signed-out, unverified visit, exactly as before this change.
+ */
+function useSignInSession(): { isLoaded: boolean; isSignedIn: boolean; referrerVerified: boolean } {
+  let session = { isLoaded: false, isSignedIn: false };
+  try {
+    const { isLoaded, isSignedIn } = useAuth();
+    session = { isLoaded, isSignedIn };
+  } catch {
+    /* outside AuthProvider (unit tests): signed-out visit */
+  }
+  let referrerVerified = false;
+  try {
+    referrerVerified = useReferrerAccess().status === "verified";
+  } catch {
+    /* no Auth/Query provider (unit tests): no verified verdict */
+  }
+  return { ...session, referrerVerified };
 }
 
 /** D-406: an emailed sign-in link opens /sign-in with the email and code in the fragment. */
@@ -81,6 +105,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
   useGoalPageTitle("signIn");
+  const { isLoaded, isSignedIn, referrerVerified } = useSignInSession();
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");
@@ -98,9 +123,27 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   }, [link.status]);
   const requestedReturnTo = searchParam("returnTo");
   const referrerReturnTo = safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.referrer);
+  // REFER-signin-role-door (D-1800000; D-508 (5), D-511 (1)): choosing the referrer side on the
+  // shared /sign-in page meets the /refer employer-policy door first, keeping the safe returnTo.
+  // Arriving with ?intent=referrer (the door's own commit destination) keeps the work-email form.
+  const openReferDoor = () => window.location.assign(referDoorHref(referrerReturnTo));
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
   // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
   const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
+  // REFER-signin-existing-session (D-1421, amended): a /sign-in visit opened with an already
+  // verified referrer session skips the form and lands where a completed sign-in goes. Only the
+  // state on arrival counts: a session that becomes signed in during this visit keeps the form's
+  // own save steps (GoalReferrerCodeForm / GoalSeekerForm). A signed-in session whose referrer
+  // verdict is not "verified" (unverified, code_required, checking, error) keeps the work-email
+  // form, because the share, invite and email-review step-up panels send it here to verify a work
+  // email by code and a redirect would loop back to the same panel. The seeker side, the passkey
+  // completion load, the emailed-link confirm and signed-out rendering stay unchanged.
+  const arrivedSignedIn = useRef<boolean | null>(null);
+  if (isLoaded && arrivedSignedIn.current === null) arrivedSignedIn.current = Boolean(isSignedIn);
+  const existingSession = arrivedSignedIn.current === true;
+  const linkAtArrival = useRef<EmailedLinkState>(link);
+  const passkeyCompletion = searchParam("completion") === "passkey";
+  const existingSessionRedirect = existingSession && !passkeyCompletion && linkAtArrival.current.status === "absent" && intent === "referrer" && referrerVerified ? referrerReturnTo : null;
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
@@ -115,13 +158,18 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
 
   // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
   // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.
-  if (searchParam("completion") === "passkey") {
+  if (passkeyCompletion) {
     return (
       <div className="g-scope min-h-dvh bg-g-canvas px-4 py-8 font-g-sans text-g-ink gdesk:py-14">
         <GoalPostSignInCompletion search={typeof window === "undefined" ? "" : window.location.search} />
       </div>
     );
   }
+
+  // REFER-signin-existing-session (D-1421, amended): only a verified referrer session that arrived
+  // on the referrer intent lands on the destination a completed sign-in uses; the same-site path
+  // is the referrer returnTo the page already computed with safeReturnTo.
+  if (existingSessionRedirect) return <Redirect to={existingSessionRedirect} replace />;
 
   if (compact) {
     const choosing = !roleChosen && link.status === "absent";
@@ -132,7 +180,10 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
         {choosing ? (
           <div role="group" aria-label="I am here to" className="mt-6 grid gap-3">
             {SIDES.map(({ id, Icon }) => (
-              <button key={id} type="button" onClick={() => { setIntent(id); setRoleChosen(true); }}
+              <button key={id} type="button" onClick={() => {
+                if (id === "referrer") openReferDoor();
+                else { setIntent(id); setRoleChosen(true); }
+              }}
                 className="flex min-h-20 items-center gap-3 rounded-g-tile border border-g-control-edge p-4 text-left hover:bg-g-surface-hover">
                 <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
                 <span><span className="block text-g-label">{id === "seeker" ? "I want a referral" : "I can refer someone"}</span>
@@ -181,7 +232,10 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
               key={id}
               type="button"
               aria-pressed={selected}
-              onClick={() => setIntent(id)}
+              onClick={() => {
+                if (id !== "referrer") { setIntent(id); return; }
+                if (intent !== "referrer") openReferDoor();
+              }}
               className={cn(
                 "relative min-h-11 rounded-g-tile border p-4 text-left transition-colors duration-(--g-dur-hover) ease-g-out",
                 selected ? "border-g-ink bg-g-surface-selected" : "border-g-control-edge bg-g-surface hover:bg-g-surface-hover",

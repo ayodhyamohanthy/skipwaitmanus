@@ -1,0 +1,20 @@
+{
+  "id": "FLAGS-report-defaults",
+  "title": "GET /api/flags reports REASONS_COACH_ENABLED and REFERRER_CONTINUITY_ENABLED as true from source constant where neither env nor build is set, while their declarations resolve runtimeFlag(..., false): align RUNTIME_FLAG_DEFAULTS with the flag declarations and pin it (D-12100)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FLAGS-report-defaults.md",
+  "tier": 2,
+  "lane": "flags-report-defaults",
+  "branch": "agent/queue/flags-report-defaults",
+  "status": "done",
+  "syncedTo": "D-12100",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/flagReport.ts",
+    "server/flagsRoute.test.ts",
+    "docs/plans/FLAGS-report-defaults.md",
+    "docs/plans/rows/12200-FLAGS-report-defaults.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version list: a switched-off feature with no finishing row; D-481, D-865, D-1505, D-4702, D-2700, D-1259, D-200), 29 Dec 2026, main 0a090fef7e, 24 commits after §5.25's b036621708 (886 after §5.24's 70f17fbd0). The recount finds no dark switch: every off switch keeps its finishing row or recorded deliberate-off decision. It finds one defect in the new flag report added by 61afc6ff60 (merged f977389f6e): shared/flagReport.ts:16-17 records REASONS_COACH_ENABLED: true and REFERRER_CONTINUITY_ENABLED: true in RUNTIME_FLAG_DEFAULTS while the declarations are runtimeFlag('REASONS_COACH_ENABLED', false) (shared/reasonsCoach.ts:12-13, 'The default stays off') and runtimeFlag('REFERRER_CONTINUITY_ENABLED', false) (shared/referrerContinuity.ts:9-11, 'The defaults stay off'); both constants were false before the runtime reader (2f0777ec9f, be5cc4f453) and stayed false when it landed (25f4ab5563). With neither env nor build set, readFlags() reports those two {value:true, source:'constant'} while runtimeFlag() resolves false; the other five RUNTIME_FLAG_DEFAULTS entries match. Production masks it today (wrangler.jsonc:117-118 sets both env vars 'true'; the Pages build inlines the VITE_* flags), but deleting the env var is the documented rollback to the default; server/flagsRoute.test.ts:96 pins only the key set, not the values. Fix per packet docs/plans/FLAGS-report-defaults.md: make RUNTIME_FLAG_DEFAULTS equal each declaration's default (correct the two to false) or derive them from one declaration; add a red-first test in server/flagsRoute.test.ts that with env and build unset every name in RUNTIME_FLAG_NAMES reports the declaration's value with source 'constant' (fails today for the two) and pin declared defaults; keep /api/flags admin-only, payload shape and production values unchanged; no switch, config, schema, migration, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/FLAGS-report-defaults.md."
+}

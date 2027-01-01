@@ -76,7 +76,7 @@ export function Breadcrumbs({ path, className = "mb-4" }: { path: string; classN
           return (
             <li key={crumb.path} className="flex items-center gap-1" aria-current={isLast ? "page" : undefined}>
               {index > 0 ? <ChevronRight aria-hidden className="size-3" /> : null}
-              {isLast ? <span className="text-g-ink">{crumb.label}</span> : <Link href={crumb.path} className="hover:text-g-ink hover:underline">{crumb.label}</Link>}
+              {isLast ? <span className="text-g-ink">{crumb.label}</span> : <Link href={crumb.path} className="g-hit gdesk:after:hidden hover:text-g-ink hover:underline">{crumb.label}</Link>}
             </li>
           );
         })}
@@ -94,7 +94,7 @@ function sectionNumber(number: string): string {
 export function PolicySection({ number, title, children }: { number: string; title: string; children: ReactNode }) {
   return <section aria-labelledby={`policy-${number}`}>
     <h2 id={`policy-${number}`} className="scroll-mt-6 text-xl font-semibold">{sectionNumber(number)}. {title}</h2>
-    <div className="mt-3 space-y-3 leading-relaxed text-g-ink-2 [&_strong]:text-g-ink [&_ul]:space-y-3">{children}</div>
+    <div className="g-prose-hit mt-3 space-y-3 leading-relaxed text-g-ink-2 [&_strong]:text-g-ink [&_ul]:space-y-3">{children}</div>
   </section>;
 }
 
@@ -147,12 +147,12 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
   </>;
   const Content = embedded ? "div" : "main";
   return <div data-skipwait-screen={screen} className={embedded ? "bg-g-canvas" : "min-h-screen bg-g-canvas"}>
-    {!embedded ? <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
-      <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="wordmark-logo" /></Link>
-      <nav aria-label="Legal" className="flex gap-4 text-sm">
+    {!embedded ? <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <Link href="/" className="wordmark g-hit gdesk:after:hidden" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="wordmark-logo" /></Link>
+      <nav aria-label="Legal" className="flex flex-wrap gap-4 text-sm">
         {LEGAL_NAV.map(item => {
           const active = item.href === canonicalPath;
-          return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn(active && "font-semibold", !item.phone && "hidden sm:inline")}>{item.label}</Link>;
+          return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn("g-hit gdesk:after:hidden", active && "font-semibold", !item.phone && "hidden sm:inline")}>{item.label}</Link>;
         })}
       </nav>
     </header> : null}
@@ -175,10 +175,10 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
             {sections.map(section => <li key={section.id}><a href={`#policy-${section.id}`} className="text-g-ink-2 hover:text-g-ink">{section.label}</a></li>)}
           </ul>
         </nav>
-        <article className="min-w-0 space-y-10">{body}</article>
-      </div> : <article className="mt-10 min-w-0 max-w-3xl space-y-10">{body}</article>}
+        <article className="g-prose-hit min-w-0 space-y-10">{body}</article>
+      </div> : <article className="g-prose-hit mt-10 min-w-0 max-w-3xl space-y-10">{body}</article>}
       <nav aria-label="Policies" className="mt-16 flex flex-wrap gap-x-4 gap-y-2 border-t border-g-hairline pt-6 text-xs text-g-ink-2">
-        {policyLinks.map(link => <Link key={link.href} href={link.href} className="hover:text-g-ink">{link.label}</Link>)}
+        {policyLinks.map(link => <Link key={link.href} href={link.href} className="max-gdesk:inline-flex max-gdesk:min-w-11 max-gdesk:min-h-11 max-gdesk:items-center hover:text-g-ink">{link.label}</Link>)}
       </nav>
     </Content>
   </div>;

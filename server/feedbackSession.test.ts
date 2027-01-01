@@ -4,7 +4,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
-  ensureFeedbackSession, feedbackActorDigest, FeedbackSessionError,
+  agentFeedbackActorDigest, ensureFeedbackSession, feedbackActorDigest, FeedbackSessionError,
   type FeedbackSessionOptions,
 } from "./feedbackSession";
 
@@ -236,5 +236,42 @@ describe("per-request actor binding", () => {
     const response = await request(app).get("/test").set("Cookie", `${name}=${signed()}`).expect(400);
     expect(response.body).toEqual({ error: "invalid_feedback_request_id" });
     expect(sideEffect).not.toHaveBeenCalled();
+  });
+});
+
+describe("agent feedback actor digest (D-443 (2), D-981)", () => {
+  it("is deterministic for one grant and request id, 64 lowercase hex", () => {
+    const first = agentFeedbackActorDigest(7, clientRequestId, options);
+    const second = agentFeedbackActorDigest(7, clientRequestId, options);
+    expect(first).toBe(second);
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("is lowercased for the request id and differs for another grant or request id", () => {
+    const upper = agentFeedbackActorDigest(7, clientRequestId.toUpperCase(), options);
+    expect(upper).toBe(agentFeedbackActorDigest(7, clientRequestId, options));
+    expect(agentFeedbackActorDigest(8, clientRequestId, options)).not.toBe(agentFeedbackActorDigest(7, clientRequestId, options));
+    expect(agentFeedbackActorDigest(7, "0f8f790f-e3cb-54e5-b9b8-a35a2f152949", options)).not.toBe(agentFeedbackActorDigest(7, clientRequestId, options));
+  });
+
+  it("is domain-separated from the browser nonce digest for the same request id", async () => {
+    const { app } = harness();
+    const response = await request(app).post("/api/feedback").set("Cookie", `${name}=${signed()}`)
+      .set("X-Feedback-Request-Id", clientRequestId).expect(200);
+    expect(response.body.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(agentFeedbackActorDigest(7, clientRequestId, options)).not.toBe(response.body.digest);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])("refuses an invalid grant id (%#)", grantId => {
+    expect(() => agentFeedbackActorDigest(grantId, clientRequestId, options)).toThrow();
+  });
+
+  it.each(["", "not-a-uuid", "12", ` ${clientRequestId}`, `${clientRequestId}\n`, "f8f790fe-3cb5-4e53-0b8a-35a2f1529490"])("refuses an invalid request id (%#)", id => {
+    expect(() => agentFeedbackActorDigest(7, id, options)).toThrow(FeedbackSessionError);
+  });
+
+  it("refuses an unavailable secret or clock", () => {
+    expect(() => agentFeedbackActorDigest(7, clientRequestId, { secret: "", now: () => now })).toThrow(FeedbackSessionError);
+    expect(() => agentFeedbackActorDigest(7, clientRequestId, { secret, now: () => -1 })).toThrow(FeedbackSessionError);
   });
 });

@@ -1,0 +1,27 @@
+{
+  "id": "GROUP-contracts",
+  "title": "Group Plan: strict shared contracts, state transitions, schema blueprint and switches that start off",
+  "row": "GROUP",
+  "packet": "docs/plans/GROUP-plan-split.md",
+  "tier": 1,
+  "lane": "group-contracts",
+  "branch": "agent/queue/group-contracts-implementation",
+  "status": "done",
+  "syncedTo": "D-414",
+  "dependsOn": [
+    "GROUP-recipients"
+  ],
+  "epic": "GROUP",
+  "owns": [
+    "shared/groupPlan.ts",
+    "shared/groupPlan.test.ts",
+    "server/groupPlanFlags.ts",
+    "server/groupPlanFlags.test.ts",
+    "server/configContract.test.ts",
+    ".env.example",
+    "src/worker.ts",
+    "docs/plans/GROUP-schema-contract.md",
+    "docs/plans/GROUP-plan-split.md"
+  ],
+  "note": "Packet sections 4 and 6.1. Contract and DDL blueprint before SQL/business logic; consume the existing recipients parser. Declare GROUP_PLAN_ENABLED, GROUP_DELEGATED_SEND_ENABLED and VITE_GROUP_PLAN false, exact-true server readers and passthrough tests. No queries, identity linking, price policy, email or enabled route. Red-first strict/round-trip/state/privacy/config contracts. D-200/D-373(6)/D-407 carrier reconciliation: PR #1629 merged preparation documentation only. Section 6.1 shared schemas, transitions, disabled flag/config contracts and exact DDL blueprint remain undelivered. Fresh implementation carrier preserves prior history and all original acceptance; no implementation acceptance claimed."
+}

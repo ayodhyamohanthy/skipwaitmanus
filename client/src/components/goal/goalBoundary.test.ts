@@ -12,7 +12,7 @@ const ALLOWLIST = /components[\\/]goal[\\/]|pages[\\/]goal[\\/]|pages[\\/]Compon
 
 // Phase-3 waves that have landed, one entry per moved surface.
 const MOVED_SURFACES = new Set(["components/AppShell.tsx", "pages/MyRequests.tsx", "pages/AskInviteLink.tsx", "components/requests/AskInviteSheet.tsx", "pages/Explore.tsx", "pages/explore/AskDrawer.tsx", "pages/explore/CompanyJobs.tsx", "pages/explore/ReasonsCoach.tsx", "pages/MyCompanyInbox.tsx", "pages/ExploreCompany.tsx", "pages/explore/useAskComposer.tsx", "pages/Ask.tsx", "pages/conversation/SeekerConversation.tsx", "pages/conversation/ReferrerConversation.tsx", "components/requests/askView.ts", "components/ask/PinnedWorkPicker.tsx", "components/demand/CompanyDemandLine.tsx", "components/demand/CompanyDemandList.tsx", "components/AccountMenu.tsx"]); // W0: the app shell; W1: My asks, referral queue, then Find a referral (page + drawer); task 13: the pinned-work picker, new and goal-native (rendered only by the migrated composer and its drawer) // W0: the app shell; W1: My asks, then Find a referral (page + drawer) // D-326: the demand line and list, new and goal-native (rendered only by D-086.mount on the already-moved Explore pages) // D-333 / D-093.menu: the moved account menu now imports the goal language picker.
-// PITCH-ui (D-476, D-477): new goal-native pitch builder, mounted only by the moved AskDrawer and Ask pages; switch PITCH_BUILDER_ENABLED off.
+// PITCH-ui (D-476, D-477): new goal-native pitch builder, mounted only by the moved AskDrawer and Ask pages; PITCH_BUILDER_ENABLED = true (shared/pitchBuilder.ts:4).
 MOVED_SURFACES.add("components/ask/PitchBuilder.tsx");
 // PREP-ui-release (D-476): the optional three-bullet interview prep note, new and goal-native, mounted only by the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer/InsiderPrepNoteCard.tsx");
@@ -52,7 +52,7 @@ MOVED_SURFACES.add("pages/explore/SearchJobsPaged.tsx");
 // composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT on (D-538).
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 // SEEKER-wait-ui (D-438): the answer-time context paragraph, new and goal-native, mounted only by the moved AskDrawer,
-// Ask and MyRequests pages; switch COMPANY_RESPONSE_TIME_ENABLED off.
+// Ask and MyRequests pages; COMPANY_RESPONSE_TIME_ENABLED = true (shared/companyResponseTime.ts:5).
 MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
@@ -62,7 +62,7 @@ MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
 // by the admin route, and it reads the plan from the import API rather than any kit surface.
 MOVED_SURFACES.add("pages/AdminCompanyImport.tsx");
 // OPEN-referrer-cards (D-425/D-471): the anonymous cards and role-tied interest step, new and goal-native,
-// mounted only by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on; off on main.
+// mounted only by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on (shared/openToReferrals.ts:9 = true).
 MOVED_SURFACES.add("components/referrer-home/OpenCandidates.tsx");
 MOVED_SURFACES.add("components/referrer-home/OpenCandidateInterest.tsx");
 // MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
@@ -70,7 +70,7 @@ MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
 MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
 // ALERTS-ui (D-455, D-475): saved job searches on /alerts and the "Alert me" offer on job-title results, new and goal-native,
-// mounted only by the goal /alerts page and the moved Explore and /jobs results; switch ALERTS_DIGEST_ENABLED off.
+// mounted only by the goal /alerts page and the moved Explore and /jobs results; ALERTS_DIGEST_ENABLED = true (shared/seekerJobAlerts.ts:7).
 MOVED_SURFACES.add("components/alerts/SavedJobAlerts.tsx");
 MOVED_SURFACES.add("pages/explore/SaveSearchAlertButton.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
@@ -82,10 +82,15 @@ MOVED_SURFACES.add("pages/explore/MeanwhileCompanies.tsx");
 // SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
 MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
-// SEARCH-full-description (D-465 (6)): the description block, new and goal-native, mounted only by JobsResultsDetail; switch off.
+// SEARCH-full-description (D-465 (6)): the description block, new and goal-native, mounted only by JobsResultsDetail;
+// JOB_FULL_DESCRIPTION_ENABLED is on (shared/jobDescription.ts:6).
 MOVED_SURFACES.add("pages/jobs/JobDescription.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
+// PERF-jobs-filters-sheet (29 Dec 2026): the phone filter sheet, split out of JobsResultsFilters so its Radix dialog
+// loads when the sheet is tapped instead of with the catalogue; GoalButton and goal tokens only, mounted only by the
+// moved JobsResultsFilters behind its own dynamic import.
+MOVED_SURFACES.add("pages/jobs/JobsFiltersSheet.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 // JOBS-numbered-pages (D-612): numbered /jobs page links, new and goal-native (GoalButton and goal tokens only),
 // mounted only by the moved JobsResultsPage.
@@ -109,7 +114,7 @@ MOVED_SURFACES.add("components/refer/RequestArt.tsx");
 MOVED_SURFACES.add("components/refer/MeritArt.tsx");
 MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
 // D-490 B4-5: the chat money-request notice and sender reminder, new and goal-native, mounted only by the
-// moved seeker/referrer conversations and the goal messages page; switch off.
+// moved seeker/referrer conversations and the goal messages page; CHAT_MONEY_GUARD_ENABLED is on (shared/chatMoneyGuard.ts:3).
 MOVED_SURFACES.add("pages/conversation/ChatMoneyGuard.tsx");
 // RULES-decide (D-517): the poster's rule review and named-rule decline, new and goal-native (GoalNum and goal tokens only),
 // mounted only by the moved MyCompanyInbox queue.
@@ -118,28 +123,36 @@ MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 // GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
 MOVED_SURFACES.add("pages/Appeal.tsx");
 // OPEN-seeker-optin (D-425, D-471): anonymous ceiling preview and explicit opt-in, new and goal-native,
-// mounted only by the moved composer sent state and the goal settings PrivacySection; switch off.
+// mounted only by the moved composer sent state and the goal settings PrivacySection;
+// OPEN_TO_REFERRALS_ENABLED is on (shared/openToReferrals.ts:9).
 MOVED_SURFACES.add("components/requests/OpenToReferralsPrompt.tsx");
 // SEO-company-web: new goal-native company SEO doors and loading fallback, mounted by the lazy company routes.
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
 // MATCH-best-bets (D-456, D-475): new goal-native best bets component (GoalButton, GoalSkeletonRows and
-// goal tokens only), mounted by the moved /explore and /jobs pages; switch off.
+// goal tokens only), mounted by the moved /explore and /jobs pages; BEST_BETS_ENABLED is on (shared/bestBets.ts:11).
 MOVED_SURFACES.add("components/home/BestBets.tsx");
 // SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
-// behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
+// behind REQUEST_SHARING_ENABLED (on: shared/requestSharing.ts:4); the landing opens without a session by the token in the share URL.
 MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
 MOVED_SURFACES.add("pages/RequestShare.tsx");
+// REFER-coverage-invite-sender (D-1004): new goal-native company-coverage invitation sheet (GoalButton,
+// GoalIconButton and goal tokens only), mounted only by the moved MyRequests page.
+MOVED_SURFACES.add("components/requests/CoverageInviteSheet.tsx");
 // OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
-// goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
+// goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is on
+// (shared/referralOutcomes.ts:4).
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// NO-SHOW-call-ui (D-1141, D-1318): new goal-native call panel (GoalButton, GoalTextInput and goal
+// tokens only), mounted only by the moved conversations after acceptance while the no-show ladder is on.
+MOVED_SURFACES.add("components/referral/ReferralCallPanel.tsx");
 // FIRSTVISIT-pricing-consistency (D-219, D-370 (6)): the per-request ledger history, new and goal-native
 // (GoalNum and goal tokens only), mounted only by the goal /billing page.
 MOVED_SURFACES.add("components/plans/BillingHistory.tsx");
 // FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
-// moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
+// moved Ask page and AskDrawer; REFERRAL_PACKET_ENABLED is on (shared/referralPacket.ts:7).
 MOVED_SURFACES.add("components/ask/AskContactFields.tsx");
 // RECORD-referrer-home (D-552): the private record sections, new and goal-native, mounted only by the moved
 // GoalReferrerImpact page.
@@ -176,7 +189,7 @@ MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
 // D-057-referrer-continuity.ui: the private record, personal-login sheet, employment sheet, account panel
 // and purpose-bound password setter, new and goal-native (Goal primitives and goal tokens only), mounted
-// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switches off.
+// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switched on ("true" in wrangler.jsonc:131-132).
 MOVED_SURFACES.add("components/continuity/PrivateReferrerHistory.tsx");
 MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
@@ -185,9 +198,12 @@ MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
 // REFER-conversation-stepup (D-923): the route entry renders GoalWorkEmailStepUp inside GoalAppShell
 // when the conversation read is refused with work_email_code_required.
 MOVED_SURFACES.add("pages/ReferralConversation.tsx");
+// SHARE-card-link (D-1250): the seeker "Share the win?" card now uses goal primitives (GoalButton and
+// useOnlineStatus) and goal tokens only, mounted only by the moved seeker conversation page.
+MOVED_SURFACES.add("components/thread/ShareWinCard.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
-// switch REFERRER_CONTINUITY_ENABLED off.
+// REFERRER_CONTINUITY_ENABLED is "true" (wrangler.jsonc:131).
 MOVED_SURFACES.add("components/continuity/ReferrerFindNudge.tsx");
 // RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
 // FindMeToggle in the moved goal settings PrivacySection.
@@ -208,6 +224,12 @@ MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
 // goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
 // and demand lines.
 MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
+// REFER-door-arrival (owner, 22 Dec 2026): the arrival card on the referrer door, new and goal-native
+// (GoalButton and goal tokens only), mounted only by the moved ReferDoor page.
+MOVED_SURFACES.add("components/refer/ReferralRequestCard.tsx");
+// AUTH-session-read-transient-503 (#7693): the app-wide "We could not check your sign-in just now" status pill is the goal
+// wrapper GoalNotice, the same pill as the offline and slow-connection notices; the auth provider renders no other goal UI.
+MOVED_SURFACES.add("_core/auth.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

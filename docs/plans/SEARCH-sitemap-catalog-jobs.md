@@ -1,6 +1,6 @@
 # SEARCH-sitemap-catalog-jobs: the sitemap lists the catalog's open roles
 
-Status: todo. Registered 2026-12-14 by the SkipWait build session under D-200 (2).
+Status: done — 754fcdd24 — DeepSeek V4.1 Flash 1214 · ca31 — 2026-12-24 — verification re-sync (D-986): PR #2562 merged as `754fcdd24` (head `bb17b666`, CI green on the head). On main: `GET /api/jobs/:id` serves one eligible open job (`400 Invalid job`, `404 Unknown job`; closed/unlisted/unverified 404 covered by `server/jobExplorerRoutes.test.ts`) and `GET /api/jobs/sitemap?page=N` serves 10,000 ids per page with `<lastmod>`; the jobs page asks for a role by id and keeps its "not in these results" behaviour on 404. Focused tests on main `4a35aa638`: `server/jobExplorerRoutes.test.ts`, `server/sitemapRoutes.test.ts`, `server/sitemapCoverage.test.ts` and `client/src/pages/jobs/jobsResultsClient.test.ts` pass 215/215. Live: `GET /api/jobs/sitemap?page=0` answers 200 with `total: 44982`, `pageSize: 10000` and `cache-control: public, max-age=3600`; `/sitemap.xml` is now an index whose `/sitemap-jobs.xml` child reports `jobs=44982 (ok)` with 44,982 job URLs (equal to the catalog total); `GET /api/jobs/709617` answers 200 and `/jobs?job=709617` redirects 301 to `/jobs/709617-program-management-growth-marketing` (200), whose HTML carries the title "Program Management, Growth Marketing"; a bad id answers 400 and an unknown id 404. Registered 2026-12-14 by the SkipWait build session under D-200 (2).
 
 ## What is wrong
 

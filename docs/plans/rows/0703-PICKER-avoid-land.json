@@ -1,0 +1,18 @@
+{
+  "id": "PICKER-avoid-land",
+  "title": "Respect avoid for a passing reviewer owned LAND continuation (#744)",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-avoid-land.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-avoid-land",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PICKER-avoid-unblock"
+  ],
+  "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskAvoidLand.test.ts"
+  ]
+}

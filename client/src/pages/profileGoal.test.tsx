@@ -127,6 +127,38 @@ describe("goal /profile", () => {
     assertGoalPage(container, PROFILE_GOAL_PAGE);
   });
 
+  it("gives the eight /profile inline text controls a 44px phone hit area", async () => {
+    render(<Profile />);
+    await screen.findByLabelText("Headline");
+    const controls = [
+      screen.getByRole("link", { name: "Attach it to a referral request" }),
+      screen.getByRole("link", { name: "View your public page and who can see it" }),
+      screen.getByRole("button", { name: "Change your profile link" }),
+      screen.getByRole("link", { name: "Review safety boundaries" }),
+      screen.getByRole("link", { name: "Verify work email" }),
+      screen.getByRole("link", { name: "Your work" }),
+      screen.getByRole("link", { name: "Setup guide" }),
+      screen.getByRole("link", { name: "Settings" }),
+    ];
+    for (const control of controls) expect(control.className.split(/\s+/)).toContain("g-hit");
+    // Labels, roles, handlers and hrefs stay exactly as they were.
+    expect(controls[0]?.getAttribute("href")).toBe("/ask");
+    expect(controls[1]?.getAttribute("href")).toBe("/p/meera");
+    expect(controls[3]?.getAttribute("href")).toBe("/safety");
+    expect(controls[4]?.getAttribute("href")).toBe("/verify?returnTo=%2Fprofile");
+    expect(controls[5]?.getAttribute("href")).toBe("/work");
+    expect(controls[6]?.getAttribute("href")).toBe("/onboarding");
+    expect(controls[7]?.getAttribute("href")).toBe("/settings");
+  });
+
+  it("gives the Choose your profile link button the same 44px phone hit area when no handle is set", async () => {
+    server.profile = { displayName: "Meera Iyer", profile: { headline: null, company: null, workEmailDomain: null, workEmailVerifiedAt: null, handle: null, profileVisibility: "private" } };
+    render(<Profile />);
+    const choose = await screen.findByRole("button", { name: "Choose your profile link" });
+    expect(choose.className.split(/\s+/)).toContain("g-hit");
+    expect(screen.queryByRole("link", { name: "View your public page and who can see it" })).toBeNull();
+  });
+
   it("states what a referrer sees from the saved page visibility, per role", async () => {
     render(<Profile />);
     const preview = await screen.findByRole("region", { name: "What a referrer sees" });
@@ -223,9 +255,23 @@ describe("goal /profile", () => {
     authState.isSignedIn = false;
     const { container } = render(<Profile />);
     expect(await screen.findByRole("heading", { level: 1, name: "Choose what referrers see." })).toBeTruthy();
+    expect(await screen.findByText("Sign in to control what you share on your profile.")).toBeTruthy();
     expect(within(await screen.findByTestId("sign-in-button")).getByRole("button", { name: "Sign in" })).toBeTruthy();
+    const door = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(door.getAttribute("href")).toBe("/refer?returnTo=%2Fprofile");
     expect(server.calls).toHaveLength(0);
     assertGoalPage(container, PROFILE_GOAL_PAGE);
+  });
+
+  it("pins the referrer work-email door and passkey link on the signed-out /profile and /work gates", () => {
+    for (const [file, path] of [["GoalProfile.tsx", "/profile"], ["GoalWork.tsx", "/work"]] as const) {
+      const source = readFileSync(`client/src/pages/goal/profile/${file}`, "utf8");
+      expect(source, file).toContain('import { referDoorHref } from "@/lib/referrerSignIn"');
+      expect(source, file).toContain("ReferrerPasskeySignInLink");
+      expect(source, file).toContain(`referDoorHref("${path}")`);
+      expect(source, file).toContain(`<ReferrerPasskeySignInLink returnTo="${path}" primary={false} />`);
+      expect(source, file).toContain("Give referrals? You can");
+    }
   });
 
   it("never names the retired nouns", async () => {
@@ -376,6 +422,7 @@ describe("goal /work", () => {
     const { container } = render(<Work />);
     expect(await screen.findByRole("heading", { level: 1, name: "Choose what referrers see." })).toBeTruthy();
     expect(within(await screen.findByTestId("sign-in-button")).getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/refer?returnTo=%2Fwork");
     expect(server.calls).toHaveLength(0);
     assertGoalPage(container, WORK_GOAL_PAGE);
   });

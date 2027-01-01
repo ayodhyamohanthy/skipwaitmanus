@@ -6,7 +6,13 @@ const state = vi.hoisted(() => ({ signed: true, dashboard: false, go: vi.fn() })
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: state.signed }) }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/company/claim", state.go], useRoute: () => [state.dashboard, state.dashboard ? { slug: "quillmint" } : undefined] }));
 import CompanyClaim from "./CompanyClaim";
-beforeEach(() => { vi.stubEnv("VITE_COMPANY_CLAIM", "true"); state.signed = true; state.dashboard = false; state.go.mockClear(); window.history.replaceState(null, "", "/company/claim"); });
+beforeEach(() => {
+  vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+  state.signed = true; state.dashboard = false; state.go.mockClear();
+  window.history.replaceState(null, "", "/company/claim");
+  document.head.querySelectorAll('link[rel="canonical"], meta[name="robots"], meta[name="description"], meta[property^="og:"], script[data-skipwait-jsonld]').forEach(node => node.remove());
+  document.title = "";
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("company access UI", () => {
   it("company sign-in never uses the referrer enrollment funnel", () => {
@@ -32,7 +38,7 @@ describe("company access UI", () => {
     render(<CompanyClaim />);
     expect(screen.getByText("Want to give referrals instead?")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Verify your work email" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
     expect(link.closest('[data-testid="seeker-sign-in"]')).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -43,6 +49,14 @@ describe("company access UI", () => {
     render(<CompanyClaim />);
     expect(screen.getByText("Page not available")).toBeTruthy();
     expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("keeps /company/claim in the header Sign in destination on the claim page and the flag-off page", () => {
+    render(<CompanyClaim />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fcompany%2Fclaim");
+    cleanup();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "false");
+    render(<CompanyClaim />);
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in?returnTo=%2Fcompany%2Fclaim");
   });
   it("shows the min-three privacy boundary and sends only a work email", async () => {
     const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ sent: true }) })); vi.stubGlobal("fetch", fetcher);
@@ -82,5 +96,44 @@ describe("company access UI", () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "insufficient" } }) })));
     render(<CompanyClaim />); await screen.findAllByText("Not enough data yet");
     expect(screen.queryByText("Asks answered")).toBeNull(); expect(screen.queryByText("Employees verified")).toBeNull();
+  });
+  // D-180 (COPY-company-claim-ask-words, D-3700): the claim page uses the public "referral request" noun,
+  // never the internal "ask" unit in its visible copy.
+  it("uses referral wording on the claim page and none of the old ask nouns", () => {
+    state.signed = false;
+    render(<CompanyClaim />);
+    expect(screen.getByText("See how referral requests for your company actually move - and give your employees a warmer way to help people in.")).toBeTruthy();
+    expect(screen.getByText("Referral requests answered, usual first-reply time, referrers inside - company totals only, this month.")).toBeTruthy();
+    const text = document.body.textContent ?? "";
+    for (const old of [/asks answered/i, /referral asks/i, /answered asks/i, /asks and chats/i]) expect(text).not.toMatch(old);
+    expect(text).toMatch(/referral requests? answered/i);
+  });
+
+  it("labels the dashboard answered figure Referral requests answered and uses referral wording for the signal and people notes", async () => {
+    state.dashboard = true;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "shown", answeredThisMonth: 4, usualFirstReplyDays: 2, referrersInside: 3 } }) })));
+    render(<CompanyClaim />);
+    expect((await screen.findAllByText("Referral requests answered")).length).toBeGreaterThan(0);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Referral requests answered");
+    expect(text).toMatch(/answered referral requests/);
+    for (const old of [/asks answered/i, /referral asks/i, /answered asks/i, /asks and chats/i]) expect(text).not.toMatch(old);
+  });
+
+  it("gives /company/claim its own tab title, description and canonical after hydration", () => {
+    render(<CompanyClaim />);
+    expect(document.title).toBe("Claim your company · skipwait.me");
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/company/claim");
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe("https://skipwait.me/company/claim");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")?.trim().length).toBeGreaterThan(20);
+  });
+  it("gives the company dashboard its own title and noindex without claiming the home canonical", async () => {
+    state.dashboard = true;
+    window.history.replaceState(null, "", "/company/dashboard/quillmint");
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, json: async () => ({ company: { name: "Quillmint", slug: "quillmint", domain: "quillmint.com" }, signal: { state: "insufficient" } }) })));
+    render(<CompanyClaim />);
+    await waitFor(() => expect(document.title).toBe("Quillmint · Company dashboard · skipwait.me"));
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex, nofollow");
+    expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
 });

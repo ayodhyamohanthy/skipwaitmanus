@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
 import { referralContactSchema, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, toOpenAskAttachment, type ReferralContact, type ReferrerAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
+import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 /*
@@ -45,6 +47,16 @@ const detailRowSchema = z.object({
   vouchBasis: vouchBasisSchema.nullish(),
   /** FIRSTVISIT-packet-contact: accepted-view-only seeker contact details; omitted unless accepted. */
   candidateContact: referralContactSchema.nullish(),
+  /** ASK-resume-remove (D-1263): the seeker removed a resume from this ask; the accepted view says so. */
+  resumeRemoved: z.boolean().optional(),
+  /** D-038-A / D-4700: the server's 48-hour decision deadline for this referrer's own pending claim or allocation. */
+  decisionDueAt: z.string().nullish(),
+  /** REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request's poster rules and seeker answers. */
+  rules: opportunityAskRulesSchema.nullish(),
+  ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+  rulesStillMatch: z.boolean().optional(),
+  /** RULES-post-release-truth (D-517 (4), D-71000): input only; the view exposes a boolean, never the rules text. */
+  askRulesVersion: z.string().nullish(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -66,6 +78,17 @@ export type ClaimedAskDetailView = {
   vouchBasis?: VouchBasis | null;
   /** Present only once accepted with the packet switch on: seeker-chosen email/phone/LinkedIn. */
   candidateContact?: ReferralContact | null;
+  /** Present and true only once accepted when the seeker removed a resume from this ask (ASK-resume-remove). */
+  resumeRemoved?: boolean;
+  /** D-038-A / D-4700: present only for a pending request this referrer holds, when the store computed a deadline. */
+  decisionDueAt?: string | null;
+  /** REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request's rules, seeker answers and whether they still match; a plain request carries none. */
+  rules?: OpportunityAskRules | null;
+  ruleAnswers?: OpportunityAskRuleAnswers | null;
+  rulesStillMatch?: boolean;
+  /** RULES-post-release-truth (D-517 (4), D-71000): present and true only on an accepted rules request, so the
+   * accepted referrer's step-back copy says it closes with its poster alone. Never the rules text. */
+  rulesPost?: boolean;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -91,9 +114,27 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
     attachments: data.attachments.map(attachment => (accepted ? toOpenAskAttachment(attachment, linked) : toLockedAskAttachment(attachment))),
   };
   if (accepted) view.candidateName = data.candidateName ?? null;
+  // RULES-post-release-truth (D-517 (4), D-71000): an accepted rules request tells the accepted referrer the
+  // request stays with its poster alone; only a boolean rides along, never the rules text or its version.
+  if (accepted && typeof data.askRulesVersion === "string" && data.askRulesVersion.trim().length > 0) view.rulesPost = true;
+  // D-038-A / D-4700: the 48-hour decision deadline belongs to the referrer's own pending claim or allocation only;
+  // an accepted request carries no decision deadline, and an absent value is omitted rather than invented.
+  if (!accepted && data.status === "pending" && data.decisionDueAt) view.decisionDueAt = data.decisionDueAt;
   // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
   // only for this account's own acceptance, and nothing before acceptance reads it.
   if (accepted) view.vouchBasis = data.vouchBasis ?? null;
+  // REFER-claimed-review-rules (D-7100, D-517 (4)): a pending rules request carries the poster's rules beside the
+  // seeker's answers, as the queue, conversation and email review show them; a plain request carries none, and
+  // an accepted view never carries them. Strict parse so nothing beyond the three allow-listed fields rides along.
+  if (!accepted && data.status === "pending" && data.rulesStillMatch !== undefined) {
+    const rules = referrerReviewRulesSchema.safeParse({ rules: data.rules ?? null, ruleAnswers: data.ruleAnswers ?? null, rulesStillMatch: data.rulesStillMatch });
+    if (!rules.success) return { ok: false, error: rules.error };
+    view.rules = rules.data.rules;
+    view.ruleAnswers = rules.data.ruleAnswers;
+    view.rulesStillMatch = rules.data.rulesStillMatch;
+  }
+  // ASK-resume-remove (D-1263): only the accepted view says the seeker removed a resume.
+  if (accepted && data.resumeRemoved === true) view.resumeRemoved = true;
   if (accepted && REFERRAL_PACKET_ENABLED && data.candidateContact) view.candidateContact = data.candidateContact;
   // Only an agent ask carries the label; a page or Skippy ask sends the same
   // payload it always did.
@@ -106,13 +147,14 @@ const reviewSummaryRowSchema = z.object({
   title: z.string().nullish(),
   companyDomain: z.string().nullish(),
   candidateMessage: z.string().nullish(),
+  targetRoleUrl: z.string().nullish(),
   attachments: z.array(z.object({ id: z.number().int().positive().optional(), fileName: z.string().optional(), mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish() }).passthrough()),
 });
 
 /**
  * FIRSTVISIT-seeker-email-steps (packet §2.4): the pre-acceptance review page summary. Only the
- * allow-listed role, company, note and locked file count leave the store; name, file names and ids
- * are never read into the view (D-019(e)).
+ * allow-listed role, company, note, locked file count and safe job posting URL leave the store;
+ * name, file names and ids are never read into the view (D-019(e); REFER-email-review-job-link D-5700).
  */
 export function buildReferrerReviewAskSummary(row: object): AskViewResult<ReferrerReviewAskSummary> {
   const parsed = reviewSummaryRowSchema.safeParse(row);
@@ -122,7 +164,11 @@ export function buildReferrerReviewAskSummary(row: object): AskViewResult<Referr
   const companyDomain = typeof data.companyDomain === "string" && data.companyDomain.trim() ? data.companyDomain.trim() : null;
   const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
   const note = rawNote ? rawNote : null;
-  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  // REFER-email-review-job-link (D-5700): only a safe http(s) URL leaves the store; anything else is null.
+  const rawTargetRoleUrl = typeof data.targetRoleUrl === "string" ? data.targetRoleUrl.trim() : "";
+  const normalizedTargetRoleUrl = rawTargetRoleUrl && isValidTargetRoleUrl(rawTargetRoleUrl) ? normalizeTargetRoleUrl(rawTargetRoleUrl) : "";
+  const targetRoleUrl = normalizedTargetRoleUrl && normalizedTargetRoleUrl.length <= 2048 ? normalizedTargetRoleUrl : null;
+  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length, targetRoleUrl });
   return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
 }
 
@@ -145,7 +191,7 @@ export function claimResponseView(result: ClaimResult) {
 }
 
 /**
- * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch starts all three step emails off.
+ * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch (FIRSTVISIT_EMAIL_STEPS_ENABLED = "true" in wrangler.jsonc:152; the local .env.example false is the rollback) enables all three step emails.
  * Only the exact value "true" enables the referred email, the DM digest and the review summary.
  */
 export function emailStepsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

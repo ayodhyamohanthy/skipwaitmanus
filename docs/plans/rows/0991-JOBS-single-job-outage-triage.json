@@ -1,0 +1,22 @@
+{
+  "row": "JOBS-single-job-outage-triage",
+  "packet": "docs/plans/JOBS-single-job-outage-triage.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "JOBS-single-job-outage-triage",
+  "title": "A failed single-job read shows a retry, not a claim that the role does not exist",
+  "tier": 1,
+  "lane": "jobs-single-job-outage-triage",
+  "branch": "agent/instinct/jobs-single-job-outage-triage",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/JOBS-single-job-outage-triage.md",
+    "docs/plans/assignments.json",
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "server/jobExplorerRoutes.ts",
+    "server/jobExplorerRoutes.test.ts"
+  ],
+  "note": "15 Dec 15:31 alert: 503 on GET /api/jobs/:id in 50 ms, no job named. Not reproducible (120 requests, 101 distinct ids, all 200) and Sentry was unreachable from the browser, so the cause is not established. The real defect: a 5xx on a linked role showed 'This job is not in these results'. Now a retry, and the failure context carries the job id."
+}

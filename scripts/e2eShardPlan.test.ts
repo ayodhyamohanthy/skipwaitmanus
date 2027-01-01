@@ -78,3 +78,16 @@ describe("checkPlan", () => {
     expect(checkPlan({ times, plan, files, shards: 3 }).problems.join(" ")).toMatch(/shard 1 runs .* over/);
   });
 });
+
+describe("CI-main-journeys: a main push runs the whole suite in one shard", () => {
+  it("puts every spec in the single shard when the count is one", () => {
+    const { plan } = planShards(times, files, 1);
+    expect(Object.keys(plan)).toEqual(["1"]);
+    expect(plan["1"]).toEqual([...files].sort());
+  });
+
+  it("refuses a shard count that is not a positive integer", () => {
+    expect(() => planShards(times, files, 0)).toThrow(/positive integer/);
+    expect(() => planShards(times, files, 1.5)).toThrow(/positive integer/);
+  });
+});

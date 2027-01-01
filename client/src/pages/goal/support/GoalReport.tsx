@@ -23,16 +23,20 @@
 // ?request=<id> branch; no product code builds that URL yet (the conversation
 // pages link to a bare /report), so the no-context note claims no conversation
 // entry and no support-performed block.
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ArrowLeft, Ban, Check, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalNextStep, useOnlineStatus } from "@/components/goal";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { cn } from "@/lib/utils";
 import { REPORT_REASONS, reportReasonValue } from "./supportContent";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+
+const ReferrerPasskeySignInLink = lazy(() => import("../sign-in/ReferrerPasskeySignIn").then(module => ({ default: module.ReferrerPasskeySignInLink })));
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 export const GOAL_PAGE = { goalLine: "Report a problem." } as const;
 
@@ -128,9 +132,16 @@ export default function GoalReport() {
         <p className="mt-2 text-g-body text-g-ink-2">Reporting is confidential. The other person isn&apos;t told who reported them.</p>
         <div className="mt-6">
           <GoalNextStep reason="Sign in to file a report.">
-            {/* One button: SignInButton would wrap GoalButton in its own <button>. */}
+            {/* One button: a wrapping sign-in button would nest another <button>. */}
             <div className="mt-3"><GoalButton variant="primary" onClick={() => openSignIn()}>Sign in</GoalButton></div>
           </GoalNextStep>
+          {/* D-716: a referrer reaching /report from an accepted conversation gets the work-email-only sign-in too. */}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-g-meta leading-relaxed text-g-ink-3">
+              Give referrals? You can <a href={referDoorHref("/report")} className={INLINE_LINK}>sign in with your work email</a>.
+            </p>
+            <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/report" primary={false} /></Suspense>
+          </div>
         </div>
       </div>
     );

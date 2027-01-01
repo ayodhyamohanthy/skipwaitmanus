@@ -1,0 +1,21 @@
+{
+  "id": "D-048-K-invite",
+  "title": "Delete the old invite design: remove the kit page bodies and their switch so only the goal page exists (D-332)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-retire.md",
+  "tier": 2,
+  "lane": "d048-retire-invite",
+  "branch": "agent/queue/d048-k-invite",
+  "status": "done",
+  "syncedTo": "D-363",
+  "dependsOn": [
+    "D-048-R4"
+  ],
+  "owns": [
+    "client/src/pages/Invite.tsx",
+    "client/src/pages/goal/invite/**",
+    "client/src/pages/referrerHome.test.tsx"
+  ],
+  "note": "Completion effective only on protected merge of PR #1298. Original goal-only source a1073d49 and current-main integration 55dfb0dd preserve the lazy route export, GoalInvite and all API/auth/money/release behavior while removing the Kit fallback and its two exclusive panels. Current-main referrer-home retirement and rendered re-verification coverage remain; Invite cases live in goal/invite/goalInvite.test.tsx. 128 focused tests, TypeScript/build/audits pass; 16 desktop/mobile parity pairs preserve requests/payloads. Full local suite: 7,783 passed, two unchanged-suite failures, 18 skipped; not a full local pass. Exact-source CI44514040035 passed; final exact-head CI and canonical verification remain required. D-349 suspends soak, R4 release is done. Full receipts and assertion map: docs/plans/D-048-retire.md and design/goal-ui/captures/invite/retire-814e. Rollback is a revert of this PR.",
+  "epic": "D-048-p3"
+}

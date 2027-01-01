@@ -22,8 +22,10 @@ import {
 } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
-  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendRequest, createdDraft,
-  createdGrant, debitProblems, decisionApproval, mcpResult, mcpToolPayload, pendingSendRequest, proposalFromTool,
+  AGENT_KEY_PATTERN, AGENT_REDIRECT_URI, REQUIRED_MCP_TOOLS, assistantLabelProblem, autoSendFailure, autoSendRequest,
+  createdDraft, createdGrant, debitProblems, decisionApproval, decisionFailure, isOAuthAuthCode, mcpResult, mcpToolPayload,
+  newRequestIds, ownLedgerUnchanged, paymentGrantEnabled, pendingSendRequest, proposalFromTool, referrerClaimReleaseBody, requestsWithNote, resumeAutofillAuditProblem,
+  resumeAutofillErrorProblem, resumeAutofillSuggestions, resumeBudgetSpentNote, resumeBudgetVerdict, resumePdfDataUrl, sandboxSpendGrantSettings,
 } from "./liveQaAgent.mjs";
 
 const TIMEOUT = 30_000;
@@ -34,13 +36,18 @@ const RESUME = Object.freeze({
   mimeType: "image/png",
   dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
 });
+const RESUME_PDF = Object.freeze({
+  fileName: "qa-demo-resume.pdf",
+  mimeType: "application/pdf",
+  dataUrl: resumePdfDataUrl(["Software Engineer", "Skills", "TypeScript, SQL, React", "Experience", "Built reliable systems for customers"]),
+});
 const JSON_HEADERS = Object.freeze({ "content-type": "application/json" });
 const SHORTFALL_NOTE = "Not applicable to the only permitted live account: the D-393 sandbox replenishes the demo seeker's free allowance to the monthly allowance before every sandbox request (D-393, D-458), so a credit shortfall cannot occur without a production database change, which D-410 forbids. The needs_referrals refusal is covered by server/seekerAgentSend.test.ts and server/seekerAgentAutoSend.test.ts.";
 
 const safeJson = async response => { try { return await response.json(); } catch { return null; } };
 const fetchJson = async (url, init = {}) => {
   const response = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
-  return { status: response.status, body: await safeJson(response) };
+  return { status: response.status, body: await safeJson(response), retryAfter: response.headers.get("retry-after") };
 };
 const short = sha => (typeof sha === "string" && sha ? sha.slice(0, 8) : "unknown");
 const cell = text => String(text ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").slice(0, 160);
@@ -53,7 +60,7 @@ function api(context, method, route, data, headers = {}) {
     options.data = data;
     if (!Object.keys(headers).some(key => key.toLowerCase() === "content-type")) options.headers["content-type"] = "application/json";
   }
-  return context.request[method.toLowerCase()](`${ORIGIN}${route}`, options).then(async response => ({ status: response.status(), body: await safeJson(response) }));
+  return context.request[method.toLowerCase()](`${ORIGIN}${route}`, options).then(async response => ({ status: response.status(), body: await safeJson(response), retryAfter: response.headers()["retry-after"] }));
 }
 
 async function agentRequest(token, route, { method = "GET", data } = {}) {
@@ -87,7 +94,7 @@ export function markdownOf(summary) {
   for (const step of summary.steps) rows.push(`| ${step.name} | ${step.ok ? "ok" : "FAIL"} | ${cell(step.detail)} |`);
   if (summary.captures.length) rows.push("", `Captures: ${summary.captures.map(capture => `\`${capture.name}\` (${capture.width}${capture.ok ? "" : ", FAIL"})`).join(", ")}`);
   if (summary.shortfall) rows.push("", `Shortfall: ${summary.shortfall.live}. ${summary.shortfall.reason}`);
-  rows.push("", `Cleanup: ${summary.cleanup?.ok ? "ok" : "not proved"}; requests withdrew ${summary.cleanup?.withdrawals?.length ?? 0}, approvals handled ${summary.cleanup?.approvals?.length ?? 0}, grants revoked ${summary.cleanup?.grants?.length ?? 0}.`);
+  rows.push("", `Cleanup: ${summary.cleanup?.ok ? "ok" : "not proved"}; requests withdrew ${summary.cleanup?.withdrawals?.length ?? 0}, referrer passes ${summary.cleanup?.passes?.length ?? 0}, approvals handled ${summary.cleanup?.approvals?.length ?? 0}, grants revoked ${summary.cleanup?.grants?.length ?? 0}.`);
   return `${rows.join("\n")}\n`;
 }
 
@@ -158,6 +165,31 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const id = uploadedAttachment({ status: reply.status, body: reply.body });
     if (id === null) throw new Error(`document upload answered ${reply.status}`);
     return id;
+  };
+  const uploadPdf = async context => {
+    const reply = await api(context, "POST", "/api/documents", RESUME_PDF);
+    const id = uploadedAttachment({ status: reply.status, body: reply.body }, RESUME_PDF.fileName, RESUME_PDF.mimeType);
+    if (id === null) throw new Error(`PDF upload answered ${reply.status}`);
+    return id;
+  };
+  // QA-live-agent-seeker-approves (AGENT-PAY, D-443/D-475): with AGENT_PAYMENT_GRANTS_ENABLED live, every
+  // agent send spends under the person's saved payment grant (server/agentSendApproval.ts admits the spend
+  // through admitAgentPaidSpendTx). The seeker saves a bounded consent on the grant this run created through
+  // their own /agents route: one referral, any band, no checkout preparation. A 404 from that route means the
+  // payment-grant feature is off in this deployment, so no budget is needed or asked for.
+  const ensureSandboxSpendGrant = async (grantId, stepName) => {
+    const read = await api(seekerCtx, "GET", `/api/seeker/agents/${grantId}/payment-grant`);
+    if (read.status === 404 && read.body?.code === undefined) {
+      requireStep(stepName, true, "payment-grant route off; no paid-spend budget needed");
+      return;
+    }
+    if (read.status !== 200) {
+      requireStep(stepName, false, `read HTTP ${read.status}${read.body?.code ? ` ${read.body.code}` : ""}`);
+      return;
+    }
+    const saved = await api(seekerCtx, "POST", `/api/seeker/agents/${grantId}/payment-grant`, sandboxSpendGrantSettings(1));
+    const enabled = paymentGrantEnabled(saved);
+    requireStep(stepName, enabled, enabled ? "spend:referrals cap 1 referral, all bands" : `save HTTP ${saved.status}${saved.body?.code ? ` ${saved.body.code}` : ""}`);
   };
   const refreshApproval = async approvalId => {
     const reply = await api(seekerCtx, "GET", "/api/assistants/approvals");
@@ -234,7 +266,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await consentPage.waitForURL(url => url.href.startsWith(AGENT_REDIRECT_URI), { timeout: TIMEOUT }).catch(() => undefined);
     const callback = new URL(redirectUrl ?? consentPage.url());
     const authCode = callback.searchParams.get("code") ?? "";
-    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && /^[A-Za-z0-9_-]{20,}$/.test(authCode), "consent returned the exact redirect state and a code");
+    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && isOAuthAuthCode(authCode), "consent returned the exact redirect state and a code");
     await consentPage.close();
     const exchange = await fetchJson(`${ORIGIN}/api/oauth/token`, {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -253,6 +285,67 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     if (Number.isSafeInteger(oauthGrantId) && oauthGrantId > 0) state.createdGrantIds.add(oauthGrantId);
     requireStep("agent-me", meAgent.status === 200 && Number.isSafeInteger(oauthGrantId) && oauthGrantId > 0 && Array.isArray(meAgent.body?.agent?.scopes) && meAgent.body.agent.scopes.includes("draft") && meAgent.body.agent.status === "active", `HTTP ${meAgent.status}, grant ${oauthGrantId ?? "?"}`);
 
+    // 1b) Resume autofill through the grant (AGENT-ACT-resume-autofill, D-443 (2)): the same owned-PDF
+    // suggestions as the person's route, 415 for a non-PDF, 404 for another person's attachment, the
+    // shared 20/hour per-person budget across both paths and an audit detail naming only the attachment id.
+    // QA-live-agent-seeker-approves: the 20/hour budget is one fixed UTC-hour window for the D-393 demo seeker
+    // and a full proof spends all 20, so a later live run in the same hour finds it spent. Record that state
+    // with Retry-After and keep the agent-send proof going instead of failing at an earlier step.
+    const RESUME_AUTOFILL_STEPS = Object.freeze(["resume-autofill-person", "resume-autofill-agent", "resume-autofill-non-pdf", "resume-autofill-foreign", "resume-autofill-shared-budget", "resume-autofill-audit"]);
+    const pdfAttachmentId = await uploadPdf(seekerCtx);
+    let resumeNext = 0;
+    const skipSpentResumeAutofill = reply => {
+      const note = resumeBudgetSpentNote(reply);
+      for (const name of RESUME_AUTOFILL_STEPS.slice(resumeNext)) step(name, true, note);
+    };
+    resumeAutofill: {
+      const personAutofill = await api(seekerCtx, "POST", "/api/profile/resume-autofill", { attachmentId: pdfAttachmentId }, { origin: ORIGIN });
+      if (personAutofill.status === 429) { skipSpentResumeAutofill(personAutofill); break resumeAutofill; }
+      resumeNext = 1;
+      const personSuggestions = resumeAutofillSuggestions(personAutofill);
+      requireStep("resume-autofill-person", Boolean(personSuggestions), `HTTP ${personAutofill.status}`);
+      const agentAutofill = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pdfAttachmentId } });
+      if (agentAutofill.status === 429) { skipSpentResumeAutofill(agentAutofill); break resumeAutofill; }
+      resumeNext = 2;
+      const agentSuggestions = resumeAutofillSuggestions(agentAutofill);
+      const suggestionsEqual = Boolean(agentSuggestions) && JSON.stringify(agentSuggestions) === JSON.stringify(personSuggestions);
+      requireStep("resume-autofill-agent", suggestionsEqual, `HTTP ${agentAutofill.status}; equal ${suggestionsEqual}`);
+      const pngAttachmentId = await uploadResume();
+      const nonPdf = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pngAttachmentId } });
+      if (nonPdf.status === 429) { skipSpentResumeAutofill(nonPdf); break resumeAutofill; }
+      resumeNext = 3;
+      const nonPdfProblem = resumeAutofillErrorProblem(nonPdf, 415, "Choose a PDF resume, or enter your details yourself.");
+      requireStep("resume-autofill-non-pdf", nonPdfProblem === null, nonPdfProblem ?? `HTTP ${nonPdf.status}`);
+      const referrerPdfId = await uploadPdf(referrerCtx);
+      const foreign = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: referrerPdfId } });
+      if (foreign.status === 429) { skipSpentResumeAutofill(foreign); break resumeAutofill; }
+      resumeNext = 4;
+      const foreignProblem = resumeAutofillErrorProblem(foreign, 404, "That resume is not available in your account.");
+      requireStep("resume-autofill-foreign", foreignProblem === null, foreignProblem ?? `HTTP ${foreign.status}`);
+      // The four calls above consumed 4 of the 20/hour budget (person, agent, non-PDF, foreign). Admit calls
+      // until the shared limit (never more than the 16 the cap leaves), then require the next agent-path call
+      // to be 429 with Retry-After. A fresh hour admits all 16; a partly used hour admits fewer.
+      let budgetProblem = null;
+      let admittedAfterFour = 0;
+      let sawRateLimit = false;
+      for (let call = 5; call <= 24; call++) {
+        const reply = await api(seekerCtx, "POST", "/api/profile/resume-autofill", { attachmentId: pdfAttachmentId }, { origin: ORIGIN });
+        if (resumeAutofillSuggestions(reply)) { admittedAfterFour += 1; continue; }
+        if (reply.status === 429) { sawRateLimit = true; break; }
+        budgetProblem = `call ${call} answered HTTP ${reply.status}`;
+        break;
+      }
+      const verdict = resumeBudgetVerdict(admittedAfterFour, sawRateLimit);
+      const nextOnAgentPath = await agentRequest(oauthToken, "/api/agent/v1/resume-autofill", { method: "POST", data: { attachmentId: pdfAttachmentId } });
+      const nextProblem = resumeAutofillErrorProblem(nextOnAgentPath, 429, "You've used 20 resume checks this hour. Try again next hour, or enter your details yourself.");
+      const retryAfterOk = typeof nextOnAgentPath.retryAfter === "string" && /^[1-9]\d*$/.test(nextOnAgentPath.retryAfter);
+      requireStep("resume-autofill-shared-budget", budgetProblem === null && verdict.ok && nextProblem === null && retryAfterOk, budgetProblem ?? (verdict.ok ? (nextProblem ?? (retryAfterOk ? verdict.detail : "agent-path 429 has no Retry-After")) : verdict.detail));
+      resumeNext = 5;
+      const eventsReply = await api(seekerCtx, "GET", `/api/seeker/agents/${oauthGrantId}/events`);
+      const auditProblem = resumeAutofillAuditProblem(eventsReply.body?.events, pdfAttachmentId);
+      requireStep("resume-autofill-audit", auditProblem === null, auditProblem ?? "audit detail names only the attachment id");
+    }
+
     // 2) MCP connect: initialize, tools/list and a pending-only propose_ask.
     const init = await mcpRpc(oauthToken, 1, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "qa-live-agent", version: "1.0" } });
     requireStep("mcp-initialize", mcpResult(init)?.serverInfo?.name === "skipwait", `HTTP ${init.status}`);
@@ -270,9 +363,11 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     state.createdApprovalIds.add(approvalId1);
     const mineAfterPropose = await mine();
     const ledgerAfterPropose = await ledger();
-    requireStep("proposal-spends-nothing", mineAfterPropose.length === mineBefore.length && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
+    const proposedIds = newRequestIds(mineAfterPropose, state.baselineIds);
+    requireStep("proposal-spends-nothing", proposedIds.length === 0 && JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore), `requests ${mineAfterPropose.length}, new ${proposedIds.length}, ledger unchanged ${JSON.stringify(ledgerAfterPropose) === JSON.stringify(ledgerBefore)}`);
     const pending1 = await refreshApproval(approvalId1);
     requireStep("approval-queue", pending1?.status === "pending" && pending1?.grantId === oauthGrantId && pending1?.provider === "mcp", `status ${pending1?.status ?? "missing"}, provider ${pending1?.provider ?? "?"}`);
+    await ensureSandboxSpendGrant(oauthGrantId, "payment-grant-approval");
 
     // 3) Seeker approves at /approve (both viewport captures, then the real UI click).
     for (const viewport of VIEWPORTS) {
@@ -289,8 +384,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const decision1Promise = approvePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId1}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
     await card1.getByRole("button", { name: "Send referral", exact: true }).click();
     const decision1Response = await decision1Promise;
-    const decision1 = decisionApproval({ status: decision1Response.status(), body: await safeJson(decision1Response) }, "approved");
-    requireStep("seeker-approves", Boolean(decision1?.requestId), `HTTP ${decision1Response.status()}, approval ${decision1?.id ?? "?"}`);
+    const decision1Payload = { status: decision1Response.status(), body: await safeJson(decision1Response) };
+    const decision1 = decisionApproval(decision1Payload, "approved");
+    requireStep("seeker-approves", Boolean(decision1?.requestId), decision1?.requestId ? `HTTP ${decision1Payload.status}, approval ${decision1.id}` : decisionFailure(decision1Payload));
     const request1 = decision1.requestId;
     state.createdRequestIds.add(request1);
     summary.approvals.mcp = approvalId1;
@@ -299,7 +395,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await approvePage.close();
 
     const mineAfterApprove = await mine();
-    requireStep("request-created", mineAfterApprove.some(row => row.id === request1) && mineAfterApprove.length === mineBefore.length + 1, `request ${request1} present`);
+    const createdIds = newRequestIds(mineAfterApprove, state.baselineIds);
+    requireStep("request-created", createdIds.length === 1 && createdIds[0] === request1, `new requests [${createdIds.join(",")}], expected [${request1}]`);
     const preview1 = await api(referrerCtx, "GET", `/api/company-referrals/${request1}/preview`);
     const labelProblem1 = assistantLabelProblem(preview1.body);
     requireStep("assistant-origin", preview1.status === 200 && labelProblem1 === null, `preview HTTP ${preview1.status}${labelProblem1 ? `; ${labelProblem1}` : "; sentViaAssistant true"}`);
@@ -307,11 +404,38 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const ownRequest1 = requestsViaAgent.body?.requests?.find(row => row.id === request1);
     requireStep("agent-reads-own", requestsViaAgent.status === 200 && Boolean(ownRequest1) && !("referrerId" in (ownRequest1 ?? {})) && !("referrerName" in (ownRequest1 ?? {})), `HTTP ${requestsViaAgent.status}`);
 
-    for (const viewport of VIEWPORTS) {
-      await capture(referrerCtx, {
-        route: `/queue?request=${request1}`, name: `queue-assistant-label-${viewport.width}.png`, width: viewport.width, height: viewport.height,
-        selector: "main", text: "Sent via the seeker's assistant",
-      });
+    // QA-live-agent-seeker-approves: opening a pending ask in the queue claims it for the viewer
+    // (REFER-clarify-claim-event, MyCompanyInbox.tsx claim effect), so a second navigation to
+    // /queue?request=<id> sees isClaimedByYou and goes to the conversation instead of the queue detail.
+    // One loaded queue detail is therefore captured at both viewports before anything reloads it.
+    const assistantLabel = "Sent via the seeker's assistant";
+    const queuePage = await referrerCtx.newPage();
+    const queueErrors = [];
+    queuePage.on("pageerror", error => queueErrors.push(redact(messageOf(error))));
+    let queueCapture = { name: `queue-assistant-label-${VIEWPORTS[0].width}.png`, width: VIEWPORTS[0].width };
+    try {
+      await queuePage.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+      const queueResponse = await queuePage.goto(`${ORIGIN}/queue?request=${request1}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+      await queuePage.getByText(assistantLabel, { exact: true }).first().waitFor({ state: "visible", timeout: TIMEOUT });
+      await queuePage.waitForLoadState("networkidle", { timeout: QUIET }).catch(() => {});
+      for (const viewport of VIEWPORTS) {
+        queueCapture = { name: `queue-assistant-label-${viewport.width}.png`, width: viewport.width };
+        await queuePage.setViewportSize({ width: viewport.width, height: viewport.height });
+        await queuePage.getByText(assistantLabel, { exact: true }).first().waitFor({ state: "visible", timeout: TIMEOUT });
+        await makeDir(outDir, { recursive: true });
+        await queuePage.screenshot({ path: path.join(outDir, queueCapture.name), fullPage: true });
+        const ok = queueResponse?.status() === 200 && queueErrors.length === 0;
+        summary.captures.push({ name: queueCapture.name, width: viewport.width, status: queueResponse?.status() ?? null, ok, pageErrors: queueErrors.length });
+        requireStep(`capture-${queueCapture.name}`, ok, `HTTP ${queueResponse?.status() ?? "?"}${queueErrors.length ? `; ${queueErrors.length} page error(s)` : ""}`);
+      }
+    } catch (error) {
+      if (!summary.captures.some(entry => entry.name === queueCapture.name)) {
+        summary.captures.push({ name: queueCapture.name, width: queueCapture.width, status: null, ok: false });
+        step(`capture-${queueCapture.name}`, false, messageOf(error));
+      }
+      throw error;
+    } finally {
+      await queuePage.close().catch(() => undefined);
     }
 
     // 4) One keyed debit from the free allowance, unchanged across an approval retry.
@@ -322,7 +446,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     summary.ledger.approved = { requestId: request1, entries: spendRows1 };
     const retry1 = await api(seekerCtx, "POST", `/api/assistants/approvals/${approvalId1}/decision`, { decision: "approved", kind: "ask_send" });
     const ledgerAfterRetry = await ledger();
-    requireStep("approval-retry-single-debit", retry1.status >= 400 && ledgerFor(ledgerAfterRetry, request1).spend.length === 1 && JSON.stringify(ledgerAfterRetry) === JSON.stringify(ledgerAfterApprove), `retry HTTP ${retry1.status}; spend rows ${ledgerFor(ledgerAfterRetry, request1).spend.length}`);
+    requireStep("approval-retry-single-debit", retry1.status >= 400 && ledgerFor(ledgerAfterRetry, request1).spend.length === 1 && ownLedgerUnchanged(ledgerAfterApprove, ledgerAfterRetry, request1), `retry HTTP ${retry1.status}; spend rows ${ledgerFor(ledgerAfterRetry, request1).spend.length}; own ledger unchanged ${ownLedgerUnchanged(ledgerAfterApprove, ledgerAfterRetry, request1)}`);
 
     // 5) Decline: an MCP proposal declined at /approve creates no request and spends nothing.
     const attachment2 = await uploadResume();
@@ -340,12 +464,14 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const declineResponsePromise = declinePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId2}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
     await card2.getByRole("button", { name: "Decline", exact: true }).click();
     const declineResponse = await declineResponsePromise;
-    const declined = decisionApproval({ status: declineResponse.status(), body: await safeJson(declineResponse) }, "declined");
-    requireStep("seeker-declines", Boolean(declined), `HTTP ${declineResponse.status()}`);
+    const declinePayload = { status: declineResponse.status(), body: await safeJson(declineResponse) };
+    const declined = decisionApproval(declinePayload, "declined");
+    requireStep("seeker-declines", Boolean(declined), declined ? `HTTP ${declinePayload.status}, approval ${declined.id}` : decisionFailure(declinePayload, "declined"));
     await declinePage.close();
     const mineAfterDecline = await mine();
     const ledgerAfterDecline = await ledger();
-    requireStep("decline-no-side-effect", mineAfterDecline.length === mineBefore.length + 1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
+    const createdIdsAfterDecline = newRequestIds(mineAfterDecline, state.baselineIds);
+    requireStep("decline-no-side-effect", createdIdsAfterDecline.length === 1 && createdIdsAfterDecline[0] === request1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove), `requests ${mineAfterDecline.length}, new [${createdIdsAfterDecline.join(",")}], expected [${request1}], ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove)}`);
     summary.approvals.declined = approvalId2;
 
     // 6) Revoke mid-flight: a pending REST send request is refused at /approve after the grant is revoked.
@@ -354,12 +480,13 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("grant-revoke-create", Boolean(revokeGrant), `HTTP ${revokeGrantRes.status}`);
     const revokeGrantId = revokeGrant.grantId;
     state.createdGrantIds.add(revokeGrantId);
-    const revokeDraftRes = await agentRequest(revokeGrant.key, "/api/agent/v1/drafts", { method: "POST", data: { companySlug: SANDBOX_COMPANY.slug, targetRoleUrl: SANDBOX_COMPANY.jobUrl, note: `${tag} revoke in flight` } });
+    const revokeNote = `${tag} revoke in flight`;
+    const revokeDraftRes = await agentRequest(revokeGrant.key, "/api/agent/v1/drafts", { method: "POST", data: { companySlug: SANDBOX_COMPANY.slug, targetRoleUrl: SANDBOX_COMPANY.jobUrl, note: revokeNote } });
     const revokeDraft = createdDraft(revokeDraftRes);
     requireStep("draft-revoke", Boolean(revokeDraft), `HTTP ${revokeDraftRes.status}`);
     const revokeSendRes = await agentRequest(revokeGrant.key, `/api/agent/v1/drafts/${revokeDraft.id}/send-request`, { method: "POST", data: {} });
     const revokeSend = pendingSendRequest(revokeSendRes);
-    requireStep("send-request-revoke", Boolean(revokeSend), `HTTP ${revokeSendRes.status}`);
+    requireStep("send-request-revoke", Boolean(revokeSend), revokeSend ? `approval ${revokeSend.approvalId}` : autoSendFailure(revokeSendRes));
     const approvalId3 = revokeSend.approvalId;
     state.createdApprovalIds.add(approvalId3);
     const revokePage = await seekerCtx.newPage();
@@ -371,11 +498,11 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await grantRow.getByRole("button", { name: "Revoke", exact: true }).click();
     const revokeResponse = await revokeResponsePromise;
     requireStep("grant-revoked-ui", revokeResponse.status() === 200, `HTTP ${revokeResponse.status()}`);
-    await revokePage.close();
+    // Keep this page open for the auto-send UI below: creating another seeker page after payment-grant-auto hung
+    // indefinitely in two live runs (context.newPage has no timeout), so the auto-send section reuses it.
     const grantsAfterRevoke = await api(seekerCtx, "GET", "/api/seeker/agents");
     const revokedRow = Array.isArray(grantsAfterRevoke.body?.agents) ? grantsAfterRevoke.body.agents.find(agent => agent.id === revokeGrantId) : null;
     requireStep("grant-revoked-status", revokedRow?.status === "revoked", `status ${revokedRow?.status ?? "missing"}`);
-    const revokedBefore = await mine();
     const ledgerBeforeRevoked = await ledger();
     for (const viewport of VIEWPORTS) {
       const page = await seekerCtx.newPage();
@@ -400,7 +527,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const mineAfterRevoked = await mine();
     const ledgerAfterRevoked = await ledger();
     const approval3State = await refreshApproval(approvalId3);
-    requireStep("revoke-no-side-effect", mineAfterRevoked.length === revokedBefore.length && JSON.stringify(ledgerAfterRevoked) === JSON.stringify(ledgerBeforeRevoked) && approval3State?.status === "pending", `requests ${mineAfterRevoked.length}, approval ${approval3State?.status ?? "missing"}`);
+    const revokeOwnRequests = requestsWithNote(mineAfterRevoked, revokeNote);
+    const revokeApprovedRequests = requestsWithNote(mineAfterRevoked, note1);
+    requireStep("revoke-no-side-effect", revokeOwnRequests.length === 0 && revokeApprovedRequests.length === 1 && revokeApprovedRequests[0].id === request1 && ownLedgerUnchanged(ledgerBeforeRevoked, ledgerAfterRevoked, request1) && approval3State?.status === "pending", `new with note ${revokeOwnRequests.length}, own request ${revokeApprovedRequests.length}, own ledger unchanged ${ownLedgerUnchanged(ledgerBeforeRevoked, ledgerAfterRevoked, request1)}, approval ${approval3State?.status ?? "missing"}`);
     const declineRevoked = await api(seekerCtx, "POST", `/api/assistants/approvals/${approvalId3}/decision`, { decision: "declined" });
     requireStep("revoke-approval-cleanup", declineRevoked.status === 200, `HTTP ${declineRevoked.status}`);
     summary.approvals.revoked = approvalId3;
@@ -412,8 +541,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("grant-auto-create", Boolean(autoGrant), `HTTP ${autoGrantRes.status}`);
     const autoGrantId = autoGrant.grantId;
     state.createdGrantIds.add(autoGrantId);
-    const autoPage = await seekerCtx.newPage();
-    await autoPage.setViewportSize({ width: 1280, height: 900 });
+    await ensureSandboxSpendGrant(autoGrantId, "payment-grant-auto");
+    const autoPage = revokePage;
     await autoPage.goto(`${ORIGIN}/agents`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
     const autoRow = autoPage.locator("li").filter({ hasText: `QA auto ${tag}` });
     await autoRow.waitFor({ state: "visible", timeout: TIMEOUT });
@@ -423,7 +552,9 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const autoTogglePromise = autoPage.waitForResponse(response => pathOf(response.url()) === `/api/seeker/agents/${autoGrantId}/auto-send` && response.request().method() === "POST", { timeout: TIMEOUT });
     await confirmButton.click();
     const autoToggle = await autoTogglePromise;
-    requireStep("auto-send-enable", autoToggle.status() === 200 && (await safeJson(autoToggle))?.autoSend === true, `HTTP ${autoToggle.status()}`);
+    // Do not read the Playwright response body here: response.json() carries no timeout and stalled 30s in
+    // run 52909701802; the 200 status, the "Auto-send is on" state and the API read below prove the toggle.
+    requireStep("auto-send-enable", autoToggle.status() === 200, `HTTP ${autoToggle.status()}`);
     await autoRow.getByText("Auto-send is on", { exact: true }).waitFor({ state: "visible", timeout: TIMEOUT });
     await autoPage.screenshot({ path: path.join(outDir, "agents-auto-send-1280.png"), fullPage: true });
     summary.captures.push({ name: "agents-auto-send-1280.png", width: 1280, status: 200, ok: true });
@@ -438,7 +569,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("auto-draft", Boolean(autoDraft), `HTTP ${autoDraftRes.status}`);
     const autoSendRes = await agentRequest(autoGrant.key, `/api/agent/v1/drafts/${autoDraft.id}/send-request`, { method: "POST", data: {} });
     const autoSent = autoSendRequest(autoSendRes);
-    requireStep("auto-send", Boolean(autoSent), autoSent ? `request ${autoSent.requestId}` : `HTTP ${autoSendRes.status}`);
+    requireStep("auto-send", Boolean(autoSent), autoSent ? `request ${autoSent.requestId}` : autoSendFailure(autoSendRes));
     const request2 = autoSent.requestId;
     state.createdRequestIds.add(request2);
     state.createdApprovalIds.add(autoSent.approvalId);
@@ -462,7 +593,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     if (!summary.steps.some(entry => !entry.ok)) step("journey", false, messageOf(error));
     else say(`journey stopped: ${redact(messageOf(error))}`);
   } finally {
-    const cleanup = { withdrawals: [], approvals: [], grants: [], failures: [] };
+    const cleanup = { withdrawals: [], passes: [], approvals: [], grants: [], failures: [] };
     if (state.signedIn && seekerCtx) {
       try {
         const rows = await mine();
@@ -473,7 +604,16 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
       } catch { cleanup.failures.push("run-owned request discovery failed"); }
       for (const requestId of [...state.createdRequestIds].sort((left, right) => left - right)) {
         try {
-          const reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+          let reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+          if (reply.status === 409 && referrerCtx) {
+            // The queue label capture opened and claimed this ask for the demo referrer, and a claimed ask
+            // cannot be withdrawn by its seeker (D-050). The run's own referrer passes it with the real pass
+            // action, which releases the claim, then the seeker withdraws (D-147 keeps the charge).
+            const passed = await api(referrerCtx, "POST", `/api/company-referrals/${requestId}/one-click-review`, referrerClaimReleaseBody());
+            cleanup.passes.push({ requestId, status: passed.status, passed: passed.status === 200 });
+            if (passed.status === 200) reply = await api(seekerCtx, "POST", `/api/company-referrals/${requestId}/withdraw`);
+            else cleanup.failures.push(`referrer pass ${requestId} answered ${passed.status}`);
+          }
           cleanup.withdrawals.push({ requestId, status: reply.status, withdrawn: reply.body?.withdrawn === true });
           if (reply.status !== 200 || reply.body?.withdrawn !== true) cleanup.failures.push(`withdraw ${requestId} answered ${reply.status}`);
         } catch { cleanup.failures.push(`withdraw ${requestId} request failed`); }

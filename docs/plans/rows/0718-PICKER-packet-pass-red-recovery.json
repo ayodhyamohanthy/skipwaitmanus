@@ -1,0 +1,13 @@
+{
+  "id": "PICKER-packet-pass-red-recovery",
+  "title": "A passed Tier1 packet red only at review gate returns to qualified REVIEW after quiet, instead of rerun-only NONE (D-307)",
+  "row": "D-200",
+  "packet": "docs/plans/PICKER-packet-pass-red-recovery.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-packet-pass-red-recovery",
+  "status": "done",
+  "syncedTo": "D-307",
+  "dependsOn": [],
+  "note": "Bounded continuation of D-294/D-299, measured on PR878 head75fffe81. Current packet gateOnlyRed + passed branch skips rerun while reviewGateViolation correctly rejects empty Land claim807 after reviewed74d71. Route a passed Tier1 packet with exact-tip gate-only red and quiet review lock back through normal REVIEW; preserve writer/fixer actual-model exclusions, active locks, head binding and required CI. Only scripts/nextTaskCore.mjs and new scripts/nextTaskPacketPassRed.test.ts; no existing tests or review-gate edit. No owns declared: current fullstack/qa/landing-wait rows own core; dependencies purely to serialize would violate D223, so existing picker lane serializes against every non-disjoint open/in-review picker row, matching D286/D294. No code or task878 change in registration, no automatic pass/unblock/status change/marker deletion. Separate final-version review and green CI required before any normal merge. D307 measured scope correction 2026-11-09 additionally permits only nextTaskArchitectReview.test.ts case (g) title and two expectations to pin normal REVIEW after quiet, no reduced assertions; all other cases unchanged. Old architect packet R3/(g) superseded only in that bounded state. Block ff1db785 remains truthful until supported holder transition after reviewed docs correction."
+}

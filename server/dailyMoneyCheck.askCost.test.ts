@@ -9,7 +9,7 @@ vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
 vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 
 const cost = (id: number, requestId: number, creditCost: number) => ({ id, referralRequestId: requestId, jobLevel: creditCost, creditCost, source: "classified_at_create", createdAt: new Date("2026-10-22T00:00:00Z") });
-const spend = (id: number, requestId: number, n: number, over: Record<string, unknown> = {}) => spendRow({ id, referenceId: String(requestId), tokenCount: -n, idempotencyKey: `k${requestId}#${id}`, ...over });
+const spend = (id: number, requestId: number, n: number, over: Record<string, unknown> = {}) => spendRow({ id, referenceId: `${requestId}#1`, tokenCount: -n, idempotencyKey: `k${requestId}#${id}`, ...over });
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
@@ -32,6 +32,33 @@ describe("ask_cost_mismatch (D-132 audit item 6)", () => {
     ]);
     const rows = await listAskCostMismatches(50);
     expect(rows).toEqual([{ requestId: 802, storedCost: 5, spent: 2 }]);
+  });
+
+  it("flags a stored cost 5 against a spend of 2 on the production 802#1 key", async () => {
+    store.reset([
+      [referralRequests, [askRow({ id: 802 })]],
+      [askCosts, [cost(2, 802, 5)]],
+      [tokenTransactions, [spend(903, 802, 2)]],
+    ]);
+    expect(await listAskCostMismatches(50)).toEqual([{ requestId: 802, storedCost: 5, spent: 2 }]);
+  });
+
+  it("adds a spend drawn from two buckets (801#1 + 801#2) so a matching ask is not flagged", async () => {
+    store.reset([
+      [referralRequests, [askRow({ id: 801 })]],
+      [askCosts, [cost(1, 801, 5)]],
+      [tokenTransactions, [spend(901, 801, 2), spend(902, 801, 3, { referenceId: "801#2" })]],
+    ]);
+    expect(await listAskCostMismatches(50)).toEqual([]);
+  });
+
+  it("does not count a spend row of another referenceType holding the same numeric key", async () => {
+    store.reset([
+      [referralRequests, [askRow({ id: 801 })]],
+      [askCosts, [cost(1, 801, 5)]],
+      [tokenTransactions, [spend(901, 801, 2), spend(902, 801, 3, { referenceType: "job_credit" })]],
+    ]);
+    expect(await listAskCostMismatches(50)).toEqual([{ requestId: 801, storedCost: 5, spent: 2 }]);
   });
 
   it("is read-only: no ask, cost or ledger row moves", async () => {

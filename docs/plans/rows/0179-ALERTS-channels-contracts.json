@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/ALERTS-channels.md",
+  "syncedTo": "D-571",
+  "epic": "FIRSTVISIT-fixes",
+  "status": "done",
+  "dependsOn": [],
+  "id": "ALERTS-channels-contracts",
+  "title": "Alert channels contracts: Slack/Teams webhook and WhatsApp E.164 validation, digest message builders, caps and dark switches",
+  "tier": 2,
+  "lane": "alerts-channels-contracts",
+  "branch": "agent/queue/alerts-channels-contracts",
+  "owns": [
+    "shared/alertChannels.ts",
+    "shared/alertChannels.test.ts",
+    "docs/plans/ALERTS-channels.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2: pin ALERTS_CHANNELS_ENABLED=false, WHATSAPP_ALERTS_ENABLED=false, ALERT_CHANNELS_PATH, WHATSAPP_WEBHOOK_PATH, MAX channel messages 1 per canonical person per UTC day; strict Zod destination/status/start/verify schemas; strict Slack and Microsoft Teams webhook allowlists (reject HTTP, other hosts, credentials, fragments, redirects), E.164 phone normalization; pure Slack Block Kit, Teams Adaptive Card and WhatsApp template parameter builders from digest facts only (no candidate names, resumes, request text, OTPs or tokens); escaping/truncation/caps and tests."
+}

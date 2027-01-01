@@ -13,15 +13,23 @@
 import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
+import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
+import { COOKIE_COPY_EN } from "./cookieCopy";
+
+// PERF-phone-budget-2500-next: the small constants non-landing pages import live in ./landingMeta.
+import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
+export { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2, SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "./landingMeta";
 
 /** The first-pack claim, from the catalog the server sells (POSTMERGE-oct22 #534). */
-const FIRST_PACK_INR = firstPackClaim("INR") ?? "our smallest pack";
-const FIRST_PACK_USD = firstPackClaim("USD") ?? "our smallest pack";
+// PERF-landing-perf (D-1233): built on first read, not at import. The landing loads this module on every first
+// visit but never prints the cost answer (homeFaq leaves it out), and the two prices cost a phone ~0.1 s.
+let firstPacks: { readonly inr: string; readonly usd: string } | undefined;
+const firstPack = () => (firstPacks ??= { inr: firstPackClaim("INR") ?? "our smallest pack", usd: firstPackClaim("USD") ?? "our smallest pack" });
 
 export type LandingStep = { title: string; body: string };
 export type LandingLink = { href: string; label: string; summary: string };
 
-export const LANDING_TITLE = "Get referred by a verified employee";
 /**
  * The hero headline, one line per row; the page breaks between them and adds the brand dot after the last.
  * Legacy lines, no longer the hero h1. D-063: asking is free only for a monthly allowance, so no headline says "free".
@@ -31,8 +39,6 @@ export const LANDING_H1 = `${LANDING_H1_LINES[0]} ${LANDING_H1_LINES[1]}.`;
 /** The hero paragraph, one sentence group per row (the page breaks between them on wide screens). */
 export const LANDING_HERO_LEAD_PARTS = ["Connect with people inside the companies you want to join.", "A real introduction. Not another application into the unknown."] as const;
 export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
-/** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
-export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
 /**
  * The category-defining sentence each anchor page opens with (OPS-seo-summary).
@@ -41,7 +47,9 @@ export const LANDING_SUMMARY = `Referred candidates are far more likely to get a
  * Facts only: no number, rival or outcome the product does not itself produce.
  */
 export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
-export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.";
+/** MONEY-free-card-claims-public (D-400000, D-219 (3), D-079): the verified-card condition the /pricing category summary carries while the production mirror requires it. */
+const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
+export const PRICING_CATEGORY_SUMMARY = `skipwait.me is a job referral platform; referral requests come with a free monthly allowance${VERIFIED_CARD}, and paid plans add more.`;
 
 
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
@@ -65,7 +73,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/explore", label: "Explore companies", summary: "Start with a company. We’ll help you make a thoughtful ask." },
   { href: "/jobs", label: "Browse roles", summary: "Published roles worth a referral." },
   { href: "/wall", label: "Internal openings", summary: "Hiring signals shared privately by verified employees." },
-  { href: "/referrer", label: "For employees", summary: "Verify your work email to review private requests at your company." },
+  { href: REFER_DOOR_ROUTE, label: "For employees", summary: "Verify your work email to review private requests at your company." },
   ...(CREDIT_PACKS_ON_SALE
     ? [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are sold in one-time packs that never expire." }]
     : [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are paused while we update our plans." }]),
@@ -73,7 +81,7 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/plans", label: "Plans and pricing", summary: PAID_PLANS_SENTENCE },
   { href: "/about", label: "About us", summary: "Who runs skipwait.me and what it sells." },
   { href: "/contact", label: "Contact us", summary: "Reach the team about your account, a payment, or privacy." },
-  { href: "/support", label: "Support", summary: "A person answers, usually within one business day." },
+  { href: "/support", label: "Support", summary: "Self-serve answers first, then email. Replies within 2 business days." },
 ];
 
 /**
@@ -122,7 +130,7 @@ export const LANDING_FAQ_HEADING = "Common questions, answered plainly.";
 export const LANDING_FAQ: readonly { question: string; answer: string }[] = [
   { question: "Is skipwait.me a public job board?", answer: "No. A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private." },
   { question: "Who can review my request?", answer: "Only employees who verified a company email at that employer. They see the role and your short note. Your name and resume stay hidden until a referrer accepts." },
-  { question: "What does it cost?", answer: `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${FIRST_PACK_INR} in India, ${FIRST_PACK_USD} elsewhere) and never expire. ${CREDIT_RULE}` },
+  { question: "What does it cost?", get answer() { return `${MONEY_SENTENCE} Extra referral credits are sold in one-time packs (from ${firstPack().inr} in India, ${firstPack().usd} elsewhere) and never expire. ${CREDIT_RULE}`; } },
   { question: "Does a referral guarantee an interview?", answer: "No. Employees choose whether to help, and a referral never guarantees an interview, an offer, or a job. You can withdraw an unclaimed request at any time." },
 ];
 
@@ -171,6 +179,13 @@ export const GOAL_LANDING_EXPLORE_NOTE = "Explore before signing in.";
 export const GOAL_LANDING_BAND_H2 = "Past the pile, into a conversation.";
 export const GOAL_LANDING_BAND_LEAD = "A verified employee inside the company chooses your request and opens a private conversation - so you arrive as a person, not one more application in the pile.";
 export const GOAL_LANDING_COMPARE_H2 = "Mass applying vs a referral.";
+
+/**
+ * The founder's own line (docs/IMPLEMENTATION-BACKLOG-oct25.md): "Rule #1: Never cold-apply. Check
+ * if you can get referred first." It sits in the section that argues it, under the heading, rather
+ * than as a banner of its own: the comparison below says why, this says what to do.
+ */
+export const GOAL_LANDING_RULE_ONE = "Rule #1: never cold-apply. Check whether you can get referred first.";
 export const GOAL_LANDING_COMPARE_ROWS: ReadonlyArray<readonly [label: string, mass: string, referral: string]> = [
   ["Where you land", "One more application in a pile, screened by software before any person.", "One request, read by a verified employee inside the company."],
   ["Your effort", "The same form, re-filled for every posting, hearing nothing back.", "One thoughtful request with your resume and a short note - not another form."],
@@ -223,7 +238,7 @@ export function goalLandingFairRules(costCopy: { fairRule: string }): string[] {
 /** The goal landing's footer columns (V9 and the prerendered snapshot share them). */
 export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, string]> }> = [
   { title: "Product", links: [["/explore", "Explore companies"], ["/jobs", "Browse roles"], ["/pricing", "Pricing"], ["/plans", "Plans"]] },
-  { title: "People", links: [["/referrer", "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
+  { title: "People", links: [[REFER_DOOR_ROUTE, "Join as a referrer"], ["/help", "Help"], ["/contact", "Contact"]] },
   { title: "Guides", links: [["/what-is-skipwait", "What is skipwait.me"], ["/how-to-apply-for-jobs", "How to apply for jobs"], ["/job-applying-platforms", "Job applying platforms"], ["/skipwait-vs-job-boards", "Referral vs job boards"], ["/job-referral-platforms", "Job referral platforms"]] },
   { title: "Legal", links: [["/terms", "Terms"], ["/privacy", "Privacy"], ["/refunds", "Refunds"], ["/cancellations", "Cancellation"]] },
 ];
@@ -234,31 +249,8 @@ export const GOAL_FOOTER_COLS: Array<{ title: string; links: Array<[string, stri
  * at 390 and 320 (MOBILE-v2-release); the comparison runs after launch and rollback is false.
  * Desktop keeps GoalLandingV9 either way.
  */
-export const MOBILE_LANDING_V2 = true;
 
-/** /how-it-works: the landing's proof content on one indexable page (D-414 rule 5). */
-export const HOW_IT_WORKS = {
-  title: "How SkipWait works",
-  description: "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
-  h1: "How a referral request works.",
-  lead: "Verified employees at the company see your request privately and decide. Here is what that changes, with the figures and their source.",
-  nextStepReason: "Search a company, job title or job link to see who can refer you.",
-  nextStepCta: "Find your company",
-} as const;
 
-/**
- * SEARCH-dual-bar-chips (D-477 (1)(b)): the `Try:` presets under the dual bar. Each fills the words and
- * the place; an empty place leaves the location field as the seeker left it. SEARCH-try-chips (D-758):
- * `Remote roles` opens the real remote-work search (`/jobs?workMode=remote`) from `/explore` and the
- * landing, and each chip carries the destination the landing opens. D-176: no availability suffix, no count.
- */
-export const SEARCH_TRY_LABEL = "Try:";
-export const SEARCH_TRY_CHIPS = [
-  { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
-  { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
-  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
-  { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
-] as const;
 
 /**
  * The landing's hero and black band. LANDING-global-trust (owner-approved Dec 7 2026) set the globe hero, the
@@ -268,11 +260,18 @@ export const SEARCH_TRY_CHIPS = [
  * coverage, live activity or an outcome.
  */
 export const GLOBAL_LANDING = {
-  /** The h1 is two light lines (owner concept, Dec 7 2026); the wordmark slot under it finishes the sentence. */
-  h1Lines: ["Get referred by", "people who work at"],
-  h1Sr: "the company you want to join. Company logos below are illustrative.",
+  /**
+   * LANDING-hero-referrer-presence, amended 23 Dec 2026: the owner approved the conversion claim in the
+   * hero (raised by him at 07:34, "May be our hero should show Referral converts better", then approved
+   * the sourced wording). The attribution is part of the claim, so it lives in h1Sr - the element that
+   * completes the heading - and never in fine print a layout can drop. Source: Ashby Talent Trends,
+   * referrals (https://www.ashbyhq.com/talent-trends-report/reports/referrals), employer-side data.
+   */
+  h1Lines: ["Referred applications reach an interview 40% of the time.", "Cold ones, 3%."],
+  h1Sr: "Ashby, 38 million applications across 93,000 jobs, January 2021 to December 2024. Employer-side figures, not a promise for any one person.",
   /** The four wordmarks that rotate in the hero slot; symbols live in HeroLogoSlot. */
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
+  wordmarkLead: "Search open roles at these companies and ask; your request waits free until an employee joins.",
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
@@ -303,14 +302,9 @@ export const GLOBAL_LANDING = {
   navPlans: "Plans",
   navGiveReferral: "Give a referral",
   menuLabel: "Menu",
-  /** Cookie banner (chrome). */
-  cookieStrong: "Cookies, honestly.",
-  cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
-  cookieAcceptAll: "Accept all",
-  cookieEssential: "Essential only",
-  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
-  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
-  cookieDismiss: "Got it",
+  signIn: "Sign in",
+  /** Cookie banner (chrome); the wording lives in ./cookieCopy so the banner does not pull this deck. */
+  ...COOKIE_COPY_EN,
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
@@ -320,7 +314,7 @@ export const GLOBAL_LANDING = {
   globeCompaniesLabel: "Companies",
   globeJobsAt: "{company} jobs",
   globeJobOn: "{platform} job",
-  qualifier: ["Illustrative company logos", "Referrer availability varies", "No employer endorsement."],
+  qualifier: ["Companies with a verified employee", "Referrer availability varies", "No employer endorsement."],
   pauseLabel: "Pause motion",
   resumeLabel: "Resume motion",
   reducedLabel: "Reduced motion",
@@ -340,13 +334,21 @@ export const GLOBAL_LANDING = {
     { id: "verified", label: "Verified employees", line: "Only employees who verified a company email at that employer can see your request." },
     { id: "private", label: "Private until accepted", line: "Your name and résumé stay private until an employee accepts." },
     { id: "unpaid", label: "Referrers aren't paid", line: REFERRER_MONEY_SENTENCE },
-    { id: "wait", label: "Requests may wait", line: "If no eligible employee can review your request yet, it waits." },
+    { id: "wait", label: "Requests may wait", line: "If no verified employee at that company has joined yet, your request waits, and you can withdraw it any time." },
     { id: "noPromise", label: "Not guaranteed", line: "Employees choose whether to refer. A request is not a guaranteed referral." },
   ],
 } as const;
 
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
 export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1Lines[1]} ${GLOBAL_LANDING.h1Sr}`;
+
+/**
+ * The companies the landing may name (LANDING-hero-referrer-presence, D-592, widened 23 Dec 2026):
+ * the hero's four rotating wordmarks plus the globe's six cards, as one public presence read. The
+ * landing names only the ones the read answers `present` for; a company whose verified employee has
+ * not joined yet is never drawn or linked, so the page cannot promise a referrer who is not there.
+ */
+export const LANDING_PRESENCE_COMPANIES = ["stripe", "openai", "coinbase", "pinterest", "mongodb", "ibm"] as const;
 
 /** LANDING-hero-referrer-presence (D-592): the public read of which hero wordmarks have a verified referrer today. */
 export const LANDING_WORDMARKS_PATH = "/api/landing/wordmarks";
@@ -376,6 +378,8 @@ export type LandingGlobalContent = {
   h1Lines: readonly string[];
   h1Sr: string;
   wordmarks: readonly string[];
+  /** I18N-landing-wordmark-lead: the line under the wordmarks. It is copy, not a constant, so every locale says it in its own words. */
+  wordmarkLead: string;
   slotUnknownCompany: string;
   slotNeutralCompany: string;
   barPlaceholder: string;
@@ -402,12 +406,14 @@ export type LandingGlobalContent = {
   navPlans: string;
   navGiveReferral: string;
   menuLabel: string;
+  signIn: string;
   cookieStrong: string;
   cookieBody: string;
   cookieAcceptAll: string;
   cookieEssential: string;
   cookieEssentialOnly: string;
   cookieDismiss: string;
+  cookiePrivacy: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;

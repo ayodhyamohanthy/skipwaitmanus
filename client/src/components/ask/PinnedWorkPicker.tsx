@@ -49,11 +49,11 @@ export function PinnedWorkPicker({ work }: { work: PinnedWorkState }) {
       ) : state === "failed" ? (
         <p className="flex flex-wrap items-center gap-2 text-g-meta text-g-ink-2">
           We couldn’t load your work.
-          <button type="button" className="min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={work.reload}>Try again</button>
+          <button type="button" className="g-hit min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={work.reload}>Try again</button>
         </p>
       ) : pieces.length === 0 ? (
         <p className="text-pretty text-g-meta text-g-ink-2">
-          Nothing in your showcase yet. <Link href="/work" className="font-semibold text-g-ink underline underline-offset-2">Add a piece of work</Link> and referrers see it with your next referral request.
+          Nothing in your showcase yet. <Link href="/work" className="g-hit font-semibold text-g-ink underline underline-offset-2">Add a piece of work</Link> and referrers see it with your next referral request.
         </p>
       ) : (
         <>

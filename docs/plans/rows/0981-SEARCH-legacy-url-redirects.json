@@ -1,0 +1,20 @@
+{
+  "row": "SEARCH-legacy-url-redirects",
+  "packet": "docs/plans/SEARCH-legacy-url-redirects.md",
+  "syncedTo": "D-513",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "SEARCH-legacy-url-redirects",
+  "title": "Retired site paths answer 301 with the page that replaced them instead of 404",
+  "tier": 2,
+  "lane": "search-legacy-url-redirects",
+  "branch": "agent/instinct/legacy-url-redirects",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/SEARCH-legacy-url-redirects.md",
+    "docs/plans/assignments.json",
+    "functions/_middleware.ts",
+    "scripts/legacyPageRedirects.test.ts"
+  ],
+  "note": "Search Console 12/11/26: 29 not-found URLs, all from an earlier version of the site, none linked from a page served today. Middleware 301s them to their replacements; the 6 robots-blocked URLs are private and stay blocked."
+}

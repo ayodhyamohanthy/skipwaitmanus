@@ -12,6 +12,7 @@ import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
 const { state } = vi.hoisted(() => ({
   state: {
     signedIn: true,
+    path: "/explore",
     user: { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } } as { fullName: string | null; imageUrl: string | null; primaryEmailAddress: { emailAddress: string } | null; emailAddresses?: Array<{ emailAddress: string }> } | null,
     access: { status: "unverified" } as ReferrerAccessState,
   },
@@ -25,7 +26,7 @@ vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => state.acc
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: vi.fn() }));
 vi.mock("wouter", () => ({
-  useLocation: () => ["/explore", () => undefined],
+  useLocation: () => [state.path, () => undefined],
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => <div data-testid="bell" /> }));
@@ -44,10 +45,14 @@ function renderShell() {
 beforeEach(() => {
   window.sessionStorage.clear();
   state.signedIn = true;
+  state.path = "/explore";
   state.user = { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } };
   state.access = accessOf("unverified");
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState({}, "", "/");
+});
 
 describe("GoalAppShell identity (D-493)", () => {
   it("desktop sidebar shows the name and job seeker role beside the avatar", () => {
@@ -94,5 +99,37 @@ describe("GoalAppShell identity (D-493)", () => {
   it("does not add a second black commit to the page", () => {
     const { container } = renderShell();
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(0);
+  });
+});
+
+describe("GoalAppShell signed-out referrer Sign in (REFER-request-verify-return, D-1281)", () => {
+  it("keeps the waiting request through the door on /referrer?request=123", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?request=123");
+    renderShell();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const link of signIn) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer%3Frequest%3D123");
+  });
+
+  it("keeps the referrer setup default on /referrer with no request", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer");
+    renderShell();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const link of signIn) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
+  });
+
+  it("falls back to the setup default for an invalid request", () => {
+    state.signedIn = false;
+    state.path = "/referrer";
+    window.history.replaceState({}, "", "/referrer?request=0");
+    renderShell();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const link of signIn) expect(link.getAttribute("href")).toBe("/refer?returnTo=%2Freferrer-setup");
   });
 });

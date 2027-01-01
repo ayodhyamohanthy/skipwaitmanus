@@ -13,21 +13,33 @@ export type GoalDetailPaneProps = {
   meta?: ReactNode[];
   children: ReactNode;
   dock?: ReactNode;
-  phoneBack?: { href: string; label: string };
+  /** Where the dock sits: after the reading content (default) or directly under the title/meta (first screen). */
+  dockPlacement?: "start" | "end";
+  /** REFER-queue-detail-back (D-35000): an optional in-place handler renders the phone back as a button;
+      without it the plain href anchor stays the fallback for panes that navigate. */
+  phoneBack?: { href: string; label: string; onBack?: () => void };
   phonePosition?: ReactNode;
   className?: string;
 };
 
-export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, meta, children, dock, phoneBack, phonePosition, className }: GoalDetailPaneProps) {
+export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, meta, children, dock, dockPlacement = "end", phoneBack, phonePosition, className }: GoalDetailPaneProps) {
+  const dockNode = dock ? <div className={dockPlacement === "start" ? "mt-6" : "mt-auto pt-8 max-gdesk:pt-7"}>{dock}</div> : null;
   return (
     <article aria-labelledby={labelledBy} data-testid="goal-detail-pane" className={cn("flex h-full flex-col", className)}>
       {(phoneBack || phonePosition) ? (
         <div className="gdesk:hidden flex h-12 items-center gap-2 border-b border-g-hairline px-2">
           {phoneBack ? (
-            <a href={phoneBack.href} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
-              <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-              {phoneBack.label}
-            </a>
+            phoneBack.onBack ? (
+              <button type="button" onClick={phoneBack.onBack} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
+                <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+                {phoneBack.label}
+              </button>
+            ) : (
+              <a href={phoneBack.href} className="flex min-h-11 items-center gap-1 px-1 text-g-label text-g-ink">
+                <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+                {phoneBack.label}
+              </a>
+            )
           ) : null}
           {phonePosition ? <span className="ml-auto pr-2">{phonePosition}</span> : null}
         </div>
@@ -41,8 +53,9 @@ export function GoalDetailPane({ labelledBy, eyebrow, refId, title, titleSize, m
             {meta.map((item, index) => <span key={index}>{item}</span>)}
           </div>
         ) : null}
+        {dockPlacement === "start" ? dockNode : null}
         <div className="mt-6 flex-1">{children}</div>
-        {dock ? <div className="mt-auto pt-8 max-gdesk:pt-7">{dock}</div> : null}
+        {dockPlacement === "end" ? dockNode : null}
       </div>
     </article>
   );

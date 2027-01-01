@@ -26,7 +26,9 @@ export const DISCOVERED_JOBS_RATE_LIMIT = 30;
 export const DISCOVERED_JOBS_FACET_MAX = 100;
 
 // SmartRecruiters is not read: its API's robots.txt disallows every crawler but one (Nov 30 2026).
-export const DISCOVERED_JOB_PROVIDERS = ["greenhouse", "ashby", "lever", "workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee", "schema"] as const;
+// D-1108: smartrecruiters is read through its own adapter (server/jobSources/smartRecruiters.ts), so the
+// discovery lane can probe it the same way it probes a career board.
+export const DISCOVERED_JOB_PROVIDERS = ["greenhouse", "ashby", "lever", "workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee", "schema", "smartrecruiters"] as const;
 export type DiscoveredJobProvider = (typeof DISCOVERED_JOB_PROVIDERS)[number];
 
 /** LinkedIn's "Date posted" choices, in days. */

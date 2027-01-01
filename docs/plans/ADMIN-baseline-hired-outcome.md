@@ -85,4 +85,4 @@ only).
 
 ## Status
 
-- ADMIN-baseline-hired-outcome: in progress — new-provider-18/deepseekv4.1-flash-1214 · 5308 (takeover from GPT-6.3 Astra · 0218) — 2026-12-19 — branch agent/queue/admin-baseline-hired-outcome: red-first test 1d453abcc, fix 139e0e97d (hiredClosedIds from progress->closed transitions), merged origin/main 18b998743; focused server/flowBaseline.test.ts 32/32 green; full gate and live readback pending.
+- ADMIN-baseline-hired-outcome: done — DeepSeek V4.1 Flash 1214 · 9777 (re-sync) — 2026-12-28 — the fix merged on 2026-12-19 as PR #3617 (merge `b4b7bf1154a2`): red-first test 1d453abcc, fix 139e0e97d (`hiredClosedIds` from progress-to-closed transitions passed to `outcomeOf`); on main `60491d1c9` `server/flowBaseline.ts:43-52,73-75,130` carries it and `server/flowBaseline.test.ts:74` pins the Hired-closed-as-accepted case; the row was still `todo` and is set to `done` by this re-sync; live `/admin/flow-health` readback is unverified (no admin session).

@@ -67,22 +67,70 @@ function levelOf(title: string): ReferralLevel | null {
   return levels.length === 1 ? levels[0] ?? null : null;
 }
 
-function yearsOf(lines: readonly string[]): number | null {
+/**
+ * RESUME-years-prose: a stated total is often a sentence, not a column - "Product designer with 8 years of
+ * experience across fintech and SaaS. Leads end-to-end design ..." is the only mention of years in a real
+ * resume, and the old shape required the phrase to end the line, so it read nothing.
+ *
+ * Three rules keep that widening from inventing a number:
+ *  - approximate and ranged totals stay fatal ("over", "around", "8+", "5-8", "at least"), checked before
+ *    anything else so "Over 8 years of experience" cannot slip through as prose;
+ *  - a number that belongs to somebody else is not the candidate's: a third party named immediately before
+ *    the phrase ("a team with 20 years of experience", "clients with 15 years") disqualifies the line;
+ *  - a total stated in the summary outranks one stated in body prose, because the summary is the part of a
+ *    resume that speaks about the candidate as a whole while a body line is usually about one engagement.
+ */
+// RESUME-years-floor: "8+ years" is a stated floor, and a floor is a total - the candidate is claiming at
+// least eight, so eight is what they stated. A range ("8-10", "8 to 10") is not: it names two numbers and
+// picking one is the guess this parser refuses to make, so ranges stay fatal. The old pattern read neither,
+// because "8+" and "8-10" simply did not match the shape - a decision by omission, which is not a decision.
+const APPROXIMATE = /\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—]|\d\s*(?:to|through)\s*\d/i;
+// A third party is a plural role noun, a singular one behind a determiner, or a collective: "a team with
+// 20 years", "5 designers with 8 years", "clients with 15 years", "the agency has 20 years". A singular role
+// noun on its own is the candidate describing themselves - "Product designer with 8 years of experience" - and
+// must never be read as somebody else, which is exactly what a blanket noun list did on the first pass here.
+const THIRD_PARTY = new RegExp(
+  "\\b(?:teams|colleagues|candidates|engineers|designers|developers|clients|customers|partners|vendors|reports|staff|mentees|people|folks|managers)\\s+(?:with|of|who\\s+have)\\s+\\d{1,2}(?:\\.\\d)?\\s+years?"
+  + "|\\b(?:a|an|the|our|their|his|her|its|my|many|several|some|\\d+|two|three|four|five|six|seven|eight|nine|ten)\\s+(?:team|colleague|candidate|engineer|designer|developer|client|customer|partner|vendor|report|mentee|person|manager)\\s+(?:with|of|who\\s+(?:has|have)|has|have)\\s+\\d{1,2}(?:\\.\\d)?\\s+years?"
+  + "|\\b(?:company|companies|firm|agency|studio|organi[sz]ation)\\s+(?:has|have|with|of)\\s+\\d{1,2}(?:\\.\\d)?\\s+years?",
+  "i");
+const LABELED_TOTAL = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:\s*(\d{1,2}(?:\.\d)?)\s*\+?\s*years?/i;
+const STATED_TOTAL = /(?:^|\bwith\s+|\bof\s+)(\d{1,2}(?:\.\d)?)\s*\+?\s*years?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\b/i;
+
+type YearsRead = { readonly kind: "none" } | { readonly kind: "fatal" } | { readonly kind: "value"; readonly value: number };
+
+function readYears(lines: readonly string[]): YearsRead {
   const values = new Set<number>();
   for (const line of lines) {
     if (line.length > 500 || CONTROL.test(line) || INSTRUCTION.test(line) || CONTACT.test(line)) continue;
     // Deliberately no date arithmetic, ranges, lower bounds, or skill/domain tenure.
-    const totalContext = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:|\byears?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\.?$/i.test(line);
-    if (!totalContext) continue;
-    const labeled = /^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:\s*(\d{1,2}(?:\.\d)?)\s+years?\.?$/i.exec(line);
-    const statement = /(?:^|\bwith\s+)(\d{1,2}(?:\.\d)?)\s+years?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\.?$/i.exec(line);
-    const match = labeled ?? statement;
-    if (!match || /\b(?:over|under|nearly|almost|about|approximately|around|up to|at least|more than|less than|minimum|maximum|combined)\b|\d\s*[-–—+]/i.test(line)) return null;
+    const mentions = /\byears?\s+of\s+(?:(?:total|overall|professional|work|industry)\s+)?experience\b|^(?:total|overall)(?: (?:professional|work|industry))? experience\s*:/i.test(line);
+    if (!mentions) continue;
+    if (APPROXIMATE.test(line)) return { kind: "fatal" };
+    if (THIRD_PARTY.test(line)) continue;
+    // Two figures in one line ("3 years of experience and 2 years of consulting") cannot be attributed to a
+    // single total, so the line is not evidence. This is what keeps the prose widening from turning a sentence
+    // that adds two tenures into a number.
+    if ((line.match(/\d{1,2}(?:\.\d)?\s*\+?\s*years?/gi) ?? []).length > 1) continue;
+    const match = LABELED_TOTAL.exec(line) ?? STATED_TOTAL.exec(line);
+    // A mention in a shape this parser does not accept - skill-specific tenure such as "5 years of
+    // experience in Java" is now prose and does match, but "5 years of Java experience" does not - is not
+    // evidence of a total, so it is skipped rather than discarding the values already found.
+    if (!match) continue;
     const value = Number(match[1]);
-    if (value > 80) return null;
+    if (value > 80) return { kind: "fatal" };
     values.add(value);
   }
-  return values.size === 1 ? values.values().next().value ?? null : null;
+  if (values.size === 0) return { kind: "none" };
+  return values.size === 1 ? { kind: "value", value: values.values().next().value as number } : { kind: "fatal" };
+}
+
+function yearsOf(summaryLines: readonly string[], bodyLines: readonly string[]): number | null {
+  const summary = readYears(summaryLines);
+  if (summary.kind === "fatal") return null;
+  if (summary.kind === "value") return summary.value;
+  const body = readYears(bodyLines);
+  return body.kind === "value" ? body.value : null;
 }
 function addSkills(line: string, output: string[], seen: Set<string>): void {
   const list = line.replace(BULLET, "").replace(/^(?:(?:technical|core|professional) )?(?:skills|competencies|technologies|tech stack|tools|programming languages)\s*:\s*/i, "");
@@ -116,6 +164,7 @@ export function deriveResumeAutofill(text: string): ResumeAutofillSuggestions {
   const lines = text.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
   const titles: string[] = [];
   const experienceLines: string[] = [];
+  const summaryLines: string[] = [];
   const names: string[] = [];
   const topSkills: string[] = [];
   const suggestedHighlights: string[] = [];
@@ -131,6 +180,7 @@ export function deriveResumeAutofill(text: string): ResumeAutofillSuggestions {
       names.push(line.replace(/^name\s*:\s*/i, "").toLowerCase());
     }
     if (section !== "excluded" && section !== "skills") experienceLines.push(line);
+    if (section === "header") summaryLines.push(line);
     const explicitTitle = /^(?:headline|current (?:role|title|position)|job title)\s*:/i.test(line);
     const nextLine = lines[index + 1] ?? "";
     const currentEmployment = section === "experience" && (
@@ -153,7 +203,7 @@ export function deriveResumeAutofill(text: string): ResumeAutofillSuggestions {
   return resumeAutofillResponseSchema.parse({
     jobFunction: functions.size === 1 ? functions.values().next().value ?? null : null,
     levelBand: levels.size === 1 ? levels.values().next().value ?? null : null,
-    yearsExperience: yearsOf(experienceLines),
+    yearsExperience: yearsOf(summaryLines, experienceLines),
     topSkills,
     suggestedHighlights,
   });

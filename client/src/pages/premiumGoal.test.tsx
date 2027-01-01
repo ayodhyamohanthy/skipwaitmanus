@@ -193,12 +193,13 @@ describe("goal premium payment return", () => {
     expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).not.toBeNull();
   });
 
-  it("keeps signed-out referrer recovery on work-email sign-in only", async () => {
+  it("routes signed-out referrer recovery through the employer-policy door only", async () => {
     pending("referrer"); auth.isSignedIn = false;
     mount();
     const link = await screen.findByRole("link", { name: "Sign in to confirm payment" });
     const destination = new URL(String(link.getAttribute("href")), window.location.origin);
-    expect(destination.searchParams.get("intent")).toBe("referrer");
+    expect(destination.pathname).toBe("/refer");
+    expect(Array.from(destination.searchParams.keys())).toEqual(["returnTo"]);
     expect(destination.searchParams.get("returnTo")).toBe(window.location.pathname + window.location.search);
     expect(auth.openSignIn).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -314,5 +315,22 @@ describe("goal premium payment return", () => {
     expect(request.mock.calls.filter(([url]) => url.includes("credit-recovery"))).toHaveLength(1);
     expect(screen.getByText(status === "credited" ? "5 referral requests are ready." : "This payment needs a review.")).toBeTruthy();
     expect(request.mock.calls.some(([url]) => url === "/api/chargebee/checkout")).toBe(false);
+  });
+});
+
+// D-6101 (PREMIUM-inline-links-target), D-1193: on a phone every /premium inline link needs a
+// 44x44 hit box; the shared LINK class carries g-hit (::after) so Back and Terms, both under
+// 44px wide, expand to 44x44 while the visual layout and hrefs stay unchanged.
+describe("phone targets on /premium (D-6101)", () => {
+  it("gives the Back, Contact Support, Refund policy and Terms links the g-hit expansion", async () => {
+    mount();
+    await screen.findByText("Extra referrals come with a plan.");
+    for (const name of ["Back", "Contact Support", "Refund policy", "Terms"]) {
+      const link = screen.getByRole("link", { name });
+      expect(link.className.split(/\s+/), name).toContain("g-hit");
+      expect(link.className, name).toContain("min-h-11");
+    }
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/request");
+    expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe("/terms");
   });
 });

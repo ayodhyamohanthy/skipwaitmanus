@@ -1,0 +1,27 @@
+{
+  "id": "D-048-R-inbox",
+  "title": "Release the goal inbox page to production: add \"inbox\" to RELEASED (built and landed in D-048-p3-inbox) (D-317)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-phase-3-split.md",
+  "tier": 1,
+  "lane": "d048-release-inbox",
+  "branch": "agent/queue/d048-r-inbox",
+  "status": "done",
+  "syncedTo": "D-371",
+  "dependsOn": [
+    "D-048-p3-inbox",
+    "D-344-shell-referral-words"
+  ],
+  "owns": [
+    "client/src/lib/goalSurfaces.ts (switch only)",
+    "client/src/lib/goalSurfaces.test.ts (switch only)",
+    "client/src/pages/UnifiedInbox.tsx",
+    "client/src/pages/ThreadAlias.tsx",
+    "client/src/pages/goal/inbox/**",
+    "client/src/pages/inboxGoal.test.tsx",
+    "design/goal-ui/captures/inbox/**",
+    "client/src/test/goalPagesBoundary.test.ts"
+  ],
+  "note": "D-048-p3-inbox built the goal inbox. PR #1196 released inbox in RELEASED and its test pin (merge 4af408441), covering /inbox and the /thread list alias. The shell wording dependency is complete (#1416). The later retirement #1278 verified both canonical routes on web 8d4232b4 and ready API ac2eb04b (release verify run 44362721356). The release needs no further build.",
+  "epic": "D-048-p3"
+}

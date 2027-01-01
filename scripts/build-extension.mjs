@@ -52,8 +52,11 @@ export function validateManifest(rawManifest, target) {
     throw new ExtensionContractError("manifest must be Manifest V3");
   }
   const permissions = manifest.permissions ?? [];
-  if (!Array.isArray(permissions) || permissions.length !== 1 || permissions[0] !== "activeTab") {
-    throw new ExtensionContractError('permissions must be exactly ["activeTab"]');
+  // Least permissions, pinned: activeTab grants the clicked tab only, and scripting lets the popup read that same
+  // granted tab on the click. "tabs" (every tab's URL), host_permissions, storage and a background worker stay out.
+  const allowed = permissions.length === 2 && permissions[0] === "activeTab" && permissions[1] === "scripting";
+  if (!Array.isArray(permissions) || !allowed) {
+    throw new ExtensionContractError('permissions must be exactly ["activeTab", "scripting"]');
   }
   for (const forbidden of ["host_permissions", "optional_host_permissions", "web_accessible_resources", "content_scripts", "background", "storage"]) {
     if (manifest[forbidden] !== undefined) {

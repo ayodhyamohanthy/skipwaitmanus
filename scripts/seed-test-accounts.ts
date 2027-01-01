@@ -21,6 +21,7 @@
 import { parse as parseCookieHeader } from "cookie";
 import { eq } from "drizzle-orm";
 import express from "express";
+import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { COOKIE_NAME } from "@shared/const";
 import { jobs, profiles, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
@@ -177,6 +178,101 @@ export function isLocalSeedHarness(env: Record<string, string | undefined>): boo
 export type SeededStepUpDeps = Omit<ReferrerStepUpRouteDeps, "sendCode">;
 
 /**
+ * OPS-e2e-stepup-source (owner, 1 Jan 2027): the address one fictional person calls
+ * the step-up handlers from.
+ *
+ * The handlers key one of their four rate-limit buckets on the caller's address
+ * (`stepup-ip10m`, five sends per ten minutes then; thirty since REFER-stepup-ip-bucket,
+ * `STEP_UP_IP_SENDS_PER_10_MIN` in server/referrerStepUpRoutes.ts). Every
+ * journey in a run shares this machine, so while they all called from 127.0.0.1 that
+ * bucket was a budget for the whole suite rather than for a caller. A push to main
+ * collapses the suite into one job, and seven referral journeys failed there, one of
+ * them on a 429 `step_up_rate_limited` (issue #7764).
+ *
+ * Each fictional person is its own caller, so each presents its own loopback address,
+ * the way real people arrive from different addresses. Nothing about the limiter
+ * changes - same buckets, same windows, same thresholds, and the per-email and
+ * per-account buckets still bind the same person across the run. Only the identity the
+ * harness presents stops being the artifact. Two emails may hash to one address; that
+ * is harmless while no address carries five sends inside ten minutes, which is all the
+ * bucket allows anyway.
+ */
+export function stepUpSourceAddress(email: string): string {
+  // 127.0.0.0/8 is entirely loopback on Linux, so every address in it is local. The
+  // range starts at .2 on purpose: .1 is the address the harness used to share, and
+  // leaving it out makes a regression here show up as a shared bucket again.
+  let hash = 0;
+  for (const character of email) hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
+  return `127.0.0.${2 + (hash % 250)}`;
+}
+
+export type LoopbackPost = { status: number; ok: boolean; setCookie?: string; body: Record<string, unknown> };
+
+/**
+ * POST JSON to the loopback server in this process, from one caller's own address.
+ * `fetch` cannot choose its source address, so this is node:http, which can.
+ */
+export function postJsonFrom(source: string, port: number, path: string, headers: Record<string, string>, body: object): Promise<LoopbackPost> {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(body);
+    const call = httpRequest(
+      { host: "127.0.0.1", port, path, method: "POST", localAddress: source, headers: { ...headers, "content-length": Buffer.byteLength(payload) } },
+      response => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("error", reject);
+        response.on("end", () => {
+          let parsed: Record<string, unknown> = {};
+          try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Record<string, unknown>; } catch { parsed = {}; }
+          const status = response.statusCode ?? 0;
+          const setCookie = response.headers["set-cookie"]?.[0];
+          resolve({ status, ok: status >= 200 && status < 300, ...(setCookie ? { setCookie } : {}), body: parsed });
+        });
+      },
+    );
+    call.on("error", reject);
+    call.end(payload);
+  });
+}
+
+/**
+ * OPS-e2e-stepup-cooldown (owner, 1 Jan 2027): the seeded referrer's step-up send waits out the
+ * limiter's own cooldown instead of failing the server start.
+ *
+ * A shard starts the e2e server once per playwright config, and each start re-seeds the same three
+ * fictional people. The second start's send for the same address lands inside `stepup-email30s` (one
+ * send per 30 seconds), so the handler refuses it with 429 `step_up_rate_limited` and the whole shard
+ * reports "Process from config.webServer was not able to start" - a red run that says nothing about
+ * the commit. Observed on main at 4c381c61, shard 1: privacy-erasure's config seeded, ran 17 seconds,
+ * and the next config's seed was refused.
+ *
+ * The limiter is right and stays exactly as it is - same buckets, same windows, same thresholds. The
+ * harness is the caller with the wrong assumption: it asks again immediately and treats the refusal
+ * as an error. So it waits the seconds the refusal names, then asks once more, and only a second
+ * refusal stops the seed.
+ */
+const MAX_STEP_UP_COOLDOWN_WAIT_MS = 35_000;
+
+export async function sendStepUpCodeWithCooldown(
+  post: (path: string, body: object) => Promise<LoopbackPost>,
+  path: string,
+  body: object,
+  log: (message: string) => void,
+  wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  attempts = 2,
+): Promise<LoopbackPost> {
+  for (let attempt = 1; ; attempt += 1) {
+    const sent = await post(path, body);
+    const cooldownRefusal = sent.status === 429 && sent.body.code === "step_up_rate_limited";
+    if (!cooldownRefusal || attempt >= attempts) return sent;
+    const asked = typeof sent.body.retryAfterSeconds === "number" ? sent.body.retryAfterSeconds : 30;
+    const waitMs = Math.min(Math.max(asked, 1) * 1000 + 250, MAX_STEP_UP_COOLDOWN_WAIT_MS);
+    log(`step-up: the limiter asked for ${asked}s before another code for ${String((body as { email?: string }).email ?? "this address")}; waiting ${Math.round(waitMs / 1000)}s, then asking once more`);
+    await wait(waitMs);
+  }
+}
+
+/**
  * D-057 §0b.8a: confirms the seeded referrer's work email inside its own seeded
  * session through the real step-up handlers, mounted on a loopback-only server
  * in this process. Delivery goes to an in-process outbox (the handlers' own
@@ -190,21 +286,19 @@ export async function stepUpSeededReferrer(input: { cookie: string; email: strin
   registerReferrerStepUpRoutes(app, { ...deps, sendCode: async ({ to, code }) => { outbox.push({ to, code }); return { sent: true, reason: "sent" }; } });
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve, reject) => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)).on("error", reject); });
   try {
-    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const port = (server.address() as AddressInfo).port;
     const headers = { "content-type": "application/json", cookie: `${COOKIE_NAME}=${input.cookie}` };
-    const post = async (path: string, body: object) => {
-      const response = await fetch(`${base}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-      return { response, body: (await response.json().catch(() => ({}))) as Record<string, unknown> };
-    };
-    const sent = await post(REFERRER_STEP_UP_SEND_PATH, { email: input.email });
-    if (!sent.response.ok || typeof sent.body.challengeId !== "string") throw new Error(`step-up send answered ${sent.response.status} ${String(sent.body.code ?? sent.body.error ?? "")}`.trim());
+    // This person's own address, not the machine's (see stepUpSourceAddress).
+    const post = (path: string, body: object) => postJsonFrom(stepUpSourceAddress(input.email), port, path, headers, body);
+    const sent = await sendStepUpCodeWithCooldown(post, REFERRER_STEP_UP_SEND_PATH, { email: input.email }, log);
+    if (!sent.ok || typeof sent.body.challengeId !== "string") throw new Error(`step-up send answered ${sent.status} ${String(sent.body.code ?? sent.body.error ?? "")}`.trim());
     // A re-signed cookie would be a different credential from the one the journeys use.
-    const renewed = sent.response.headers.get("set-cookie");
+    const renewed = sent.setCookie;
     if (renewed && parseCookieHeader(renewed)[COOKIE_NAME]) throw new Error("step-up send re-signed the seeded session; the seeded cookie must already carry its session key");
     const mail = outbox.filter(message => message.to === input.email);
     if (outbox.length !== 1 || mail.length !== 1) throw new Error(`expected one captured code for ${input.email}, captured ${outbox.length}`);
     const verified = await post(REFERRER_STEP_UP_VERIFY_PATH, { challengeId: sent.body.challengeId, code: mail[0].code });
-    if (!verified.response.ok || verified.body.verified !== true || typeof verified.body.expiresAt !== "string") throw new Error(`step-up verify answered ${verified.response.status} ${String(verified.body.code ?? verified.body.error ?? "")}`.trim());
+    if (!verified.ok || verified.body.verified !== true || typeof verified.body.expiresAt !== "string") throw new Error(`step-up verify answered ${verified.status} ${String(verified.body.code ?? verified.body.error ?? "")}`.trim());
     log(`step-up: ${input.email} confirmed in its seeded session (proof until ${verified.body.expiresAt})`);
     return { deliveredTo: mail[0].to, expiresAt: verified.body.expiresAt };
   } finally {

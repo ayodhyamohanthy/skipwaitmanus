@@ -1,0 +1,28 @@
+{
+  "id": "REFER-remaining-action-stepup",
+  "title": "Five remaining referrer fetches skip the in-session step-up signal: the /referrer?view=setup capacity save (capacitySettingsData), the /settings Slack-alerts calls (settingsApi), Handoff, FitPacket and the /referrer/impact summary read show only the server sentence on 403 work_email_code_required and never flip to GoalWorkEmailStepUp (D-1361, D-1345, D-923, D-901, D-057, D-245, D-1387)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-remaining-action-stepup.md",
+  "tier": 2,
+  "lane": "refer-remaining-action-stepup",
+  "branch": "agent/queue/refer-remaining-action-stepup",
+  "status": "done",
+  "syncedTo": "D-1387",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/referrer/capacitySettingsData.ts",
+    "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/components/referrer-review/FitPacket.tsx",
+    "client/src/components/referrer-review/Handoff.tsx",
+    "client/src/components/settings/settingsApi.ts",
+    "client/src/components/referrer/capacitySettings.test.tsx",
+    "client/src/components/referrer-review/FitPacket.test.tsx",
+    "client/src/components/referrer-review/handoff.test.tsx",
+    "client/src/pages/goal/referrer/goalReferrerImpact.stepUp.test.tsx",
+    "client/src/components/settings/settingsApi.stepUp.test.ts",
+    "docs/plans/REFER-remaining-action-stepup.md",
+    "docs/plans/rows/1638-REFER-remaining-action-stepup.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: review, accept), 28 Dec 2026, origin/main 07557a9c8; local probe ~19:40Z 27 Dec. D-057 gate refuses a gated referrer action with workEmailCodeRequiredBody() {error: 'Confirm your work email with a code to continue.', code: 'work_email_code_required'} when the 12h step-up proof lapsed or was superseded. notifyWorkEmailCodeRequired() (referrerStepUpApi.ts:22) + useReferrerAccess.ts:75 subscription flip access to code_required, and the pages already render GoalWorkEmailStepUp from that status (GoalReferrer.tsx:476, GoalReferrerImpact.tsx:104, NotificationsSection.tsx:68-70). Wired siblings raise it (MyCompanyInbox.tsx:180, referrerApi.ts:47,59, threadApi.ts:184, GoalEmailReviewAction.tsx:191,274, OutcomePanel.tsx:98, GoalPostOpportunity.tsx:84, MyOpenings.tsx:197, GoalCreateDrive.tsx:176, GoalReferralDrive.tsx:133). Five fetches do not (no isWorkEmailCodeRequired reference in any): capacitySettingsData.ts:34-36 authedJson -> saveCapacitySettings PUT /api/referrer-preferences from GoalCapacityForm /referrer?view=setup Save settings (GoalReferrer.tsx:248-297, :292); GoalReferrerImpact.tsx:77-79 loadSummary GET /api/referrer/impact-summary, error state :121 with Try again that fails again, never reaches :104 step-up; FitPacket.tsx:28-30 load GET /api/company-referrals/:id/fit-packet, error :70; Handoff.tsx:74-81 submit POST /api/referrer/handoff, form error :93; settingsApi.ts:104-106 readReply for GET/PUT/DELETE /api/referrer/slack-webhook (:147,152,156) used by SlackAlerts (slackAlerts.tsx:41) inside NotificationsSection (:71-77 verified branch instead of :68-70 step-up). Probe on main 07557a9c8 (node env, mocked fetch): saveCapacitySettings against 403 work_email_code_required rejected with 'Confirm your work email with a code to continue.' and onWorkEmailCodeRequired listeners fired 0 times. Not covered: D-1361 owns ReferralConversation.tsx only; D-1345 / PR #6103 adds the check to GoalReferrer.tsx companyFetch only; D-923/D-901 are first-load. Fix per packet docs/plans/REFER-remaining-action-stepup.md: in each of the five helpers, after readApiJson and before the !response.ok throw, add if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired(); keep every thrown message and error state as today; red-first tests in capacitySettings.test.tsx, FitPacket.test.tsx, handoff.test.tsx, new settingsApi.stepUp.test.ts and goalReferrerImpact.stepUp.test.tsx (real useReferrerAccess: summary 403 -> access re-read codeRequired true -> referrer-impact-step-up renders); no server, API, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Landed PR #6220 merged as 0efc933dc (2026-12-28, DeepSeek V4.1 Flash 1214 · 70a5): isWorkEmailCodeRequired -> notifyWorkEmailCodeRequired in capacitySettingsData.ts authedJson, GoalReferrerImpact.tsx loadSummary, FitPacket.tsx load, Handoff.tsx submit and settingsApi.ts readReply; red-first tests in the five files (7 new assertions failed before, 31 tests pass after; 43 with loginRule.test.tsx); pnpm check 0, token audit/migration lint/deploy triggers OK, pnpm build exit 0; required checks green (18 pass, 2 skipping) on the exact head."
+}

@@ -1,0 +1,30 @@
+{
+  "id": "D-089.server",
+  "title": "Employee request-inbox link with screen name (idea 1, loop L4, D-089 (3)): server - screen name, resume, public payload and askedYouDirectly behind REQUEST_INBOX_LINK_ENABLED",
+  "row": "D-089",
+  "packet": "docs/plans/D-089-request-inbox.md",
+  "tier": 1,
+  "lane": "request-inbox-server",
+  "branch": "agent/queue/d089-server",
+  "status": "done",
+  "syncedTo": "D-398",
+  "dependsOn": [
+    "D-090-BYOR",
+    "D-086-demand-list",
+    "D-174-pool-nudges"
+  ],
+  "note": "D-327 packet §5.1 (Tier 1: referrer identity on a public payload and referrer inbox data; D-223 (3)). Builds shared/requestInboxLink.ts (switch REQUEST_INBOX_LINK_ENABLED=false, screenNameInputSchema strict, normalizeScreenName, isIdentifyingScreenName, publicReferralLinkSchema, inboxDirectFlagSchema, §4.3/§4.4/§4.9 copy; moves isSafeFastTrackAlias here, server/db.ts re-exports), server/referrerScreenName.ts (setReferrerScreenName: 409 from the unique index, never a pre-read race; mints a row first through getOrCreateReferrerFastTrackLink when absent), resumeReferrerFastTrackLink (verified employee only, fresh linkCode, alias kept - fixes the permanent-pause defect in §3.3), screenName in the two public resolvers under the switch (null while generated, so a seeker never sees ref-), askedYouDirectly in listCompanyReferralInboxByState (§4.7), PUT /me/screen-name and POST /me/resume added to D-057's gated list with its pin test, and the red-first tests T1-T12 of §5.1. db.ts ownership is only the named functions and the one inbox field, after D-174-pool-nudges; docs are the release row's. Red-first tests must fail on main for the stated reason (§5.1); the rename/alias paths carry the owner's recipient-stability contract (packet §4.4, tests T9-T12): a previously resolved name later reaches its original person or refuses, and a refusal creates no request, no spend and no notification — the builder stops and reports when durable protection needs schema, and no identity policy is adopted.",
+  "epic": "D-089-request-inbox",
+  "owns": [
+    "shared/requestInboxLink.ts",
+    "shared/requestInboxLink.test.ts",
+    "server/referrerScreenName.ts",
+    "server/referrerScreenName.test.ts",
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/referrerFastTrackLinks.test.ts",
+    "server/privateReferralRoutes.requestInboxLink.test.ts",
+    "server/referrerSessionGate.ts",
+    "server/referrerSessionGate*.test.ts"
+  ]
+}

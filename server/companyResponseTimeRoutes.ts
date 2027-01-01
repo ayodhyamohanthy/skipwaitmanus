@@ -10,7 +10,7 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 import {
   COMPANY_RESPONSE_TIME_ENABLED, companyResponseTimeAdminQuerySchema, companyResponseTimeAdminResponseSchema,
-  companyResponseTimeQuerySchema, companyResponseTimeResponseSchema,
+  companyResponseTimeQuerySchema, companyResponseTimeResponseSchema, type CompanyResponseTimeResponse,
 } from "../shared/companyResponseTime";
 import { buildCompanyResponseTime, CompanyResponseTimeSnapshotError } from "./companyResponseTime";
 import {
@@ -78,6 +78,80 @@ function reportFailure(deps: CompanyResponseTimeRouteDeps, res: Response, route:
   try { console.error("[CompanyResponseTime] request failed", { route, code }); } catch { /* same */ }
 }
 
+export type CompanyResponseTimeReadDeps = {
+  source?: () => Promise<CompanyResponseTimeSource | undefined> | CompanyResponseTimeSource | undefined;
+  now?: () => number;
+};
+
+/** The signed-in read outcome shared by the person route (D-438) and the agent route (AGENT-ACT-company-response-time). */
+export type CompanyResponseTimeReadResult =
+  | { ok: true; body: CompanyResponseTimeResponse }
+  | { ok: false; kind: "invalid_query" }
+  | { ok: false; kind: "company_not_found" }
+  | { ok: false; kind: "request_not_found" }
+  | { ok: false; kind: "unavailable"; code: CompanyResponseTimeFailureCode };
+
+/**
+ * D-443 (2), AGENT-ACT-company-response-time: one signed-in read for one user — the same query schema,
+ * listed-company lookup, owned-request check, process source, snapshot and strict response the person's
+ * GET /api/company-response-time route has always used. The caller decides the HTTP envelope, status
+ * copy and failure reporting; this helper never returns counts, ids, people, activity or a company name.
+ */
+export async function readCompanyResponseTimeForUser(
+  actorUserId: number,
+  query: unknown,
+  deps: CompanyResponseTimeReadDeps = {},
+): Promise<CompanyResponseTimeReadResult> {
+  const now = deps.now ?? (() => Date.now());
+  const loadSource = async (): Promise<CompanyResponseTimeSource | undefined> => (
+    deps.source ? deps.source() : defaultCompanyResponseTimeSource()
+  );
+  const codeFor = (error: unknown): CompanyResponseTimeFailureCode =>
+    error instanceof CompanyResponseTimeSnapshotError ? "snapshot_invalid"
+      : error instanceof ZodError ? "response_invalid" : "source_unavailable";
+  const readNow = (): number | null => {
+    try {
+      const at = now();
+      return Number.isSafeInteger(at) && at >= 0 && new Date(at).getUTCFullYear() <= 9999 ? at : null;
+    } catch { return null; }
+  };
+  const parsed = companyResponseTimeQuerySchema.safeParse(query);
+  if (!parsed.success) return { ok: false, kind: "invalid_query" };
+
+  let source: CompanyResponseTimeSource | undefined;
+  try { source = await loadSource(); }
+  catch { return { ok: false, kind: "unavailable", code: "source_unavailable" }; }
+  if (!source) return { ok: false, kind: "unavailable", code: "source_unavailable" };
+
+  let companyId: number;
+  try {
+    if ("companySlug" in parsed.data) {
+      const resolved = await source.resolveListedCompanyId({ slug: parsed.data.companySlug });
+      if (resolved === null) return { ok: false, kind: "company_not_found" };
+      companyId = resolved;
+    } else {
+      const ownership = await source.resolveOwnedRequestCompany({ requestId: parsed.data.requestId, actorUserId });
+      if (!ownership.owned) return { ok: false, kind: "request_not_found" };
+      if (ownership.companyId === null) {
+        return { ok: true, body: companyResponseTimeResponseSchema.parse(COMPANY_RESPONSE_TIME_INSUFFICIENT) };
+      }
+      companyId = ownership.companyId;
+    }
+  } catch (error) {
+    return { ok: false, kind: "unavailable", code: codeFor(error) };
+  }
+
+  const at = readNow();
+  if (at === null) return { ok: false, kind: "unavailable", code: "snapshot_invalid" };
+  try {
+    const snapshot = await source.loadSnapshot({ nowMs: at });
+    const report = buildCompanyResponseTime(snapshot, at, companyId);
+    return { ok: true, body: companyResponseTimeResponseSchema.parse(report.company) };
+  } catch (error) {
+    return { ok: false, kind: "unavailable", code: codeFor(error) };
+  }
+}
+
 export function registerCompanyResponseTimeRoutes(app: Express, deps: CompanyResponseTimeRouteDeps): void {
   const enabled = deps.enabled ?? (() => COMPANY_RESPONSE_TIME_ENABLED);
   const now = deps.now ?? (() => Date.now());
@@ -107,41 +181,17 @@ export function registerCompanyResponseTimeRoutes(app: Express, deps: CompanyRes
     if (!identity) return res.status(401).json({ error: SIGN_IN_MESSAGE });
     const actorUserId = accountIdOf(identity);
     if (actorUserId === undefined) return res.status(401).json({ error: SIGN_IN_MESSAGE });
-    const parsed = companyResponseTimeQuerySchema.safeParse(req.query);
-    if (!parsed.success) return res.status(400).json({ error: INVALID_QUERY_MESSAGE });
-
-    let source: CompanyResponseTimeSource | undefined;
-    try { source = await loadSource(); }
-    catch { return unavailable(res, "company", "source_unavailable"); }
-    if (!source) return unavailable(res, "company", "source_unavailable");
-
-    let companyId: number;
-    try {
-      if ("companySlug" in parsed.data) {
-        const resolved = await source.resolveListedCompanyId({ slug: parsed.data.companySlug });
-        if (resolved === null) return res.status(404).json({ error: COMPANY_NOT_FOUND_MESSAGE });
-        companyId = resolved;
-      } else {
-        const ownership = await source.resolveOwnedRequestCompany({ requestId: parsed.data.requestId, actorUserId });
-        if (!ownership.owned) return res.status(404).json({ error: REQUEST_NOT_FOUND_MESSAGE });
-        if (ownership.companyId === null) {
-          return res.status(200).json(companyResponseTimeResponseSchema.parse(COMPANY_RESPONSE_TIME_INSUFFICIENT));
-        }
-        companyId = ownership.companyId;
-      }
-    } catch (error) {
-      return unavailable(res, "company", codeFor(error));
-    }
-
-    const at = readNow();
-    if (at === null) return unavailable(res, "company", "snapshot_invalid");
-    try {
-      const snapshot = await source.loadSnapshot({ nowMs: at });
-      const report = buildCompanyResponseTime(snapshot, at, companyId);
-      return res.status(200).json(companyResponseTimeResponseSchema.parse(report.company));
-    } catch (error) {
-      return unavailable(res, "company", codeFor(error));
-    }
+    // D-443 (2), AGENT-ACT-company-response-time: the signed-in read lives in one helper shared with
+    // GET /api/agent/v1/company-response-time; the person's statuses and copy stay as they were.
+    const outcome = await readCompanyResponseTimeForUser(actorUserId, req.query, {
+      source: () => (deps.source ? deps.source() : defaultCompanyResponseTimeSource()),
+      now: deps.now,
+    });
+    if (outcome.ok) return res.status(200).json(outcome.body);
+    if (outcome.kind === "invalid_query") return res.status(400).json({ error: INVALID_QUERY_MESSAGE });
+    if (outcome.kind === "company_not_found") return res.status(404).json({ error: COMPANY_NOT_FOUND_MESSAGE });
+    if (outcome.kind === "request_not_found") return res.status(404).json({ error: REQUEST_NOT_FOUND_MESSAGE });
+    return unavailable(res, "company", outcome.code);
   });
 
   app.get(ADMIN_PATH, async (req, res) => {

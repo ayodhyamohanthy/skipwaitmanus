@@ -23,6 +23,14 @@ export function takePrefetchedRequests(key: RequestsPrefetchKey): Promise<Respon
   return answer.catch(() => null);
 }
 
+/** True while sw-prefetch.js left an unread early answer waiting (the prefetched page skips the skeleton hold). */
+export function hasPrefetchedRequests(): boolean {
+  const early = holder.__swRequests;
+  if (!early) return false;
+  if (Date.now() - early.at > REQUESTS_PREFETCH_MAX_AGE_MS) { holder.__swRequests = undefined; return false; }
+  return Boolean(early.mine || early.interests || early.skippy);
+}
+
 /** The early answer when one is waiting and arrived; otherwise what `request` sends, started at once. */
 export async function earlyOrRequest(take: Promise<Response | null> | null, request: () => Promise<Response>): Promise<Response> {
   const prefetched = take ? await take : null;

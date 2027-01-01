@@ -145,6 +145,9 @@ describe("rules requests in the referral queue (D-517)", () => {
       "/api/company-referrals/41/one-click-review",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "role_not_a_fit", passReason: undefined, declineRuleIndex: null }) }),
     ));
+    // D-9998 (REFER-rules-decline-closed-copy): the server closed the rules request; the notice says so.
+    expect(await screen.findByText("Declined. The request is closed, and the job seeker was told it was not a fit for this role - never your name.")).toBeTruthy();
+    expect(screen.queryByText(/short private note/)).toBeNull();
   });
 
   it("still offers the general pass reasons beside the rule chips and posts those without a rule index", async () => {
@@ -157,6 +160,18 @@ describe("rules requests in the referral queue (D-517)", () => {
       "/api/company-referrals/41/one-click-review",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "timing", passReason: "at_capacity" }) }),
     ));
+    // A general pass on a rules request is still closed by the server; the notice says so.
+    expect(await screen.findByText("Declined. The request is closed, and the job seeker was told it was not a fit for this role - never your name.")).toBeTruthy();
+    expect(screen.queryByText(/short private note/)).toBeNull();
+  });
+
+  it("keeps the plain pass notice when the server answers passed (D-021, D-9998)", async () => {
+    stubFetch({ preview: { request: { ...rulesPreview, rules: undefined, ruleAnswers: undefined, rulesStillMatch: undefined } }, review: { status: "passed", reopened: true } });
+    await openFirstAsk();
+    fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /At capacity right now/ }));
+    expect(await screen.findByText("Passed privately. The job seeker gets a short private note - never your name.")).toBeTruthy();
+    expect(screen.queryByText(/The request is closed/)).toBeNull();
   });
 
   it("shows an inline error and keeps the request when the decline is refused", async () => {
@@ -164,7 +179,11 @@ describe("rules requests in the referral queue (D-517)", () => {
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Didn't follow: Meet every must-have in the job post" }));
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Pass failed");
+    expect(alert.textContent).not.toContain("Accept failed");
+    expect(alert.textContent).not.toMatch(/charged/i);
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing changed for you.");
     expect(screen.getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
   });
 });

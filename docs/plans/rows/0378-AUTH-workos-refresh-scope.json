@@ -1,0 +1,20 @@
+{
+  "id": "AUTH-workos-refresh-scope",
+  "title": "The client asks WorkOS to refresh only a session WorkOS issued, ending the 400 from api.workos.com on every cookie-session page (D-389)",
+  "row": "D-212",
+  "packet": "docs/plans/AUTH-workos-refresh-scope.md",
+  "tier": 1,
+  "lane": "auth-workos-refresh",
+  "branch": "agent/queue/auth-workos-refresh-scope",
+  "status": "done",
+  "syncedTo": "D-389",
+  "dependsOn": [],
+  "owns": [
+    "client/src/_core/auth.tsx",
+    "client/src/_core/authCompat.test.ts",
+    "client/src/_core/authRefreshScope.test.tsx",
+    "docs/plans/AUTH-workos-refresh-scope.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-389). Live QA run 45372954261: one 400 POST https://api.workos.com/user_management/authenticate on all 38 signed-in captures; none signed out. Reviewer sessions are cookie-only. No change to any sign-in method or the login rule; loginRule/signIn pins must pass untouched.",
+  "epic": "D-212"
+}

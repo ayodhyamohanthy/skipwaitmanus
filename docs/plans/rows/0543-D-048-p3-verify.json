@@ -1,0 +1,26 @@
+{
+  "id": "D-048-p3-verify",
+  "title": "W2 /verify work-email code: the referrer login on the goal surface",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-auth.md",
+  "tier": 1,
+  "lane": "d048-verify",
+  "branch": "agent/queue/d048-p3-verify",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-F-goal-check",
+    "D-048-P-auth"
+  ],
+  "owns": [
+    "client/src/pages/Verify.tsx (switch only)",
+    "client/src/pages/goal/verify/**",
+    "client/src/pages/verifyGoal.test.tsx",
+    "client/src/components/verify/VerifyPanels.tsx",
+    "design/goal-ui/captures/verify/**"
+  ],
+  "note": "Implementation row from the D-048 auth packet; flag: goalSurfaceOn('verify'); verify.test.tsx and loginRule.test.tsx stay unedited and green with it on; D-048-F-goal-check per D-167; owns verify/VerifyPanels.tsx per GOAL_UI_COVERAGE §4.",
+  "epic": "D-048-p3"
+}

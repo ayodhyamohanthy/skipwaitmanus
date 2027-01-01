@@ -189,7 +189,7 @@ export default function GoalApprove() {
   const pending = approvals.filter(approval => approval.status === "pending");
 
   if (result) {
-    return shell(<NextStep><h2 className="text-g-heading">{result.decision === "approved" ? "Decision recorded" : "Declined"}</h2><p className="mt-2 text-g-body">{result.decision === "approved" ? "Your approval was recorded. Check your referrals for the latest status." : "This action was declined."}</p><Button className="mt-3" onClick={() => setResult(null)}>Back to approvals</Button><a className="ml-4 underline" href="/requests">Open requests</a></NextStep>);
+    return shell(<NextStep><h2 className="text-g-heading">{result.decision === "approved" ? "Decision recorded" : "Declined"}</h2><p className="mt-2 text-g-body">{result.decision === "approved" ? "Your approval was recorded. Check your referrals for the latest status." : "This action was declined."}</p><Button className="mt-3" onClick={() => setResult(null)}>Back to approvals</Button><a className="ml-4 underline" href="/requests">Open referrals</a></NextStep>);
   }
 
   if (!loaded && loading) {

@@ -1,0 +1,28 @@
+{
+  "id": "GROUP-purchased-spend-reversal",
+  "title": "Group Plan purchased-referral receipts never reduce remainingUnits on a spend and every spentUnits reader sums gross credit_spend rows without netting the withdrawal/expiry reversal that returned the unit: the daily money check reports a false group_plan_grant_receipt_mismatch after a healthy spend, and a refund after a withdrawn or expired spend is parked for review (spent_units) and revokes fewer units, leaving the restored credit spendable (D-413 §6.7, D-1326, D-065)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GROUP-purchased-spend-reversal.md",
+  "tier": 2,
+  "lane": "group-purchased-spend-reversal",
+  "branch": "agent/queue/group-purchased-spend-reversal",
+  "status": "done",
+  "syncedTo": "D-1358",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/bandedSpend.ts",
+    "server/bandedSpend.test.ts",
+    "server/groupPlanGrantStore.ts",
+    "server/groupPlanGrantStore.test.ts",
+    "server/groupPlanRecovery.ts",
+    "server/groupPlanRecovery.test.ts",
+    "server/groupPlanGrants.ts",
+    "server/groupPlanGrants.test.ts",
+    "server/dailyMoneyCheck.ts",
+    "server/dailyMoneyCheck.group.test.ts",
+    "docs/plans/GROUP-purchased-spend-reversal.md",
+    "docs/plans/rows/1626-GROUP-purchased-spend-reversal.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers focus: D-018 panel, D-054 analytics, D-065 money check; D-413 §6.7, D-1326, D-034, D-147, D-065, D-153, D-437, D-434, D-200), 27 Dec 2026, main ff5d6e65e. Group Plan is dark (GROUP_PLAN_ENABLED false, wrangler.jsonc:111; GROUP-release owner-held). A Group Plan seat with paid extras gets a purchased receipt: server/groupPlanGrantStore.ts:240-256 writes a tokenTransactions purchase row (kind purchase, source banded:purchased:<level>, referenceType group_plan_allocation) and a groupPlanGrantReceipts row (grantKind purchased, ledgerTransactionId = purchase id, grantedUnits = remainingUnits = units, revokedUnits 0) and adds to bandedReferralBalances.purchasedRemaining. Spending (server/bandedSpend.ts:65-113) decrements purchasedRemaining and attributes creditGrantId to the oldest purchase row with net available units (:90-112), often the group-plan purchase; no writer decrements groupPlanGrantReceipts.remainingUnits on spend (only grant insert :240-256 and revocations :194-198, :277; groupPlanRecovery.ts:532-536, :636-641). Withdrawal/expiry returns the unit (refundBandedDebitTx :129-166 increments purchasedRemaining :163; server/db.ts:4150-4194 writes withdrawal_refund/expiry_refund with reversesTransactionId and creditGrantId :4194) and touches no receipt. Defect 1: listGroupPlanMoneyCheckFindings (server/dailyMoneyCheck.ts:1107-1121) sums gross credit_spend rows for the receipt (:1114-1116, no reversal netting) and compares expectedRemaining = max(0, granted - revoked - spent) (:1117) to stored remainingUnits (:1108, :1118-1120); after one healthy spend stored remainingUnits is still granted so it emails group_plan_grant_receipt_mismatch on healthy data (server/dailyMoneyCheck.group.test.ts:163-178 models exactly that state; the check reads every site, no site filter :1095-1106). Defect 2: spentUnits is gross in groupPlanGrantStore.ts:120-124 and groupPlanRecovery.ts:455-459; planGroupGrantWithdrawal (groupPlanGrants.ts:298-324) computes available with max(0, granted - spentUnits - revokedUnits) (:317) and shortfall = true if spentUnits > 0 (:318) so granted 1 spent 1 then withdrawn gives available 0, status nothing, shortfall true (spent_shortfall :378-383); buildGroupPlanRefundEvidence (groupPlanRecovery.ts:240-248) unspent = max(0, granted - revoked - spentUnits) (:243) and assessGroupPlanRefund (groupPlanRefunds.ts:104) returns requiresReview(spent_units) unless unspentUnits === granted - revoked (:139-140); groupPlanGrantStore.ts:287 and groupPlanRecovery.ts:531 also multiply the gross figure. Same class D-1326 fixed for banded readers; group-plan receipt readers untouched. Fix per packet docs/plans/GROUP-purchased-spend-reversal.md: one netSpentUnits helper (= max(0, gross credit_spend with creditGrantId = ledgerTransactionId minus reversal rows reversesTransactionId set, kind withdrawal_refund|expiry_refund, same creditGrantId)) used by daily check, groupPlanGrantStore facts, groupPlanRecovery facts/unspent/nextRemaining; decrement the linked groupPlanGrantReceipts.remainingUnits in spendBandedReferralTx when the attributed purchase referenceType is group_plan_allocation and increment on refundBandedDebitTx restore, guarded; red-first tests in server/dailyMoneyCheck.group.test.ts, server/bandedSpend.test.ts, server/groupPlanGrantStore.test.ts, server/groupPlanGrants.test.ts, server/groupPlanRecovery.test.ts. No schema, migration, switch (GROUP_PLAN_ENABLED stays false), env key, dependency, price, money-movement, login, identity, privacy, legal-text or ranking-order change. No row or open PR covered it (board rows and open PRs checked 27 Dec 2026 20:35-20:50 UTC; #4575, #5951, #4768, #4193 are other Group Plan / money-check rows). Packet docs/plans/GROUP-purchased-spend-reversal.md."
+}

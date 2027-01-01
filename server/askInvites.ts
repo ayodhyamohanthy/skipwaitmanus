@@ -3,7 +3,7 @@
  * already know. Only the token's SHA-256 is ever stored, and the raw token leaves
  * the server exactly once, in the 201 that creates it.
  *
- * Behind `BYOR_LINK_ENABLED` (off, D-097): with the flag off every route answers
+ * Behind `BYOR_LINK_ENABLED` ("true" in wrangler.jsonc and VITE_BYOR_LINK "true" in deploy-pages.yml; D-097): with the flag off every route answers
  * 404 before any database read.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -23,6 +23,7 @@ import {
   type AskInviteMine,
   type AskInviteStatus,
 } from "../shared/askInvites";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { askInviteLinks, canonicalPeople, companyDomains, companies, jobs, operationalActivityLogs, profiles, referralAttachments, referralRequests, users } from "../drizzle/schema";
 import { blockedCounterpartsFailOpen } from "./blockedPairs";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
@@ -281,8 +282,8 @@ export async function getAskInviteLanding(token: string, viewerUserId?: number, 
   let note: string | null = null;
   let lockedFileCount: number | null = null;
   if (viewerUserId !== undefined && viewerUserId !== row.ask.jobSeekerId && (state === "open" || state === "claimed_by_you")) {
-    const [profile] = await db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(profiles).where(eq(profiles.userId, viewerUserId)).limit(1);
-    if (profile && isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(db, row.companyDomain)).domains)) {
+    const [profile] = await db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused }).from(profiles).where(eq(profiles.userId, viewerUserId)).limit(1);
+    if (profile && !profile.paused && isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(db, row.companyDomain)).domains) && isReferrerReverifyCurrent(profile.workEmailVerifiedAt, nowMs, profile.workEmailBouncedAt)) {
       note = row.ask.personalPitch ?? null;
       try {
         const [attachments] = await db.select({ total: count(referralAttachments.id) }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, row.ask.id));
@@ -348,9 +349,9 @@ export async function claimAskInvite(token: string, userId: number, nowMs = Date
 
     // Read eligibility after ask/link locks but do not take a profile lock here: the bulk handoff holds
     // profiles before individual asks. The final delivery rechecks this profile under its existing lock.
-    const [profile] = await tx.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+    const [profile] = await tx.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, userId)).limit(1);
-    if (!profile || !isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(tx, joined.companyDomain)).domains)) throw new AskInviteClaimError("company_email_required");
+    if (!profile || !isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(tx, joined.companyDomain)).domains) || !isReferrerReverifyCurrent(profile.workEmailVerifiedAt, nowMs, profile.workEmailBouncedAt)) throw new AskInviteClaimError("company_email_required");
     if (profile.paused || profile.userSuspended || profile.personSuspended === true) throw new AskInviteClaimError("referrer_unavailable");
 
     const claimedAt = new Date(nowMs);

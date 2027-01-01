@@ -33,6 +33,8 @@ function renderEmployer(state: "loading" | "empty" | "error" | "overview") {
     }
     if (path === "/api/employer/opportunities") return Response.json({ opportunities: [] });
     if (path === "/api/employer/spend-history") return Response.json({ spend: [] });
+    // EMPLOYER-signup-company: the open-account form's directory picker asks for suggestions.
+    if (path === "/api/companies/search") return Response.json({ companies: [] });
     throw new Error(`Unexpected request: ${path}`);
   }));
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -50,7 +52,8 @@ afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); });
 describe("employer account menu (#1798)", () => {
   it.each(["loading", "empty", "error", "overview"] as const)("keeps Sign out reachable with %s account data", async state => {
     renderEmployer(state);
-    if (state === "empty") await screen.findByLabelText("Company name");
+    // EMPLOYER-signup-company: the open-account field is the directory picker, labelled "Company".
+    if (state === "empty") await screen.findByLabelText("Company");
     if (state === "error") await screen.findByRole("alert");
     if (state === "overview") await screen.findByRole("link", { name: "Overview" });
     const trigger = screen.getByRole("button", { name: "Account menu" });

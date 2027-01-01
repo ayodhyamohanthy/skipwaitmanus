@@ -1,0 +1,20 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "syncedTo": "D-459",
+  "status": "done",
+  "epic": "ROADMAP",
+  "dependsOn": [],
+  "id": "MOBILE-app-shell-release",
+  "title": "Turn on the phone app shell: MOBILE_APP_SHELL true after seeker and referrer phone journeys pass at 390 and 320 (bottom tabs, back arrows, no website footer) (D-459)",
+  "tier": 2,
+  "lane": "mobile-app-shell-release",
+  "branch": "agent/queue/mobile-app-shell-release",
+  "owns": [
+    "shared/mobileApp.ts",
+    "shared/mobileApp.test.ts",
+    "docs/plans/MOBILE-app-experience.md",
+    "design/goal-ui/captures/mobile-app-shell-release/**"
+  ],
+  "note": "The shell is built (MOBILE-app-shell done) but no release row existed, so phones still get the compressed desktop site. Acceptance: signed-in seeker and referrer journeys (OPS-live-qa-runner demo accounts, never a password in a session) at 390 and 320 across every tab, a detail screen and back, pull-to-refresh, offline retry; 1280 captures prove desktop unchanged; required CI; 24 h Sentry watch after the flip; rollback is setting the constant back to false. No device-only check needed: it is layout and navigation."
+}

@@ -145,3 +145,108 @@ describe("ReferralConversation work-email step-up (REFER-conversation-stepup)", 
     expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
   });
 });
+
+// REFER-conversation-action-stepup (D-1361; red first): a referrer action on a loaded thread refused with 403
+// work_email_code_required switches the page to the same in-session step-up the first-load refusal shows, and
+// the same thread opens in place once the code confirms.
+describe("ReferralConversation mid-thread action step-up (REFER-conversation-action-stepup)", () => {
+  const referrerAccepted = {
+    id: 601, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com",
+    candidateName: "Asha R.", candidateMessage: "I have led two end-to-end redesigns.", status: "approved", referrerId: 9, attachments: [],
+  };
+  const stepUpHeading = "Confirm you still work at Acme with a code to your work email.";
+
+  it("shows the in-session step-up in place when the inline Accept is refused with work_email_code_required", async () => {
+    let codeRequired = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.endsWith("/api/company-referrals/access")) return ok(codeRequired ? ACCESS_CODE_REQUIRED : ACCESS_VERIFIED);
+      if (path.endsWith("/api/company-referrals/mine")) return ok({ requests: [] });
+      if (path.endsWith("/api/referrer/work-email/renewal")) return ok({ renewalRequired: false });
+      if (path.includes("/pre-accept-question")) return ok({ state: "unavailable" });
+      if (path.includes("/evidence")) return ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
+      if (path.endsWith("/one-click-review")) { codeRequired = true; return fail(403, CODE_REQUIRED_MESSAGE, "work_email_code_required"); }
+      if (path.endsWith("/601/preview")) return ok({ request: referrerPreview });
+      if (path.endsWith("/601")) return codeRequired ? fail(403, CODE_REQUIRED_MESSAGE, "work_email_code_required") : fail(404, "gone");
+      return fail(404, "gone");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Would you refer this person?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByLabelText(/refer only through/));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+
+    expect(await screen.findByRole("heading", { name: stepUpHeading })).toBeTruthy();
+    expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeTruthy();
+    expect(document.querySelector("#conversation-accept-step")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Accept this request" })).toBeNull();
+    expect(screen.queryByText(CODE_REQUIRED_MESSAGE)).toBeNull();
+  });
+
+  it("reopens the same thread for decision after the mid-thread step-up confirms the code", async () => {
+    let codeRequired = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url);
+      if (path.endsWith("/api/company-referrals/access")) return ok(codeRequired ? ACCESS_CODE_REQUIRED : ACCESS_VERIFIED);
+      if (path.endsWith("/api/company-referrals/mine")) return ok({ requests: [] });
+      if (path.endsWith("/api/referrer/work-email/renewal")) return ok({ renewalRequired: false });
+      if (path.endsWith("/api/referrer/step-up/send")) return ok({ sent: true, challengeId: "c".repeat(43), expiresAt: "2026-12-21T10:10:00.000Z" });
+      if (path.endsWith("/api/referrer/step-up/verify")) { codeRequired = false; return ok({ verified: true, expiresAt: "2026-12-21T22:00:00.000Z" }); }
+      if (path.includes("/pre-accept-question")) return ok({ state: "unavailable" });
+      if (path.includes("/evidence")) return ok({ requestId: 601, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
+      if (path.endsWith("/one-click-review")) { codeRequired = true; return fail(403, CODE_REQUIRED_MESSAGE, "work_email_code_required"); }
+      if (path.endsWith("/601/preview")) return ok({ request: referrerPreview });
+      if (path.endsWith("/601")) return fail(404, "gone");
+      return fail(404, "gone");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+    await screen.findByRole("heading", { name: "Would you refer this person?" });
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByLabelText(/refer only through/));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    await screen.findByRole("heading", { name: stepUpHeading });
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ref@acme.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Would you refer this person?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Accept & connect/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Confirm you still work/ })).toBeNull();
+    expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeNull();
+  });
+
+  it("shows the in-session step-up in place when sending a message is refused with work_email_code_required", async () => {
+    let codeRequired = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url);
+      if (path.endsWith("/api/company-referrals/access")) return ok(codeRequired ? ACCESS_CODE_REQUIRED : ACCESS_VERIFIED);
+      if (path.endsWith("/api/company-referrals/mine")) return ok({ requests: [] });
+      if (path.endsWith("/api/referrer/work-email/renewal")) return ok({ renewalRequired: false });
+      if (path.includes("/601/conversation")) {
+        if (init?.method === "POST") { codeRequired = true; return fail(403, CODE_REQUIRED_MESSAGE, "work_email_code_required"); }
+        return ok({ messages: [] });
+      }
+      if (path.endsWith("/601/preview")) return fail(404, "claimed");
+      if (path.endsWith("/601")) return ok({ request: referrerAccepted });
+      return fail(404, "gone");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+    const composer = await screen.findByLabelText("Message");
+    fireEvent.change(composer, { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByRole("heading", { name: stepUpHeading })).toBeTruthy();
+    expect(document.querySelector('[data-skipwait-screen="referrer-step-up"]')).toBeTruthy();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    expect(screen.queryByText(CODE_REQUIRED_MESSAGE)).toBeNull();
+  });
+});

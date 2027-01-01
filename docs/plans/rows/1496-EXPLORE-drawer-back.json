@@ -1,0 +1,22 @@
+{
+  "id": "EXPLORE-drawer-back",
+  "title": "Close the Explore referral drawer on Back and keep the seeker at the same result",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EXPLORE-drawer-back.md",
+  "tier": 2,
+  "syncedTo": "D-1163",
+  "lane": "explore-drawer-back",
+  "branch": "agent/queue/explore-drawer-back",
+  "status": "done",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore.drawerBack.test.tsx",
+    "client/src/pages/explore.test.tsx",
+    "e2e/explore-drawer-back.e2e.ts",
+    "design/goal-ui/captures/explore-drawer-back/",
+    "docs/plans/EXPLORE-drawer-back.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-515 CEO review, D-1163: Back from the second drawer went home in 6/6 signed-out Chromium journeys on web 21e3717c3. Preserve the search, page, scroll and focus, support direct links and keep repeated open and close cycles bounded. Real-device checks remain open."
+}

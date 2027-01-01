@@ -1,0 +1,29 @@
+{
+  "id": "PITCH-release",
+  "title": "Turn on Dignified Zero-Begging Pitch Builder (PITCH_BUILDER_ENABLED true) after 1280/390/320 captures and 24 h Sentry watch (D-476)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/NETWORK-growth-and-zero-begging.md",
+  "tier": 2,
+  "lane": "pitch-release",
+  "branch": "agent/queue/pitch-release",
+  "status": "done",
+  "syncedTo": "D-556",
+  "dependsOn": [
+    "PITCH-contracts",
+    "PITCH-ui"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/pitchBuilder.ts",
+    "shared/pitchBuilder.test.ts",
+    "design/goal-ui/captures/pitch-builder/**",
+    "docs/plans/NETWORK-growth-and-zero-begging.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md",
+    "client/src/components/ask/PitchBuilder.tsx",
+    "client/src/components/ask/pitchBuilder.test.tsx"
+  ],
+  "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+  "priority": "P1",
+  "priorityBy": "D-556"
+}

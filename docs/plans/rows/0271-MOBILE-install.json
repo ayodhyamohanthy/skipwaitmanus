@@ -1,0 +1,30 @@
+{
+  "id": "MOBILE-install",
+  "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MOBILE-app-experience.md",
+  "tier": 2,
+  "lane": "mobile-install",
+  "branch": "agent/queue/mobile-install",
+  "status": "done",
+  "syncedTo": "D-435",
+  "dependsOn": [],
+  "owns": [
+    "client/src/components/install/InstallPrompt.tsx",
+    "client/src/components/install/installPrompt.test.tsx",
+    "client/src/lib/appBadge.ts",
+    "client/src/lib/appBadge.test.ts",
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "client/src/components/PwaStatus.tsx",
+    "client/src/main.tsx",
+    "client/public/manifest.webmanifest",
+    "design/goal-ui/captures/mobile-install/**",
+    "docs/plans/MOBILE-app-experience.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "MOBILE_INSTALL_PROMPT off. Once, dismissible, never after a dismissal (localStorage in try/catch); never on first visit.",
+  "epic": "ROADMAP"
+}

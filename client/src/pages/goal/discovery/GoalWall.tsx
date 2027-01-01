@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { ExternalLink } from "lucide-react";
-import { GoalButton, GoalEmptyState, GoalErrorState, GoalListRow, GoalNextStep, GoalSkeletonRows, GoalVerifiedMark } from "@/components/goal";
+import { useAuth } from "@/_core/auth";
+import { GOAL_NAV, GoalButton, GoalEmptyState, GoalErrorState, GoalListRow, GoalNextStep, GoalSkeletonRows, GoalVerifiedMark } from "@/components/goal";
 import { postRulesCountLabel } from "@/components/opportunities/PostRulesGate";
 import { WallDrivesSection, type WallDrivesViewState } from "@/components/wall-front/WallDrivesSection";
 import { WallFilterBar } from "@/components/wall-front/WallFilterBar";
@@ -75,6 +76,7 @@ function PartnerRow({ module }: { module: PartnerModuleRow }) {
 
 export default function GoalWall() {
   const [, go] = useLocation();
+  const { isSignedIn, openSignIn } = useAuth();
   const referrerAccess = useReferrerAccess();
   const canShareDrive = referrerAccess.status === "verified" || referrerAccess.status === "code_required";
   const [opportunities, setOpportunities] = useState<WallOpportunity[]>([]);
@@ -222,9 +224,10 @@ export default function GoalWall() {
 
   const quietLinks = (
     <div className="mt-6 grid gap-1 text-g-meta text-g-ink-2">
-      <p>Work here? <a href="/post-opportunity" className="text-g-ink underline underline-offset-[3px]">Share an opening you can refer for</a></p>
-      {canShareDrive ? <p><a href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</a></p> : null}
-      <p>For employers: <a href="/employer" className="text-g-ink underline underline-offset-[3px]">sponsor roles</a>, always shown as a labelled featured listing.</p>
+      <p>Work here? <a href="/post-opportunity" className="g-hit text-g-ink underline underline-offset-[3px]">Share an opening you can refer for</a></p>
+      {canShareDrive ? <p><a href="/drives/new" className="g-hit text-g-ink underline underline-offset-[3px]">Share a referral drive</a></p> : null}
+      {canShareDrive ? <p><a href="/referrer/wall-link" className="g-hit text-g-ink underline underline-offset-[3px]">Public referrals link</a></p> : null}
+      <p>For employers: <a href="/employer" className="g-hit text-g-ink underline underline-offset-[3px]">sponsor roles</a>, always shown as a labelled featured listing.</p>
     </div>
   );
 
@@ -327,8 +330,12 @@ export default function GoalWall() {
     );
   }
 
+  const account = isSignedIn
+    ? <a href={GOAL_NAV.asks.href} className="inline-flex min-h-11 items-center whitespace-nowrap text-g-ink hover:underline max-gdesk:min-w-11 max-gdesk:justify-center">{GOAL_NAV.asks.label}</a>
+    : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()} className="max-gdesk:min-w-11">Sign in</GoalButton>;
+
   return (
-    <DiscoveryFrame screen="opportunity-wall" page="discovery-wall" current="/wall">
+    <DiscoveryFrame screen="opportunity-wall" page="discovery-wall" current="/wall" account={account}>
       {intro}
       {filterBar}
       {body}

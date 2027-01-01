@@ -266,6 +266,31 @@ describe("referrer code limits per real visitor (P0-email-code-server)", () => {
   });
 });
 
+// REFER-signin-email-link-return (D-10000000000000000000): the referrer send route carries a validated
+// same-site returnTo to the OTP service so the emailed one-click link returns to the waiting request.
+describe("referrer OTP send returnTo", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach(mock => mock.mockReset());
+    mocks.sendCode.mockResolvedValue({ sent: true, reason: "sent" });
+  });
+
+  it("passes a safe same-site returnTo to sendCode on the referrer plane", async () => {
+    const response = await request(app()).post("/api/auth/otp/send").send({ email: "employee@acme.com", returnTo: "/referrer?request=9" });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ sent: true });
+    expect(mocks.sendCode).toHaveBeenCalledWith("employee@acme.com", expect.objectContaining({ plane: "r", returnTo: "/referrer?request=9" }));
+  });
+
+  it.each(["https://evil.example/x", "//evil.example/x", "/sign-in", "/pricing", "/api/auth/workos/sign-in"])(
+    "ignores an unsafe returnTo %s and still sends the code", async returnTo => {
+      const response = await request(app()).post("/api/auth/otp/send").send({ email: "employee@acme.com", returnTo });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ sent: true });
+      expect(mocks.sendCode).toHaveBeenCalledOnce();
+      expect(mocks.sendCode.mock.calls[0][1]).not.toHaveProperty("returnTo");
+    });
+});
+
 // D-057 step 5: a proved work-email alias attaches to the existing canonical person, the code session is minted
 // for that account, and the retired credential is refused neutrally. This drives the route against the real resolver.
 describe("referrer OTP with the real identity resolver (in-memory fixture)", () => {

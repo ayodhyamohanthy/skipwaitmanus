@@ -7,6 +7,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { earlyOrRequest, takePrefetchedRequests } from "@/lib/requestsPrefetch";
 import { skippyAccessSchema } from "@shared/skippyAccess";
+import { useAfterFirstPaint } from "@/lib/useAfterFirstPaint";
 
 export const skippyAccessKey = (userId: string | null) => ["skippy-access", userId] as const;
 
@@ -28,9 +29,12 @@ export async function fetchSkippyAvailable(getToken: () => Promise<string | null
 export function useSkippyAvailable(): boolean {
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  // EXPLORE-first-paint-wave (31 Dec 2026): the entry is a link below the search box, not part of the
+  // page's first paint, so its read waits for the first paint instead of competing with it.
+  const afterFirstPaint = useAfterFirstPaint();
   const query = useQuery({
     queryKey: skippyAccessKey(userId ?? null),
-    enabled: Boolean(isSignedIn),
+    enabled: Boolean(isSignedIn) && afterFirstPaint,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,

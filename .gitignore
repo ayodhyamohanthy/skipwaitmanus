@@ -126,3 +126,6 @@ commit-sha.txt
 
 # Job-board discovery working files (scripts/jobs-discovery, D-570: raw lists never enter the repository)
 /.discovery/
+
+# Generated from the decision files on demand; never committed (D-1096).
+docs/decisions/INDEX.md

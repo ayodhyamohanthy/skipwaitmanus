@@ -1,10 +1,13 @@
-import { and, asc, count, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNull, like, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
+import { canonicalPeople, jobs, jobRuns, operationalActivityLogs, referralRequests, referralReviewDeliveries, users } from "../drizzle/schema";
 import { JOB_RUN_MAX_ATTEMPTS, jobWindowKeySchema } from "../shared/scheduledJobs";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import type { JobsCoverageReport } from "../shared/jobsCoverage";
+import type { FlowBaseline } from "../shared/flowBaseline";
 import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
+import { getReferralFlowBaseline, operatorDomains } from "./flowBaseline";
+import { formatSupplyReadingEmail } from "./flowBaselineEmail";
 import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
@@ -34,6 +37,8 @@ export type DailyOpsCheckDeps = {
   exhaustedJobs: (now: Date) => Promise<FindingSample>;
   purgeCounts: (since: Date, now: Date) => Promise<PurgeCounts>;
   jobsCoverage: (now: Date, weekAnchor: Date) => Promise<JobsCoverageReport>;
+  /** D-064: the Monday supply reading, the same aggregate baseline /admin/flow-health shows. */
+  flowBaseline: (now: Date) => Promise<FlowBaseline>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
 };
 
@@ -65,14 +70,34 @@ async function readRequests(): Promise<{ last24Hours: number; last7Days: number 
   }
   const dayAgo = new Date(databaseNow.getTime() - DAY_MS);
   const weekAgo = new Date(databaseNow.getTime() - 7 * DAY_MS);
+  // D-807/D-086/D-704/D-593/D-710: only market asks count, like the flow-health funnel,
+  // activation funnel and D-018 baseline. Operator domains, admin accounts and suspended
+  // people are never demand; the fixed sandbox seeker stays excluded. D-9000000000000000:
+  // a seeker account whose email is on an operator domain (or a subdomain) is never market
+  // demand either; a null email is not excluded.
+  const operator = operatorDomains().map(domain => domain.trim().toLowerCase()).filter(Boolean);
+  const operatorCompany = sql<string>`LOWER(${jobs.company})`;
+  const operatorFilter = operator.length > 0 ? notInArray(operatorCompany, operator) : undefined;
+  const seekerEmailDomain = sql<string>`LOWER(SUBSTRING_INDEX(${users.email}, '@', -1))`;
+  const operatorEmailFilter = operator.length > 0
+    ? or(isNull(users.email), and(...operator.map(domain => sql`(${seekerEmailDomain} <> ${domain} AND ${seekerEmailDomain} NOT LIKE ${`%.${domain}`})`)))
+    : undefined;
   try {
     return requestCountsSchema.parse(await db.execute(sql`
       SELECT COUNT(CASE WHEN ${referralRequests.createdAt} >= ${dayAgo} THEN 1 END) AS last24Hours,
              COUNT(*) AS last7Days
       FROM ${referralRequests}
+      INNER JOIN ${jobs} ON ${jobs.id} = ${referralRequests.jobId}
+      LEFT JOIN ${users} ON ${users.id} = ${referralRequests.jobSeekerId}
+      LEFT JOIN ${canonicalPeople} ON ${canonicalPeople.id} = ${users.canonicalPersonId}
       WHERE ${referralRequests.createdAt} >= ${weekAgo}
         AND ${referralRequests.createdAt} <= ${databaseNow}
         AND ${referralRequests.jobSeekerId} NOT IN (SELECT ${users.id} FROM ${users} WHERE ${users.email} = ${SANDBOX_SEEKER_EMAIL})
+        ${operatorFilter ? sql`AND ${operatorFilter}` : sql``}
+        ${operatorEmailFilter ? sql`AND ${operatorEmailFilter}` : sql``}
+        AND (${users.role} IS NULL OR ${users.role} <> 'admin')
+        AND (${users.suspended} IS NULL OR ${users.suspended} = FALSE)
+        AND (${canonicalPeople.suspended} IS NULL OR ${canonicalPeople.suspended} = FALSE)
     `))[0][0];
   } catch {
     throw new Error("The request counts could not be read");
@@ -81,7 +106,9 @@ async function readRequests(): Promise<{ last24Hours: number; last7Days: number 
 
 async function readExhaustedJobs(now: Date): Promise<FindingSample> {
   const db = await requireDb();
-  const where = and(eq(jobRuns.status, "failed"), gte(jobRuns.attempt, JOB_RUN_MAX_ATTEMPTS), gte(jobRuns.finishedAt, new Date(now.getTime() - DAY_MS)), lte(jobRuns.finishedAt, now));
+  // OPS-run-record-honest: an abandoned run is settled as failed at attempt 1, so it counts by its `abandoned:` error.
+  const exhausted = or(gte(jobRuns.attempt, JOB_RUN_MAX_ATTEMPTS), like(jobRuns.error, sql.param("abandoned:%")));
+  const where = and(eq(jobRuns.status, "failed"), exhausted, gte(jobRuns.finishedAt, new Date(now.getTime() - DAY_MS)), lte(jobRuns.finishedAt, now));
   const [total] = await db.select({ count: count() }).from(jobRuns).where(where);
   const rows = await db.select({ id: jobRuns.id }).from(jobRuns).where(where).orderBy(asc(jobRuns.id)).limit(FINDINGS_ID_LIMIT);
   return { count: Number(total?.count ?? 0), rowIds: rows.map(row => `#${row.id}`) };
@@ -132,6 +159,7 @@ const defaultDeps: DailyOpsCheckDeps = {
   exhaustedJobs: readExhaustedJobs,
   purgeCounts: readPurgeCounts,
   jobsCoverage: readJobsCoverage,
+  flowBaseline: now => getReferralFlowBaseline(now.getTime()),
   sendEmail: sendOpsEmail,
 };
 
@@ -163,6 +191,9 @@ export function createDailyOpsCheck(overrides: Partial<DailyOpsCheckDeps> = {}) 
       let coverage: JobsCoverageReport | undefined;
       try { coverage = await deps.jobsCoverage(now, windowStart); } catch { /* The email reports unavailable, never the underlying records/error. */ }
       text += `\n\n${formatJobsCoverageEmail(coverage)}`;
+      let baseline: FlowBaseline | undefined;
+      try { baseline = await deps.flowBaseline(now); } catch { /* The email reports unavailable, never the underlying records/error. */ }
+      text += `\n\n${formatSupplyReadingEmail(baseline)}`;
     }
     try {
       if (await deps.sendEmail({ ...email, text })) return { processed: 4, failed: 0 };

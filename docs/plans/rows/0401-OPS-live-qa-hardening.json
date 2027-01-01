@@ -1,0 +1,23 @@
+{
+  "id": "OPS-live-qa-hardening",
+  "title": "Signed-in live QA never passes silently: missing secrets fail the run, a password reset starts live QA itself, and every 4xx is recorded with its path (D-387)",
+  "row": "D-212",
+  "packet": "docs/plans/OPS-live-qa-hardening.md",
+  "tier": 2,
+  "lane": "live-qa-hardening",
+  "branch": "agent/queue/ops-live-qa-hardening",
+  "status": "done",
+  "syncedTo": "D-387",
+  "dependsOn": [],
+  "owns": [
+    ".github/workflows/live-qa.yml",
+    ".github/workflows/reviewer-qa-passwords.yml",
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "scripts/liveQaWorkflows.test.ts",
+    "docs/plans/OPS-live-qa-hardening.md",
+    "docs/plans/OPS-live-qa-runner.md"
+  ],
+  "note": "Owner-approved Nov 24 (D-387). Observed: run 45307607684 skipped with a notice and concluded success; the reset-dispatched Deploy API run 45361666119 started no live QA (GITHUB_TOKEN runs create no workflow_run event); run 45364628436 logged one 400 console error on all 38 captures with no URL recorded. Lands on green required CI (D-370).",
+  "epic": "D-212"
+}

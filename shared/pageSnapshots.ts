@@ -23,11 +23,43 @@ export const SNAPSHOT_STORED_AT_HEADER = "x-snapshot-stored-at";
 export const SNAPSHOT_CACHE_LABEL = "snapshot";
 
 /**
- * The D1 key for one country's copy. The build id is part of it so a deploy never serves bytes rendered by
- * the previous release, and "none" is the page with no location at all.
+ * PERF-snapshot-format-key (owner, 29 Dec 2026): the part of a snapshot key that must change when the stored bytes
+ * would no longer be safe to serve, and only then.
+ *
+ * It used to be the full forty-character `API_RELEASE`. That made every deploy start a new key space, so the
+ * hourly warm was orphaned by the next deploy - measured 29 Dec 2026: the seven-country warm at 19:25 was
+ * unreachable by 19:40, and with a deploy every ~15 minutes a copy's useful life was one deploy at most. Dropping
+ * the release entirely would be worse: a copy rendered by build A could answer build B for up to the ninety-minute
+ * window, and if the page shape changed in between that is a rendering bug rather than a stale listing.
+ *
+ * A format version is the honest middle: it moves only when the page's shape changes, so a copy survives an
+ * ordinary deploy, and the freshness window keeps doing the staleness work it already does. Bump this when
+ * `jobsListMarkup` or the seed script changes shape.
  */
-export function snapshotKey(buildId: string, location: string | null): string {
-  return `jobs-first|${buildId}|${location ?? "none"}`;
+export const SNAPSHOT_FORMAT = "jobs-first-v1";
+
+/**
+ * The D1 key for one country's copy. `format` is `SNAPSHOT_FORMAT`, and "none" is the page with no location at all.
+ */
+export function snapshotKey(format: string, location: string | null): string {
+  return `jobs-first|${format}|${location ?? "none"}`;
+}
+
+/**
+ * The bytes of a stored body, whatever shape the driver handed back.
+ *
+ * D1 returns a BLOB column as an ArrayBuffer, but nothing in the contract promises it: a string, a byte array or a
+ * plain number array are all shapes a driver can produce. The write path always validates a fresh
+ * `response.arrayBuffer()`, so a type mismatch only ever appears on read - where it made `snapshotBodyProblem` see
+ * `undefined` for `byteLength`, decode an empty string, fail the JSON parse and reject every copy as "invalid body"
+ * while every health signal said the store was fine. Normalising here makes read and write agree on one shape.
+ */
+export function snapshotBodyBytes(value: unknown): ArrayBuffer | null {
+  if (value instanceof ArrayBuffer) return value;
+  if (value instanceof Uint8Array) return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer;
+  if (typeof value === "string") return new TextEncoder().encode(value).buffer as ArrayBuffer;
+  if (Array.isArray(value) && value.every(n => typeof n === "number")) return new Uint8Array(value).buffer as ArrayBuffer;
+  return null;
 }
 
 /**
@@ -71,4 +103,24 @@ export function snapshotHeaders(storedAt: number, nowMs: number, contentType: st
     [SNAPSHOT_AGE_HEADER]: String(Math.max(0, Math.round((age ?? 0) / 1000))),
   });
   return headers;
+}
+
+/**
+ * PERF-first-api-cold-start (D-1024): the company directory is the /explore first paint's data, session-independent
+ * and public. It is one document, so one copy per build answers every visitor; the hourly cron refreshes it and the
+ * first visitor after a deploy stores what the container answered. Same freshness window and age headers as the
+ * jobs copy: a stale directory is ignored and the request falls through to the container.
+ */
+export const DIRECTORY_PATH = "/api/companies";
+/** The D1 key for the directory copy; keyed by the same format version, for the same reason as the jobs copy. */
+export function directorySnapshotKey(format: string): string {
+  return `directory|${format}`;
+}
+/** True only for the plain directory read: GET /api/companies with no query. */
+export function isDirectorySnapshotRequest(url: URL): boolean {
+  return url.pathname === DIRECTORY_PATH && url.search === "";
+}
+/** The edge cache key for the directory copy, the same shape as the jobs key so two builds never share an entry. */
+export function directoryEdgeCacheKey(buildId: string): Request {
+  return new Request(`https://skipwait.me/__edge-cache${DIRECTORY_PATH}?build=${encodeURIComponent(buildId)}`, { method: "GET" });
 }

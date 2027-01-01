@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trackClarityEvent } from "@/lib/clarity";
 import { InstallSheet } from "./InstallPrompt";
+import { useInstallCopy } from "./installCopy";
 import {
   afterFirstPaint,
   beginInstallVisit,
@@ -31,14 +32,13 @@ import {
 
 export { MOBILE_INSTALL_BAR };
 
-const BAR_LABEL = "Save SkipWait to your home screen";
-const INSTALL_ERROR = "Installation didn’t open. You can add SkipWait later from your browser’s menu.";
 
 function rectsIntersect(a: DOMRect, b: DOMRect): boolean {
   return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
 export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean }) {
+  const copy = useInstallCopy();
   const deferred = useDeferredInstallPrompt(enabled);
   const phone = usePhoneViewport();
   const [visit] = useState(() => (enabled && typeof window !== "undefined" ? beginInstallVisit() : { returning: false, storageOk: false }));
@@ -106,8 +106,21 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     measure();
   }, [measure]);
 
+  const currentRefresh = useRef<() => void>(() => undefined);
+  currentRefresh.current = refresh;
   usePageRefresh(refresh, enabled);
   useEffect(() => { if (enabled) refresh(); }, [enabled, refresh]);
+  // SCORECARD-install-bar-first-search-settle (owner, 25 Dec 2026): the first-search state can reach the page without
+  // an event or a mutation this component sees - a controlled field's value is a property, not an attribute, and a page
+  // can arrive at its final state in the same commit that mounts the bar. Measured on CI: the failing run and the
+  // passing run had identical DOM (query in the field, result row present) and differed only in whether
+  // `install-search-seen` was ever written, so the gate depended on one refresh happening to land. Four bounded
+  // re-checks over the first second decide it instead, which makes the signal deterministic rather than lucky.
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return undefined;
+    const timers = [0, 120, 400, 900].map(delay => window.setTimeout(() => currentRefresh.current(), delay));
+    return () => { for (const timer of timers) window.clearTimeout(timer); };
+  }, [enabled]);
   // Measures the fixed bar against any visible primary commit before paint, so it is never painted over one.
   useLayoutEffect(() => { measure(); });
 
@@ -135,6 +148,57 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     trackClarityEvent("install_bar_shown");
   }, [showing]);
 
+  // SCORECARD-install-bar-space (owner, 21 Dec 2026): the bar is fixed, so it used to sit on top of the page's own
+  // content and, on a page with a bottom bar, on top of that too. While it is showing the page reserves its height
+  // (plus the bottom bar's, plus the safe area) so nothing is ever covered, and the reservation is removed the
+  // moment the bar closes.
+  useLayoutEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    if (!showing) return undefined;
+    const body = document.body;
+    const previous = body.style.paddingBottom;
+    const bottomBar = document.querySelector("[data-goal-bottom-bar]");
+    const bottomBarHeight = bottomBar ? Math.round(bottomBar.getBoundingClientRect().height) : 0;
+    body.style.paddingBottom = `calc(2.75rem + ${bottomBarHeight}px + env(safe-area-inset-bottom, 0px))`;
+    return () => { body.style.paddingBottom = previous; };
+  }, [showing]);
+
+  // SCORECARD-install-bar-nav (owner, 21 Dec 2026): the bar covered the bottom navigation's tab labels at 390 and 360.
+  // The class rule that lifts it above the bar depends on `:has()`, so on any browser without it the bar fell to the
+  // very bottom and sat on the tabs. This measures the bottom bar that is actually on the page and sets the offset
+  // inline, which every browser honours and which cannot drift from the bar's real height.
+  useLayoutEffect(() => {
+    if (typeof document === "undefined" || !showing) return undefined;
+    const node = boxRef.current;
+    if (!node) return undefined;
+    // Measure the bar's TOP, not its height (owner, 21 Dec 2026). The bar's bottom edge must equal the bottom
+    // navigation's top edge at every width. Deriving it from the height alone was right at 360 and 390 by
+    // coincidence and wrong at 320, where the tab bar is 56 tall but the bar landed at the viewport bottom and
+    // covered the tabs: the height rule also dropped the offset whenever the bar's bottom was not already flush
+    // with the viewport, which is exactly the case a shorter screen produces.
+    const apply = () => {
+      const bottomBar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
+      const rect = bottomBar?.getBoundingClientRect();
+      const offset = rect && rect.height > 0 ? Math.max(0, Math.round(window.innerHeight - rect.top)) : 0;
+      node.style.bottom = offset > 0 ? `calc(${offset}px + env(safe-area-inset-bottom, 0px))` : "env(safe-area-inset-bottom, 0px)";
+    };
+    apply();
+    // The navigation can mount after the bar on a cold load, so re-measure once the frame has painted and
+    // whenever the navigation changes size.
+    const frame = window.requestAnimationFrame(apply);
+    const bottomBar = document.querySelector<HTMLElement>("[data-goal-bottom-bar]");
+    const observer = typeof ResizeObserver === "function" && bottomBar ? new ResizeObserver(apply) : null;
+    if (observer && bottomBar) observer.observe(bottomBar);
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+    };
+  }, [showing]);
+
   const add = async () => {
     if (!mode || busy) return;
     trackClarityEvent("install_bar_add_tapped");
@@ -146,7 +210,7 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     setBusy(true);
     const result = await promptDeferredInstall();
     setBusy(false);
-    if (!result.ok) setSheet({ mode: "android", error: INSTALL_ERROR });
+    if (!result.ok) setSheet({ mode: "android", error: copy.failed });
   };
 
   return (
@@ -161,19 +225,19 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
           )}
         >
           {showing ? (
-            <section aria-label={BAR_LABEL} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
-              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{BAR_LABEL}</p>
+            <section aria-label={copy.barLabel} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
+              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{copy.barText}</p>
               <button
                 type="button"
-                aria-label="Add to home screen"
+                aria-label={copy.addLabel}
                 onClick={() => { void add(); }}
                 className="g-hit inline-flex h-8 shrink-0 items-center justify-center rounded-g-control border border-g-ink bg-g-surface px-3 text-g-label font-medium text-g-ink whitespace-nowrap select-none transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
               >
-                Add
+                {copy.addButton}
               </button>
               <button
                 type="button"
-                aria-label="Close"
+                aria-label={copy.closeLabel}
                 onClick={closeBar}
                 className="g-hit inline-flex size-11 shrink-0 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
               >

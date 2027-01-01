@@ -1,0 +1,22 @@
+{
+  "id": "REL-self-heal",
+  "title": "When the API container is dead, the watchdog redeploys the live release once and tells the owner (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 2,
+  "lane": "watchdog",
+  "branch": "agent/queue/rel-self-heal",
+  "status": "done",
+  "syncedTo": "D-222",
+  "dependsOn": [
+    "REL-watchdog",
+    "REL-rollback-skew",
+    "REL-heartbeats"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "watchdog/src/index.ts",
+    "watchdog/src/core.ts",
+    "scripts/watchdogCore.test.ts"
+  ]
+}

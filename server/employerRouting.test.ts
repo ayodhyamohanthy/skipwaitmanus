@@ -29,6 +29,10 @@ describe("exact supported job-board identities", () => {
     ["https://acme.jobs.personio.com/job/1", "personio", "acme"],
     ["https://acme.teamtailor.com/jobs/1", "teamtailor", "acme"],
     ["https://acme.recruitee.com/o/engineer", "recruitee", "acme"],
+    // JOBS-smartrecruiters (D-1095, owner, 22 Dec 2026): SmartRecruiters is a catalog provider now, so its
+    // public posting page is a supported identity rather than an unsupported one. This assertion moved from
+    // the refusal list above; the refusal list keeps every malformed and custom-domain case unchanged.
+    ["https://jobs.smartrecruiters.com/Acme/1", "smartrecruiters", "Acme"],
   ])("extracts the supported identity of %s", (url, provider, boardToken) => {
     expect(hostedJobBoardIdentityFromTargetUrl(url)).toEqual({ provider, boardToken });
   });
@@ -44,7 +48,7 @@ describe("exact supported job-board identities", () => {
     "https://acme.jobs.personio.de.evil.test/job/1", "https://foreign.acme.teamtailor.com/jobs/1",
     "https://landing.recruitee.com/o/1", "https://acme.recruiteecdn.com/1",
     "https://careers.acme.com/jobs/1", "https://acme.bamboohr.com/careers/1",
-    "https://jobs.smartrecruiters.com/acme/1", "not a url",
+    "not a url",
   ])("refuses a malformed, custom-domain or unsupported identity: %s", url => {
     expect(hostedJobBoardIdentityFromTargetUrl(url)).toBeUndefined();
   });

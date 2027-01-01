@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "FIRSTVISIT-company-cls",
+  "title": "Company pages stop jumping on phones (CLS 0.275 to under 0.1)",
+  "tier": 2,
+  "lane": "firstvisit-cls",
+  "branch": "agent/queue/firstvisit-company-cls",
+  "dependsOn": [],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/ExploreCompany.tsx",
+    "client/src/pages/explore/"
+  ],
+  "note": "Packet §2.19."
+}

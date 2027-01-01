@@ -1,0 +1,11 @@
+{
+  "id": "TASK13-pinned-work",
+  "title": "Queue task 13 slice A (#308): pinned work rides with the ask; renumber its migration",
+  "row": "13",
+  "packet": "docs/plans/OCT21-BUILT-PRS.md",
+  "tier": 1,
+  "lane": "ask-flow",
+  "branch": "agent/qoder/ask-pinned-work",
+  "status": "done",
+  "dependsOn": []
+}

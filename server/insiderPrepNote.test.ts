@@ -1,7 +1,8 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { jobs, messages, notifications, profiles, referralRequests, referralTransitionEvents, tokenTransactions, userBlocks } from "../drizzle/schema";
+import { companies, companyDomains, jobs, messages, notifications, profiles, referralRequests, referralTransitionEvents, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { SANDBOX_DOMAIN, SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { INSIDER_PREP_NOTE_PATH, insiderPrepNoteRequestSchema, renderInsiderPrepNote } from "../shared/insiderPrepNote";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { loadInsiderPrepNoteStore, registerInsiderPrepNoteRoutes, type InsiderPrepNoteRouteDeps } from "./insiderPrepNote";
@@ -23,9 +24,10 @@ const input = insiderPrepNoteRequestSchema.parse({
 });
 const ask = (extra: Row = {}): Row => ({ id: REQUEST, jobId: 1, jobSeekerId: SEEKER, referrerId: REFERRER, status: "intro_made", ...extra });
 const profile = (extra: Row = {}): Row => ({ id: 1, userId: REFERRER, accountType: "referrer", workEmailDomain: "lumen.example", workEmailVerifiedAt: new Date("2026-12-01T00:00:00Z"), ...extra });
-function seed(options: { request?: Row; profile?: Row; events?: Row[]; blocks?: Row[]; messageRows?: Row[]; noticeRows?: Row[] } = {}) {
+function seed(options: { request?: Row; profile?: Row; events?: Row[]; blocks?: Row[]; messageRows?: Row[]; noticeRows?: Row[]; userRows?: Row[]; companyRows?: Row[]; domainRows?: Row[] } = {}) {
   data.reset([
     [jobs, [{ id: 1, company: "lumen.example" }]], [referralRequests, [options.request ?? ask()]],
+    [users, options.userRows ?? []], [companies, options.companyRows ?? []], [companyDomains, options.domainRows ?? []],
     [profiles, [options.profile ?? profile()]],
     [referralTransitionEvents, options.events ?? [{ id: 901, referralRequestId: REQUEST, actorUserId: REFERRER, resultingStatus: "approved" }]],
     [userBlocks, options.blocks ?? []], [messages, options.messageRows ?? []], [notifications, options.noticeRows ?? []],
@@ -180,5 +182,40 @@ describe("private prep note routes and durable message delivery", () => {
     const response = await post(app).expect(503);
     expect(JSON.stringify(response.body)).not.toMatch(/SELECT|private_data|secret/);
     await post(appFor({ store: async () => null }).app).expect(503);
+  });
+
+  // PREP-note-referrer-404 (D-1239): the route asks the same authority question as accepting the request and opening
+  // its conversation (D-393 sandbox rule, the company's listed domain family), so the referrer who accepted is never
+  // refused the prep note that sits on that accepted page.
+  const people = (seekerEmail: string, referrerEmail: string): Row[] => [
+    { id: SEEKER, email: seekerEmail }, { id: REFERRER, email: referrerEmail },
+  ];
+  it("lets the demo referrer read and send a prep note on a sandbox request it accepted (D-393)", async () => {
+    seed({ userRows: people(SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL), profile: profile({ workEmailDomain: SANDBOX_DOMAIN }) });
+    const { app } = appFor();
+    expect((await request(app).get(PATH).expect(200)).body).toEqual({ note: null });
+    const sent = await post(app).expect(201);
+    expect((await request(app).get(PATH).expect(200)).body).toEqual({ note: sent.body.note });
+    expect(data.rows(notifications)).toEqual([expect.objectContaining({ userId: SEEKER, eventKey: "insider-prep:601:901" })]);
+  });
+  it("keeps a real referrer off a sandbox request and the demo referrer off a real one", async () => {
+    seed({ userRows: people(SANDBOX_SEEKER_EMAIL, "dana@lumen.example") });
+    await request(appFor().app).get(PATH).expect(404);
+    await post(appFor().app).expect(404);
+    // The demo referrer's profile matches the company here, so only the sandbox rule refuses it.
+    seed({ userRows: people("seeker@mail.example", SANDBOX_REFERRER_EMAIL) });
+    await request(appFor().app).get(PATH).expect(404);
+    expect(data.rows(messages)).toEqual([]);
+  });
+  it("accepts a referrer verified at another listed domain of the request's company, as review does", async () => {
+    const family = { companyRows: [{ id: 7, status: "listed" }], domainRows: [
+      { id: 1, companyId: 7, domain: "lumen.example", isPrimary: true }, { id: 2, companyId: 7, domain: "lumenlabs.example", isPrimary: false },
+    ] };
+    seed({ ...family, profile: profile({ workEmailDomain: "lumenlabs.example" }) });
+    expect((await request(appFor().app).get(PATH).expect(200)).body).toEqual({ note: null });
+    seed({ ...family, companyRows: [{ id: 7, status: "unlisted" }], profile: profile({ workEmailDomain: "lumenlabs.example" }) });
+    await request(appFor().app).get(PATH).expect(404);
+    seed({ ...family, profile: profile({ workEmailDomain: "other.example" }) });
+    await request(appFor().app).get(PATH).expect(404);
   });
 });

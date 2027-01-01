@@ -1,12 +1,14 @@
 // OPEN-referrer-cards (D-425, D-471, D-531): the referrer's anonymous "Open to referrals" section
-// on /referrer-home. Mounted only while OPEN_TO_REFERRALS_ENABLED is on (the switch is off on
-// main, so nothing renders or fetches). The server is the authority for the viewer's company,
+// on /referrer-home. Mounted while OPEN_TO_REFERRALS_ENABLED is on (shared/openToReferrals.ts;
+// false is the one-line rollback and nothing renders or fetches). The server is the authority for the viewer's company,
 // own-employer and block filters, k-anonymity and the role-tied interest write; this surface only
 // shows the strict card fields, loads one page at a time and hands one card to the interest step.
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalEmptyState, GoalErrorState, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalEmptyState, GoalErrorState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { LEVEL_DISPLAY_NAME } from "@shared/planFamily";

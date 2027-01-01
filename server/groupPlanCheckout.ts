@@ -1037,11 +1037,21 @@ export function createGroupPlanCheckoutProvider(
       expectedPrices.set(price.itemPriceId, price);
     }
   }
+  // The TEST component contract is not proof of independent claim-start terms (§6.2).
+  // Refuse new subscriptions on either configured site, never reads of already-bound pages.
+  function planConfiguredCheckout(input: GroupCheckoutRequest, configuredSite: string): GroupCheckoutPlan {
+    const plan = planGroupCheckout(input, configuredSite);
+    if (plan.pages.some(page => page.kind === "subscription")) {
+      throw new GroupProviderRefusal("unsupported_composition", GROUP_PLAN_CHECKOUT_REFUSAL_MESSAGE.unsupported_composition);
+    }
+    return plan;
+  }
   return {
     site: credentials.site,
     environment: credentials.environment,
-    plan: planGroupCheckout,
+    plan: planConfiguredCheckout,
     async verifyPrices(input) {
+      planConfiguredCheckout(input, credentials.site);
       const ids = Array.from(new Set(input.components.map(component => component.itemPriceId)));
       const checkOne = async (itemPriceId: string): Promise<GroupPlanCheckoutPriceVerdict> => {
         const expected = expectedPrices.get(itemPriceId);
@@ -1065,7 +1075,10 @@ export function createGroupPlanCheckoutProvider(
         if (timer) clearTimeout(timer);
       }
     },
-    createPages: input => createGroupCheckoutPages(credentials, input),
+    async createPages(input) {
+      planConfiguredCheckout(input, credentials.site);
+      return createGroupCheckoutPages(credentials, input);
+    },
     retrievePage: (lookupBinding, now) => retrieveGroupCheckoutPage(credentials, lookupBinding, now),
   };
 }

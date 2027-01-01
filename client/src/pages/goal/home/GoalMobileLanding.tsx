@@ -3,7 +3,6 @@
 // the desktop landing, stacked by the concept's 900/600/359 breakpoints in index.css, then the
 // FAQ and footer. The claim offer stays (OFFER-claim-button-shell). Shown only on phones while
 // MOBILE_LANDING_V2 is on (Home.tsx); desktop keeps GoalLandingV9.
-import CookieConsent from "@/components/CookieConsent";
 import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
@@ -12,24 +11,23 @@ import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
 import { useKeepLandingPosition } from "./useKeepLandingPosition";
 
-export default function GoalMobileLanding() {
+export default function GoalMobileLanding({ heroIsland = false }: { heroIsland?: boolean } = {}) {
   useKeepLandingPosition();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
-      <LandingHeader />
+      {heroIsland ? null : <LandingHeader />}
       <main id="main-content" tabIndex={-1} className="outline-none">
       {/* SCORECARD-a11y (21 Dec 2026): the skip link in index.html points at #main-content, which the
           landing did not have, so "Skip to main content" moved the keyboard nowhere. #landing-top stays
           as an anchor for anything that links to the top of the page. */}
       <span id="landing-top" aria-hidden="true" />
-        <LandingHero />
+        {heroIsland ? null : <LandingHero />}
         <GlobalLandingTrust />
         <HomeWallStrip />
-        <div className="sw-width py-4"><GoalClaimOfferButton variant="compact" /></div>
+        <div className="sw-width py-4"><GoalClaimOfferButton variant="landing" /></div>
       </main>
       <LandingFaq />
       <LandingFooter />
-      <CookieConsent variant="bar" />
     </div>
   );
 }

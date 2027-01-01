@@ -1,0 +1,22 @@
+{
+  "id": "SEARCH-work-domain",
+  "title": "A discovered company carries the domain its employees work email uses: about.google resolves to google.com, corporate subdomains to their parent (D-394)",
+  "row": "D-174",
+  "packet": "docs/plans/SEARCH-work-domain.md",
+  "tier": 2,
+  "lane": "search-work-domain",
+  "branch": "agent/queue/search-work-domain",
+  "status": "done",
+  "syncedTo": "D-394",
+  "dependsOn": [],
+  "owns": [
+    "server/companyDiscovery.ts",
+    "server/companyDiscovery.test.ts",
+    "server/companyWorkDomain.ts",
+    "server/companyWorkDomain.test.ts",
+    "docs/plans/SEARCH-work-domain.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, Nov 24 (D-394): Fix the Google issue. Live search for google answers about.google; employees verify with @google.com. Landed by PR #1554 on green required CI; live check of /api/companies/search?q=google after the API deploy.",
+  "epic": "D-174"
+}

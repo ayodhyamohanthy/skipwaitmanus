@@ -6,7 +6,7 @@
 // Data, actions and copy all come from the existing thread model; nothing new
 // is invented here. Referrer-side variants stay on the kit page (W4).
 import { ArrowLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
@@ -18,17 +18,24 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { OutcomeCapturePrompt } from "@/components/outcome-capture/OutcomeCapturePrompt";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
+import { removeResumeAttachment } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
+import { ReferralCallPanel } from "@/components/referral/ReferralCallPanel";
+
+// ASK-conversation-coverage-invite (D-2900, D-1004): the same company-coverage invite sheet /requests
+// uses, lazy-loaded like MyRequests.tsx:20 so it stays out of the conversation's first paint.
+const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -98,12 +105,18 @@ type Props = {
 
 export function SeekerConversation(props: Props) {
   const { request, failure, loading, onReload, returnPath } = props;
-  const [confirm, setConfirm] = useState<null | "withdraw" | "email">(null);
+  const { getToken } = useAuth();
+  const [confirm, setConfirm] = useState<null | "withdraw" | "email" | `remove-${number}`>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const run = async (action: () => Promise<void>, fallback: string, done?: () => void) => {
     setBusy(true); setActionError("");
     try { await action(); setConfirm(null); done?.(); } catch (reason) { setActionError(errorText(reason, fallback)); } finally { setBusy(false); }
+  };
+  // ASK-resume-remove (D-1263): remove the seeker's own resume; the request stays open.
+  const removeResume = async (attachmentId: number) => {
+    await removeResumeAttachment(attachmentId, getToken);
+    props.onReload();
   };
 
   const backLabel = returnPath === "/inbox" ? "Inbox" : "My referrals";
@@ -135,6 +148,7 @@ export function SeekerConversation(props: Props) {
   const sent = formatDay(request.createdAt === null ? "" : typeof request.createdAt === "number" ? new Date(request.createdAt) : request.createdAt);
   const line = nextLine(request, company, unknown);
   const canWithdraw = request.status === "pending" && (request.referrerId === null || request.heldForReferrer === true || request.unclaimedAssignment === true);
+  const coverageInviteCode = request.coverageInviteCode?.trim() ?? "";
   const closedFor = ["Declined", "Expired", "Withdrawn"].includes(stage);
   // ENTRY-live-pages (D-891): an accepted or referred seeker can share proof of the referral.
   const proofEligible = ["Accepted", "Referred", "Interviewing", "Offer", "Hired"].includes(stage);
@@ -198,14 +212,47 @@ export function SeekerConversation(props: Props) {
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm("withdraw"); }}>Withdraw request</GoalButton> : null}
-          {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
-          {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
-          {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
-          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2">Share proof</Link> : null}
+          {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner.
+              ASK-conversation-coverage-invite (D-2900, D-1004): when the request carries the caller's own company-coverage
+              invitation code, show the company invite (/requests' CoverageInviteSheet); otherwise keep the /share link. */}
+          {canWithdraw && confirm !== "withdraw" ? (
+            coverageInviteCode ? (
+              <Suspense fallback={null}><CoverageInviteSheet companyName={company} companyDomain={request.companyDomain} coverageInviteCode={coverageInviteCode} /></Suspense>
+            ) : (
+              <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton>
+            )
+          ) : null}
+          {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
+          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Share proof</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
         </div>
+        {request.attachments.length > 0 ? (
+          <div className="mt-4 border-t border-g-hairline pt-4">
+            <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Your resume</h2>
+            <ul className="mt-2 grid gap-2">
+              {request.attachments.map(file => (
+                <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink">
+                  <span className="break-all">{file.fileName}</span>
+                  {confirm !== `remove-${file.id}` ? (
+                    <GoalButton variant="ghost" flush size="sm" onClick={() => { setActionError(""); setConfirm(`remove-${file.id}`); }}>Remove resume</GoalButton>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {request.attachments.filter(file => confirm === `remove-${file.id}`).map(file => (
+              <div key={`confirm-${file.id}`} className="mt-3" role="group" aria-label="Remove this resume">
+                <p className="text-g-label text-g-ink">Remove this resume?</p>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Your request stays open. Your referrer will see that the resume is no longer available. A copy they already downloaded cannot be recalled.</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <GoalButton variant="ghost" flush size="sm" onClick={() => setConfirm(null)}>Keep it</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Removing…" onClick={() => { void run(() => removeResume(file.id), "We could not remove this resume"); }}>Remove</GoalButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {confirm === "withdraw" ? (
           <div className="mt-3" role="group" aria-label="Withdraw this request">
             <p className="text-g-label text-g-ink">Withdraw this request?</p>
@@ -251,7 +298,7 @@ export function SeekerConversation(props: Props) {
                     placeholder="Write a reply…"
                     aria-label="Message"
                     maxLength={3000}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:h-12 max-gdesk:min-w-[10rem]"
                   />
                   <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
                 </div>
@@ -262,11 +309,15 @@ export function SeekerConversation(props: Props) {
           ) : null}
         </div>
 
+        {isAccepted(request) ? (
+          <ReferralCallPanel requestId={request.id} viewer="seeker" otherPartyId={request.referrerId} />
+        ) : null}
         {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
+        {isAccepted(request) ? <OutcomeCapturePrompt key={`capture-${request.id}`} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">
-          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={isAccepted(request) ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2">Report or block</Link>
+          {REFERRER_MONEY_SENTENCE} Never pay or accept money for a referral. <Link href={isAccepted(request) ? `/report?request=${request.id}` : "/report"} className="underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center">Report or block</Link>
         </p>
         {props.extra}
       </div>
@@ -285,7 +336,7 @@ export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
     ? `${window.location.pathname}${window.location.search}`
     : returnPath;
-  const workEmailHref = referrerSignInHref(conversationPath);
+  const workEmailHref = referDoorHref(conversationPath);
   return (
     <GoalAppShell active={referrerPath ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">

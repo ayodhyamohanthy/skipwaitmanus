@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { useSheetBackClose } from "@/components/goal/useSheetBackClose";
 import { checkWorkEmailCode, enrollWorkEmail, NETWORK_MESSAGE, sendWorkEmailCode, VerifyRequestError, type TokenSource } from "@/components/verify/verifyApi";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { trackClarityEvent } from "@/lib/clarity";
@@ -21,9 +22,9 @@ import {
   BOTH_ROLES_CODE_COPY, BOTH_ROLES_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS,
 } from "@shared/bothRolesPrompt";
 import { isCorporateEmailDomain } from "@shared/const";
-import { dismissBothRolesPrompt, fetchBothRolesPrompt } from "./bothRolesPromptApi";
+import { dismissBothRolesPrompt, dismissBothRolesSessionPrompt, fetchBothRolesPrompt, fetchBothRolesSessionPrompt } from "./bothRolesPromptApi";
 
-export { fetchBothRolesPrompt } from "./bothRolesPromptApi";
+export { fetchBothRolesPrompt, fetchBothRolesSessionPrompt } from "./bothRolesPromptApi";
 
 type Close = "dismissed" | "verified";
 
@@ -92,11 +93,82 @@ export function BothRolesPrompt({ requestId, fetchToken, onSettled }: { requestI
   return sheetOpen ? <BothRolesSheet open onClose={close} fetchToken={fetchToken} /> : null;
 }
 
+/**
+ * BOTH-ROLES-SESSION (owner, 31 Dec 2026): the same sheet, the same route, the same server-side
+ * dismissal receipt, offered once at a first signed-in session instead of only after a first
+ * completed request. It exists because a seeker with no request never reaches the sent state, so
+ * the request trigger can never fire for the population the owner measured.
+ */
+export function BothRolesSessionPrompt({ fetchToken, onSettled }: { fetchToken: TokenSource; onSettled?(): void }) {
+  const queryClient = useQueryClient();
+  const queryKey = ["both-roles-prompt", "first_session"] as const;
+  const answer = useQuery({ queryKey, queryFn: () => fetchBothRolesSessionPrompt(fetchToken), retry: false, staleTime: Infinity, refetchOnWindowFocus: false });
+  const settled = useRef(false);
+  const dismissalInFlight = useRef(false);
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const finish = () => {
+    if (settled.current) return;
+    settled.current = true;
+    onSettled?.();
+  };
+  const dismissal = useMutation({
+    mutationFn: () => dismissBothRolesSessionPrompt(fetchToken),
+    retry: false,
+    onSuccess: () => {
+      queryClient.setQueryData(queryKey, false);
+      finish();
+    },
+    onError: () => {
+      dismissalInFlight.current = false;
+      setSaveFailed(true);
+    },
+  });
+  useEffect(() => {
+    if (answer.data === true) trackClarityEvent(BOTH_ROLES_EVENTS.shown);
+    if (answer.data === false) finish();
+    // The answer arrives once per session; finish is guarded against mutation callbacks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answer.data]);
+  const close = (how: Close) => {
+    if (how === "verified") {
+      queryClient.setQueryData(queryKey, false);
+      finish();
+      return;
+    }
+    if (dismissalInFlight.current) return;
+    dismissalInFlight.current = true;
+    setSheetOpen(false);
+    setSaveFailed(false);
+    trackClarityEvent(BOTH_ROLES_EVENTS.dismissed);
+    dismissal.mutate();
+  };
+  if (answer.data !== true) return null;
+  if (saveFailed) {
+    return (
+      <div className="g-scope mt-3 rounded-g-tile border border-g-hairline bg-g-surface p-3 text-g-body text-g-ink" role="alert">
+        <p>We couldn't save that choice. Try again, or dismiss for now.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <GoalButton variant="ghost" disabledReason={dismissal.isPending ? "Saving your choice…" : undefined} onClick={() => {
+            if (dismissalInFlight.current) return;
+            dismissalInFlight.current = true;
+            setSaveFailed(false);
+            dismissal.mutate();
+          }}>Retry</GoalButton>
+          <GoalButton variant="ghost" disabledReason={dismissal.isPending ? "Saving your choice…" : undefined} onClick={() => { setSaveFailed(false); finish(); }}>Dismiss for now</GoalButton>
+        </div>
+      </div>
+    );
+  }
+  return sheetOpen ? <BothRolesSheet open onClose={close} fetchToken={fetchToken} /> : null;
+}
+
 type Step = "email" | "code" | "done";
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof VerifyRequestError && reason.status === 0 ? NETWORK_MESSAGE : reason instanceof Error && reason.message ? reason.message : fallback);
 
 export function BothRolesSheet({ open, onClose, fetchToken }: { open: boolean; onClose(how: Close): void; fetchToken: TokenSource }) {
+  useSheetBackClose(open, () => onClose("dismissed"));
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("email");

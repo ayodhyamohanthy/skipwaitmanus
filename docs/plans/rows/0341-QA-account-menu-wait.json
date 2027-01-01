@@ -1,0 +1,19 @@
+{
+  "id": "QA-account-menu-wait",
+  "title": "Signed-in Live QA waits for the account menu to render before failing a page, so a slow header no longer files a bug that closes itself minutes later (D-430 (3))",
+  "row": "D-212",
+  "packet": "docs/plans/QA-account-menu-wait.md",
+  "tier": 3,
+  "lane": "qa-account-menu-wait",
+  "branch": "agent/queue/qa-account-menu-wait",
+  "status": "done",
+  "syncedTo": "D-430",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/live-qa-signed-in.mjs",
+    "scripts/liveQaSignedIn.test.ts",
+    "docs/plans/QA-account-menu-wait.md"
+  ],
+  "note": "Hourly supervision, Dec 1: four self-closing account-menu issues on four pages in ~22 h (#1771, #1794, #1830, #1866) from an immediate isVisible check."
+}

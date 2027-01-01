@@ -349,6 +349,51 @@ describe("job place resolution", () => {
     expect(places.matcher("Sydney, NSW")(["Sydney, NSW"])).toBe(true);
     expect(places.matcher("Sydney, NSW")(["Melbourne"])).toBe(false);
   });
+  // D-1036 (owner, 22 Dec 2026): "IN" was resolving to Indiana, so a Deloitte posting at "Delhi CEC, IN" read as a
+  // US job. Live before the fix: ?location=Indiana and ?location=United%20States each answered 35 Indian jobs.
+  it("D-1036: a trailing code that is also a country is the country, not the US state", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: base.places,
+    })));
+    // The venue name is unknown to the gazetteer but starts with a city in India, so the code after it is the country.
+    const venue = places.resolve(["Bengaluru Eco space, IN"]);
+    expect(venue.placeIds).toContain(1269750);
+    expect(venue.placeIds).not.toContain(4921868);
+    // A US venue whose code is also a country code stays the US state.
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).toContain(1004);
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).not.toContain(6251999);
+    expect(places.resolve(["Fulton County, GA"]).placeIds).toContain(1003);
+    expect(places.resolve(["Fulton County, GA"]).placeIds).not.toContain(614540);
+    // A code that names no country is still the state it abbreviates.
+    expect(places.resolve(["Austin, TX"]).placeIds).toContain(1002);
+    expect(places.resolve(["Austin, TX"]).placeIds).not.toContain(1269750);
+  });
+
+  it("D-1036: a bare ambiguous code names both places and is never defaulted to the state", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [...base.places, city(4259418, "Indianapolis", "Indianapolis", "US", "US.IN")],
+    })));
+    expect(places.matcher("IN")(["Bengaluru, IN"])).toBe(true);
+    expect(places.matcher("IN")(["Indianapolis, IN"])).toBe(true);
+    // Filtering the state by name stays the state: the Indian postings are not Indiana's.
+    expect(places.matcher("Indiana")(["Bengaluru, IN"])).toBe(false);
+    expect(places.matcher("Indiana")(["Indianapolis, IN"])).toBe(true);
+    // And a country filter stays the country.
+    expect(places.matcher("India")(["Bengaluru, IN"])).toBe(true);
+    expect(places.matcher("India")(["Indianapolis, IN"])).toBe(false);
+    expect(places.matcher("United States")(["Bengaluru, IN"])).toBe(false);
+    // D-1036: the filter offers both names, labelled, and never the bare code.
+    const offered = places.options?.("IN") ?? [];
+    expect(offered.map(option => option.label)).toEqual(["India", "Indiana, United States"]);
+    expect(offered.every(option => option.label !== "IN")).toBe(true);
+    expect(places.options?.("IN")?.length).toBe(2);
+    expect(places.options?.("India")?.map(option => option.label)).toEqual(["India"]);
+  });
+
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {
     const places = resolver();
     const paris = places.resolve(["Paris, France"]);
@@ -363,22 +408,23 @@ describe("job place resolution", () => {
 // JOBS-1930-location-state-codes (D-628): a bare USPS state code is a US state, never a country ISO alias
 // or a same-named foreign city; full names and qualified cities keep their meaning.
 describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
-  it("labels bare state codes with their US state, ahead of country aliases and same-named cities", () => {
+  // D-1040 (owner, 22 Dec 2026) supersedes D-628's stored-side half: a stored bare code that is also a country's ISO
+  // code is unresolved when no city anchors it. "IN" on an Indian employer's posting is not Indiana by any reading,
+  // and a posting that matches no filter beats one that matches the wrong country. A code that names no country
+  // ("TX", "FL") still resolves to its state, because there the code can tell.
+  it("leaves a stored bare ambiguous code unresolved, and still resolves a code that names no country", () => {
     const places = resolver();
-    expect(places.option("GA")).toEqual({ label: "Georgia, United States", kind: "place", name: "georgia", city: false });
-    expect(places.option("AZ")?.label).toBe("Arizona, United States");
-    expect(places.option("PA")?.label).toBe("Pennsylvania, United States");
-    expect(places.option("WA")?.label).toBe("Washington, United States");
-    expect(places.option("CA")?.label).toBe("California, United States");
-    expect(places.option("DE")?.label).toBe("Delaware, United States");
-    expect(places.option("IN")?.label).toBe("Indiana, United States");
+    for (const ambiguous of ["GA", "CA", "IN", "ga"]) {
+      expect(places.resolve([ambiguous]).placeIds).toEqual([]);
+      expect(places.option(ambiguous)?.kind).toBe("text");
+    }
+    expect(places.resolve(["TX"]).placeIds).toEqual(expect.arrayContaining([1002, 6252001]));
     expect(places.option("TX")?.label).toBe("Texas, United States");
-    expect(places.option("ga")?.label).toBe("Georgia, United States");
-    expect(places.option("San Francisco Bay Area, CA")?.label).toBe("California, United States");
-    expect(places.resolve(["GA"]).placeIds).toEqual(expect.arrayContaining([1003, 6252001]));
-    expect(places.resolve(["GA"]).placeIds).not.toContain(614540);
+    expect(places.resolve(["FL"]).placeIds).toContain(6252001);
+    // A city anchors the code, so the state still wins there.
     expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).toEqual(expect.arrayContaining([1004, 6252001]));
     expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).not.toContain(6251999);
+    expect(places.option("San Francisco Bay Area, CA")?.label).toBe("California, United States");
   });
 
   it("keeps full names, qualified cities and genuine country jobs unchanged", () => {
@@ -402,9 +448,13 @@ describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
   it("matches state-code jobs under the state label and stops foreign countries returning them", () => {
     const places = resolver();
     const samsara = ["AZ", "FL", "GA", "PA", "TX"];
-    expect(places.matcher("Georgia, United States")(samsara)).toBe(true);
-    expect(places.matcher("Pennsylvania, United States")(samsara)).toBe(true);
-    expect(places.matcher("Arizona, United States")(samsara)).toBe(true);
+    // D-1040: the bare ambiguous codes among these are unresolved, so only Texas (a code that names no country) and
+    // a foreign country named in full are decidable from the stored value alone.
+    expect(places.matcher("Georgia, United States")(["GA"])).toBe(false);
+    // Georgia is the case the rule is about: its region is in this gazetteer and its code is also Gabon's, so a bare
+    // stored "GA" is unresolved and matches neither Georgia nor Gabon. (Pennsylvania and Arizona are not in this
+    // fixture's gazetteer at all, so they prove nothing here.)
+    expect(places.matcher("Gabon")(["GA"])).toBe(false);
     expect(places.matcher("Texas, United States")(samsara)).toBe(true);
     expect(places.matcher("Georgia, United States")(["Fulton County, GA"])).toBe(true);
     expect(places.matcher("California, United States")(["San Francisco Bay Area, CA"])).toBe(true);
@@ -613,5 +663,97 @@ describe("SEARCH-place-space-qualifier (D-856): a space-separated state or count
     expect(places.matcher("India - Bengaluru")(["Bengaluru, India"])).toBe(true);
     expect(places.matcher("Paris Brazil")(["Paris, France"])).toBe(false);
     expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
+  });
+});
+
+describe("JOBS-place-word-inside-name: a place word inside another place's name names that place", () => {
+  // Live 31 Dec 2026 (API b6953ef31): the "York, England, United Kingdom" location filter and facet answered 4,266
+  // jobs, every one at New York; "Orléans" answered 10, nine of them at New Orleans.
+  const places = () => {
+    const base = fixture();
+    return createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [
+        ...base.places,
+        region(7102, "Louisiana", "US.LA", "US"),
+        region(7103, "Centre-Val de Loire", "FR.24", "FR"),
+        city(7111, "York", "York", "GB", "GB.ENG", [], 153_717),
+        city(7112, "York", "York", "US", "US.PA", [], 44_800),
+        city(7113, "New Orleans", "New Orleans", "US", "US.LA", [], 389_617),
+        city(7114, "Orléans", "Orleans", "FR", "FR.24", [], 116_238),
+        city(7115, "New York City", "New York City", "US", "US.NY", ["New York", "NYC"], 8_804_190),
+      ],
+    })));
+  };
+
+  it("a filter for York, England never takes New York jobs", () => {
+    const match = places().matcher("York, England, United Kingdom");
+    expect(match(["New York"])).toBe(false);
+    expect(match(["San Francisco", "New York"])).toBe(false);
+    expect(match(["New York, NY"])).toBe(false);
+    expect(match(["New York City"])).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    expect(match(["York, England"])).toBe(true);
+    // D-816: the dominant city of a shared name still takes the stored bare-name jobs.
+    expect(match(["York"])).toBe(true);
+  });
+
+  it("the D-816 bare-name widening takes only unresolved sources, never another resolved York", () => {
+    const match = places().matcher("York, England, United Kingdom");
+    expect(match(["York, PA"])).toBe(false);
+    expect(match(["York, Pennsylvania, United States"])).toBe(false);
+    expect(places().matcher("York, PA")(["York, PA"])).toBe(true);
+  });
+
+  it("a shared-name filter (Orléans, York) never takes New Orleans or New York jobs", () => {
+    const resolver = places();
+    expect(resolver.matcher("Orléans")(["New Orleans, LA"])).toBe(false);
+    expect(resolver.matcher("Orléans")(["New Orleans"])).toBe(false);
+    expect(resolver.matcher("Orléans")(["Orléans"])).toBe(true);
+    expect(resolver.matcher("York")(["New York"])).toBe(false);
+    expect(resolver.matcher("York")(["York"])).toBe(true);
+  });
+
+  it("text that names no place keeps matching by its words", () => {
+    const resolver = places();
+    expect(resolver.matcher("San Francisco, CA")(["San Francisco Bay Area"])).toBe(true);
+    expect(resolver.matcher("New York, NY")(["New York"])).toBe(true);
+    expect(resolver.matcher("New York City")(["New York City"])).toBe(true);
+  });
+
+  // BUG-7547: live API 74fda109b (31 Dec 2026 11:35Z) returned 3 jobs for location=York, England, two of them at
+  // "North York" / "Ontario, Canada". The sibling entry names a known place outside every area York, England names,
+  // so the unresolved "North York" part belongs there; text with no sibling evidence still matches by its words.
+  it("BUG-7547: North York beside Ontario, Canada never takes York, England jobs", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    expect(match(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York", "Toronto"])).toBe(false);
+    expect(match(["North York", "Ontario"])).toBe(false);
+    expect(resolver.matcher("York")(["North York", "Ontario, Canada"])).toBe(false);
+    expect(match(["North York"])).toBe(true);
+    expect(resolver.matcher("York")(["North York"])).toBe(true);
+    expect(match(["North York (Toronto)"])).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+  });
+
+  // BUG-7481: after #7418 the "York, England, United Kingdom" filter went from 4,294 jobs to 52, and 51 of those
+  // were still New York or North York text whose part names no known place as a whole (API a4a5d436d, 31 Dec 2026).
+  it("pins every live New York / North York string the York, England filter slipped through", () => {
+    const resolver = places();
+    const match = resolver.matcher("York, England, United Kingdom");
+    for (const location of [
+      "New York City Metropolitan Area",
+      "3409-G LLC: New York City",
+      "New York Metropolitan Area",
+      "North York (Toronto)",
+      "New York City Metro",
+      "New York hubs.",
+      "global hubs (London, New York or San Francisco)",
+    ]) expect(match([location]), location).toBe(false);
+    expect(match(["York, England, United Kingdom"])).toBe(true);
+    // The parenthetical names Toronto, so North York never matches even the shared "York" name.
+    expect(resolver.matcher("York")(["North York (Toronto)"])).toBe(false);
+    expect(resolver.matcher("York")(["York"])).toBe(true);
   });
 });

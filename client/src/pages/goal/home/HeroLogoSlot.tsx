@@ -84,7 +84,7 @@ export function useLandingWordmarks(): readonly string[] | null {
   return present;
 }
 
-export function HeroLogoSlot({ company = null, present = null }: { company?: SlotCompany | null; present?: readonly string[] | null }) {
+export function HeroLogoSlot({ company = null, present = null, islandId }: { company?: SlotCompany | null; present?: readonly string[] | null; islandId?: string }) {
   const { global: copy } = useLandingContent();
   const wordmarks: readonly string[] = copy.wordmarks;
   const rotating = present === null ? [] : present.filter(slug => wordmarks.includes(slug));
@@ -107,7 +107,7 @@ export function HeroLogoSlot({ company = null, present = null }: { company?: Slo
     : company.logo !== null && wordmarks.includes(company.logo) ? company.logo : null;
   const name = shown !== null ? null : company !== null ? company.label : copy.slotNeutralCompany;
   return (
-    <span aria-hidden="true" data-testid="hero-logo-slot" data-shown={name ?? shown ?? ""} className="sw-company-slot">
+    <span aria-hidden="true" data-testid="hero-logo-slot" data-shown={name ?? shown ?? ""} className="sw-company-slot" id={islandId}>
       <svg className="sw-symbols" focusable="false" dangerouslySetInnerHTML={{ __html: `<defs>${LANDING_WORDMARK_SYMBOLS}</defs>` }} />
       {wordmarks.map(slug => (
         <svg key={slug} className={`sw-company-wordmark${shown === slug ? " sw-active" : ""}`} data-company={slug} focusable="false"><use href={`#sw-logo-${slug}`} /></svg>

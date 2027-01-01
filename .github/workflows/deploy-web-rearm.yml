@@ -1,0 +1,48 @@
+name: Deploy Web re-arm
+
+# DEPLOY-web-rearm (29 Dec 2026): a failed Deploy Web run re-arms itself, once.
+#
+# The catch-up path (deploy-web-catch-up.yml, D-388) is raised by a CI completion on main or by its own schedule,
+# never by a deploy failing. On 29 Dec 2026 Deploy Web run 52389589420 refused at 21:32:33Z on a single 20s read
+# timeout; no CI run completed after it and the live web stayed a commit behind its API until the run was
+# dispatched by hand. Anything that needs a person every time it fails is a defect.
+#
+# It is its own workflow rather than a job inside deploy-pages.yml on purpose: that workflow's guard
+# (scripts/requireGreenRelease.test.ts, "re-checks right before each production step in the same job, with no way
+# around it") allows no job-level condition that is not the release gate's own, and a hook that only exists to
+# react to a failure belongs outside the deploy graph anyway. It dispatches deploy-pages.yml, the manual recovery
+# docs/DEPLOY.md names, so every gate runs again in the dispatched run.
+on:
+  workflow_run:
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deploy-web-rearm-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  rearm:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether this failure re-arms the web
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
+          GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/rearmFailedWebDeploy.mjs
+      - name: Re-arm Deploy Web on main
+        if: steps.decide.outputs.dispatch == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy-pages.yml --ref main

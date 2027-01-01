@@ -101,11 +101,15 @@ describe("login rule: referrer", () => {
     expect(screen.queryByRole("button", { name: /Create a free account/ })).toBeNull();
   });
 
-  it("switching to Give a referral on the shared screen removes every personal and social option", () => {
+  it("choosing Give a referral on the shared screen meets the /refer employer-policy door first", () => {
+    const assign = vi.fn();
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
-    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
-    expect(screen.getByLabelText("Company email")).toBeTruthy();
+    expect(assign).toHaveBeenCalledExactlyOnceWith("/refer?returnTo=%2Freferrer-setup");
+    expect(screen.queryByLabelText("Company email")).toBeNull();
+    expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("the OTP send call goes to the work-domain OTP route, never to WorkOS", () => {
@@ -145,7 +149,7 @@ describe("login rule: referrer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in with password instead" }));
     expect(screen.getByLabelText("Work email")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password");
+    expect(screen.getByRole("link", { name: /Forgot password/ }).getAttribute("href")).toBe("/forgot-password?intent=referrer");
     expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: " Asha@Wipro.com " } });
@@ -172,8 +176,17 @@ describe("login rule: referrer", () => {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
     // D-721: the AppShell signed-out menu and the Find-candidates gate keep the work-email intent on referrer routes.
-    expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referrerSignInHref("/referrer/find-candidates")');
-    expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referrerSignInHref\(\)\s*:\s*"\/sign-in"/);
+    // SHELL-appshell-signin-return: seeker routes carry the current page through signInRedirectTarget, the same rule
+    // GoalAppShell uses; referrer routes keep the employer-policy door unchanged.
+    expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referDoorHref("/referrer/find-candidates")');
+    const appShellSource = readFileSync("client/src/components/AppShell.tsx", "utf8");
+    // REFER-request-verify-return (D-1281): the header Sign in still uses the work-email door on referrer routes and
+    // now carries the safe same-origin return target (so /referrer?request=<id> keeps its waiting request through the door).
+    // REFER-coverage-invite-header-return (D-1340): the helper also keeps a coverage invite link's company and invite code.
+    expect(appShellSource).toMatch(/const referrerDoorHref = referDoorHref\(referrerDoorReturnTo\(/);
+    expect(appShellSource).toMatch(/onReferrerSurface\s*\?\s*referrerDoorHref\s*:\s*signInHref/);
+    // SHELL-appshell-signin-return: seeker routes carry the current page through signInRedirectTarget.
+    expect(appShellSource).toMatch(/signInRedirectTarget\(window\.location\)\s*\?\?\s*"\/sign-in"/);
   });
 
   it("D-716: the signed-out Inbox and conversation gates offer the referrer work-email sign-in", () => {
@@ -181,10 +194,35 @@ describe("login rule: referrer", () => {
     const conversation = readFileSync("client/src/pages/conversation/SeekerConversation.tsx", "utf8");
     for (const [file, source] of [["GoalInbox.tsx", inbox], ["SeekerConversation.tsx", conversation]] as const) {
       expect(source, `${file} must not use the hosted AuthKit page or SignInButton`).not.toMatch(/SignInButton|auth\/workos/);
-      expect(source, `${file} must use referrerSignInHref for the referrer work-email sign-in`).toContain("referrerSignInHref");
+      expect(source, `${file} must use referDoorHref for the referrer work-email sign-in`).toContain("referDoorHref");
     }
-    expect(inbox).toContain('referrerSignInHref("/inbox")');
+    expect(inbox).toContain('referDoorHref("/inbox")');
     expect(conversation).toMatch(/returnPath === "\/inbox"/);
+    // REFER-alerts-referrer-gate (D-2900000): the signed-out /alerts gate carries the same referrer
+    // work-email door link and passkey link beside the seeker Sign in, and never the hosted AuthKit page.
+    const alerts = readFileSync("client/src/pages/goal/alerts/GoalAlerts.tsx", "utf8");
+    expect(alerts, "GoalAlerts.tsx must not use the hosted AuthKit page").not.toMatch(/auth\/workos/);
+    expect(alerts, "GoalAlerts.tsx must use referDoorHref for the referrer work-email sign-in").toContain('referDoorHref("/alerts")');
+    expect(alerts, "GoalAlerts.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
+    expect(alerts).toMatch(/<ReferrerPasskeySignInLink returnTo="\/alerts" primary=\{false\} \/>/);
+    // REFER-report-signin-gate (D-20000000): the signed-out /report gate carries the same work-email door
+    // link and passkey link beside the seeker Sign in, and never the hosted AuthKit page.
+    const report = readFileSync("client/src/pages/goal/support/GoalReport.tsx", "utf8");
+    expect(report, "GoalReport.tsx must not use the hosted AuthKit page or SignInButton").not.toMatch(/SignInButton|auth\/workos/);
+    expect(report, "GoalReport.tsx must use referDoorHref for the referrer work-email sign-in").toContain('referDoorHref("/report")');
+    expect(report, "GoalReport.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
+    expect(report).toMatch(/<ReferrerPasskeySignInLink returnTo="\/report" primary=\{false\} \/>/);
+    expect(report).toContain("Give referrals? You can");
+    // REFER-circles-signin-gate (D-160000000): the signed-out /circles and /circles/join/:code gates carry the same
+    // referrer work-email door link and passkey link beside the seeker Sign in, and never the hosted AuthKit page.
+    const circles = readFileSync("client/src/pages/goal/circles/GoalCircles.tsx", "utf8");
+    expect(circles, "GoalCircles.tsx must not use the hosted AuthKit page or SignInButton").not.toMatch(/SignInButton|auth\/workos/);
+    expect(circles, "GoalCircles.tsx must use referDoorHref for the referrer work-email sign-in").toContain('referDoorHref("/circles")');
+    expect(circles, "GoalCircles.tsx must keep the invite code in the join gate's work-email door").toContain("referDoorHref(`/circles/join/${code}`)");
+    expect(circles, "GoalCircles.tsx must keep the referrer passkey sign-in link").toContain("ReferrerPasskeySignInLink");
+    expect(circles).toMatch(/<ReferrerPasskeySignInLink returnTo="\/circles" primary=\{false\} \/>/);
+    expect(circles).toMatch(/<ReferrerPasskeySignInLink returnTo=\{`\/circles\/join\/\$\{code\}`\} primary=\{false\} \/>/);
+    expect(circles).toContain("Give referrals? You can");
   });
 
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
@@ -198,6 +236,12 @@ describe("login rule: referrer", () => {
       }
     }
     const memory = (): DevicePromptStorageLike => { const entries = new Map<string, string>(); return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } }; };
+    // ONE-TAP-cookie-first (30 Dec 2026): the visitor's cookie answer is stored first. Without it the coordinator
+    // now answers "skipped" for the cookie layer alone, which would make this test pass for the wrong reason - it
+    // would no longer be measuring the referrer surface at all. With the answer stored, the expectation stays
+    // exactly what it was: the coordinator attempts and the provider refuses, so nothing renders on a referrer
+    // surface. The assertion did not move; only the precondition it needs did.
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
     for (const input of [
       { pathname: "/refer", search: "", activeIntent: undefined },
       { pathname: "/referrer-home", search: "", activeIntent: undefined },
@@ -213,6 +257,7 @@ describe("login rule: referrer", () => {
       expect(result).toBe("attempted");
       expect(runGoogle).not.toHaveBeenCalled();
     }
+    window.localStorage.removeItem("skipwait:cookie-consent");
   });
 
   // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer
@@ -230,7 +275,8 @@ describe("login rule: referrer", () => {
     expect(document.querySelector("input[type=password]")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
-    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
+    // PERF-phone-budget-2500-next: the WebAuthn ceremonies live in referrerPasskeyCeremony.ts, loaded on click.
+    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8") + readFileSync("client/src/pages/goal/sign-in/referrerPasskeyCeremony.ts", "utf8");
     for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
       expect(referrerPasskey).toContain(route);
     }

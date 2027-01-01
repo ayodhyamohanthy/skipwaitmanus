@@ -148,4 +148,29 @@ describe("group grant store", () => {
     expect(balances.find(row => row.level === "mid")).toMatchObject({ includedRemaining: 0, purchasedRemaining: 0 });
     expect(store.rows(tokenTransactions).some(row => row.kind === "withdrawal_refund" && row.tokenCount === -1)).toBe(true);
   });
+
+  // D-1358 (GROUP-purchased-spend-reversal): a spend that was returned by a withdrawal is not
+  // spent, so the restored unit is withdrawn too and no shortfall is reported.
+  it("withdraws a returned purchased unit with no shortfall", async () => {
+    await grant();
+    const purchase = store.rows(tokenTransactions).find(row => row.kind === "purchase")!;
+    await store.db.insert(tokenTransactions).values(full(tokenTransactions, {
+      id: 601, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: -1, kind: "credit_spend",
+      source: "banded:purchased:mid", referenceType: "referral_request", referenceId: "req#1",
+      idempotencyKey: "spend-1", creditGrantId: Number(purchase.id), createdAt: NOW,
+    }) as never);
+    await store.db.insert(tokenTransactions).values(full(tokenTransactions, {
+      id: 602, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 1, kind: "withdrawal_refund",
+      source: "banded:purchased:mid", referenceType: "referral_request", referenceId: "req#refund1",
+      idempotencyKey: "return-1", reversesTransactionId: 601, creditGrantId: Number(purchase.id), createdAt: NOW,
+    }) as never);
+    await store.db.update(groupPlanAllocations).set({ state: "refunded", refundedAt: new Date("2026-12-15T09:00:00.000Z") }).where(eq(groupPlanAllocations.id, ALLOCATION));
+    const withdrawal = await withdrawGroupAllocation(createGroupPlanGrantStore(store.db as never), { allocationId: ALLOCATION, now: NOW });
+    expect(withdrawal.status).toBe("withdraw");
+    expect(withdrawal.shortfall).toBe(false);
+    expect(withdrawal.lines.map(line => [line.kind, line.level, line.units]).sort())
+      .toEqual([["included", "mid", 3], ["included", "senior", 2], ["purchased", "mid", 2]]);
+    expect(store.rows(bandedReferralBalances).find(row => row.level === "mid")).toMatchObject({ purchasedRemaining: 0 });
+    expect(store.rows(tokenTransactions).some(row => row.kind === "withdrawal_refund" && row.tokenCount === -2)).toBe(true);
+  });
 });

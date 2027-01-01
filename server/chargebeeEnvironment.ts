@@ -32,7 +32,15 @@ export function isLiveChargebeeRequest(_host: string | undefined, env: Chargebee
 }
 
 export function resolveChargebeeRuntime(_host: string | undefined, env: ChargebeeEnvironment = process.env): ChargebeeRuntime {
-  const environment = resolveBillingEnvironment(env);
+  return resolveChargebeeRuntimeForEnvironment(resolveBillingEnvironment(env), env);
+}
+
+/**
+ * RECOVERY-site-from-intent (28 Dec 2026): the runtime for one NAMED environment, so a caller that holds the
+ * environment (a checkout intent row) asks the site that issued the page instead of whatever BILLING_ENV says now.
+ * A missing pair still throws: recovery then reports itself unavailable rather than reading the wrong site.
+ */
+export function resolveChargebeeRuntimeForEnvironment(environment: "test" | "live", env: ChargebeeEnvironment = process.env): ChargebeeRuntime {
   if (environment === "live") {
     const site = env.CHARGEBEE_LIVE_SITE;
     const apiKey = env.CHARGEBEE_LIVE_API_KEY;

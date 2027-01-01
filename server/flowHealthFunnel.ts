@@ -15,14 +15,17 @@ import { isDemandEligibleSeeker } from "../shared/companyDemand";
 // DECISION_ACTIONS and PUBLIC_PROOF_DECISION_ACTIONS.
 export const FLOW_HEALTH_CLAIM_ACTIONS = ["claim", "approve", "review", "pass", "decline"] as const;
 export const FLOW_HEALTH_DECISION_ACTIONS = ["approve", "review", "pass", "decline"] as const;
+/** D-180000 (D-71000): a rules request closed by its release path ends `declined` with no decision. */
+export const FLOW_HEALTH_RELEASE_ACTIONS = ["claim_lapse", "step_back", "referred_lapse"] as const;
 /** Every transition action the funnel query reads; a superset of the decision actions. */
-export const FLOW_HEALTH_TRANSITION_ACTIONS = FLOW_HEALTH_CLAIM_ACTIONS;
+export const FLOW_HEALTH_TRANSITION_ACTIONS = [...FLOW_HEALTH_CLAIM_ACTIONS, ...FLOW_HEALTH_RELEASE_ACTIONS] as const;
 
 /** Legacy rows that ended in an employee decision before transition events existed. */
 export const FLOW_HEALTH_LEGACY_DECIDED_STATUSES = ["approved", "declined", "intro_made", "interview", "offer"] as const;
 
 const CLAIM_ACTIONS: ReadonlySet<string> = new Set(FLOW_HEALTH_CLAIM_ACTIONS);
 const DECISION_ACTIONS: ReadonlySet<string> = new Set(FLOW_HEALTH_DECISION_ACTIONS);
+const RELEASE_ACTIONS: ReadonlySet<string> = new Set(FLOW_HEALTH_RELEASE_ACTIONS);
 const LEGACY_DECIDED_STATUSES: ReadonlySet<string> = new Set(FLOW_HEALTH_LEGACY_DECIDED_STATUSES);
 
 export type FlowHealthFunnelRequest = {
@@ -35,6 +38,8 @@ export type FlowHealthFunnelRequest = {
   role?: string | null;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
+  /** D-900000000000: the seeker account's email for the operator-domain rule (never returned). */
+  email?: string | null;
 };
 
 export type FlowHealthFunnelTransition = {
@@ -56,6 +61,9 @@ export type FlowHealthFunnel = {
  *   pass or decline transition, or a legacy decided status.
  * - `decisionsRecorded`: distinct requests with a recorded approve, review, pass or decline
  *   transition, or a legacy decided status. A withdrawal or unclaimed expiry never counts.
+ * - D-180000: a rules request closed to `declined` by a release action (`claim_lapse`, `step_back`,
+ *   `referred_lapse`) with no decision action is not a legacy decided row; only its real claim or
+ *   approve transition counts.
  * - `waitingForCoverage`: pending requests whose row is waiting for company coverage (D-733).
  * - Transitions for ids outside `requests` are ignored so filtered-out (sandbox) requests never count.
  * - D-807: the real-ask scope (operator domains, admin accounts, suspended users and suspended
@@ -68,12 +76,23 @@ export function buildFlowHealthFunnel(
   operatorDomains: readonly string[] = [],
 ): FlowHealthFunnel {
   const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
-  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request));
+  const realRequests = requests.filter(request => !operator.has((request.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(request, operatorDomains));
   const requestIds = new Set(realRequests.map(request => request.id));
   const claimed = new Set<number>();
   const decided = new Set<number>();
+  // D-180000 (D-71000): a rules request closed to `declined` by claim_lapse/step_back/referred_lapse
+  // with no decision action is a release close, not a legacy decided row; its real claim/approve
+  // transitions (if any) still count through the loop below.
+  const releaseActionIds = new Set<number>();
+  const decisionActionIds = new Set<number>();
+  for (const transition of transitions) {
+    if (!requestIds.has(transition.referralRequestId)) continue;
+    if (RELEASE_ACTIONS.has(transition.action)) releaseActionIds.add(transition.referralRequestId);
+    if (DECISION_ACTIONS.has(transition.action)) decisionActionIds.add(transition.referralRequestId);
+  }
   for (const request of realRequests) {
-    if (LEGACY_DECIDED_STATUSES.has(request.status)) {
+    const releaseClosedWithoutDecision = request.status === "declined" && releaseActionIds.has(request.id) && !decisionActionIds.has(request.id);
+    if (LEGACY_DECIDED_STATUSES.has(request.status) && !releaseClosedWithoutDecision) {
       claimed.add(request.id);
       decided.add(request.id);
     }

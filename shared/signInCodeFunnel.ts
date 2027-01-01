@@ -29,4 +29,11 @@ export type SignInCodeRow = {
   outcome: string;
   metadata: string | null;
   createdAt: Date | string;
+  /** D-4000000000 / ADMIN-signin-code-account-scope: the event's actor and joined account scope (role and suspension flags only; counts only, never an address). */
+  actorUserId?: number | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  /** D-9000000000000000 / ADMIN-ops-signin-operator-email-scope: read only to compute the boolean operator-domain account exclusion; it never leaves the module or any response. */
+  email?: string | null;
 };

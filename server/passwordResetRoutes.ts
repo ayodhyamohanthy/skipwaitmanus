@@ -18,8 +18,8 @@ import { startPasswordReset } from "./passwordLinks";
  * never to a referrer's work email (referrers never get a password). Reset sets the password in WorkOS (which also
  * verifies the email and ends WorkOS sessions), then signs this browser in and every other session out.
  */
-function sendResetDone(res: Response, signedIn: boolean): void {
-  res.set("Cache-Control", "no-store").status(200).json({ ok: true, signedIn, redirectTo: signedIn ? "/explore" : "/sign-in" });
+function sendResetDone(res: Response, signedIn: boolean, redirectTo?: string): void {
+  res.set("Cache-Control", "no-store").status(200).json({ ok: true, signedIn, redirectTo: redirectTo ?? (signedIn ? "/explore" : "/sign-in") });
 }
 
 export function registerPasswordResetRoutes(app: Express, ctx: PasswordRouteContext): void {
@@ -32,7 +32,7 @@ export function registerPasswordResetRoutes(app: Express, ctx: PasswordRouteCont
       if (!(await passLimits(ctx, res, forgotLimits(body.email, requestIp(req))))) return recordPasswordActivity(res, body.email, "auth.password_forgot", "denied", { code: "rate_limited" });
       res.set("Cache-Control", "no-store").status(200).json({ ok: true });
       recordPasswordActivity(res, body.email, "auth.password_forgot", "success");
-      ctx.defer(() => startPasswordReset(ctx, client, body.email));
+      ctx.defer(() => startPasswordReset(ctx, client, body.email, body.returnTo));
     } catch (error) {
       failUnexpectedly(res, "forgot", error);
     }
@@ -74,7 +74,7 @@ export function registerPasswordResetRoutes(app: Express, ctx: PasswordRouteCont
         if (outcome?.status === "refused" && outcome.code === "use_work_email_code") {
           if (passwordEveryoneOn()) {
             recordPasswordActivity(res, user.email, "auth.password_reset", "success", { code: "reset_only_work_email" });
-            return sendResetDone(res, false);
+            return sendResetDone(res, false, "/sign-in?intent=referrer");
           }
           recordPasswordActivity(res, user.email, "auth.password_reset", "denied", { code: outcome.code });
           return sendPasswordError(res, "use_work_email_code");

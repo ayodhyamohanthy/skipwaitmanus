@@ -5,14 +5,15 @@
 // Prerendered and fetch-free (GoalStaticFrame only).
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
+import { GoalLanguageLinks } from "@/components/goal/GoalLanguageLinks";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { guideInlineSegments, relatedGuides, type Guide } from "@/content/guides";
 import { HI_GUIDES, HI_LABELS } from "@/content/guidesHi";
 import { ES_GUIDES, ES_LABELS } from "@/content/guidesEs";
 import { PT_BR_GUIDES, PT_BR_LABELS } from "@/content/guidesPtBr";
-import { hreflangFor } from "@shared/hreflang";
 import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
+import { staticSignInHref } from "@/lib/staticSignInHref";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
 const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
@@ -20,7 +21,7 @@ const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related
 /** Renders guide prose with its named page links as real anchors (GUIDES-inline-page-links). */
 function GuideInlineText({ text }: { text: string }) {
   return <>{guideInlineSegments(text).map((segment, index) => segment.kind === "link"
-    ? <a key={index} href={segment.href} className="text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
+    ? <a key={index} href={segment.href} className="g-hit text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
     : <span key={index}>{segment.text}</span>)}</>;
 }
 
@@ -30,9 +31,6 @@ const LABELS: Record<Locale, typeof EN_LABELS | typeof HI_LABELS | typeof ES_LAB
 
 /** Same-locale guides for the related-reading nav on a localized page. */
 const LOCALIZED_GUIDES: Record<Exclude<Locale, "en">, readonly Guide[]> = { hi: HI_GUIDES, es: ES_GUIDES, "pt-BR": PT_BR_GUIDES };
-
-/** Visible link text for one language variant of the current guide. */
-const VARIANT_LINK_LABEL: Record<Locale, string> = { en: "Read this guide in English", hi: "हिंदी में पढ़ें", es: "Leer en español", "pt-BR": "Ler em português" };
 
 type GuideNextStep = { readonly heading: string; readonly reason: string; readonly cta: string; readonly href: string };
 
@@ -56,11 +54,9 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
   const locale: Locale = route.lang ?? "en";
   const labels = LABELS[locale];
   const related = locale === "en" ? relatedGuides(guide) : LOCALIZED_GUIDES[locale].filter(candidate => candidate.route !== guide.route);
-  // Every variant links to every other, never one-way: search engines ignore one-way pairs.
-  const alternates = (hreflangFor(route.route) ?? []).filter((item): item is { readonly hreflang: Locale; readonly path: string } => item.hreflang !== "x-default" && item.path !== route.route);
   const nextStep = guide.callout ? REFERRER_NEXT_STEP : SEEKER_NEXT_STEP[locale];
   return (
-    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referrerSignInHref() : undefined}>
+    <GoalStaticFrame chromeLang={locale === "en" ? undefined : "en"} signInHref={guide.callout ? referDoorHref() : staticSignInHref(route.route)}>
       <div data-testid="goal-policy" data-skipwait-screen={guide.route}>
         <GoalBreadcrumbs path={route.route} />
         <header className="mt-6">
@@ -70,19 +66,11 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           {guide.callout ? (
             <p data-testid="guide-refer-callout" className="mt-4 text-g-body text-g-ink-2">
               {guide.callout.body}{" "}
-              <a href={guide.callout.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
+              <a href={guide.callout.href} className="g-hit text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
             </p>
           ) : null}
-          {alternates.length > 0 ? (
-            <p className="mt-3 text-g-meta text-g-ink-2">
-              {alternates.map((item, index) => (
-                <span key={item.hreflang}>
-                  {index > 0 ? " · " : null}
-                  <a href={item.path} hrefLang={item.hreflang} lang={item.hreflang} className="underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{VARIANT_LINK_LABEL[item.hreflang]}</a>
-                </span>
-              ))}
-            </p>
-          ) : null}
+          {/* I18N-language-control (D-1300, issue 5837): the shared control replaces the bespoke twin line. */}
+          <GoalLanguageLinks path={route.route} className="mt-3" />
         </header>
         {guide.sections.map(section => (
           <section key={section.heading} className="mt-8 border-t border-g-hairline pt-6">
@@ -114,7 +102,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           <ul className="mt-3 grid gap-3">
             {related.map(sibling => (
               <li key={sibling.route}>
-                <a href={sibling.route} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
+                <a href={sibling.route} className="g-hit max-gdesk:inline-block max-gdesk:max-w-full gdesk:after:hidden text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{publicRoute(sibling.route)?.title}</a>
                 <span className="block text-g-meta text-g-ink-2">{sibling.summary}</span>
               </li>
             ))}

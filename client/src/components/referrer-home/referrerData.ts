@@ -6,15 +6,15 @@ import { reverifyDaysLeft } from "@shared/reverify";
 import { z } from "zod";
 import { getAskShelfLifeEndsAtMs, referralStatuses } from "@shared/referral";
 import { companyIdentityOf, type CompanyIdentity } from "@shared/companies";
-import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema, type ReferrerAccessResponse } from "@shared/referrerAccess";
+import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "@shared/shareImpactCard";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { referrerThankYouWallSchema, type ReferrerThankYouWall } from "@shared/landedJourney";
-import { REQUEST_INBOX_LINK_ENABLED, inboxDirectFlagSchema } from "@shared/requestInboxLink";
-import { readApiJson } from "@/lib/apiResponse";
-import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
-
-export type TokenSource = () => Promise<string | null | undefined>;
+import { inboxDirectFlagSchema } from "@shared/requestInboxLink";
+// PERF-phone-budget-2500-next: the shared REST helpers live in ./referrerApi so the shell, inbox, queue
+// and requests graphs do not pull these home schemas and derivations; re-exported here unchanged.
+import { fetchCompanyAccess, getJson, HOME_PREFETCH_HINT_KEY, isAskedYouDirectly, ReferrerApiError, sendJson, setPrefetchHint, toCompanyAccess, type CompanyAccess, type TokenSource } from "./referrerApi";
+export { fetchCompanyAccess, getJson, HOME_PREFETCH_HINT_KEY, isAskedYouDirectly, ReferrerApiError, sendJson, setPrefetchHint, toCompanyAccess, type CompanyAccess, type TokenSource };
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** Client-side re-verification nudge: warn 14 days before 90 days since the last verified work email. */
@@ -24,7 +24,12 @@ export const REVERIFY_WARNING_DAYS = 14;
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 const count = z.number().int().nonnegative();
 
-const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timestamp.nullish(), referralCapacity: z.number().int().nullish() }).nullish() });
+const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timestamp.nullish(), referralCapacity: z.number().int().nullish(), handle: z.string().nullish() }).nullish() });
+/** Shared by fetchProfileHandle and the home's existing profile read, so the share link costs no extra request. */
+const profileHandleOf = (profile: { profile?: { handle?: string | null } | null } | null | undefined): string | null => {
+  const handle = profile?.profile?.handle?.trim();
+  return handle ? handle : null;
+};
 const impactSchema = z.object({ summary: z.object({ reviewed: count, approved: count, introductions: count, interviews: count, offers: count, repliedWithin3DaysPct: z.number().min(0).max(100).nullish() }) });
 const inboxRowSchema = z.object({
   id: z.number().int().positive(),
@@ -60,11 +65,6 @@ export const referrerPreferencesSchema = z.object({
 });
 const preferencesPayloadSchema = z.object({ preferences: referrerPreferencesSchema });
 
-/** Verified work-email access (shared/referrerAccess.ts); companyName/companyInitials come from the server company directory. */
-/** `codeRequired`: verified, but this session needs the in-session work-email step-up before referrer actions (D-057). */
-/** `openReferralsAvailable`: the server says this referrer's company is admitted to Open to referrals (BUG-3154). */
-/** `referrerSearchAvailable`: the server says this referrer can use candidate search (BUG-3347). */
-export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
 export type ReferrerPreferences = z.infer<typeof referrerPreferencesSchema>;
 /** Saved job areas establish completed setup; capacity and other defaults do not. */
 export function hasReferrerPreferences(preferences: ReferrerPreferences | null | undefined): boolean {
@@ -80,11 +80,27 @@ export type ReferrerHomeData = {
   profileCapacity: number | null;
   impact: ReferrerImpact | null;
   fresh: InboxRow[];
+  /**
+   * REFERRER-home-waiting-truth: the asks this referrer opened and has not decided yet (the server's scope=saved,
+   * carried in the bundle's inboxSaved section). scope=new drops a row the moment the referrer saves it, so a home
+   * counting only `fresh` calls the queue clear while /queue still lists the ask. Null when that section could not be
+   * read - the count is then unknown, never zero.
+   */
+  saved: InboxRow[] | null;
   completed: InboxRow[];
   /** Durable server flag: claimed or passed at least one ask ever. Null when the server predates the field (fail-closed: no samples). */
   hasEverReviewed: boolean | null;
   /** The seeker-writable private thank-you wall (queue row 20 slice D); null until it loads. */
   thankYous: ReferrerThankYouWall | null;
+  /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
+  profileHandle?: string | null;
+  /**
+   * HOME-unconfirmed-zero: true when this data came from the bundle `index.html` started at page load rather than a
+   * read made on this visit. A cached non-zero is harmless optimism; a cached zero is a claim the page cannot support -
+   * a first-time referrer reads "0 waiting" as "nothing for me" and leaves. The view treats a prefetch-sourced zero as
+   * unknown until a fresh read lands.
+   */
+  fromPrefetch?: boolean;
   /**
    * The server's own monthly capacity read model (GET /api/referrer/home, the one /queue follows); null when it
    * could not be read. FIRSTVISIT-referrer-settings-truth: the home shows these numbers, never its own count.
@@ -93,74 +109,9 @@ export type ReferrerHomeData = {
 };
 export type MonthlyCapacity = { total: number; allocated: number; usedThisMonth: number; left: number; atCapacity: boolean };
 
-function authHeaders(token: string | null | undefined): Record<string, string> {
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-/** A refused referrer call: the server's plain message plus its HTTP status and machine `code`, so a caller branches on the code, never on prose. */
-export class ReferrerApiError extends Error {
-  readonly status: number;
-  readonly code: string | null;
-  constructor(message: string, status: number, code: string | null) {
-    super(message);
-    this.name = "ReferrerApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-function refusal(status: number, payload: Record<string, unknown>, fallback: string): ReferrerApiError {
-  return new ReferrerApiError(typeof payload.error === "string" && payload.error ? payload.error : fallback, status, typeof payload.code === "string" && payload.code ? payload.code : null);
-}
-
-/** The shared referrer read: auth header, the D-057 step-up signal, a plain-words refusal and a Zod parse at the edge. */
-export async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
-  const token = await getToken();
-  const response = await fetch(path, { credentials: "include", headers: authHeaders(token) });
-  const payload = await readApiJson<Record<string, unknown>>(response, fallback);
-  // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
-  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw refusal(response.status, payload, fallback);
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw new Error(fallback);
-  return parsed.data;
-}
-
 /** Optional reads: impact is 403 until verified; the profile only adds the verified date. */
 async function getOptional<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>): Promise<T | null> {
   try { return await getJson(path, getToken, schema, "unavailable"); } catch { return null; }
-}
-
-/** The shared referrer write: the same step-up signal, refusal and edge parse as getJson. */
-export async function sendJson<T>(path: string, method: "PUT" | "POST", body: unknown, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
-  const token = await getToken();
-  const response = await fetch(path, { method, credentials: "include", headers: { "Content-Type": "application/json", ...authHeaders(token) }, body: JSON.stringify(body) });
-  const payload = await readApiJson<Record<string, unknown>>(response, fallback);
-  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw refusal(response.status, payload, fallback);
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw new Error(fallback);
-  return parsed.data;
-}
-
-/** The server's verified-referrer verdict, judged by the one shared predicate. A failed or malformed check throws; it never reads as "not verified". */
-export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean; referrerSearch?: boolean }): Promise<CompanyAccess> {
-  const params = new URLSearchParams();
-  if (options?.openReferrals) params.set("openReferrals", "1");
-  if (options?.referrerSearch) params.set("referrerSearch", "1");
-  const query = params.toString();
-  const path = query ? `${REFERRER_ACCESS_PATH}?${query}` : REFERRER_ACCESS_PATH;
-  return toCompanyAccess(await getJson(path, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
-}
-
-/** The server's access answer as every referrer surface reads it (also the inbox's early verdict, BUG-2178). */
-export function toCompanyAccess(access: ReferrerAccessResponse): CompanyAccess {
-  return {
-    verified: isVerifiedReferrer(access), domain: access.workEmailDomain ?? "", companyName: access.companyName, companyInitials: access.companyInitials,
-    ...(access.codeRequired ? { codeRequired: true } : {}),
-    ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.openReferralsAvailable }),
-    ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.referrerSearchAvailable }),
-  };
 }
 
 export async function fetchReferrerPreferences(getToken: TokenSource): Promise<ReferrerPreferences> {
@@ -197,6 +148,9 @@ const bundleSchema = z.object({
   access: referrerAccessResponseSchema,
   preferences: preferencesPayloadSchema.shape.preferences.nullable(),
   inboxNew: inboxSchema.nullable(),
+  // REFERRER-home-waiting-truth: a server that has not shipped the section yet reads as unknown, never as an empty
+  // list, so the home cannot call the queue clear from a section that was never there.
+  inboxSaved: inboxSchema.nullish().catch(null),
   inboxCompleted: inboxSchema.nullable(),
   profile: profileSchema.nullable(),
   impact: impactSchema.shape.summary.nullable(),
@@ -210,10 +164,6 @@ const bundleSchema = z.object({
 });
 
 type PrefetchedBundle = { at: number; response: Promise<Response> };
-
-/** index.html only starts the home-bundle prefetch when this browser has loaded the bundle before, so signed-out visitors never trigger a 401 (the session cookie is httpOnly, so the page cannot see it directly). */
-export const HOME_PREFETCH_HINT_KEY = "sw-home-prefetch-ok";
-export function setPrefetchHint(on: boolean) { try { if (on) localStorage.setItem(HOME_PREFETCH_HINT_KEY, "1"); else localStorage.removeItem(HOME_PREFETCH_HINT_KEY); } catch { /* storage unavailable */ } }
 
 /** The request index.html started at page load, used once and only while fresh. Any problem means "ask again". */
 async function takePrefetchedBundle(): Promise<z.infer<typeof bundleSchema> | null> {
@@ -234,7 +184,9 @@ async function takePrefetchedBundle(): Promise<z.infer<typeof bundleSchema> | nu
 /** One request for the whole page. Returns null on any problem so the caller uses the separate endpoints instead. */
 async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData | null> {
   try {
-    const bundle = (await takePrefetchedBundle()) ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
+    const prefetched = await takePrefetchedBundle();
+    const bundle = prefetched ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
+    const fromPrefetch = prefetched !== null;
     setPrefetchHint(true);
     const access: CompanyAccess = (() => {
       const a = bundle.access;
@@ -243,9 +195,10 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
         ...(a.codeRequired ? { codeRequired: true } : {}),
         ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
         ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
+        ...(a.reverifyRequired === undefined ? {} : { reverifyRequired: a.reverifyRequired }),
       };
     })();
-    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
     // The page needs preferences and both lists; profile, impact and the wall are optional extras.
     if (!bundle.preferences || !bundle.inboxNew || !bundle.inboxCompleted) return null;
     return {
@@ -255,10 +208,13 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       profileCapacity: bundle.profile?.profile?.referralCapacity ?? null,
       impact: bundle.impact ?? null,
       fresh: bundle.inboxNew.requests,
+      saved: bundle.inboxSaved?.requests ?? null,
       completed: bundle.inboxCompleted.requests,
       hasEverReviewed: bundle.inboxNew.hasEverReviewed ?? null,
       thankYous: bundle.thankYous ?? null,
       monthlyCapacity: toMonthlyCapacity(bundle.home),
+      profileHandle: profileHandleOf(bundle.profile),
+      fromPrefetch,
     };
   } catch { return null; }
 }
@@ -271,15 +227,17 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
   const access = await fetchCompanyAccess(getToken, { openReferrals: true, referrerSearch: true });
   // D-057 (D-901): a personal-login session must confirm the work email in place before the gated inbox reads;
   // return the verdict instead of rejecting so the home page shows the step-up, never a dead load error.
-  if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
-  const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
+  if (!access.verified || access.codeRequired) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], saved: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null, profileHandle: null };
+  const [preferences, fresh, completed, profile, impact, thankYous, monthly, saved] = await Promise.all([
     fetchReferrerPreferences(getToken),
-    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
+    getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new referral requests."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),
     getOptional("/api/referrer/thank-yous", getToken, referrerThankYouWallSchema),
     getOptional("/api/referrer/home", getToken, monthlyHomePayloadSchema),
+    // The same read the bundle's inboxSaved section carries, so the fallback path counts the same union.
+    getOptional("/api/company-referrals/inbox?scope=saved", getToken, inboxSchema),
   ]);
   return {
     access,
@@ -288,10 +246,12 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
     profileCapacity: profile?.profile?.referralCapacity ?? null,
     impact: impact?.summary ?? null,
     fresh: fresh.requests,
+    saved: saved?.requests ?? null,
     completed: completed.requests,
     hasEverReviewed: fresh.hasEverReviewed ?? null,
     thankYous,
     monthlyCapacity: toMonthlyCapacity(monthly?.home),
+    profileHandle: profileHandleOf(profile),
   };
 }
 
@@ -299,16 +259,17 @@ const handleSchema = z.object({ profile: z.object({ handle: z.string().nullish()
 
 /** The public profile handle (/p/:handle), or null when unset or unavailable. */
 export async function fetchProfileHandle(getToken: TokenSource): Promise<string | null> {
-  const handle = (await getOptional("/api/profile/me", getToken, handleSchema))?.profile?.handle?.trim();
-  return handle ? handle : null;
+  return profileHandleOf(await getOptional("/api/profile/me", getToken, handleSchema));
 }
 
 /**
- * D-089 §4.7: true only while REQUEST_INBOX_LINK_ENABLED is on and the server flagged the row as sent
- * to this referrer alone. A missing or malformed flag reads as not direct, never a guess (D-398 (2)).
+ * REFER-verify-waiting-requests (D-9999): the number of referral requests already assigned to the
+ * signed-in referrer and waiting for review (the same scope=new inbox read the home uses).
+ * A failed read throws, so the caller shows nothing extra rather than a zero (D-086, D-437).
  */
-export function isAskedYouDirectly(row: { askedYouDirectly?: unknown }): boolean {
-  return REQUEST_INBOX_LINK_ENABLED && inboxDirectFlagSchema.shape.askedYouDirectly.safeParse(row.askedYouDirectly).data === true;
+export async function fetchReferrerInboxCount(getToken: TokenSource): Promise<number> {
+  const inbox = await getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load your waiting referral requests.");
+  return inbox.requests.length;
 }
 
 /** The verified company's directory name and initials ("Wipro", "W"); the raw domain otherwise. */
@@ -335,6 +296,19 @@ export type ReferrerHomeView = {
   hasPreferences: boolean;
   company: { name: string; mark: string } | null;
   waiting: InboxRow[];
+  /** False when the saved-ask read failed: the waiting count is then unknown, and the page must not call it clear. */
+  waitingComplete: boolean;
+  /**
+   * HOME-unconfirmed-zero: the count can be trusted - a read made on this visit, or a cached non-zero (optimism costs
+   * nothing). False when the number is not established yet.
+   */
+  waitingConfirmed: boolean;
+  /**
+   * HOME-unconfirmed-zero: the read FAILED rather than being in flight. A card must not say "Checking..." here - there
+   * is nothing in flight, the page is waiting for the person to retry. Kept separate from `waitingConfirmed` because
+   * the two produce different words on screen.
+   */
+  waitingUnavailable: boolean;
   expiringSoon: number;
   /** Null when the server's capacity read could not be loaded: the home shows an error, never a guess or 0. */
   capacity: number | null;
@@ -346,13 +320,38 @@ export type ReferrerHomeView = {
   showSamples: boolean;
   paused: boolean;
   reverifyDue: boolean;
+  /** D-31000: true when the notice must say "now": the server's freshness verdict, or the existing age warning is due. */
+  reverifyNow: boolean;
   /** Whole days left before the badge needs re-verifying (grandfathered by the shared policy); null when not verified. */
   reverifyDaysLeft: number | null;
+  /** The public profile handle for the first-time "Share my profile" link; null when unset or unreadable. */
+  profileHandle: string | null;
 };
 
-export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
+export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number, options: { confirmed?: boolean } = {}): ReferrerHomeView {
   const verified = data.access.verified;
-  const waiting = data.fresh.filter(row => row.status === "pending");
+  // REFERRER-home-waiting-truth: scope=new holds only the asks nobody has opened; an ask the referrer opened and has
+  // not decided moves to scope=saved and stays pending in /queue. Both are pending asks they can still act on, so the
+  // home counts their union - deduped by id, so one ask is never counted twice - and the home and /queue then agree on
+  // the same account at the same moment.
+  const pendingById = new Map<number, InboxRow>();
+  for (const row of [...data.fresh, ...(data.saved ?? [])]) if (row.status === "pending") pendingById.set(row.id, row);
+  // Array.from, not spread: this tsconfig's target does not downlevel a Map iterator.
+  const waiting = Array.from(pendingById.values());
+  // A failed saved read makes the count unknown, not empty: no empty state, sample rows or at-capacity claim may
+  // follow from a number the page could not read.
+  // HOME-unconfirmed-zero: three states, not two. A read that FAILED (`saved === null`) is not in flight - the page is
+  // waiting for a retry, so it must not say "Checking...". A zero from a bundle started at page load is genuinely
+  // unconfirmed: it can predate the state that makes the rows readable, so it waits for a read made on this visit.
+  // A cached non-zero renders immediately, because optimism costs nothing.
+  const waitingUnavailable = data.saved === null;
+  // HOME-unconfirmed-zero: confirmation is about WHEN the read landed, not HOW the bundle arrived. A bundle already in
+  // hand at mount - prefetched or from the query cache - can predate the state that makes the rows readable, so its zero
+  // waits for a read made on this visit. `fromPrefetch` was the only marker of "already in hand", so a bundle that missed
+  // the prefetch but came out of the cache printed an unconfirmed 0. Callers that know the read's age pass `confirmed`;
+  // without it this keeps the prefetch rule so a caller that cannot tell is never made optimistic.
+  const waitingConfirmed = !waitingUnavailable && (waiting.length > 0 || (options.confirmed ?? !(data.fromPrefetch === true && waiting.length === 0)));
+  const waitingComplete = waitingConfirmed;
   // Capacity follows the server's allocated slots (D-062), the same read model /queue follows; the month
   // count is separate history. A failed read is unknown (null), never an inferred open-load count.
   const month = data.monthlyCapacity;
@@ -361,22 +360,29 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
   }).length;
   const daysLeft = reverifyDaysLeft(data.verifiedAt, nowMs);
+  // D-31000: the server's freshness verdict covers a bounced or expired work email even while the date is fresh.
+  const reverifyRequired = data.access.reverifyRequired === true;
   return {
     verified,
     hasPreferences: hasReferrerPreferences(data.preferences),
     company: data.access.domain ? companyIdentity(data.access) : null,
     waiting,
+    waitingComplete,
+    waitingConfirmed,
+    waitingUnavailable,
     expiringSoon,
     capacity: month ? month.total : null,
     used: month ? month.usedThisMonth : null,
     left: month ? month.left : null,
     // Like /queue, full current slots never hide a request that is already waiting for this referrer.
-    atCapacity: verified && Boolean(month?.atCapacity) && waiting.length === 0,
-    isNew: verified && waiting.length === 0 && data.impact !== null && data.impact.reviewed === 0,
-    showSamples: verified && waiting.length === 0 && data.hasEverReviewed === false,
+    atCapacity: verified && waitingComplete && Boolean(month?.atCapacity) && waiting.length === 0,
+    isNew: verified && waitingComplete && waiting.length === 0 && data.impact !== null && data.impact.reviewed === 0,
+    showSamples: verified && waitingComplete && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),
-    reverifyDue: verified && daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS,
+    reverifyDue: verified && (reverifyRequired || (daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS)),
+    reverifyNow: verified && (reverifyRequired || daysLeft === null || daysLeft <= 0),
     reverifyDaysLeft: verified ? daysLeft : null,
+    profileHandle: data.profileHandle ?? null,
   };
 }
 

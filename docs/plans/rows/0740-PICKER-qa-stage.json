@@ -1,0 +1,27 @@
+{
+  "id": "PICKER-qa-stage",
+  "title": "QA: the checklist runs inside the one Tier 1 review, and a session that did not build it checks Tier 2/3 UI changes within 24 hours after landing (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/GATE-delivery.md",
+  "tier": 2,
+  "lane": "picker",
+  "branch": "agent/queue/picker-qa-stage",
+  "status": "done",
+  "syncedTo": "D-373",
+  "dependsOn": [
+    "GATE-e2e-journeys",
+    "GATE-tier-floor",
+    "D-048-F-harness",
+    "PICKER-fullstack-lights",
+    "FIX-device-signin"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/QA-CHECKLIST.md"
+  ],
+  "note": "Retired by D-373 (6), nothing built: D-370 (2)-(3) removed the Tier 1 review and the model exclusion this packet is built on. QA is a machine check: D-346 (6)'s CI captures (GATE-release-captures) for a pull request and OPS-live-qa-runner for the live release."
+}

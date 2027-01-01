@@ -1,0 +1,28 @@
+{
+  "id": "D-178.gate",
+  "title": "Agent access is gated by the Skippy agent switch and account allow-list, never by the Land plan; one call cap of 20 an hour for MCP (D-178, D-290 R2, R6; switch off)",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 1,
+  "lane": "d178-gate",
+  "branch": "agent/queue/d178-gate",
+  "status": "done",
+  "syncedTo": "D-290",
+  "epic": "D-178",
+  "owns": [
+    "server/agentPortalAccess.ts",
+    "server/agentPortalAccess.test.ts",
+    "server/mcpRoutes.ts",
+    "server/mcpRoutes.test.ts",
+    "server/oauthRoutes.test.ts",
+    "shared/assistant.ts",
+    "shared/assistant.test.ts",
+    "server/db.ts (hasAssistantAccess, assertAssistantAccess and its calls in connectAssistant and createAssistantToken only)",
+    "server/_core/index.ts (the assistant, MCP and OAuth registration lines only)"
+  ],
+  "dependsOn": [
+    "SKIPPY-fix",
+    "D-178-agent-portal-access"
+  ],
+  "note": "Packet section 5 row 1. shared/planEntitlements.ts is out of scope and stays byte-identical. No new env key."
+}

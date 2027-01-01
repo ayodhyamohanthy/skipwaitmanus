@@ -1,0 +1,14 @@
+{
+  "id": "GO-LIVE-1",
+  "title": "/plans sells packs and passes; coverage shown before payment; a pass never renews by accident",
+  "row": "1",
+  "packet": "docs/plans/GO-LIVE-1-plans-purchase.md",
+  "tier": 1,
+  "lane": "payments",
+  "branch": "agent/queue/go-live-plans",
+  "status": "done",
+  "dependsOn": [
+    "D-069-chargebee-catalog-sync"
+  ],
+  "note": "Done via PR #351 (squash 43370293): server + client slices. Money path opens only when the owner creates the catalog item prices (409 before any provider call until then)."
+}

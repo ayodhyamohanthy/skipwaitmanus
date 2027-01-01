@@ -15,7 +15,8 @@ import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import {
   DuplicatePostRequestError, PostRulesAnswersInvalidError, PostRulesAnswersRequiredError, PostRulesChangedError,
   claimCompanyReferralRequest, createCompanyReferralRequest, firstLookExcludesViewer, getUnclaimedCompanyReferralPreview,
-  listCompanyReferralInboxByState, oneClickReviewReferralRequest, releaseFirstLookForRequest,
+  lapseClaimTx, lapseReferredTx, listCompanyReferralInboxByState, oneClickReviewReferralRequest, releaseFirstLookForRequest,
+  stepBackFromReferral,
 } from "./db";
 import { listLapsedFirstLooks } from "./firstLookRelease";
 
@@ -146,7 +147,7 @@ describe("the poster alone keeps a rules request (D-517 (4))", () => {
   it("shows the preview, inbox and save only to the poster after the first look lapses", async () => {
     await send();
     await applyRowDefaults();
-    // Lapse the poster's normal 48-hour look: a plain request would now open to colleagues.
+    // Lapse the poster's normal 24-hour look: a plain request would now open to colleagues.
     vi.setSystemTime(NOW + 3 * DAY);
     const lapsedRow = store.rows(referralRequests)[0];
     lapsedRow.firstLookUntil = new Date(NOW + HOUR);
@@ -257,5 +258,115 @@ describe("a rules decline names the rule and ends the request (D-517 (4))", () =
     const result = await oneClickReviewReferralRequest(POSTER, { requestId: id, decision: "declined", declineReason: "timing", passReason: "at_capacity" });
     expect(result).toMatchObject({ status: "passed" });
     expect(askRow()).toMatchObject({ status: "pending", referrerId: null });
+  });
+});
+
+// RULES-post-release-truth (D-517 (4), D-71000): a released rules request closes with its poster alone,
+// returns the charge once and tells the truth; a plain request keeps today's reopen-to-colleagues path.
+describe("a released rules request closes instead of stranding with no reader (D-517 (4))", () => {
+  const refunds = () => store.rows(tokenTransactions).filter(row => row.reversesTransactionId !== null);
+  const spent = () => store.rows(tokenTransactions).filter(row => row.kind === "credit_spend");
+  const claimEvent = (requestId: number) => full(referralTransitionEvents, { id: 70, referralRequestId: requestId, operationKey: `claim:${POSTER}`, actorUserId: POSTER, action: "claim", fromStatus: "pending", resultingStatus: "pending", resultingRevision: 1, createdAt: new Date(NOW) });
+  const approveEvent = (requestId: number) => full(referralTransitionEvents, { id: 71, referralRequestId: requestId, operationKey: `approve:${POSTER}`, actorUserId: POSTER, action: "approve", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 2, createdAt: new Date(NOW) });
+
+  beforeEach(() => seed());
+
+  it("a 48-hour claim lapse closes the rules request, refunds the charge once and says it closed", async () => {
+    await send();
+    await applyRowDefaults();
+    const id = Number(askRow().id);
+    await store.db.update(referralRequests).set({ referrerId: POSTER, revision: 1 }).where(eq(referralRequests.id, id));
+    await store.db.insert(referralTransitionEvents).values(claimEvent(id));
+    expect(spent()).toHaveLength(1);
+    expect(store.rows(tokenBalances)[0].monthlyCreditsRemaining).toBe(2);
+
+    await expect(lapseClaimTx(store.db as never, id, NOW + 48 * HOUR + 1)).resolves.toEqual({ lapsed: true, reason: "lapsed_claim" });
+
+    expect(askRow()).toMatchObject({ status: "declined", referrerId: null, firstLookReferrerId: null, firstLookUntil: null });
+    expect(store.rows(referralRequestPasses)).toEqual([]);
+    expect(store.rows(tokenBalances)[0].monthlyCreditsRemaining).toBe(3);
+    expect(refunds()).toHaveLength(1);
+    expect(String(refunds()[0].kind)).toBe("expiry_refund");
+    expect(noticesFor(SEEKER).some(row => /post with rules/i.test(String(row.body)) && /charge was refunded/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(POSTER).some(row => /post with rules/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(COLLEAGUE)).toEqual([]);
+    expect(await listCompanyReferralInboxByState(POSTER, "new")).toEqual([]);
+    expect(await getUnclaimedCompanyReferralPreview(POSTER, id)).toBeUndefined();
+
+    // A replay after the close acts nothing and adds no second refund.
+    await expect(lapseClaimTx(store.db as never, id, NOW + 72 * HOUR)).resolves.toEqual({ lapsed: false });
+    expect(refunds()).toHaveLength(1);
+  });
+
+  it("a step back closes the rules request, refunds the charge once and says it closed", async () => {
+    await send();
+    await applyRowDefaults();
+    const id = Number(askRow().id);
+    await store.db.update(referralRequests).set({ status: "approved", referrerId: POSTER, revision: 2 }).where(eq(referralRequests.id, id));
+    await store.db.insert(referralTransitionEvents).values(approveEvent(id));
+
+    await expect(stepBackFromReferral(store.db as never, id, NOW + HOUR)).resolves.toEqual({ lapsed: true, reason: "stepped_back" });
+
+    expect(askRow()).toMatchObject({ status: "declined", referrerId: null, firstLookReferrerId: null, firstLookUntil: null });
+    expect(store.rows(referralRequestPasses)).toEqual([]);
+    expect(store.rows(tokenBalances)[0].monthlyCreditsRemaining).toBe(3);
+    expect(refunds()).toHaveLength(1);
+    expect(noticesFor(SEEKER).some(row => /post with rules/i.test(String(row.body)) && /charge was refunded/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(POSTER).some(row => /post with rules/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(COLLEAGUE)).toEqual([]);
+    expect(await listCompanyReferralInboxByState(POSTER, "new")).toEqual([]);
+  });
+
+  it("a missed Referred deadline closes the rules request, refunds the charge once and says it closed", async () => {
+    await send();
+    await applyRowDefaults();
+    const id = Number(askRow().id);
+    await store.db.update(referralRequests).set({ status: "approved", referrerId: POSTER, revision: 2 }).where(eq(referralRequests.id, id));
+    await store.db.insert(referralTransitionEvents).values(approveEvent(id));
+
+    await expect(lapseReferredTx(store.db as never, id, NOW + 5 * DAY + 1)).resolves.toEqual({ lapsed: true, reason: "lapsed_referred" });
+
+    expect(askRow()).toMatchObject({ status: "declined", referrerId: null, firstLookReferrerId: null, firstLookUntil: null });
+    expect(store.rows(referralRequestPasses)).toEqual([]);
+    expect(store.rows(tokenBalances)[0].monthlyCreditsRemaining).toBe(3);
+    expect(refunds()).toHaveLength(1);
+    expect(noticesFor(SEEKER).some(row => /post with rules/i.test(String(row.body)) && /charge was refunded/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(POSTER).some(row => /post with rules/i.test(String(row.body)))).toBe(true);
+    expect(noticesFor(COLLEAGUE)).toEqual([]);
+    expect(await listCompanyReferralInboxByState(POSTER, "new")).toEqual([]);
+    await expect(lapseReferredTx(store.db as never, id, NOW + 9 * DAY)).resolves.toEqual({ lapsed: false });
+    expect(refunds()).toHaveLength(1);
+  });
+
+  it("a plain request keeps today's claim-lapse reopen, poster pass row and notice", async () => {
+    seed({ rules: null, version: null });
+    await send({ askRulesVersion: undefined, askRuleAnswers: undefined });
+    await applyRowDefaults();
+    const id = Number(askRow().id);
+    await store.db.update(referralRequests).set({ referrerId: POSTER, revision: 1 }).where(eq(referralRequests.id, id));
+    await store.db.insert(referralTransitionEvents).values(claimEvent(id));
+
+    await expect(lapseClaimTx(store.db as never, id, NOW + 48 * HOUR + 1)).resolves.toEqual({ lapsed: true, reason: "lapsed_claim" });
+
+    expect(askRow()).toMatchObject({ status: "pending", referrerId: null });
+    expect(store.rows(referralRequestPasses).map(row => row.reasonCode)).toEqual(["lapsed_claim"]);
+    expect(refunds()).toEqual([]);
+    expect(noticesFor(SEEKER).some(row => /open again to other verified employees/i.test(String(row.body)))).toBe(true);
+  });
+
+  it("a plain request keeps today's step-back reopen, poster pass row and notice", async () => {
+    seed({ rules: null, version: null });
+    await send({ askRulesVersion: undefined, askRuleAnswers: undefined });
+    await applyRowDefaults();
+    const id = Number(askRow().id);
+    await store.db.update(referralRequests).set({ status: "approved", referrerId: POSTER, revision: 2 }).where(eq(referralRequests.id, id));
+    await store.db.insert(referralTransitionEvents).values(approveEvent(id));
+
+    await expect(stepBackFromReferral(store.db as never, id, NOW + HOUR)).resolves.toEqual({ lapsed: true, reason: "stepped_back" });
+
+    expect(askRow()).toMatchObject({ status: "pending", referrerId: null });
+    expect(store.rows(referralRequestPasses).map(row => row.reasonCode)).toEqual(["stepped_back"]);
+    expect(refunds()).toEqual([]);
+    expect(noticesFor(SEEKER).some(row => /open again to other verified employees/i.test(String(row.body)))).toBe(true);
   });
 });

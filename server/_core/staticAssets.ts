@@ -6,6 +6,10 @@ import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import type { NextFunction, Request, Response } from "express";
+import { SIGNED_IN_HINT_COOKIE, signedInHintAction, signedInHintSetCookie } from "@shared/signedInHint";
+import { isSecureRequest } from "./cookies";
+
+export { SIGNED_IN_HINT_COOKIE };
 
 const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".xml", ".map", ".webmanifest"]);
 const MIN_COMPRESS_BYTES = 1024;
@@ -44,11 +48,23 @@ export function sendCompressed(req: Request, res: Response, filePath: string): b
   let body = entry[encoding];
   if (!body) {
     try {
-      const raw = readFileSync(filePath);
-      body = encoding === "br"
-        ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
-        : gzipSync(raw, { level: 6 });
-      entry[encoding] = body;
+      // PERF-phone-budget-2500-next: the build writes quality-11 .br and .gz siblings beside each text
+      // asset, so a request serves the precompressed bytes without compressing on the event loop.
+      const prePath = `${filePath}.${encoding === "br" ? "br" : "gz"}`;
+      let precompressed: Buffer | null = null;
+      try {
+        const preStat = statSync(prePath);
+        if (preStat.isFile() && preStat.size > 0) precompressed = readFileSync(prePath);
+      } catch { /* no precompressed sibling: compress below */ }
+      if (precompressed) {
+        body = precompressed;
+      } else {
+        const raw = readFileSync(filePath);
+        body = encoding === "br"
+          ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } })
+          : gzipSync(raw, { level: 6 });
+        entry[encoding] = body;
+      }
     } catch {
       return false;
     }
@@ -73,6 +89,23 @@ function requestPathname(req: Request): { pathname: string; search: string } | n
   try { decoded = decodeURIComponent(pathname); } catch { return null; }
   if (decoded.includes("\0") || decoded.split("/").includes("..")) return null;
   return { pathname: decoded, search };
+}
+
+/**
+ * PERF-phone-budget-2500-next: marks the browser as signed in (or clears the mark) on HTML responses so the
+ * early route-data prefetch starts on a first visit with a session cookie, exactly as the app's localStorage
+ * mark does on a later visit. The cookie holds only "1" and never authenticates anything. The same rule runs
+ * in the Pages middleware (functions/_middleware.ts), which serves production HTML.
+ */
+export function signedInHintCookie(req: Request, res: Response, next: NextFunction) {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const parsed = requestPathname(req);
+  if (!parsed) return next();
+  const isHtml = parsed.pathname === "/" || !path.extname(parsed.pathname) || parsed.pathname.endsWith(".html");
+  if (!isHtml) return next();
+  const hint = signedInHintSetCookie(signedInHintAction(req.headers.cookie), isSecureRequest(req));
+  if (hint) res.append("Set-Cookie", hint);
+  next();
 }
 
 /** Cloudflare Pages clean URLs: `/explore` serves `explore.html`; `/` serves `index.html`. */

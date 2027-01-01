@@ -111,7 +111,16 @@ function stub(options: { quote?: QuoteMode; opportunities?: PublicOpportunityPos
   return fetchMock;
 }
 
-const renderDoor = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><ExploreCompany /></QueryClientProvider>);
+let doorQueryClient: QueryClient | null = null;
+const renderDoor = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  doorQueryClient = client;
+  return render(<QueryClientProvider client={client}><ExploreCompany /></QueryClientProvider>);
+};
+const doorClient = () => {
+  if (!doorQueryClient) throw new Error("renderDoor must run before reading the query client");
+  return doorQueryClient;
+};
 const quotes = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([path]) => String(path).startsWith("/api/company-referrals/quote"));
 const posts = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([path, init]) => String(path) === "/api/company-referrals" && init?.method === "POST");
 const sentBody = (fetchMock: ReturnType<typeof stub>): Record<string, unknown> => JSON.parse(String(posts(fetchMock)[0]?.[1]?.body)) as Record<string, unknown>;
@@ -175,11 +184,16 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(1));
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByTestId("goal-drawer")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a referral/ }));
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
-    await new Promise(resolve => setTimeout(resolve, 20));
+    // JOBS-ask-cost-race (owner, 28 Dec 2026): wait for the accepted quote to be applied rather than sleeping 20 ms.
+    // A fixed sleep raced under CI load and sent the request without expectedCost, which is how main d7aa315af went
+    // red (run 52183667328). The ask-cost line reads "Uses 1 from your balance" both before and after the link quote
+    // settles, so the settled ask-quote cache entry itself is the condition to wait on, not the clock.
+    const linkQuote = ["ask-quote", "user-7", null, null, "https://careers.wipro.com/jobs/custom-role"] as const;
+    await waitFor(() => expect(doorClient().getQueryData(linkQuote)).toMatchObject({ acceptedCost }));
     await sendFrom(heroDrawer);
     expect(sentBody(fetchMock)).toHaveProperty("targetRoleUrl", "https://careers.wipro.com/jobs/custom-role");
     expect(sentBody(fetchMock)).not.toHaveProperty("catalogJobId");
@@ -214,7 +228,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock)).toHaveLength(1));
     const row = (await screen.findByText("Frontend Lead")).closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(within(row).getByRole("button", { name: /Ask for a referral/ }));
     await waitFor(() => expect(within(drawer).queryByRole("button", { name: "Change job" })).toBeNull());
     await sendFrom(drawer);
     expect(sentBody(fetchMock)).toHaveProperty("opportunityId", 88);
@@ -272,7 +286,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const note = "Led a checkout redesign that cut drop-off by eighteen percent.\nShipped a design system used by forty product teams.\nBuilt the onboarding flow end to end.";
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "", note, savedAt: Date.now() }));
     renderDoor();
-    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ask for a referral/ }));
     const drawer = await screen.findByTestId("goal-drawer");
     await waitFor(() => expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent."));
     expect((within(drawer).getByPlaceholderText(/Another result/) as HTMLTextAreaElement).value).toBe("Shipped a design system used by forty product teams.");

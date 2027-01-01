@@ -25,7 +25,7 @@ import {
 import { ContinuityRefusalError } from "./referrerContinuityState";
 
 /**
- * D-057 personal-login linking service (Google or email + password), behind REFERRER_CONTINUITY_ENABLED (off).
+ * D-057 personal-login linking service (Google or email + password), behind REFERRER_CONTINUITY_ENABLED ("true" in wrangler.jsonc and VITE_REFERRER_CONTINUITY_ENABLED "true" in deploy-pages.yml; false is the one-line rollback).
  * Services only: no route is mounted, no existing callback changes, and nothing here signs anyone in, mints or
  * installs a session or cookie, or calls completeWorkosLogin / resolveLoginIdentity. The proven login is attached
  * to the caller's own canonical user; the caller's account, openId, wallet, requests, referrals and roles stay.

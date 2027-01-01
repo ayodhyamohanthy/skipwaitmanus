@@ -105,6 +105,24 @@ describe("agent spend grant controls", () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
+  it("refuses a cap below what this agent already spent, and saves the same number as a cap", async () => {
+    const fetchMock = stubServer({ settings: SPEND, spentReferrals: 2 });
+    render(<AgentSpendGrantControls agentId={7} agentName="Fictional helper" enabled />);
+    await screen.findByRole("heading", { name: "Payment and checkout limits for Fictional helper" });
+    const field = screen.getByLabelText(/Most referrals it may spend in total/) as HTMLInputElement;
+    expect(field.min).toBe("2");
+    fireEvent.change(field, { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save spend limits" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("You have already used 2 referrals from this cap. Choose 2 or more, or turn paid spending off.");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+
+    fireEvent.change(field, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save spend limits" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ settings: { ...SPEND, maxReferralsPerGrant: 2 } });
+  });
+
   it("stops payment access in one click with the exact disabled settings", async () => {
     const fetchMock = stubServer({ settings: SPEND });
     render(<AgentSpendGrantControls agentId={7} agentName="Fictional helper" enabled />);

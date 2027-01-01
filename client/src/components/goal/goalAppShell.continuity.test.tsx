@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-// D-057-referrer-continuity.find: the Find nudge mounts once on the app shell's Find/discovery
-// entry (`/explore`, `/explore/:slug`, discovered company pages), never on Ask, the queue or
-// another role's screen.
+// D-057-referrer-continuity.find, moved (owner, 1 Jan 2027): the app shell does NOT carry the Find nudge any more.
+//
+// The old assertions in this file required the nudge to mount once inside GoalAppShell on Find/discovery entry. That was
+// the defect: mounting it there, lazily, inserted a card above the list after paint, and returning from Find no longer
+// restored the scroll position (e2e/mobile-app-shell-release.e2e.ts, three phone widths). The offer now lives on the
+// referrer's own landing surface as a sheet (FindLoginPrompt, mounted at the router root), so the shell must never
+// render it on any path - and the page body must still render, because removing the mount must not remove the screen.
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,6 +34,7 @@ vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => <div data-testid="bell" /> }));
+// Still mocked on purpose: if the shell ever mounted it again, the test id would appear and this file would fail.
 vi.mock("@/components/continuity/ReferrerFindNudge", () => ({ ReferrerFindNudge: () => <div data-testid="find-nudge" /> }));
 
 function renderShell(active: "find" | "queue" | "asks" = "find") {
@@ -45,23 +50,28 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("GoalAppShell Find continuity mount (D-057-referrer-continuity.find)", () => {
-  it.each(["/explore", "/explore/acme", "/companies/acme.com"])("mounts the nudge once on Find path %s", path => {
+describe("GoalAppShell does not carry the Find prompt (D-057-referrer-continuity.find, moved)", () => {
+  it.each(["/explore", "/explore/acme", "/companies/acme.com"])("never mounts it in the shell on Find path %s", async path => {
     state.path = path;
     renderShell("find");
-    expect(screen.getAllByTestId("find-nudge")).toHaveLength(1);
+    // Let any lazy chunk settle: the old defect was a card resolving after paint, so a synchronous null is not enough.
+    await vi.dynamicImportSettled();
+    expect(screen.queryByTestId("find-nudge")).toBeNull();
     expect(screen.getByText("page")).toBeTruthy();
   });
 
-  it("does not mount the nudge on the Ask composer even though it uses the Find nav id", () => {
+  it("never mounts it on the Ask composer even though it uses the Find nav id", async () => {
     state.path = "/ask";
     renderShell("find");
+    await vi.dynamicImportSettled();
     expect(screen.queryByTestId("find-nudge")).toBeNull();
   });
 
-  it.each(["/requests", "/queue", "/wall", "/jobs"])("does not mount the nudge in the shell on %s", path => {
+  it.each(["/requests", "/queue", "/wall", "/jobs", "/referrer-home"])("never mounts it in the shell on %s", async path => {
     state.path = path;
     renderShell(path === "/queue" ? "queue" : "asks");
+    await vi.dynamicImportSettled();
     expect(screen.queryByTestId("find-nudge")).toBeNull();
+    expect(screen.getByText("page")).toBeTruthy();
   });
 });

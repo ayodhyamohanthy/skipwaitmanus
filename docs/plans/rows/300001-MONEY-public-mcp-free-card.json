@@ -1,0 +1,21 @@
+{
+  "id": "MONEY-public-mcp-free-card",
+  "title": "Public MCP how_it_works promises a free monthly allowance without the verified-card condition production requires; derive its cost field from FREE_ALLOWANCE_LINE and pin both card-mirror values through the served tool result (D-300001, D-219, D-079, D-1259, D-055, D-153, D-443, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "tier": 2,
+  "lane": "money-public-mcp-free-card",
+  "branch": "agent/queue/money-public-mcp-free-card",
+  "status": "done",
+  "syncedTo": "D-300001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "packet": "docs/plans/MONEY-public-mcp-free-card.md",
+  "owns": [
+    "server/publicMcp.ts",
+    "server/publicMcp.test.ts",
+    "docs/plans/MONEY-public-mcp-free-card.md",
+    "docs/plans/tasks/300001-MONEY-public-mcp-free-card.json",
+    "docs/plans/rows/300001-MONEY-public-mcp-free-card.json"
+  ],
+  "note": "CEO review GPT-6 · 336e, 30 Dec 2026: main cd41af3608; three paired curl reads at 05:44:16–05:44:22 UTC, live API/web 7698585a738c9dc3b02e81197a46251ff4360dfc ready. Public how_it_works.cost has verified-card condition 0/3; /pricing 3/3. Reuse FREE_ALLOWANCE_LINE for target 3/3, retain pricing URL and Employees are never paid. Complete effective row register (1903 distinct ids) and complete 119 open PR file lists checked; no existing coverage. D-150000 excludes publicMcp.ts and publicMcp.test.ts, D-160000 owns llms only. Two code/test paths only, no new money rule, price, benefit, dependency, schema, switch, legal or UI change; card-on/off endpoint regressions required. Packet docs/plans/MONEY-public-mcp-free-card.md."
+}

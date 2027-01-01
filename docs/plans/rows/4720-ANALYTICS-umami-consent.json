@@ -1,0 +1,24 @@
+{
+  "id": "ANALYTICS-umami-consent",
+  "title": "The optional Umami analytics loader in client/index.html is built and off with no finishing row: VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID are blank in .env.example:284-285 and absent from deploy-pages.yml, stripUnsetAnalyticsPlaceholders (vite.config.ts:163) clears the placeholders and the live HTML carries empty values, while the loader is not consent-gated (it would load on every page except /reset-password before Accept all) and CookieConsent.tsx:183 decides the two-choice banner only from Clarity and Mixpanel — add the consent gate, the Pages env lines and the config pin, still off (D-4702, D-481, D-823, D-881, D-204 (3), D-087, D-490 A5, D-153, D-437)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/ANALYTICS-umami-release.md",
+  "tier": 2,
+  "lane": "analytics-umami-consent",
+  "branch": "agent/queue/analytics-umami-consent",
+  "status": "done",
+  "syncedTo": "D-4702",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/index.html",
+    "client/src/components/CookieConsent.tsx",
+    "client/src/lib/analyticsLoader.test.ts",
+    ".github/workflows/deploy-pages.yml",
+    ".env.example",
+    "server/configContract.test.ts",
+    "docs/plans/ANALYTICS-umami-release.md",
+    "docs/plans/rows/4720-ANALYTICS-umami-consent.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, D-481 final-version list: a switched-off feature with no finishing row; D-481, D-865, D-1505, D-823, D-881, D-204 (3), D-087, D-490 A5, D-434 (3), D-153, D-437, D-200), 28 Dec 2026, origin/main 70f17fbd0; code read, live HTML read, open PRs checked. client/index.html:282-301 is the inline Umami loader: :289-290 read %VITE_ANALYTICS_ENDPOINT% and %VITE_ANALYTICS_WEBSITE_ID%, :291 returns early when either is empty or still a placeholder, :292 skips /reset-password, :295 builds endpoint + '/umami', :296 sets data-website-id and :297 sets data-exclude-search='true'. vite.config.ts:162-164 stripUnsetAnalyticsPlaceholders replaces both placeholders with empty strings at build time; .env.example:282-285 declares both keys blank under 'Analytics (optional)'; .github/workflows/deploy-pages.yml sets every other live VITE_* switch and has no VITE_ANALYTICS_ENDPOINT or VITE_ANALYTICS_WEBSITE_ID line (its only ANALYTICS lines are the Clarity and Mixpanel comments at :155 and :194). Live https://skipwait.me/ (28 Dec 2026, web 1b0c31f15) carries the loader with var endpoint = ''; var websiteId = ''; (built script at line 317), so :291 returns before any script is appended; no Umami request is made. No consent gate: client/index.html:287-300 loads on every page except /reset-password with no consent check; client/src/lib/cookieConsent.ts:9 stores the choice in localStorage['skipwait:cookie-consent'] as 'all' or 'essential', and applyAnalyticsConsent (:41-55) initialises Mixpanel and Clarity only on 'all' but never touches Umami; CookieConsent.tsx:182-184 computes essentialOnly = !isClarityConfigured() && !isMixpanelConfigured(), so with Umami configured and neither Clarity nor Mixpanel configured the banner would still say 'Essential cookies only' and offer no 'Accept all' choice while Umami loaded anyway; TrustPrivacy.tsx:58,69 names Microsoft Clarity only. No finishing row: a grep of docs/plans/rows/, docs/plans/ and docs/decisions/ on main 70f17fbd0 finds Umami only in D-054 (superseded), D-204 (3) ('wired, optional'), ANALYTICS-dead-placeholder (done; leaves the loader optional), D-099-bonus-pages, seeker-passwords (S-10), SEARCH-legacy-url-redirects and FND-7-triage-result; no row, packet or decision names the switch or a release row, and no open PR adds one or touches the loader. Recount blind spot: §5.11-§5.23 scanned = false constants, wrangler vars, deploy-pages VITE_* flags and import.meta.env.VITE_* reads, not the %VITE_ANALYTICS_*% placeholders in client/index.html replaced by a Vite transformIndexHtml step. Fix per packet docs/plans/ANALYTICS-umami-release.md: add the consent gate so the script loads only when localStorage['skipwait:cookie-consent'] is 'all' (never before a choice, never after 'essential', withdrawal stops future loads; /reset-password and query strings stay excluded); add VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT }} and VITE_ANALYTICS_WEBSITE_ID: ${{ vars.VITE_ANALYTICS_WEBSITE_ID }} to the Pages build env with a config-contract pin in server/configContract.test.ts; add red-first tests in client/src/lib/analyticsLoader.test.ts (values set with no choice, 'essential', 'all', /reset-password, unset values); keep the loader off in production because the repository variables are unset; no Privacy text change in this row (owner-reserved, D-434 (3)); no change to another switch, schema, migration, dependency, price, money, login rule, identity, legal text or ranking order. Packet docs/plans/ANALYTICS-umami-release.md."
+}

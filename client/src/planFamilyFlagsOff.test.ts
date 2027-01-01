@@ -25,8 +25,8 @@ describe("plan-family display flag", () => {
     expect(app).toContain("{PLAN_FAMILY_V2_CLIENT ? <PlansV2 /> : <Plans />}");
   });
   it("server: the plan-family billing gate stays off for an empty or false env", () => {
-    expect(planFamilyV2Enabled({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(planFamilyV2Enabled({ PLAN_FAMILY_V2: "false" } as unknown as NodeJS.ProcessEnv)).toBe(false);
-    expect(planFamilyV2Enabled({ PLAN_FAMILY_V2: "true" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(planFamilyV2Enabled({})).toBe(false);
+    expect(planFamilyV2Enabled({ PLAN_FAMILY_V2: "false" })).toBe(false);
+    expect(planFamilyV2Enabled({ PLAN_FAMILY_V2: "true" })).toBe(true);
   });
 });

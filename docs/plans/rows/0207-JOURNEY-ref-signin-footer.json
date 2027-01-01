@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOURNEY-referrer-fixes.md",
+  "syncedTo": "D-467",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "JOURNEY-ref-signin-footer",
+  "title": "Referrer sign-in footer states the referrer money rule, not the seeker balance line, when Give a referral is selected (D-462 proof F1)",
+  "tier": 2,
+  "lane": "journey-ref-signin-footer",
+  "branch": "agent/queue/journey-ref-signin-footer",
+  "dependsOn": [],
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+    "client/src/pages/goal/sign-in/signInFindings.test.tsx",
+    "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+    "client/src/pages/signInGoal.test.tsx",
+    "client/src/pages/GoalSignIn.test.tsx",
+    "design/goal-ui/captures/journey-ref-signin-footer/**",
+    "docs/plans/JOURNEY-referrer-fixes.md"
+  ],
+  "note": "Copy only: Terms/Privacy wording and every sign-in method stay unchanged (D-030, D-406). Evidence: design/goal-ui/captures/journey-referrer-10/PROOF.md F1."
+}

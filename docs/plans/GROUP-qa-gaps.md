@@ -24,8 +24,11 @@ it as done via its merged PR. The gaps are:
    fails with `ER_DUP_ENTRY` (pinned in `e2e/group-plan.e2e.ts`).
 2. **Real Chargebee adapter refuses plan/recurring components** (`unsupported_composition` in
    `validatedOrder`, `server/groupPlanProvider.ts`), so a real plan checkout stops there.
-3. **Production quote witness refuses `group_terms_unconfirmed`**: `volumeDiscountBasis:
-   "unconfirmed"` and `institutionApproved: false`, with no admin institution-approval store.
+3. **Production quote witness refused `group_terms_unconfirmed`** — closed 21 Dec 2026. The owner
+   decided the pooling basis is the order's total extras, and the production witness declares
+   `volumeDiscountBasis: "order"` (commit f340d289e); it refuses `group_terms_unconfirmed` only for a
+   witness that declares the basis `unconfirmed`. `institutionApproved: false` remains, so the
+   institution 10% is not applied until an order is approved in the admin store.
 4. **Activation email enqueue is only reachable through admin retry** (`retryAllocation`); no
    automatic enqueue after settlement/claim in the mounted composition.
 5. **`recoverRefund` has no mounted route or job caller**; the journey calls the recovery service
@@ -39,6 +42,12 @@ it as done via its merged PR. The gaps are:
    states.
 9. **Claim route returns the numeric activation-outbox id**, not the allocation UUID (named gap
    from GROUP-candidate-ui).
+10. **The positive claim path has never been exercised.** Allocations are created `pending_payment`,
+    only a provider payment moves a row to `paid`, and `groupPlanClaim` only claims a `paid` row, so
+    a real purchase is the only current route to a claimable row. `GROUP_PLAN_ENABLED` therefore
+    stays off: turning it on would let somebody pay for seats and then be unable to claim them. It
+    goes on after a test-only paid fixture exercises the claim end to end and shows a seat going from
+    `paid` to `claimed`.
 
 What a reader hits: `GROUP-release` cannot flip even after the owner's yes, because the QA
 acceptance doc says the composed journey must be re-run "after the multi-seat grant fix and the

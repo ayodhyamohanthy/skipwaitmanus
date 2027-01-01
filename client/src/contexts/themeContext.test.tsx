@@ -13,18 +13,18 @@ const html = readFileSync("client/index.html", "utf8");
 const parsedHtml = new DOMParser().parseFromString(html, "text/html");
 const prePaintScript = Array.from(parsedHtml.querySelectorAll("script"), script => script.textContent ?? "")
   .find(source => source.includes('"sw-theme"'));
-const DARK_ROUTES = ["/", "/explore", "/ask", "/requests", "/request"];
+const DARK_ROUTES = ["/", "/explore", "/ask", "/requests", "/request", "/referrer-home", "/referrer", "/referrer/impact", "/referrer-setup", "/plans", "/inbox", "/alerts", "/radar"];
 const LIGHT_ROUTES = [
-  "/plans", "/wallet", "/explore/stripe", "/explore/stripe/jobs", "/ask/123",
+  "/wallet", "/explore/stripe", "/explore/stripe/jobs", "/ask/123",
   "/requests/123", "/request/123", "/requesting", "/explores", "/asking",
-  "/sign-in", "/settings", "/inbox", "/referrer-home", "/billing", "/admin",
+  "/sign-in", "/settings", "/billing", "/admin",
   "/unknown", "/Explore", "/Ask", "/%61sk", "/explor%65", "/explore//stripe",
   ...DARK_ROUTES.map(path => path === "/" ? "//" : `${path}//`),
 ];
 
 function applyPrePaintTheme() {
   if (!prePaintScript) throw new Error("Theme pre-paint script missing from client/index.html");
-  runInNewContext(prePaintScript, { document, localStorage, location: window.location });
+  runInNewContext(prePaintScript, { document, localStorage, location: window.location, window });
 }
 
 function Probe({ observe }: { observe?: (value: string) => void }) {
@@ -51,6 +51,35 @@ function expectTheme(theme: "light" | "dark", switchable = true) {
   expect(document.documentElement.classList.contains("dark")).toBe(theme === "dark");
 }
 
+const originalMatchMedia: unknown = (window as unknown as { matchMedia?: unknown }).matchMedia;
+
+function mockSystemTheme(dark: boolean) {
+  let listeners: Array<(event: MediaQueryListEvent) => void> = [];
+  const query = {
+    matches: dark,
+    media: "(prefers-color-scheme: dark)",
+    onchange: null,
+    addEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (type === "change") listeners.push(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (type === "change") listeners = listeners.filter(entry => entry !== listener);
+    }),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  };
+  const matchMedia = vi.fn(() => query as unknown as MediaQueryList);
+  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: matchMedia });
+  return {
+    matchMedia,
+    set(next: boolean) {
+      query.matches = next;
+      for (const listener of [...listeners]) listener({ matches: next } as MediaQueryListEvent);
+    },
+  };
+}
+
 describe("ThemeProvider per-device theme", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/explore");
@@ -60,6 +89,7 @@ describe("ThemeProvider per-device theme", () => {
 
   afterEach(() => {
     cleanup();
+    Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: originalMatchMedia });
     vi.restoreAllMocks();
     localStorage.clear();
     document.documentElement.classList.remove("dark", "g-theme-switching");
@@ -68,6 +98,95 @@ describe("ThemeProvider per-device theme", () => {
   it("defaults to light with no stored choice", () => {
     renderProbe({ switchable: true });
     expectTheme("light");
+  });
+
+  it("renders dark on first load when the device is dark and no choice is stored", () => {
+    const system = mockSystemTheme(true);
+    document.documentElement.classList.add("dark");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    renderProbe({ switchable: true });
+    expectTheme("dark");
+    expect(system.matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
+    expect(localStorage.getItem("sw-theme")).toBeNull();
+  });
+
+  it("renders light when the device is light and no choice is stored", () => {
+    mockSystemTheme(false);
+    document.documentElement.classList.add("dark");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    renderProbe({ switchable: true });
+    expectTheme("light");
+  });
+
+  it("keeps a stored light choice over a dark device and a stored dark choice over a light device", () => {
+    mockSystemTheme(true);
+    localStorage.setItem("sw-theme", "light");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    renderProbe({ switchable: true });
+    expectTheme("light");
+
+    cleanup();
+    document.documentElement.classList.remove("dark", "g-theme-switching");
+    window.history.replaceState(null, "", "/explore");
+    mockSystemTheme(false);
+    localStorage.setItem("sw-theme", "dark");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    renderProbe({ switchable: true });
+    expectTheme("dark");
+  });
+
+  it("treats an invalid stored value as no choice and lets the device decide", () => {
+    mockSystemTheme(true);
+    localStorage.setItem("sw-theme", "system");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    renderProbe({ switchable: true });
+    expectTheme("dark");
+  });
+
+  it("keeps the device default off routes that are not dark-ready", () => {
+    mockSystemTheme(true);
+    window.history.replaceState(null, "", "/terms");
+    applyPrePaintTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    renderProbe({ switchable: true });
+    expectTheme("light", false);
+  });
+
+  it("follows a device setting change while no choice is stored and stops once a choice is stored", () => {
+    const system = mockSystemTheme(false);
+    renderProbe({ switchable: true });
+    expectTheme("light");
+    act(() => system.set(true));
+    expectTheme("dark");
+    expect(localStorage.getItem("sw-theme")).toBeNull();
+    fireEvent.click(screen.getByRole("button"));
+    expect(localStorage.getItem("sw-theme")).toBe("light");
+    expectTheme("light");
+    act(() => {
+      system.set(false);
+      system.set(true);
+    });
+    expectTheme("light");
+    expect(localStorage.getItem("sw-theme")).toBe("light");
+  });
+
+  it("keeps a stored dark choice through device changes to light", () => {
+    const system = mockSystemTheme(false);
+    localStorage.setItem("sw-theme", "dark");
+    renderProbe({ switchable: true });
+    expectTheme("dark");
+    act(() => {
+      system.set(false);
+      system.set(true);
+      system.set(false);
+    });
+    expectTheme("dark");
+    expect(localStorage.getItem("sw-theme")).toBe("dark");
   });
 
   it("applies a stored sw-theme=dark choice on mount", () => {
@@ -104,7 +223,7 @@ describe("ThemeProvider per-device theme", () => {
     expectTheme("light");
     expect(() => fireEvent.click(screen.getByRole("button"))).not.toThrow();
     expectTheme("dark");
-    act(() => window.history.pushState(null, "", "/plans"));
+    act(() => window.history.pushState(null, "", "/terms"));
     expectTheme("light", false);
     act(() => window.history.replaceState(null, "", "/ask"));
     expectTheme("dark");
@@ -162,7 +281,7 @@ describe("ThemeProvider per-device theme", () => {
     const observe = vi.fn<(value: string) => void>();
     render(<ThemeProvider switchable><Probe observe={observe} /></ThemeProvider>);
     expect(observe.mock.calls).toEqual([["dark:true"]]);
-    act(() => window.history.pushState(null, "", "/plans"));
+    act(() => window.history.pushState(null, "", "/terms"));
     expectTheme("light", false);
     act(() => window.history.pushState(null, "", "/ask"));
     expectTheme("dark");

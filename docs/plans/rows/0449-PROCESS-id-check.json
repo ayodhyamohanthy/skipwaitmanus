@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-id-check",
+  "title": "CI check: no decision ID or migration number that main already uses (D-166)",
+  "row": "D-166",
+  "packet": "docs/plans/PROCESS-gates.md",
+  "tier": 3,
+  "lane": "process",
+  "branch": "agent/queue/process-id-check",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "PROCESS-review-gate"
+  ],
+  "note": "D-166 (2): D-155 and D-156 collided twice and 0108 three times on Oct 23.",
+  "owns": [
+    "scripts/decision-id-check.mjs",
+    "scripts/decisionIdCheck.test.ts",
+    "scripts/scope-check.mjs (switch only)"
+  ]
+}

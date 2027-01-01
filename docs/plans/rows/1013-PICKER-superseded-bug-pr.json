@@ -1,0 +1,26 @@
+{
+  "id": "PICKER-superseded-bug-pr",
+  "title": "Picker: a superseded duplicate bug-fix pull request never reopens or lands; a closed PR is not auto-merged and a post-fix QA failure uses a fresh round branch",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-superseded-bug-pr.md",
+  "tier": 2,
+  "lane": "picker-superseded-bug-pr",
+  "branch": "agent/queue/picker-superseded-bug-pr",
+  "status": "done",
+  "syncedTo": "D-548",
+  "dependsOn": [],
+  "owns": [
+    "scripts/autoLand.mjs",
+    "scripts/autoLand.test.ts",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTaskBugIssues.test.ts",
+    "scripts/nextTask.test.ts",
+    "docs/plans/QA-automated-testers.md",
+    "docs/plans/PICKER-superseded-bug-pr.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md"
+  ],
+  "note": "Packet docs/plans/PICKER-superseded-bug-pr.md. PR #2887 (BUG-2661) was closed as superseded by merged PR #2877 (13:49:51Z, web c3254be37), then reopened 15:46:48Z with auto-merge enabled 15:46:50Z; auto-land on --claim (scripts/autoLand.mjs) never reads a closed/reopened/superseded PR, and the board repeats the session's 'closed' note. Skip and close superseded PRs; never reopen; fresh agent/bug/<n>-r<k>-<slug> for a post-fix failure (D-512). Named by D-548.",
+  "epic": "ROADMAP"
+}

@@ -326,6 +326,35 @@ describe("applyChargebeeSubscriptionEvent on a kit pass (0091)", () => {
   });
 });
 
+// PAY-webhook-never-silent (owner, 22 Dec 2026): a provider event we cannot apply is parked in the review queue,
+// never recorded and forgotten. Before this, a Chargebee cancellation for a subscription no wallet names was written
+// to subscription_events and nothing else happened: no local change, no alert, and the app kept reporting the plan
+// active. This is the exact case that produced that.
+it("parks a subscription we cannot match in the review queue instead of dropping it", async () => {
+  const result = await applyChargebeeSubscriptionEvent({
+    eventId: "ev_cancel_unmatched", eventType: "subscription_cancelled", subscriptionId: "AzqPtjVeO6DFEBGsi",
+    status: "cancelled", currency: "INR", currentTermStart: termStart, currentTermEnd: termEnd, resourceVersion: 4,
+  });
+  expect(result).toMatchObject({ status: "ignored", reason: "unknown_subscription" });
+  expect(events).toHaveLength(1);
+  expect(reviewRows).toHaveLength(1);
+  const payload = JSON.parse(String(reviewRows[0].payload));
+  expect(payload.classification).toBe("unapplied");
+  expect(payload.evidence).toMatchObject({ reason: "unknown_subscription", eventId: "ev_cancel_unmatched", eventType: "subscription_cancelled", subscriptionId: "AzqPtjVeO6DFEBGsi" });
+  expect(walletInserts).not.toHaveBeenCalled();
+  expect(walletUpdates).not.toHaveBeenCalled();
+});
+
+it("parks every other refusal too, naming the check that refused it", async () => {
+  const result = await applyChargebeeSubscriptionEvent({ ...input, hostedPageId: "page_wrong", passThruContent: "intent_wrong" });
+  expect(result).toMatchObject({ status: "ignored", reason: "checkout_intent_mismatch" });
+  expect(reviewRows).toHaveLength(1);
+  const payload = JSON.parse(String(reviewRows[0].payload));
+  expect(payload.classification).toBe("unapplied");
+  expect(payload.evidence.reason).toBe("unapplied_event");
+  expect(payload.evidence.detail).toBe("checkout_intent_mismatch");
+});
+
 it("persists a retired event review independently for each event id, with replay dedup", async () => {
   const retired = { ...input, itemPriceId: "skipwait_pro_monthly-USD" };
   await applyChargebeeSubscriptionEvent(retired);
@@ -334,4 +363,74 @@ it("persists a retired event review independently for each event id, with replay
   expect(reviewRows).toHaveLength(2);
   expect(reviewRows.every(row => JSON.parse(String(row.payload)).evidence.reason === "plan_retired")).toBe(true);
   expect(walletInserts).not.toHaveBeenCalled(); expect(walletUpdates).not.toHaveBeenCalled(); expect(promoTxns).toEqual([]);
+});
+
+describe("a grant is once per checkout, not once per receipt", () => {
+  const liveTermEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+  function checkoutWallet() {
+    wallets[0].plan = "start";
+    wallets[0].subscriptionId = input.subscriptionId;
+    wallets[0].subscriptionStatus = "active";
+    wallets[0].subscriptionCurrency = "INR";
+    wallets[0].subscriptionCurrentTermStart = termStart;
+    wallets[0].subscriptionCurrentTermEnd = liveTermEnd;
+    wallets[0].subscriptionResourceVersion = 10;
+  }
+
+  it("answers duplicate when the same checkout is applied twice, and the bucket does not move", async () => {
+    const first = await applyChargebeeSubscriptionEvent(input);
+    expect(first).toMatchObject({ status: "applied" });
+    const granted = { balance: wallets[0].balance, monthly: wallets[0].monthlyCreditsRemaining, termEnd: wallets[0].subscriptionCurrentTermEnd };
+    expect(intents[0].status).toBe("activated");
+    // The recovery path for the same checkout: a different event id, the same hosted page and intent.
+    const second = await applyChargebeeSubscriptionEvent({ ...input, eventId: "event_recovery" });
+    expect(second).toMatchObject({ status: "duplicate" });
+    expect({ balance: wallets[0].balance, monthly: wallets[0].monthlyCreditsRemaining, termEnd: wallets[0].subscriptionCurrentTermEnd }).toEqual(granted);
+    expect(events.filter(event => event.providerHostedPageId === input.hostedPageId)).toHaveLength(1);
+  });
+
+  it("grants for a different checkout that carries the same wallet subscription", async () => {
+    checkoutWallet();
+    intents[0].status = "activated";
+    intents[0].subscriptionId = input.subscriptionId;
+    intents.push({ ...intents[0], id: 2, hostedPageId: "page_second", checkoutIntentId: "intent_second", status: "pending", subscriptionId: null });
+    const before = wallets[0].balance;
+    const result = await applyChargebeeSubscriptionEvent({ ...input, hostedPageId: "page_second", passThruContent: "intent_second", eventId: "event_second", resourceVersion: 11 });
+    expect(result).toMatchObject({ status: "applied" });
+    expect(wallets[0].balance).toBeGreaterThanOrEqual(before);
+    expect(wallets[0].subscriptionCurrentTermEnd).toEqual(termEnd);
+  });
+
+  it("lets a renewal through on a live term and extends it", async () => {
+    checkoutWallet();
+    intents[0].status = "activated";
+    intents[0].subscriptionId = input.subscriptionId;
+    const renewedEnd = new Date(liveTermEnd.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const result = await applyChargebeeSubscriptionEvent({
+      ...input,
+      eventId: "event_renewed",
+      eventType: "subscription_renewed",
+      hostedPageId: undefined,
+      passThruContent: undefined,
+      currentTermStart: liveTermEnd,
+      currentTermEnd: renewedEnd,
+      resourceVersion: 20,
+    });
+    expect(result).toMatchObject({ status: "applied" });
+    expect(wallets[0].subscriptionCurrentTermEnd).toEqual(renewedEnd);
+  });
+
+  it("grants a page-less creation with no live term", async () => {
+    wallets[0].plan = "start";
+    wallets[0].subscriptionId = input.subscriptionId;
+    wallets[0].subscriptionStatus = "active";
+    wallets[0].subscriptionCurrency = "INR";
+    wallets[0].subscriptionResourceVersion = 5;
+    wallets[0].subscriptionCurrentTermStart = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+    wallets[0].subscriptionCurrentTermEnd = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const result = await applyChargebeeSubscriptionEvent({ ...input, eventId: "event_no_page", hostedPageId: undefined, passThruContent: undefined });
+    expect(result).toMatchObject({ status: "applied" });
+    expect(wallets[0].subscriptionId).toBe(input.subscriptionId);
+  });
 });

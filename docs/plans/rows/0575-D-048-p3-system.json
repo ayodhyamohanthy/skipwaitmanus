@@ -1,0 +1,27 @@
+{
+  "id": "D-048-p3-system",
+  "title": "W7 404, /offline, /emails, /app-states",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-public.md",
+  "tier": 2,
+  "lane": "d048-system",
+  "branch": "agent/queue/d048-p3-system",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-static-frame",
+    "D-048-F-primitives",
+    "D-048-P-public",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/NotFound.tsx",
+    "client/src/pages/Offline.tsx",
+    "client/src/pages/Emails.tsx",
+    "client/src/pages/AppStates.tsx",
+    "client/src/pages/goal/system/**",
+    "design/goal-ui/captures/system/**"
+  ],
+  "note": "Implementation row from the D-048-public.md packet (AYO-11 design lane). flag: goalSurfaceOn('system'); #324 Emails.tsx change ported at release via drift check.",
+  "epic": "D-048-p3"
+}

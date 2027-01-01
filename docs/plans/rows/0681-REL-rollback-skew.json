@@ -1,0 +1,23 @@
+{
+  "id": "REL-rollback-skew",
+  "title": "The web never runs ahead of its API, and rollback works for web and API (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/REL-production-watch.md",
+  "tier": 2,
+  "lane": "deploy-workflows",
+  "branch": "agent/queue/rel-rollback-drill",
+  "status": "done",
+  "syncedTo": "D-382",
+  "dependsOn": [
+    "REL-release-verify"
+  ],
+  "epic": "D-212",
+  "owns": [
+    ".github/workflows/deploy-pages.yml",
+    ".github/workflows/rollback.yml",
+    "scripts/rollbackTarget.mjs",
+    "scripts/rollbackTarget.test.ts",
+    "scripts/requireGreenRelease.test.ts"
+  ],
+  "note": "D-373 (6): items 1 and 2 landed in PR #876 (code 2e5d9a21), which is why the board read the old branch as done. The one remaining item is 3: run the production web rollback-and-forward drill through rollback.yml (web to the previous release, then forward to the current main release) and record both run links with the canonical exact-SHA readbacks in docs/plans/REL-production-watch.md. D-350 (1) authorizes the drill while there are no users. No source change is expected; a defect the drill finds becomes its own row. Lands on green required CI (D-370)."
+}

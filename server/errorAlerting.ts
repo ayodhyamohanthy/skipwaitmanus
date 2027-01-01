@@ -245,8 +245,10 @@ export function createPaymentRefundAlerter(dependencies: AlertDependencies = {})
  * Why a plan event reached a human: plan_retired (a Pro/Max subscription, D-067), gift_claimed /
  * gift_claim_refused (a gift of one), or unsupported_plan (an item price skipwait.me cannot place).
  */
-export type RetiredPlanAlertReason = "plan_retired" | "gift_claimed" | "gift_claim_refused" | "unsupported_plan" | "unlinked_subscription";
-export type RetiredPlanAlertInput = { eventId?: string; eventType?: string; reason: RetiredPlanAlertReason; subscriptionId?: string; giftId?: string; itemPriceId?: string };
+export type RetiredPlanAlertReason = "plan_retired" | "gift_claimed" | "gift_claim_refused" | "unsupported_plan" | "unlinked_subscription" | "unknown_subscription" | "unapplied_event";
+// PAY-webhook-never-silent (owner, 22 Dec 2026): `detail` names the check that refused an event, so the review queue says
+// which of the early returns in applyChargebeeSubscriptionEvent dropped it instead of only that one did.
+export type RetiredPlanAlertInput = { eventId?: string; eventType?: string; reason: RetiredPlanAlertReason; subscriptionId?: string; giftId?: string; itemPriceId?: string; detail?: string };
 
 /**
  * D-067: emails the administrator when Chargebee sends anything for the retired
@@ -297,8 +299,9 @@ export function createRetiredPlanAlerter(dependencies: AlertDependencies = {}) {
   const recordActivity = dependencies.recordActivity ?? recordOperationalActivity;
   return async function alertRetiredPlanEvent(input: RetiredPlanAlertInput) {
     const ref = input.subscriptionId ?? input.giftId ?? input.eventId ?? "unknown";
+    const unapplied = input.reason === "unknown_subscription" || input.reason === "unapplied_event";
     const unsupported = input.reason === "unsupported_plan" || input.reason === "unlinked_subscription";
-    const subject = `skipwait.me ${unsupported ? "unrecognised" : "retired"} plan event needs review · ${ref}`;
+    const subject = `skipwait.me ${unapplied ? "unapplied" : unsupported ? "unrecognised" : "retired"} plan event needs review · ${ref}`;
     const text = [
       unsupported
         ? input.reason === "unlinked_subscription"

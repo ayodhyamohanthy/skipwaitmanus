@@ -1,0 +1,24 @@
+{
+  "id": "JOBS-workday-count-unobservable",
+  "title": "A Workday board larger than the cap cannot be counted from the site: the listing says exactly 2,000 and reads as a size, so say on the response when a board's pass ended at the cap",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-workday-count-unobservable.md",
+  "tier": 2,
+  "lane": "jobs-workday-count-unobservable",
+  "branch": "agent/queue/jobs-workday-count-unobservable",
+  "status": "todo",
+  "syncedTo": "D-1283",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/jobCatalogRoutes.ts",
+    "server/jobSources/workday.ts",
+    "shared/jobCatalog.ts",
+    "server/jobCatalogRoutes.test.ts",
+    "server/jobSources/workday.test.ts",
+    "docs/plans/JOBS-workday-count-unobservable.md",
+    "docs/plans/tasks/1477-JOBS-workday-count-unobservable.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Owner, 26 Dec 2026, closing the overnight genpact question: our public API cannot show the size of our own largest boards. Measured live 26 Dec 2026: GET /api/companies/genpact/jobs paged from cursor 0 to null returns 40 pages of 50 = 2,000 jobs, the last page is cursor=1950 with nextCursor null and there is no page 2,001; the same call reports total 2000, completeness complete, provider workday. Cause: server/jobSources/workday.ts:50 WORKDAY_TOTAL_CAP = 2000 and :314 ends the pass at that offset, recording the end as cap because a board of exactly the cap cannot be told from a truncated one, while the board's own total is capped at the same number (workday.ts:9); server/jobCatalogRoutes.ts:805 listCatalogJobs returns every row the company holds and the route pages over it, so the listing is honest about the catalog and the catalog is bounded by what a pass can read. Consequence: for a board larger than the cap the site cannot say whether it has 2,000 or 2,117 open, which is why the 25-26 Dec genpact oscillation (2,117 open, repeated window ended the pass, 255 closed, 100 re-added) could not be settled from outside. Fix: an additive field on the source block saying the last pass ended at the cap (passEndedAt cap, or truncatedByCap), plus the same fact in the page copy where the count is stated, keeping every existing key and its meaning for older clients; no change to the cap, the reader's paging, the sweep's writes, the jobs, their order or the facets. Red-first test for a capped board and an uncapped one, live readback on genpact. Packet docs/plans/JOBS-workday-count-unobservable.md. Stamped D-1283, the decision this row needed: the cap is ours, and a listing whose pass ended at it must say so. D-1283 was written for this row and the reader's comment now references it."
+}

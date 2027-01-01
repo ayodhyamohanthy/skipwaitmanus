@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // D-086.mount packet §5.3: the demand line and list are mounted behind the same
-// switch as their components. Off (the shipped state) both pages render exactly
-// as before and nothing reads /api/company-demand; on, the line sits outside any
-// next-step block on the company page, adds no black commit, and the list shows
-// only in the browse state without touching the directory's order.
+// switch as their components. On (the shipped state: COMPANY_DEMAND_PUBLIC_ENABLED
+// = true, shared/companyDemand.ts:17; COMPANY_DEMAND_ADMIN_ENABLED = true,
+// shared/companyDemand.ts:19) the line sits outside any next-step block on the
+// company page, adds no black commit, and the list shows only in the browse state
+// without touching the directory's order; off, both pages render as before and
+// nothing reads /api/company-demand.
 //
 // assertGoalPage is not called here: both pages satisfy it only after
 // D-048-p3-live-review-find lands (this row's dependency), so this test pins the
@@ -12,11 +14,25 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { companyDemandDetailResponseSchema, companyDemandListResponseSchema } from "@shared/companyDemand";
+
+// PERF-explore-lcp: Explore warms the Ask drawer with a dynamic import from a mount effect (requestIdleCallback, or
+// rAF plus a timer where idle is missing). In a full shard the file can finish before that import resolves, and the
+// module graph behind it - ExploreAskDrawer -> PitchCardPanel -> PitchCardFields -> pitchCardForm - then loads into an
+// environment vitest has already torn down, which the shard reports as an unhandled EnvironmentTeardownError and
+// fails the job (main went red this way at 19:46Z on e42b3b3a0, and on thirteen commits before it).
+//
+// Importing the drawer here, once, before any test renders Explore, means the warm-up finds it in the module cache
+// and settles inside this file instead of after it. Nothing is mocked or skipped, and production still loads the
+// drawer lazily - this only removes the race in the test's own environment.
+// Typecheck (28 Dec 2026): a top-level await is not allowed in this file's module setting (TS1378), so the same
+// single import happens once in beforeAll, which still runs before any test in the file renders Explore. The point
+// is unchanged: the drawer settles inside this file instead of after the environment is torn down.
+beforeAll(async () => { await import("./explore/ExploreAskDrawer"); });
 
 const { routeState, searchState, authState, accessState, flag } = vi.hoisted(() => ({
   routeState: { path: "/explore", slug: "wipro" },

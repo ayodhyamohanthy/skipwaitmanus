@@ -56,6 +56,7 @@ export default function CompanyAskDrawer({ company, open, request, onOpenChange 
       open={open}
       onOpenChange={handleOpenChange}
       company={company}
+      presence={company.referrerPresence ?? null}
       isPostSelected={Boolean(composer.postSelection)}
       postRules={composer.postRules}
       postRuleAnswers={composer.postRuleAnswers}
@@ -83,6 +84,7 @@ export default function CompanyAskDrawer({ company, open, request, onOpenChange 
       costRetry={composer.costRetry}
       topUp={composer.topUp}
       onTopUp={composer.onTopUp}
+      creditGap={composer.creditGap}
       sendLabel={composer.sendLabel}
       sendBusyLabel={composer.sendBusyLabel}
       sending={composer.sending}

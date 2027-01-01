@@ -76,6 +76,11 @@ export function itemPriceMatches(price: ProviderItemPrice | null, expected: Cata
   return periodMatches(price, expected.interval);
 }
 
+/** A price the provider has retired. It can never be sold, so it is not a disagreement. */
+export function itemPriceIsRetired(price: ProviderItemPrice | null): boolean {
+  return Boolean(price && price.status !== "active");
+}
+
 export type AvailabilityDeps = { credentials: ChargebeeCredentials | null; lookup?: ItemPriceLookup; now?: () => number; /** Test override for the probe budget. */ probeTimeoutMs?: number };
 
 /** What one catalog price is right now: sellable, not created yet, or unanswerable. */
@@ -95,7 +100,14 @@ export async function itemPriceAvailability(expected: CatalogPrice, deps: Availa
     .then((price): PriceAvailability => {
       if (!price) return "missing";
       const matched = itemPriceMatches(price, expected);
-      if (!matched) console.warn("[Billing] item price does not match the catalog", { itemPriceId: expected.itemPriceId });
+      // An archived item price is retired, not a disagreement: it can never be
+      // sold, so warning on it only teaches us to ignore the warning. A live id
+      // whose price genuinely disagrees is still loud, and now carries both sides.
+      if (!matched && !itemPriceIsRetired(price)) console.warn("[Billing] item price does not match the catalog", {
+        itemPriceId: expected.itemPriceId,
+        expected: { currency: expected.currency, amount: expected.amount },
+        actual: { currency: price.currency_code, price: price.price, status: price.status },
+      });
       return matched ? "available" : "missing";
     })
     // A provider error is not proof the price is absent: say we do not know.

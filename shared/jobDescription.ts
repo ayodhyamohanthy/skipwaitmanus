@@ -39,7 +39,7 @@ export const jobDescriptionBlockSchema = z.discriminatedUnion("type", [
 export type JobDescriptionBlock = z.infer<typeof jobDescriptionBlockSchema>;
 
 export const jobDescriptionUnavailableReasonSchema = z.enum([
-  "policy_disallowed", "source_unavailable", "posting_removed", "no_description",
+  "policy_disallowed", "source_unavailable", "unsupported_source", "posting_removed", "no_description",
   "invalid_content", "over_cap", "timeout", "busy",
 ]);
 export type JobDescriptionUnavailableReason = z.infer<typeof jobDescriptionUnavailableReasonSchema>;

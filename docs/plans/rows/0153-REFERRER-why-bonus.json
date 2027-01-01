@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/FIRSTVISIT-fixes.md",
+  "syncedTo": "D-480",
+  "status": "done",
+  "epic": "FIRSTVISIT-fixes",
+  "id": "REFERRER-why-bonus",
+  "title": "Referrer sign-up and home show the employer's own referral-bonus fact, plus a private referred/interview/hired/bonus-due tracker",
+  "tier": 2,
+  "lane": "referrer-why",
+  "branch": "agent/queue/referrer-why-bonus",
+  "dependsOn": [
+    "D-099-bonus-release"
+  ],
+  "owns": [
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "AGENTS.md",
+    "client/src/pages/goal/referrer-home/",
+    "client/src/pages/ReferrerSetup.tsx",
+    "client/src/components/bonus/",
+    "server/referralBonusRoutes.ts"
+  ],
+  "note": "Packet §2d (1). Never a SkipWait payout (D-055).",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

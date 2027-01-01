@@ -1,0 +1,17 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/OPS-seo-what-is.md",
+  "syncedTo": "D-477",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "OPS-seo-dating",
+  "title": "Copy: date the Jobvite source and soften 'most jobs' on merged guide pages",
+  "tier": 3,
+  "lane": "ops-seo-dating",
+  "branch": "agent/instinct/seo-dating",
+  "dependsOn": [],
+  "owns": [
+    "client/src/content/guides.ts"
+  ],
+  "note": "Coordinator request Dec 6 2026 after reviewer notes."
+}

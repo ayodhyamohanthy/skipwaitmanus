@@ -11,14 +11,35 @@ on:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
+  # The re-arm (21 Dec 2026): a catch-up can skip for a head whose own CI has already completed, and nothing
+  # raises it again, so the live web can sit behind a green API with every run reporting success. A skipped
+  # decision no longer spends the head (scripts/catchUpOncePerHead.mjs), and this schedule picks up a head
+  # that is still undecided without a push. deployWebCatchUp.mjs already skips when the live web carries the
+  # head, so a quiet tick dispatches nothing.
+  schedule:
+    - cron: "*/20 * * * *"
 
 permissions:
   contents: read
   actions: write
 
-# The newest CI completion supersedes an older pending decision.
+# DEPLOY-head-keyed-catch-up (28 Dec 2026): the group carries the head, which reverses the 21 Dec
+# decision on purpose. Surface-keyed, a burst of completions had every arrival cancel the run that was
+# deciding a *different* head, so the only survivor for a head was always cancelled and the next replay
+# found "no earlier run for this head" and decided it again (measured 28 Dec 2026: six Deploy Web
+# catch-up runs for one head, none of them for that head's own CI, while that CI had not finished).
+# Keyed on the head, a repeat for the same head supersedes its predecessor and the completed run for
+# that head stays visible to scripts/catchUpOncePerHead.mjs, so a replay skips at one read instead of
+# re-deciding. The 21 Dec cost of a per-head group - runs for different heads at once, competing with
+# the Pages run they exist to chase - is bounded by the decision itself: it skips while a deploy is
+# queued or running (scripts/deployDispatchGuard.mjs), and the */20 schedule re-arms a head that no
+# event picked up.
 concurrency:
-  group: deploy-web-catch-up-${{ github.event.workflow_run.head_sha }}
+  group: deploy-web-catch-up-${{ github.event.workflow_run.head_sha || github.sha }}
+  # This cancels a catch-up, never a Deploy Web run: the group is this workflow's own. Note the trap next door, because
+  # it cost a night: in deploy-pages.yml, `cancel-in-progress: false` protects a RUNNING run and does nothing for the
+  # pending slot. GitHub keeps one pending run per group (queue: single) and a new arrival cancels the pending one, so
+  # with arrivals every few minutes no Deploy Web run ever started. Anyone reading that file assumes otherwise.
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +57,9 @@ jobs:
       # a retry), and each completion used to start another catch-up for a head already decided (D-865).
       - name: Decide this head once
         id: once
+        # A scheduled tick is the re-arm itself: it exists to decide a head that no earlier run decided, so the
+        # once-per-head guard is not consulted on it.
+        if: github.event_name == 'workflow_run'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/catchUpOncePerHead.mjs deploy-web-catch-up.yml >> "$GITHUB_OUTPUT"
@@ -45,10 +69,12 @@ jobs:
         id: owed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          CI_EVENT: ${{ github.event.workflow_run.event }}
-          CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          # On a scheduled tick there is no workflow_run payload: the head is the default branch's tip at that
+          # moment and the CI that decides it is main's own, so the same rules apply with those values.
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion || 'success' }}
+          CI_EVENT: ${{ github.event.workflow_run.event || 'push' }}
+          CI_BRANCH: ${{ github.event.workflow_run.head_branch || 'main' }}
+          CI_HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: node scripts/deployWebCatchUp.mjs >> "$GITHUB_OUTPUT"
 
       - name: Report the decision

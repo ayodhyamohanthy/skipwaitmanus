@@ -22,12 +22,15 @@ import {
   expectedWebSha,
   formatLine,
   incidentShaFor,
+  liveReleaseSettled,
   parseJsonBody,
   planVerification,
   releaseIncidentBody,
   releaseIncidentTitle,
+  smokeVerdict,
   summarize,
   supersededBy,
+  webTargetOf,
 } from "./releaseSmokeCore.mjs";
 
 const WEB = "a".repeat(40);
@@ -146,6 +149,39 @@ describe("browser pass", () => {
     expect(evaluatePage({ route: "/", consoleErrors: ["Failed to load resource: the server responded with a status of 500 ()"] }).ok).toBe(false);
   });
 
+  // #6171 (D-1386): the browser's 404 console line carries no URL, so the detail names the recorded same-origin response.
+  it("names the same-origin 404 resource behind the browser's console line", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 404, url: "https://skipwait.me/assets/index-ABC123.js" }, { status: 200, url: "https://skipwait.me/" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("console: Failed to load resource: the server responded with a status of 404 ()");
+    expect(check.detail).toContain("404 /assets/index-ABC123.js");
+  });
+
+  it("names a 404 resource by its path only, never its query string", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 404, url: "https://skipwait.me/assets/index-ABC123.js?token=secret" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("404 /assets/index-ABC123.js");
+    expect(check.detail).not.toContain("token=secret");
+  });
+
+  it("keeps today's detail when the 404 console line has no matching recorded response", () => {
+    const check = evaluatePage({
+      route: "/",
+      responses: [{ status: 200, url: "https://skipwait.me/" }],
+      consoleErrors: ["Failed to load resource: the server responded with a status of 404 ()"],
+    });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toBe("console: Failed to load resource: the server responded with a status of 404 ()");
+  });
+
   // #2835: Chrome prints this itself when FedCM finds no Google account to offer
   // a signed-out visitor; the smoke must not read the browser's "none" line as a defect.
   it("passes the browser's own FedCM line for a visitor with no Google account", () => {
@@ -255,12 +291,72 @@ describe("expected SHAs", () => {
   });
 });
 
+describe("webTargetOf", () => {
+  const TARGET = "d".repeat(40);
+  const status = (over: Record<string, unknown> = {}) => ({
+    context: "release/web-target",
+    state: "success",
+    description: TARGET,
+    created_at: "2026-12-22T04:00:00Z",
+    updated_at: "2026-12-22T04:00:00Z",
+    ...over,
+  });
+
+  it("returns the newest release/web-target success whose description is a 40-hex sha", () => {
+    expect(webTargetOf([
+      status({ description: OLD, created_at: "2026-12-22T03:00:00Z" }),
+      status({ description: TARGET, created_at: "2026-12-22T04:00:00Z" }),
+    ])).toBe(TARGET);
+  });
+
+  it("ignores other contexts, non-success states and malformed descriptions", () => {
+    expect(webTargetOf([
+      status({ context: "release/verified" }),
+      status({ state: "failure" }),
+      status({ state: "pending" }),
+      status({ description: "not-a-sha" }),
+      status({ description: null }),
+      status({ description: "" }),
+    ])).toBeNull();
+    expect(webTargetOf([])).toBeNull();
+    expect(webTargetOf(null)).toBeNull();
+  });
+});
+
 describe("planVerification", () => {
   const tag = `${API}\trefs/tags/api-runtime\n`;
   const webTrigger = run({ id: 10, head_sha: WEB, run_started_at: "2026-10-30T06:00:00Z" });
 
   it("verifies a successful deploy with both expected SHAs and marks its head SHA", () => {
     expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: tag })).toEqual({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: API });
+  });
+
+  it("marks the deployed web target, not the run's head, when the release/web-target status names it", () => {
+    const TARGET = "d".repeat(40);
+    expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: tag, webTarget: TARGET }))
+      .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: API });
+  });
+
+  it("DEPLOY-web-own-target: marks a web target newer than the live API commit on its own", () => {
+    // The api-runtime tag stays on the older OLD commit while the web deployed its own newer green merge TARGET.
+    const TARGET = "f".repeat(40);
+    const olderTag = `${OLD}\trefs/tags/api-runtime\n`;
+    expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: olderTag, webTarget: TARGET }))
+      .toEqual({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: OLD });
+  });
+
+  it("an API-triggered completion marks the deployed web target too", () => {
+    const TARGET = "d".repeat(40);
+    const NEW = "e".repeat(40);
+    const apiOk = run({ id: 12, name: DEPLOY_API_WORKFLOW, head_sha: NEW, run_started_at: "2026-10-30T06:00:00Z" });
+    const movedTag = `${NEW}\trefs/tags/api-runtime\n`;
+    expect(planVerification({ event: "workflow_run", trigger: apiOk, runs: [webTrigger, apiOk], apiTagOutput: movedTag, webTarget: TARGET }))
+      .toMatchObject({ action: "verify", statusSha: TARGET, webSha: TARGET, apiSha: NEW });
+  });
+
+  it("a malformed web target falls back to the newest successful web run's head", () => {
+    expect(planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger], apiTagOutput: tag, webTarget: "not-a-sha" }))
+      .toEqual({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: API });
   });
 
   it("a superseded run exits without a status when a newer deploy of the same kind is running", () => {
@@ -307,7 +403,8 @@ describe("planVerification", () => {
       const webFailed = run({ id: 32, head_sha: NEW, conclusion: "failure", run_started_at: "2026-10-30T06:01:00Z" });
       const movedTag = `${NEW}\trefs/tags/api-runtime\n`;
       const runs = [prevWeb, apiOk, webFailed];
-      expect(planVerification({ event: "workflow_run", trigger: apiOk, runs, apiTagOutput: movedTag })).toMatchObject({ action: "verify", statusSha: NEW, webSha: WEB, apiSha: NEW });
+      // REL-web-target-verify: release/verified goes on the deployed web SHA (WEB), not the API run's head.
+      expect(planVerification({ event: "workflow_run", trigger: apiOk, runs, apiTagOutput: movedTag })).toMatchObject({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: NEW });
       const fromWeb = planVerification({ event: "workflow_run", trigger: webFailed, runs, apiTagOutput: movedTag });
       expect(fromWeb).toMatchObject({ action: "verify", statusSha: null, webSha: WEB, apiSha: NEW });
       expect(incidentShaFor(fromWeb)).toBe(WEB);
@@ -388,6 +485,51 @@ describe("planVerification", () => {
   });
 });
 
+describe("D-951: verification on a settled live release while a deploy is queued or running", () => {
+  const tag = `${API}\trefs/tags/api-runtime\n`;
+  const webTrigger = run({ id: 10, head_sha: WEB, run_started_at: "2026-10-30T06:00:00Z" });
+  const activeWeb = run({ id: 70, name: DEPLOY_WEB_WORKFLOW, head_sha: OLD, status: "in_progress", conclusion: null, run_started_at: "2026-10-30T06:05:00Z" });
+  const activeApi = run({ id: 71, name: DEPLOY_API_WORKFLOW, head_sha: OLD, status: "queued", conclusion: null, run_started_at: "2026-10-30T06:05:00Z" });
+
+  it("allows a dispatched verification when the live web and API equal the expected heads", () => {
+    const plan = planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeWeb], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API });
+    expect(plan).toMatchObject({ action: "verify", statusSha: OLD, webSha: WEB, apiSha: API });
+    expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeApi], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API })).toMatchObject({ action: "verify", statusSha: OLD });
+  });
+
+  it("allows a deploy-completion verification when a newer deploy is active and the live release is settled", () => {
+    const plan = planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger, activeWeb], apiTagOutput: tag, liveWebSha: WEB, liveApiSha: API });
+    expect(plan).toMatchObject({ action: "verify", statusSha: WEB, webSha: WEB, apiSha: API });
+  });
+
+  it("keeps the existing wait/supersede semantics when the live SHAs are ahead of or behind the expected heads", () => {
+    for (const live of [{ liveWebSha: OLD, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: OLD }, { liveWebSha: null, liveApiSha: API }, { liveWebSha: WEB, liveApiSha: null }]) {
+      const dispatch = planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, activeWeb], apiTagOutput: tag, ...live });
+      expect(dispatch).toMatchObject({ action: "superseded" });
+      expect(dispatch).not.toHaveProperty("statusSha");
+      expect(incidentShaFor(dispatch)).toBeNull();
+      const completion = planVerification({ event: "workflow_run", trigger: webTrigger, runs: [webTrigger, activeWeb], apiTagOutput: tag, ...live });
+      expect(completion).toMatchObject({ action: "superseded" });
+    }
+  });
+
+  it("liveReleaseSettled is true only when both live SHAs are valid and equal to the expected heads", () => {
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(true);
+    expect(liveReleaseSettled({ liveWebSha: OLD, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: OLD, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: null, liveApiSha: API, webSha: WEB, apiSha: API })).toBe(false);
+    expect(liveReleaseSettled({ liveWebSha: WEB, liveApiSha: API, webSha: null, apiSha: API })).toBe(false);
+  });
+
+  it("smokeVerdict turns a mid-run SHA switch into inconclusive and keeps a real failure with unchanged SHAs", () => {
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: API })).toBe("verified");
+    expect(smokeVerdict({ ok: false, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: API })).toBe("failed");
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: OLD, liveApiSha: API })).toBe("inconclusive");
+    expect(smokeVerdict({ ok: false, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: WEB, liveApiSha: OLD })).toBe("inconclusive");
+    expect(smokeVerdict({ ok: true, expectedWebSha: WEB, expectedApiSha: API, liveWebSha: null, liveApiSha: API })).toBe("inconclusive");
+  });
+});
+
 describe("activeDeployRun", () => {
   it("finds any queued, waiting, pending, requested or running deploy run on main", () => {
     for (const status of ["queued", "waiting", "pending", "requested", "in_progress"]) {
@@ -435,6 +577,12 @@ function notifyScript(file: string, status: string, workflow: string, sha: strin
   return body.join("\n")
     .replace(/\$\{\{\s*job\.status\s*\}\}/g, status)
     .replace(/\$\{\{\s*github\.workflow\s*\}\}/g, workflow)
+    // REL-web-follows-api: the incident names the commit the run actually deployed, which is the resolved target,
+    // not the run head. The helper substitutes both so a workflow may use either.
+    .replace(/\$\{\{\s*steps\.target\.outputs\.sha\s*\}\}/g, sha)
+    // DEPLOY-red-fallback-loud (#5879): the summary and incident name the shipped target and main tip.
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.target\s*\}\}/g, sha)
+    .replace(/\$\{\{\s*needs\.resolve-target\.outputs\.tip\s*\}\}/g, sha)
     .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
 }
 
@@ -464,6 +612,12 @@ async function runNotify(file: string, status: string, workflow: string, sha: st
 
 describe("release-verify.yml", () => {
   const wf = existsSync(".github/workflows/release-verify.yml") ? workflowText("release-verify.yml") : "";
+  const stepBlock = (name: string) => {
+    const start = wf.indexOf(`- name: ${name}`);
+    if (start === -1) return "";
+    const next = wf.indexOf("- name:", start + 1);
+    return wf.slice(start, next === -1 ? undefined : next);
+  };
 
   it("listens to the exact names of both deploy workflows", () => {
     const apiName = nameLine(workflowText("deploy-api.yml"));
@@ -488,10 +642,8 @@ describe("release-verify.yml", () => {
   });
 
   it("D-240: status steps run only with a status SHA, and the incident is named by the planned incident SHA", () => {
-    for (const step of ["Mark the release pending", "Release verified"]) {
-      const block = wf.slice(wf.indexOf(`- name: ${step}`), wf.indexOf("- name:", wf.indexOf(`- name: ${step}`) + 1));
-      expect(block).toMatch(/if: [^\n]*steps\.plan\.outputs\.status_sha != ''/);
-    }
+    const verified = stepBlock("Release verified");
+    expect(verified).toMatch(/if: [^\n]*steps\.plan\.outputs\.status_sha != ''/);
     expect(wf).toContain("INCIDENT_SHA: ${{ steps.plan.outputs.incident_sha }}");
     expect(wf).toMatch(/title="Release not verified: \$\{release:0:8\}"/);
     expect(wf).toMatch(/release="\$\{INCIDENT_SHA/);
@@ -499,6 +651,33 @@ describe("release-verify.yml", () => {
 
   it("never derives a SHA from path filters", () => {
     expect(wf).not.toMatch(/git log[^\n]*--\s/);
+  });
+
+  it("D-951: an inconclusive smoke sets no status and calls no failure step", () => {
+    const smoke = stepBlock("Smoke the live release");
+    expect(smoke).toMatch(/code=\$\?/);
+    expect(smoke).toMatch(/\[ "\$code" = 3 \][^\n]*inconclusive=true/);
+    const failure = stepBlock("Release not verified");
+    expect(failure).toMatch(/if: always\(\) && \(steps\.plan\.outputs\.action == 'fail' \|\| \(steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused != 'true' && steps\.smoke\.outputs\.verified != 'true' && steps\.smoke\.outputs\.inconclusive != 'true'\)\)/);
+    const superseded = stepBlock("Release verify superseded");
+    expect(superseded).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.smoke\.outputs\.inconclusive == 'true'/);
+    expect(superseded).not.toMatch(/gh api|gh issue|statuses\//);
+  });
+
+  it("D-951: an inconclusive or refused run leaves no release/verified status on the live commit", () => {
+    // GitHub commit statuses are append-only: a pending status written before the smoke stays on the
+    // live commit after an inconclusive or refused run, so no status may be written before the smoke.
+    expect(wf).not.toMatch(/state=pending/);
+    expect(wf).not.toContain("Mark the release pending");
+    const refuse = stepBlock("Refuse the run while production is being redeployed");
+    expect(refuse).toMatch(/id: refuse/);
+    expect(refuse).toMatch(/echo "refused=true" >> "\$GITHUB_OUTPUT"/);
+    expect(refuse).not.toMatch(/exit 1/);
+    const smoke = stepBlock("Smoke the live release");
+    expect(smoke).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused != 'true'/);
+    const refused = stepBlock("Release verify refused");
+    expect(refused).toMatch(/if: steps\.plan\.outputs\.action == 'verify' && steps\.refuse\.outputs\.refused == 'true'/);
+    expect(refused).not.toMatch(/gh api|gh issue|statuses\//);
   });
 });
 
@@ -610,9 +789,9 @@ describe("deploy workflow notices", () => {
       [
         "      - name: Update deployed runtime marker",
         "        if: steps.changes.outputs.classification == 'runtime'",
-        "        run: |",
-        '          git tag -f api-runtime "${{ needs.resolve-target.outputs.target }}"',
-        "          git push -f origin refs/tags/api-runtime",
+        "        env:",
+        "          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+        '        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/api-runtime" -f sha="${{ needs.resolve-target.outputs.target }}" -F force=true',
         "",
       ].join("\n"),
     );

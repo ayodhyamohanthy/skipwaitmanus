@@ -35,3 +35,33 @@ export async function dismissBothRolesPrompt(requestId: number, getToken: TokenS
   const parsed = bothRolesPromptDismissResponseSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error("Dismissal acknowledgement was invalid.");
 }
+
+/** BOTH-ROLES-SESSION: the first-session offer. Any failure reads as "do not show". */
+export async function fetchBothRolesSessionPrompt(getToken: TokenSource): Promise<boolean> {
+  try {
+    const token = await getToken();
+    const response = await fetch(`${BOTH_ROLES_PROMPT_PATH}?trigger=first_session`, {
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) return false;
+    const parsed = bothRolesPromptResponseSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.show;
+  } catch {
+    return false;
+  }
+}
+
+/** Persist the first-session dismissal: a person-level receipt, no request id. */
+export async function dismissBothRolesSessionPrompt(getToken: TokenSource): Promise<void> {
+  const token = await getToken();
+  const response = await fetch(BOTH_ROLES_PROMPT_DISMISS_PATH, {
+    method: "POST",
+    credentials: "include",
+    headers: token ? { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } : { "Content-Type": "application/json" },
+    body: JSON.stringify({ trigger: "first_session" }),
+  });
+  if (!response.ok) throw new Error("Dismissal was not acknowledged.");
+  const parsed = bothRolesPromptDismissResponseSchema.safeParse(await response.json());
+  if (!parsed.success) throw new Error("Dismissal acknowledgement was invalid.");
+}

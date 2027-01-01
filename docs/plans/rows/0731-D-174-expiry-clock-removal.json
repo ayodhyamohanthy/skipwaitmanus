@@ -1,0 +1,39 @@
+{
+  "id": "D-174-expiry-clock-removal",
+  "title": "Remove the ask death clocks per D-174 (7-day unclaimed expiry, 90-day waiting cap, day-30 closure)",
+  "row": "D-174",
+  "packet": "docs/plans/D-174-expiry-clock-removal.md",
+  "tier": 1,
+  "lane": "ask-flow",
+  "branch": "agent/coordinator/expiry-clock-removal",
+  "status": "done",
+  "syncedTo": "D-391",
+  "dependsOn": [
+    "D-166-journey-decisions-sync",
+    "D-174-held-ask-reconfirm"
+  ],
+  "note": "Builds D-174 (merged in #601): asks never expire at launch. Scope: remove the 7-day unclaimed expiry, the 90-day waiting cap and the day-30 closure (D-021/D-034/D-050/D-061/D-076(3)) from runtime and sweeps, including the ASK_TTL_DAYS copy sweep - copy changes land only with the runtime change (Main, Oct 24 00:14 IST). Untouched: referrer action timers, security/session/payment bounds, credit and refund rules; no new debit behavior. QA and any expiry-sweep workers must be informed before this merges. Intent is recorded; live expiry behavior is unchanged until this row lands. D-193 (5): waits for D-174-held-ask-reconfirm and goes live only with ASK_RECONFIRM_ENABLED on, so removing the 90-day cap never lets the hourly sweep charge a months-old held request; its runtime list also covers reconcileExpiredPendingReferrals and the client countdowns (getAskExpiresAtMs). D-379: in the same PR, remove the 90-day sentence from the waiting-for-coverage status help (client/src/components/requests/statusHelp.ts). D-385 (Nov 24) clears the Qoder · ad9f packet block: own packet docs/plans/D-174-expiry-clock-removal.md, default-off ASK_NO_EXPIRY_ENABLED in shared/referral.ts, coupling test with ASK_RECONFIRM_ENABLED, Tier 1 because it switches off a refund trigger. This row never turns the switch on; D-174-no-expiry-release does. D-391 (Nov 24) clears the standing Qoder · ad9f block: the D-385 packet defines the runtime paths and tests, and the reconfirm dependency is reconciled to done.",
+  "epic": "D-174",
+  "owns": [
+    "docs/DECISIONS.md",
+    "docs/plans/assignments.json",
+    "shared/referral.ts",
+    "shared/referral.noExpiry.test.ts",
+    "shared/askNoExpiryCoupling.test.ts",
+    "server/askExpirySweep.ts",
+    "server/askExpirySweep.noExpiry.test.ts",
+    "server/db.ts",
+    "server/db.askExpiry.test.ts",
+    "server/dailyMoneyCheck.test.ts",
+    "shared/moneyCopy.ts",
+    "shared/moneyCopy.test.ts",
+    "client/src/pages/explore/useAskComposer.tsx",
+    "client/src/pages/explore.test.tsx",
+    "client/src/components/requests/statusHelp.ts",
+    "client/src/components/requests/statusHelp.test.ts",
+    "client/src/components/requests/requestModel.ts",
+    "client/src/pages/goal/support/supportContent.ts",
+    "client/src/pages/MyRequests.tsx",
+    "docs/plans/D-174-expiry-clock-removal.md"
+  ]
+}

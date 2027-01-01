@@ -1,0 +1,21 @@
+{
+  "id": "REFER-wall-link-header-return",
+  "title": "A signed-out visitor on /referrer/wall-link who taps the shell header Sign in lands on /referrer-setup after sign-in instead of the page they opened: referrerPageReturnTo and referrerDoorReturnTo fall back to /referrer-setup because referrerPage accepts only /referrer and /queue, and REFER-page-header-return (D-1375) names seven other referrer pages but not this one (D-1281, D-1340, D-1356, D-1362, D-1375, D-1378, D-1389)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-wall-link-header-return.md",
+  "tier": 2,
+  "lane": "refer-wall-link-header-return",
+  "branch": "agent/queue/refer-wall-link-header-return",
+  "status": "done",
+  "syncedTo": "D-1389",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/goal/goalAppShell.signOut.test.tsx",
+    "docs/plans/REFER-wall-link-header-return.md",
+    "docs/plans/rows/1637-REFER-wall-link-header-return.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in), 28 Dec 2026, origin/main 6c7e4dba1 (cited client files unchanged from 1e73d00e5 where the probe ran except GoalAppShell.tsx's 4-line D-1378 giveReferralHref pass; probe re-run on 6c7e4dba1). Measured on a local dev server, no-user fixture, signed out, 390x844 and 1280x900: /referrer/wall-link (h1 'Your public referrals link') renders in GoalAppShell active=queue (GoalWallLink.tsx:141, referrerSurface defaults true at GoalAppShell.tsx:30), its own Sign in with your work email -> /refer?returnTo=%2Freferrer%2Fwall-link (GoalWallLink.tsx:87), but the header Sign in -> /refer?returnTo=%2Freferrer-setup and the desktop rail Refer / phone-bar Give a referral - Work email only -> /refer bare (after D-1378's build 056329fb2: /refer?returnTo=%2Freferrer-setup, still not the page). Cause: GoalAppShell.tsx:34 header door = referDoorHref(referrerPageReturnTo(path+search)); referrerSignIn.ts:58-65 referrerPage accepts only /referrer and /queue so referrerPageReturnTo (:113-118) and referrerDoorReturnTo (:130-141) return /referrer-setup for /referrer/wall-link; isReferrerSurfacePath (:144-151) is true via the referrer/ prefix so the door is used, but the page is lost. D-1378 (merged 6dce03456) makes GoalAppShell pass giveReferralHref=referrerDoorHref, so the give link becomes /refer?returnTo=%2Freferrer-setup (still not the page). Not covered: D-1375 (REFER-page-header-return, merged ab414b366) extends both helpers for /referrer-home, /referrer/impact, /referrer/find-candidates, /verified-history, /drives/new, /post-opportunity and bare /queue only; D-1281/D-1340/D-1356/D-1362 name other pages; D-1347 is the page's own gate; board (docs/plans/rows/, 1,667 files on 6c7e4dba1) and open PRs checked 28 Dec 2026 name none of this. Fix per packet docs/plans/REFER-wall-link-header-return.md: extend referrerPageReturnTo (:113-118) and referrerDoorReturnTo (:130-141) so a safe same-origin /referrer/wall-link (query/hash dropped) returns /referrer/wall-link, keeping every existing branch and fallback; red-first tests in referrerSignIn.test.ts and goalAppShell.signOut.test.tsx (active=queue, state.path /referrer/wall-link + window.history.replaceState): header Sign in /refer?returnTo=%2Freferrer%2Fwall-link; no GoalWallLink.tsx, GoalAppShell.tsx, AppShell.tsx, copy, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking change; referrerSignIn.ts, referrerSignIn.test.ts and goalAppShell.signOut.test.tsx are also touched by open row REFER-page-header-return (D-1375), whoever lands second merges main. Packet docs/plans/REFER-wall-link-header-return.md."
+}

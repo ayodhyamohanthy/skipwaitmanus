@@ -1,0 +1,32 @@
+{
+  "id": "SEARCH-jobs-index-release",
+  "title": "Turn on the worldwide jobs index sweep (JOBS_INDEX_ENABLED true) after sandbox multi-company title-search proof and 24 h Sentry watch (D-432, D-465, D-475)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-every-company.md",
+  "tier": 2,
+  "lane": "search-jobs-index-release",
+  "branch": "agent/queue/search-jobs-index-release",
+  "status": "done",
+  "syncedTo": "D-503",
+  "dependsOn": [
+    "SEARCH-jobs-index",
+    "SEARCH-board-conditional-reads"
+  ],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/jobsIndex.ts",
+    "shared/jobsIndex.test.ts",
+    "server/jobsIndex.ts",
+    "server/jobsIndex.test.ts",
+    "server/jobsIndexSweep.test.ts",
+    "e2e/jobs-index.e2e.ts",
+    "design/goal-ui/captures/search-jobs-index/**",
+    "docs/plans/SEARCH-every-company.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "docs/plans/DECISION-REVIEW.md",
+    "docs/PRD.md",
+    "AGENTS.md"
+  ],
+  "note": "D-475 (5); December 9 D-200 unblock: #2271's merged conditional reads have green final-head/main CI and exact API convergence. Keep #2362 and the dependency edge; prove isolated MySQL concurrent admission at the daily boundary, replay/rollback and enabled sweep -> catalog sync -> title search across >2 companies. Repair jobsIndex.ts only on reproduced evidence; a necessary schema change gets a migration-first handoff. JOBS_INDEX_ENABLED stays false until sandbox, final runtime CI, canonical and 24 h acceptance. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search."
+}

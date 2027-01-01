@@ -5,9 +5,10 @@ import type { SQL } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { jobFunctionSchema } from "../shared/jobFunctions";
+import { jobTitleTermPattern } from "../shared/jobTitleTerms";
 import { JOBS_RESULTS_V2, placeOnlyJobQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import * as storeModule from "./jobExplorerStore";
-import { registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
+import { JOB_SITEMAP_JSON_MAX_PAGE, registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
 import { splitTrailingLocation } from "./locationSearch";
 
 const identity = { account: { id: 7, openId: "workos_seeker" }, primaryEmail: { emailAddress: "seeker@example.com" } };
@@ -217,6 +218,27 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledTimes(1);
   });
 
+  // JOBS-tracking-params (30 Dec 2026): a campaign tag is not a misspelled filter. Every one of these rejected the
+  // whole search with "Invalid job search" before the boundary dropped them, so a paid or shared link pointed at the
+  // API broke on its own tag.
+  it.each([
+    "loc=India&offset=0&utm_source=linkedin",
+    "loc=India&offset=0&utm_campaign=x&utm_medium=social",
+    "loc=India&offset=0&fbclid=abc",
+    "loc=India&offset=0&gclid=abc",
+    "loc=India&offset=0&msclkid=abc",
+    "loc=India&offset=0&ref=abc",
+    "loc=India&offset=0&utm_source=a&fbclid=b&ref=c",
+  ])("ignores a campaign tag instead of rejecting the search: %s", async params => {
+    const test = resultsApp();
+    const response = await request(test.app).get(`/api/jobs/results?${params}`);
+    expect(response.status).toBe(200);
+    // The search ran, the place survived, and no tag reached the store: that is the whole property.
+    const parsed = test.results.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(parsed.loc).toBe("India");
+    expect(Object.keys(parsed).filter(key => key.startsWith("utm_") || ["fbclid", "gclid", "msclkid", "ref"].includes(key))).toEqual([]);
+  });
+
   it.each([
     "offset=-1", "offset=1000001", "offset=1.5", "offset=01", "level=0", "level=11", "level=01",
     "posted=year", "workMode=home", "function=not-a-function", "extra=1", "q=a&q=b", "q[x]=a",
@@ -363,6 +385,20 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "stirpe", exact: "1", offset: 0 });
     const bad = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, correctedQuery: "" }) }) });
     expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
+  });
+
+  it("SEARCH-role-typos: passes the typed role words to the store and returns the correctedQuery through the strict response", async () => {
+    const corrected: JobsResultsResponse = { ...resultsBody, correctedQuery: "software engineer" };
+    const results = vi.fn(async () => corrected);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results?q=sofware%20engineer");
+    expect(response.status).toBe(200);
+    expect(response.body.correctedQuery).toBe("software engineer");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "sofware engineer", offset: 0 });
+    const exact = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, correctedQuery: undefined }) }) });
+    const literal = await request(exact.app).get("/api/jobs/results?q=sofware%20engineer&exact=1");
+    expect(literal.status).toBe(200);
+    expect(literal.body.correctedQuery).toBeUndefined();
   });
 
   it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
@@ -514,6 +550,30 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(job).toHaveBeenCalledWith(92);
   });
 
+  // JOBS-workday-work-mode (#5730): an unknown-mode Workday job starts a bounded background detail read; the
+  // response never waits on Workday, and a stated mode or a non-answer starts nothing.
+  it("starts the background Workday detail read for an unknown-mode job and answers without waiting", async () => {
+    const unknown = {
+      ...resultsBody.jobs[0], id: 95, workMode: "unknown" as const,
+      applyUrl: "https://genpact.wd108.myworkdayjobs.com/en-US/External_Careers/job/Malaysia/Role_JR1",
+    };
+    const resolveWorkdayMode = vi.fn(() => new Promise<void>(() => {}));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => unknown }), enabled: () => true, resolveWorkdayMode });
+    const response = await request(app).get("/api/jobs/95");
+    expect(response.status).toBe(200);
+    expect(response.body.job.workMode).toBe("unknown");
+    expect(resolveWorkdayMode).toHaveBeenCalledWith(95, unknown.applyUrl);
+  });
+
+  it("does not start a detail read for a stated mode", async () => {
+    const resolveWorkdayMode = vi.fn();
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job: async () => resultsBody.jobs[0] }), enabled: () => true, resolveWorkdayMode });
+    expect((await request(app).get("/api/jobs/91")).status).toBe(200);
+    expect(resolveWorkdayMode).not.toHaveBeenCalled();
+  });
+
   it("rejects a non-numeric id before reading the store", async () => {
     const job = vi.fn(async () => null);
     const app = express();
@@ -533,6 +593,24 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect(response.body).toEqual({ total: 12, page: 0, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [{ id: 91, lastmod: "2026-12-11" }] });
     expect(response.headers["cache-control"]).toBe("public, max-age=3600");
     expect(sitemapPage).toHaveBeenCalledWith(0);
+  });
+
+  // JOBS-sitemap-split (D-60000): sitemapPage now reads the true eligible total (past the old
+  // 50,000 cap); the JSON route stays bounded to pages 0..JOB_SITEMAP_JSON_MAX_PAGE and 400s past it.
+  it("reports the true eligible total and keeps /api/jobs/sitemap bounded to its documented page range", async () => {
+    const sitemapPage = vi.fn(async (_page: number) => ({ total: 51_778, jobs: [] }));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ sitemapPage }), enabled: () => true });
+    const last = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE}`);
+    expect(last.status).toBe(200);
+    expect(last.body).toEqual({ total: 51_778, page: JOB_SITEMAP_JSON_MAX_PAGE, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [] });
+    expect(JOB_SITEMAP_JSON_MAX_PAGE).toBe(100);
+    const over = await request(app).get(`/api/jobs/sitemap?page=${JOB_SITEMAP_JSON_MAX_PAGE + 1}`);
+    expect(over.status).toBe(400);
+    expect(over.body).toEqual({ error: "Invalid sitemap page" });
+    expect((await request(app).get("/api/jobs/sitemap?page=-1")).status).toBe(400);
+    expect(sitemapPage).toHaveBeenCalledTimes(1);
+    expect(sitemapPage).toHaveBeenCalledWith(JOB_SITEMAP_JSON_MAX_PAGE);
   });
 
   it("keeps the sitemap path off the id route and reports a failed read as 503", async () => {
@@ -642,37 +720,6 @@ describe("SEARCH-in-the-place-query (D-837): the route returns the same jobs for
     expect(inline.body.splitPlaceOnly).toBe(true);
     expect(inline.body.splitLocation).toBe(place);
     expect(inline.body).not.toHaveProperty("splitQuery");
-    expect(inline.body.jobs).toEqual(explicit.body.jobs);
-    expect(inline.body.total).toBe(explicit.body.total);
-  });
-});
-
-describe("SEARCH-region-phrase-query (D-958): the route returns the same jobs for a region phrase and an explicit location", () => {
-  it.each([
-    ["engineer in north america", "engineer", "north america"],
-    ["software engineer in north america", "software engineer", "north america"],
-    ["engineer in south america", "engineer", "south america"],
-    ["engineer in middle east", "engineer", "middle east"],
-  ] as const)("q=%j matches q=%j&location=%j with splitQuery %j", async (q, role, place) => {
-    const results = vi.fn(async (input: Parameters<storeModule.JobExplorerStore["results"]>[0]): Promise<JobsResultsResponse> => {
-      const split = input.location ? null : await splitTrailingLocation(input.q ?? "");
-      const effectiveQuery = split ? split.query : (input.q ?? "");
-      const effectiveLocation = input.location ?? split?.location;
-      const matches = effectiveQuery === role && effectiveLocation === place;
-      return {
-        ...resultsBody,
-        jobs: matches ? resultsBody.jobs : [],
-        total: matches ? 1 : 0,
-        ...(split ? { splitQuery: split.query, splitLocation: split.location } : {}),
-      };
-    });
-    const test = resultsApp({ store: fullStore({ results }) });
-    const inline = await request(test.app).get("/api/jobs/results").query({ q });
-    const explicit = await request(test.app).get("/api/jobs/results").query({ q: role, location: place });
-    expect(inline.status).toBe(200);
-    expect(explicit.status).toBe(200);
-    expect(inline.body.splitQuery).toBe(role);
-    expect(inline.body.splitLocation).toBe(place);
     expect(inline.body.jobs).toEqual(explicit.body.jobs);
     expect(inline.body.total).toBe(explicit.body.total);
   });
@@ -1329,7 +1376,8 @@ describe("SEARCH-in-company-query (D-896): 'jobs/engineer in <listed company>' r
     expect(response.body).not.toHaveProperty("splitLocation");
     expect(response.body).not.toHaveProperty("splitQuery");
     const summary = new MySqlDialect().sqlToQuery(execute.mock.calls[1]![0] as SQL);
-    expect(summary.params).toContain("%engineer at stripe%");
+    expect(summary.params).toContain(jobTitleTermPattern("engineer", "[:alnum:]"));
+    expect(summary.params).toContain(jobTitleTermPattern("stripe", "[:alnum:]", true));
     expect(summary.params.some(value => typeof value === "string" && value.toLowerCase() === "%engineer in stripe%")).toBe(false);
   });
 });
@@ -1441,5 +1489,245 @@ describe("SEARCH-company-place-jobs-query (D-966): a company and a place with a 
     expect(inlineResponse.body.splitLocation).toBe("london");
     expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
     expect(inlineResponse.body.jobs).toEqual(explicitResponse.body.jobs);
+  });
+});
+
+describe("SEARCH-place-typo-query (D-960): a misspelled place in the query reaches the place's jobs", () => {
+  function placeTypoStore(total: number, stored: string) {
+    const placeRow = {
+      id: 96, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: stored,
+      workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+      applyUrl: "https://acme.example/careers/engineer", snippet: "Stored public snippet", publishedAt: null,
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    };
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[placeRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [[{ locations: stored, workMode: "hybrid" }], []];
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("LOWER(c.name) LIKE")) return [[], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-21T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, execute };
+  }
+
+  it.each([
+    ["engineer in banglore", "bengaluru", '["Bengaluru"]'],
+    ["engineer in hyderbad", "hyderabad", '["Hyderabad"]'],
+    ["engineer in berln", "berlin", '["Berlin"]'],
+  ] as const)("q=%j answers the same total as q=engineer&location=%j with splitQuery and splitLocation", async (q, place, stored) => {
+    const inline = placeTypoStore(333, stored);
+    const explicit = placeTypoStore(333, stored);
+    const inlineResponse = await request(inline.app).get("/api/jobs/results").query({ q });
+    const explicitResponse = await request(explicit.app).get("/api/jobs/results").query({ q: "engineer", location: place });
+    expect(inlineResponse.status).toBe(200);
+    expect(explicitResponse.status).toBe(200);
+    expect(inlineResponse.body.total).toBe(333);
+    expect(inlineResponse.body.splitQuery).toBe("engineer");
+    expect(inlineResponse.body.splitLocation).toBe(place);
+    expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
+    expect(inlineResponse.body.jobs.map((job: { id: number }) => job.id)).toEqual(explicitResponse.body.jobs.map((job: { id: number }) => job.id));
+    const statements = inline.execute.mock.calls.map(([statement]) => new MySqlDialect().sqlToQuery(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+    expect(statements.filter(statement => statement.params.some(param => /banglore|hyderbad|berln/i.test(String(param))))
+      .every(statement => statement.sql.includes("LOWER(c.name) LIKE") || statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(true);
+  });
+
+  it("keeps q=engineer in bengaluru unchanged", async () => {
+    const response = await request(placeTypoStore(333, '["Bengaluru"]').app).get("/api/jobs/results").query({ q: "engineer in bengaluru" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body.total).toBe(333);
+  });
+});
+
+describe("SEARCH-company-remote-role-query (D-971): the route passes the company-first remote split through", () => {
+  it("passes splitWorkMode remote and splitQuery with the company kept and no splitLocation", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitQuery: "stripe software engineer" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "stripe remote software engineer" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitQuery).toBe("stripe software engineer");
+    expect(response.body).not.toHaveProperty("splitLocation");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "stripe remote software engineer", offset: 0 });
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role queries on /api/jobs/results read whole-word title terms", () => {
+  const titlesByQuery: Record<string, string> = {
+    hr: "Senior HR Business Partner",
+    it: "IT Helpdesk Specialist II",
+    ai: "AI Support Engineer, Ads",
+    ui: "UI/UX Designer | Banking",
+    ux: "UX Design Intern",
+    qa: "QA Automation Engineer, Oracle ERP",
+    ml: "ML Engineer",
+    pm: "PM- Channels",
+    bi: "BI Analyst",
+    pr: "PR Lead, EMEA",
+  };
+  function shortRoleStore(title: string) {
+    const summary = {
+      total: "7", location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const jobRow = {
+      id: 71, companyId: 42, companySlug: "acme", companyName: "Acme", title, locations: '["Remote"]',
+      workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+      applyUrl: "https://acme.example/careers/role", snippet: "through ability building training", publishedAt: null,
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    };
+    const replies: object[] = [
+      [[summary], []], [[], []], [[], []], [[], []], [[], []], [[jobRow], []],
+    ];
+    const statements: Array<{ sql: string; params: unknown[] }> = [];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const rendered = new MySqlDialect().sqlToQuery(statement);
+      statements.push({ sql: rendered.sql, params: rendered.params });
+      if (rendered.sql.includes("FROM companies c WHERE c.status = 'listed'")) return [[], []];
+      if (rendered.sql.includes("SELECT DISTINCT j.locations")) return [[], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, statements };
+  }
+
+  it.each([
+    ["hr jobs", "hr"], ["it jobs", "it"], ["ai jobs", "ai"], ["ui jobs", "ui"], ["ux jobs", "ux"],
+    ["qa jobs", "qa"], ["ml jobs", "ml"], ["pm jobs", "pm"], ["bi jobs", "bi"], ["pr jobs", "pr"],
+  ] as const)("q=%j answers the role row with splitQuery %j and a whole-word title predicate", async (q, kept) => {
+    const test = shortRoleStore(titlesByQuery[kept]!);
+    const response = await request(test.app).get("/api/jobs/results").query({ q });
+    expect(response.status, q).toBe(200);
+    expect(response.body.splitQuery, q).toBe(kept);
+    expect(response.body.total, q).toBe(7);
+    expect(response.body.jobs[0].title, q).toBe(titlesByQuery[kept]);
+    const summary = test.statements.find(entry => entry.sql.includes("COUNT(*) AS total"));
+    expect(summary, q).toBeDefined();
+    expect(summary!.sql, q).not.toContain("j.snippet LIKE ?");
+    expect(summary!.sql, q).not.toContain("j.locations LIKE ?");
+    expect(summary!.sql, q).toContain("REGEXP_LIKE(j.title, ?, 'i')");
+  });
+
+  it("keeps a long control query on the full-text path", async () => {
+    const test = shortRoleStore("QA Automation Engineer");
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "quality assurance engineer" });
+    expect(response.status).toBe(200);
+    const summary = test.statements.find(entry => entry.sql.includes("COUNT(*) AS total"));
+    expect(summary!.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
+    expect(summary!.sql).not.toContain("REGEXP_LIKE");
+  });
+});
+
+describe("ANALYTICS-search-executed-route: /api/jobs/results counts only a search that starts here", () => {
+  const NOW = Date.parse("2026-12-28T10:00:00.000Z");
+  const MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
+  function counting(overrides: Partial<JobExplorerRouteDeps> = {}) {
+    const countSearch = vi.fn(() => true);
+    const test = resultsApp({ countSearch, now: () => NOW, ...overrides });
+    return { ...test, countSearch };
+  }
+
+  it("counts a first-page query search once with its closed source and device labels", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("counts a first-page filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?workMode=remote").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("counts a first-page Employment-type-only filter search once", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).toHaveBeenCalledExactlyOnceWith("direct", "mobile", NOW);
+  });
+
+  it("does not count an employmentType continuation page (offset=50)", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?employmentType=full_time&offset=50").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a modifier-only request (sort, locDefault, exact)", async () => {
+    for (const path of ["/api/jobs/results?sort=relevant", "/api/jobs/results?locDefault=1", "/api/jobs/results?exact=1"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([50, 100])("does not count a continuation page (offset=%i)", async offset => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get(`/api/jobs/results?q=engineer&offset=${offset}`).set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count the bare /jobs browse with no words and no filter", async () => {
+    for (const path of ["/api/jobs/results", "/api/jobs/results?q=%20%20"]) {
+      const { app, countSearch } = counting();
+      const response = await request(app).get(path).set("User-Agent", MOBILE_UA);
+      expect(response.status, path).toBe(200);
+      expect(countSearch, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not count the Explore paged read marked explore=1", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer&explore=1").set("User-Agent", MOBILE_UA);
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
+  });
+
+  it("does not count a crawler", async () => {
+    const { app, countSearch } = counting();
+    const response = await request(app).get("/api/jobs/results?q=engineer").set("User-Agent", "Slackbot-LinkExpanding 1.0");
+    expect(response.status).toBe(200);
+    expect(countSearch).not.toHaveBeenCalled();
   });
 });

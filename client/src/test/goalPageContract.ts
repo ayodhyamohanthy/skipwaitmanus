@@ -15,7 +15,7 @@ export interface GoalPageContract {
 const NEXT_STEP_SELECTOR = `section[aria-labelledby="${GOAL_NEXT_STEP_HEADING_ID}"]`;
 
 /** The static <title> every route started with: a page must never keep it. */
-const LANDING_DEFAULT_TITLE = "Get referred by a verified employee — skipwait.me";
+const LANDING_DEFAULT_TITLE = "Search jobs and ask a verified employee for a referral — skipwait.me";
 
 export function assertGoalPage(container: HTMLElement, contract: GoalPageContract): void {
   const h1s = Array.from(container.querySelectorAll("h1"));

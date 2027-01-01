@@ -1,0 +1,22 @@
+{
+  "id": "DEPLOY-gate-docs-sync",
+  "title": "Sync deployment and manual recovery docs to verified green gate behavior (#748)",
+  "row": "D-068",
+  "packet": "docs/plans/DEPLOY-gate-docs-sync.md",
+  "tier": 3,
+  "lane": "deploy-docs",
+  "branch": "agent/queue/deploy-gate-docs-sync",
+  "status": "done",
+  "syncedTo": "D-370",
+  "dependsOn": [
+    "P1-deploy-green-gate",
+    "D-090-BYOR"
+  ],
+  "owns": [
+    "AGENTS.md",
+    "docs/DEPLOY.md",
+    "docs/ARCHITECTURE.md",
+    "docs/BRIEF.md"
+  ],
+  "note": "Docs-only delivery under D-370: AGENTS, DEPLOY, ARCHITECTURE and BRIEF now describe exact-target main CI before migrations/publication, path-filter/cancellation retry limits, deliberate older-target recovery with actor/reason/confirmation, per-surface concurrency and canonical verification limits. The packet retains the current dependency set and newer-decision receipt; D-309/D-314 replace the former shared-file-only bonus wait. No runtime, migration, settings, secret, provider or production action; issue748 remains open for its independently proven acceptance. Status completion applies only after protected required CI and merge of this task's PR."
+}

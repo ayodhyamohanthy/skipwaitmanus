@@ -1,0 +1,20 @@
+{
+  "id": "SKIPPY-job-link-input-target",
+  "title": "On /skippy the assistant's only input, the Job link field (GoalSkippy.tsx:591), carries h-(--g-control-h) with no max-gdesk:h-12 and renders 251.3x40 at 390x844 — 40 px is the desktop height while GoalTextInput (GoalField.tsx:56) and the /ask composer use the 48 px phone height — give it max-gdesk:h-12 with a red-first pin in GoalSkippy.purchase.test.tsx (D-9450, D-1350, D-1368, D-1193, D-1900, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SKIPPY-job-link-input-target.md",
+  "tier": 2,
+  "lane": "skippy-job-link-input-target",
+  "branch": "agent/queue/skippy-job-link-input-target",
+  "status": "done",
+  "syncedTo": "D-9450",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/skippy/GoalSkippy.tsx",
+    "client/src/pages/goal/skippy/GoalSkippy.purchase.test.tsx",
+    "docs/plans/SKIPPY-job-link-input-target.md",
+    "docs/plans/rows/9451-SKIPPY-job-link-input-target.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, employer and seeker phone controls), 28 Dec 2026, origin/main 44ef364a5. Evidence: rule docs/design/DEVICE_PRINCIPLES.md §1 rule 2 (lines 31-33): every interactive target at least 44x44 CSS px, including chips, icon buttons, the currency toggle and anything inside a list row; the check measures each target's box on the route. GoalSkippy.tsx:591 className=\"h-(--g-control-h) flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3\" with placeholder/aria-label \"Job link\", no max-gdesk:h-12. Local Vite dev probe of origin/main 44ef364a5 at 390x844 signed in (Playwright routes mocking /api/trpc/auth.me, /api/dev-auth/session and other /api/*): the Job link input measures 251.3x40; the page has no other interactive target under 44 px and scrollWidth 390 = innerWidth 390. GoalTextInput carries h-(--g-control-h) ... max-gdesk:h-12 (client/src/components/goal/GoalField.tsx:56) so the /ask composer job-link field is 48 px on a phone; tokens at client/src/index.css:426 --g-control-h: 40px; --g-control-h-phone: 48px; --g-touch: 44px. Not covered (28 Dec 2026, origin/main 44ef364a5; rows, decisions and open PR changed files checked): D-1900 (COPY-ask-words-request-path) is /skippy copy only; D-2202 (COPY-skippy-ask-words, open PR #6497) is copy only; D-0648 (D-048-p3-skippy) is the goal redesign; D-1621 (AGENT-ACT-skippy) is the agent route; no row, packet, decision or open PR names GoalSkippy.tsx:591 or the Job link input height. Fix per packet docs/plans/SKIPPY-job-link-input-target.md: add max-gdesk:h-12 to the Job link input at :591, keeping label/placeholder, type, value, onChange and the 40 px desktop box; red-first pin in GoalSkippy.purchase.test.tsx (or a focused sibling) that the Job link input carries max-gdesk:h-12, existing purchase pins stay green; pnpm check, design-token-audit, lint-deploy-migrations, check-deploy-triggers, focused vitest on GoalSkippy.purchase.test.tsx, pnpm build and required CI on the exact head; readback at 390x844, 320x568, 1280x900 on /skippy signed in; no copy, route, API, server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SKIPPY-job-link-input-target.md."
+}

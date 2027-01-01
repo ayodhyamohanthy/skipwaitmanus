@@ -160,6 +160,9 @@ describe("kit checkout over the two money routes", () => {
     expect(createSubscriptionIntent).toHaveBeenCalledWith({
       hostedPageId: "hp_plan", checkoutIntentId: "intent_kit", userId: 7, role: "job_seeker",
       plan: "land_focus", itemPriceId: "skipwait_land_focus_30d-INR", amount: 599_900, currency: "INR", billingPeriod: "30d", kind: "new",
+      // RECOVERY-site-from-intent (28 Dec 2026): the intent records the site that issued its page, so recovery reads it
+      // instead of re-resolving BILLING_ENV. This process has no BILLING_ENV, which is what "test" is.
+      site: "test",
     });
   });
 
@@ -192,7 +195,7 @@ describe("kit checkout over the two money routes", () => {
       .post("/api/chargebee/checkout")
       .send({ packId: "pack_60", billingCountry: "IN" });
     expect(response.status).toBe(200);
-    expect(createPaymentIntent).toHaveBeenCalledWith({ hostedPageId: "hp_pack", checkoutIntentId: "intent_pack", userId: 7, role: "job_seeker", tokenCount: 60, amount: 259_900, currency: "INR" });
+    expect(createPaymentIntent).toHaveBeenCalledWith({ hostedPageId: "hp_pack", checkoutIntentId: "intent_pack", userId: 7, role: "job_seeker", tokenCount: 60, amount: 259_900, currency: "INR", billingSite: "test" });
   });
 
   // D-067: Pro and Max are removed completely. An old client that still sends the

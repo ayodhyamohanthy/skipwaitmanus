@@ -1,0 +1,22 @@
+{
+  "id": "REASONS-coach-contracts",
+  "title": "Lock coach replay, funding and conservative liability contracts (dark, v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REASONS-coach-release.md",
+  "tier": 1,
+  "lane": "reasons-coach-contracts",
+  "branch": "agent/queue/reasons-coach-contracts",
+  "status": "done",
+  "syncedTo": "D-466",
+  "dependsOn": [],
+  "owns": [
+    "shared/reasonsCoach.ts",
+    "shared/reasonsCoach.test.ts",
+    "shared/reasonsCoachBudget.ts",
+    "shared/reasonsCoachBudget.test.ts",
+    "docs/plans/REASONS-coach-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet sections 4-7: strict backward-compatible request-key/replay outcomes, tagged canonical identity, rotation-safe HMAC, private funding/admission states, exact five-table manifest including reasonsCoachControl and overflow-safe integer maximum liability. Missing key is help-only/zero calls. Lock schema before migration; REASONS_COACH_ENABLED remains false. Own registry status only; no funding or activation.",
+  "epic": "REASONS-coach-release"
+}

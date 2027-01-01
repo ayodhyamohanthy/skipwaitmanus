@@ -1,0 +1,25 @@
+{
+  "id": "JOBS-sync-busy-first",
+  "title": "P0: the catalog refresh reads the boards that post most first and runs every 15 minutes",
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-engine.md",
+  "tier": 2,
+  "lane": "jobs-sync-busy-first",
+  "branch": "agent/queue/jobs-sync-busy-first",
+  "status": "done",
+  "syncedTo": "D-616",
+  "dependsOn": [],
+  "owns": [
+    "server/jobSources/catalogSyncStore.ts",
+    "server/jobSources/catalogSyncStore.test.ts",
+    "server/jobSources/sync.ts",
+    "server/jobSources/sync.test.ts",
+    "server/scheduledJobRegistry.ts",
+    "wrangler.jsonc",
+    "docs/plans/JOBS-engine.md"
+  ],
+  "note": "Packet docs/plans/JOBS-engine.md §3.22 (D-614). Check Containers usage against the included allowance before the 15-minute cadence (D-031).",
+  "epic": "JOBS-engine",
+  "priority": "P0",
+  "priorityBy": "D-614"
+}

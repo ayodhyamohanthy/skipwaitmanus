@@ -25,7 +25,7 @@ export type PasswordSignInRequest = z.infer<typeof passwordSignInRequestSchema>;
 /** Sign-up takes only the email (D-078 ruling 2): the person sets the password from the emailed link. */
 export const passwordSignUpRequestSchema = z.strictObject({ email: emailSchema });
 export type PasswordSignUpRequest = z.infer<typeof passwordSignUpRequestSchema>;
-export const passwordForgotRequestSchema = z.strictObject({ email: emailSchema });
+export const passwordForgotRequestSchema = z.strictObject({ email: emailSchema, returnTo: returnToSchema });
 
 /** WorkOS reset tokens are opaque; this bounds the length and keeps them to URL-safe characters. */
 export const resetTokenSchema = z.string().min(8).max(4096).regex(/^[A-Za-z0-9._~+/=-]+$/);

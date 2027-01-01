@@ -1,0 +1,31 @@
+{
+  "id": "REASONS-coach-durable-store",
+  "title": "Reserve coach counts and maximum lifetime liability atomically before calls (dark, v1)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REASONS-coach-release.md",
+  "tier": 1,
+  "lane": "reasons-coach-durable-store",
+  "branch": "agent/queue/reasons-coach-durable-store",
+  "status": "done",
+  "syncedTo": "D-480",
+  "dependsOn": [
+    "REASONS-coach-contracts",
+    "REASONS-coach-migration"
+  ],
+  "owns": [
+    "drizzle/schema.ts",
+    "server/schemaReconcile.ts",
+    "server/schemaReconcile.test.ts",
+    "server/schemaDeployGuard.test.ts",
+    "server/reasonsCoachBudgetStore.ts",
+    "server/reasonsCoachBudgetStore.test.ts",
+    "server/reasonsCoachSchema.test.ts",
+    "server/reasonsCoachSchemaValidation.ts",
+    "server/reasonsCoachSchemaValidation.test.ts",
+    "e2e/reasons-coach-budget.e2e.ts",
+    "docs/plans/REASONS-coach-release.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "Packet section 4.2: map/validate all five tables including reasonsCoachControl; control/identity/pool/global-day/canonical-user-day/receipt lock order, durable 5/200 counts and non-resetting liability across midnight/policy changes, rotation-safe replay and store-minted one-shot capability. Fail closed on storage/commit/untrusted time/identity changes; high-water marks are not clock-trust proof. Real-MySQL restart/concurrency and exact schema proof; no refunds, redispatch, ledger changes or historical BASELINE hiding. Migration acceptance precedes runtime landing.",
+  "epic": "REASONS-coach-release"
+}

@@ -7,11 +7,17 @@ import { REFERRER_PASSWORD_SIGN_IN_PATH } from "@shared/emailSignIn";
 import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { passwordAuthErrorSchema, passwordStepSchema } from "@shared/passwordAuth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { apiFetch } from "@/lib/apiFetch";
+import { cn } from "@/lib/utils";
+import { referrerForgotPasswordHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeyButton, useReferrerPasskeyAvailability } from "./ReferrerPasskeySignIn";
 import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
+import { SIGN_IN_COMMIT_DOCK, SIGN_IN_COMMIT_DOCK_STUCK, SIGN_IN_COMMIT_SCROLL } from "./GoalAuthFrame";
+import { useConsentBand } from "./useConsentBand";
 
-export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: {
+export function ReferrerPasswordForm({ initialEmail = "", returnTo, onSignedIn, onUseCode, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: {
   initialEmail?: string;
+  returnTo?: string;
   onSignedIn: (redirectTo?: string) => void;
   onUseCode: (email: string) => void;
   referrerPasskeysEnabled?: boolean;
@@ -23,12 +29,14 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
   const passkeyAvailability = useReferrerPasskeyAvailability(referrerPasskeysEnabled);
   const passkeyEnabled = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyEnabled && shouldLeadWithPasskey("referrer");
+  // REFER-signin-consent-band: the dock pins only while the notice is covering the screen.
+  const banded = useConsentBand();
 
   const submit = async () => {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const response = await fetch(REFERRER_PASSWORD_SIGN_IN_PATH, {
+      const response = await apiFetch(REFERRER_PASSWORD_SIGN_IN_PATH, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
@@ -64,15 +72,18 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode,
             onChange={event => { setPassword(event.target.value); setError(""); }} />
         </GoalField>
         <div className="mt-1">
-          <Link href="/forgot-password" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+          <Link href={referrerForgotPasswordHref(returnTo)} className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center">
             Forgot password?
           </Link>
         </div>
       </div>
       {error ? <p role="alert" className="mt-3 rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{error}</p> : null}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <GoalButton variant={passkeyPrimary ? "outline" : "primary"} busy={busy} busyLabel="Signing in…" disabledReason={email.trim() && password ? undefined : "Enter your work email and password first."} onClick={() => { void submit(); }}>Sign in</GoalButton>
-        <button type="button" className="text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => onUseCode(email)}>Email me a code instead</button>
+      {/* REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000):
+          on a first-visit phone the cookie notice covers the foot of the screen, which here is `Sign in`.
+          The dock pays the published band and pins the commit above the notice only while it is there. */}
+      <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4 flex flex-wrap items-center gap-3", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+        <GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={SIGN_IN_COMMIT_SCROLL} busy={busy} busyLabel="Signing in…" disabledReason={email.trim() && password ? undefined : "Enter your work email and password first."} onClick={() => { void submit(); }}>Sign in</GoalButton>
+        <button type="button" className={`text-g-meta font-semibold text-g-ink underline underline-offset-2 max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:min-w-11 max-gdesk:items-center ${SIGN_IN_COMMIT_SCROLL}`} onClick={() => onUseCode(email)}>Email me a code instead</button>
       </div>
     </form>
   );

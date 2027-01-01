@@ -1,0 +1,25 @@
+{
+  "id": "SEARCH-place-alias-group-split",
+  "title": "\"engineer in bay area\" answers 0 and \"bay area hybrid jobs\" answers 503 while the Location filter has 1,790 and 247: read shared place alias groups (\"bay area\" → San Francisco) in the trailing/leading splitter and isKnownPlaceName",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEARCH-place-alias-group-split.md",
+  "tier": 2,
+  "lane": "search-place-alias-group-split",
+  "branch": "agent/queue/search-place-alias-group-split",
+  "status": "done",
+  "syncedTo": "D-897",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/locationSearch.ts",
+    "server/locationSearch.test.ts",
+    "server/jobExplorerStore.ts",
+    "server/jobExplorerStore.test.ts",
+    "server/jobExplorerRoutes.test.ts",
+    "server/search.ts",
+    "server/search.test.ts",
+    "docs/plans/SEARCH-place-alias-group-split.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-897 CEO review (seeker journey, search; D-503, D-862, D-857, D-833, D-850, D-815, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 2dc4e3301, API d3212d019, web 0d2c9b40e): GET /api/jobs/results?q=engineer%20in%20bay%20area answers total 0 with splitQuery engineer in bay, splitLocation area while ?q=engineer&location=bay%20area answers 1790; ?q=jobs%20in%20bay%20area 1 vs ?location=bay%20area 4662; ?q=bay%20area%20jobs 1 vs 4662; ?q=bay%20area%20engineer 0 vs 1790; ?q=engineer%20bay%20area 0 vs 1790; ?q=engineer%20in%20the%20bay%20area 0 vs 1790; ?q=bay%20area%20hybrid%20jobs and ?q=bay%20area%20onsite%20jobs answer HTTP 503 while ?location=bay%20area&workMode=hybrid 247 and ?location=bay%20area&workMode=onsite 4139; ?q=bay%20area%20remote%20jobs 2 vs ?location=bay%20area&workMode=remote 276; ?q=bay%20area%20remote%20engineer 0 and ?q=engineer%20in%20bay%20area%20remote 1 vs ?q=engineer&location=bay%20area&workMode=remote 109; /api/search?q=engineer%20in%20bay%20area&locationDetails=1&offset=0 answers 0 with locationResult area/engineer in bay, ?q=bay%20area%20jobs company-name 125 (locationTotal 91, location area), ?q=bay%20area%20engineer 4 (location bay), ?q=bay%20area%20hybrid%20jobs 2312 with no locationResult; ?q=bay%20area alone answers 4662 with splitPlaceOnly true, splitLocation bay area (D-862). Code on main 2dc4e3301: server/locationSearch.ts:39-46 isKnownPlaceName checks only isCountryAlias and an exact gazetteer match (never locationTerms(folded).length > 1), so isKnownPlaceName(bay area) is false while isKnownPlaceName(san francisco) is true; :284-326 splitTrailingLocation found at :317-319 and :329-350 splitLeadingLocation found at :346 never read the shared alias groups (shared/jobLocation.ts:31-52, ALIAS_GROUPS at :31, [san francisco, sf, bay area] at :38), so bay area is not found and the loops fall to area (an alias of Mundelein) or bay; for bay area hybrid jobs the D-857 placeFirstWorkModeQuery (shared/jobsResults.ts:334-343) is rejected by the false isKnownPlaceName, the D-862 barePlaceQuery (server/locationSearch.ts:266-282) then sets splitPlaceOnly true in applyPlaceOnly (server/jobExplorerStore.ts:870-902) while splitValues still carries splitQuery bay area and splitWorkMode hybrid, and shared/jobsResults.ts:663-665 rejects splitPlaceOnly === true && splitQuery !== undefined, so jobsResultsResponseSchema.parse throws and server/jobExplorerRoutes.ts:66-72 answers 503. Fix per packet docs/plans/SEARCH-place-alias-group-split.md: in server/locationSearch.ts add locationTerms(folded).length > 1 to isKnownPlaceName, splitTrailingLocation found and splitLeadingLocation found; in server/jobExplorerStore.ts and server/search.ts drop splitQuery when the place-only path applies; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split and fixture unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-place-alias-group-split.md."
+}

@@ -7,14 +7,16 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/queueJsonCanonical.mjs");
-const relativeList = "docs/plans/assignments.json";
+const rowsDir = "docs/plans/rows";
 const fix = "node scripts/queueJsonCanonical.mjs --write";
 const value = {
-  version: 1,
-  tasks: [
-    { id: "SECOND", title: "München · São Paulo · 東京", status: "todo", dependsOn: [] },
-    { id: "FIRST", enabled: false, note: null, limits: [3, 0.5] },
-  ],
+  id: "SECOND",
+  title: "München · São Paulo · 東京",
+  status: "todo",
+  dependsOn: [],
+  limits: [3, 0.5],
+  enabled: false,
+  note: null,
 };
 const canonical = `${JSON.stringify(value, null, 2)}\n`;
 const alternatives = [
@@ -30,9 +32,10 @@ const directories: string[] = [];
 function fixture(source: string) {
   const cwd = mkdtempSync(join(tmpdir(), "queue-json-canonical-"));
   directories.push(cwd);
-  mkdirSync(join(cwd, "docs/plans"), { recursive: true });
-  const file = join(cwd, relativeList);
+  mkdirSync(join(cwd, rowsDir), { recursive: true });
+  const file = join(cwd, rowsDir, "0001-SECOND.json");
   writeFileSync(file, source);
+  writeFileSync(join(cwd, rowsDir, "_meta.json"), `${JSON.stringify({ version: 1, repo: "o/r" }, null, 2)}\n`);
   const unrelated = join(cwd, "unrelated.json");
   writeFileSync(unrelated, '{ "keep": "this format" }');
   return { cwd, file, unrelated };
@@ -46,7 +49,7 @@ afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
-describe("canonical task-list CLI", () => {
+describe("canonical row-register CLI", () => {
   it.each(alternatives)("check rejects $name without changing bytes and names the fix", ({ source }) => {
     const { cwd, file } = fixture(source);
     const result = run(cwd, "--check");
@@ -96,15 +99,15 @@ describe("canonical task-list CLI", () => {
     expect(readFileSync(file, "utf8")).toBe(source);
   });
 
-  it("fails when the task list cannot be read", () => {
-    const { cwd, file } = fixture(canonical);
-    rmSync(file);
+  it("fails when the register directory cannot be read", () => {
+    const { cwd } = fixture(canonical);
+    rmSync(join(cwd, rowsDir), { recursive: true, force: true });
     const result = run(cwd, "--check");
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("ENOENT");
   });
 
-  it("accepts the repository's current task list", () => {
+  it("accepts the repository's current row register", () => {
     const result = run(root, "--check");
     expect(result.status, result.stderr).toBe(0);
   });

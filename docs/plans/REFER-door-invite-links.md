@@ -98,7 +98,4 @@ checked 21 Dec 2026 at main `8099c2754`.
 
 ## Status
 
-- `REFER-door-invite-links`: registered by D-987 (CEO review), packet ready, with
-  `dependsOn: REFER-door-referrer-pages`. That D-973 task is on `main` and `todo`; PR #4147 only
-  registered it. Do not start until the helper (`referDoorHref(returnTo)`) lands. The row is `todo`
-  and not for this session. This is not an owner question.
+- `REFER-door-invite-links`: done — 34e9e5f8b — DeepSeek V4.1 Flash 1214 · 9291 — 2026-12-22 — branch agent/queue/refer-door-invite-links. Takeover from new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5993 (claim 2cbe8f3e9); merged origin/main (which now carries `referDoorHref` from PR #4198, merge 75d911ebc); `AskInviteLink.tsx` and `RequestShare.tsx` now call `referDoorHref` for the signed-out CTA and the `work_email` retry, with `referrerSignInHref` removed; red-first 3 failed then 68/68 focused tests (`AskInviteLink`, `requestShare`, `referrerSignIn`, `referDoor`); captures at 390x844 and 1280x900 in `design/goal-ui/captures/refer-door-invite-links/` (door link found, href matches `/refer?returnTo=...`, 0 overflow; public landing APIs answered from the existing page-test fixtures through Playwright route interception, no fixture route added); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 30,922 passed / 70 skipped with 6 failed files that are the 3 known macOS script flakes (`branchHygiene`, `syncClone`, `syncTidy`) and 3 load flakes that pass alone (`workosAuth`, `referralConversation`, `seekerAgentRequests`).

@@ -4,7 +4,7 @@ import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 
 // CIRCLE-migration (D-476): 0165_referral_circles.sql on real MySQL 8.
-// Additive referralCircles and referralCircleMembers storage only; REFERRAL_CIRCLES_ENABLED stays false.
+// Additive referralCircles and referralCircleMembers storage only; REFERRAL_CIRCLES_ENABLED = true (shared/clientRouteFlags.ts:7; CIRCLE-release row 0921 is done).
 // Applies twice, starts empty, preserves rows and millisecond UTC timestamps across replay,
 // enforces identity-bound idempotency, invite state, lifecycle and exact-shape drift refusal.
 const migration = () => readFileSync(new URL("../drizzle/deploy/0165_referral_circles.sql", import.meta.url), "utf8");

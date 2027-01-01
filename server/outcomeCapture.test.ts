@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { notifications } from "../drizzle/schema";
 import {
   OUTCOME_CAPTURE_ANSWER_LABELS, OUTCOME_CAPTURE_MILESTONES_DAYS, decideOutcomeCapture,
   nextOutcomeCaptureMilestone, outcomeCaptureAnswerWrite, outcomeCaptureDueAt, outcomeCaptureEventKey,
   outcomeCaptureMilestoneFromEventKey, outcomeCapturePrompt, type OutcomeCaptureCandidate,
 } from "../shared/outcomeCapture";
+import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 import { createOutcomeCaptureSweep } from "./outcomeCapture";
 
 const NOW = new Date("2026-12-18T12:00:00.000Z");
@@ -142,6 +144,22 @@ describe("outcome capture sweep", () => {
     expect(result.processed).toBe(1);
     expect(result.failed).toBe(1);
     expect(result.firstError).toBeInstanceOf(Error);
+  });
+
+  it("writes the referrer's prompt as a referral alert and the seeker's as a status alert", async () => {
+    const store = createInMemoryDrizzle();
+    store.reset([[notifications, []]]);
+    const sweep = createOutcomeCaptureSweep({
+      getDb: async () => store.db as never,
+      listCandidates: async () => [candidate({ role: "seeker", userId: 11 }), candidate({ role: "referrer", userId: 12 })],
+      sendEmail: async () => ({ sent: true }), emailFor: async () => null,
+      now: () => NOW.getTime(), origin: () => "https://skipwait.me",
+    });
+    expect(await sweep()).toEqual({ processed: 2, failed: 0 });
+    expect(store.rows(notifications).map(row => [row.userId, row.category]).sort()).toEqual([
+      [11, "status"],
+      [12, "referral"],
+    ]);
   });
 
   it("returns a skipped result when the database is unavailable", async () => {

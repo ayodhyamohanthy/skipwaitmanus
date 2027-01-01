@@ -178,6 +178,18 @@ describe("with the switch on", () => {
     expect(activity.find(item => item.action === "referrer_fast_track.vanity_resolved")?.metadata).toEqual({ public: true, named: true });
   });
 
+  it("T2b: the vanity link's company segment is the slug the resolver accepts, including a www. domain", async () => {
+    // The route resolves the slug with companySlugFromDomain, so the generator must use the same
+    // derivation: a hand-rolled domain split emits /refer/www/... for a www. domain, and that link
+    // is then refused by its own resolver. Every emitted vanity link carries both segments.
+    seed({ links: [link({ companyDomain: "www.acme.com" })], referrerDomain: "www.acme.com" });
+    const app = appFor();
+    const me = await request(app).get("/api/referrer-fast-track/me").set(as(REFERRER));
+    expect(me.status).toBe(200);
+    expect(me.body.link.vanityUrl).toMatch(/\/refer\/acme\/ref-a1b2c3d4e5$/);
+    expect((await request(app).get("/api/referrer-fast-track/vanity/acme/ref-a1b2c3d4e5")).status).toBe(200);
+  });
+
   it("T3: refuses the person's own name, the generated form, a stray field and a taken name, writing nothing", async () => {
     enforceUniqueAliasOnUpdate();
     seed({ links: [link(), link({ id: 2, referrerId: COLLEAGUE, linkCode: "b".repeat(32), vanityAlias: "taken-name" })] });

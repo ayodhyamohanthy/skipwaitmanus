@@ -8,6 +8,9 @@
  * - Payment alone binds nothing: only `paid` is claimable, and a refund or cancellation refuses.
  * - A claim token is a locator for the email deep link, never login authority: the token holder
  *   must still sign in and pass the exact-verified-alias check.
+ * - The alias alone finds the seat too: a signed-in candidate who lost the link (another device,
+ *   cleared storage, the token-free sign-in return) resolves by their own verified aliases. Two
+ *   matching seats are never guessed between.
  * - GET resolves for display and consumes nothing; the confirmed POST consumes the token once.
  * - The bind is one conditional update, so two racing claims leave exactly one winner.
  *
@@ -50,20 +53,21 @@ export type GroupClaimStore = {
   /** One conditional update: false when another binder won or the row is not claimable. */
   bindClaim: (input: { allocationId: number; canonicalPersonId: number; userId: number; now: Date }) => Promise<boolean>;
   accountState: (canonicalPersonId: number, userId: number) => Promise<{ suspended: boolean; deleted: boolean }>;
-  readToken?: (tokenHash: string) => Promise<{ allocationId: number; allocationUuid?: string; expiresAt: Date; consumedAt: Date | null } | undefined>;
+  // No consumedAt: the store cannot supply one (groupPlanEmailOutbox has no such column) and nothing reads it.
+  readToken?: (tokenHash: string) => Promise<{ allocationId: number; allocationUuid?: string; expiresAt: Date } | undefined>;
   consumeToken?: (tokenHash: string, now: Date) => Promise<boolean>;
   recordEvent: (input: { action: string; outcome: "success" | "denied" | "failure"; allocationId?: number; canonicalPersonId?: number; detail?: string }) => Promise<void>;
 };
 
 export type ClaimRefusal =
   | "allocation_not_found"
+  | "allocation_ambiguous"
   | "not_paid"
   | "account_unavailable"
   | "email_mismatch"
   | "buyer_cannot_claim"
   | "already_claimed"
   | "token_expired"
-  | "token_used"
   | "token_unknown";
 
 export type ClaimResult =
@@ -85,7 +89,9 @@ const lookupToken = async (token: string, store: GroupClaimStore, now: Date) => 
   if (!store.readToken) return deny("token_unknown");
   const row = await store.readToken(hashedClaimToken(token));
   if (!row) return deny("token_unknown");
-  if (row.consumedAt) return deny("token_used");
+  // A consumed token is refused because the adapter clears its hash, so readToken finds no row at all
+  // and the caller gets token_unknown. There is no consumedAt to read: groupPlanEmailOutbox has no such
+  // column, and the old branch here could never fire (22 Dec).
   if (row.expiresAt.getTime() <= now.getTime()) return deny("token_expired");
   return { ok: true as const, allocationId: row.allocationId, ...(row.allocationUuid ? { allocationUuid: row.allocationUuid } : {}) };
 };
@@ -93,6 +99,36 @@ const lookupToken = async (token: string, store: GroupClaimStore, now: Date) => 
 /** GET / the deep link: resolve the allocation for display. Nothing is consumed or bound. */
 export async function readAllocationForToken(token: string, deps: { store: GroupClaimStore; now: Date }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
   return lookupToken(token, deps.store, deps.now);
+}
+
+/**
+ * Resolve the caller's own seat by their exact verified aliases alone, for the token-free path:
+ * the candidate signed in on another device, cleared storage, or arrived through the sign-in
+ * return. Every rule the confirmed claim enforces is applied here first, so the screen never
+ * offers a button that can only fail: a store row for an address the caller does not own is
+ * ignored, only paid or already-claimed seats answer, the buyer is refused, and a seat another
+ * person holds is refused. Two matching seats are never guessed between: the link decides.
+ */
+export async function readAllocationForCaller(caller: ClaimCaller, deps: { store: GroupClaimStore }): Promise<{ ok: true; allocationId: number; allocationUuid?: string } | { ok: false; code: ClaimRefusal }> {
+  const aliases = Array.from(new Set(caller.verifiedEmails.map(normalizeClaimEmail).filter(Boolean)));
+  if (aliases.length === 0) return deny("allocation_not_found");
+
+  const rows = await Promise.all(aliases.map(alias => deps.store.findAllocationByEmail(alias)));
+  const seats = new Map<number, GroupAllocationFacts>();
+  for (const row of rows) {
+    if (!row) continue;
+    if (!aliases.includes(normalizeClaimEmail(row.recipientEmail))) continue;
+    if (row.status !== "paid" && row.status !== "claimed") continue;
+    seats.set(row.id, row);
+  }
+
+  if (seats.size === 0) return deny("allocation_not_found");
+  if (seats.size > 1) return deny("allocation_ambiguous");
+
+  const [seat] = Array.from(seats.values());
+  if (seat.buyerUserId === caller.userId) return deny("buyer_cannot_claim");
+  if (seat.canonicalPersonId != null && seat.canonicalPersonId !== caller.canonicalPersonId) return deny("already_claimed");
+  return { ok: true, allocationId: seat.id, ...(seat.allocationUuid ? { allocationUuid: seat.allocationUuid } : {}) };
 }
 
 /**

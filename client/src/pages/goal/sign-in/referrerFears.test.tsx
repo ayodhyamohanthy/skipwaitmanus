@@ -34,7 +34,7 @@ import { GoalOtpSignIn } from "../referrer/GoalOtpSignIn";
 import Verify from "@/pages/Verify";
 
 const EMPLOYER_SEES = "What your employer sees: nothing from us. We send one code to this address and never contact your employer.";
-const SEEKERS_NEVER_SEE = "Seekers never see your name or work email.";
+const SEEKERS_NEVER_SEE = "Seekers never see your work email. They see your name and title only after you accept.";
 
 const ok = (body: unknown) => ({ ok: true, status: 200, url: "http://localhost/api", json: async () => body });
 
@@ -182,6 +182,7 @@ describe("REFER-fears-signin: GoalVerify", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(<QueryClientProvider client={client}><Verify /></QueryClientProvider>);
     await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Wipro/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     const field = container.querySelector("#goal-verify-email") as HTMLElement;
     expectFearsBesideField(container, field);
@@ -196,5 +197,14 @@ describe("REFER-fears-signin copy boundary", () => {
     expect(REFER_DOOR.fears.employerSees).toBe(EMPLOYER_SEES);
     expect(REFER_DOOR.fears.seekersNeverSee).toBe(SEEKERS_NEVER_SEE);
     expect(EMPLOYER_RULES_POINTS).toHaveLength(5);
+  });
+
+  it("states the after-accept rule and carries no absolute name promise (D-7000000)", () => {
+    for (const line of [SEEKERS_NEVER_SEE, REFER_DOOR.fears.seekersNeverSee, REFER_DOOR.emailNote]) {
+      expect(line).toMatch(/after you accept/i);
+      expect(line).not.toMatch(/never see your name/i);
+      expect(line).not.toMatch(/name and work email never/i);
+    }
+    expect(REFER_DOOR.emailNote).toContain("work email");
   });
 });

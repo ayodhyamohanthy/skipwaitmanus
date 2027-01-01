@@ -7,9 +7,10 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import EmailReviewAction from "../../EmailReviewAction";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
+/** D-1017: the employer-policy door comes before the work-email sign-in (D-508 (5)). */
+const doorHref = (path: string) => `/refer?returnTo=${encodeURIComponent(path)}`;
 const { authState, go, routeToken, sentryMock } = vi.hoisted(() => ({
   authState: { isSignedIn: true, isLoaded: true },
   go: vi.fn(),
@@ -71,7 +72,7 @@ describe("Goal /email-review signed-out safety", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<EmailReviewAction />);
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
-    expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
+    expect(signIn.getAttribute("href")).toBe(doorHref("/email-review/tok-1"));
     // D-838: the only signed-out request is the public referrer passkey availability probe.
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
@@ -86,14 +87,14 @@ describe("Goal /email-review states", () => {
     expect(screen.queryByText("Use your company email.")).toBeNull();
   });
 
-  it("keeps the link behind work-email sign-in with canonical referrerSignInHref", async () => {
+  it("keeps the link behind the employer-policy door", async () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<EmailReviewAction />);
     expect(await screen.findByText("Use your company email.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
+    expect(link.getAttribute("href")).toBe(doorHref("/email-review/tok-1"));
     // D-838: the only signed-out request is the public referrer passkey availability probe.
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
@@ -109,7 +110,7 @@ describe("Goal /email-review states", () => {
   it("records an accept only after the ethics line is confirmed", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith("/decision")) return ok({ status: "approved", vouchBasis: "profile_match", replayed: false });
-      return ok({ review: { ready: true } });
+      return ok({ review: { ready: true, requestId: 42 } });
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<EmailReviewAction />);
@@ -130,6 +131,28 @@ describe("Goal /email-review states", () => {
     const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
     expect(String(decision?.[0])).toContain("/api/referrer-review-links/tok-1/decision");
     expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }));
+    // REFER-email-review-post-accept: the accepted state continues to the private conversation.
+    expect(screen.getByText("You can now continue privately with this Job Seeker.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Message Job Seeker/ }));
+    expect(go).toHaveBeenCalledWith("/conversation/42?from=inbox");
+    go.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Open My Company Inbox" }));
+    expect(go).toHaveBeenCalledWith("/inbox");
+  });
+
+  it("offers only Open My Company Inbox after accepting when the review payload carries no request id", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/decision")) return ok({ status: "approved", vouchBasis: "profile_match", replayed: false });
+      return ok({ review: { ready: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
+    expect(await screen.findByText("Request accepted.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Message Job Seeker/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open My Company Inbox" }));
     expect(go).toHaveBeenCalledWith("/inbox");
   });
@@ -148,11 +171,38 @@ describe("Goal /email-review states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
     expect((await screen.findByRole("alert")).textContent).toContain("You already accepted this request with a different answer");
     expect(screen.queryByText("Request accepted.")).toBeNull();
+    // REFER-email-review-decision-error-title (D-3101): the link loaded and showed the review; the failed decision
+    // names itself and never tells the referrer the link is unavailable.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("We could not record your decision");
+    expect(screen.queryByText("Review link unavailable")).toBeNull();
     expect(screen.getByText("If your decision went through, it’s in My Company Inbox.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
     expect((screen.getByRole("radio", { name: "I know their work" }) as HTMLInputElement).checked).toBe(true);
     expect(decisions).toBe(1);
+  });
+
+  it("a pending decision shows a recording state, never the initial-load copy", async () => {
+    let releaseDecision: () => void = () => {};
+    const decisionGate = new Promise<void>(resolve => { releaseDecision = resolve; });
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/decision")) { await decisionGate; return ok({ status: "approved", replayed: false }); }
+      return ok({ review: { ready: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
+    // REFER-email-review-deciding-state (D-5600): while the decision POST is in flight the page says the decision
+    // is being recorded and no second press is needed; it never shows the initial-load frame's copy.
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Recording your decision…");
+    expect(screen.queryByText("Opening private review…")).toBeNull();
+    expect(screen.queryByText("No decision is recorded until you press a confirmation button.")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("No second press is needed");
+    releaseDecision();
+    expect(await screen.findByText("Request accepted.")).toBeTruthy();
   });
 
   it("records a decline with its reason, referral-only copy, and no unapproved disclosure", async () => {
@@ -167,6 +217,7 @@ describe("Goal /email-review states", () => {
     const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
     expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "declined", declineReason: "timing" }));
     expect(screen.getByText("This referral request remains open to other verified colleagues.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Message Job Seeker/ })).toBeNull();
     expect(screen.queryByText(/without your name/i)).toBeNull();
     expect(screen.queryByText(/\bask\b/i)).toBeNull();
   });
@@ -245,5 +296,28 @@ describe("Goal /email-review states", () => {
     render(<EmailReviewAction />);
     expect(await screen.findByText("This review was already decided")).toBeTruthy();
     expect(screen.getByText("Review link unavailable")).toBeTruthy();
+  });
+
+  it.each([
+    [400, "This private review link is invalid"],
+    [409, "This private review link is unavailable"],
+    [410, "This review was already decided"],
+  ] as const)("an invalid or unavailable review link (%i) shows the server reason and a working link to My Company Inbox", async (status, reason) => {
+    vi.stubGlobal("fetch", vi.fn(async () => fail(status, { error: reason })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("a missing review token offers a plain next step to My Company Inbox", async () => {
+    routeToken.value = "";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("Review link unavailable")).toBeTruthy();
+    const inbox = screen.getByRole("link", { name: "Open My Company Inbox" });
+    expect(inbox.getAttribute("href")).toBe("/inbox");
   });
 });

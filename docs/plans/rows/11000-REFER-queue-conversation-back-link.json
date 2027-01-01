@@ -1,0 +1,28 @@
+{
+  "id": "REFER-queue-conversation-back-link",
+  "title": "A conversation opened from the Referral queue /queue (a claimed request row, Read next request, the J/K move, accepting a request, or a /queue?request=<id> link from /referrer-home) navigates to /conversation/<id>?from=inbox, so ReferralConversation makes its back link say 'Inbox' and go to /inbox (the conversations inbox) instead of the Referral queue /queue the referrer came from — drop ?from=inbox from the queue's six conversation navigations, label a /queue return truthfully, with red-first pins (D-11000, D-853, D-1356, D-153, D-437, D-434, D-200, D-085)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-queue-conversation-back-link.md",
+  "tier": 2,
+  "lane": "refer-queue-conversation-back-link",
+  "branch": "agent/queue/refer-queue-conversation-back-link",
+  "status": "done",
+  "syncedTo": "D-11000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/MyCompanyInbox.tsx",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/referralConversation.test.tsx",
+    "client/src/pages/myCompanyInbox.auth.test.tsx",
+    "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+    "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+    "client/src/pages/myCompanyInbox.vouch.test.tsx",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "e2e/mobile-install-release.e2e.ts",
+    "e2e/mobile-v2-release.e2e.ts",
+    "docs/plans/REFER-queue-conversation-back-link.md",
+    "docs/plans/rows/11000-REFER-queue-conversation-back-link.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept), 29 Dec 2026, origin/main 65b48e654; code read. Evidence: client/src/pages/MyCompanyInbox.tsx:269 (/queue?request=<id> auto-open of a claimed/non-pending row), :305 (accepted() after accepting), :375 (J/K keyboard move), :496 (Read next request), :513 (row tap on a claimed row) and :544 (detail pane next/previous) all call go(`/conversation/${id}?from=inbox`). client/src/pages/ReferralConversation.tsx:29-33 computes returnPath = new URLSearchParams(search).get('from') === 'inbox' ? '/inbox' : role === 'referrer-pending' || role === 'referrer-claimed' ? '/queue' : '/requests'; client/src/pages/conversation/ReferrerConversation.tsx:206-209 renders the back link href={returnPath} with {returnPath === '/inbox' ? 'Inbox' : 'All requests'}, and the passed/stepped-back/colleague-held/closed states repeat the same returnPath link (:303). client/src/App.tsx:347-348 routes /inbox to UnifiedInbox and /queue to MyCompanyInbox; the queue's own detail pane back link is phoneBack={{ href: '/queue', label: 'Referral queue' }} (MyCompanyInbox.tsx:622). So a referrer who opens a claimed request on /queue, or accepts one there, lands on a conversation whose Back says 'Inbox' and goes to /inbox, not the Referral queue they came from. D-853 (row REFER-conversation-back-link 1281, done) says: a referrer returns to the queue when a link carries no from=inbox; an Inbox-opened conversation returns to the Inbox for both roles (ReferralConversation.tsx:29-30), yet the queue page marks every conversation it opens as Inbox-opened. Existing pins: myCompanyInbox.auth.test.tsx:124,151, myCompanyInbox.acceptStep.test.tsx:112, myCompanyInbox.goalReview.test.tsx:289,404,413 and myCompanyInbox.vouch.test.tsx:70,78,86 assert go('/conversation/<id>?from=inbox'); referralConversation.test.tsx:304-352 pins the D-853 rule. Not covered (29 Dec 2026, origin/main 65b48e654; rows, decisions and open PR files checked): REFER-conversation-back-link (D-853, done) added the role-aware return path but left the queue's from=inbox; REFER-queue-request-return / REFER-queue-bare-verify-return (D-1356, D-2002) cover the queue's sign-in/verify return URLs; REFER-conversation-unverified-gate (D-1407, done) keeps ?from=inbox through /verify; no row, packet, decision or open PR names the queue-to-conversation from=inbox mark or the Inbox label on a queue-opened conversation. Fix per packet docs/plans/REFER-queue-conversation-back-link.md: remove ?from=inbox from the six conversation navigations in MyCompanyInbox.tsx (:269, :305, :375, :496, :513, :544) so a queue-opened conversation uses the D-853 referrer return /queue, leaving the Inbox rows (inboxThreads.ts:142) and /verify returns unchanged; label the /queue back link 'Referral queue' in ReferrerConversation.tsx:209 (keep Inbox for /inbox and All requests for /requests); red-first pins update the four myCompanyInbox.* suites to the no-query path and add a referralConversation.test.tsx case for Referral queue -> /queue without from=inbox, keeping the from=inbox -> Inbox and seeker /requests pins green. No server, API, schema, migration, switch, environment key, dependency, price, money, login rule, identity, privacy, legal text, route or ranking-order change. Packet docs/plans/REFER-queue-conversation-back-link.md."
+}

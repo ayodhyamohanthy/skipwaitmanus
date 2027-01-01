@@ -1,0 +1,28 @@
+{
+  "id": "SHARE-card-link",
+  "title": "The seeker's \"Share the win?\" card pastes their own company-named share link again (create, reuse, turn off), instead of the bare homepage that unfurls as the generic card (#97)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SHARE-card-link.md",
+  "tier": 2,
+  "lane": "share-card-link",
+  "branch": "agent/queue/share-card-link",
+  "status": "todo",
+  "syncedTo": "D-1250",
+  "dependsOn": [],
+  "owns": [
+    "server/db.ts",
+    "server/privateReferralRoutes.ts",
+    "server/smartPitchAndShareCards.test.ts",
+    "shared/shareWinCard.ts",
+    "shared/shareWinCard.test.ts",
+    "client/src/components/thread/ShareWinCard.tsx",
+    "client/src/components/thread/shareWinCard.test.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "design/goal-ui/content.json",
+    "design/goal-ui/captures/share-card-link/",
+    "docs/plans/SHARE-card-link.md",
+    "docs/plans/tasks/1467-SHARE-card-link.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-1250: SHARE-unfurl-company made /share-card/:token unfurl naming the company (PR #4835, live), but no screen has created a share card since c8f99e4ae (7 Oct 2026; no decision retired them), and the live seeker win card (VITE_SHARE_WIN_CARD true, ShareWinCard on every accepted conversation) copies text ending in a bare https://skipwait.me (shared/shareWinCard.ts:38), which unfurls as the homepage card #97 is about. Build per packet: getOrCreateReferralShareCard (server/db.ts:5729) keeps the active token (today every call rotates it, line 5732) and issues a new one only after a revoke; signed-in GET /api/referral-share-cards/:requestId answers {active, shareUrl} private no-store; the card's Copy for LinkedIn/Copy link make or reuse the seeker's link and Turn off link revokes it, seeker only, goal primitives, loading/offline/error states, consent-respecting copy/turn-off events. Live leg: a demo seeker's link unfurls 'Referral accepted at <Company> — skipwait.me' on the exact release (moved here from SHARE-unfurl-company). No new switch, env key, schema, migration, dependency, price, money, login, identity, privacy-text or legal-text change; public card facts unchanged."
+}

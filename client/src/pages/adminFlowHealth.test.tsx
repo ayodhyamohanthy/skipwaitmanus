@@ -7,7 +7,7 @@ import AdminFlowHealth from "./AdminFlowHealth";
 import "./goal/admin-ops/GoalAdminFlowHealth";
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
   SignInButton: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -60,7 +60,7 @@ const baseline = {
     { companyDomain: "acme.com", verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0, waitingAsks: 1 },
     { companyDomain: "beta.com", verifiedReferrers: 2, availableReferrers: 0, pausedOrFull: 2, waitingAsks: 0 },
   ],
-  demand: [{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 3, verifiedReferrers: 3 }],
+  demand: [{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 3, verifiedReferrers: 3, availableReferrers: 3, pausedOrFull: 0 }],
   externalReferrers: { activeLast7Days: 2, activeInWindow: 4, excludedOperatorDomains: ["skipwait.me"] },
   subscribers: { paid: 3, trialing: 1, byPlan: [{ plan: "momentum", count: 2 }, { plan: "keep_warm", count: 1 }] },
   dataQuality: [{ id: "asks_without_transition", label: "Asks with no state-machine record", count: 2, hint: "Audit that ask on its next read." }],
@@ -83,16 +83,16 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     // Durations with their sample size, and no invented number when unsampled.
     expect(screen.getByText("Median time to first decision")).toBeTruthy();
     expect(screen.getByText("40 h")).toBeTruthy();
-    expect(screen.getByText("2 asks with an accept or pass.")).toBeTruthy();
-    // Coverage, including the paused-or-full column and the D-037 supply caption.
+    expect(screen.getByText("2 asks with an accept, pass or decline.")).toBeTruthy();
+    // Coverage, including the paused-or-full column and the D-064 3×3 supply caption.
     expect(screen.getByText("Verified coverage by company")).toBeTruthy();
     // acme.com appears in coverage, demand and the funnel's own coverage gaps — assert presence, not uniqueness.
     expect(screen.getAllByText("acme.com").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("beta.com")).toBeTruthy();
     expect(screen.getByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
     // Subscribers by plan and the excluded operator domain.
-    expect(screen.getByText("momentum").parentElement?.textContent).toMatch(/^momentum\s+2$/);
-    expect(screen.getByText("keep warm").parentElement?.textContent).toMatch(/^keep warm\s+1$/);
+    expect(screen.getByText("Momentum").parentElement?.textContent).toMatch(/^Momentum\s+2$/);
+    expect(screen.getByText("Keep warm").parentElement?.textContent).toMatch(/^Keep warm\s+1$/);
     // The excluded operator domain stays visible independently of the wordmark.
     expect(screen.getByText("skipwait.me").closest("li")?.textContent).toBe("skipwait.me");
     // Data quality is named, never a bare number.
@@ -108,6 +108,17 @@ describe("administrator flow-health baseline panel (D-018)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText(/The baseline is unavailable in this session/)).toBeTruthy());
     expect(screen.queryByText("Week of")).toBeNull();
+  });
+
+  it("states the in-force paid-plan rule on the Paid plans metric, not the old 'any plan other than Free' rule (D-1315)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/api/admin/revenue")) return { ok: true, json: async () => ({ revenue: { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: "" } }) };
+      return { ok: true, json: async () => ({ health, baseline }) };
+    }));
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Paying subscribers")).toBeTruthy());
+    expect(screen.queryByText("Any plan other than Free.")).toBeNull();
+    expect(screen.getByText("A paid plan in force now: an active plan or a cancelled one still inside its paid term.")).toBeTruthy();
   });
 
   it("leaves the reverse trial out while it is not on offer, unless a wallet is inside one anyway (D-051)", async () => {

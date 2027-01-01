@@ -1,4 +1,4 @@
-// CIRCLE-backend (D-476, migration 0165): the dark Trusted Referral Circles API.
+// CIRCLE-backend (D-476, migration 0165): Trusted Referral Circles API (on: shared/clientRouteFlags.ts:7).
 // While REFERRAL_CIRCLES_ENABLED is false every path answers 404 before identity,
 // body parsing or storage work. A signed-in person creates, joins, rotates an invite,
 // leaves and lists aggregate-only coverage. Bodies and responses use the shared
@@ -92,7 +92,7 @@ export function createReferralCirclesFeatureGate(enabled: () => boolean = () => 
   };
 }
 
-/** Production gate for the shared switch (REFERRAL_CIRCLES_ENABLED=false). */
+/** Production gate for the shared switch (REFERRAL_CIRCLES_ENABLED=true in shared/clientRouteFlags.ts; false is the one-line rollback). */
 export const referralCirclesFeatureGateMiddleware: RequestHandler = createReferralCirclesFeatureGate();
 
 function circleIdParam(raw: unknown): number | undefined {

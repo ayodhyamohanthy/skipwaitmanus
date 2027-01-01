@@ -348,21 +348,25 @@ export async function refundBandedPurchaseTx(
     const level = parts[1] as ReferralLevel;
     const granted = purchase.tokenCount;
 
-    // Sum debits spent against this purchase
-    const debits = await db.listTransactions({
+    // Net what was spent against this purchase after reversal rows (a withdrawal or expiry that
+    // returned the unit to the balance), and count only negative revocation rows as prior
+    // revocations; a +1 reversal row is not a revocation.
+    const purchaseLedgerRows = await db.listTransactions({
       creditGrantId: purchase.id,
-      kind: "credit_spend",
     });
-    const spentUnits = debits.reduce((sum, d) => sum + Math.abs(d.tokenCount), 0);
+    const spentUnits = purchaseLedgerRows
+      .filter(row => row.kind === "credit_spend")
+      .reduce((sum, row) => sum + Math.abs(row.tokenCount), 0);
+    const reversedUnits = purchaseLedgerRows
+      .filter(row => row.reversesTransactionId != null && (row.kind === "withdrawal_refund" || row.kind === "expiry_refund"))
+      .reduce((sum, row) => sum + Math.max(0, row.tokenCount), 0);
+    const netSpentUnits = Math.max(0, spentUnits - reversedUnits);
 
-    // Sum prior refunds against this purchase
-    const priorRefunds = await db.listTransactions({
-      creditGrantId: purchase.id,
-      kind: "withdrawal_refund",
-    });
-    const priorRevokedUnits = priorRefunds.reduce((sum, r) => sum + Math.abs(r.tokenCount), 0);
+    const priorRevokedUnits = purchaseLedgerRows
+      .filter(row => row.kind === "withdrawal_refund" && row.reversesTransactionId == null && row.tokenCount < 0)
+      .reduce((sum, row) => sum + Math.abs(row.tokenCount), 0);
 
-    const availableUnspent = Math.max(0, granted - spentUnits - priorRevokedUnits);
+    const availableUnspent = Math.max(0, granted - netSpentUnits - priorRevokedUnits);
     const revokedUnits = availableUnspent; // revoke whatever unspent remains
 
     if (revokedUnits > 0) {
@@ -387,8 +391,8 @@ export async function refundBandedPurchaseTx(
       totalRevoked += revokedUnits;
     }
 
-    // Shortfall check: if spent units prevented full revocation
-    if (spentUnits > 0) {
+    // Shortfall check: if net spent units prevented full revocation
+    if (netSpentUnits > 0) {
       await db.enqueueReview({
         reason: "partial_refund_already_spent",
         metadata: {
@@ -396,7 +400,7 @@ export async function refundBandedPurchaseTx(
           refundId: input.refundId,
           level,
           granted,
-          spent: spentUnits,
+          spent: netSpentUnits,
           revoked: revokedUnits,
         },
       });

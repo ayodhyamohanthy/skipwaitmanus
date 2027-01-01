@@ -142,7 +142,8 @@ describe("CompanyDemandLine", () => {
     flag.access = { status: "unverified", access: { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null } };
     const unverified = renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
     const line = await screen.findByTestId("company-demand-line");
-    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify");
+    // REFER-verify-company-context (D-1012): the unverified help link keeps the company it came from.
+    expect(within(line).getByRole("link").getAttribute("href")).toBe("/verify?company=acme.com");
     unverified.unmount();
     flag.access = { status: "verified", access: { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false } };
     renderInRouter(<CompanyDemandLine {...lineProps} companyDomain="acme.com" />);
@@ -228,6 +229,15 @@ describe("CompanyDemandList", () => {
     expect(employee.getAttribute("href")).toBe("/refer");
     await userEvent.click(employee);
     expect(flag.events).toEqual(["demand_help_clicked"]);
+  });
+
+  it("gives the demand entry and seeker help links a 44px phone hit area (SEEKER-touch-targets)", async () => {
+    flag.publicOn = true;
+    respond(200, { companies: [countEntry("acme", "Acme", 5)] });
+    renderInRouter(<CompanyDemandList />);
+    const list = await screen.findByTestId("company-demand-list");
+    expect(within(list).getAllByRole("link")[0].className).toContain("g-hit");
+    expect(screen.getByRole("link", { name: /Request a referral with a job link/ }).className).toContain("g-hit");
   });
 
   it("follows the signed-in referrer verdict on the demand-list employee line (D-940)", async () => {

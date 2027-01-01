@@ -1,0 +1,28 @@
+{
+  "row": "RULES-post",
+  "packet": "docs/plans/RULES-referrer-posts.md",
+  "syncedTo": "D-517",
+  "status": "done",
+  "epic": "ROADMAP",
+  "id": "RULES-post",
+  "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",
+  "tier": 1,
+  "lane": "referrer-post-rules",
+  "branch": "agent/queue/rules-post-20261214",
+  "dependsOn": [
+    "RULES-schema"
+  ],
+  "owns": [
+    "docs/plans/RULES-referrer-posts.md",
+    "docs/plans/assignments.json",
+    "server/opportunityAskRulesStore.ts",
+    "server/opportunityAskRulesStore.test.ts",
+    "server/privateReferralRoutes.ts",
+    "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+    "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+    "client/src/components/opportunities/MyOpenings.tsx"
+  ],
+  "priority": "P0",
+  "priorityBy": "D-517",
+  "note": "Owner D-517. Zero rules keeps today's D-022 flow."
+}

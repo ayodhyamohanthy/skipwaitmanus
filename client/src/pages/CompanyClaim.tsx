@@ -5,7 +5,10 @@ import { CompanyResponseSignalView } from "@/components/explore/CompanyResponseS
 import { BadgeCheck } from "lucide-react";
 import { PublicHeader } from "@/components/nav/PublicNav";
 import { useAuth } from "@/_core/auth";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
+import { applySeo } from "@/lib/seo";
+import { staticSignInHref } from "@/lib/staticSignInHref";
+import { publicRoute } from "@shared/publicRoutes";
 import content from "../../../design/goal-ui/content.json";
 const copy = content.claimCompany;
 export const companyClaimVisible = () => import.meta.env.VITE_COMPANY_CLAIM === "true";
@@ -52,12 +55,25 @@ export default function CompanyClaim() {
     void call<Dashboard>(`dashboard/${encodeURIComponent(params.slug)}`).then(value => { if (active) setDashboard(value); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : copy.error); });
     return () => { active = false; };
   }, [isDashboard, isSignedIn, params?.slug]);
+  // QUALITY-newer-routes-identity (D-1054): /company/claim keeps its registry route's title, description, canonical
+  // and noindex after hydration (the home shell title no longer sticks); the private dashboard names itself and
+  // never claims the home canonical. Copy, API calls, sign-in and the claim flow are unchanged.
+  useEffect(() => {
+    if (isDashboard) {
+      const name = dashboard?.company.name;
+      applySeo({ title: name ? `${name} · Company dashboard` : "Company dashboard", path: window.location.pathname, canonicalUrl: null, robots: "noindex, nofollow" });
+      return;
+    }
+    if (!companyClaimVisible()) { applySeo({ title: "Page not available", path: "/company/claim", canonicalUrl: null, robots: "noindex, nofollow" }); return; }
+    const route = publicRoute("/company/claim");
+    if (route) applySeo({ title: route.title, description: route.description, path: route.route, robots: "noindex, follow" });
+  }, [isDashboard, dashboard?.company.name]);
   // SCORECARD-employer-claim (owner, 21 Dec 2026): the employer's first page was a bespoke marketing
   // frame - its own header, an all-caps eyebrow, three stacked benefit cards, a "what we never show you"
   // block, and the work-email form last. It now sits on the one public reading frame, with the next step
   // (verify the work email) first and the explanation below it. Same words, same API, no new promise.
   if (!companyClaimVisible()) return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-    <PublicHeader width="reading" current="/company/claim" />
+    <PublicHeader width="reading" current="/company/claim" signInHref={staticSignInHref("/company/claim")} />
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-5 py-10 outline-none">
       <h1 className="text-g-display font-semibold tracking-[-0.03em]">Page not available</h1>
       <p className="mt-3 text-g-body text-g-ink-2"><Link href="/for-companies" className="underline decoration-g-control-edge underline-offset-[3px]">{copy.label}</Link></p>
@@ -78,7 +94,7 @@ export default function CompanyClaim() {
   const company = dashboard?.company;
   const signal = dashboard?.signal;
   return <div className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink" data-testid="company-claim">
-    <PublicHeader width="reading" current="/company/claim" />
+    <PublicHeader width="reading" current="/company/claim" signInHref={staticSignInHref("/company/claim")} />
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 outline-none">
       <p className="font-g-mono text-g-badge uppercase tracking-[0.14em] text-g-ink-3">{isDashboard ? copy.dashboard : copy.label}</p>
       <h1 className="mt-2 max-w-[620px] text-[32px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">{company?.name ?? (isDashboard ? copy.dashboard : copy.title)}</h1>
@@ -88,7 +104,7 @@ export default function CompanyClaim() {
       <section className="mt-8 rounded-g-tile border border-g-hairline bg-g-surface p-5">
         {!isSignedIn ? <div>
           <p className="text-g-body leading-[1.6] text-g-ink-2">{copy.signin}</p>
-          <p className="mt-2 text-g-meta text-g-ink-2">Want to give referrals instead? <Link href={referrerSignInHref()} className="font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Verify your work email</Link></p>
+          <p className="mt-2 text-g-meta text-g-ink-2">Want to give referrals instead? <Link href={referDoorHref()} className="g-hit font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Verify your work email</Link></p>
           <div className="mt-4"><SeekerSignIn returnTo={window.location.pathname} /></div>
         </div> : isDashboard ? <div>
           {!dashboard && !error ? <p role="status" className="text-g-body text-g-ink-2">{copy.loading}</p> : null}

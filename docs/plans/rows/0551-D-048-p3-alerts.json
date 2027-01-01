@@ -1,0 +1,24 @@
+{
+  "id": "D-048-p3-alerts",
+  "title": "W5 /alerts notifications and saved alerts",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-account.md",
+  "tier": 2,
+  "lane": "d048-alerts",
+  "branch": "agent/queue/d048-alerts",
+  "status": "done",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-account",
+    "D-048-F-goal-check"
+  ],
+  "owns": [
+    "client/src/pages/Alerts.tsx",
+    "client/src/pages/goal/alerts/**",
+    "client/src/pages/alertsGoal.test.tsx",
+    "design/goal-ui/captures/alerts/**"
+  ],
+  "note": "Implementation row from the D-048-account.md packet (AYO-11 design lane). flag: goalSurfaceOn('alerts'); QA live pixels Oct 23 show kit styling (blue pill/underline/lavender cards) - hierarchy rebuild, not recolor. Controlled-test expectations (Main, Oct 23): a partial-fail mark-all-read posts only the remaining unread with a re-entry block; add controlled offline/retry with a sanitized error and in-flight payload assertions. In flight as #573 (draft, dark); row registered by the account packet per the split; branch corrected to the worker PR's actual head.",
+  "epic": "D-048-p3"
+}

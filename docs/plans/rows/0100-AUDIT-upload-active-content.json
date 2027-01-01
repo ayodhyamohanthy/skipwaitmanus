@@ -1,0 +1,22 @@
+{
+  "id": "AUDIT-upload-active-content",
+  "title": "Refuse résumé files with macros or scripts and strip image metadata, behind UPLOAD_ACTIVE_CONTENT_CHECK (off), no new dependency",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GAPS-dec9.md",
+  "tier": 1,
+  "lane": "audit-upload-active-content",
+  "branch": "agent/queue/audit-upload-active-content",
+  "status": "done",
+  "syncedTo": "D-519",
+  "dependsOn": [],
+  "owns": [
+    "server/documentValidation.ts",
+    "server/documentValidation.test.ts",
+    "server/documentChecks/",
+    "server/fixtures/documents/",
+    "server/privateReferralRoutes.ts",
+    "docs/plans/GAPS-dec9.md"
+  ],
+  "note": "Packet B2-3. Reproduce first, then fix.",
+  "epic": "GAPS-dec9"
+}

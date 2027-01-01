@@ -15,10 +15,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 import { setDeviceNativeForTests } from "@/lib/deviceNative";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const { go, getToken, authState, accessState } = vi.hoisted(() => ({
+const { go, getToken, authState, accessState, searchState } = vi.hoisted(() => ({
   authState: { signedIn: true },
+  searchState: { value: "" },
   accessState: {
     status: "verified" as "verified" | "unverified",
     access: {
@@ -59,7 +59,7 @@ vi.mock("wouter", () => ({
     </a>
   ),
   useLocation: () => ["/queue", go],
-  useSearch: () => "",
+  useSearch: () => searchState.value,
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
   useReferrerAccess: () => accessState,
@@ -219,6 +219,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   authState.signedIn = true;
+  searchState.value = "";
   accessState.status = "verified";
   accessState.access = { verified: true, domain: "quillmint.example", companyName: "Quillmint", companyInitials: "Q" };
   setDeviceNativeForTests(null);
@@ -285,7 +286,7 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
     expect(vibrate).not.toHaveBeenCalled();
   });
 
@@ -293,7 +294,8 @@ describe("Quillmint company inbox goal review", () => {
     stubFetch({ requests: [baseItem, secondItem] });
     await openFirstAsk();
     fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
-    expect(screen.getByTestId("goal-sheet")).toBeTruthy();
+    // PERF-phone-budget-2500-next: the pass sheet loads on demand, so wait for its chunk.
+    expect(await screen.findByTestId("goal-sheet")).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "j" });
     expect(document.getElementById("ask-role")?.textContent).toBe("Product Designer");
@@ -352,29 +354,54 @@ describe("Quillmint company inbox goal review", () => {
     const fetchMock = stubFetch();
     render(<Queue />);
     const action = await screen.findByRole("link", { name: "Use company email" });
-    expect(action.getAttribute("href")).toBe(referrerSignInHref("/queue"));
-    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("href")).toBe("/refer?returnTo=%2Fqueue");
     expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 
-  it("sends a signed-in unverified referrer to /verify from the Add work email action", async () => {
+  it("sends a signed-in unverified referrer to /verify with the queue as the return target from the Add work email action", async () => {
     accessState.status = "unverified";
     accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
     const fetchMock = stubFetch();
     render(<Queue />);
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
-    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).toHaveBeenCalledWith("/verify?returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/verify");
     expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
+  });
+
+  it("keeps the waiting request through /verify when the queue link carries ?request=<n>", async () => {
+    searchState.value = "?request=901";
+    accessState.status = "unverified";
+    accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
+    const fetchMock = stubFetch();
+    render(<Queue />);
+    expect(await screen.findByText("Verify your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify?returnTo=%2Fqueue%3Frequest%3D901");
+    expect(go).not.toHaveBeenCalledWith("/verify");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
+  });
+
+  it.each(["0", "abc", "-5", "1.5"])("keeps the queue through /verify when the queue link's request value %s is invalid", async value => {
+    searchState.value = `?request=${value}`;
+    accessState.status = "unverified";
+    accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
+    stubFetch();
+    render(<Queue />);
+    expect(await screen.findByText("Verify your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify?returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/verify");
   });
 
   it("hands a successful acceptance directly to its private conversation", async () => {
     stubFetch();
     await openFirstAsk();
     acceptThroughStep();
-    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41"));
   });
 
   it("hands a successful acceptance to its private conversation even while the inbox refresh is still pending", async () => {
@@ -383,7 +410,7 @@ describe("Quillmint company inbox goal review", () => {
     acceptThroughStep();
 
     await waitFor(() =>
-      expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox")
+      expect(go).toHaveBeenCalledWith("/conversation/41")
     );
     expect(
       fetchMock.mock.calls.filter(([url]) =>
@@ -405,7 +432,10 @@ describe("Quillmint company inbox goal review", () => {
     })));
     const decision = fetchMock.mock.calls.find(([url]) => String(url).includes("/one-click-review"));
     expect(JSON.parse(String(decision?.[1]?.body))).not.toHaveProperty("ethicsConfirmed");
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/credits/"))).toBe(false);
+    // D-222: the shell now reads the balance on this route, so a pass is judged on what it must
+    // never do - spend, buy or open a purchase. Only the read is allowed through.
+    const creditCalls = fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes("/credits/"));
+    expect(creditCalls.filter(url => !url.startsWith("/api/credits/summary"))).toEqual([]);
     expect(vibrate).not.toHaveBeenCalled();
   });
 

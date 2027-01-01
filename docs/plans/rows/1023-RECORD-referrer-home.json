@@ -1,0 +1,27 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/STICKY-homes.md",
+  "syncedTo": "D-557",
+  "status": "done",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "priority": "P1",
+  "priorityBy": "D-552",
+  "id": "RECORD-referrer-home",
+  "title": "My referral record: the referrer's private home with people referred, their outcomes, the employer bonus tracker and waiting demand at their company (D-552)",
+  "lane": "record-referrer-home",
+  "branch": "agent/queue/record-referrer-home",
+  "owns": [
+    "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/components/referrer-record/",
+    "shared/referrerRecord.ts",
+    "shared/referrerRecord.test.ts",
+    "server/referrerRecordRoutes.ts",
+    "server/referrerRecordRoutes.test.ts",
+    "server/_core/index.ts",
+    "docs/plans/STICKY-homes.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-552, packet docs/plans/STICKY-homes.md (RECORD). No new schema: compose accepted/Referred requests (D-038), outcome rows when that switch is on, sourced bonus facts (D-099; payable date only when the fact states a payout period) and banded waiting demand (D-086 floor of 3). SkipWait never pays referrers (D-055). Private, step-up where the impact page asks, agent read under grant (D-443), empty/error/offline states, 1280/390 captures and live check (D-547). D-553 (3b): include the referrer's private hire rate (e.g. '3 of your 5 referrals were hired') from their own consented outcome reports, shown only to them, once OUTCOME-tracking is on."
+}

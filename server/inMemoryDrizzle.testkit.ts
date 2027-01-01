@@ -110,15 +110,27 @@ export function matches(condition: SQL | undefined, joined: Joined): boolean {
     case "<": return compared !== undefined && compared < 0;
     case "<=": return compared !== undefined && compared <= 0;
     case "in": return Array.isArray(right) && right.some(item => equal(left, item));
+    case "like": return typeof left === "string" && typeof right === "string" && likeMatches(left, right);
     default: return fail(`operator ${operator}`);
   }
 }
 
+/** MySQL LIKE under the default case-insensitive collation: `%` is any run, `_` is one character. */
+function likeMatches(value: string, pattern: string): boolean {
+  const body = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
+  return new RegExp(`^${body}$`, "is").test(value);
+}
+
 /** A `set` value: a plain cell, a column copy, or `col + n`. */
-function setValue(value: Cell | Column | SQL, row: Row, table: string): Cell {
-  if (is(value, Column)) return cellOf(value, new Map([[table, row]]));
+function setValue(value: Cell | Column | SQL, row: Row, table: string, key?: string): Cell {
+  // A column copy of the row being written resolves to the value it already holds. MySQL does the same for
+  // `SET updatedAt = updatedAt`, which is how a sighting moves lastSeenAt without registering as a change.
+  const own = () => (key === undefined ? null : row[key]);
+  if (is(value, Column)) return cellOf(value, new Map([[table, row]])) ?? own();
   if (!is(value, SQL)) return value;
-  const expression = significant(value).map(chunk => {
+  const chunks = significant(value);
+  if (chunks.length === 1 && is(chunks[0], Column)) return cellOf(chunks[0], new Map([[table, row]])) ?? own();
+  const expression = chunks.map(chunk => {
     const literal = textOf(chunk);
     if (literal !== undefined) return literal;
     const operand = operandOf(chunk, new Map([[table, row]]));
@@ -284,7 +296,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
         }
         if (duplicate && set) {
           // `values(col)` reads the row this statement tried to insert, so one multi-row upsert updates each duplicate to its own values.
-          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name); }
+          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name, key); }
           affectedRows += 2; continue;
         }
         rows.push(row); insertId = id; affectedRows += 1;
@@ -305,7 +317,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
       set: (values: { readonly [key: string]: Cell | Column | SQL | undefined }) => ({
         where: async (where?: SQL): Promise<WriteResult> => {
           const hits = rowsOf(name).filter(row => matches(where, new Map([[name, row]])));
-          for (const row of hits) for (const [key, cell] of Object.entries(values)) if (cell !== undefined) row[key] = setValue(cell, row, name);
+          for (const row of hits) for (const [key, cell] of Object.entries(values)) if (cell !== undefined) row[key] = setValue(cell, row, name, key);
           return [{ insertId: 0, affectedRows: hits.length }];
         },
       }),

@@ -1,8 +1,8 @@
 // D-094 item 2 (D-264 (2)): one honest line under the job-link field, shared
 // by the ask drawer and /ask. It says only what a preview we actually fetched
-// showed; it is text, never an input, and the field stays editable. Ships
-// silent because the switch in jobLinkPrefill.ts is false.
-import { GoalFieldError } from "@/components/goal";
+// showed; it is text, never an input, and the field stays editable. JOB_LINK_PREFILL_ENABLED
+// is true in jobLinkPrefill.ts:14; while it is false it ships silent.
+import { GoalFieldError } from "@/components/goal/GoalField";
 import { jobLinkLine, jobLinkMismatch, jobLinkPrefillEnabled, useJobLinkPreview, type JobLinkCompany } from "./jobLinkPrefill";
 
 export function JobLinkFromPosting({ url, company, companies }: { url: string; company: JobLinkCompany | null; companies?: readonly JobLinkCompany[] }) {

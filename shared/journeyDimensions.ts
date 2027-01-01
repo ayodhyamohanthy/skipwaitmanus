@@ -52,6 +52,17 @@ function hostOf(value: string): string | null {
   }
 }
 
+/**
+ * A host-list entry matches the host itself or a proper subdomain, never a substring of another host
+ * (ANALYTICS-journey-source-match): `t.me` does not match skipwait.me and `x.com` does not match netflix.com.
+ * An entry ending in `.` keeps its subdomain-prefix meaning; a single-label entry (`mastodon`) matches a label.
+ */
+function hostMatches(host: string, entry: string): boolean {
+  if (entry.endsWith(".")) return host.startsWith(entry) || host.includes("." + entry);
+  if (entry.includes(".")) return host === entry || host.endsWith("." + entry);
+  return host.split(".").includes(entry);
+}
+
 /** Same host as the page → internal; no referrer → direct; a known engine → search; a known network → social; anything else → referral. */
 export function classifySource(referrer: string | null | undefined, selfHost: string | null | undefined): JourneySource {
   if (typeof referrer !== "string" || referrer.trim() === "") return "direct";
@@ -59,15 +70,23 @@ export function classifySource(referrer: string | null | undefined, selfHost: st
   if (host === null) return "unknown";
   const self = (selfHost ?? "").toLowerCase().replace(/^www\./, "");
   if (self !== "" && host.replace(/^www\./, "") === self) return "internal";
-  if (SEARCH_HOSTS.some(entry => host.includes(entry))) return "search";
-  if (SOCIAL_HOSTS.some(entry => host === entry || host.includes(entry))) return "social";
+  if (SEARCH_HOSTS.some(entry => hostMatches(host, entry))) return "search";
+  if (SOCIAL_HOSTS.some(entry => hostMatches(host, entry))) return "social";
   return "referral";
 }
 
 /** One campaign label: lowercase, ASCII, at most 40 characters. Anything else is the none bucket. */
 export function normalizeLabel(value: string | null | undefined): string {
   if (typeof value !== "string") return NO_LABEL;
-  const cleaned = value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  // No regex dash trim: `-+$` (and the `^-+|-+$` alternation before it) backtracks quadratically on
+  // a long run of dashes followed by another character (CodeQL js/polynomial-redos on the signup
+  // capture path). The loop below is linear and keeps the same output.
+  const collapsed = value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+  let start = 0;
+  let end = collapsed.length;
+  while (start < end && collapsed[start] === "-") start += 1;
+  while (end > start && collapsed[end - 1] === "-") end -= 1;
+  const cleaned = collapsed.slice(start, end).slice(0, 40);
   return cleaned === "" ? NO_LABEL : cleaned;
 }
 

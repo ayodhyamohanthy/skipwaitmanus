@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { GoalButton, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
 import { applySeo } from "@/lib/seo";
 import { tokenReturnPath } from "@/lib/tokens";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { referDoorHref } from "@/lib/referrerSignIn";
 import { MONEY_SENTENCE_SHORT, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, PREMIUM_PAGE_DESCRIPTION } from "@shared/moneyCopy";
 import { REFERRERS_NEVER_PAY } from "@shared/referrerPurchases";
 import { useLocationSearch } from "../sign-in/useLocationSearch";
@@ -11,7 +11,7 @@ import { usePremiumPayment } from "./usePremiumPayment";
 import type { TokenRole } from "@/lib/tokens";
 
 export const GOAL_PAGE = { goalLine: "Get more referral requests." } as const;
-const LINK = "inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4";
+const LINK = "g-hit inline-flex min-h-11 items-center text-g-label text-g-ink underline underline-offset-4";
 
 export default function GoalPremium() {
   const search = useLocationSearch();
@@ -68,7 +68,7 @@ function PremiumFlow({ search }: { search: string }) {
       ? <GoalButton variant="primary" className="mt-4" disabledReason="Checking sign-in…">Checking sign-in…</GoalButton>
       : !auth.isSignedIn
         ? role === "referrer"
-          ? <GoalButton variant="primary" asChild className="mt-4"><Link href={referrerSignInHref(`/premium${search}`)}>Sign in to confirm payment</Link></GoalButton>
+          ? <GoalButton variant="primary" asChild className="mt-4"><Link href={referDoorHref(`/premium${search}`)}>Sign in to confirm payment</Link></GoalButton>
           : <GoalButton variant="primary" className="mt-4" onClick={() => auth.openSignIn({ returnTo: `/premium${search}` })}>Sign in to confirm payment</GoalButton>
         : <GoalButton variant="primary" asChild className="mt-4"><Link href={needsHelp ? "/support" : back}>{needsHelp ? "Get help with this payment" : recovery.state === "credited" ? "Use my referral requests" : "Continue"}</Link></GoalButton>;
   } else if (referrerOff) {

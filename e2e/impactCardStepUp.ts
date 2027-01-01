@@ -19,6 +19,11 @@ async function main(): Promise<void> {
       return identity ? { account: identity.account, ...(identity.sessionAmr ? { sessionAmr: identity.sessionAmr } : {}), ...(identity.sessionKey ? { sessionKey: identity.sessionKey } : {}) } : undefined;
     },
     recordActivity: async () => undefined,
+    // #7756: every fixture step-up comes from 127.0.0.1, so with the production limits they all shared one durable
+    // per-IP bucket (5 sends per 10 minutes) with each other and with the journeys that exercise the real step-up, and
+    // the sixth in any ten minutes answered 429 step_up_rate_limited. This is fixture setup, not the limiter under test
+    // (server/referrerStepUp.test.ts owns that), so the fixture does not spend the bucket.
+    consumeLimits: async () => undefined,
   }, () => undefined);
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }

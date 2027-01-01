@@ -6,9 +6,12 @@
 import { GoalBrandMark } from "../GoalBrandMark";
 import { GoalButton } from "../GoalButton";
 
-export function GoalErrorFallback({ screen, onRetry }: { screen: string; onRetry: () => void }) {
+export function GoalErrorFallback({ screen, onRetry, diagnostic }: { screen: string; onRetry: () => void; diagnostic?: string }) {
   return (
-    <main data-skipwait-screen={screen} data-goal-wrapper="error" className="g-scope flex min-h-dvh flex-col bg-g-canvas text-g-ink">
+    // BOUNDARY-diagnostic (owner, 27 Dec 2026): the boundary's own account of what it caught travels in the DOM, so a
+    // device run or a screenshot answers "which error was it" without a console attached. Name, truncated message and
+    // whether this tab had already spent its stale-chunk reload; never user content and never a URL with a token.
+    <main data-skipwait-screen={screen} data-goal-wrapper="error" data-error={diagnostic} className="g-scope flex min-h-dvh flex-col bg-g-canvas text-g-ink">
       <div className="px-6 pt-6 max-gdesk:px-4 max-gdesk:pt-4">
         <GoalBrandMark />
       </div>

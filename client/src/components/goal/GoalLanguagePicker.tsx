@@ -3,7 +3,7 @@
 // browser renders the endonym in its own script. It renders nothing while fewer than two languages are
 // visible ("unreviewed languages stay hidden", D-093), so today it is invisible in production by design.
 import { useAuth } from "@/_core/auth";
-import { selectableLanguages, useLanguage, setLanguage } from "@/lib/i18n";
+import { selectableLanguages, useLanguage, setLanguage } from "@/lib/i18nStore";
 import type { LanguageCode } from "@shared/languages";
 
 const CONTROL = "min-h-11 rounded-g-tile border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";

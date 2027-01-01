@@ -4,13 +4,13 @@ import { createChargebeePendingReconcile, PENDING_GRACE_MS, PENDING_MAX_AGE_MS, 
 
 const NOW = Date.parse("2026-10-14T10:00:00.000Z");
 const ctx = { nowMs: NOW, windowKey: "2026-10-14T10:00Z" };
-const row = (id: number, over: Partial<PendingPayment> = {}): PendingPayment => ({ id, hostedPageId: `hp_${id}`, checkoutIntentId: `intent_${id}`, amount: 9900, currency: "INR", ...over });
+const row = (id: number, over: Partial<PendingPayment> = {}): PendingPayment => ({ id, hostedPageId: `hp_${id}`, checkoutIntentId: `intent_${id}`, amount: 9900, currency: "INR", billingSite: "test", ...over });
 const paid = (id: number, over: Partial<ReconciledHostedPage> = {}): ReconciledHostedPage => ({ hostedPageId: `hp_${id}`, invoiceId: `inv_${id}`, passThruContent: `intent_${id}`, amount: 9900, currency: "INR", paid: true, ...over });
 
 function make(rows: PendingPayment[], pages: Record<string, ReconciledHostedPage | undefined | Error>, fulfillStatus = "credited") {
   const deps = {
     listPending: vi.fn(async () => rows),
-    retrieveHostedPage: vi.fn(async (id: string) => { const page = pages[id]; if (page instanceof Error) throw page; return page; }),
+    retrieveHostedPage: vi.fn(async (id: string, _site?: "test" | "live") => { const page = pages[id]; if (page instanceof Error) throw page; return page; }),
     fulfill: vi.fn(async () => ({ status: fulfillStatus })),
     markReview: vi.fn(async () => undefined),
     touch: vi.fn(async () => undefined),
@@ -32,6 +32,32 @@ describe("chargebee pending reconcile", () => {
     expect(await run(ctx)).toEqual({ processed: 1, failed: 0 });
     expect(deps.fulfill).toHaveBeenCalledWith({ eventId: "hosted_page:hp_1", hostedPageId: "hp_1", invoiceId: "inv_1", passThruContent: "intent_1", amount: 9900, currency: "INR" });
     expect(deps.alert).not.toHaveBeenCalled();
+  });
+
+  it("asks each pending row's own stamped site for its hosted page, live and test alike", async () => {
+    const { deps, run } = make([row(1, { billingSite: "live" }), row(2, { billingSite: "test" })], { hp_1: paid(1), hp_2: paid(2) });
+    expect(await run(ctx)).toEqual({ processed: 2, failed: 0 });
+    expect(deps.retrieveHostedPage.mock.calls).toEqual([["hp_1", "live"], ["hp_2", "test"]]);
+  });
+
+  it("never queries any site for a pending row with no billing-site stamp; it stays explicitly unverifiable", async () => {
+    const { deps, run } = make([row(1, { billingSite: null }), row(2, { billingSite: null }), row(3, { billingSite: null })], { hp_1: paid(1), hp_2: paid(2), hp_3: paid(3) });
+    const output = await run(ctx);
+    expect(deps.retrieveHostedPage).not.toHaveBeenCalled();
+    expect(deps.fulfill).not.toHaveBeenCalled();
+    expect(deps.markReview).not.toHaveBeenCalled();
+    expect(deps.touch).toHaveBeenCalledTimes(3);
+    expect(output.processed).toBe(0);
+    expect(output.failed).toBe(0);
+    expect(output.notes?.[0]).toContain("no billing-site stamp");
+  });
+
+  it("keeps a stamped row's recovery working while leaving an unknown-stamp row alone", async () => {
+    const { deps, run } = make([row(1, { billingSite: null }), row(2, { billingSite: "test" })], { hp_1: paid(1), hp_2: paid(2) });
+    expect(await run(ctx)).toMatchObject({ processed: 1, failed: 0 });
+    expect(deps.retrieveHostedPage.mock.calls).toEqual([["hp_2", "test"]]);
+    expect(deps.fulfill).toHaveBeenCalledTimes(1);
+    expect(deps.touch).toHaveBeenCalledWith(1, new Date(NOW));
   });
 
   it("treats an already credited checkout as done, not as a new credit or a failure", async () => {

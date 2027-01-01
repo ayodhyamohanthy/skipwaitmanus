@@ -1,0 +1,22 @@
+{
+  "id": "QA-device-accept-stability-ios",
+  "title": "The accept step's new 'panel stops moving' poll (PR #5799) returns {} over the BrowserStack iOS bridge, so the iPhone device journey fails at accept every run that reaches it (ios-large accept: the accept panel stops moving, Received: {})",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-device-accept-stability-ios.md",
+  "tier": 2,
+  "lane": "qa-device-accept-stability-ios",
+  "branch": "agent/queue/qa-device-accept-stability-ios",
+  "status": "done",
+  "syncedTo": "D-1319",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "e2e/devices/journeys.ts",
+    "e2e/devices/acceptStability.ts",
+    "scripts/deviceAcceptStability.test.ts",
+    "docs/plans/QA-device-accept-stability-ios.md",
+    "docs/plans/tasks/1492-QA-device-accept-stability-ios.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, referrer journey focus; D-200, D-434, D-437, D-1238, D-153), 27 Dec 2026, main 926a5e4a0. PR #5799 (merged 07:12:14Z, head agent/queue/qa-device-accept-radio) added a stability gate before the vouch-label tap in the accept step: e2e/devices/journeys.ts:765-770 polls expect.poll(async () => vouchRadio.evaluate(async element => { ... await new Promise(resolve => setTimeout(resolve, 150)); return box() === first ? \"still\" : first; })).toBe(\"still\"). After that merge the two iPhone runs that reached accept both failed at it: run 52076315226 (head 0d9f1b20f, 07:39Z) and run 52081756675 (head a6b922312, 08:30Z) — 'Error: ios-large accept: the accept panel stops moving', Expected \"still\", Received {} (an empty object, not a coordinate string); both logs' controlReport show input visible/enabled/hitIsInput=true, label 374x44 labelHitIsLabel=true, scrollY=454 viewport=440x796, overlays only the off-screen skip link, sticky header and bottom nav — the panel is settled. The journey's other expect.poll checks use synchronous page.evaluate (location.pathname) and reach accept on iPhone; the only async evaluate whose result is read in journeys.ts is this gate (the signOut async evaluate discards its result); a promise the iOS bridge does not await serializes as {}. Effect: on iPhone the journey stops before the label tap, Accept press, Mark as referred and install-sheet checks; last iPhone pass was run 52063857041 (05:35Z, before the gate); Android still passes (run 52083551545, 09:02Z). No row/decision/open PR names it (board and open PRs checked 27 Dec 2026, main 926a5e4a0). Fix per packet docs/plans/QA-device-accept-stability-ios.md: replace the async-evaluate poll with Node-side box samples (vouchRadio.boundingBox() or a synchronous evaluate returning the rounded x,y) across two polls 150 ms apart, two identical consecutive samples = still, then click the label and assert the input ends checked, keeping controlReport on failure; prove with the next live-qa-devices-live quick run naming its BrowserStack session. No product, copy, API, server, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking order change. Packet docs/plans/QA-device-accept-stability-ios.md."
+}

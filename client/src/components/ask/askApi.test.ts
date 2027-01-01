@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_NETWORK_ERROR, askErrorMessage, confirmedDomainFor, parseSentAsk, parseSlotCapReached } from "./askApi";
+import { ASK_NETWORK_ERROR, askErrorMessage, confirmedDomainFor, parseInsufficientCredits, parseSentAsk, parseSlotCapReached } from "./askApi";
 
 const slots = { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, nextPlan: { id: "momentum", label: "Momentum", openRequests: 15 } } as const;
 
@@ -24,12 +24,37 @@ describe("ask send boundary", () => {
     for (const payload of [{}, { requestId: "9" }, { requestId: 0 }, { requestId: 1.5 }, { error: "nope" }]) expect(parseSentAsk(payload)).toBeNull();
   });
 
+  it("keeps a waiting response's trimmed coverageInviteCode and drops blank or absent codes", () => {
+    // D-1450: a waiting request's company-coverage invitation code reaches both sent screens.
+    expect(parseSentAsk({ requestId: 20, companyDomain: "wipro.com", coverageStatus: "waiting_for_company_coverage", coverageInviteCode: "  cov code/20  " })).toEqual({ requestId: 20, companyDomain: "wipro.com", waitingForCoverage: true, fastTrack: false, firstLook: false, sandbox: false, slots: null, coverageInviteCode: "cov code/20" });
+    for (const coverageInviteCode of [undefined, null, "", "   ", 123]) {
+      const parsed = parseSentAsk({ requestId: 21, companyDomain: "wipro.com", coverageStatus: "waiting_for_company_coverage", coverageInviteCode });
+      expect(parsed).toEqual({ requestId: 21, companyDomain: "wipro.com", waitingForCoverage: true, fastTrack: false, firstLook: false, sandbox: false, slots: null });
+      expect(parsed?.coverageInviteCode).toBeUndefined();
+    }
+  });
+
+  it("carries no coverageInviteCode on a covered response", () => {
+    const covered = parseSentAsk({ requestId: 22, companyDomain: "wipro.com", coverageStatus: "covered", fastTrack: false });
+    expect(covered).toEqual({ requestId: 22, companyDomain: "wipro.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
+    expect(covered?.coverageInviteCode).toBeUndefined();
+  });
+
   it("recognizes only the typed 409 slot-cap refusal", () => {
     const body = { error: "All 3 slots are in use. Wait for an answer, withdraw an ask, or get more slots with Momentum (15).", code: "slot_cap_reached", slots };
     expect(parseSlotCapReached(409, body)).toEqual(body);
     expect(parseSlotCapReached(400, body)).toBeNull();
     expect(parseSlotCapReached(409, { error: "This submission key was already used for a different referral request" })).toBeNull();
     expect(parseSlotCapReached(409, { ...body, slots: { ...slots, cap: "3" } })).toBeNull();
+  });
+
+  it("recognizes only the typed 402 insufficient-credits refusal", () => {
+    const error = "Your balance has no referral requests available at this level. Review Plans before sending.";
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits", error })).toEqual({ error });
+    expect(parseInsufficientCredits(400, { code: "insufficient_credits", error })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "other", error })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits" })).toBeNull();
+    expect(parseInsufficientCredits(402, { code: "insufficient_credits", error: "  " })).toBeNull();
   });
 
   it("forwards a confirmed domain only for the exact confirmed link", () => {

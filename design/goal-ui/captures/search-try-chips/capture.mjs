@@ -51,7 +51,7 @@ const states = [
 const manifest = {
   kind: "synthetic-search-try-chips-fixture", status: "running", startedAt: new Date().toISOString(),
   sourceCommit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
-  component: "client/src/pages/Explore.tsx, client/src/pages/goal/home/GlobalLandingHero.tsx",
+  component: "client/src/pages/Explore.tsx, client/src/pages/goal/home/GlobalLandingHero.tsx, client/src/pages/goal/home/heroIslandWidgets.tsx",
   safety: { configFile: false, envDir: false, syntheticAuth: true, liveProviders: false, productFlagChanged: false, typeaheadForcedForFixture: true },
   scenarios: [], screenshots: [],
   unverified: ["Signed-in live identity or canonical release", "Actual server/search/catalog data", "Screen-reader or axe audit", "Non-English and real-device/installed-app journeys"],
@@ -59,6 +59,7 @@ const manifest = {
 let server;
 let browser;
 let cacheDir;
+let islandMarkup = "";
 
 async function mockRoutes(context, state) {
   await context.addInitScript(() => {
@@ -71,7 +72,10 @@ async function mockRoutes(context, state) {
   await context.route("**/*", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin !== state.origin) return route.abort("blockedbyclient");
+    if (url.origin !== state.origin) {
+      // Never contact a live provider; answer with an empty script so the browser logs no blocked-request error.
+      return route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    }
     if (!url.pathname.startsWith("/api/")) return route.continue();
     const method = request.method();
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -101,7 +105,7 @@ async function mockRoutes(context, state) {
     if (url.pathname.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
     if (url.pathname === "/api/profile/setup") return json(200, SETUP);
     if (url.pathname === "/api/ask-drafts") return json(200, method === "GET" ? { draft: null } : { ok: true });
-    if (url.pathname === "/api/locations/default") return json(404, { error: "unavailable" });
+    if (url.pathname === "/api/locations/default") return json(200, { place: null });
     if (url.pathname === "/api/account/both-roles-prompt") return json(200, { show: false });
     if (url.pathname === "/api/company-response-time") return json(200, { version: 1, windowDays: 90, state: "insufficient" });
     if (url.pathname === "/api/skippie/access") return json(200, { available: false });
@@ -165,8 +169,10 @@ async function runState(viewport, origin, state) {
     } else if (state.action === "landing-remote") {
       const input = page.getByTestId("landing-bar-input");
       await input.waitFor();
+      assert.equal(await page.locator("#sw-hero-island").count(), 1, "landing must serve the prerendered hero island");
+      assert.equal(await page.locator("#root h1").count(), 0, "React must not render a second hero over the island");
       await input.fill("engineer");
-      const tries = page.getByTestId("landing-try-chips");
+      const tries = page.locator("#sw-island-try-chips [data-testid='landing-try-chips']");
       await tries.waitFor();
       await tries.getByRole("button", { name: "Remote roles" }).click();
       await page.waitForURL(`${origin}/jobs?workMode=remote`);
@@ -177,8 +183,10 @@ async function runState(viewport, origin, state) {
     } else if (state.action === "landing-bengaluru") {
       const input = page.getByTestId("landing-bar-input");
       await input.waitFor();
+      assert.equal(await page.locator("#sw-hero-island").count(), 1, "landing must serve the prerendered hero island");
+      assert.equal(await page.locator("#root h1").count(), 0, "React must not render a second hero over the island");
       await input.fill("engineer");
-      const tries = page.getByTestId("landing-try-chips");
+      const tries = page.locator("#sw-island-try-chips [data-testid='landing-try-chips']");
       await tries.waitFor();
       await tries.getByRole("button", { name: "Engineer in Bengaluru" }).click();
       await page.waitForURL(`${origin}/explore?q=Engineer&location=Bengaluru`);
@@ -208,6 +216,14 @@ try {
   server = await createServer({
     configFile: path.join(root, "vite.config.ts"), mode: "production", envDir: cacheDir, envPrefix: "SEARCH_TRY_CHIPS_UNUSED_",
     cacheDir: path.join(cacheDir, "vite-cache"),
+    plugins: [{
+      name: "capture-hero-island",
+      // The production landing serves the prerendered hero island; Vite dev serves the empty placeholder.
+      // Fill it with the same landingIsland() markup so the landing captures exercise the island path.
+      transformIndexHtml(html) {
+        return islandMarkup ? html.replace(/<div id="sw-hero-island"([^>]*)><\/div>/, `<div id="sw-hero-island"$1>${islandMarkup}</div>`) : html;
+      },
+    }],
     define: {
       "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify(""),
       "import.meta.env.VITE_CLARITY_PROJECT_ID": JSON.stringify(""),
@@ -220,6 +236,8 @@ try {
   assert.ok(address && typeof address !== "string" && address.address === "127.0.0.1");
   browser = await chromium.launch({ headless: true, args: ["--disable-background-networking", "--disable-component-update", "--disable-domain-reliability"] });
   manifest.browser = browser.version();
+  const { landingIsland } = await server.ssrLoadModule(`/@fs${path.join(root, "scripts/prerender-public-pages.tsx")}`);
+  islandMarkup = landingIsland("en");
   for (const viewport of viewports) for (const state of states) await runState(viewport, `http://127.0.0.1:${address.port}`, state);
   manifest.status = "passed";
 } catch (error) {

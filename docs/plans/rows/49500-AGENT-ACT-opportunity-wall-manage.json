@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-ACT-opportunity-wall-manage",
+  "title": "An agent acting for a signed-in verified work-email poster cannot share a role on the Opportunity Wall or manage the person's openings: POST /api/opportunities, GET /api/opportunities/mine, GET /api/opportunities/last-rules, PUT /api/opportunities/:id/rules and POST /api/opportunities/:id/{renew,close} have no /api/agent/v1 path while /api/agent/v1/wall-link shows the grant surface already carries a verified poster's actions (D-49500, D-443, D-178, D-141, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-ACT-opportunity-wall-manage.md",
+  "tier": 2,
+  "lane": "agent-act-opportunity-wall-manage",
+  "branch": "agent/queue/agent-act-opportunity-wall-manage",
+  "status": "done",
+  "syncedTo": "D-49500",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentDeps.ts",
+    "shared/seekerAgents.ts",
+    "server/seekerAgentOpportunityWall.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-ACT-opportunity-wall-manage.md",
+    "docs/plans/rows/49500-AGENT-ACT-opportunity-wall-manage.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness — a person's action with no agent path, D-443), 30 Dec 2026, origin/main 0cc14672bb, live API e9905f70c7. Evidence (code read + live probes): a verified work-email poster shares a role on the Opportunity Wall from /post-opportunity (GoalPostOpportunity.tsx:52 useReferrerAccess, :82 POST /api/opportunities; :111/:129 Your openings; live 200 'Post an opportunity — skipwait.me') and manages it in Your openings (MyOpenings.tsx:211 'Roles you posted... Renew... close'; :167-168 renew/close -> companyOpportunities.ts:62; :190 PUT /api/opportunities/:id/rules). Person routes: server/privateReferralRoutes.ts:544 GET mine, :640 POST (verified work-email check :645-647), :677 GET last-rules, :688 PUT rules (:696-698 session gate + work-email check, :699-701 checkOpportunityAskRules + updatePosterOpportunityAskRules), :713 renew, :727 close (404 on foreign/missing); server/referrerSessionGate.ts:132-134 gates POST /api/opportunities, renew and close. Store/contracts exist: db.ts:2576 publishCompanyOpportunity, :2706 listMyCompanyOpportunities, :2836 renewCompanyOpportunity, :2846 closeCompanyOpportunity; opportunityAskRulesStore.ts:38,100,118,137; shared/companyOpportunities.ts:76-92 myOpportunitiesResponseSchema/ownerOpportunityPostSchema; shared/opportunityAskRules.ts. Grant surface: server/seekerAgentRoutes.ts has 0 occurrences of /api/opportunities; its only opportunity route is GET /api/agent/v1/employer/opportunities (:6836); GET/PUT /api/agent/v1/wall-link (:5513, D-5000) shows verified-poster actions already exist on a live grant (send scope for writes, same verified work-email check). Live probes 30 Dec 2026: GET /api/agent/v1/me 401 (control), wall-link 401 (control), employer/opportunities 401 (control); GET+POST /api/agent/v1/opportunities 404, GET /api/agent/v1/opportunities/mine 404; POST /api/opportunities 401 'Sign in to publish an opportunity', GET mine 401 'Sign in to see your openings', PUT /api/opportunities/1/rules 401 'Sign in to update your opening's rules', POST renew 401 'Sign in to renew your opening', POST close 401 'Sign in to close your opening'; health ready commit e9905f70c7. Tests: no test names /api/agent/v1/opportunities*; seekerAgentEmployerTools.test.ts:471 pins POST /api/agent/v1/employer/opportunities 404 (different route). Not covered: AGENT-ACT-employer-tools (2105 done) employer reads only; AGENT-ACT-wall-link (5000 done) is the public referrals link; AGENT-ACT-impact-card (9400); open PR #6921 (D-45000 AGENT-ACT-employer-post-role) is the separate approved-employer POST /api/employer/opportunities route; llms.txt:51,67 names neither sharing nor managing a wall role. Fix: add GET /api/agent/v1/opportunities/mine and /last-rules (any live grant), POST /api/agent/v1/opportunities, PUT /:id/rules, POST /:id/renew, POST /:id/close (send scope, verified work-email check, same store functions/schemas, owner-only 404 on foreign/missing, typed AGENT_ERROR codes, no-store, audit without role/link/company, no new scope), llms.txt + llmsTxt.test.ts pins, server/seekerAgentOpportunityWall.test.ts red-first incl. cross-user; no schema/migration/switch/person-route change. Packet docs/plans/AGENT-ACT-opportunity-wall-manage.md."
+}

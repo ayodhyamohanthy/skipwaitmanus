@@ -50,7 +50,28 @@ button, a { font: inherit; }
 .popup__card--error { border-color: var(--g-crimson); background: var(--g-surface); }
 .popup__label { margin: 0; font-size: 11px; font-weight: 500; line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--g-ink-3); }
 .popup__url { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--g-ink); overflow-wrap: anywhere; }
+.popup__title { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--g-ink); overflow-wrap: anywhere; }
+.popup__meta { margin: 0; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--g-ink-2); overflow-wrap: anywhere; }
 .popup__note, .popup__text { margin: 0; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--g-ink-2); }
+.popup__roles { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.popup__role {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--g-control-edge);
+  border-radius: 10px;
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 100ms cubic-bezier(0, 0, 0.2, 1);
+}
+.popup__role:hover { background: var(--g-surface-hover); }
+.popup__role:focus-visible { outline: none; box-shadow: var(--g-focus-ring); }
+.popup__role-title { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.popup__role-where { font-size: 11px; line-height: 1.3; color: var(--g-ink-3); overflow-wrap: anywhere; }
 .popup__primary {
   display: inline-flex;
   align-items: center;
@@ -111,5 +132,5 @@ button, a { font: inherit; }
 .popup__lock { flex: none; margin-top: 2px; color: var(--g-ink-3); }
 .popup__privacy { margin: 0; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--g-ink-3); }
 @media (prefers-reduced-motion: reduce) {
-  .popup__primary, .popup__secondary, .popup__retry { transition: none; }
+  .popup__primary, .popup__secondary, .popup__retry, .popup__role { transition: none; }
 }

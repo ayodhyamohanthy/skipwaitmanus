@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "@shared/companies";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, UNLISTED_COMPANY_HINT, UNREADABLE_JOB_LINK_HINT, visibleDirectoryChunk } from "./findModel";
+import { CHECKING_JOB_LINK_HINT, companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, UNLISTED_COMPANY_HINT, UNREADABLE_JOB_LINK_HINT, visibleDirectoryChunk } from "./findModel";
 
 const company = (name: string, over: Partial<Pick<PublicCompany, "openToReferrals" | "functions" | "domains" | "industry">> = {}): PublicCompany => ({
   slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -69,6 +69,14 @@ describe("job-link hint", () => {
     expect(linkHint("https://careers.acme.com/jobs/1", acme, false)).toEqual({ tone: "pass", text: "Matches Acme’s careers site" });
   });
 
+  // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting match.
+  it("does not call a jobs-list link on the company's own domain a match (D-9675)", () => {
+    const jobsList = { canonicalUrl: "https://stripe.com/jobs", status: "fresh" as const, employerConfidence: "ambiguous" as const, fetched: true, reason: "This link is a jobs list, not one job posting." };
+    const stripe = company("Stripe", { domains: ["stripe.com"] });
+    expect(linkHint("https://stripe.com/jobs", stripe, true, jobsList)).toBeNull();
+    expect(linkHint("https://stripe.com/jobs", stripe, true, null)).toEqual({ tone: "pass", text: "Matches Stripe’s careers site" });
+  });
+
   it("refuses a link from a different employer", () => {
     expect(linkHint("https://other.com/jobs/1", acme, false)).toEqual({ tone: "error", text: "This link isn’t from Acme. Paste a job link from Acme’s own careers page." });
   });
@@ -107,6 +115,24 @@ describe("job-link hint", () => {
         text: UNLISTED_COMPANY_HINT,
       });
     }
+  });
+
+  // D-17100 (ASK-link-checking-hint): while the preview or directory lookup is pending the field says
+  // "Checking the link…" (the words /start already shows), never the unlisted-company sentence that
+  // tells the seeker to leave /ask; the unlisted sentence returns once the lookup has settled.
+  it("shows Checking the link… while the company lookup is pending, and the unlisted sentence only once it settles (D-17100)", () => {
+    expect(CHECKING_JOB_LINK_HINT).toBe("Checking the link…");
+    expect(linkHint("https://boards.greenhouse.io/acme/jobs/1", null, false, null, true)).toEqual({ tone: "muted", text: CHECKING_JOB_LINK_HINT });
+    expect(linkHint("https://boards.greenhouse.io/acme/jobs/1", null, false, null, true)?.text).not.toBe(UNLISTED_COMPANY_HINT);
+    expect(linkHint("https://boards.greenhouse.io/acme/jobs/1", null, false, null, false)).toEqual({ tone: "muted", text: UNLISTED_COMPANY_HINT });
+    expect(linkHint("https://boards.greenhouse.io/acme/jobs/1", null, false)).toEqual({ tone: "muted", text: UNLISTED_COMPANY_HINT });
+  });
+
+  it("keeps the unreadable-host error, a company-known match and an empty link unchanged while pending (D-17100)", () => {
+    expect(linkHint("https://www.linkedin.com/jobs/view/1234567890/", null, false, null, true)).toEqual({ tone: "error", text: UNREADABLE_JOB_LINK_HINT });
+    expect(linkHint("https://careers.acme.com/jobs/1", acme, false, null, true)).toEqual({ tone: "pass", text: "Matches Acme’s careers site" });
+    expect(linkHint("", null, false, null, true)).toBeNull();
+    expect(linkHint("not a url", null, false, null, true)).toBeNull();
   });
 
   it.each([

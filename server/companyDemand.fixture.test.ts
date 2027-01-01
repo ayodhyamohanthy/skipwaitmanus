@@ -69,6 +69,16 @@ describe("loadCompanyDemand", () => {
     expect(await loadUnlistedDemand(["acme.com", "acme.io", "globex.com"], NOW, db.db)).toEqual([]);
   });
 
+  it("never counts an operator-domain account email as demand or in the unlisted queue (D-900000000000)", async () => {
+    const db = store({
+      users: [user(1, { email: "seeker@acme.com" }), user(2, { email: "ops@skipwait.me" }), user(3, { email: "qa@reviewer.skipwait.me" }), user(4, { email: "sub@careers.skipwait.me" }), user(5)],
+      jobs: [job(10, "acme.com"), job(99, "wishco.com")],
+      asks: [ask(100, 10, 1), ask(101, 10, 2), ask(102, 10, 3), ask(103, 10, 4), ask(104, 10, 5), ask(105, 99, 1), ask(106, 99, 2)],
+    });
+    expect(await loadCompanyDemand([acme], NOW, db.db)).toEqual([{ slug: "acme", name: "Acme", people: 2 }]);
+    expect(await loadUnlistedDemand(["acme.com", "acme.io", "globex.com"], NOW, db.db)).toEqual([{ domain: "wishco.com", people: 1 }]);
+  });
+
   it("excludes suspended accounts, suspended people, admins and non-pending requests", async () => {
     const db = store({
       users: [user(1), user(2, { suspended: true }), user(3, { canonicalPersonId: 5 }), user(4, { role: "admin" })],

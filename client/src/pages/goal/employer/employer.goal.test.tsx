@@ -44,6 +44,10 @@ const serve = (server: Server) => {
     }
     if (path === "/api/employer/opportunities") return json(server.opportunityStatus ?? 200, server.opportunities ?? { opportunities: [] });
     if (path === "/api/employer/spend-history") return json(200, server.spend ?? { spend: [] });
+    // EMPLOYER-signup-company: the open-account form now offers a directory picker, so its
+    // suggestions call has to answer instead of falling through to the 404 below. An empty list
+    // is the honest answer for a directory that does not hold the typed name.
+    if (path === "/api/companies/search") return json(200, { companies: [] });
     return json(404, { error: "not mocked" });
   }) as never);
 };
@@ -87,7 +91,7 @@ describe("goal /employer states", () => {
     serve({ account: null });
     renderPage(<GoalEmployer />);
     expect(await screen.findByRole("heading", { level: 1, name: "Hire without the noise." })).toBeTruthy();
-    expect(screen.getByLabelText("Company name")).toBeTruthy();
+    expect(screen.getByLabelText("Company")).toBeTruthy();
     expect(screen.getByText("Get started")).toBeTruthy();
   });
 
@@ -293,7 +297,7 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
   it("open account: Get started posts the typed company name", async () => {
     serve({ account: null });
     renderPage(<GoalEmployer />);
-    fireEvent.change(await screen.findByLabelText("Company name"), { target: { value: "Globex" } });
+    fireEvent.change(await screen.findByLabelText("Company"), { target: { value: "Globex" } });
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     await waitFor(() => {
       const post = vi.mocked(fetch).mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST");
@@ -313,7 +317,7 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
       return json(404, { error: "not mocked" });
     }) as never);
     renderPage(<GoalEmployer />);
-    const input = await screen.findByLabelText("Company name");
+    const input = await screen.findByLabelText("Company");
     const button = () => screen.getByRole("button", { name: "Get started" });
     expect(button().getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(button());
@@ -330,5 +334,25 @@ describe("ported kit assertions on the goal /employer page (D-048-K-employer)", 
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
     const { container } = renderPage(<GoalEmployer />);
     expect(container.querySelector("[data-testid='goal-skeleton-rows']")).toBeTruthy();
+  });
+});
+
+// D-9450 (EMPLOYER-frame-talent-controls-target): on a phone the shared employer frame's
+// brand link and doors links need a 44px phone hit box; desktop keeps its 26px logo row.
+describe("phone targets on the employer frame (D-9450)", () => {
+  it("gives the brand link and every doors link the phone min-height, keeping labels and hrefs", async () => {
+    serve({ account: ACCOUNT, opportunities: { opportunities: [] }, spend: { spend: [] } });
+    renderPage(<GoalEmployer />);
+    await screen.findByText("Talent unlock balance");
+    const brand = screen.getByRole("link", { name: "skipwait.me home" });
+    expect(brand.className).toContain("max-gdesk:min-h-11");
+    expect(brand.getAttribute("href")).toBe("/");
+    const nav = screen.getByRole("navigation", { name: "Employer" });
+    for (const name of ["Overview", "Talent", "Sponsor roles", "Billing", "For companies"]) {
+      const link = within(nav).getByRole("link", { name });
+      expect(link.className, name).toContain("max-gdesk:min-h-11");
+      expect(link.className, name).toContain("max-gdesk:inline-flex");
+    }
+    expect(within(nav).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
   });
 });

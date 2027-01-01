@@ -6,7 +6,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalErrorState, useOnlineStatus } from "@/components/goal";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalErrorState } from "@/components/goal/GoalStates";
+import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import {
   OPEN_REFERRAL_INTEREST_PATH, OPEN_REFERRAL_ROLES_PATH, openReferralInterestReceiptSchema,
@@ -135,7 +137,7 @@ export function OpenCandidateInterest({ card, companyName, onSent, onCancel }: P
             <span className="block text-g-meta text-g-ink-2">Search open roles at {companyName}</span>
             <input
               type="search" value={q} onChange={event => changeSearch(event.target.value)} maxLength={100}
-              className="mt-1 h-9 w-full rounded-g-control border border-g-hairline bg-g-canvas px-3 text-g-label text-g-ink"
+              className="mt-1 h-9 w-full rounded-g-control border border-g-hairline bg-g-canvas px-3 text-g-label text-g-ink max-gdesk:h-12"
             />
           </label>
         </div>

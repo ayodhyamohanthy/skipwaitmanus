@@ -5,43 +5,45 @@
 // (owner, Nov 24 2026) removed the Oct 21 sample rows, so every seeker with no
 // asks gets the same honest empty state.
 import { LockKeyhole, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
-import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+
 import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
-import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
-import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
-import {
-  GoalAppShell,
-  GoalButton,
-  GoalEmptyState,
-  GoalErrorState,
-  GoalListSection,
-  GoalNum,
-  GoalSkeletonRows,
-  GoalStatus,
-} from "@/components/goal";
+// PERF-phone-budget-2500-next: the answer-time paragraph (and the copy catalogue it translates with) and the
+// per-row sheets are not needed for the first paint; loading them on demand keeps their chunks out of the
+// /requests preload graph.
+const CompanyResponseTime = lazy(() => import("@/components/requests/CompanyResponseTime").then(module => ({ default: module.CompanyResponseTime })));
+const AskInviteSheet = lazy(() => import("@/components/requests/AskInviteSheet").then(module => ({ default: module.AskInviteSheet })));
+const RequestShareSheet = lazy(() => import("@/components/requests/RequestShareSheet").then(module => ({ default: module.RequestShareSheet })));
+const CoverageInviteSheet = lazy(() => import("@/components/requests/CoverageInviteSheet").then(module => ({ default: module.CoverageInviteSheet })));
+const ReconfirmRequest = lazy(() => import("@/components/requests/ReconfirmRequest").then(module => ({ default: module.ReconfirmRequest })));
+const InterestedInYou = lazy(() => import("@/components/requests/InterestedInYou").then(module => ({ default: module.InterestedInYou })));
+import { GoalAppShell } from "@/components/goal/GoalAppShell";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalListSection } from "@/components/goal/GoalListRow";
+import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
+import { GoalStatus } from "@/components/goal/GoalStatus";
 import { askView } from "@/components/requests/askView";
-import { companyIdentity } from "@/components/inbox/inboxThreads";
+import { companyIdentityOf as companyIdentity } from "@shared/companies";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
 import { seekerPassedCopy } from "@/components/thread/threadModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
-import { InterestedInYou } from "@/components/requests/InterestedInYou";
 import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
+import { hasPrefetchedRequests } from "@/lib/requestsPrefetch";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
 import { SkippyEntry } from "./explore/SkippyEntry";
 
-const SUBTITLE = "Where each request stands and what happens next.";
+const SUBTITLE = "Where each referral stands and what happens next.";
 
 /**
  * The row's third line (my-asks comp): the next real step in plain words. Only
@@ -60,9 +62,9 @@ function askNextLine(request: ReferralRequest, nowMs: number, company: string): 
   if ((request.status === "approved" || request.status === "intro_made") && request.unreadMessageCount > 0) return requestNote(request, nowMs);
   if (request.status === "approved") return `Your referrer submits it through ${company}’s process, then marks it Referred.`;
   if (request.status === "intro_made") return `Watch your email for ${company}’s recruiters. Companies decide hiring.`;
-  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this request.";
-  if (request.status === "withdrawn") return "You withdrew this request.";
-  if (request.status === "closed") return request.referrerId ? "This request is closed." : "No verified employee picked it up in time.";
+  if (request.status === "declined") return request.referrerMessage ?? "The referrer declined this referral.";
+  if (request.status === "withdrawn") return "You withdrew this referral.";
+  if (request.status === "closed") return request.referrerId ? "This referral is closed." : "No verified employee picked it up in time.";
   return requestNote(request, nowMs);
 }
 
@@ -101,7 +103,7 @@ function StatusHelpDisclosure({ request }: { request: ReferralRequest }) {
 }
 
 /**
- * D-438 (switch off): where a pending request stands against the answer-time clock, which starts only once verified
+ * D-438 (on: shared/companyResponseTime.ts:5, COMPANY_RESPONSE_TIME_ENABLED = true): where a pending request stands against the answer-time clock, which starts only once verified
  * employees can see it. A request held for payment or waiting for the seeker's reconfirmation keeps its own
  * instruction and gets no answer-time line; one still waiting for a first employee gets the words without a number.
  */
@@ -129,18 +131,20 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         >
           <span className="min-w-0 truncate text-g-label text-g-ink">{company.name}</span>
           <span className="justify-self-end"><GoalStatus status={view.status} label={view.label} stepper={view.stepper} /></span>
-          <span className="min-w-0 truncate text-g-meta text-g-ink-2">{request.title || "Referral request"}</span>
+          <span className="min-w-0 truncate text-g-meta text-g-ink-2">{request.title || "Referral"}</span>
           <span className="justify-self-end whitespace-nowrap text-g-meta text-g-ink-3">{view.verb} <GoalNum>{day}</GoalNum></span>
           <span className="col-span-2 mt-1 min-w-0 text-g-meta text-g-ink-3">{askNextLine(request, nowMs, company.name)}</span>
         </Link>
         <StatusHelpDisclosure request={request} />
-        <ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} />
-        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /> : null}
+        <Suspense fallback={null}><ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
+        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <Suspense fallback={null}><RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /></Suspense> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
-          <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
+          <Suspense fallback={null}><AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} /></Suspense>
         ) : null}
+        {/* REFER-coverage-invite-sender (D-1004): the company-coverage invitation for a waiting request, separate from the ask link. */}
+        {waitingForInvite && request.coverageInviteCode ? <Suspense fallback={null}><CoverageInviteSheet companyName={company.name} companyDomain={request.companyDomain} coverageInviteCode={request.coverageInviteCode} /></Suspense> : null}
         {/* Last, after the reconfirm and invite instructions: context, never the next step. */}
-        {answerPhase ? <CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /> : null}
+        {answerPhase ? <Suspense fallback={null}><CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /></Suspense> : null}
       </div>
     </li>
   );
@@ -150,21 +154,21 @@ function PageHeading({ slots, loading, failed = false, onReload, showAction = tr
   return (
     <header className="grid gap-1 px-4 pt-6 pb-1 gdesk:px-5 gdesk:pt-7 gdesk:pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-g-display text-g-ink">Get your referral requests answered.</h1>
+        <h1 className="text-g-display text-g-ink">Get your referrals answered.</h1>
         {showAction ? (
           <GoalButton variant="ghost" asChild>
-            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New request</Link>
+            <Link href="/explore"><Plus aria-hidden="true" className="size-4" strokeWidth={1.75} />New referral</Link>
           </GoalButton>
         ) : null}
       </div>
       <p className="text-g-body text-g-ink-2">{SUBTITLE}</p>
       {loading || failed ? null : slots ? (
         <p data-testid="asks-slots" className="mt-1 text-g-meta text-g-ink-2">
-          Open requests <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
+          Open referrals <GoalNum>{slots.open}</GoalNum> of <GoalNum>{slots.cap}</GoalNum> · {slots.planLabel} plan
         </p>
       ) : (
         <p data-testid="asks-slots-error" className="mt-1 flex items-center gap-2 text-g-meta text-g-ink-2">
-          Open requests didn’t load.
+          Open referrals didn’t load.
           <GoalButton size="xs" variant="ghost" onClick={onReload}>Reload</GoalButton>
         </p>
       )}
@@ -180,10 +184,10 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
     ?? requests.find(request => !isClosedRequest(request));
   const referred = target?.status === "intro_made";
   const unread = target?.status === "approved" && target.unreadMessageCount > 0;
-  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View request" : "Find a company";
+  const label = referred ? "Check referral update" : unread ? "Read update" : target ? "View referral" : "Find a company";
   const detail = referred ? "Open the conversation to check the referral update and any next steps."
-    : unread ? "Your accepted request has an unread update. Open the conversation to read it."
-    : target ? "Open your request to see its latest status and what happens next."
+    : unread ? "Your accepted referral has an unread update. Open the conversation to read it."
+    : target ? "Open your referral to see its latest status and what happens next."
     : "Find a company and write a referral request. You’ll see the cost before sending.";
   return (
     <section aria-labelledby="requests-next-step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
@@ -213,9 +217,9 @@ function tabSlug(tab: OpenReferralTab): string {
 }
 
 function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { title: string; body: string } {
-  if (tab === "Pending") return { title: "No requests waiting on a referrer.", body: "When you send a referral request, it waits here until a verified employee decides." };
-  if (tab === "Shortlisted") return { title: "No accepted requests yet.", body: "When a referrer accepts your request, it moves here." };
-  return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
+  if (tab === "Pending") return { title: "No referrals waiting on a referrer.", body: "When you send a referral, it waits here until a verified employee decides." };
+  if (tab === "Shortlisted") return { title: "No accepted referrals yet.", body: "When a referrer accepts your referral, it moves here." };
+  return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed referrals appear here." };
 }
 
 /**
@@ -276,30 +280,33 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   // under the seeker; a later refetch, such as opening its tab, never blanks the page again.
   const inboxSettling = openToReferralsEnabled && !inboxQuery.isFetched;
   const loading = isSignedIn && (requestsQuery.isPending || inboxSettling || (requestsQuery.isError && requestsQuery.isFetching));
-  const { showSkeleton, isSlow } = useSlowLoad(loading);
+  // PERF-phone-budget-2500-next: the early answers sw-prefetch.js started resolve straight away; holding the
+  // skeleton for its minimum visible time would only delay the ready page on a slow phone.
+  const earlyRead = useRef(hasPrefetchedRequests()).current;
+  const { showSkeleton, isSlow } = useSlowLoad(loading, { minVisibleMs: earlyRead ? 0 : 300 });
 
   const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
 
   if (!isLoaded) {
     return shell(
-      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
-      </main>,
+      </div>,
     );
   }
 
   if (!isSignedIn) {
     return shell(
-      <main data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+      <div data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
           <h2 id="requests-sign-in" className="mt-3 text-g-heading text-g-ink">See the real status.</h2>
-          <p className="mt-1 text-g-meta text-g-ink-2">Return to your private request updates. We show routing, claim, and real decisions only.</p>
+          <p className="mt-1 text-g-meta text-g-ink-2">Return to your private referral updates. We show routing, claim, and real decisions only.</p>
           <GoalButton variant="primary" className="mt-4" onClick={() => openSignIn()}>Secure sign in</GoalButton>
         </section>
-      </main>,
+      </div>,
     );
   }
 
@@ -307,6 +314,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slots = requestsQuery.data?.slots ?? null;
   const loadError = requestsQuery.isError && !requestsQuery.isFetching ? requestsQuery.error.message : "";
   const ready = !showSkeleton && !loadError && requestsQuery.isSuccess;
+  // BUG-4356: the next-step block and its Skippy paragraph (the page's LCP) need only the requests read;
+  // render them as soon as it resolves instead of waiting for the open-referrals inbox read or the
+  // skeleton hold, which the tabs below still wait for.
+  const nextStepReady = !loadError && requestsQuery.isSuccess;
   const nowMs = Date.now();
   const active = requests.filter(request => !isClosedRequest(request));
   const closed = requests.filter(isClosedRequest);
@@ -323,7 +334,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const slotsNotice = full ? (
     <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
       {full.lead} {full.next}
-      {slots?.nextPlan ? <> <Link href="/plans" className="text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
+      {slots?.nextPlan ? <> <Link href="/plans" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
     </p>
   ) : null;
 
@@ -353,7 +364,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   } else if (ready) {
     body = openToReferralsEnabled ? (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div role="tablist" aria-label="Your referral requests" className="mx-4 mt-3 flex gap-1 overflow-x-auto border-b border-g-hairline gdesk:mx-5">
           {OPEN_REFERRAL_TABS.map(tab => (
@@ -383,13 +393,13 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
         </div>
         <div role="tabpanel" id={`requests-panel-${tabSlug(openTab)}`} aria-labelledby={`requests-tab-${tabSlug(openTab)}`} className="pt-2">
           {openTab === "Interested in you" ? (
-            <InterestedInYou
+            <Suspense fallback={null}><InterestedInYou
               enabled={openToReferralsEnabled}
               scope={scope}
               getToken={fetchToken}
               onChanged={() => { void inboxQuery.refetch(); void requestsQuery.refetch(); }}
               navigate={path => go(path)}
-            />
+            /></Suspense>
           ) : requestsByTab[openTab].length > 0 ? (
             <div className="px-1 gdesk:px-2">
               <GoalListSection label={openTab} count={requestsByTab[openTab].length}>
@@ -402,7 +412,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
               {REFERRAL_CIRCLES_ENABLED ? (
                 <p className="mt-2">
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </p>
               ) : null}
             </section>
@@ -411,7 +421,6 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
       </>
     ) : (
       <>
-        <NextStep requests={requests} />
         {slotsNotice}
         <div className="px-1 gdesk:px-2">
           {active.length > 0 ? (
@@ -443,7 +452,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
               {REFERRAL_CIRCLES_ENABLED ? (
                 <>
                   <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
-                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                  <Link href="/circles" className="max-gdesk:inline-flex max-gdesk:min-h-11 max-gdesk:items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
                 </>
               ) : null}
             </p>
@@ -454,12 +463,13 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   }
 
   return shell(
-    <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
+    <div data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {ready ? <GroupProposalEntry /> : null}
+      {nextStepReady ? <NextStep requests={requests} /> : null}
       {body}
       <TrustScoreCard role="seeker" />
-    </main>,
+    </div>,
   );
 }
 

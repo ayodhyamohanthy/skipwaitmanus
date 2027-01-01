@@ -149,6 +149,32 @@ describe("email link + code sign-in for seekers (D-406)", () => {
     expect(res.body.sent).toBeUndefined();
   });
 
+  // D-1101: the emailed link returns the seeker to the page that asked for sign-in.
+  it("passes a validated same-site returnTo to the code email", async () => {
+    const res = await send(onApp(), { email: "asha@gmail.com", returnTo: "/ask" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ sent: true });
+    expect(m.sendCode).toHaveBeenCalledWith("asha@gmail.com", expect.objectContaining({ seeker: true, plane: "s", returnTo: "/ask" }));
+  });
+
+  it.each([
+    ["absent", undefined],
+    ["external", "https://evil.example/ask"],
+    ["protocol-relative", "//evil.example/ask"],
+    ["auth page", "/sign-in"],
+    ["pricing page", "/pricing"],
+    ["api path", "/api/auth/workos/email-code/send"],
+    ["root", "/"],
+    ["non-string", 42],
+  ])("ignores an %s returnTo and sends today's link without an error", async (_label, returnTo) => {
+    const body = returnTo === undefined ? { email: "asha@gmail.com" } : { email: "asha@gmail.com", returnTo };
+    const res = await send(onApp(), body);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ sent: true });
+    expect(m.sendCode).toHaveBeenCalledWith("asha@gmail.com", expect.objectContaining({ seeker: true }));
+    expect(m.sendCode.mock.calls[0][1]).not.toHaveProperty("returnTo");
+  });
+
   it("verify signs in after the old cutoff while the switch is on, and a wrong code still fails", async () => {
     const ok = await verify(onApp(), { email: "asha@gmail.com", code: "482913" });
     expect(ok.status).toBe(200);

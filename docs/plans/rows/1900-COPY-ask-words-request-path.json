@@ -1,0 +1,30 @@
+{
+  "id": "COPY-ask-words-request-path",
+  "title": "Four live seeker-request surfaces still use the internal 'ask' noun that D-180 retired: the /skippy H1 and its static snapshot read 'Get your ask ready.' (GoalSkippy.tsx:19,241,273; prerender-public-pages.tsx:516), the /request handoff meta description and snapshot read 'Open the ask form with the job link you shared.' (shared/publicRoutes.ts:147; prerender-public-pages.tsx:585), the /requests slots-full notice says 'withdraw an ask', and the /ask per-company-cap refusal says 'You already have 2 open asks at <domain>.' (shared/openAskSlots.ts:103,143) (D-1750, D-180, D-173, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COPY-ask-words-request-path.md",
+  "tier": 2,
+  "lane": "copy-ask-words-request-path",
+  "branch": "agent/queue/copy-ask-words-request-path",
+  "status": "done",
+  "syncedTo": "D-1750",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/openAskSlots.ts",
+    "client/src/pages/goal/skippy/GoalSkippy.tsx",
+    "client/src/pages/Skippy.test.tsx",
+    "shared/publicRoutes.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderPublicPages.test.ts",
+    "client/src/components/requests/requestModel.test.ts",
+    "client/src/pages/myRequests.withdraw.test.tsx",
+    "client/src/pages/myRequests.pendingStates.test.tsx",
+    "server/planGateRoutes.test.ts",
+    "server/assistantRoutes.test.ts",
+    "server/db.openAskSlots.test.ts",
+    "docs/plans/COPY-ask-words-request-path.md",
+    "docs/plans/rows/1900-COPY-ask-words-request-path.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, seeker journey: search, request, pay; D-180, D-173, D-153, D-437, D-434, D-200), 28 Dec 2026, main 185b6d0d5. Defect: docs/BRIEF.md:18 (D-173/D-180) forbids the noun 'ask' in user-facing copy, yet four live seeker-request surfaces still use it. (1) /skippy: client/src/pages/goal/skippy/GoalSkippy.tsx:19 exports GOAL_PAGE={goalLine:'Get your ask ready.'} and :241 (signed-out) and :273 (signed-in) render <h1>Get your ask ready.</h1>; scripts/prerender-public-pages.tsx:516 repeats it in the skippy snapshot; live curl https://skipwait.me/skippy (200, 24,288 bytes) returns the snapshot H1 verbatim; SkippyEntry links here from /ask, /explore and /requests when Skippy is available; shared/publicRoutes.ts:129 declares /skippy; Skippy.test.tsx:112,114,120,132 pins it. (2) /request: shared/publicRoutes.ts:147 description 'Open the ask form with the job link you shared. We keep only the hand-off fields and take you to the request form.' and scripts/prerender-public-pages.tsx:585 snapshot 'Open the ask form with the job link you shared.'; live GET https://skipwait.me/request returns the same meta description and snapshot sentence. (3) /requests slots-full: shared/openAskSlots.ts:100-104 slotsFullCopy includes 'withdraw an ask' when canWithdraw, rendered by MyRequests.tsx:324,334-339; tsx probe slotsFullCopy({plan:'free',planLabel:'Free',open:3,cap:3,full:true,nextPlan:null}, true) -> {'lead':'All 3 slots are in use.','next':'Wait for an answer or withdraw an ask.'}; deployed asset openAskSlots-Dv5HOCqB.js contains 'withdraw an ask'. (4) /ask company cap: shared/openAskSlots.ts:142-144 companyCapCopy returns 'You already have 2 open asks at <domain>. Wait for an answer or withdraw one before asking there again. This limit is the same on every plan.'; useAskComposer.tsx:1000-1003 sets it on 409 company_cap_reached; server/planGates.ts:73 uses the same function; tsx probe companyCapCopy('stripe.com') returns the sentence; deployed asset contains 'You already have ${i} open asks at ${e}.'. Pinned tests to update: Skippy.test.tsx:112,114,120,132; requestModel.test.ts:96-99; myRequests.withdraw.test.tsx:72-73; myRequests.pendingStates.test.tsx:138-139; planGateRoutes.test.ts:49,58; assistantRoutes.test.ts:122; db.openAskSlots.test.ts:245. Not covered (main 185b6d0d5, rows and open PRs checked): no row, packet, decision or open PR names these strings; COPY-referral-words (row 1063) fixed only the two Skippy chat lines; COPY-ask-words-public (row 1221) owns /sign-in, /guidelines and /ask; open PR #6305/D-1520 owns only shared/companySignalCopy.ts + design/goal-ui/content.json; /company/claim meta/snapshot out of scope (employer surface, design source owned by D-1520). Fix per packet docs/plans/COPY-ask-words-request-path.md: GoalSkippy GOAL_PAGE.goalLine + both H1s + skippy snapshot to 'Get your referral request ready.' (or D-180-conformant wording); /request description and snapshot to 'Start a referral request with the job link you shared. We keep only the hand-off fields and take you to the request form.' (<=160 chars, keep /ask link); slotsFullCopy 'withdraw an ask' -> 'withdraw a request'; companyCapCopy rewritten in referral words ('open referral requests', 'requesting a referral there again') keeping count, domain, fairness line and signatures; red-first updated test pins plus snapshot/description assertions; no behaviour, route, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change; verbs like 'Ask for a referral' and internal identifiers stay. Packet docs/plans/COPY-ask-words-request-path.md."
+}

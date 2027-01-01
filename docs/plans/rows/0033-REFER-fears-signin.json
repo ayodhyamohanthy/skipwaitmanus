@@ -1,0 +1,28 @@
+{
+  "id": "REFER-fears-signin",
+  "title": "Referrer work-email step answers the fears beside the field: what your employer sees (nothing from us), seekers never see your name or work email, the five employer-rules points as marks; sign-in method unchanged",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-concerns.md",
+  "tier": 1,
+  "lane": "refer-fears-signin",
+  "branch": "agent/queue/refer-fears-signin",
+  "status": "done",
+  "syncedTo": "D-511",
+  "dependsOn": [
+    "REFER-door"
+  ],
+  "owns": [
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+    "client/src/pages/goal/verify/GoalVerify.tsx",
+    "client/src/components/refer/**",
+    "shared/referDoorContent.ts",
+    "client/src/pages/goal/sign-in/referrerFears.test.tsx",
+    "client/src/pages/loginRule.test.tsx",
+    "client/src/pages/signIn.test.tsx",
+    "design/goal-ui/captures/**",
+    "docs/plans/REFER-concerns.md"
+  ],
+  "note": "Packet docs/plans/REFER-concerns.md §2 (D-511, docs/TRUST.md). Copy and layout only: work-email code stays the only referrer sign-in (D-030); no step added before the code. Reuses REFER-door's marks.",
+  "epic": "REFER-concerns"
+}

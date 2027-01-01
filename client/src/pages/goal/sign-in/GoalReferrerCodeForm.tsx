@@ -22,12 +22,22 @@ import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { ReferrerFears, ReferrerFearsLines, ReferrerFearsMarks } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
+import { safeReturnTo } from "@/lib/referrerSignIn";
+import { cn } from "@/lib/utils";
+import { SIGN_IN_COMMIT_DOCK, SIGN_IN_COMMIT_DOCK_STUCK, SIGN_IN_COMMIT_SCROLL } from "./GoalAuthFrame";
+import { useConsentBand } from "./useConsentBand";
+import { rememberGoalWorkEmail } from "./referrerWorkEmailHandoff";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
+const REFERRER_DEFAULT_RETURN_TO = "/referrer-setup";
 
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
-export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: { onSignedIn?: () => void; compact?: boolean; passwordEveryoneEnabled?: boolean; referrerPasskeysEnabled?: boolean } = {}) {
+export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED, referrerPasskeysEnabled = REFERRER_PASSKEY_SIGNIN_ENABLED }: { returnTo?: string; onSignedIn?: () => void; compact?: boolean; passwordEveryoneEnabled?: boolean; referrerPasskeysEnabled?: boolean } = {}) {
+  const passwordReturnTo = returnTo ?? safeReturnTo(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("returnTo"));
+  // REFER-signin-email-link-return (D-10000000000000000000): the emailed one-click link carries this page's safe
+  // returnTo; the /referrer-setup default is omitted so the default email link stays byte-identical.
+  const sendPayload = (emailValue: string) => ({ email: emailValue, ...(passwordReturnTo !== REFERRER_DEFAULT_RETURN_TO ? { returnTo: passwordReturnTo } : {}) });
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
   const [mode, setMode] = useState<"code" | "password" | "save" | "save-passkey">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
   const passkeyAvailability = useReferrerPasskeyAvailability(referrerPasskeysEnabled);
@@ -43,12 +53,16 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   const passkeyLeading = shouldLeadWithPasskey("referrer");
   const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyLeading && passkeyReady;
+  const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.reload(); };
+  // REFER-signin-consent-band: whether a notice is covering the screen right now; the commit dock
+  // pins only while it is, so a returning visitor's layout is unchanged.
+  const banded = useConsentBand();
 
   const send = async () => {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sendPayload(normalizedEmail)) });
       const body = (await res.json().catch(() => ({}))) as SendBody;
       if (!res.ok || !body.sent) { setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined)); return; }
       setNotice("Code sent to your company email.");
@@ -61,7 +75,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
     if (busy || resending) return;
     setResending(true); setError("");
     try {
-      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sendPayload(normalizedEmail)) });
       const body = (await res.json().catch(() => ({}))) as SendBody;
       if (!res.ok || !body.sent) {
         setNotice("");
@@ -82,6 +96,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
+      rememberGoalWorkEmail(email);
       recordReferDoorSignInFinish();
       const normalized = email.trim().toLowerCase();
       if (passwordEveryoneEnabled) markFirstSignInDone(normalized, "referrer");
@@ -94,7 +109,11 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />;
+    return (
+      <div className="w-full" onChange={event => { if (event.target instanceof HTMLInputElement && event.target.id === "goal-referrer-password-email") setEmail(event.target.value); }}>
+        <ReferrerPasswordForm initialEmail={email} returnTo={passwordReturnTo} onSignedIn={() => { rememberGoalWorkEmail(email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} referrerPasskeysEnabled={referrerPasskeysEnabled} />
+      </div>
+    );
   }
   if (passwordEveryoneEnabled && mode === "save") {
     return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
@@ -117,7 +136,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
           <p className="mt-2 text-g-meta text-g-ink-3">Work email verifies company access; it stays private.</p>
         </>}
-        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={onSignedIn} /></div> : null}
+        {passkeyPrimary ? <div className="mt-4"><ReferrerPasskeyButton enabled primary onSignedIn={passkeySignedIn} /></div> : null}
         <div className="mt-4">
           <GoalField label={compact ? "Work email" : "Company email"} htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
@@ -126,12 +145,18 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
           </GoalField>
         </div>
         {compact ? <ReferrerFearsLines /> : <ReferrerFears />}
-        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={onSignedIn} /> : null}
-        {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
+        {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
+        {remembered ? <button type="button" className="g-hit mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
+        {/* REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000):
+            on a first-visit phone the cookie notice covers the foot of the screen, which on this stage is
+            `Send my code`. The dock pays the published band as its reserve and, only while a notice is
+            actually there, pins the commit above it. With no notice it is today's row, unchanged. */}
+        <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+          <GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={cn(compact && "w-full", SIGN_IN_COMMIT_SCROLL)} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton>
+        </div>
         {compact ? <ReferrerFearsMarks /> : null}
-        {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
+        {passwordEveryoneEnabled ? <button type="button" className={`g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2 ${SIGN_IN_COMMIT_SCROLL}`} onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );
   }
@@ -150,9 +175,11 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
       </div>
       <GoalCodeHelp resendIn={resendIn} resending={resending} onResend={() => { void resend(); }} />
       {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <GoalButton variant="primary" busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
-        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
+      {/* REFER-signin-consent-band: the code stage's commit (`Verify & sign in`) gets the same dock as the
+          email stage, so it clears the notice on a first-visit phone; `Change email` stays beside it. */}
+      <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4 flex flex-wrap gap-2", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+        <GoalButton variant="primary" className={SIGN_IN_COMMIT_SCROLL} busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
+        <GoalButton variant="outline" className={SIGN_IN_COMMIT_SCROLL} onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
       </div>
     </div>
   );

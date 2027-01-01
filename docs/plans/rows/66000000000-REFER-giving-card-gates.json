@@ -1,0 +1,22 @@
+{
+  "id": "REFER-giving-card-gates",
+  "title": "A suspended or stale/bounced referrer's public giving card and impact card still resolve: GET /api/giving-card/{link,vanity,profile} check the domain only and loadImpactCard returns ready for them, while the personal-link resolvers now refuse the same owners (D-32000000, D-27000000001, PR #7496) and both left the public giving-card read out",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-giving-card-gates.md",
+  "tier": 2,
+  "lane": "refer-giving-card-gates",
+  "branch": "agent/queue/refer-giving-card-gates",
+  "status": "done",
+  "syncedTo": "D-66000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/plans/REFER-giving-card-gates.md",
+    "docs/plans/rows/66000000000-REFER-giving-card-gates.json",
+    "server/givingCardRoutes.ts",
+    "server/impactCard.ts",
+    "server/givingCardRoutes.test.ts",
+    "server/impactCard.test.ts"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, the D-494 freshness and suspension gate on the public giving card and impact card), 31 Dec 2026, origin/main 0f0ff991d540fdb2c1882408af9fd0c39b6d10b0; code, rows and open PRs read. server/givingCardRoutes.ts:209-265 verifyFastTrackReferrer and the link/vanity/profile resolvers select profiles only and check isVerifiedEmployeeOfCompany (server/referrerAvailability.ts:69-74) with no users.suspended/canonical-person suspension and no workEmailBouncedAt/isReferrerReverifyCurrent; the public routes (:394-422) serve the card through them (server/_core/index.ts:438). The four /fast/ and /refer/ resolvers in server/db.ts:2146-2198 now refuse the same owners (D-32000000, D-27000000001, PR #7496 e25f185357) and both fixes explicitly left server/givingCardRoutes.ts out (docs/plans/REFER-suspended-link-unavailable.md:39, REFER-stale-link-unavailable.md:16). loadImpactCard (server/impactCard.ts:36-54) gates on the same domain-only check and returns state ready with companyName/companySlug/linkPath (:120-125) for those owners. Tests today (server/givingCardRoutes.test.ts, server/impactCard.test.ts) have no suspended or stale/bounced case. Fix per packet docs/plans/REFER-giving-card-gates.md: apply the same suspension and freshness gate (fixed D-393 sandbox exempt as fastTrackOwnerCurrent) to the three giving-card resolvers and loadImpactCard, red-first tests, no card copy/count/schema/switch/money change. D-66000000000."
+}

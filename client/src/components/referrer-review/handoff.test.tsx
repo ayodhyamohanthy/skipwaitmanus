@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { REFER_HANDOFF_COPY, REFER_HANDOFF_NOTE_MAX, REFER_HANDOFF_PATH, handoffOperationKey } from "@shared/referHandoff";
 import { Handoff } from "./Handoff";
+import { onWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ getToken: vi.fn().mockResolvedValue("test-token") }),
@@ -133,5 +134,17 @@ describe("Handoff panel", () => {
     // A single-line input sanitizes line breaks itself, so the note can never reach the server as two lines.
     expect(noteField().value).not.toMatch(/[\r\n]/);
     expect(submit().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("raises the work-email step-up signal when the hand-off is refused for work_email_code_required", async () => {
+    const listener = vi.fn();
+    const unsubscribe = onWorkEmailCodeRequired(listener);
+    stubFetch({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, false, 403);
+    render(<Handoff requestId={601} />);
+    fillIn();
+    fireEvent.click(submit());
+    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });

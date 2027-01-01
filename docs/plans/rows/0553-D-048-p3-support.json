@@ -1,0 +1,27 @@
+{
+  "id": "D-048-p3-support",
+  "title": "W5 /help, /report and /safety ('Help & safety' serves both sides)",
+  "row": "D-048",
+  "packet": "docs/plans/D-048-account.md",
+  "tier": 2,
+  "lane": "d048-support",
+  "branch": "agent/queue/d048-p3-support",
+  "status": "done",
+  "syncedTo": "D-227",
+  "dependsOn": [
+    "D-048-F-harness",
+    "D-048-F-primitives",
+    "D-048-P-account",
+    "D-048-F-goal-check",
+    "DECISION-COPY-oct26"
+  ],
+  "owns": [
+    "client/src/pages/Help.tsx",
+    "client/src/pages/Report.tsx",
+    "client/src/pages/Safety.tsx",
+    "client/src/pages/goal/support/**",
+    "design/goal-ui/captures/support/**"
+  ],
+  "note": "Implementation row from the D-048-account.md packet (AYO-11 design lane). flag: goalSurfaceOn('support'). Oct 27 (D-221 copy sync): waits for DECISION-COPY-oct26, which fixes the Help.tsx free-limit line first (shared file).",
+  "epic": "D-048-p3"
+}

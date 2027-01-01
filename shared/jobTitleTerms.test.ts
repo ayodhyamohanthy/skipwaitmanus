@@ -4,6 +4,8 @@ import {
   buildJobTitleTermPlans,
   buildPhraseCollapsedGroups,
   classifyTextSearchKind,
+  correctedRoleTypoQuery,
+  correctedRoleWord,
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
@@ -188,6 +190,135 @@ describe("shared/jobTitleTerms: a short role word ranks the role, not the start 
     expect(rank("Product Designer", "design")).toBe(2);
     expect(rank("Senior Designated Support Engineer", "design")).toBeUndefined();
     expect(rank("Designated Driver", "design")).toBeUndefined();
+  });
+
+  // BUG-7438: "intern" was read as the start of any word, so it listed Internal Audit and International Sales roles
+  // (292 of 1,374 live results), and "internship" missed every title written "Intern" or "Interns".
+  it("reads intern as an intern or internship role, never Internal or International", () => {
+    for (const query of ["intern", "interns", "internship"]) {
+      expect(rank("Software Engineering Intern", query), query).toBeDefined();
+      expect(rank("Interns - Marketing", query), query).toBeDefined();
+      expect(rank("Summer Internship 2026", query), query).toBeDefined();
+      expect(rank("Data Science Internships", query), query).toBeDefined();
+      expect(rank("[SO] Internship_Translation Support", query), query).toBeDefined();
+      expect(rank("Staff, Internal Audit", query), query).toBeUndefined();
+      expect(rank("Software Engineer, Internal AI Tools", query), query).toBeUndefined();
+      expect(rank("International Sales Manager", query), query).toBeUndefined();
+      expect(rank("Internationalization Engineer", query), query).toBeUndefined();
+    }
+    expect(rank("Intern", "intern")).toBe(0);
+    expect(rank("Internship", "internship")).toBe(0);
+  });
+
+  // BUG-7477: a role word read as the start of any word listed a different job: "mechanic" gave Mechanical
+  // Engineers (346 of 367 live results), "office" gave Chief Technology Officers (131 of 303), "care" gave
+  // Career roles (62 of 219) and "bar" gave titles naming Barcelona, Bareilly and Barueri.
+  it("reads mechanic, office, care and bar as their own roles, never Mechanical, Officer, Career or a place name", () => {
+    for (const query of ["mechanic", "mechanics"]) {
+      expect(rank("Diesel Mechanic", query), query).toBeDefined();
+      expect(rank("Aircraft Mechanics - Night Shift", query), query).toBeDefined();
+      expect(rank("Senior Mechanical Design Engineer", query), query).toBeUndefined();
+      expect(rank("Engineer I, Mechanical", query), query).toBeUndefined();
+    }
+    for (const query of ["office"]) {
+      expect(rank("Office Manager", query), query).toBeDefined();
+      expect(rank("Front Office Assistant", query), query).toBeDefined();
+      expect(rank("Back Offices Analyst", query), query).toBeDefined();
+      expect(rank("Chief Technology Officer", query), query).toBeUndefined();
+      expect(rank("Security Officer", query), query).toBeUndefined();
+    }
+    for (const query of ["care"]) {
+      expect(rank("Home Care Assistant", query), query).toBeDefined();
+      expect(rank("Carer - Live In", query), query).toBeDefined();
+      expect(rank("Caregiver (Part Time)", query), query).toBeDefined();
+      expect(rank("Career Advisor", query), query).toBeUndefined();
+      expect(rank("Careers Events Coordinator", query), query).toBeUndefined();
+    }
+    for (const query of ["bar"]) {
+      expect(rank("Bar Supervisor", query), query).toBeDefined();
+      expect(rank("Bartender", query), query).toBeDefined();
+      expect(rank("Barback - Weekends", query), query).toBeDefined();
+      expect(rank("Software Engineer - Barcelona", query), query).toBeUndefined();
+      expect(rank("Junior ASM - QR - Bareilly", query), query).toBeUndefined();
+      expect(rank("Store Associate, Barueri", query), query).toBeUndefined();
+    }
+    expect(rank("Mechanic", "mechanic")).toBe(0);
+    expect(rank("Office Manager", "office")).toBeDefined();
+  });
+
+  // BUG-7490: car, art, pet, law, fire, web and tax were read as the start of any word: live "car" gave Care
+  // (153), Career (53), Card/Cards (40) and Carolina (20) of 382 results, "art" gave Artificial (39) of 78,
+  // "pet" gave Petaling Jaya, Petaluma and St. Pete of 8, "law" gave Lawrence/Lawton/Lawful of 57, "fire" gave
+  // Firefly/Firewall/Fireworks of 26, "web" gave Webex/WebLogic/WebRTC of 159 and "tax" gave Taxonomy of 154.
+  it("reads car, art, pet, law, fire, web and tax as their own words, never Care, Artificial, Petaling, Lawrence, Firefly, Webex or Taxonomy", () => {
+    for (const query of ["car", "cars"]) {
+      expect(rank("Car Driver", query), query).toBeDefined();
+      expect(rank("Cars Sales Executive", query), query).toBeDefined();
+      expect(rank("Care Assistant", query), query).toBeUndefined();
+      expect(rank("Career Advisor", query), query).toBeUndefined();
+      expect(rank("Card Operations Analyst", query), query).toBeUndefined();
+      expect(rank("Software Engineer - Carolina", query), query).toBeUndefined();
+      expect(rank("Store Associate, Carlsbad", query), query).toBeUndefined();
+    }
+    for (const query of ["art", "arts", "artist"]) {
+      expect(rank("Art Director", query), query).toBeDefined();
+      expect(rank("Arts Instructor", query), query).toBeDefined();
+      expect(rank("Artist", query), query).toBeDefined();
+      expect(rank("Artificial Intelligence Engineer", query), query).toBeUndefined();
+      expect(rank("Artifact Storage Engineer", query), query).toBeUndefined();
+      expect(rank("Artemis Systems Engineer", query), query).toBeUndefined();
+    }
+    for (const query of ["pet", "pets"]) {
+      expect(rank("Pet Groomer", query), query).toBeDefined();
+      expect(rank("Pets Hotel Attendant", query), query).toBeDefined();
+      expect(rank("Warehouse Lead - Petaling Jaya", query), query).toBeUndefined();
+      expect(rank("Shift Supervisor - Petaluma", query), query).toBeUndefined();
+      expect(rank("Line Cook - St. Pete", query), query).toBeUndefined();
+      expect(rank("Operations Manager - Petersburg", query), query).toBeUndefined();
+    }
+    for (const query of ["law", "lawyer"]) {
+      expect(rank("Law Clerk", query), query).toBeDefined();
+      expect(rank("Lawyer", query), query).toBeDefined();
+      expect(rank("Counsel - Lawrence", query), query).toBeUndefined();
+      expect(rank("Deputy - Lawton", query), query).toBeUndefined();
+      expect(rank("Lawful Intercept Specialist", query), query).toBeUndefined();
+    }
+    for (const query of ["fire", "firefighter"]) {
+      expect(rank("Fire Marshal", query), query).toBeDefined();
+      expect(rank("Firefighter", query), query).toBeDefined();
+      expect(rank("Firefly Technician", query), query).toBeUndefined();
+      expect(rank("Firewall Engineer", query), query).toBeUndefined();
+      expect(rank("Fireworks Specialist", query), query).toBeUndefined();
+    }
+    for (const query of ["web", "website"]) {
+      expect(rank("Web Developer", query), query).toBeDefined();
+      expect(rank("Website Manager", query), query).toBeDefined();
+      expect(rank("Webex Support Agent", query), query).toBeUndefined();
+      expect(rank("WebLogic Administrator", query), query).toBeUndefined();
+      expect(rank("WebRTC Engineer", query), query).toBeUndefined();
+    }
+    for (const query of ["tax", "taxation"]) {
+      expect(rank("Tax Analyst", query), query).toBeDefined();
+      expect(rank("Taxation Specialist", query), query).toBeDefined();
+      expect(rank("Taxonomy Analyst", query), query).toBeUndefined();
+    }
+    expect(rank("Car", "car")).toBe(0);
+    expect(rank("Firefighter", "firefighter")).toBe(0);
+  });
+
+  // SEARCH-swe-prefix-match (D-600000000001): "swe" was read as the start of any word, so live
+  // GET /api/jobs/results?q=swe listed 40 of 43 jobs naming Sweden or Swedish (Swedish Speaking, Sweden),
+  // while JOB_TITLE_VOCABULARY and TECH_WORD_PLACE_ALIASES already treat "swe" as a software-engineer word.
+  it("reads swe as software engineer roles, never Swedish or Sweden", () => {
+    expect(rank("Software Engineer", "swe")).toBeDefined();
+    expect(rank("Site Reliability Engineer - SWE", "swe")).toBeDefined();
+    expect(rank("Technical Lead, SWE", "swe")).toBeDefined();
+    expect(rank("Business Development Representative - Swedish Speaking", "swe")).toBeUndefined();
+    expect(rank("Senior Regulatory Counsel, Sweden", "swe")).toBeUndefined();
+    expect(rank("Freelance Learning Content Reviewer: Swedish for English Speakers", "swe")).toBeUndefined();
+    expect(rank("Software Engineer", "swe engineer")).toBeDefined();
+    expect(rank("Enterprise Solutions Engineer - Sweden", "swe engineer")).toBeUndefined();
+    expect(rank("Lead - Solution Engineer(Dutch/Swedish speaking)", "swe engineer")).toBeUndefined();
   });
 
   it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
@@ -405,7 +536,7 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
 
   it("never strips at when it is part of a company's own name or no role word is present", () => {
     expect(stripRoleAtConnector("AT&T engineer")).toBe("AT&T engineer");
-    expect(stripRoleAtConnector("engineer at AT&T")).toBe("engineer AT&T");
+    expect(stripRoleAtConnector("engineer AT&T")).toBe("engineer AT&T");
     expect(stripRoleAtConnector("jobs at stripe")).toBe("jobs at stripe");
     expect(stripRoleAtConnector("careers at stripe")).toBe("careers at stripe");
     expect(stripRoleAtConnector("at stripe")).toBe("at stripe");
@@ -414,5 +545,126 @@ describe("SEARCH-role-at-company (D-790): the connector at between a role and a 
     expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
     expect(stripRoleAtConnector("remote data analyst")).toBe("remote data analyst");
     expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("JOBS-short-role-word-substring (D-961): short role words read as whole words with the reviewed synonyms", () => {
+  const rank = (title: string, query: string) => rankJobTitleWithSynonyms(title, [], query);
+  const patternFor = (query: string) => new RegExp((jobTitleTermPattern(query, "[:alnum:]") ?? "(?!)").replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+
+  it.each([
+    ["hr", "Senior HR Business Partner", "Three Sixty Lead"],
+    ["it", "IT Helpdesk Specialist II", "Digital Marketing Manager"],
+    ["ai", "AI Support Engineer, Ads", "Maintenance Technician"],
+    ["ui", "UI/UX Designer | Banking", "Building Maintenance Engineer"],
+    ["ux", "UX Design Intern", "Luxury Sales Associate"],
+    ["qa", "QA Automation Engineer, Oracle ERP", "Qatar Airways Analyst"],
+    ["ml", "ML Engineer", "HTML Email Developer"],
+    ["pm", "PM- Channels", "Expansion & Market Development Manager"],
+    ["bi", "BI Analyst", "Ability Support Coordinator"],
+    ["pr", "PR Lead, EMEA", "Program Manager"],
+  ] as const)("%s matches %j as a whole word, never %j", (query, roleTitle, otherTitle) => {
+    expect(rank(roleTitle, query), roleTitle).toBeDefined();
+    expect(rank(otherTitle, query), otherTitle).toBeUndefined();
+    expect(patternFor(query).test(roleTitle), roleTitle).toBe(true);
+    expect(patternFor(query).test(otherTitle), otherTitle).toBe(false);
+  });
+
+  it("reads it as information technology, the stopword the full-text index drops", () => {
+    expect(buildJobTitleTermGroups("it")[0]).toEqual(expect.arrayContaining(["it", "information technology"]));
+    expect(rank("Information Technology Specialist", "it")).toBeDefined();
+    expect(rank("IT Helpdesk Specialist II", "it")).toBeDefined();
+    expect(rank("Digital Marketing Manager", "it")).toBeUndefined();
+  });
+});
+
+describe("SEARCH-for-connector-query (D-964): the connector for between a role and a company", () => {
+  const rank = (title: string, query: string, companyName?: string) => rankJobTitleWithSynonyms(title, [], query, companyName);
+
+  it("drops a leading connector for from the title reading", () => {
+    expect(stripRoleAtConnector("for software engineer")).toBe("software engineer");
+    expect(stripRoleAtConnector("for engineer")).toBe("engineer");
+    expect(stripRoleAtConnector("for stripe")).toBe("stripe");
+  });
+
+  it("treats a standalone for between a role word and a company as a separator", () => {
+    expect(stripRoleAtConnector("engineer for stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("designer for stripe")).toBe("designer stripe");
+    expect(stripRoleAtConnector("software engineer for stripe")).toBe("software engineer stripe");
+    expect(stripRoleAtConnector("Engineer for Stripe")).toBe("Engineer Stripe");
+    expect(stripRoleAtConnector("for software engineer at stripe")).toBe("software engineer stripe");
+    expect(buildJobTitleTermPlans("engineer for stripe").map(plan => plan.map(group => group.typed))).toEqual([[["engineer"], ["stripe"]]]);
+    expect(buildJobTitleTermGroups("designer for stripe").map(group => group[0])).toEqual(["designer", "stripe"]);
+  });
+
+  it("ranks the company's role jobs the same as the query without for", () => {
+    expect(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")).toBe(3);
+    expect(rank("Product Designer", "designer for stripe", "Stripe")).toBe(3);
+    expect(rank("Software Engineer", "software engineer for stripe", "Stripe")).toBe(3);
+    expect(rank("Software Engineer", "for software engineer")).toBe(0);
+    expect(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")).toBe(rank("Senior Engineer, Payments", "engineer stripe", "Stripe"));
+  });
+
+  it("keeps the whole-query phrase first when a title literally contains for", () => {
+    expect(rank("Engineer for Stripe", "engineer for stripe")).toBe(0);
+    expect(rank("Senior Engineer for Stripe", "engineer for stripe")).toBe(2);
+    expect(rank("Engineer for Stripe", "engineer for stripe")).toBeLessThan(rank("Senior Engineer, Payments", "engineer for stripe", "Stripe")!);
+  });
+
+  it("never strips for when it is part of a word, the company name, or there is no role word", () => {
+    expect(stripRoleAtConnector("Forbes engineer")).toBe("Forbes engineer");
+    expect(stripRoleAtConnector("engineer for Forbes")).toBe("engineer Forbes");
+    expect(stripRoleAtConnector("foreman engineer")).toBe("foreman engineer");
+    expect(stripRoleAtConnector("for")).toBe("for");
+    expect(stripRoleAtConnector("jobs for software engineer")).toBe("jobs for software engineer");
+    expect(stripRoleAtConnector("stripe for engineer")).toBe("stripe for engineer");
+    expect(stripRoleAtConnector("engineer for")).toBe("engineer for");
+    expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
+    expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
+  });
+});
+
+describe("SEARCH-role-typos: misspelled role words (D-498 budget)", () => {
+  it.each([
+    ["sofware engineer", "software engineer"],
+    ["software enginer", "software engineer"],
+    ["enginer", "engineer"],
+    ["product manger", "product manager"],
+    ["develper", "developer"],
+    ["recruter", "recruiter"],
+  ])("corrects %j to %j", (typed, corrected) => {
+    expect(correctedRoleTypoQuery(typed)).toBe(corrected);
+  });
+
+  it("keeps valid role words, short tokens, ambiguous typos and company or place words unchanged", () => {
+    for (const query of [
+      "software engineer", "engineer", "product manager", "developer", "recruiter",
+      "pm", "qa", "hr", "dev", "sre", "sales", "data",
+      "stripe engineer", "london engineer", "bengaluru developer", "xyzzy engineer", "recru",
+    ]) {
+      expect(correctedRoleTypoQuery(query)).toBeNull();
+    }
+  });
+
+  it("never invents a role outside the reviewed vocabulary", () => {
+    expect(correctedRoleTypoQuery("wizard")).toBeNull();
+    expect(correctedRoleTypoQuery("ninja")).toBeNull();
+    expect(correctedRoleTypoQuery("rockstar")).toBeNull();
+  });
+
+  it("preserves the other words and their order", () => {
+    expect(correctedRoleTypoQuery("senior sofware enginer remote")).toBe("senior software engineer remote");
+    expect(correctedRoleTypoQuery("sofware engineer at stripe")).toBe("software engineer at stripe");
+  });
+});
+
+describe("SEARCH-manger-typo: project is a reviewed role word, not a typo of product", () => {
+  it("README: correctedRoleWord('project') is null and project managr corrects to project manager", () => {
+    expect(correctedRoleWord("project")).toBeNull();
+    expect(correctedRoleTypoQuery("project managr")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manger")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manager")).toBeNull();
+    expect(correctedRoleTypoQuery("project")).toBeNull();
   });
 });

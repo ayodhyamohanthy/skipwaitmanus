@@ -1,0 +1,33 @@
+{
+  "id": "FIRSTVISIT-email-steps-release",
+  "title": "Release step emails: flip FIRSTVISIT_EMAIL_STEPS_ENABLED=true after real-inbox proof of the Referred email, daily DM digest and review summary on the D-393 sandbox (D-060, D-516)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FINAL-dark-releases.md",
+  "tier": 1,
+  "lane": "firstvisit-email-steps-release",
+  "branch": "agent/queue/firstvisit-email-steps-release",
+  "status": "done",
+  "syncedTo": "D-619",
+  "dependsOn": [
+    "FIRSTVISIT-seeker-email-steps",
+    "QA-test-inbox"
+  ],
+  "epic": "FIRSTVISIT-fixes",
+  "owns": [
+    "wrangler.jsonc",
+    "server/configContract.test.ts",
+    "server/firstVisitSeekerEmailSteps.test.ts",
+    "scripts/liveQaInbox.mjs",
+    "scripts/live-qa-inbox.mjs",
+    "scripts/liveQaInbox.test.ts",
+    ".github/workflows/live-qa.yml",
+    "docs/qa/firstvisit-seeker-email-steps.md",
+    "design/goal-ui/captures/firstvisit-email-steps/**",
+    "docs/plans/FIRSTVISIT-fixes.md",
+    "docs/plans/FINAL-open-all.md",
+    "docs/plans/assignments.json",
+    "docs/DECISIONS.md",
+    "AGENTS.md"
+  ],
+  "note": "D-619 CEO review (D-481, D-097, D-060, D-019(e), D-516): built behind default-off FIRSTVISIT_EMAIL_STEPS_ENABLED with no release row; the QA-test-inbox row finished before the build landed, so the D-516 Referred-mail proof is still owed. Prove on the D-393 sandbox with the switch on through the protected Testmail path (fail closed when owner secrets are missing; no bodies, links, emails or codes in logs or artifacts): the Referred seeker email arrives once with one direct /conversation/:id link and referral-only words (no credit or noun ask); a replay or other milestone sends nothing; dm-notification-digest sends at most one count-only digest per recipient per UTC day, skips read/closed rows, retries a provider failure and captures to Sentry; /email-review/:token shows only role, company, note and locked-file count before Accept/Decline (never seeker name or file names). 1280/390 redacted captures; focused suites and exact required CI on the head. Flip only FIRSTVISIT_EMAIL_STEPS_ENABLED=true in wrangler.jsonc vars (update the config pin to expect true; .env.example stays false, worker forward unchanged), verify live and record the 24 h Sentry watch (monitoring, D-497). Rollback: false. No date gate, money, price, legal, login or dependency change."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "D-178.screen",
+  "title": "One goal screen to grant, limit, pause and revoke agents; consent shows the self-declared name and the expiry; approval shows the referral's source (D-290 R1, R4, R7)",
+  "row": "D-178",
+  "packet": "docs/plans/D-178-agent-portal-access.md",
+  "tier": 1,
+  "lane": "d178-screen",
+  "branch": "agent/queue/d178-screen",
+  "status": "done",
+  "syncedTo": "D-290",
+  "epic": "D-178",
+  "owns": [
+    "client/src/pages/goal/assistants/**",
+    "client/src/pages/SeekerAgents.tsx",
+    "client/src/pages/seekerAgents.test.tsx",
+    "client/src/pages/Assistants.tsx",
+    "client/src/pages/ConnectAssistant.tsx",
+    "client/src/pages/Approve.tsx",
+    "design/goal-ui/captures/assistants/**"
+  ],
+  "dependsOn": [
+    "D-178.grant",
+    "SKIPPY-6"
+  ],
+  "note": "Packet section 5 row 5. Captures at 1280 and 390."
+}

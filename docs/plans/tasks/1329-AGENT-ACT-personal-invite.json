@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-personal-invite",
   "branch": "agent/queue/agent-act-personal-invite",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-983",
   "dependsOn": [],
   "epic": "ROADMAP",

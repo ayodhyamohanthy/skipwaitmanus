@@ -1,0 +1,21 @@
+{
+  "id": "GUIDES-comparative-claim-guard",
+  "title": "Guide copy states what other services in the category commonly do and no guard can see the class: live /job-referral-platforms says 'Four pricing shapes are common', 'How these services usually charge', 'Your identity is usually visible' and 'Most offer a free monthly allowance' with no evidence (#5818, D-153, D-088)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/GUIDES-comparative-claim-guard.md",
+  "tier": 2,
+  "lane": "guides-comparative-claim-guard",
+  "branch": "agent/queue/guides-comparative-claim-guard",
+  "status": "done",
+  "syncedTo": "D-1327",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/content/guides.ts",
+    "client/src/pages/trustCluster.test.tsx",
+    "docs/plans/GUIDES-comparative-claim-guard.md",
+    "docs/plans/tasks/1494-GUIDES-comparative-claim-guard.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, uncovered issues focus; D-153, D-088, D-086, D-434, D-437, D-200), 27 Dec 2026, main 6e1312a32, live web/API b4b86312d55c86ef82441abd53e41e24fe87fc91. Issue #5818 (open, 26 Dec 2026 18:04Z): guide copy made comparative claims about other services that passed every guard because trustCluster.test.tsx:120-137 only asserts the spend-rule sentence and no 'credit(s)', and policyPages.test.tsx:275-276 only asserts no charge-only-on-acceptance sentence; neither can tell an analytical claim from a market claim. Issue #5806's specific /referral-refund-rules sentence was removed by commits 72649abc8 and ed53ef68d; the class remains live on /job-referral-platforms. Live readback 27 Dec 2026, 390x844, signed out, https://skipwait.me/job-referral-platforms (web/API b4b86312d) contains 'How these services usually charge', 'Four pricing shapes are common, and you can usually tell which one you are in from where the charge happens rather than how much it is', 'Your identity is usually visible to the employer immediately' and 'Most offer a free monthly allowance. Where there is a charge, it is usually per referral request'. Code main 6e1312a32: client/src/content/guides.ts:6-18 has three header rules, none about claims concerning other services' behaviour; frequency claims at :101, :104, :121, :123, :126, :158, :379. No row or open PR covers #5818: assignments.json has no such row or packet (1,611 rows) and 100 open PRs checked 27 Dec 2026 touch neither client/src/content/guides.ts nor client/src/pages/trustCluster.test.tsx. Fix per packet docs/plans/GUIDES-comparative-claim-guard.md: add rule 4 to the guides.ts header ('Would this sentence be false if every other service in the category did the opposite? If yes, it is not ours to write.'); rewrite the seven frequency claims on /job-referral-platforms to evidence-only wording naming no competitor and adding no number while keeping the pinned skipwait.me money sentences; add a narrow red-first guard in client/src/pages/trustCluster.test.tsx over every guide for the frequency-claim shapes ('are common', 'is common', 'most services', 'most refund rules', 'usually charge', 'usually visible', 'usually free', 'typically charge', 'Every service in this category') that fails on main's current copy and passes after the rewrites; PR template already has 'Every sentence is true today (D-153)' at item 5 so no template edit. No product, route, API, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+}

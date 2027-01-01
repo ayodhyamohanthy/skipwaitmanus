@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { resolveReferralRoleTitle } from "./referralTitle";
+import { degradationLogLine, resolveReferralRoleTitle, takeDegradationCounts } from "./referralTitle";
 import { captureServerError } from "./sentry";
 
 vi.mock("./jobLinkPreview", () => ({ previewJobLink: vi.fn() }));
@@ -64,6 +64,14 @@ describe("resolveReferralRoleTitle", () => {
     expect(await resolveReferralRoleTitle(input, async () => input.companyDomain, { preview, reportFailure })).toBeNull();
     expect(preview).toHaveBeenCalledTimes(1);
     expect(reportFailure).toHaveBeenCalledExactlyOnceWith(reason);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps the shared-link fallback when the preview has no role title from a careers page (D-1005)", async () => {
+    const preview = vi.fn(async () => snapshot({ roleTitle: undefined, fetched: true }));
+    const reportFailure = vi.fn();
+    expect(await resolveReferralRoleTitle(input, async () => input.companyDomain, { preview, reportFailure })).toBeNull();
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("title_missing");
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -131,6 +139,14 @@ describe("resolveReferralRoleTitle", () => {
     expect(preview).toHaveBeenCalledTimes(1);
   });
 
+  it("does not send a slow or stale preview to the error tracker", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const preview = vi.fn(async () => snapshot({ status: "unreachable" }));
+    expect(await resolveReferralRoleTitle(input, async () => undefined, { preview })).toBeNull();
+    expect(warn).toHaveBeenCalledExactlyOnceWith("[referral-title] optional metadata unavailable", { reason: "not_fresh" });
+    expect(captureServerError).not.toHaveBeenCalled();
+  });
+
   it("defaults to the existing preview and emits only a scrubbed countable failure", async () => {
     vi.mocked(previewJobLink).mockRejectedValue(new Error("https://secret.test/token person@example.test Private role title"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -145,5 +161,41 @@ describe("resolveReferralRoleTitle", () => {
     expect(context).toEqual({ area: "referral_title", reason: "preview_failed" });
     expect(JSON.stringify([warn.mock.calls, context])).not.toMatch(/secret|person@|Private role/);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // A warn per request is not a signal anyone can watch: the three expected reasons are counted in process and the
+  // hourly tick prints one line with the count per reason, zeros included.
+  it("counts the expected reasons for the hourly line, and prints the third as zero when it did not happen", async () => {
+    takeDegradationCounts();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stale = vi.fn(async () => snapshot({ status: "unreachable" }));
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: stale });
+    const unfetched = vi.fn(async () => snapshot({ status: "fresh", fetched: false }));
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: unfetched });
+    const counted = takeDegradationCounts();
+    expect(counted).toMatchObject({ not_fresh: 1, not_fetched: 1, timeout: 0 });
+    expect(degradationLogLine(counted)).toBe("[referral-title] warns last hour timeout=0 not_fresh=1 not_fetched=1");
+    // Read and reset: the next line describes the next hour, not a running total.
+    expect(takeDegradationCounts()).toEqual({ timeout: 0, not_fresh: 0, not_fetched: 0 });
+    expect(degradationLogLine(takeDegradationCounts())).toBe("[referral-title] warns last hour timeout=0 not_fresh=0 not_fetched=0");
+    warn.mockRestore();
+  });
+
+  // REFERRAL-title-split (30 Dec 2026): the line counted only the silenced reasons, so it could say the expected
+  // three were quiet while the issue kept firing and give no clue why. Every reason is counted now, and the ones that
+  // still reach the tracker are printed after the expected three, sorted, so one line carries the whole split.
+  it("prints the reasons that still reach the tracker after the expected three", async () => {
+    takeDegradationCounts();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const throwing = vi.fn(async () => { throw new Error("preview exploded"); });
+    await resolveReferralRoleTitle(input, async () => undefined, { preview: throwing });
+    const counted = takeDegradationCounts();
+    expect(Object.keys(counted)).toContain("preview_failed");
+    const line = degradationLogLine(counted);
+    expect(line.startsWith("[referral-title] warns last hour timeout=0 not_fresh=0 not_fetched=0")).toBe(true);
+    expect(line).toContain("preview_failed=1");
+    // The unexpected reason is still captured, so the split is visible in both places.
+    expect(captureServerError).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

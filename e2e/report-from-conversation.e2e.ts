@@ -1,5 +1,7 @@
-// Journey: Report from seeker conversation (D-278, CONV-report-entry).
+// Journey: Report from seeker conversation (D-278, CONV-report-entry), extended for the
+// accepted referrer's carry-through link (D-984, REFER-report-block-entry).
 // A seeker on an accepted conversation clicks "Report or block" carrying ?request=<id>.
+// The accepted referrer's same link opens /report?request=<id> with the block toggle (not submitted).
 // Admin read verifies the safety report and evidence messages.
 // Block toggle placed LAST.
 import { readFileSync } from "node:fs";
@@ -17,6 +19,7 @@ import {
   test,
   writeAsk,
 } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ATTESTATION = `By accepting, you confirm you'll refer only through ${REFERRER_COMPANY}'s official process.`;
 const isDecision = (request: Request) =>
@@ -30,6 +33,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // 1. Fresh seeker sends an ask
   await seekerPage.goto("/ask");
+  await settleConsent(seekerPage);
   await writeAsk(seekerPage);
   await attachResume(seekerPage);
   const { status } = await sendAsk(seekerPage);
@@ -39,7 +43,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // Seeker opens a referral request from My referrals -> /conversation/<id>
   await seekerPage.getByRole("link", { name: "See my referrals" }).click();
-  await seekerPage.getByRole("link", { name: "View request" }).first().click();
+  await seekerPage.getByRole("link", { name: "View referral" }).first().click();
   await expect(seekerPage).toHaveURL(/\/conversation\/\d+/);
   const askUrl = seekerPage.url();
   const match = askUrl.match(/\/conversation\/(\d+)/);
@@ -52,6 +56,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   // Referrer accepts on /queue with the attestation
   await referrerPage.goto("/queue");
+  await settleConsent(referrerPage);
   const row = referrerPage.getByRole("listitem").filter({ hasText: "New" }).first();
   await expect(row).toBeVisible();
   await row.click();
@@ -77,6 +82,14 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   await seekerPage.getByLabel("Message").fill("Hello from seeker");
   await seekerPage.getByRole("button", { name: "Send" }).click();
   await expect(seekerPage.getByText("Hello from seeker")).toBeVisible();
+
+  // 1b. Referrer's accepted conversation carries the same ask to /report; the block toggle is offered.
+  const referrerReportLink = referrerPage.getByRole("link", { name: "Report or block" });
+  await expect(referrerReportLink).toHaveAttribute("href", `/report?request=${requestId}`);
+  await referrerReportLink.click();
+  await expect(referrerPage).toHaveURL(new RegExp(`/report\\?request=${requestId}$`));
+  await referrerPage.getByRole("button", { name: /continue/i }).click();
+  await expect(referrerPage.getByRole("button", { name: /also block this person/i })).toBeVisible();
 
   // 2. Seeker clicks "Report or block": URL is /report?request=<id> and "Also block this person" is visible
   const acceptedReportLink = seekerPage.getByRole("link", { name: "Report or block" });

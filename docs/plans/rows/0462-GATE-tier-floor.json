@@ -1,0 +1,21 @@
+{
+  "id": "GATE-tier-floor",
+  "title": "The review gate uses the tier computed from the paths, so a money or sign-in change filed as Tier 2 still needs an independent pass (D-212)",
+  "row": "D-212",
+  "packet": "docs/plans/GATE-delivery.md",
+  "tier": 2,
+  "lane": "process",
+  "branch": "agent/queue/gate-tier-floor",
+  "status": "done",
+  "syncedTo": "D-243",
+  "dependsOn": [
+    "PROCESS-review-gate"
+  ],
+  "epic": "D-212",
+  "owns": [
+    "scripts/tierClassifyCore.mjs",
+    "scripts/tierClassify.test.ts",
+    "scripts/review-gate.mjs",
+    "scripts/reviewGate.test.ts"
+  ]
+}

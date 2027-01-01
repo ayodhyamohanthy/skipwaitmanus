@@ -1,0 +1,20 @@
+{
+  "id": "AGENT-llms-full-truth",
+  "title": "The served /llms-full.txt still carries four retired claims that llms.txt already fixed: referrers sign in only with a one-time code, acting for a person happens only inside a signed-in account, and grant scopes are read and draft instead of lookup, draft, send — and no test reads the file (D-443, D-780, D-153, D-437, D-434, D-200)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-llms-full-truth.md",
+  "tier": 2,
+  "lane": "agent-llms-full-truth",
+  "branch": "agent/queue/agent-llms-full-truth",
+  "status": "done",
+  "syncedTo": "D-1367",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-llms-full-truth.md",
+    "docs/plans/rows/1630-AGENT-llms-full-truth.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent-ready surface focus; D-443, D-780, D-153, D-437, D-434, D-200), 27 Dec 2026, main bea7cf5bb. Live read ~17:55Z: GET https://skipwait.me/llms-full.txt answers 200, 10,166 bytes and is byte-identical to client/public/llms-full.txt on main; line 9 and FAQ line 58 say Employees (referrers) sign in only with a one-time code sent to their work email (D-030/D-406/D-494/D-408: work-email code whose email carries the one-click link, work-email passkey, work-email password set after the first sign-in; never a personal email or social login), line 47 says acting for a person (sending, withdrawing or paying for a referral request) happens only inside that person's own signed-in account (D-178/D-444: open under the person's own live OAuth/MCP grant; live POST /api/mcp/public how_it_works and GET /.well-known/oauth-authorization-server 200 confirm it), line 50 says A grant has scopes (read and draft) while shared/seekerAgents.ts:28 AGENT_SCOPES is lookup, draft, send, and line 57's waiting-request FAQ sentence is the older wording. GET https://skipwait.me/llms.txt on the same origin already carries the corrected lines (:9, :51, :67) because AGENT-mcp-llms-truth (D-780, 2188e0d65) rewrote llms.txt and the public MCP and pinned them in scripts/llmsTxt.test.ts (:64 forbids only inside that person's own signed-in account; :73-77 requires passkey and password ways and forbids sign in only with a one-time code sent to their work email); that test reads only client/public/llms.txt (:7) and nothing reads llms-full.txt; git log -1 -- client/public/llms-full.txt is 8c1cfedc2 (22 Dec 2026). Not covered: rows and open PRs checked 27 Dec 2026; no open or done row owns llms-full.txt for truth, AGENT-mcp-llms-truth is done and owned llms.txt/scripts/llmsTxt.test.ts/server/publicMcp.ts only, and AGENT-ACT-skippy owns llms.txt for its own line only. Fix per docs/plans/AGENT-llms-full-truth.md: bring llms-full.txt lines 9, 47, 50, 57 and 58 to the same live truth as llms.txt using its wording (sign-in rule, live-grant acting sentence, lookup/draft/send scopes and current /api/agent/v1/* surface, waiting-request sentence), extend scripts/llmsTxt.test.ts to run the shared truth pins over both files (retired sentences absent, required facts present), red-first tests, focused test file and pnpm check, live readback after release; no change to llms.txt, server/publicMcp.ts, OAuth routes, sign-in behaviour, page copy, API, schema, migration, switch, env key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/AGENT-llms-full-truth.md. Landed PR #6188 merged as c9708e674 (2026-12-28, DeepSeek V4.1 Flash 1214 · 70a5): llms-full.txt lines 8, 9, 47, 50, 57 and 58 brought to llms.txt's live truth; red-first llms-full pins in scripts/llmsTxt.test.ts (3 failed before, 77 passed after); pnpm check 0; required checks green on the exact head (e2e shards 2/4 and 4/4 still pending at merge); GET https://skipwait.me/llms-full.txt live readback verified 2026-12-28 ~22:24Z: lines 8, 9, 47, 50, 57 and 58 carry the corrected truth and 0 matches remain for the three retired sentences."
+}
