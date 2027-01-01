@@ -225,12 +225,14 @@ describe("banded offer while on sale", () => {
   it("names the missing wiring when this process has no banded checkout", async () => {
     vi.stubEnv("BANDED_SALES_ENABLED", "true");
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { app } = appWith({ checkout: undefined });
+    const { app, deps } = appWith({ checkout: undefined });
     const res = await request(app).get("/api/chargebee/banded/offer");
     expect(res.status).toBe(503);
     expect(res.body.code).toBe(BANDED_OFFER_UNWIRED);
     expect(res.body.error).toMatch(/Nothing has been charged/);
     expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer 503" && (fields as { code?: string })?.code === BANDED_OFFER_UNWIRED)).toBe(true);
+    // RECORD-the-branch (2 Jan 2027): the branch is also in the activity record, not only in a console line.
+    expect(deps.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: expect.objectContaining({ code: BANDED_OFFER_UNWIRED, wired: false, runtime: false }) }));
     logged.mockRestore();
     vi.unstubAllEnvs();
   });
@@ -238,12 +240,14 @@ describe("banded offer while on sale", () => {
   it("names the provider path when the offer read fails, and keeps the same words", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const checkout = fakeBandedDeps({ foundingPlacesLeft: vi.fn(async () => { throw new Error("provider down"); }) });
-    const { app } = appWith({ checkout });
+    const { app, deps } = appWith({ checkout });
     const res = await request(app).get("/api/chargebee/banded/offer");
     expect(res.status).toBe(503);
     expect(res.body.code).toBe(BANDED_OFFER_UNAVAILABLE);
     expect(res.body.error).toMatch(/Nothing has been charged/);
     expect(logged.mock.calls.some(([message, fields]) => message === "[Chargebee] banded offer error" && (fields as { code?: string })?.code === BANDED_OFFER_UNAVAILABLE)).toBe(true);
+    // RECORD-the-branch (2 Jan 2027): the catch-all names the error it caught, durably.
+    expect(deps.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: expect.objectContaining({ code: BANDED_OFFER_UNAVAILABLE, error: "Error", message: "provider down" }) }));
     logged.mockRestore();
   });
 

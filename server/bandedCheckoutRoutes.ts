@@ -191,6 +191,11 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
     if (!checkout || !runtime) {
       slowRead.done();
       console.error("[Chargebee] banded offer 503", { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) });
+      // RECORD-the-branch (owner, 2 Jan 2027): the branch that answered used to exist only in a console line the
+      // observability dataset does not keep, so neither the alert mail nor the log could say which of the route's two
+      // 503s fired. The activity record is the durable copy: it names the code and, for this branch, whether the
+      // wiring or the config was missing - two different fixes that looked identical from outside.
+      record({ action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) } });
       return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNWIRED });
     }
     try {
@@ -206,6 +211,9 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
       }));
     } catch (error) {
       console.error("[Chargebee] banded offer error", { code: BANDED_OFFER_UNAVAILABLE }, error);
+      // RECORD-the-branch (owner, 2 Jan 2027): same reason as the unwired branch above - the code and the error's
+      // name go into the activity record, so a 503 can be named after the fact without a caller's response body.
+      record({ action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNAVAILABLE, error: error instanceof Error ? error.name : "unknown", message: (error instanceof Error ? error.message : String(error)).replace(/[\r\n\t]+/g, " ").slice(0, 200) } });
       return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNAVAILABLE });
     } finally {
       slowRead.done();
