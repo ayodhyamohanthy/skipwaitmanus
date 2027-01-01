@@ -31,7 +31,7 @@ The first scheduled run (53143454869 on `cb79de308c`) filed 42 forecast issues. 
 
 - **Relative preload path.** `NODE_OPTIONS` named `./scripts/clockForecast.cjs`, so every child `node` process started outside the repo root crashed ("Cannot find module", 31 times in one shard). The fixtures start picker, sync, scope-check and deploy scripts inside temporary repositories. The workflow now names `${{ github.workspace }}/scripts/clockForecast.cjs`.
 - **Pinned clock shifted twice.** `vi.spyOn(Date, "now").mockReturnValue(T)` replaces `now` on the real `Date`, and the proxy added the shift on top. The preload now returns a replaced `Date.now` unchanged. It keeps one stable shifted reader, so assigning a saved `Date.now` back restores the shifted clock. `new Date()` with no arguments keeps the shifted clock, as a real `Date` ignores a `Date.now` spy.
-- **git on the real clock.** The shifted step runs git through `scripts/clockForecastGit.sh`. The shim dates a new commit on the shifted clock and keeps any date the caller chose.
+- **git on the real clock.** The shifted step installs `scripts/clockForecastGit.sh --install` as a `git` wrapper at the front of `PATH`. The real git's path is baked in rather than looked up, because fixtures pass only `PATH` or put their own git wrapper in front. The shim dates a new commit on the shifted clock and keeps any date the caller chose.
 - **Two tests read a second clock.**
   - `scripts/nextTaskRunQueue.test.ts` compared kernel file mtimes with its own clock. It now stamps each fresh lock with its own clock.
   - `scripts/deployReconcile.test.ts` spawned its script with a minimal environment, which dropped the preload. It now passes the forecast variables through when they are set.

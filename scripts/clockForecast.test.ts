@@ -5,7 +5,7 @@
 // shift changes nothing; the shift reaches the vitest forks workers through NODE_OPTIONS; and the
 // workflow runs only on schedule and workflow_dispatch.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -219,9 +219,11 @@ describe("clock-forecast workflow", () => {
   });
 
   it("runs git through the shim that dates new commits on the shifted clock", () => {
-    expect(workflow).toContain('CLOCK_FORECAST_REAL_GIT="$(command -v git)"');
-    expect(workflow).toContain('ln -sf "$GITHUB_WORKSPACE/scripts/clockForecastGit.sh" "$RUNNER_TEMP/clock-forecast-bin/git"');
-    expect(workflow).toContain('PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"');
+    const install = workflow.indexOf('sh scripts/clockForecastGit.sh --install "$RUNNER_TEMP/clock-forecast-bin"');
+    const path = workflow.indexOf('export PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"');
+    expect(install).toBeGreaterThan(-1);
+    // Installed before the bin directory goes on PATH, so the baked-in git is the real one.
+    expect(path).toBeGreaterThan(install);
   });
 
   it("files one deduplicated bug + automated issue per failing file and closes it when the file passes", () => {
@@ -261,6 +263,41 @@ describe("clockForecast git shim", () => {
     const drift = commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }) - Date.now();
     expect(drift).toBeGreaterThan(DAY_MS - 5_000);
     expect(drift).toBeLessThan(DAY_MS + 5_000);
+  });
+
+  // Fixtures often spawn git with only PATH in the environment, or put their own git wrapper in front of
+  // PATH that execs `command -v git` (branchHygiene does). The installed wrapper carries the real git's
+  // path, so both reach the real git with no lookup that could loop back.
+  it("reaches the real git with only PATH, and behind a fixture's own git wrapper", () => {
+    const bin = mkdtempSync(join(tmpdir(), "clock-forecast-bin-"));
+    const fixtureBin = mkdtempSync(join(tmpdir(), "clock-forecast-fixture-"));
+    const dir = mkdtempSync(join(tmpdir(), "clock-forecast-git-"));
+    try {
+      execFileSync("sh", [shim, "--install", bin], { env: cleanEnv(), encoding: "utf8" });
+      const env = { PATH: `${bin}:${process.env.PATH ?? ""}` };
+      expect(execFileSync("git", ["init", "-q", "--template=", dir], { env, encoding: "utf8" })).toBe("");
+      const resolved = execFileSync("sh", ["-c", "command -v git"], { env, encoding: "utf8" }).trim();
+      writeFileSync(join(fixtureBin, "git"), `#!/bin/sh\nexec ${resolved} "$@"\n`);
+      chmodSync(join(fixtureBin, "git"), 0o755);
+      const wrapped = { PATH: `${fixtureBin}:${env.PATH}` };
+      const inside = spawnSync("git", ["-C", dir, "rev-parse", "--is-inside-work-tree"], { env: wrapped, encoding: "utf8", timeout: 10_000 });
+      expect(inside.status, inside.stderr).toBe(0);
+      expect(inside.stdout.trim()).toBe("true");
+    } finally {
+      for (const d of [bin, fixtureBin, dir]) rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to install over a PATH that already leads to its own directory", () => {
+    const bin = mkdtempSync(join(tmpdir(), "clock-forecast-bin-"));
+    try {
+      execFileSync("sh", [shim, "--install", bin], { env: cleanEnv(), encoding: "utf8" });
+      const again = spawnSync("sh", [shim, "--install", bin], { env: { ...cleanEnv(), PATH: `${bin}:${process.env.PATH ?? ""}` }, encoding: "utf8" });
+      expect(again.status).toBe(2);
+      expect(again.stderr).toContain("already first on PATH");
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+    }
   });
 
   it("keeps the real clock with no shift and keeps an explicit committer date", () => {

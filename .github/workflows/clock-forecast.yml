@@ -45,9 +45,8 @@ jobs:
           NODE_OPTIONS: "--require ${{ github.workspace }}/scripts/clockForecast.cjs"
           CLOCK_FORECAST_SHIFT_MS: ${{ matrix.shift }}
         run: |
-          mkdir -p clock-forecast "$RUNNER_TEMP/clock-forecast-bin"
-          export CLOCK_FORECAST_REAL_GIT="$(command -v git)"
-          ln -sf "$GITHUB_WORKSPACE/scripts/clockForecastGit.sh" "$RUNNER_TEMP/clock-forecast-bin/git"
+          mkdir -p clock-forecast
+          sh scripts/clockForecastGit.sh --install "$RUNNER_TEMP/clock-forecast-bin"
           export PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"
           pnpm vitest run --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile.json=clock-forecast/clock-forecast-${{ matrix.shift }}-${{ matrix.shard }}.json
       - name: Upload the JSON report
