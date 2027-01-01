@@ -3,8 +3,10 @@
 // own tree actually executed and passed the journeys. A docs-only or scripts-only merge is green with the "Journeys"
 // step skipped, so it is not a target: production rides on the last tree a journey really ran on, and the deploy
 // output says which commits it stepped over and why.
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { TARGET_CAP, journeyTestedMainTarget, targetLines } from "./releaseTarget.mjs";
+import { TARGET_CAP, journeyTestedMainTarget, requestedHeadVerdict, targetLines } from "./releaseTarget.mjs";
 
 const DEPLOYED = "a".repeat(40);
 const TIP = "b".repeat(40);
@@ -443,5 +445,92 @@ describe("a main push run is evidence about its own tree, and superseded pushes 
     expect(got.gap.length).toBeGreaterThan(0);
     expect(got.gap.some(g => g.sha === superseded[0].sha && /stepped over/.test(g.why) && /no verdict/.test(g.why))).toBe(true);
     expect(got.refused).toBeUndefined();
+  });
+});
+
+// DEPLOY-honour-dispatched-head (incident #7856, owner fix shape 1 Jan 2027): resolve-target honours the head a run was
+// dispatched for, or refuses it and says why. The verdict reads the same evidence the walk and the release gate read,
+// for one commit: its own completed green run with the journeys, or an identical tree a pull-request run tested. A head
+// whose own run is still in flight is honoured too - the release gate already waits for that run and judges it - and
+// a head whose run concluded red, ran no journeys, or was superseded before it started is refused with the reason.
+describe("the head a run was dispatched for is honoured or refused, never swapped", () => {
+  const REQUIRED = ["typecheck", "unit + component + route tests", "production build"];
+  const pushJobs = (head: string, journeys: string | null = "success"): Job[] => [
+    ...REQUIRED.map(name => ({ name, status: "completed", conclusion: "success", head_sha: head })),
+    { name: "e2e journeys (shard 1/1)", status: "completed", conclusion: "success", head_sha: head, steps: [{ name: "Journeys", status: "completed", conclusion: journeys }] },
+  ];
+  const own = (id: number, status: string, conclusion: string | null): Run => ({ ...mainRun(id, TIP), status, conclusion });
+
+  it("qualifies a head whose own main run executed the journeys", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(70, "completed", "success")] }, jobs: { 70: pushJobs(TIP) }, parents: { [TIP]: [ANCESTOR, TIP_HEAD] } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("qualified");
+    expect(got.why).toContain("70");
+  });
+
+  it("honours a head whose own run is still in flight, because the release gate waits for it", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(71, "in_progress", null)] }, trees: { [TIP]: "tip-tree" }, parents: { [TIP]: [ANCESTOR, TIP_HEAD] } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("pending");
+    expect(got.why).toContain("CI run 71");
+    expect(got.why).toContain("in_progress");
+    expect(got.why).toContain("release gate");
+  });
+
+  it("qualifies an in-flight head at once when a pull-request run of the identical tree executed the journeys", async () => {
+    const gh = fake({
+      green: [], prRuns: { [TIP]: [own(72, "queued", null)] },
+      prRunList: [prRun(40, TIP_HEAD)], trees: { [TIP]: "same-tree", [TIP_HEAD]: "same-tree" },
+      jobs: { 40: [...REQUIRED.map(name => ({ name, status: "completed", conclusion: "success", head_sha: TIP_HEAD })), ...journeyJobs(TIP_HEAD)] },
+    });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("qualified");
+  });
+
+  it("refuses a head whose own run concluded red, naming the run and the conclusion", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(73, "completed", "failure")] } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("refused");
+    expect(got.why).toContain("CI run 73");
+    expect(got.why).toContain("failure");
+  });
+
+  it("refuses a head whose own green run never executed the journeys", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(74, "completed", "success")] }, jobs: { 74: pushJobs(TIP, "skipped") }, parents: { [TIP]: [ANCESTOR, TIP_HEAD] } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("refused");
+  });
+
+  it("refuses a head whose own run was superseded before it reached a verdict, since nothing will ever test it", async () => {
+    const gh = fake({ green: [], prRuns: { [TIP]: [own(75, "completed", "cancelled")] }, trees: { [TIP]: "tip-tree" } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("refused");
+    expect(got.why).toContain("no verdict");
+    expect(got.why).toContain("cancelled");
+  });
+
+  it("refuses a head with no CI run at all and no identical tested tree", async () => {
+    const gh = fake({ green: [], trees: { [TIP]: "tip-tree" } });
+    const got = await requestedHeadVerdict({ gh, requested: TIP });
+    expect(got.state).toBe("refused");
+    expect(got.why).toContain("no CI run");
+  });
+
+  it("refuses a requested value that is not a full sha", async () => {
+    for (const requested of ["", "main", TIP.slice(0, 12)]) {
+      const got = await requestedHeadVerdict({ gh: fake({ green: [] }), requested });
+      expect(got.state, requested).toBe("refused");
+      expect(got.why, requested).toContain("not a full 40-character sha");
+    }
+  });
+});
+
+describe("the --requested CLI the workflow runs", () => {
+  it("answers key=value lines and exits 0 for a refused head, so the decision script owns the failure", () => {
+    const script = fileURLToPath(new URL("./releaseTarget.mjs", import.meta.url));
+    const out = execFileSync(process.execPath, [script, "--requested", "main"], {
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GITHUB_TOKEN: "", GITHUB_REPOSITORY: "o/r" },
+    });
+    expect(out.trim().split("\n")).toEqual(["requested_state=refused", 'requested_why=the requested head "main" is not a full 40-character sha']);
   });
 });
