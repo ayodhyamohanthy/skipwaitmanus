@@ -5,7 +5,7 @@
   "packet": "docs/plans/QA-live-chat-money-guard.md",
   "tier": 2,
   "lane": "qa-live-chat-money-guard",
-  "branch": "agent/queue/qa-live-chat-money-guard",
+  "branch": "agent/queue/qa-live-chat-money-guard-20270102",
   "status": "todo",
   "syncedTo": "D-12000000000",
   "dependsOn": [],
