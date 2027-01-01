@@ -48,3 +48,4 @@ The full evidence is in the decision, recorded on origin/main `580f2b1db9` (1 Ja
 ## Status
 
 - REFER-stepup-band: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-stepup-consent-20270101`. `todo`, no claim or build yet.
+- REFER-stepup-band: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/refer-stepup-band
