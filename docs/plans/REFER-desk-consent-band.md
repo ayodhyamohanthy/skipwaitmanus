@@ -57,3 +57,10 @@ The full evidence is in the decision, recorded on origin/main `0404397543` (1 Ja
   - 320x568 after `nearest`: button 454–512, card top 371.
 
   There is 0 horizontal overflow at every viewport. **Remaining leg:** once the web serves a commit containing `f92428b5b2`, rerun the same readback; each centre must return the control, and the stored-choice rects must match those in the build line above. Then set `status` to `done` here and in the row. The row moves to the fresh carrier `agent/queue/refer-desk-consent-band-20261231` (D-1209). This is waiting on the deploy, not on a rebuild: the next session reports it blocked on the deploy if the web is still behind.
+- REFER-desk-consent-band: done — f92428b5b2 — Claude Code · db76 — 2027-01-01. **Live leg passed on the released page.** Production web and API serve `e2cde7174b`, which contains merge `f92428b5b2`. I reran the same readback that reproduced the bug on `0287ce99d2` (fresh Playwright chromium context, no stored choice, `networkidle` + `document.fonts.ready` + 800 ms, `elementFromPoint` at the centre of `[data-g-primary]` "Preview incoming referral requests", 00:31Z). Every centre now returns the control:
+  - 390x844 at first paint: button 587.8–631.8 (bottom above card top 647), scrollY 0;
+  - 375x667 after `nearest`: 358.4–402.4 (card top 470);
+  - 360x640: 317.4–375.4 (card top 443);
+  - 320x568: 245–303 (card top 371).
+
+  There is 0 horizontal overflow at every viewport. **Stored choice** (`skipwait:cookie-consent` = `essential`, no card): the rects are identical to the build line's pre-fix values — 390x844 679.8–723.8, 375x667 713.4–757.4, 360x640 713.4–771.4, 320x568 739–797 — with 0 overflow. The build is not redone; this commit closes the row on the fresh carrier.
