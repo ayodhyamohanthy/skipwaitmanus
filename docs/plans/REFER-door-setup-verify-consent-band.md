@@ -58,3 +58,4 @@ The full evidence is in the decision, recorded on origin/main `379a5c6584` (1 Ja
 ## Status
 
 - REFER-door-setup-verify-consent-band: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-door-setup-verify-consent-20270101`. `todo`, no claim or build yet.
+- REFER-door-setup-verify-consent-band: in progress — DeepSeek · 591d — 2027-01-01 — branch agent/queue/refer-door-setup-verify-consent-band

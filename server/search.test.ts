@@ -3486,6 +3486,47 @@ describe("role-word typos in the universal search (SEARCH-role-typos)", () => {
   });
 });
 
+describe("SEARCH-manger-typo: manger is a role-word typo, not the place Manger (universal search)", () => {
+  const looseJob = job({ id: 62, title: "Product Marketing Lead", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+  const managerJob = job({ id: 63, title: "Product Manager", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it.each([
+    ["product manger", "product manager"],
+    ["sales manger", "sales manager"],
+    ["marketing manger", "marketing manager"],
+    ["program manger", "program manager"],
+    ["project manger", "project manager"],
+    ["project managr", "project manager"],
+  ])("answers %j as %j with no Manger locationResult", async (typed, corrected) => {
+    const matchingJob = job({ id: 63, title: corrected.replace(/\b\w/g, letter => letter.toUpperCase()), companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const searchJobs = vi.fn(async (q: string) => q === corrected ? [matchingJob] : []);
+    const result = await runUniversalSearch(typed, deps({ searchJobs }), undefined, undefined, true, true);
+    expect(result.correctedQuery).toBe(corrected);
+    expect(result.jobs.map(hit => hit.id)).toEqual([63]);
+    expect(result.locationResult?.location).not.toBe("manger");
+    expect(searchJobs.mock.calls.some(([q]) => q === corrected)).toBe(true);
+  });
+
+  it("forgives a clear role-word typo over a loose literal answer (jobs that match only part of the words)", async () => {
+    const searchJobs = vi.fn(async (q: string) => q === "product manager" ? [managerJob] : q === "product manger" ? [looseJob] : []);
+    const result = await runUniversalSearch("product manger", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("product manager");
+    expect(result.jobs.map(hit => hit.id)).toEqual([63]);
+    expect(searchJobs.mock.calls.some(([q]) => q === "product manager")).toBe(true);
+  });
+
+  it("keeps exact=1 literal and leaves the controls unchanged", async () => {
+    const exact = await runUniversalSearch("product manger", deps({ searchJobs: async () => [] }), undefined, undefined, true, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+    expect(exact.locationResult?.location).not.toBe("manger");
+    const sofware = await runUniversalSearch("sofware engineer", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(sofware.correctedQuery).toBe("software engineer");
+    const bareManager = await runUniversalSearch("managr", deps({ searchJobs: async () => [] }), undefined, undefined, false, true);
+    expect(bareManager.correctedQuery).toBe("manager");
+  });
+});
+
 describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
   const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
   const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";

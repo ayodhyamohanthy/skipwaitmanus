@@ -145,6 +145,14 @@ export type CatalogSyncStore = {
    */
   noteFetchFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
   /**
+   * BUG-7814: a verified board whose read failed for a passing reason inside the grace day keeps its last good list,
+   * and this records only that the sweep asked and what it was told - never the status, lastFetchedAt, lastCount, etag
+   * or either streak. job-source-visibility reads a row's last attempt from updatedAt on the premise that every
+   * failure writes it; without this note a board tried every hour looked untouched for the whole grace day.
+   * Optional so a harness written before this still satisfies the type.
+   */
+  notePassingFailure?(source: CatalogSourceRow, failure: string, now?: Date): Promise<void>;
+  /**
    * JOBS-full-read: whether this board holds an open posting whose last full read is missing or older than the window,
    * so its read has to be unconditional. The sweep answers this for every board it loads; a read outside the sweep (a
    * company page's re-read, an admin read) asks here, so a board cannot be dated only when the hourly window happens
@@ -353,6 +361,13 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
     const keepsLastGoodList = kind === "passing" && expected.status === "verified" && lastGood !== undefined
       && now.getTime() - lastGood < JOB_CATALOG_FAILING_GRACE_MS;
     if (!keepsLastGoodList) await store.markFetchFailed(expected, now, failure, boardGone(result));
+    else if (store.notePassingFailure) {
+      // BUG-7814: the list is kept, and the attempt is still written down, so the row says "asked, and this is what came
+      // back" instead of reading like a board nobody looked at. A store error is recorded and swallowed, like the
+      // refusal note above: a failure path that throws would stop the sweep, not the row.
+      try { await store.notePassingFailure(expected, failure, now); }
+      catch (error) { captureServerError(error, { lane: "job-catalog-failure-record", sourceId: expected.id }); }
+    }
     return { ok: false, closed: 0, count: 0 };
   }
   // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left

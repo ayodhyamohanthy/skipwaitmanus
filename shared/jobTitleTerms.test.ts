@@ -5,6 +5,7 @@ import {
   buildPhraseCollapsedGroups,
   classifyTextSearchKind,
   correctedRoleTypoQuery,
+  correctedRoleWord,
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
@@ -655,5 +656,15 @@ describe("SEARCH-role-typos: misspelled role words (D-498 budget)", () => {
   it("preserves the other words and their order", () => {
     expect(correctedRoleTypoQuery("senior sofware enginer remote")).toBe("senior software engineer remote");
     expect(correctedRoleTypoQuery("sofware engineer at stripe")).toBe("software engineer at stripe");
+  });
+});
+
+describe("SEARCH-manger-typo: project is a reviewed role word, not a typo of product", () => {
+  it("README: correctedRoleWord('project') is null and project managr corrects to project manager", () => {
+    expect(correctedRoleWord("project")).toBeNull();
+    expect(correctedRoleTypoQuery("project managr")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manger")).toBe("project manager");
+    expect(correctedRoleTypoQuery("project manager")).toBeNull();
+    expect(correctedRoleTypoQuery("project")).toBeNull();
   });
 });

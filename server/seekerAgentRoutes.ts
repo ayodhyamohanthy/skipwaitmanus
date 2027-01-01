@@ -254,6 +254,7 @@ import {
   agentTrustScoreResponseSchema,
   agentCompanyResponseTimeResponseSchema,
   agentSubscriptionCancelResponseSchema,
+  agentCardValidationResponseSchema,
   agentSupplyRewardsResponseSchema,
   agentVerifiedHistoryResponseSchema,
   verifiedHistoryShareCreateSchema,
@@ -1434,6 +1435,21 @@ export type SeekerAgentRouteDeps = {
   credits?: {
     summary: (userId: number) => Promise<{ summary: AgentCreditsSummaryRow; slots?: unknown }>;
     ledger: (userId: number, limit: number) => Promise<unknown[]>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-card-validation: the grant owner's own free-allowance card validation
+   * through the same `createCardValidationPageForUser` helper, `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+   * switch, provider-hosted Chargebee page and fail-open provider reconcile the person's
+   * `POST /api/chargebee/card-validation` and `GET /api/credits/summary` routes use, always on the
+   * grant owner's own user id, email and name. Optional so an older caller answers 503 for the page
+   * and leaves the credits read unchanged.
+   */
+  cardValidation?: {
+    enabled: () => boolean;
+    createPage: (input: { userId: number; email: string | null; name: string | null; origin: string }) => Promise<{ url: string }>;
+    ownerContact?: (userId: number) => Promise<{ email: string | null; name: string | null }>;
+    alertPageError?: (error: unknown) => unknown;
+    reconcile?: (userId: number) => Promise<unknown>;
   };
   /**
    * D-443 (2), D-1200 (AGENT-ACT-billing-receipts): the grant owner's own settled job-seeker payment
@@ -10964,10 +10980,50 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   app.post("/api/agent/v1/referral-proof/:id/consent", referralProofLimit, referralProofAction("consent"));
   app.post("/api/agent/v1/referral-proof/:id/revoke", referralProofLimit, referralProofAction("revoke"));
 
+  // ---- AGENT-ACT-card-validation (D-443 (2)): the grant owner's own free-allowance card validation ----
+  // Same provider-hosted Chargebee page (`createCardValidationPageForUser`), `FREE_CREDITS_REQUIRE_CARD_VALIDATION`
+  // switch, `send` scope and no-card-data rule the person's `POST /api/chargebee/card-validation` route
+  // uses, always on the grant owner's own user id, email and name. The audit event records the outcome
+  // only — never the URL, customer id, email, name, card or provider payload — and every answer is no-store.
+  const cardValidationLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/card-validation", cardValidationLimit, async (req, res) => {
+    const action = "agent.card_validation";
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.cardValidationScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.cardValidationScope });
+    }
+    const cardValidation = deps.cardValidation;
+    if (!cardValidation || !cardValidation.enabled()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.cardValidationNotAvailable });
+    }
+    try {
+      const contact = cardValidation.ownerContact ? await cardValidation.ownerContact(grant.userId).catch(() => null) : null;
+      const page = await cardValidation.createPage({
+        userId: grant.userId,
+        email: contact?.email ?? null,
+        name: contact?.name ?? null,
+        origin: publicOutboundOrigin(req),
+      });
+      const view = agentCardValidationResponseSchema.parse(page);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      console.error("[Chargebee] agent card-validation page failed", error);
+      await Promise.resolve(cardValidation.alertPageError?.(error)).catch(() => undefined);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(502).json({ error: AGENT_ERROR.cardValidationUnavailable });
+    }
+  });
+
   // ---- AGENT-ACT-credits (D-443 (2), D-904): the person's own referral balance and credit history ----
   // Same job-seeker wallet and ledger the person's /api/credits/summary and /api/credits/ledger routes
-  // read: any live grant reads the grant owner's own rows; no role query, no Chargebee reconcile call,
-  // no credit movement. Audit detail names only the ledger limit, never balances, amounts or references.
+  // read: any live grant reads the grant owner's own rows; no role query, no credit movement; the
+  // job-seeker summary reconciles the person's card-validation provider truth first (fail-open,
+  // AGENT-ACT-card-validation). Audit detail names only the ledger limit, never balances, amounts or references.
   const creditsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const CREDITS_MESSAGES = {
     summary: "We could not load your referral credits",
@@ -10987,6 +11043,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, action);
     if (!grant) return;
+    // D-443 (2), AGENT-ACT-card-validation: after the person returns from the hosted card-validation
+    // page the webhook may lag; re-read provider truth first (fail-open: the alert fired inside).
+    if (deps.cardValidation?.reconcile) {
+      try { await deps.cardValidation.reconcile(grant.userId); } catch { /* the summary still loads; the alert fired inside */ }
+    }
     if (!deps.credits) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "unavailable");

@@ -901,5 +901,22 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         }).where(eq(companyJobSources.id, locked.id));
       });
     },
+    async notePassingFailure(expected, failure, now = new Date()) {
+      // BUG-7814: a passing failure inside the grace day keeps the board's last good list, so this writes attempt facts
+      // only: status, lastFetchedAt, lastCount, etag, the not-found streak and the refusal streak are untouched (a 5xx
+      // or a timeout is neither "the board is gone" nor "the host turned us away"). The snapshot lock means a person's
+      // dead mark, a demotion or a newer successful read always wins over this note.
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status !== "verified") return;
+        await tx.update(companyJobSources).set({
+          lastFailure: failure.slice(0, 500),
+          lastFailureText: failure.slice(0, 500),
+          lastFailureAt: now,
+          lastAttemptAt: now,
+          updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
+      });
+    },
   };
 }
