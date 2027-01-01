@@ -16,6 +16,12 @@ on:
       - "vite.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
+      # WEB-content-json (owner, 1 Jan 2027): client/src/pages/CompanyClaim.tsx imports this file, so it is a build
+      # input that lands inside the served bundle. It was not on this list, so a change to it changed what a visitor
+      # is served, triggered no Pages deploy, and the catch-up reported "no web-path change" - a false negative of
+      # exactly the kind this list exists to prevent. The path, not design/**: captures and proof images under
+      # design/ are not served, and rebuilding Pages for every PNG a lane commits would be worse than the gap.
+      - "design/goal-ui/content.json"
       - ".github/workflows/deploy-pages.yml"
       # The Pages Functions' bindings (the API service binding for company pages).
       - "wrangler.toml"

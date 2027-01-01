@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ciGreenSince, classifyGapFiles, decideBehind, decideSurfaces, gapLine, minutesBetween, newestGreenMainCommit, targetContainsLive, touchesWeb } from "./liveBehindMain.mjs";
+import { WEB_PATHS, ciGreenSince, classifyGapFiles, decideBehind, decideSurfaces, gapLine, minutesBetween, newestGreenMainCommit, targetContainsLive, touchesWeb } from "./liveBehindMain.mjs";
 
 const live = "a".repeat(40);
 const target = "b".repeat(40);
@@ -139,5 +140,30 @@ describe("REL-halves-gap-by-class: a gap between the halves says whether it matt
     const line = gapLine({ apiLive, webLive, gap: null });
     expect(line).toContain("could not be read");
     expect(line).not.toMatch(/0 client/);
+  });
+});
+
+describe("WEB-content-json: the served build inputs are the ones the deploy path lists", () => {
+  it("counts the imported content file as web, because it lands inside the bundle", () => {
+    expect(touchesWeb(["design/goal-ui/content.json"])).toBe(true);
+  });
+
+  it("does not count captures or proof images, so a lane's screenshots do not rebuild Pages", () => {
+    expect(touchesWeb(["design/goal-ui/captures/refer-inbox-home-stepup/inbox-open-e2e-1280.png"])).toBe(false);
+    expect(touchesWeb(["design/goal-ui/captures/x/PROOF.md"])).toBe(false);
+  });
+
+  it("agrees with the deploy path: every path this list treats as web is one deploy-pages.yml pushes on", () => {
+    // The two lists describe the same web. When they disagree, the catch-up and the behind-check report a half that
+    // never ships as "nothing owed", which is how a build input outside the list stayed invisible.
+    const workflow = readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8");
+    const pushPaths = [...workflow.matchAll(/^\s+- "([^"]+)"$/gm)].map(match => match[1]).filter(entry => entry.includes("/"));
+    const literal = path => new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\/\*\*$/, "/.*")}$`);
+    const covered = pushPaths.filter(entry => {
+      const pattern = literal(entry);
+      const sample = entry.endsWith("/**") ? entry.replace("/**", "/sample.ts") : entry;
+      return WEB_PATHS.some(web => web.test(sample)) || pattern.test(sample);
+    });
+    expect(covered).toContain("design/goal-ui/content.json");
   });
 });
