@@ -72,6 +72,15 @@ type MeQueryError = { data?: { code?: string; httpStatus?: number } | null } | n
 export const isSessionCheckUnavailable = (error: MeQueryError): boolean =>
   Boolean(error?.data && (error.data.code === "SERVICE_UNAVAILABLE" || error.data.httpStatus === 503));
 export const SESSION_CHECK_RETRY_MS = 5_000;
+// BUG-7874 / BUG-8029: a rolling API deploy can fail several session reads in a row. React Query's default
+// backoff (1 s, then 2 s) plus the 5 s poll below left /requests unusable for 10.4 s (live QA run 53191407825,
+// LCP 1552 ms) after three 503s. Retry quickly (250 ms, 500 ms, capped at 500 ms) for up to eight failures, so
+// the page recovers within half a second of the API answering again; after that the 5 s poll runs while it lasts.
+export const SESSION_CHECK_RETRY_DELAY_MS = 250;
+export const SESSION_CHECK_RETRY_MAX_DELAY_MS = 500;
+export const SESSION_CHECK_MAX_RETRIES = 8;
+export const sessionCheckRetryDelay = (attempt: number): number =>
+  Math.min(SESSION_CHECK_RETRY_DELAY_MS * 2 ** attempt, SESSION_CHECK_RETRY_MAX_DELAY_MS);
 
 function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth: CompatSdkAuth }) {
   const auth = sdkAuth;
@@ -80,7 +89,8 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
   // SDK only knows its own PKCE session, so OTP users would look signed out.
   const synthetic = smokeState().active ? smokeState().identity : undefined;
   const meQuery = trpc.auth.me.useQuery(undefined, {
-    retry: (failures, error) => isSessionCheckUnavailable(error) && failures < 2,
+    retry: (failures, error) => isSessionCheckUnavailable(error) && failures < SESSION_CHECK_MAX_RETRIES,
+    retryDelay: sessionCheckRetryDelay,
     refetchInterval: query => isSessionCheckUnavailable(query.state.error) ? SESSION_CHECK_RETRY_MS : false,
     refetchOnWindowFocus: false,
     enabled: !synthetic,

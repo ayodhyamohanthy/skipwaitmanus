@@ -236,13 +236,25 @@ describe("WorkOS client and server-session compatibility", () => {
       expect(view.queryByText(NOTICE)).toBeNull();
     });
 
-    it("retries the read only for that answer, and polls only while it lasts", () => {
+    it("retries a transient session check quickly and past a third 503, then polls only while it lasts", () => {
       mount();
-      const { retry, refetchInterval } = mocks.meOptions;
+      const { retry, retryDelay, refetchInterval } = mocks.meOptions;
       expect(retry(0, UNAVAILABLE)).toBe(true);
-      expect(retry(2, UNAVAILABLE)).toBe(false);
+      expect(retry(1, UNAVAILABLE)).toBe(true);
+      // BUG-8029: a third failed read also retries; live QA run 53191407825 measured /requests commit usable
+      // at 10459 ms (LCP 1552 ms) when the third try failed and the next attempt waited the 5 s poll.
+      expect(retry(2, UNAVAILABLE)).toBe(true);
+      expect(retry(7, UNAVAILABLE)).toBe(true);
+      expect(retry(8, UNAVAILABLE)).toBe(false);
       expect(retry(0, { data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 } })).toBe(false);
       expect(retry(0, null)).toBe(false);
+      expect(typeof retryDelay).toBe("function");
+      expect(retryDelay(0, UNAVAILABLE)).toBe(250);
+      expect(retryDelay(1, UNAVAILABLE)).toBe(500);
+      expect(retryDelay(10, UNAVAILABLE)).toBe(500);
+      const recovery = [0, 1, 2, 3, 4, 5, 6, 7].reduce((sum, attempt) => sum + retryDelay(attempt, UNAVAILABLE), 0);
+      expect(recovery).toBeGreaterThanOrEqual(3_000);
+      expect(recovery).toBeLessThanOrEqual(4_000);
       expect(refetchInterval({ state: { error: UNAVAILABLE } })).toBe(5000);
       expect(refetchInterval({ state: { error: null } })).toBe(false);
     });
