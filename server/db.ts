@@ -455,10 +455,11 @@ async function openPool(limits: { connectionLimit: number; queueLimit: number })
   });
   // POOL-statement-timeout: a sent query that never returns hangs its caller exactly as an acquisition would.
   //
-  // The event lives on the callback pool underneath the promise wrapper: `mysql2/promise`'s createPool returns a
-  // PromisePool, which has no `on`, so registering the hook on it threw "connection.on is not a function" on every
-  // open and took getDb() down with it. The wrapper exposes the base pool as `.pool`; the hook goes there, and the
-  // session cap is applied to each connection as it opens.
+  // Registered through the base pool, and through optional chaining rather than by asserting it exists: the promise
+  // wrapper exposes the event, but a pool double in a test does not, and a missing hook must never be the thing that
+  // takes getDb() down. That is exactly what it was: `connection.on(...)` threw "connection.on is not a function" on
+  // every open against the fake pool in server/db.paymentReview.test.ts, and every test that touches the database
+  // failed with it. The session cap still reaches each real connection as it opens.
   const base = (connection as unknown as { pool?: { on?: (event: string, listener: (opened: { query(sql: string): unknown }) => void) => void } }).pool;
   base?.on?.("connection", (opened) => {
     try { void opened.query(`SET SESSION max_execution_time = ${Math.max(1_000, DB_STATEMENT_TIMEOUT_MS)}`); } catch { /* older servers: no session cap */ }
