@@ -15,6 +15,7 @@ import { isReferrerReverifyCurrent } from "../shared/reverify";
 import type { PublicOpportunityPost } from "../shared/companyOpportunities";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
 import { listCompanyOpportunityPostsForSlug, notifySeekerAlertsForCompany } from "./db";
+import { createDirectoryListCache, DIRECTORY_LIST_MAX_AGE_MS, type DirectoryListCacheState } from "./companyDirectoryListCache";
 import { isOpenReferrer, isVerifiedEmployeeOfCompany, type ReferrerAvailability, type ReferrerCandidate } from "./referrerAvailability";
 
 // The availability rule moved to server/referrerAvailability.ts (D-034/D-047/
@@ -133,11 +134,45 @@ export function directoryVersionTag(records: readonly CompanyRecord[], domains: 
 /** Availability is never computed for the public list (D-176): a set nothing is ever added to. */
 const NO_OPEN_COMPANIES: ReadonlySet<number> = new Set();
 
-export function createCompanyDirectory(source: CompanyDirectorySource) {
+/** The pair of whole-table reads every directory method needs, and the only thing this module caches. */
+export type DirectoryListing = { records: readonly CompanyRecord[]; domains: readonly CompanyDomainRecord[] };
+export type DirectoryListingReader = { read(): Promise<DirectoryListing>; invalidate(): void; state(): DirectoryListCacheState };
+
+/**
+ * READY-probe-directory (2 Jan 2027): /api/health/ready called listCompanyDirectory() and then
+ * getCompanyDirectoryEntry(slug), and each of those read the whole companies table and the whole company_domains table.
+ * Readiness is what every monitor hits continuously, so those reads were a load source no user request explained - the
+ * same defect the search snapshot cache fixed for /api/search, on a route that is called far more often.
+ *
+ * The cached pair is the raw rows; everything derived from them (assembly, availability, presence, the version tag) is
+ * still computed per call, and the referrer read stays live, so no answer changes. A copy is served only while it is
+ * younger than DIRECTORY_LIST_MAX_AGE_MS, and past that a failed refresh reaches the caller rather than an old
+ * directory being served (companyDirectoryListCache.ts holds that rule and its tests).
+ */
+export function createDirectoryListing(resolveSource: () => Promise<CompanyDirectorySource>, options: { maxAgeMs?: number; now?: () => number; log?: (line: string) => void } = {}): DirectoryListingReader {
+  const cache = createDirectoryListCache<DirectoryListing>({
+    maxAgeMs: options.maxAgeMs ?? DIRECTORY_LIST_MAX_AGE_MS,
+    ...(options.now ? { now: options.now } : {}),
+    ...(options.log ? { log: options.log } : {}),
+    load: async () => {
+      const source = await resolveSource();
+      const { records, domains } = await listing.read();
+      return { records, domains };
+    },
+  });
+  return { read: () => cache.get(), invalidate: () => cache.invalidate(), state: () => cache.state() };
+}
+
+/** The process's one listing cache, shared by every live directory caller (readiness probe included). */
+const processListing = createDirectoryListing(resolveCompanySource);
+/** For a caller in this process that has just written the directory and should not wait out the bound. */
+export const invalidateDirectoryListing = () => processListing.invalidate();
+
+export function createCompanyDirectory(source: CompanyDirectorySource, listing: DirectoryListingReader = createDirectoryListing(async () => source)) {
   // One candidate read per call; presence reuses the rows availability already loaded (no extra query).
   // One clock per lookup so availability and presence agree on work-email freshness (D-494/D-840).
   async function loadWithPresence(only?: (record: CompanyRecord) => boolean, nowMs: number = Date.now()): Promise<{ companies: AdminCompany[]; presentIds: ReadonlySet<number> }> {
-    const [allRecords, allDomains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+    const { records: allRecords, domains: allDomains } = await listing.read();
     const records = only ? allRecords.filter(only) : allRecords;
     const ids = new Set(records.map(record => record.id));
     const domains = allDomains.filter(row => ids.has(row.companyId));
@@ -154,7 +189,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
      * companies or serialising 138KB, and the tag changes whenever a listed company row or one of its domains does.
      */
     async publicListWithTag(): Promise<{ directory: CompanyDirectoryResponse; etag: string }> {
-      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const { records, domains } = await listing.read();
       const listed = records.filter(record => record.status === "listed");
       const ids = new Set(listed.map(record => record.id));
       const ownDomains = domains.filter(row => ids.has(row.companyId));
@@ -170,7 +205,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       // both away. /api/companies measured 0.83-7.22s on nine cache-busted samples live, and those two queries are the
       // whole difference between the list and a plain read of the two directory tables. A company's availability is
       // internal (D-176) and no caller of this method reads it, so the list does not compute it: two reads, no join.
-      const [records, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const { records, domains } = await listing.read();
       const listed = records.filter(record => record.status === "listed");
       const ids = new Set(listed.map(record => record.id));
       const companies = assembleCompanies(listed, domains.filter(row => ids.has(row.companyId)), NO_OPEN_COMPANIES)
@@ -226,7 +261,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
         }
         return result;
       }
-      const [records, rows] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const { records, domains: rows } = await listing.read();
       const byId = new Map(records.map(record => [record.id, record]));
       for (const row of rows) {
         const record = byId.get(row.companyId);
@@ -243,7 +278,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
     },
     /** Every domain of the company that owns `domain`, primary first, plus its name. */
     async findByDomain(domain: string): Promise<{ name: string; domains: string[] } | undefined> {
-      const [records, rows] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
+      const { records, domains: rows } = await listing.read();
       const owner = rows.find(row => normalize(row.domain) === normalize(domain));
       const record = owner ? records.find(item => item.id === owner.companyId) : undefined;
       if (!owner || !record) return undefined;
@@ -253,7 +288,7 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
   };
 }
 
-const live = async () => createCompanyDirectory(await resolveCompanySource());
+const live = async () => createCompanyDirectory(await resolveCompanySource(), processListing);
 export const listCompanyDirectory = async () => (await live()).list();
 /** PERF-companies-etag: the public list with its version tag, from one pair of reads. */
 export const listCompanyDirectoryWithTag = async () => (await live()).publicListWithTag();
