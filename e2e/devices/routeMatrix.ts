@@ -8,7 +8,13 @@
 // every deploy without touching the demo-account lease the journeys need.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ConsoleMessage, Page, Request, Response } from "playwright/test";
+
+/** This module's own directory (`e2e/devices`). Paths resolve from here rather than from the working directory: the
+ * Android step runs with `working-directory: e2e/devices`, and a cwd-relative list asked for
+ * `e2e/devices/e2e/devices/routes.json` and failed before the first page on the matrix's first run (53185686466). */
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export type MatrixRoute = { route: string; path: string; source: "router" | "sitemap" };
 
@@ -40,13 +46,15 @@ export type DeviceReport = {
   finishedAt: string;
   routes: number;
   readings: RouteReading[];
+  /** Set when the provider would not start the device: no page was read, and that is not the product failing. */
+  unavailable?: string;
 };
 
 export const MATRIX_ORIGIN = "https://skipwait.me";
 /** The generated list: `node scripts/deviceMatrixRoutes.mjs --out e2e/devices/routes.json`. */
-export const MATRIX_ROUTES_FILE = path.join(process.cwd(), "e2e", "devices", "routes.json");
+export const MATRIX_ROUTES_FILE = (process.env.MATRIX_ROUTES_FILE ?? "").trim() || path.join(HERE, "routes.json");
 /** Screenshots and per-device reports. Uploaded as the run's artifact, which is the record a person opens. */
-export const MATRIX_OUT_DIR = path.join(process.cwd(), "e2e", "devices", ".matrix");
+export const MATRIX_OUT_DIR = (process.env.MATRIX_OUT_DIR ?? "").trim() || path.join(HERE, ".matrix");
 
 const clip = (value: string, max = 220): string => value.replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -187,9 +195,31 @@ export function summarize(readings: RouteReading[]): MatrixSummary {
  * failed background requests are recorded but do not fail it, because a matrix that goes red on third-party chatter
  * stops being read - which is exactly how the journeys went red for ten days.
  */
-export function gateFailures(report: DeviceReport, options: { discovery?: boolean } = {}): RouteReading[] {
+export function gateFailures(
+  report: DeviceReport,
+  options: { discovery?: boolean; expected404?: string[] } = {},
+): RouteReading[] {
   if (options.discovery) return [];
-  return report.readings.filter(reading => !reading.loaded || reading.overflowPx > 0);
+  const expected = new Set((options.expected404 ?? []).map(route => route.trim()).filter(Boolean));
+  return report.readings.filter(reading => {
+    if (reading.overflowPx > 0) return true;
+    if (reading.loaded) return false;
+    // A route the product genuinely does not serve answers 404, and only an entry in the expectations file makes that
+    // tolerated. A 404 for a route the router declares is never tolerated: that is a link that exists and fails.
+    return !(expected.has(reading.path) && reading.status === 404);
+  });
+}
+
+/** Routes that are genuinely absent from the product, so a 404 there is the correct answer rather than a break. */
+export type MatrixExpectations = { expected404: string[] };
+
+export function loadExpectations(file = path.join(HERE, "matrixExpectations.json")): MatrixExpectations {
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<MatrixExpectations>;
+    return { expected404: Array.isArray(parsed.expected404) ? parsed.expected404.filter((route): route is string => typeof route === "string") : [] };
+  } catch {
+    return { expected404: [] };
+  }
 }
 
 export function writeDeviceReport(report: DeviceReport, outDir = MATRIX_OUT_DIR): string {

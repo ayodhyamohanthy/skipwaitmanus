@@ -189,6 +189,10 @@ jobs:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           DEVICE_MATRIX: "1"
+          # The step runs from e2e/devices, so the list and the report directory are named absolutely. The module
+          # resolves them from its own location as well; both agree, and the first run failed on the one that did not.
+          MATRIX_ROUTES_FILE: ${{ github.workspace }}/e2e/devices/routes.json
+          MATRIX_OUT_DIR: ${{ github.workspace }}/e2e/devices/.matrix
         run: |
           set +e
           timeout --signal=SIGINT --kill-after=30 3000 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
@@ -227,6 +231,11 @@ jobs:
           const failing = [];
           for (const file of files) {
             const report = JSON.parse(readFileSync(`${dir}/${file}`, "utf8"));
+            if (report.unavailable) {
+              rows.push(`| ${report.device} | ${report.deviceName} | not started | - | - | - |`);
+              failing.push(`${report.device} UNAVAILABLE ${report.deviceName}: ${String(report.unavailable).slice(0, 160)}`);
+              continue;
+            }
             const readings = report.readings || [];
             const notLoaded = readings.filter(r => !r.loaded);
             const overflow = readings.filter(r => r.overflowPx > 0);
@@ -274,6 +283,9 @@ jobs:
           set -euo pipefail
           body=$(printf 'Device matrix run [%s](%s/%s/actions/runs/%s) failed on build `%s`.\n\nScope `%s` shard `%s`. The step summary and the run artifact carry every reading and screenshot.\n' \
             "$GITHUB_RUN_ID" "https://github.com" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${{ steps.served.outputs.sha }}" "$MATRIX_SCOPE" "$MATRIX_SHARD")
+          # The label has to exist before it can be used: the first matrix run's failure step died on
+          # "could not add label: 'device-matrix' not found", so the failure landed nowhere a person looks.
+          gh label create device-matrix --color FBCA04 --description "Device matrix failures (every route on every device)" >/dev/null 2>&1 || true
           existing=$(gh issue list --label device-matrix --state open --json number --jq '.[0].number // empty' || true)
           if [ -n "${existing:-}" ]; then
             gh issue comment "$existing" --body "$body"
