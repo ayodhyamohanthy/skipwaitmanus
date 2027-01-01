@@ -70,6 +70,7 @@ type Harness = {
   events: Array<{ action: string; outcome: string; detail?: string | null; userId?: number; grantId?: number | null }>;
   summary: ReturnType<typeof vi.fn>;
   ledger: ReturnType<typeof vi.fn>;
+  reconcile: ReturnType<typeof vi.fn>;
   findGrantByKeyHash: ReturnType<typeof vi.fn>;
 };
 
@@ -82,6 +83,7 @@ function makeApp(options: {
   summaryError?: unknown;
   ledgerResult?: typeof LEDGER_ENTRIES;
   ledgerError?: unknown;
+  reconcile?: ReturnType<typeof vi.fn>;
 } = {}): Harness {
   const events: Harness["events"] = [];
   const summary = vi.fn(async (_userId: number) => {
@@ -92,6 +94,7 @@ function makeApp(options: {
     if (options.ledgerError) throw options.ledgerError;
     return options.ledgerResult ?? LEDGER_ENTRIES;
   });
+  const reconcile = options.reconcile ?? vi.fn(async (_userId: number) => ({ checked: true, validated: true }));
   const findGrantByKeyHash = vi.fn(async () => ("grant" in options ? options.grant : grantFor()));
   const store = {
     findGrantByKeyHash,
@@ -120,8 +123,15 @@ function makeApp(options: {
         ledger: ledger as unknown as NonNullable<SeekerAgentRouteDeps["credits"]>["ledger"],
       },
     }),
+    ...(options.reconcile ? {
+      cardValidation: {
+        enabled: () => true,
+        createPage: async () => ({ url: "https://hosted.example/unused" }),
+        reconcile: reconcile as unknown as NonNullable<SeekerAgentRouteDeps["cardValidation"]>["reconcile"],
+      },
+    } : {}),
   });
-  return { app, events, summary, ledger, findGrantByKeyHash };
+  return { app, events, summary, ledger, reconcile, findGrantByKeyHash };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -263,5 +273,51 @@ describe("agent credits auth refusals (D-443 (2), D-904)", () => {
     const over = await summaryRequest(capped.app);
     expect(over.status).toBe(429);
     expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+  });
+});
+
+// D-443 (2), AGENT-ACT-card-validation: the agent credits read reconciles provider truth first
+// (the same fail-open order the person's GET /api/credits/summary uses), so an agent polling
+// right after the person finishes Chargebee's hosted card-validation page sees the unlocked card.
+describe("GET /api/agent/v1/credits provider reconcile (D-443 (2), AGENT-ACT-card-validation)", () => {
+  it("calls the card-validation reconcile once with the grant owner's id before reading the summary", async () => {
+    const order: string[] = [];
+    const reconcile = vi.fn(async (userId: number) => { order.push(`reconcile:${userId}`); return { checked: true, validated: true }; });
+    const app = makeApp({ reconcile });
+    app.summary.mockImplementation(async (userId: number) => { order.push(`summary:${userId}`); return { summary: RAW_SUMMARY, slots: SLOTS }; });
+    const res = await summaryRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ summary: { ...EXPECTED_SUMMARY, slots: SLOTS } });
+    expect(order).toEqual(["reconcile:7", "summary:7"]);
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(reconcile).toHaveBeenCalledWith(7);
+  });
+
+  it("still answers 200 with the same summary when the reconcile throws (no 503)", async () => {
+    const reconcile = vi.fn(async () => { throw new Error("chargebee down"); });
+    const app = makeApp({ reconcile });
+    const res = await summaryRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ summary: { ...EXPECTED_SUMMARY, slots: SLOTS } });
+    expect(reconcile).toHaveBeenCalledWith(7);
+    expect(app.summary).toHaveBeenCalledWith(7);
+    expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_summary", outcome: "success", userId: 7, grantId: 1 }));
+  });
+
+  it("leaves the credits read unchanged when the card-validation dep is absent", async () => {
+    const app = makeApp();
+    const res = await summaryRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ summary: { ...EXPECTED_SUMMARY, slots: SLOTS } });
+    expect(app.reconcile).not.toHaveBeenCalled();
+    expect(app.summary).toHaveBeenCalledWith(7);
+  });
+
+  it("never reconciles on the credits ledger route", async () => {
+    const reconcile = vi.fn(async () => ({ checked: true, validated: true }));
+    const app = makeApp({ reconcile });
+    const res = await ledgerRequest(app.app);
+    expect(res.status).toBe(200);
+    expect(reconcile).not.toHaveBeenCalled();
   });
 });

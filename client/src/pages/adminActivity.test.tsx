@@ -7,7 +7,7 @@ import AdminActivity from "./AdminActivity";
 import "./goal/admin-ops/GoalAdminActivity";
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("admin-token") }),
   SignInButton: ({ children }: { children: React.ReactNode }) => children,
 }));
 

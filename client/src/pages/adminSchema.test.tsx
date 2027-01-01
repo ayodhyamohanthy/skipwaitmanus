@@ -11,7 +11,7 @@ import "./goal/admin-ops/GoalAdminSchema";
 const { getTokenMock } = vi.hoisted(() => ({ getTokenMock: vi.fn().mockResolvedValue("admin-token") }));
 
 vi.mock("@/_core/auth", () => ({
-  useAuth: () => ({ isSignedIn: true, getToken: getTokenMock }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: getTokenMock }),
   SignInButton: ({ children }: { children: React.ReactNode }) => children,
 }));
 
