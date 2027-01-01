@@ -7,7 +7,7 @@
 ## Evidence (2 Jan 2027; origin/main `5c8843898a`; code and tests read, reproduced)
 
 - **The assertion uses the file-name stem.** `scripts/decisionFileShape.test.ts:108-112`:
-  `expect(generated).toContain(\`\${decisionFiles(dir).length} decisions.\`);`
+  ``expect(generated).toContain(`${decisionFiles(dir).length} decisions.`);``
   `for (const name of decisionFiles(dir)) expect(generated).toContain(name.slice(0, -3));`
   `generateIndex` (`scripts/decisions-index.mjs:27-42`) emits the front-matter `id` (`| ${field(front, "id")} | …`, decimal `D-<digits>`), not the file name. `decisionFiles` filters with `decisionIdFromFileName` (`scripts/nextTaskCore.mjs:1054-1068`), which returns the decimal id for both `D-<id>.md` and the BUG-7994 base-36 spelling `D-z<base36>.md` (`decisionFileName`, `:1044-1052`), so a z-named file is included in `files` and the assertion fails.
 - **The next free id is base-36 named.** Main's highest id is 250 nines; `registerAt('origin/main').next` (`scripts/decision-id-assign.mjs`, `registerIds`) is 10^250 (251 digits), and `decisionFileName("D-10^250")` is `D-z9t3qidxdkuapm3obddunw62cr2kmnuds3232vcynz8e3w424ggesb125pdrr6q95i83mgfe5ec6bocbdfvoh4tt25i9oy4ntoo1ikn28zqps93blrdr4ue94vo0mfo12qubcur32izl060sr3sa797gsupefosc1s.md` (167 bytes). `assignPendingFiles` (`scripts/decision-id-assign.mjs:115-131`) renames any `D-PENDING-*.md` to that name at land (D-1275/D-1289), and any hand-picked id past 250 digits gets the same spelling.
