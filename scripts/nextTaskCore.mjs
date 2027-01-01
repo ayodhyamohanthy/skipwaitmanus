@@ -1028,7 +1028,41 @@ function parseAffectsField(text) {
 export function decisionFilesIn(dir = "docs/decisions") {
   let names;
   try { names = readdirSync(dir); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
-  return names.filter(name => /^D-\d{3,}\.md$/.test(name)).sort().map(name => parseDecisionFile(readFileSync(`${dir}/${name}`, "utf8")));
+  return names.filter(name => decisionIdFromFileName(name) !== null).sort().map(name => parseDecisionFile(readFileSync(`${dir}/${name}`, "utf8")));
+}
+
+/**
+ * BUG-7994: Linux and macOS cap one path component at 255 bytes (NAME_MAX), and `D-` + 250 digits + `.md` is
+ * already 255. A decision file is `D-<id>.md` while that fits; past it the same id is spelled in base 36 as
+ * `D-z<base36>.md` (about 387 decimal digits fit), so the assigner keeps giving max + 1 instead of failing at land
+ * with ENAMETOOLONG. Each id has exactly one name: the base-36 spelling is read only for an id whose decimal name
+ * would not fit, and never with a leading zero. Every reader of docs/decisions goes through these two functions.
+ */
+export const DECISION_FILE_NAME_MAX = 255;
+const BASE36_DECISION_FILE = /^D-z([1-9a-z][0-9a-z]*)\.md$/;
+
+/** The one file name for decision `id`: `D-<id>.md` while it fits in 255 bytes, otherwise `D-z<base36>.md`. */
+export function decisionFileName(id) {
+  const digits = decisionIdDigits(id);
+  if (digits === null || !/^D-\d{3,}$/.test(String(id))) throw new Error(`"${id}" is not a decision id`);
+  const decimal = `${id}.md`;
+  if (decimal.length <= DECISION_FILE_NAME_MAX) return decimal;
+  const compact = `D-z${BigInt(digits).toString(36)}.md`;
+  if (compact.length > DECISION_FILE_NAME_MAX) throw new Error(`${id.slice(0, 12)}… (${digits.length} digits) has no file name within ${DECISION_FILE_NAME_MAX} bytes`);
+  return compact;
+}
+
+/** The decision id a docs/decisions file name holds, or null when the name is not a decision file (README, a D-PENDING placeholder, a non-canonical spelling). */
+export function decisionIdFromFileName(name) {
+  const text = String(name ?? "");
+  const decimal = /^(D-\d{3,})\.md$/.exec(text);
+  if (decimal) return decimal[1];
+  const compact = BASE36_DECISION_FILE.exec(text);
+  if (!compact) return null;
+  let value = 0n;
+  for (const char of compact[1]) value = value * 36n + BigInt(Number.parseInt(char, 36));
+  const id = `D-${value.toString()}`;
+  return `${id}.md`.length > DECISION_FILE_NAME_MAX ? id : null;
 }
 
 /**

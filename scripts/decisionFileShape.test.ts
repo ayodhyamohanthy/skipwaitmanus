@@ -1,13 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { decisionFilesIn, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, readRowRegister } from "./nextTaskCore.mjs";
+import { decisionFileName, decisionFilesIn, decisionIdFromFileName, mergeDecisionRegister, parseDecisionFile, parseDecisionRegister, readRowRegister } from "./nextTaskCore.mjs";
 
 // The rule in docs/decisions/README.md, given teeth from the first file: a decision is a file with four front-matter
 // fields and a bold one-line title. This does not read the 970 rows still in docs/DECISIONS.md; it guards the files
 // that replace them, so a lane that invents a different shape fails here rather than at merge time.
 const dir = join(process.cwd(), "docs", "decisions");
-const files = readdirSync(dir).filter(name => /^D-\d+\.md$/.test(name));
+// BUG-7994: D-<id>.md, or D-z<base36>.md once the decimal name would pass 255 bytes.
+const files = readdirSync(dir).filter(name => decisionIdFromFileName(name) !== null);
 // D-1275, D-1289: the next id after D-9999 is D-10000, and the picker's parseDecisionFile/parseDecisionRegister
 // accept three or more digits with no upper cap. Both register guards follow that width.
 const decisionIdPattern = /^D-\d{3,}$/;
@@ -26,6 +27,13 @@ describe("decision files", () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
+  // BUG-7994: a file that looks like a decision but is not a name decisionIdFromFileName reads (a base-36 spelling
+  // of an id that fits in decimal, a leading zero) would be skipped by every reader, so it fails here instead.
+  it("names every D-* file in docs/decisions as a decision or a D-PENDING placeholder", () => {
+    const strays = readdirSync(dir).filter(name => name.startsWith("D-") && !/^D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name) && decisionIdFromFileName(name) === null);
+    expect(strays).toEqual([]);
+  });
+
   it.each(files)("%s carries id, date, status and affects front matter and a bold title", file => {
     const text = readFileSync(join(dir, file), "utf8");
     const front = text.match(/^---\n([\s\S]*?)\n---\n/);
@@ -39,8 +47,8 @@ describe("decision files", () => {
     expectDecisionId(fields.id, `${file} has an invalid id`);
     expect(fields.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(["active", "superseded", "retired"]).toContain(fields.status);
-    // The file name is the id, so a decision can be found without reading it.
-    expect(file).toBe(`${fields.id}.md`);
+    // The file name is the id (in base 36 past 255 bytes, BUG-7994), so a decision can be found without reading it.
+    expect(file).toBe(decisionFileName(fields.id));
     // The title is the decision itself, in bold, on the first line of the body.
     expect(body.split("\n")[0]).toMatch(/^\*\*.+\*\*$/);
   });
