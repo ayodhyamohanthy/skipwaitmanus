@@ -51,4 +51,4 @@
 
 ## Status
 
-- CONSENT-jobs-dock: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `a322201971`, 2 Jan 2027; packet and row only, no runtime change yet.
+- CONSENT-jobs-dock: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f5ef — 2027-01-02 — branch agent/queue/consent-jobs-dock
