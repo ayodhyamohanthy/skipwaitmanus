@@ -38,3 +38,28 @@ jobs:
           DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
           DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
           DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+
+  job-search-plan:
+    name: job search plans
+    # JOBS-search-plan (owner, 1 Jan 2027): why a search that matches nothing takes seven to eight times a search that
+    # matches fifty. The statements are built by the application's own builder, so the plan is of the SQL the route really
+    # sends; they run inside START TRANSACTION READ ONLY and every one is asserted to start with SELECT before it goes out.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Plans for a matched and an empty search
+        run: pnpm tsx scripts/jobSearchPlan.ts
+        env:
+          DB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
+          DB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
+          DB_NAME: ${{ vars.SKIPWAIT_DB_NAME }}
+          DB_PORT: ${{ vars.SKIPWAIT_DB_PORT }}
+          DB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
