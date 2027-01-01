@@ -151,15 +151,8 @@ async function offline(context) {
       // D-393: the demo seeker is the sandbox seeker and has no monthly limit; the create transaction tops up
       // its free bucket (D-458). Leftover pending demo requests can leave the reported remaining at zero, and
       // that must not refuse this proof: the wallet shape is still required to be free-only, nothing purchased.
-      const walletReply = await get(context, "/api/credits/summary");
-      const wallet = freeWallet(walletReply);
-      const sandboxCompany = directoryCompany(await get(context, "/api/companies/wipro"));
-      if (!wallet || !sandboxCompany) {
-        // TEMP DIAGNOSTIC (BUG-7875): safe numeric wallet shape only, no personal data.
-        const s = (walletReply && typeof walletReply === "object" && walletReply.summary) || {};
-        console.log(`network preflight refused: wallet=${wallet ? "ok" : "refused"} plan=${String(s.plan)} allowance=${String(s.monthlyAllowance)} remaining=${String(s.monthlyCreditsRemaining)} purchased=${String(s.purchasedCreditsRemaining)} promo=${String(s.promoCreditsRemaining)} total=${String(s.totalAvailable)} ledger=${String(s.ledger && s.ledger.balance)} company=${sandboxCompany ? "ok" : "refused"}`);
-        throw Error("Sandbox preflight refused");
-      }
+      const wallet = freeWallet(await get(context, "/api/credits/summary"));
+      if (!wallet || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
       before = await mine(context);
       await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
       // The composer now also carries the optional LinkedIn contact field (type=url); target the job link by its label (BUG-3158).

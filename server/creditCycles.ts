@@ -4,8 +4,9 @@
 // the wallet row already locked (see server/creditLedger.ts); dates come from
 // the JS clock the caller passes in.
 import { and, eq } from "drizzle-orm";
-import { planCreditGrants, tokenBalances, tokenTransactions } from "../drizzle/schema";
+import { planCreditGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { BUCKET_SOURCES } from "../shared/creditLedger";
+import { isSandboxSeeker } from "../shared/sandboxRequests";
 import { grantShouldExpire, paidPlanLapsed, planCreditsExpireAt, planCycleAt, planCycleByIndex, planCycleIndexOfKey, walletCycleStart } from "../shared/creditCycles";
 import { isPaidPlanActive } from "../shared/planEntitlements";
 import { isBandedPlan } from "../shared/acceptedAskCost";
@@ -65,6 +66,17 @@ async function planGrantRecordedTx(tx: LedgerTx, userId: number, role: WalletRol
 }
 
 /**
+ * D-393 (a) / BUG-7875: the fixed demo seeker (seeker@reviewer.skipwait.me) is the sandbox account. It has no
+ * monthly, slot, per-company or rate limit and holds no real card by design (D-065), so the D-1259 verified-card
+ * gate must never leave its calendar-month Free cycle locked. The only definition of that identity is
+ * shared/sandboxRequests.ts; every other account keeps the gate unchanged.
+ */
+async function isSandboxSeekerTx(tx: LedgerTx, userId: number): Promise<boolean> {
+  const row = (await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1))[0];
+  return isSandboxSeeker(row?.email);
+}
+
+/**
  * Opens a cycle: grants the plan's credits for it with one plan_grant row. A
  * paid cycle is keyed (subscription, cycle start), so a second grant for the
  * same cycle fails on the unique index instead of paying twice. A Free cycle is
@@ -79,8 +91,9 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
   // confirmed card opens locked (allowance 0, no plan_grant row) until a
   // provider validation grants the same month once. With the switch off,
   // D-127's sign-up allowance is unchanged; paid plans and other roles are
-  // never gated here.
-  const cardLocked = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null;
+  // never gated here. D-393 (a): the sandbox demo seeker is never gated — it
+  // holds no real card by design and has no monthly limit.
+  const cardLocked = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null && !(await isSandboxSeekerTx(tx, userId));
   if (cardLocked) return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
   if (allowance > 0) {
     const cycleId = input.subscriptionId ? digest(input.subscriptionId, next.startsAt.toISOString()) : digest("free", next.key);
@@ -89,6 +102,20 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
     else await writeLedgerRow(tx, { userId, role, tokenCount: allowance, kind: "plan_grant", source: BUCKET_SOURCES.cycle, sourceCycleKey: next.key, referenceType: "plan_cycle", referenceId: `${next.key}:${cycleId.slice(0, 24)}`, idempotencyKey, monthlyCreditsAfter: allowance });
   }
   return { monthlyAllowance: allowance, monthlyCreditsRemaining: allowance, monthlyCycleKey: next.key };
+}
+
+/** Writes the current month's ordinary plan_grant row and opens the wallet's Free cycle with it, once per month. */
+async function grantCurrentFreeMonthTx(tx: LedgerTx, wallet: WalletRow, now: Date): Promise<{ granted: boolean; patch?: CyclePatch }> {
+  const key = currentMonthlyCycleKey(now);
+  const allowance = cycleRulesFor("free", wallet.role).creditsPerMonth;
+  if (allowance <= 0) return { granted: false };
+  const cycleId = digest("free", key);
+  const idempotencyKey = `plan-cycle:${cycleId}`;
+  if (await planGrantRecordedTx(tx, wallet.userId, wallet.role, idempotencyKey)) return { granted: false };
+  await writeLedgerRow(tx, { userId: wallet.userId, role: wallet.role, tokenCount: allowance, kind: "plan_grant", source: BUCKET_SOURCES.cycle, sourceCycleKey: key, referenceType: "plan_cycle", referenceId: `${key}:${cycleId.slice(0, 24)}`, idempotencyKey, monthlyCreditsAfter: allowance });
+  const updated = await tx.update(tokenBalances).set({ monthlyAllowance: allowance, monthlyCreditsRemaining: allowance }).where(eq(tokenBalances.id, wallet.id));
+  if (Number(updated[0]?.affectedRows ?? 0) !== 1) throw new CreditSpendConflictError();
+  return { granted: true, patch: { monthlyAllowance: allowance, monthlyCreditsRemaining: allowance, monthlyCycleKey: key } };
 }
 
 /**
@@ -100,17 +127,23 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
 export async function grantFreeCycleOnValidationTx(tx: LedgerTx, input: { wallet: WalletRow; now: Date }): Promise<{ granted: boolean; patch?: CyclePatch }> {
   const { wallet, now } = input;
   if (wallet.role !== "job_seeker" || wallet.plan !== "free") return { granted: false };
-  const key = currentMonthlyCycleKey(now);
-  if (wallet.monthlyCycleKey !== key) return { granted: false };
-  const allowance = cycleRulesFor("free", wallet.role).creditsPerMonth;
-  if (allowance <= 0) return { granted: false };
-  const cycleId = digest("free", key);
-  const idempotencyKey = `plan-cycle:${cycleId}`;
-  if (await planGrantRecordedTx(tx, wallet.userId, wallet.role, idempotencyKey)) return { granted: false };
-  await writeLedgerRow(tx, { userId: wallet.userId, role: wallet.role, tokenCount: allowance, kind: "plan_grant", source: BUCKET_SOURCES.cycle, sourceCycleKey: key, referenceType: "plan_cycle", referenceId: `${key}:${cycleId.slice(0, 24)}`, idempotencyKey, monthlyCreditsAfter: allowance });
-  const updated = await tx.update(tokenBalances).set({ monthlyAllowance: allowance, monthlyCreditsRemaining: allowance }).where(eq(tokenBalances.id, wallet.id));
-  if (Number(updated[0]?.affectedRows ?? 0) !== 1) throw new CreditSpendConflictError();
-  return { granted: true, patch: { monthlyAllowance: allowance, monthlyCreditsRemaining: allowance, monthlyCycleKey: key } };
+  if (wallet.monthlyCycleKey !== currentMonthlyCycleKey(now)) return { granted: false };
+  return grantCurrentFreeMonthTx(tx, wallet, now);
+}
+
+/**
+ * D-393 (a) / BUG-7875: the sandbox demo seeker has no monthly limit and no real card (D-065). Its free
+ * calendar-month cycle was rolled locked by the D-1259 card gate on 1 Jan 2027 (allowance 0), and every live QA
+ * wallet preflight refused the demo wallet. Its current month is granted once with the same ordinary plan_grant
+ * row a validated card gets — for a Free wallet and for the demo-test banded wallet whose calendar free month is
+ * still this cycle — and a cycle that already holds an allowance is untouched, so a normal read costs no query.
+ */
+export async function grantSandboxFreeCycleTx(tx: LedgerTx, input: { wallet: WalletRow; now: Date }): Promise<{ granted: boolean; patch?: CyclePatch }> {
+  const { wallet, now } = input;
+  if (wallet.role !== "job_seeker" || !(wallet.plan === "free" || isBandedPlan(wallet.plan))) return { granted: false };
+  if (wallet.monthlyAllowance > 0 || wallet.monthlyCycleKey !== currentMonthlyCycleKey(now)) return { granted: false };
+  if (!(await isSandboxSeekerTx(tx, wallet.userId))) return { granted: false };
+  return grantCurrentFreeMonthTx(tx, wallet, now);
 }
 
 /** The cycle a new or renewed term opens: the term's current monthly cycle, else the term start's month. */
@@ -190,6 +223,9 @@ export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, n
       wallet = { ...wallet, ...cycle };
       changed = true;
     }
+    // D-393 (a) / BUG-7875: the sandbox demo seeker's calendar free month is never left locked by the card gate.
+    const sandboxHealed = await grantSandboxFreeCycleTx(tx, { wallet, now });
+    if (sandboxHealed.granted && sandboxHealed.patch) { wallet = { ...wallet, ...sandboxHealed.patch }; changed = true; }
     return { wallet, grants: await readGrantsTx(tx, wallet.userId, wallet.role, true), changed };
   }
   let wallet = locked;
@@ -226,6 +262,9 @@ export async function reconcileSeekerWalletTx(tx: LedgerTx, locked: WalletRow, n
     const healed = await grantFreeCycleOnValidationTx(tx, { wallet, now });
     if (healed.granted && healed.patch) { wallet = { ...wallet, ...healed.patch }; changed = true; }
   }
+  // D-393 (a) / BUG-7875: the sandbox demo seeker's calendar free month is never left locked by the card gate.
+  const sandboxHealed = await grantSandboxFreeCycleTx(tx, { wallet, now });
+  if (sandboxHealed.granted && sandboxHealed.patch) { wallet = { ...wallet, ...sandboxHealed.patch }; changed = true; }
   const expired = await expireGrantsTx(tx, wallet, await readGrantsTx(tx, wallet.userId, wallet.role, true), now);
   return { wallet, grants: expired.grants, changed: changed || expired.changed };
 }
