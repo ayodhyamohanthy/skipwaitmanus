@@ -6,13 +6,14 @@
   "tier": 2,
   "lane": "refer-signedout-gates-consent-band",
   "branch": "agent/queue/refer-signedout-gates-consent-band",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
     "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+    "client/src/pages/goal/useConsentBand.ts",
     "client/src/pages/goal/referrer-home/referrerSignedOutGates.consentBand.test.tsx",
     "docs/plans/REFER-signedout-gates-consent-band.md",
     "docs/plans/rows/1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000-REFER-signedout-gates-consent-band.json"
