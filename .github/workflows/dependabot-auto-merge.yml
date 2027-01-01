@@ -34,6 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # DEPENDABOT-group-per-dependency (owner, 1 Jan 2027): the rule below is judged per dependency, so the script
+      # has to be on disk. Checked out at the BASE commit rather than the pull request's head: the script that
+      # decides an update's fate should be the one on main, not one the pull request brought with it.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
       - name: Read the update's metadata
         id: metadata
         # dependabot/fetch-metadata v2.4.0, pinned to its commit
@@ -41,21 +48,20 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # A grouped update reports no single update-type, so the aggregate pair reads "unknown" and every group was
+      # refused: PR #7861 (axios and mysql2) came back "update: unknown; dependency: direct:production;
+      # auto-merge: false". The same rule is now applied to each dependency's own update type, and the group is
+      # allowed only when every one of them passes. Nothing is relaxed: a non-patch of a runtime dependency stays
+      # manual, and a dependency whose update type cannot be read stays manual.
       - name: Decide
         id: decide
         env:
+          UPDATED_DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
           DEPENDENCY_TYPE: ${{ steps.metadata.outputs.dependency-type }}
         shell: bash
         run: |
-          allow=false
-          if [ "$UPDATE_TYPE" = "version-update:semver-patch" ]; then
-            allow=true
-          elif [ "$UPDATE_TYPE" = "version-update:semver-minor" ] && [ "$DEPENDENCY_TYPE" = "direct:development" ]; then
-            allow=true
-          fi
-          echo "update: ${UPDATE_TYPE:-unknown}; dependency: ${DEPENDENCY_TYPE:-unknown}; auto-merge: $allow"
-          echo "allow=$allow" >> "$GITHUB_OUTPUT"
+          node scripts/dependabotUpdateEligibility.mjs
 
       # The label is the decision surviving between runs: the merge job reads it rather than re-deciding
       # eligibility from a payload it does not have.
@@ -65,6 +71,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: gh pr edit --add-label dependabot-automerge "$PR_URL"
+
+      # DEPENDABOT-group-journey (owner, 1 Jan 2027): one runtime dependency makes the journey required for the whole
+      # group, because the group merges as one change. The label records that fact for the merge gate, which adds the
+      # journey job to its required set when it sees it. Written whether or not the group is eligible: a group that
+      # waits for a person still has to be known as one that would need journeys.
+      - name: Record that this group needs the journeys
+        if: steps.decide.outputs.requires_journey == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr edit --add-label dependabot-needs-journey "$PR_URL"
 
   merge-when-tested:
     # The payload, not the REST view. On 31 Dec 2026 this job was filtered out of five consecutive check-suite
