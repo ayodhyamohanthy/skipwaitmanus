@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { companyDirectoryResponseSchema } from "../shared/companies";
-import { attachCompanyIdentities, createCompanyDirectory, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
+import { attachCompanyIdentities, createCompanyDirectory, createDirectoryListing, directoryVersionTag, isOpenReferrer } from "./companyDirectory";
 import { planDomainChanges, CompanyInputError } from "./companyDirectoryAdmin";
 import { seedCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord, type ReferrerCandidate } from "./companyDirectorySource";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
@@ -383,12 +383,23 @@ describe("presenceForSlugs", () => {
     expect((await perSlug.directory.get("beta", NOW))?.referrerPresence).toBe("none");
     const batched = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
     await batched.directory.presenceForSlugs(["acme", "beta"], NOW);
-    // READY-probe-directory (2 Jan 2027): the two whole-table reads are cached now, so the per-slug path no longer pays
-    // them once per slug - it pays the referrer reads once per slug and the tables once. This line was
-    // { companies: 2, domains: 2, candidates: 2, allocated: 2 } before that change; the batching benefit it protects is
-    // still real, and is still asserted on the reads that are not cached.
-    expect(perSlug.reads).toEqual({ companies: 1, domains: 1, candidates: 2, allocated: 2 });
+    // READY-probe-directory (2 Jan 2027): this directory is built with the default listing, and the default bound is
+    // zero outside production, so these counts are the uncached ones. The claim being pinned is the batching this test
+    // was written for - one pass instead of one per slug - and it has to be pinned without the cache, because a cache
+    // that answered the second call would satisfy a smaller number without proving anything about batching. The cache
+    // has its own test below.
+    expect(perSlug.reads).toEqual({ companies: 2, domains: 2, candidates: 2, allocated: 2 });
     expect(batched.reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
+  });
+
+  it("answers the second call from a cached listing without reading the tables again", async () => {
+    // The other half of the pair: with a bound, the two whole-table reads happen once and only the referrer rows are
+    // read per slug. Separate from the batching test on purpose - one claim per test, so a regression in either shows.
+    const { source, reads } = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
+    const cached = createCompanyDirectory(source, createDirectoryListing(async () => source, { maxAgeMs: 60_000, log: () => undefined }));
+    expect((await cached.get("acme", NOW))?.referrerPresence).toBe("present");
+    expect((await cached.get("beta", NOW))?.referrerPresence).toBe("none");
+    expect(reads).toEqual({ companies: 1, domains: 1, candidates: 2, allocated: 2 });
   });
 
   it("leaves a slug that is not a listed company out of the answer", async () => {
