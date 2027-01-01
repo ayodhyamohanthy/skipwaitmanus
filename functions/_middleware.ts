@@ -622,7 +622,12 @@ export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   // served 404 cf-cache-status HIT age 6930 for three hashes the origin and every other colo served 200, and every
   // cold visitor there got a document pointing at files the edge refused. A missing file is not immutable: it must
   // never be cached. A real asset keeps the long policy it earns.
-  if (status === 404 && url.pathname.startsWith("/assets/")) {
+  // DEPLOY-brand-404-body (30 Dec 2026): the same rule for the brand images and the two worker scripts. A missing
+  // /brand/ icon answered 404 with the 130 KB app shell too, which an <img> cannot decode and no browser needs to
+  // download; the icons are referenced by the manifest, the share cards and the home page, so a miss there is the
+  // same class as a missing chunk. Real files keep their own headers above.
+  const missingBuiltFile = url.pathname.startsWith("/assets/") || url.pathname.startsWith("/brand/");
+  if (status === 404 && missingBuiltFile) {
     const previous = await previousBuildAsset(context.env, url.pathname, Date.now());
     if (previous) {
       for (const [name, value] of previous.headers) headers.set(name, value);
