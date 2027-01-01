@@ -650,7 +650,7 @@ describe("llms.txt (D-443)", () => {
         "careersUrl", "checkedAt", "Invalid company", "500",
         "GET /api/referral-impact", "acceptedReferrals", "public, max-age=120", "503",
         "GET /api/jobs/<id>/description", "60 calls per client per minute", "jobId", "companyName", "sourceUrl", "readAt",
-        "expiresAt", "blocks", "available", "unavailable", "reason", "public, max-age=900", "400", "404",
+        "expiresAt", "blocks", "available", "unavailable", "reason", "public, max-age=<seconds left of its 15-minute read, at most 900>", "400", "404",
       ]) expect(line, `${name} missing ${detail}`).toContain(detail);
     }
     expect(robots).toMatch(/^Allow: \/api\/careers-site\$$/m);
