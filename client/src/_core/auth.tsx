@@ -90,7 +90,8 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
   const serverUser = meQuery.data ?? null;
   const signedIn = Boolean(synthetic) || Boolean(serverUser) || Boolean(auth.user);
   // The server could not check the cookie session: never report "signed out" (or offer a sign-in prompt) on that.
-  const sessionCheckUnavailable = !synthetic && !serverUser && !auth.user && isSessionCheckUnavailable(meQuery.error);
+  // While react-query retries, the interim answer is failureReason and error stays null.
+  const sessionCheckUnavailable = !synthetic && !serverUser && !auth.user && isSessionCheckUnavailable(meQuery.error ?? meQuery.failureReason);
   const isLoaded = Boolean(synthetic || serverUser) || (!meQuery.isLoading && !auth.isLoading && !sessionCheckUnavailable);
   const signingOut = useRef(false);
 

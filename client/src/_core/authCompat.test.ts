@@ -8,7 +8,7 @@ import { PUSH_DEVICE_KEY } from "@/lib/webPush";
 
 const mocks = vi.hoisted(() => ({
   sdk: { isLoading: false, user: null as null | { id: string; email: string; emailVerified: boolean }, getAccessToken: vi.fn(), signOut: vi.fn(), signIn: vi.fn() },
-  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false, error: null as null | { data: { code: string; httpStatus: number } } },
+  me: { data: null as null | { id: number; openId: string; name: string; email: string }, isLoading: false, error: null as null | { data: { code: string; httpStatus: number } }, failureReason: null as null | { data: { code: string; httpStatus: number } } },
   meOptions: {} as Record<string, any>,
   invalidate: vi.fn(),
   setData: vi.fn(),
@@ -52,6 +52,7 @@ beforeEach(() => {
   mocks.me.data = { id: 1, openId: "workemail_test@example.com", name: "Employee", email: "test@example.com" };
   mocks.me.isLoading = false;
   mocks.me.error = null;
+  mocks.me.failureReason = null;
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
   mocks.cancel.mockReset().mockResolvedValue(undefined);
   mocks.setData.mockReset();
@@ -193,6 +194,15 @@ describe("WorkOS client and server-session compatibility", () => {
       const view = mount();
       expect(auth.isLoaded).toBe(false);
       expect(auth.isSignedIn).toBe(false);
+      expect(view.getByRole("status").textContent).toBe(NOTICE);
+    });
+
+    it("says so during react-query's own retries too, when the answer is still only a failure reason", () => {
+      mocks.me.data = null;
+      mocks.me.isLoading = true;
+      mocks.me.failureReason = UNAVAILABLE;
+      const view = mount();
+      expect(auth.isLoaded).toBe(false);
       expect(view.getByRole("status").textContent).toBe(NOTICE);
     });
 
