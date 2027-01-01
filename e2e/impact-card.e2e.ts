@@ -17,6 +17,7 @@ import type { APIRequestContext, BrowserContext, Locator, Page } from "playwrigh
 import { IMPACT_CARD_COPY, impactCardLinkedIn, impactCardText, type ImpactCardInput } from "../shared/shareImpactCard";
 import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const SERVER_ON = process.env.SHARE_IMPACT_CARD_ENABLED === "true";
 const WEB_ON = process.env.VITE_SHARE_IMPACT_CARD === "true";
@@ -206,6 +207,7 @@ async function openHome(context: BrowserContext, width: number, cardReads: strin
   await page.setViewportSize({ width, height: 900 });
   page.on("request", request => { if (new URL(request.url()).pathname === CARD) cardReads.push(request.method()); });
   await page.goto("/referrer-home");
+  await settleConsent(page);
   await expect(page.getByRole("region", { name: "Your private referral record" })).toBeVisible();
   return page;
 }

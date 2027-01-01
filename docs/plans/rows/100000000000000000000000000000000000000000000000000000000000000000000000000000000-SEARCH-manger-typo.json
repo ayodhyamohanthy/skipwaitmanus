@@ -5,7 +5,7 @@
   "packet": "docs/plans/SEARCH-manger-typo.md",
   "tier": 2,
   "lane": "search-manger-typo",
-  "branch": "agent/queue/search-manger-typo",
+  "branch": "agent/queue/search-manger-typo-20270101",
   "status": "todo",
   "syncedTo": "D-100000000000000000000000000000000000000000000000000000000000000000000000000000000",
   "dependsOn": [],

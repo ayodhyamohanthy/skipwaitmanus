@@ -16,6 +16,8 @@ import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import CookieConsent from "./components/CookieConsent";
+import { FirstSessionReferrerPrompt } from "./components/requests/FirstSessionReferrerPrompt";
+import { FindLoginPrompt } from "./components/continuity/FindLoginPrompt";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { useSignupAttributionSync } from "@/lib/useSignupAttributionSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -441,4 +443,4 @@ function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEf
 // routes a visitor lands on showed it and a secondary route did not - /referrer-home had none at all. It is mounted
 // once here, above every route, and no page mounts it: a shell mount beside a leftover page mount is two notices,
 // which is worse than none, so cookieConsentMount.test.ts fails if a second mount appears anywhere.
-export default function App(){useLanguageSync();useSignupAttributionSync();useDocumentLanguage();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();useSignupAttributionSync();useDocumentLanguage();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><FirstSessionReferrerPrompt/><FindLoginPrompt/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><CookieConsent/><DeferredMount ms={800}><AppToaster/></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
