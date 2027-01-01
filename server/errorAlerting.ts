@@ -33,6 +33,13 @@ type AlertInput = {
   path: string;
   statusCode: number;
   durationMs: number;
+  /**
+   * ALERT-names-the-page (1 Jan 2027): which page failed, when the route knows it and the route template does not.
+   * Three 503s on the company directory route could only be counted, not diagnosed, because the alert said
+   * `/api/company-seo/directory/:slug` and nothing else. It travels on the same line as the duration on purpose: an
+   * alert with a page and no duration, or a duration and no page, is half a fact.
+   */
+  detail?: { label: string; value: string };
 };
 
 type AlertDependencies = {
@@ -76,7 +83,7 @@ export function createMaterialErrorEscalator(dependencies: AlertDependencies = {
       "skipwait.me detected a material API error.",
       `Status: ${input.statusCode}`,
       `Route: ${input.method.toUpperCase()} ${route}`,
-      `Duration: ${Math.max(0, Math.round(input.durationMs))} ms`,
+      `Duration: ${Math.max(0, Math.round(input.durationMs))} ms${input.detail ? ` (${input.detail.label}: ${input.detail.value})` : ""}`,
       "No request body, resume, job link, referral text, OTP, payment data, or authentication secret is included.",
     ].join("\n");
 
@@ -89,7 +96,7 @@ export function createMaterialErrorEscalator(dependencies: AlertDependencies = {
         outcome: "success",
         resourceType: "api_route",
         resourceId: route,
-        metadata: { method: input.method.toUpperCase(), statusCode: input.statusCode, durationMs: Math.max(0, Math.round(input.durationMs)) },
+        metadata: { method: input.method.toUpperCase(), statusCode: input.statusCode, durationMs: Math.max(0, Math.round(input.durationMs)), ...(input.detail ? { detail: `${input.detail.label}: ${input.detail.value}` } : {}) },
       });
       return { alerted: true, reason: "sent" as const };
     } catch (error) {
@@ -99,7 +106,7 @@ export function createMaterialErrorEscalator(dependencies: AlertDependencies = {
         outcome: "failure",
         resourceType: "api_route",
         resourceId: route,
-        metadata: { method: input.method.toUpperCase(), statusCode: input.statusCode, durationMs: Math.max(0, Math.round(input.durationMs)) },
+        metadata: { method: input.method.toUpperCase(), statusCode: input.statusCode, durationMs: Math.max(0, Math.round(input.durationMs)), ...(input.detail ? { detail: `${input.detail.label}: ${input.detail.value}` } : {}) },
       }).catch(() => undefined);
       return { alerted: false, reason: "delivery_failed" as const };
     }
@@ -116,11 +123,17 @@ export const materialErrorAlertMiddleware: RequestHandler = (req, res, next) => 
   res.once("finish", () => {
     // Read the matched route at finish, never the raw URL: no tokens or ids reach the owner's inbox.
     const template = routeTemplateOf(req);
+    // A route may name the page it failed on (res.locals.alertDetail). Read here, at finish, so a route that answered
+    // before its own work completed still names itself: the value is set at the top of the handler, not after the read.
+    const detail = res.locals.alertDetail as { label?: unknown; value?: unknown } | undefined;
     void escalateMaterialError({
       method: req.method,
       path: template,
       statusCode: res.statusCode,
       durationMs: Date.now() - startedAt,
+      ...(typeof detail?.label === "string" && typeof detail?.value === "string" && detail.value !== ""
+        ? { detail: { label: detail.label, value: detail.value } }
+        : {}),
     });
   });
   next();
