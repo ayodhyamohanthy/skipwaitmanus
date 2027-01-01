@@ -242,6 +242,35 @@ describe("the floating cookie notice yields to the page's first step (BUG-2387)"
     expect(place()).toBe("default");
   });
 
+  it("re-measures when the first step mounts after the notice, with no resize (CONSENT-jobs-dock)", async () => {
+    // 1280x800 on a cold /jobs: the notice measures before the lazy job detail dock exists, and the results
+    // list growing the page does not change the body's height. The dock's commit mounts afterwards.
+    Object.assign(layout, {
+      step: { left: 293, right: 925, top: 189, bottom: 640 },
+      notice: { default: { left: 352, right: 928, top: 630, bottom: 776 }, aside: { left: 946, right: 1256, top: 606, bottom: 776 } },
+    });
+    setWindow(1280, 800, true);
+    function LateStep() {
+      const [shown, setShown] = React.useState(false);
+      return (
+        <>
+          {shown ? <ExploreStep /> : null}
+          <CookieConsent />
+          <button type="button" onClick={() => setShown(true)}>Load results</button>
+        </>
+      );
+    }
+    render(<LateStep />);
+    // Let the mount-time checks settle (fonts.ready included) before the step appears.
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(place()).toBe("default");
+    fireEvent.click(screen.getByRole("button", { name: "Load results" }));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+    expect(place()).toBe("aside");
+    expect(classes()).toContain("gdesk:left-auto");
+    expect(screen.getByTestId("cookie-consent-spacer")).toBeTruthy();
+  });
+
   it("measures again when the window is resized, dropping any lift", () => {
     Object.assign(layout, LANDING_1280);
     setWindow(1280, 800, true);
