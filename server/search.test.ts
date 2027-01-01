@@ -3527,6 +3527,37 @@ describe("SEARCH-manger-typo: manger is a role-word typo, not the place Manger (
   });
 });
 
+describe("issue #7865: a bare role-word typo is corrected before a company-name prefix typo (universal search)", () => {
+  const deliveroo = company({ id: 7, slug: "deliveroo", name: "Deliveroo", domains: ["deliveroo.com"] });
+  const withDeliveroo = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, deliveroo], presentIds: new Set([acme.id]) }),
+    ...over,
+  });
+  const designerJob = job({ id: 71, title: "Product Designer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+  const deliverooJob = job({ id: 72, title: "Senior Account Manager", companyId: deliveroo.id, companySlug: "deliveroo", companyName: "Deliveroo" });
+  const catalog = (q: string) => q === "designer" || q === "ux designer" ? [designerJob] : q === "Deliveroo" ? [deliverooJob] : [];
+
+  it.each([["desiner"], ["desiger"]])("answers %j as designer jobs, not Deliveroo's", async typed => {
+    const searchJobs = vi.fn(async (q: string) => catalog(q));
+    const result = await runUniversalSearch(typed, withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(result.correctedQuery).toBe("designer");
+    expect(result.jobs.map(hit => hit.id)).toEqual([71]);
+    expect(result.companies.map(hit => hit.slug)).not.toContain("deliveroo");
+  });
+
+  it("keeps the company correction for a real company typo and the controls", async () => {
+    const searchJobs = vi.fn(async (q: string) => catalog(q));
+    const deliverooTypo = await runUniversalSearch("delievroo", withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(deliverooTypo.correctedQuery).toBe("Deliveroo");
+    const stirpe = await runUniversalSearch("stirpe", withDeliveroo(), undefined, undefined, true, true);
+    expect(stirpe.correctedQuery).toBe("Stripe");
+    const ux = await runUniversalSearch("ux desiner", withDeliveroo({ searchJobs }), undefined, undefined, true, true);
+    expect(ux.correctedQuery).toBe("ux designer");
+    const exact = await runUniversalSearch("desiner", withDeliveroo({ searchJobs }), undefined, undefined, true, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+  });
+});
+
 describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
   const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
   const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";

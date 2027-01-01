@@ -28,6 +28,25 @@ cycle; `vitest run <the file>` found it in two seconds.
 "Unrun" is a true label that a reader takes to mean "probably fine". Running the file is what makes it
 mean something.
 
+## 3. Name the half, and read that half's own identity
+
+The API and the web are separate builds and are allowed to be on different commits. So "verified live" has to
+say which half it means and read that half's identity directly:
+
+- API: `/api/health/ready` `.commitSha` - the commit baked into the running container.
+- Web: the page's own `<meta name="git-commit">` - the commit the served HTML was built from.
+
+`/build-info.json` is neither. It is written by the web build (`scripts/writeBuildInfo.mjs`, invoked only in
+`deploy-pages.yml`), names its own workflow and the `VITE_*` values that build was given, and is served by Pages.
+Quoting it beside `/api/health/ready` as "the two halves agree" compares two values from the same build and
+proves nothing about the API - which is what happened all morning on 1 Jan 2027, including in this repository's
+own deploy row, until someone checked which build wrote the file.
+
+The same rule covers the mismatch itself: a Deploy API run that ships a commit other than the one it was
+dispatched for is usually the resolver doing its job, because it will not ship a head whose own journeys have not
+run. What would be a fault is the other direction - shipping a commit that is not a descendant of the deployed
+one, or walking so far back that the target leaves the tested region.
+
 ## The family these belong to
 
 - The deploy gate proved a shard could run journeys, not that the journeys proved the product.

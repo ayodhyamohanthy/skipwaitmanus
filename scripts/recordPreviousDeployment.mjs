@@ -15,15 +15,23 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 
-export const DEFAULT_GRACE_MS = 6 * 60 * 60 * 1000;
+// The window is time, not a count. Two deployments were measured still answering 13.4 h and 7.8 h after their own
+// deploy, so the smaller of those two is the floor the origins really hold; 7 h sits under it with margin rather than
+// under the 6 h that was a guess (OPS-asset-retention-window, 30 Dec 2026).
+export const DEFAULT_GRACE_MS = 7 * 60 * 60 * 1000;
 export const POINTER_FILE = "deploy-previous.json";
 /**
  * DEPLOY-asset-previous-generations (30 Dec 2026): eighteen web deploys landed in 95 minutes - one every 5.3 -
  * so a pointer that kept only the build immediately before covered a five-minute window, and a chunk two
  * generations back answered 404 on a page still open. Keep the worst hour we have measured.
  */
-export const PREVIOUS_DEPLOYMENT_COUNT = 18;
+// A safety valve against a malformed answer, never the binding constraint: eighteen deploys landed in 95 minutes
+// (about 11.4 an hour), so a 7 h window is roughly 80 entries on the worst day measured. 120 leaves that headroom, and
+// the cap can only bite if the window has already stopped mattering.
+export const PREVIOUS_DEPLOYMENT_COUNT = 120;
 const DEPLOYMENTS_PER_PAGE = 25;
+/** Enough pages to fill the cap once, and one more to learn the list has ended. */
+const MAX_DEPLOYMENT_PAGES = Math.ceil(PREVIOUS_DEPLOYMENT_COUNT / DEPLOYMENTS_PER_PAGE) + 1;
 const DEPLOYMENT_ORIGIN = /^https:\/\/[a-z0-9-]+\.skipwait\.pages\.dev$/;
 
 /**
@@ -68,17 +76,40 @@ export async function recordPreviousDeployment(options) {
   const log = options.log ?? (() => undefined);
   const now = options.now ?? Date.now();
   const graceMs = options.graceMs ?? DEFAULT_GRACE_MS;
+  const count = options.count ?? PREVIOUS_DEPLOYMENT_COUNT;
   try {
-    const response = await options.fetchImpl(
-      `https://api.cloudflare.com/client/v4/accounts/${options.accountId}/pages/projects/${options.project}/deployments?env=production&per_page=${DEPLOYMENTS_PER_PAGE}`,
-      { headers: { authorization: `Bearer ${options.token}`, accept: "application/json" } },
-    );
-    if (!response.ok) {
-      log(`record-previous-deployment: pages api answered ${response.status}; writing nothing`);
-      return null;
+    // The window is time-based now, so the list has to be read past one page: a single page of 25 covers about two
+    // hours at the measured cadence. Each page is read at most once, and a page that adds nothing new ends the walk -
+    // an answer that repeats itself must not spin.
+    const deployments = [];
+    const seen = new Set();
+    for (let page = 1; page <= MAX_DEPLOYMENT_PAGES; page += 1) {
+      const response = await options.fetchImpl(
+        `https://api.cloudflare.com/client/v4/accounts/${options.accountId}/pages/projects/${options.project}/deployments?env=production&per_page=${DEPLOYMENTS_PER_PAGE}&page=${page}`,
+        { headers: { authorization: `Bearer ${options.token}`, accept: "application/json" } },
+      );
+      if (!response.ok) {
+        if (page === 1) {
+          log(`record-previous-deployment: pages api answered ${response.status}; writing nothing`);
+          return null;
+        }
+        log(`record-previous-deployment: page ${page} answered ${response.status}; keeping what page 1..${page - 1} gave`);
+        break;
+      }
+      const body = await response.json();
+      const listed = Array.isArray(body?.result) ? body.result : [];
+      let added = 0;
+      for (const deployment of listed) {
+        const url = typeof deployment?.url === "string" ? deployment.url : "";
+        if (seen.has(url)) continue;
+        seen.add(url);
+        deployments.push(deployment);
+        added += 1;
+      }
+      const kept = previousProductionOrigins(deployments, { now, graceMs, count });
+      if (added === 0 || listed.length < DEPLOYMENTS_PER_PAGE || kept.length >= count) break;
     }
-    const body = await response.json();
-    const origins = previousProductionOrigins(Array.isArray(body?.result) ? body.result : [], { now, graceMs });
+    const origins = previousProductionOrigins(deployments, { now, graceMs, count });
     if (!origins.length) {
       log("record-previous-deployment: no production deployment origin in the answer; writing nothing");
       return null;
