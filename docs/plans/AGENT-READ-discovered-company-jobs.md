@@ -42,3 +42,5 @@
 ## Status
 
 - AGENT-READ-discovered-company-jobs: todo — registered by CEO review D-100000000000000000000000000000000000000000000000000000000000000000000000000000001 (D-085, D-515 stand-in) on origin/main `76d631d7cd`, 1 Jan 2027; packet and row only, no runtime change.
+- AGENT-READ-discovered-company-jobs: in progress — DeepSeek V4.1 Flash 1214 · d3ec — 2027-01-01 — branch agent/queue/agent-read-discovered-company-jobs
+- AGENT-READ-discovered-company-jobs: done — 56a86203e — DeepSeek V4.1 Flash 1214 · d3ec — 2027-01-01 — `client/public/robots.txt` adds the exact `Allow: /api/discovered-companies/jobs$` (nested paths stay under `Disallow: /api/`); `client/public/llms.txt` and `client/public/llms-full.txt` document the route, its strict filters, 30/min limit (429 + `Retry-After`), cache headers, the three states and the directory read `/api/companies/<slug>/jobs`; red-first pins in `scripts/llmsTxt.test.ts` (robots exact allow, crawler readability, both briefs) failed before and pass after — 148/148; no route, schema, provider, limit or switch change.

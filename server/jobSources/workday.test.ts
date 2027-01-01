@@ -6,8 +6,7 @@ import {
   fetchWorkdayJobBoard, noteWorkdayThrottle, parseWorkdayDetailRemoteType, resetWorkdayDetailStateForTests,
   resetWorkdayThrottleForTests, parseWorkdayPostingJsonLd, resolveWorkdayWorkModeInBackground, workdayDetailTargetOf,
   workdayDetailUrl, workdayHostReadyAt, workdayJobOf, workdayPagePostings, workdayPostingUrl, workdayRemoteTypeMode,
-  workdaySearchBody, workdaySearchUrl, workdayTargetOf, workdayWorkModeFromLocation,
-} from "./workday";
+  workdaySearchBody, workdaySearchUrl, workdayTargetOf, workdayWorkModeFromLocation, workdayPodOf } from "./workday";
 
 // The throttle is per host and lives in the module, so every test starts from a clean slate rather than inheriting a
 // wait an earlier test set on purpose.
@@ -292,6 +291,36 @@ describe("Workday throttling is a rate signal, not an error to retry", () => {
     expect(second - 1_000_000).toBeGreaterThan(first - 1_000_000);
     clearWorkdayThrottle(host);
     expect(workdayHostReadyAt(host)).toBe(0);
+  });
+
+  // Live 31 Dec 2026 12:00:27Z: crowdstrike.wd5, visa.wd5 and sec.wd3/Samsung were refused with 429 in the same
+  // second. wd5 is one pod, so the two tenants on it are one rate limit and our per-tenant key saw two hosts.
+  it("shares one wait across tenants on the same pod, because Workday limits the pod", async () => {
+    resetWorkdayThrottleForTests();
+    noteWorkdayThrottle("crowdstrike.wd5.myworkdayjobs.com", 60_000, 1_000_000);
+    expect(workdayHostReadyAt("visa.wd5.myworkdayjobs.com")).toBeGreaterThan(1_000_000);
+    expect(workdayPodOf("visa.wd5.myworkdayjobs.com")).toBe("wd5.myworkdayjobs.com");
+    // A different pod is a different limit and is not held.
+    expect(workdayHostReadyAt("sec.wd3.myworkdayjobs.com")).toBe(0);
+    // A host that is not a Workday pod is its own key, so nothing else is accidentally held.
+    expect(workdayPodOf("careers.example.com")).toBe("careers.example.com");
+  });
+
+  it("makes no request for a second tenant on a refused pod", async () => {
+    resetWorkdayThrottleForTests();
+    setAdmittedWorkdayTargetsForTests([CROWDSTRIKE, VISA]);
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return new Response("slow down", { status: 429, headers: { "retry-after": "2" } });
+    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    const first = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers" }, { fetchImpl });
+    expect(first).toMatchObject({ ok: false, status: 429 });
+    const callsAfterFirst = calls;
+    const second = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "visa.wd5.myworkdayjobs.com/Visa" }, { fetchImpl });
+    expect(second).toMatchObject({ ok: false, status: 429 });
+    // The second tenant on the refused pod asks nothing: the wait belongs to the pod, not to the employer's host.
+    expect(calls).toBe(callsAfterFirst);
   });
 
   it("keeps the wait per host, so one tenant's refusal does not silently pass to another employer", async () => {

@@ -31,6 +31,14 @@ const sessionChainId = (value: unknown): string | undefined => typeof value === 
 const safeAuthTime = (value: unknown): number | undefined => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 const credentialIdentity = (value: unknown): string | undefined => typeof value === "string" && value.length > 0 && value.length <= 64 && !/\s/.test(value) ? value : undefined;
 
+/**
+ * AUTH-session-read-transient-503 (#7693): a signed, unexpired session whose durable account or revocation read failed,
+ * so it could not be checked. Never a reason to authorize; it carries no cookie, openId, email or provider detail.
+ */
+export class SessionReadUnavailableError extends Error {
+  constructor() { super("SESSION_READ_UNAVAILABLE"); this.name = "SessionReadUnavailableError"; }
+}
+
 class SDKServer {
   private getSessionSecret() { return new TextEncoder().encode(ENV.cookieSecret); }
 
@@ -111,17 +119,25 @@ class SDKServer {
       .setIssuedAt(issuedAt).setJti(randomUUID()).setExpirationTime(issuedAt + Math.floor(expiresInMs / 1000)).sign(this.getSessionSecret());
   }
 
-  async verifySession(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+  /**
+   * verifySession with the two answers kept apart (AUTH-session-read-transient-503, #7693): an absent, malformed, expired,
+   * suspended, reset or revoked session answers null, exactly as verifySession; a failed account or revocation read throws
+   * SessionReadUnavailableError, so the caller can say "could not check" instead of "signed out". Both refuse access.
+   */
+  async verifySessionStrict(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
     const signed = await this.readSignedSession(cookieValue);
     if (!signed) return null;
-    try {
-      const account = await this.readAccount(signed.session.openId);
-      if (!account || account.suspended) return null;
-      // Preserve the existing MySQL TIMESTAMP/JWT one-second cutoff semantics.
-      if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > signed.issuedAt) return null;
-      if (await isSessionChainRevoked(signed.session.ssid)) return null;
-      return signed.session;
-    } catch { return null; }
+    const account = await this.readAccount(signed.session.openId).catch(() => { throw new SessionReadUnavailableError(); });
+    if (!account || account.suspended) return null;
+    // Preserve the existing MySQL TIMESTAMP/JWT one-second cutoff semantics.
+    if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > signed.issuedAt) return null;
+    const revoked = await isSessionChainRevoked(signed.session.ssid).catch(() => { throw new SessionReadUnavailableError(); });
+    return revoked ? null : signed.session;
+  }
+
+  /** Fails closed: every caller that only needs yes or no keeps answering null when the session could not be checked. */
+  async verifySession(cookieValue: string | undefined | null): Promise<SessionPayload | null> {
+    try { return await this.verifySessionStrict(cookieValue); } catch { return null; }
   }
 
   async renewSessionIfDue(cookieValue: string | undefined | null): Promise<string | null> {

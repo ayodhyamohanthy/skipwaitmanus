@@ -2418,6 +2418,12 @@ export const AGENT_ERROR = {
   cardValidationNotAvailable: "Card validation is not available. Nothing has been charged.",
   /** D-443 (2), AGENT-ACT-card-validation: Chargebee's hosted page could not be created right now (the person route's 502 sentence). */
   cardValidationUnavailable: "Card validation is unavailable right now. Nothing has been charged.",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: asking the one anonymous pre-accept question needs the `send` scope. */
+  clarifyAskScope: "This agent cannot ask pre-accept questions",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the grant owner has no verified work email, so they cannot ask a pre-accept question. */
+  clarifyAskUnverified: "Verify your work email to ask a pre-accept question",
+  /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the clarification store or work-email check is unavailable right now. */
+  clarifyAskUnavailable: "Asking a pre-accept question is unavailable right now. Try again in a moment.",
 } as const;
 
 /**

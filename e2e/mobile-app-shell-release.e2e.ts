@@ -9,11 +9,16 @@ import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { settleConsent } from "./consent";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const RELEASED = "export const MOBILE_APP_SHELL = true;";
-const ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
+// GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
+// E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
+// this file's isolate() abort every request as blockedbyclient - ten failures in run 53083851124 that measured this
+// constant rather than the site. The order matches e2e/playwright.config.ts: the external base first, then the port.
+const ORIGIN = process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 3100}`;
 let slug = "";
 let companyName = "";
 
@@ -255,6 +260,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
+      await settleConsent(page);
       const apiSeen = recordApi(page);
       await searchFromLanding(page, companyName);
       await expectExplore(page, apiSeen);
@@ -394,6 +400,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         expect(SEEDED_REFERRER_EMAIL.endsWith("@acme.example")).toBe(true);
 
         await referrerPage.goto("/");
+        await settleConsent(referrerPage);
         await expect(referrerPage).toHaveURL(/\/referrer-home$/);
         await phoneScreen(referrerPage, info, `referrer-home-${viewport.width}`, [tab(referrerPage, "Queue")]);
         // A verified referrer gets the Queue tab and never the "Give a referral" door.

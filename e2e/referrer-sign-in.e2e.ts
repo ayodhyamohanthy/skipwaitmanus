@@ -4,6 +4,7 @@
 // work-email sign-in sits behind that door. The journey follows the product: it asserts the door, then the
 // work-email form the door opens, and then that a work email really signs in from there.
 import { expect, seededCookie, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 /** The role choice, the door's commit, and the destination the door carries into sign-in. */
 const DOOR = "/refer?returnTo=%2Freferrer-setup";
@@ -11,6 +12,7 @@ const SIGN_IN_AFTER_DOOR = "/sign-in?intent=referrer&returnTo=%2Freferrer-setup"
 
 test("referrers sign in with a work email only", async ({ page }) => {
   await page.goto("/sign-in");
+  await settleConsent(page);
   await page.getByRole("button", { name: /Give a referral/ }).click();
   // The role choice opens the door rather than switching the page in place, so no same-page aria-pressed
   // state exists to assert any more: what replaced it is this navigation, and the policy question behind it.

@@ -91,6 +91,7 @@ type Deps = {
   confirmReferredRequest: ReturnType<typeof vi.fn> | undefined;
   readClarification: ReturnType<typeof vi.fn> | undefined;
   replyClarification: ReturnType<typeof vi.fn> | undefined;
+  clarificationAccess: ReturnType<typeof vi.fn> | undefined;
   recordProgress: ReturnType<typeof vi.fn> | undefined;
   getBlockedRequestIds: ReturnType<typeof vi.fn>;
 };
@@ -106,6 +107,7 @@ function makeApp(options: {
   referredDeadlineEnabled?: () => boolean;
   readClarification?: ReturnType<typeof vi.fn> | false;
   replyClarification?: ReturnType<typeof vi.fn> | false;
+  clarificationAccess?: ReturnType<typeof vi.fn> | false;
   clarificationEnabled?: () => boolean;
   recordProgress?: ReturnType<typeof vi.fn> | false;
   blockedIds?: number[];
@@ -142,6 +144,9 @@ function makeApp(options: {
     replyClarification: options.replyClarification === false
       ? undefined
       : (options.replyClarification ?? vi.fn(async () => ({ ok: true, result: { replayed: false, clarification: answeredExchange() } }))),
+    clarificationAccess: options.clarificationAccess === false
+      ? undefined
+      : (options.clarificationAccess ?? vi.fn(async () => ({ workEmailDomain: "wipro.com", reverifyRequired: false }))),
     recordProgress: options.recordProgress === false
       ? undefined
       : (options.recordProgress ?? vi.fn(async () => ({ status: "interview", revision: 3, replayed: false, changed: true, jobSeekerId: 7, companyDomain: "wipro.com", roleTitle: "Senior Designer" }))),
@@ -199,6 +204,7 @@ function makeApp(options: {
     ...(options.referredDeadlineEnabled ? { referredDeadlineEnabled: options.referredDeadlineEnabled } : {}),
     ...(deps.readClarification ? { readClarification: deps.readClarification as unknown as SeekerAgentRouteDeps["readClarification"] } : {}),
     ...(deps.replyClarification ? { replyClarification: deps.replyClarification as unknown as SeekerAgentRouteDeps["replyClarification"] } : {}),
+    ...(deps.clarificationAccess ? { clarificationAccess: deps.clarificationAccess as unknown as SeekerAgentRouteDeps["clarificationAccess"] } : {}),
     ...(options.clarificationEnabled ? { clarificationEnabled: options.clarificationEnabled } : {}),
     ...(deps.recordProgress ? { recordProgress: deps.recordProgress as unknown as SeekerAgentRouteDeps["recordProgress"] } : {}),
     getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
@@ -760,7 +766,7 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
     expect(res.status).toBe(200);
     expect(res.body).toEqual(awaitingExchange());
     expect(readClarification).toHaveBeenCalledTimes(1);
-    expect(readClarification).toHaveBeenCalledWith({ requestId: 31, actorUserId: 7 });
+    expect(readClarification).toHaveBeenCalledWith({ requestId: 31, actorUserId: 7, referrerSessionFresh: true });
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
       userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.clarify_read", outcome: "success", detail: "request 31",
     }));
@@ -853,6 +859,51 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
     const res = await get(app, 31);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ state: "unavailable" });
+  });
+
+  it("serves the claiming verified referrer's can_ask state with the fresh verified work-email access", async () => {
+    const canAsk = { state: "can_ask", claimEventId: 44, replyDeadlineAt: REPLY_DEADLINE_AT };
+    const readClarification = vi.fn(async () => ({ ok: true, state: canAsk }));
+    const { app, deps } = makeApp({ readClarification });
+    const res = await get(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(canAsk);
+    expect(deps.clarificationAccess).toHaveBeenCalledWith(7);
+    expect(readClarification).toHaveBeenCalledWith({ requestId: 31, actorUserId: 7, referrerSessionFresh: true });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_read", outcome: "success", detail: "request 31" }));
+  });
+
+  it("keeps the closed unavailable state for an unverified or re-verify-required grant owner on the read", async () => {
+    for (const clarificationAccess of [
+      vi.fn(async () => undefined),
+      vi.fn(async () => ({ workEmailDomain: "wipro.com", reverifyRequired: true })),
+    ]) {
+      const readClarification = vi.fn(async () => ({ ok: false, error: "work_email_code_required" }));
+      const { app } = makeApp({ clarificationAccess, readClarification });
+      const res = await get(app, 31);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ state: "unavailable" });
+      expect(readClarification).toHaveBeenCalledWith({ requestId: 31, actorUserId: 7, referrerSessionFresh: false });
+    }
+  });
+
+  it("still reads a seeker's own exchange without a verified work email", async () => {
+    const readClarification = vi.fn(async () => ({ ok: true, state: awaitingExchange() }));
+    const { app } = makeApp({ clarificationAccess: vi.fn(async () => undefined), readClarification });
+    const res = await get(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(awaitingExchange());
+    expect(readClarification).toHaveBeenCalledWith({ requestId: 31, actorUserId: 7, referrerSessionFresh: false });
+  });
+
+  it("answers 503 temporarily_unavailable when the verified work-email access check throws", async () => {
+    const readClarification = vi.fn(async () => ({ ok: true, state: awaitingExchange() }));
+    const { app, deps } = makeApp({ clarificationAccess: vi.fn(async () => { throw new Error("Database unavailable"); }), readClarification });
+    const res = await get(app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(readClarification).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_read", outcome: "failure", detail: "request 31" }));
   });
 });
 

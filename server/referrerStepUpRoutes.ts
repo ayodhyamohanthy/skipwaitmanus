@@ -64,6 +64,18 @@ const stepUpEmailLimits = (limiterKey: (kind: string, value: string) => string, 
   { key: limiterKey("stepup-email10m", email), windowMs: 600_000, limit: 5 },
   { key: limiterKey("stepup-email30s", email), windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 },
 ];
+/** Step-up code sends one request address may start in 10 minutes. An office or campus behind one NAT shares the
+ * address, so this is a burst ceiling for the building, not a per-person limit: the per-email, per-account and global
+ * buckets below bound abuse without the address (REFER-stepup-ip-bucket, issue #7765). */
+export const STEP_UP_IP_SENDS_PER_10_MIN = 30;
+/** Every bucket one step-up code send consumes, in order. An unreadable address gets no per-IP bucket, so unknown
+ * callers never share one limit (D-491 (2)). */
+export const stepUpSendLimits = (limiterKey: (kind: string, value: string) => string, keys: { ip: string; email: string; account: number }) => [
+  ...(keys.ip && keys.ip !== "unknown" ? [{ key: limiterKey("stepup-ip10m", keys.ip), windowMs: 600_000, limit: STEP_UP_IP_SENDS_PER_10_MIN }] : []),
+  ...stepUpEmailLimits(limiterKey, keys.email),
+  { key: limiterKey("stepup-account1h", String(keys.account)), windowMs: 3_600_000, limit: 10 },
+  { key: limiterKey("stepup-global1h", "all"), windowMs: 3_600_000, limit: 200 },
+];
 
 type OwnCookieSession = {
   openId: string;
@@ -145,13 +157,7 @@ async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, 
       try { reportOtpSend({ event: "otp_send", plane: "w", latencyMs: Math.max(0, Date.now() - started), outcome: result.sent ? "sent" : result.reason === "not_configured" ? "not_configured" : result.reason === "suppressed" ? "suppressed" : "delivery_failed", ...("requestId" in result && result.requestId ? { requestId: result.requestId } : {}) }); } catch { /* the line never changes the answer */ }
       return result;
     },
-    consumeLimits: async (keys, now) => consumeLimits(await database(), [
-      // An unreadable address gets no per-IP bucket, so unknown callers never share one limit (D-491 (2)).
-      ...(keys.ip && keys.ip !== "unknown" ? [{ key: limiterKey("stepup-ip10m", keys.ip), windowMs: 600_000, limit: 5 }] : []),
-      ...stepUpEmailLimits(limiterKey, keys.email),
-      { key: limiterKey("stepup-account1h", String(keys.account)), windowMs: 3_600_000, limit: 10 },
-      { key: limiterKey("stepup-global1h", "all"), windowMs: 3_600_000, limit: 200 },
-    ], now),
+    consumeLimits: async (keys, now) => consumeLimits(await database(), stepUpSendLimits(limiterKey, keys), now),
     refundLimits: async (keys, now) => refundLimits(await database(), stepUpEmailLimits(limiterKey, keys.email), now),
     lock: {
       activeUntil: async (key, ip, now) => activeLockUntil(await database(), key, ip, now),

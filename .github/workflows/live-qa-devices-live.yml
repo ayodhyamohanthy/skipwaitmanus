@@ -1,4 +1,4 @@
-name: Live QA (real devices, after deploy and nightly)
+name: Live QA (real devices, scheduled and on-demand)
 
 # QA-device-cloud (D-482 (3)(a), D-486, D-495; owner instructions 23 Dec 2026: real devices after every production
 # deploy and nightly, a wider device matrix, and every session's device testing goes through this leg).
@@ -8,8 +8,9 @@ name: Live QA (real devices, after deploy and nightly)
 # The journeys are ordinary Playwright tests (e2e/devices/production-journeys.devices.ts) and BrowserStack Automate is
 # only the browser: there is no second driver to keep in step with the suite.
 #
-# Two sizes, so deploys stay fast:
-#   quick (after a deploy, and by hand by default): the two large phones, one iPhone and one Android.
+# Two sizes, so the lane stays affordable:
+#   quick (every two hours through the working day, and by hand by default): the two large phones, one iPhone and one
+#   Android.
 #   full  (nightly): small and large iPhone, small and large Android, and a tablet.
 # Devices are resolved from the provider's own list on every run (scripts/browserstack-devices.mjs resolve), so a plan
 # that changes a device name never leaves the config guessing.
@@ -17,15 +18,24 @@ name: Live QA (real devices, after deploy and nightly)
 # Never on push or pull_request: merges keep their speed, and the plan's minutes go to production, not to PRs. The same
 # script refuses the run before any session exists unless the plan has a free parallel slot and enough minutes for this
 # tier's sessions, and it runs them one at a time, so nothing here can buy minutes (D-065).
+#
+# DEVICE-LANE-CADENCE (owner direction, 1 Jan 2027): this lane no longer fires on every Deploy Web. Device runs and the
+# signed-in lane share one demo-account lease and the lease serialises them, so over 30 Dec-1 Jan the device lane
+# created about fifty runs a day that reached devices, each holding the lease about fourteen minutes (n=21, mean 14.3,
+# median 13.5, max 30.1), while the signed-in lane held it 26% of 30 Dec, 96% of 31 Dec and 46% of 1 Jan. That is more
+# lease time than the day contains, and the cost lands on branch runs: two of them on 31 Dec waited the full 60-minute
+# limit and failed with no device allocated, 64 and 66 minutes of wall clock. So the deploy trigger is gone and the lane
+# runs on a cadence instead. The served-build guard below is what makes a schedule affordable: a run proceeds only when
+# the served build is not already recorded as device-tested, so a quiet deploy period costs nothing.
 on:
-  workflow_run:
-    # The web deploy is the production deploy of the app these journeys use; an API-only deploy is covered by the API
-    # checks in live-qa.yml and can be re-run here by hand.
-    workflows: ["Deploy Web (Cloudflare Pages)"]
-    types: [completed]
-    branches: [main]
   schedule:
-    # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush.
+    # Quick tier every two hours through the working day. GitHub cron is UTC, so "30 3-15/2 * * *" is 03:30, 05:30,
+    # 07:30, 09:30, 11:30, 13:30 and 15:30 UTC, which is 09:00, 11:00, 13:00, 15:00, 17:00, 19:00 and 21:00 IST: on the
+    # hour IST, half past the hour UTC. Two hours bounds how long a device regression can stand before a run reads it,
+    # and seven quick runs a day is about a seventh of the lease time the every-deploy trigger was taking. The half-hour
+    # offset in UTC keeps off the on-the-hour rush.
+    - cron: "30 3-15/2 * * *"
+    # Nightly, 01:17 IST, after the nightly jobs and away from the on-the-hour rush: the full matrix.
     - cron: "47 19 * * *"
   workflow_dispatch:
     inputs:
@@ -92,18 +102,14 @@ jobs:
         run: node scripts/liveQaAccountLease.mjs --account-lease acquire
 
   devices:
-    # QA-device-no-republish: DEVICE_POST_DEPLOY=off stops post-deploy runs without touching dispatch, so the lane
-    # can be freed for work that is actually queued while the trigger is being changed. Unset means on.
-    if: |
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
-      && (github.event_name != 'workflow_run' || vars.DEVICE_POST_DEPLOY != 'off')
     runs-on: ubuntu-24.04
     needs: demo-accounts-lease
     # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
     # version did not.
     timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
     env:
-      TIER: ${{ github.event_name == 'schedule' && 'full' || inputs.tier || 'quick' }}
+      # A scheduled run is the quick tier unless it is the nightly cron; a dispatch picks its own tier.
+      TIER: ${{ inputs.tier || (github.event.schedule == '47 19 * * *' && 'full') || 'quick' }}
       # P0-device-no-show-state (D-1165): one explicit expectation for the preflight and both runners. The
       # ladder is ON in production since the reviewed release change of 24 Dec 2026 (wrangler.jsonc,
       # NO_SHOW_BAN_ENABLED), so the selection here is on and the preflight proves the switch and the
@@ -157,12 +163,17 @@ jobs:
       # when the served page build differs from the one the last successful device run tested, recorded as a commit
       # status on that build. The nightly and a manual dispatch always run: the first is the coverage cadence, the
       # second is a person asking for a specific build.
+      # DEVICE-LANE-CADENCE (1 Jan 2027): the same guard now covers the scheduled quick runs, which is what makes a
+      # two-hour cadence affordable - a schedule that lands on a build already device-tested skips before any provider
+      # contact, so the lane costs nothing while nothing new is being deployed.
       - name: Decide whether this served build needs a device run
         id: served
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT: ${{ github.event_name }}
+          # A dispatch is a person asking for a specific build; the nightly is the coverage cadence. Both always run.
+          ALWAYS: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '47 19 * * *' }}
         run: |
           set -euo pipefail
           served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
@@ -173,7 +184,7 @@ jobs:
           fi
           echo "served build: $served"
           echo "sha=$served" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT" != "workflow_run" ]; then
+          if [ "$ALWAYS" = "true" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::$EVENT run: always proceeds"
             exit 0

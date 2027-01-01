@@ -598,7 +598,17 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
   return {
     async loadSources(now = new Date()) {
       try {
-        await seedJobSourcesIfMissing(db);
+        // JOBS-seed-loud (owner, 1 Jan 2027): the seed now names every entry it could not turn into a row. A company
+        // with no row and a write that threw are reported here, because the sweep's own notes never reached them and
+        // ten entries in the serving tree produced nothing while every run said it had seeded.
+        const seeded = await seedJobSourcesIfMissing(db);
+        const stuck = seeded.outcomes.filter(outcome => outcome.result === "company_missing" || outcome.result === "failed");
+        if (stuck.length > 0) {
+          captureServerError(new Error(`job-source seed: ${stuck.length} entr${stuck.length === 1 ? "y" : "ies"} produced no row`), {
+            lane: "job-catalog-seed",
+            entries: stuck.map(outcome => `${outcome.companySlug} (${outcome.result}: ${outcome.detail ?? "no reason given"})`).join("; "),
+          });
+        }
       } catch (error) {
         captureServerError(error, { lane: "job-catalog-seed" });
       }
@@ -897,6 +907,23 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
           lastAttemptAt: now,
           // The row is locked above, so the increment is read-then-write on a row nobody else can change meanwhile.
           consecutiveRefusals: (locked.consecutiveRefusals ?? 0) + 1,
+          updatedAt: now,
+        }).where(eq(companyJobSources.id, locked.id));
+      });
+    },
+    async notePassingFailure(expected, failure, now = new Date()) {
+      // BUG-7814: a passing failure inside the grace day keeps the board's last good list, so this writes attempt facts
+      // only: status, lastFetchedAt, lastCount, etag, the not-found streak and the refusal streak are untouched (a 5xx
+      // or a timeout is neither "the board is gone" nor "the host turned us away"). The snapshot lock means a person's
+      // dead mark, a demotion or a newer successful read always wins over this note.
+      await db.transaction(async tx => {
+        const locked = await lockSource(tx, expected);
+        if (!locked || locked.status !== "verified") return;
+        await tx.update(companyJobSources).set({
+          lastFailure: failure.slice(0, 500),
+          lastFailureText: failure.slice(0, 500),
+          lastFailureAt: now,
+          lastAttemptAt: now,
           updatedAt: now,
         }).where(eq(companyJobSources.id, locked.id));
       });
