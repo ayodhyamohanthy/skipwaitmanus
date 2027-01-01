@@ -121,6 +121,10 @@ jobs:
           # local env file, which .dockerignore does not exclude and .gitignore does, so it can neither be committed nor
           # survive outside this runner's build. Fake by construction and different every run, so it can never be
           # mistaken for, or replayed against, the real id.
+          #
+          # This is deliberately NOT the value production bakes. Production's image is built where the real client id is
+          # set, because without it the page cannot initialise One Tap at all; CI and this gate must never carry that
+          # value, so they bake this fake one. Two values by design - do not unify them.
           printf 'VITE_GOOGLE_ONE_TAP_CLIENT_ID=%s\n' "$E2E_ONE_TAP_CLIENT_ID" > .env.production.local
           echo "the image will bake the e2e One Tap client id: $E2E_ONE_TAP_CLIENT_ID"
 
