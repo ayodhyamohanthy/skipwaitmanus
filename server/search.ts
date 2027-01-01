@@ -1465,7 +1465,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         searchText = mixed.correctedQuery;
         uncorrectedJobs = undefined;
         typo = { correctedQuery: mixed.correctedQuery };
-      } else if (!titleWords) {
+      } else if (!titleWords && correctedRoleQuery(snapshot.companies, searchText) === null) {
+        // #7865: a bare clear role-word typo ("desiner") is the role, never a company-name prefix typo
+        // ("Deliveroo"); the role correction below owns it, exactly as /api/jobs/results does (#7697).
         const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
         // #3328: a real company of exactly the typed name is never corrected into a different listed one.
         if (forgiven.correctedQuery) {
