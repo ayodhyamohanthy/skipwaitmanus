@@ -145,8 +145,14 @@ export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<str
   // snapshot shows the text in the field and no composer path clears it; in failing runs the field's focus
   // ring paints only after the fill returns, in passing runs at once. Key presses are how a person enters a
   // link and avoid the IME commit; the check names a lost link in seconds instead of a 120 s wait at Send.
-  await link.clear();
-  await link.pressSequentially(jobLink);
+  // A key press can itself be dropped on a busy runner: main CI run 53116031687 at 390 px typed the link and
+  // the field held `.../mycs57iq16-productdesigner` (the hyphen was lost), while the same journey passed at
+  // 1280 and 320 in the same run. Type the link again, bounded, when the field does not hold it exactly.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await link.clear();
+    await link.pressSequentially(jobLink, { delay: 5 });
+    if (await link.inputValue() === jobLink) break;
+  }
   await expect(link, "the job link field holds the link that was typed (#5168)").toHaveValue(jobLink);
   await link.blur();
   await page.getByPlaceholder(/One result/).fill(REASONS[0]);
