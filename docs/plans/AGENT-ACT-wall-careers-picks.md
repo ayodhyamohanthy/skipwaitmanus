@@ -67,3 +67,4 @@
 ## Status
 
 - AGENT-ACT-wall-careers-picks: in progress — DeepSeek · 7cc2 — 2027-01-01 — branch agent/queue/agent-act-wall-careers-picks.
+- AGENT-ACT-wall-careers-picks: done — af5a0f2900 — DeepSeek · e4af — 2027-01-01 — landing PR #7775 (head `af5a0f2900`): merged latest main and resolved the `client/public/llms.txt` + `llms-full.txt` conflicts keeping main's public-reads sentence and the wall careers-picks clause; focused 4 files 191/191, `pnpm check`, design-token audit, migrations lint, deploy-trigger check, scope check and `pnpm build` pass; local full vitest 2,056 files / 38,488 tests passed (residual failures are macOS env/parallel-load flakes; the 6 touched-area server files pass serially); live readback in the landed report.
