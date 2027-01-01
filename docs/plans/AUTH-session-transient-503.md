@@ -45,3 +45,4 @@ The code path is deterministic on main:
 ## Status
 
 - AUTH-session-transient-503: in progress — DeepSeek V4.1 Flash · 8712 — 2027-01-01 — branch agent/queue/auth-session-transient-503
+- AUTH-session-transient-503: takeover — DeepSeek · d399 — 2027-01-01 — continuing the quiet branch and its salvaged uncommitted work (agent/salvage/auth-session-transient-503-20270101042016). Red-first tests fail before the fix (7 failures in sdk.security.test.ts, devAuth.session.test.ts, trpcErrorBoundary.test.ts, authCompat.test.ts) and pass after (4 files / 72 tests); related auth/sdk/gate suites 25 files / 650 tests pass; `pnpm check` exits 0. Follow-up noted, out of this row's owns: route handlers that call `resolveIdentity` without a try/catch (e.g. `server/flagsRoute.ts`, `server/adminSmokeFixture.ts`) see the new unavailable error as a rejection on a failed store read; hardening those routes is separate. Full gate, PR and live check pending.
