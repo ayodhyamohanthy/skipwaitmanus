@@ -218,16 +218,25 @@ function repos(opts: { retention?: unknown; registry?: string; merged?: number }
   return { dir, origin, work, runner, squashed, open, mainSha };
 }
 type Pull = Record<string, unknown>;
-// The GitHub stand-in. `open(n)` answers the n-th read of the open pull requests (1 = the first snapshot).
-function serve(r: ReturnType<typeof repos>, opts: { open?: (n: number) => Pull[] } = {}) {
+// A stand-in failure for one read: an HTTP status, or "reset" for a closed socket (the fetch-failed case).
+type Fault = number | "reset";
+// The GitHub stand-in. `open(n)` answers the n-th read of the open pull requests (1 = the first snapshot);
+// `fault(n)` returns a fault for the n-th read of the open pull requests, or null to answer normally.
+function serve(r: ReturnType<typeof repos>, opts: { open?: (n: number) => Pull[]; fault?: (n: number) => Fault | null } = {}) {
   const dependabot = { head: { ref: "dependabot/npm/x", sha: r.open, repo: { full_name: "o/r" } }, base: { ref: "main" } };
   const open = opts.open ?? (() => [dependabot]);
+  const fault = opts.fault ?? (() => null);
   let reads = 0;
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://local");
     const page = Number(url.searchParams.get("page") ?? "1");
+    const isOpenPulls = url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "open";
+    const n = isOpenPulls ? ++reads : 0;
+    const broken = isOpenPulls ? fault(n) : null;
+    if (broken === "reset") { req.destroy(); res.destroy(); return; }
+    if (typeof broken === "number") { res.writeHead(broken, { "content-type": "application/json" }); res.end("{}"); return; }
     let body: unknown = [];
-    if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "open") body = page === 1 ? open(++reads) : [];
+    if (isOpenPulls) body = page === 1 ? open(n) : [];
     else if (url.pathname === "/repos/o/r/pulls" && url.searchParams.get("state") === "closed") body = page === 1 ? [{ merged_at: "2026-10-27T00:00:00Z", head: { ref: "feature/squashed", sha: r.squashed, repo: { full_name: "o/r" } } }] : [];
     else if (url.pathname === "/repos/o/r/actions/workflows/ci.yml/runs") body = { workflow_runs: [{ status: "completed", conclusion: "success", head_sha: r.mainSha, html_url: "http://ci/1" }] };
     else { res.writeHead(404); res.end("{}"); return; }
@@ -345,6 +354,47 @@ describe("branch-cleanup.mjs as a process", () => {
         expect(remote(r.origin)).toEqual(before);
       } finally { s2.close(); }
     }
+  }, 60_000);
+
+  it("retries a dropped connection or a 5xx and runs to completion, so one transient read does not cost the run", async () => {
+    // Run 53187924408 (1 Jan 2027): the first scheduled run classified 526 branches and deleted none because a
+    // single open-pull-request read answered "fetch failed". Both halves of that failure are covered here: a
+    // reset socket (the transport case) and a 503 (the server-side case).
+    for (const fault of ["reset", 503] as const) {
+      const r = repos({ retention: EMPTY_HOLDS });
+      let seen = 0;
+      const s = await serve(r, { fault: n => (n === 1 && ++seen === 1 ? fault : null) });
+      try {
+        const { code, out } = await run(r.runner, s.base, ["--apply"], { BRANCH_CLEANUP_RETRY_MS: "1" });
+        expect(code, String(fault)).toBe(0);
+        expect(out, String(fault)).toMatch(/retry   \/pulls: .*attempt 1\/3/);
+        expect(out, String(fault)).toMatch(/deleted 3 of 3 \(checked on origin\)/);
+        expect(remote(r.origin), String(fault)).not.toContain("agent/queue/done-1");
+      } finally { s.close(); }
+    }
+  }, 60_000);
+
+  it("still stops, deleting nothing, when a read fails every attempt or answers a 4xx", async () => {
+    const always = repos({ retention: EMPTY_HOLDS });
+    const s = await serve(always, { fault: () => 503 });
+    try {
+      const before = remote(always.origin);
+      const { code, out } = await run(always.runner, s.base, ["--apply"], { BRANCH_CLEANUP_RETRY_MS: "1" });
+      expect(code).toBe(2);
+      expect(out).toMatch(/cannot read the open pull requests .*nothing was classified or deleted/);
+      expect(remote(always.origin)).toEqual(before);
+    } finally { s.close(); }
+    // A 4xx is not a hiccup: it stops on the first answer and never retries.
+    const denied = repos({ retention: EMPTY_HOLDS });
+    const s2 = await serve(denied, { fault: () => 403 });
+    try {
+      const before = remote(denied.origin);
+      const { code, out } = await run(denied.runner, s2.base, ["--apply"], { BRANCH_CLEANUP_RETRY_MS: "1" });
+      expect(code).toBe(2);
+      expect(out).not.toMatch(/retry   \/pulls/);
+      expect(out).toMatch(/cannot read the open pull requests .*nothing was classified or deleted/);
+      expect(remote(denied.origin)).toEqual(before);
+    } finally { s2.close(); }
   }, 60_000);
 
   it("re-checks every row just before deleting it: a pull request opened since the first read keeps its branch", async () => {

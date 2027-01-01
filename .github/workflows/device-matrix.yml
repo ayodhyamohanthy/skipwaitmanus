@@ -1,0 +1,283 @@
+name: Device matrix (every route on every device)
+
+# DEVICE-MATRIX (owner direction, 1 Jan 2027: "Every page should be tested in every device").
+#
+# What runs: every route the app's router declares and every page the sitemap advertises, on every device in the full
+# device set, on real devices. The list is enumerated by scripts/deviceMatrixRoutes.mjs from the router and the sitemap,
+# so a new page is in the matrix the day it ships and a deleted one drops out - nobody maintains a list by hand.
+#
+# What is recorded per route and device: did it load, the console errors, the failed requests, whether the page
+# overflows the device's own width, and a full-page screenshot. The screenshots and the per-device JSON are uploaded as
+# this run's artifact, because the screenshot is the record a person opens, not a tick.
+#
+# Why it is not on a cron: GitHub Actions delivers about four scheduled runs a day per workflow in this repo whatever the
+# cron says (measured across seven workflows), so a schedule cannot carry a per-deploy matrix. It triggers on the deploy
+# itself, plus by hand. A deploy that republishes a build the matrix has already read skips before any provider contact,
+# recorded as a `device/matrix` commit status on the served build.
+#
+# No demo-account lease: the matrix is the public site seen by a visitor with no account, so it cannot collide with the
+# signed-in journeys that hold the lease.
+on:
+  workflow_run:
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "routes (router, fast, per deploy) | pages (sitemap, long tail) | all"
+        type: choice
+        options: [routes, pages, all]
+        default: routes
+      shard:
+        description: "Shard as i/n, e.g. 2/6 - lets the long tail be covered across runs"
+        type: string
+        default: "1/1"
+      ref:
+        description: "Branch to run the matrix from (default main)"
+        type: string
+        default: ""
+      discovery:
+        description: "Devices to treat as a discovery run (comma separated ids, e.g. tablet). Discovery records and fails nothing."
+        type: string
+        default: "tablet"
+      force:
+        description: "1 = run even when this served build already has a matrix result"
+        type: choice
+        options: ["0", "1"]
+        default: "0"
+
+permissions:
+  contents: read
+  statuses: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: device-matrix-${{ github.event_name }}-${{ inputs.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    # One session walks every route in the list, per device, and the long tail is sharded rather than lengthened.
+    timeout-minutes: 180
+    env:
+      MATRIX_SCOPE: ${{ inputs.scope || 'routes' }}
+      MATRIX_SHARD: ${{ inputs.shard || '1/1' }}
+      MATRIX_DISCOVERY_DEVICES: ${{ inputs.discovery || 'tablet' }}
+      DEVICE_BUILD_NAME: skipwait-matrix-${{ github.run_id }}
+      ORIGIN: https://skipwait.me
+    steps:
+      - name: Decide whether this served build needs the matrix
+        id: served
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force || '0' }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' "$ORIGIN/" \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to matrix a page nobody can identify"
+            exit 1
+          fi
+          echo "served build: $served"
+          echo "sha=$served" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" = "1" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::forced: running the matrix on $served"
+            exit 0
+          fi
+          done_before=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/matrix" and .state=="success")]|length' || echo 0)
+          if [ "${done_before:-0}" != "0" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$served already has a matrix result; this deploy republished it, so there is nothing new to read"
+            exit 0
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+      - uses: actions/setup-node@v4
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        run: pnpm install --frozen-lockfile
+
+      # D-482 / FINAL-open-all 4.1: missing credentials stop the run before the provider is contacted, by name only.
+      - name: Refuse the run before any device when the provider credentials are missing
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        shell: bash
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BROWSERSTACK_ACCESS_KEY:-}" ]; then echo "::add-mask::$BROWSERSTACK_ACCESS_KEY"; fi
+          missing=""
+          [ -n "${BROWSERSTACK_USERNAME:-}" ] || missing="$missing BROWSERSTACK_USERNAME"
+          [ -n "${BROWSERSTACK_ACCESS_KEY:-}" ] || missing="$missing BROWSERSTACK_ACCESS_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Device matrix refused: missing repository secret(s):$missing. Nothing was dispatched and nothing can be charged."
+            exit 1
+          fi
+
+      # The full set: small and large phone on each platform, and the tablet. The same resolve the journeys use, so a
+      # plan that renames a device never leaves this workflow guessing, and a plan without a free slot or the minutes
+      # refuses the run before any session exists (D-065: nothing here can buy minutes).
+      - name: Resolve the devices and refuse the run when the plan cannot take it for free
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          node scripts/browserstack-devices.mjs resolve --tier full --out e2e/devices/devices.json --android-yml browserstack.yml
+          cp browserstack.yml e2e/devices/browserstack.yml
+
+      # The page list, enumerated rather than picked: the router file and the site's own sitemap.
+      - name: Enumerate every route and every sitemap page
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS "$ORIGIN/sitemap-pages.xml" | grep -oE "<loc>[^<]+</loc>" | sed 's/<[^>]*>//g' > /tmp/sitemap-pages.txt
+          echo "sitemap pages: $(wc -l < /tmp/sitemap-pages.txt)"
+          node scripts/deviceMatrixRoutes.mjs --app client/src/App.tsx --sitemap /tmp/sitemap-pages.txt \
+            --scope "$MATRIX_SCOPE" --shard "$MATRIX_SHARD" --out e2e/devices/routes.json
+
+      # A deploy landing mid-run swaps the document under the device, and a reading of two builds is not a reading of
+      # either. Read the served sha twice and only measure a document that is holding still.
+      - name: Refuse the run while production is being redeployed
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read_sha() { curl -fsS -H 'cache-control: no-cache' "$ORIGIN/" | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1; }
+          first=$(read_sha || true); sleep 20; second=$(read_sha || true)
+          echo "served sha: ${first:-unreadable}, 20s later: ${second:-unreadable}"
+          if [ -z "$first" ] || [ -z "$second" ]; then echo "::error::could not read the served sha; refusing to measure a page nobody can identify"; exit 1; fi
+          if [ "$first" != "$second" ]; then echo "::error::production is being redeployed ($first -> $second); refusing to measure a moving document"; exit 1; fi
+
+      # iOS and iPad: Playwright connects to the provider's CDP endpoint itself (deviceCloud.ts).
+      - name: Every route on the iPhone and iPad devices
+        if: ${{ steps.served.outputs.proceed == 'true' }}
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: pnpm exec playwright test -c e2e/devices/playwright.matrix.config.ts
+
+      # Android Chrome is not served by the CDP endpoint (HTTP 404 Invalid Command), so it runs through the provider's
+      # Node SDK, which starts the device and supplies the page. `always()`: a broken iOS step must not skip Android, or
+      # the matrix silently stops at the iPhone.
+      - name: Every route on the Android devices
+        if: ${{ steps.served.outputs.proceed == 'true' && always() && hashFiles('browserstack.yml') != '' }}
+        working-directory: e2e/devices
+        timeout-minutes: 60
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          DEVICE_MATRIX: "1"
+        run: |
+          set +e
+          timeout --signal=SIGINT --kill-after=30 3000 node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+            playwright test < /dev/null
+          code=$?
+          echo "android matrix step exit=$code (124 means the 3000s limit killed it)"
+          exit $code
+
+      - name: Upload the matrix evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-matrix-${{ github.run_id }}
+          path: |
+            e2e/devices/.matrix
+            e2e/devices/routes.json
+            e2e/devices/devices.json
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Summarise the matrix
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Device matrix - $MATRIX_SCOPE $MATRIX_SHARD on ${{ steps.served.outputs.sha }}"
+            echo ""
+            node - <<'NODE'
+          const { readdirSync, readFileSync } = require("node:fs");
+          const dir = "e2e/devices/.matrix";
+          let files = [];
+          try { files = readdirSync(dir).filter(name => name.endsWith(".json") && name !== "results.json"); } catch { files = []; }
+          if (!files.length) { console.log("No per-device report was written: the run did not reach a device."); process.exit(0); }
+          const rows = [];
+          const failing = [];
+          for (const file of files) {
+            const report = JSON.parse(readFileSync(`${dir}/${file}`, "utf8"));
+            const readings = report.readings || [];
+            const notLoaded = readings.filter(r => !r.loaded);
+            const overflow = readings.filter(r => r.overflowPx > 0);
+            const consoleErrors = readings.filter(r => (r.consoleErrors || []).length > 0);
+            rows.push(`| ${report.device} | ${report.deviceName} | ${readings.length} | ${notLoaded.length} | ${overflow.length} | ${consoleErrors.length} |`);
+            for (const r of notLoaded) failing.push(`${report.device} NOT-LOADED ${r.path} (HTTP ${r.status ?? "none"})`);
+            for (const r of overflow) failing.push(`${report.device} OVERFLOW ${r.path} (+${r.overflowPx}px)`);
+          }
+          console.log("| device | device name | routes | not loaded | overflowing | console errors |");
+          console.log("| --- | --- | --- | --- | --- | --- |");
+          for (const row of rows) console.log(row);
+          if (failing.length) { console.log(""); console.log(`Failing readings (${failing.length}):`); for (const line of failing.slice(0, 40)) console.log(`- ${line}`); if (failing.length > 40) console.log(`- and ${failing.length - 40} more`); }
+          NODE
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the sessions this run used
+        if: always()
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/browserstack-devices.mjs sessions "$DEVICE_BUILD_NAME" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY" || true
+
+      # QA-device-no-republish: the record the next deploy reads. Written only when the matrix actually read this build,
+      # so a failed run leaves the build unmatrixed and the next deploy retries it instead of skipping it.
+      - name: Record the build this matrix covered
+        if: ${{ steps.served.outputs.proceed == 'true' && success() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.served.outputs.sha }}" \
+            -f state=success -f context=device/matrix \
+            -f description="matrix $MATRIX_SCOPE $MATRIX_SHARD, run ${{ github.run_id }}" > /dev/null
+          echo "recorded device/matrix on ${{ steps.served.outputs.sha }}"
+
+      # Red every night for ten days with nobody reading it is the failure this lane must not repeat: a failing matrix
+      # leaves a named issue with the run link and the failing readings, not only a red tick on a workflow page.
+      - name: Raise the failure where a person looks
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          body=$(printf 'Device matrix run [%s](%s/%s/actions/runs/%s) failed on build `%s`.\n\nScope `%s` shard `%s`. The step summary and the run artifact carry every reading and screenshot.\n' \
+            "$GITHUB_RUN_ID" "https://github.com" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${{ steps.served.outputs.sha }}" "$MATRIX_SCOPE" "$MATRIX_SHARD")
+          existing=$(gh issue list --label device-matrix --state open --json number --jq '.[0].number // empty' || true)
+          if [ -n "${existing:-}" ]; then
+            gh issue comment "$existing" --body "$body"
+            echo "commented on issue #$existing"
+          else
+            gh issue create --title "Device matrix failing on real devices" --label device-matrix --body "$body"
+          fi
