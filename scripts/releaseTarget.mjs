@@ -20,6 +20,9 @@
 //
 //   node scripts/releaseTarget.mjs --tip <sha> --deployed <sha> [--cap 25]
 //     prints "deploy target: <sha>" and "deploy gap: ...", or exits 1 with the reason nothing qualified.
+//   node scripts/releaseTarget.mjs --requested <sha> [--budget-ms 90000]
+//     prints requested_state=qualified|pending|refused and requested_why=<one line> for the head a run was
+//     dispatched for (DEPLOY-honour-dispatched-head), and always exits 0.
 import { isDocsOnlyPath } from "./classifyCiChange.mjs";
 import { CI_WORKFLOW, RELEASE_BRANCH, REQUIRED_JOBS, gitHubClient, journeyProblem, prJourneyEvidence } from "./require-green-release.mjs";
 import { journeyEvidenceFor } from "./journeyEvidence.mjs";
@@ -314,6 +317,47 @@ export async function journeyTestedMainTarget({ gh, deployed, isAncestor, cap = 
   return { target: null, gap, refused: candidates.length >= cap ? `no commit among main's newest ${cap} has journey evidence` : "no commit on main has journey evidence" };
 }
 
+/**
+ * DEPLOY-honour-dispatched-head (incident #7856; owner fix shape, docs/deploy-target-mismatch.md, 1 Jan 2027): the
+ * verdict on the one commit a Deploy API run was dispatched for. resolve-target ships that commit or refuses it and
+ * says why; it no longer ships a different commit and lets the verdict step find out afterwards.
+ *
+ * The evidence is the walk's and the release gate's, for one candidate:
+ *   qualified  its own completed green CI run executed the required jobs and the journeys, or a pull-request run of
+ *              the identical tree did;
+ *   pending    its own CI run has not concluded yet. It is honoured: the release gate already waits for that run and
+ *              refuses anything but green with the journeys executed, so nothing untested can ship through this;
+ *   refused    its own run concluded without success, concluded green without executing the journeys, or was
+ *              superseded before it started (cancelled or skipped) with no identical tested tree to borrow - so
+ *              nothing will ever test it. The reason names the run.
+ * Ancestry (is production behind, ahead, diverged?) is not decided here: scripts/deployTargetDecision.mjs decides it
+ * with the workflow's own git answers, beside this verdict.
+ */
+export async function requestedHeadVerdict({ gh, requested, expired = () => false }) {
+  if (!FULL_SHA.test(requested ?? "")) {
+    return { state: "refused", why: `the requested head "${requested ?? ""}" is not a full 40-character sha` };
+  }
+  const own = (await gh.ciRunsOf(requested)).filter(r => r.path === CI_WORKFLOW && r.event !== "pull_request" && r.head_sha === requested);
+  const concluded = own.filter(r => r.status === "completed");
+  if (concluded.some(r => r.conclusion === "success")) {
+    const evidence = await journeyEvidence({ gh, sha: requested });
+    if (evidence.qualified) return { state: "qualified", run: evidence.run, why: evidence.why ?? `its own ${runLabel(evidence.run)} tested this exact tree with the journeys executed` };
+    return { state: "refused", why: evidence.why };
+  }
+  const red = concluded.filter(r => !NO_VERDICT.has(r.conclusion ?? "")).sort((a, b) => b.id - a.id)[0];
+  if (red) return { state: "refused", why: `its own CI run ${red.id} concluded ${red.conclusion ?? "without a conclusion"}, so it is not a target` };
+  const sameTree = await sameTreePrEvidence({ gh, sha: requested, expired });
+  if (sameTree.qualified) return { state: "qualified", run: sameTree.run, why: sameTree.why ?? `an identical tree was tested by ${runLabel(sameTree.run)} with the journeys executed` };
+  const running = own.filter(r => r.status !== "completed").sort((a, b) => b.id - a.id)[0];
+  if (running) {
+    return { state: "pending", run: running, why: `its own CI run ${running.id} is ${running.status}; the release gate waits for it and refuses anything but green with the journeys executed` };
+  }
+  if (concluded.length) {
+    return { state: "refused", why: `its own CI run reached no verdict (${concluded.map(r => `${r.id} ${r.conclusion ?? "no verdict"}`).join(", ")}) and no identical tree was tested with the journeys, so nothing will ever test it` };
+  }
+  return { state: "refused", why: `it has no CI run of its own and no identical tree was tested with the journeys${sameTree.why ? ` (${sameTree.why})` : ""}` };
+}
+
 /** What the CLI writes: the bare sha on stdout (the caller captures it), the human lines on stderr. */
 export function targetLines(result) {
   const line = gapLine(result);
@@ -335,6 +379,20 @@ async function main() {
   const budgetMs = Number(arg("--budget-ms")) > 0 ? Number(arg("--budget-ms")) : WALK_BUDGET_MS;
   const env = process.env;
   const gh = gitHubClient({ apiUrl: env.GITHUB_API_URL || "https://api.github.com", repo: env.GITHUB_REPOSITORY ?? "", token: env.GITHUB_TOKEN });
+  // DEPLOY-honour-dispatched-head: `--requested <sha>` answers for the one commit the run was dispatched for, as
+  // key=value lines the workflow reads. It always exits 0: the decision script owns the failure, and a read error is
+  // a refusal with the error as its reason rather than a bare exit the log cannot explain.
+  if (args.includes("--requested")) {
+    const requested = arg("--requested");
+    const startedAt = Date.now();
+    const verdict = await requestedHeadVerdict({ gh: memoizedReads(gh), requested, expired: () => Date.now() - startedAt >= budgetMs })
+      .catch(error => ({ state: "refused", why: `the requested head's CI could not be read: ${error instanceof Error ? error.message : String(error)}` }));
+    const oneLine = value => String(value ?? "").replace(/\s+/g, " ").trim();
+    console.log(`requested_state=${verdict.state}`);
+    console.log(`requested_why=${oneLine(verdict.why)}`);
+    console.error(`deploy requested ${requested}: ${verdict.state} - ${oneLine(verdict.why)}`);
+    return;
+  }
   const { execFileSync } = await import("node:child_process");
   const isAncestor = (a, b) => { try { execFileSync("git", ["merge-base", "--is-ancestor", a, b], { stdio: "ignore" }); return true; } catch { return false; } };
   const result = await journeyTestedMainTarget({ gh, deployed, isAncestor, cap, budgetMs });

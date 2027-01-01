@@ -145,7 +145,8 @@ describe("the witness lives in its own workflow, not in deploy-api.yml", () => {
 
   it("no longer carries the verdict step inside deploy-api.yml, while resolve-target still prints the pair", () => {
     expect(deploy).not.toContain("The commit this run was asked for is the commit it shipped");
-    expect(deploy).toContain("deploy requested: $GITHUB_SHA");
+    expect(deploy).toContain('requested="$HEAD_SHA"');
+    expect(deploy).toContain('echo "deploy requested: $requested"');
     expect(deploy).toContain('echo "deploy target: $target"');
   });
 });
