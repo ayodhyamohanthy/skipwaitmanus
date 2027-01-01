@@ -48,7 +48,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { NETWORK_MESSAGE } from "@/components/verify/verifyApi";
 import Explore from "@/pages/Explore";
-import { BothRolesPrompt, BothRolesSheet, fetchBothRolesPrompt } from "./BothRolesSheet";
+import { BothRolesPrompt, BothRolesSessionPrompt, BothRolesSheet, fetchBothRolesPrompt, fetchBothRolesSessionPrompt } from "./BothRolesSheet";
 
 const { BOTH_ROLES_COPY, BOTH_ROLES_CODE_COPY, BOTH_ROLES_DONE_COPY, BOTH_ROLES_ERRORS, BOTH_ROLES_EVENTS, BOTH_ROLES_PROMPT_PATH, BOTH_ROLES_PROMPT_DISMISS_PATH } = contract;
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
@@ -463,4 +463,58 @@ describe("the mount (the composer's sent state)", () => {
       expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
     },
   );
+});
+
+describe("the first-session offer (owner, 31 Dec 2026)", () => {
+  const SESSION_READ = `${BOTH_ROLES_PROMPT_PATH}?trigger=first_session`;
+  const renderSession = (queryClient: QueryClient, onSettled = vi.fn()) => {
+    render(<QueryClientProvider client={queryClient}><BothRolesSessionPrompt fetchToken={async () => "test-token"} onSettled={onSettled} /></QueryClientProvider>);
+    return onSettled;
+  };
+
+  it("asks the same route with the session trigger, and every failure reads as do not show", async () => {
+    for (const reply of [json(200, { show: false }), json(500, { error: "down" }), "offline"] as Reply[]) {
+      const fetchMock = vi.fn(async () => (reply === "offline" ? Promise.reject(new Error("offline")) : reply));
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await fetchBothRolesSessionPrompt(async () => "test-token")).toBe(false);
+      expect(String(fetchMock.mock.calls[0][0])).toBe(SESSION_READ);
+      cleanup();
+    }
+    const yes = vi.fn(async () => json(200, { show: true }));
+    vi.stubGlobal("fetch", yes);
+    expect(await fetchBothRolesSessionPrompt(async () => "test-token")).toBe(true);
+  });
+
+  it("opens the same sheet with the packet's words, and Not now posts the session dismissal once", async () => {
+    flags.bothRoles = true;
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === SESSION_READ) return json(200, { show: true });
+      if (path === BOTH_ROLES_PROMPT_DISMISS_PATH && init?.method === "POST") return json(200, { dismissed: true });
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSettled = renderSession(queryClient);
+    const sheet = await screen.findByTestId("both-roles-sheet");
+    expect(within(sheet).getByText(BOTH_ROLES_COPY.body)).toBeTruthy();
+    expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.shown);
+
+    const dismiss = within(sheet).getByRole("button", { name: BOTH_ROLES_COPY.notNow });
+    fireEvent.click(dismiss);
+    fireEvent.click(dismiss);
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    const dismissCalls = callsTo(fetchMock, BOTH_ROLES_PROMPT_DISMISS_PATH);
+    expect(dismissCalls).toHaveLength(1);
+    expect(bodyOf(dismissCalls[0])).toEqual({ trigger: "first_session" });
+    expect(track).toHaveBeenCalledWith(BOTH_ROLES_EVENTS.dismissed);
+  });
+
+  it("shows nothing when the server says no", async () => {
+    flags.bothRoles = true;
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { show: false })));
+    const onSettled = renderSession(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("both-roles-sheet")).toBeNull();
+  });
 });
