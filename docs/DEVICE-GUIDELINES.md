@@ -79,6 +79,102 @@ https://skipwait.me, on BrowserStack real devices.
 
 **A reading belongs to the platform it was taken on.** The same page and the same request shape read 17,635-18,418 ms on iOS Safari (runs 51299348666, 51302020077 and 51307930060 - the three readings in the LCP row) against 552-616 ms on Android Chrome (runs 51516528704, 51517354454 and 51563101519). The iOS figure was traced to the observer having no first-input cut-off, not to the page. Recording one platform's number as the page's number would have sent the owner after a performance problem Android did not have. Every row above carries a separate iOS and Android cell, and an empty cell means unmeasured, never shared.
 
+### Readings on build `e285bb7e`, 28 Dec 2026
+
+Run 52277277589 (quick tier, page build `e285bb7e`). iOS session `17e116f63c1466be3baa562f9d83f98e30c2f622`, S23 Ultra
+session `70481d37636a4c6b00b87d2e9d2ab9c66a45ed62`. **Both are real devices** (iPhone 16 Pro Max Safari, Samsung Galaxy S23
+Ultra Chrome through BrowserStack), and Android ran on the harness's throttled profile, `4g 1.55Mbps 0ms rtt`. Safari
+reports no network type on this profile, so the iOS column has no connection figure at all.
+
+**Cold page loads, each URL navigated fresh** (`pageAudit`, the same surfaces the headless audit reads, so a phone number
+and a headless number describe the same URL):
+
+| URL | Android CLS | Android LCP | Android LCP element | iOS CLS | iOS LCP | iOS LCP element |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 0.153 | **3,344 ms** | `p "Ask a verified employee. Your name and r..."` | 0 | 471 ms | `p "Checking your referral access - taking y..."` |
+| `/plans` | 0.03 | 340 ms | `p "Cookies, honestly. Essential ones keep y..."` | 0 | 153 ms | detached 29,031 px², painted by the prerendered snapshot (removed at 171 ms) |
+| `/explore?q=Wipro` | **0.168** | 1,496 ms | `p "Ask a verified employee. Your name and r..."` | 0 | 742 ms | detached 19,175 px², painted by the prerendered snapshot (removed at 749 ms) |
+| `/explore/<company>` | 0.002 | 972 ms | `p "Averages only, never a ranking, never fo..."` | 0 | 430 ms | detached 47,029 px², removed before the read by an unknown layer |
+| `/requests` | 0.119 | 524 ms | `h1 "Get your referral requests answered."` | 0 | 143 ms | detached 36,428 px², painted by the prerendered snapshot (removed at 152 ms) |
+
+**`/` is not the same screen on the two platforms in this run**, and the readings are not comparable: iOS was signed in as
+the referrer, so its `/` rendered the referrer home, while Android's `/` rendered the seeker landing with the hero
+paragraph. The two cells describe two pages. A number is only a reading of the screen it was taken on.
+
+**One journey reading, not a cold load:** `/explore?q=Wipro` with the ask composer open, measured after the journey's own
+search, row tap, sheet and "Request a referral" tap (`journeys.ts`, the `explore` collect that follows that step): Android
+**CLS 0.489**, LCP 1,788 ms, element `p "Ask a verified employee. Your name and r..."`; iOS CLS 0, LCP 747 ms. The same
+element as the cold `/` read, because the composer carries that paragraph.
+
+So the 0.489 is neither the listing cold (0.168 on this instrument) nor a company page cold (0.002): it is the listing
+with the composer open over it, and the shift is the composer arriving. **The expected fix is therefore neither #6524
+(listing snapshot rules) nor #6487 (the Before-you-ask block on a company page)** - both are different screen states - and
+the row stays open until someone measures the composer state on a deployed build. Recording a wrong expected fix would
+cost a verification cycle and prove nothing.
+
+The Android 3,344 ms is the **seeker landing `/`**, not the referrer home, and it is the one reading here over the 2.5 s
+bar on a page both platforms can be compared on once they are signed in as the same account. It is recorded as a reading
+against that bar, with the element named.
+
+Tap targets, same run, Android (48 dp) and iOS (44 pt): `/` 62 checked with 26 under on Android, 62 checked with 20 under
+on iOS; `/plans` 21 checked with 14 under on Android; `/explore?q=Wipro` 35 checked with 22 under on Android, 54 checked
+with 25 under on iOS; `/explore/<company>` 21 checked with 13 under on Android; `/requests` 34 checked with 22 under on
+Android; the ask sheet 41 checked with 26 under on Android, 39 checked with 18 under on iOS.
+
+Landed-page checks on both: 0 page errors, 0 console errors, 0 px horizontal overflow.
+
+Offline navigation is unmeasured on iOS for a tool reason already recorded here (BrowserStack's WebKit rejects
+`setOffline`), and on Android the offline read in this run reported the shell serving with status 200.
+
+The weight behind the timings, same run: the slowest API call on every surface is `/api/company-referrals/access`, 2,286-2,806 ms
+on Android and 2,501-2,939 ms on iOS, on pages making 79-145 requests with 4-8 over a second.
+
+**The isolated read of that call, and what it settles.** Run 52284840967 (page build `e285bb7e`), S23 Ultra session
+`3a78fd5a18d63afb193fef3e6d0ffecfd6946613`: the same endpoint read twice from the page's own context with nothing else in
+flight answered **2,293 ms cold and 2,295 ms warm, both 200 with a 117-byte body**, while the calls the page itself had
+made measured 2,286, 2,290 and 2,784 ms from its own resource timing. So the in-page figure is the endpoint and not the
+page's queue, and cold and warm being 2 ms apart rules out a cold start or a connection setup: it is per-request server
+work that costs the same every time. **iOS is unverified for this read** - the async page evaluate returns undefined over
+the WebKit bridge, recorded as `unverified: access: Cannot read properties of undefined (reading "ms")`, the same
+limitation as the accept-stability poll - and its in-page figures (2,174-2,923 ms on the audit surfaces, 5,169 ms on
+`/explore` in the journey) are not a substitute for an isolated read.
+
+For completeness, the partial isolation from outside the device: unauthenticated and unthrottled, the endpoint answers in
+0.14-0.22 s over five reads (401, edge and routing only) against `/api/health` at 0.14-0.23 s over three. That figure is
+the edge, not the work, and the isolated in-page read above is the one that measures the work.
+
+**The after number, against the #6556 fix.** Run 52305099967 (S23 Ultra session `1bd59b1e6fca9e4250be405c8c1618d381305955`),
+API `5e9b158b` throughout the run (all 165 sampler samples on that sha, `ready`), page build `1b0c31f1`:
+
+| | before, `1b0c31f1` | after, `5e9b158b` |
+| --- | --- | --- |
+| isolated, cold | 2,293 ms | 2,343 ms |
+| isolated, warm | 2,295 ms | 2,194 ms |
+| body | 200, 117 bytes | 200, 117 bytes |
+| in-page | 2,784, 2,286, 2,290 ms | 2,764, 2,335, 2,187 ms |
+
+Cold +50 ms and warm -101 ms is noise against 2.2-2.3 s: **the endpoint's measured cost did not change on the build that
+carries the joined select.** That is the reading, not a verdict on the change - whether the select sits on the path this
+route takes, and what else inside the route spends the 2.2 s, are questions for whoever owns it, and the instrument can be
+pointed at any endpoint the same way. iOS is unverified for this read, as recorded above.
+
+### A harness gap, not two separate gaps: iOS cannot do an async page evaluate
+
+This is the second iOS measurement lost to the same limitation, so it is recorded once, here, as a property of the
+harness rather than as two unrelated unverified lines:
+
+- the accept-stability poll (`journeys.ts`, `waitForStillBox`) could not read a box position over the iOS bridge - the
+  async evaluate came back `{}`, runs 52076315226 and 52081756675 - which is why that check reads the box synchronously
+  and compares in Node;
+- the isolated access read on 28 Dec 2026 came back `unverified: access: Cannot read properties of undefined (reading
+  "ms")` on ios-large, while the same step read cleanly on the S23 Ultra.
+
+The consequence is stated rather than worked around: **iOS isolation of a single API call is not measurable with this
+harness today.** A reading taken through a different path would not be the same reading, and a number that looks like the
+Android one while meaning something else is worse than an empty cell. Anyone who can make an async page evaluate answer
+on BrowserStack's WebKit removes this row; until then iOS cells that depend on it stay unverified.
+
+
 The two link shapes are `/r/<token>` (AskInviteLink) and `/refer/<companySlug>/<vanityAlias>` (VanityFastTrackLink). A
 reading needs a live token or vanity alias, and the device harness does not hold one: until it can mint or be given one,
 these rows stay unread here and the build lane's end-to-end matrix owns the case. A row that says why it has no number is
@@ -133,3 +229,38 @@ So a journey asserts the outcome the product intends for that surface - a sheet 
 never "a navigation happened" as a stand-in for "the thing worked". When a tap does nothing at all, check the overlays
 first: a cookie bar or a consent sheet that is present until dismissed is the most common thing between a finger and a
 control.
+
+## Every page, every device: the matrix
+
+Owner direction, 1 January 2027: *"Every page should be tested in every device."* The journeys above check three flows;
+the matrix checks the whole surface, and it is the standard from here rather than a sample.
+
+**The list is enumerated, never hand-picked.** `scripts/deviceMatrixRoutes.mjs` reads the route paths out of
+`client/src/App.tsx` and the public pages out of the site's own `sitemap-pages.xml`. A new page is in the matrix the day
+it ships and a deleted one drops out, because neither list is maintained by hand. A parameterised route is expanded with
+a representative (`/explore/:slug` becomes a real company page); a token-shaped parameter resolves to a well-formed
+unknown value, because a real invite or share token is a one-time secret and a screenshot run must never mint one.
+
+**Scopes and shards.** `routes` is the router set (about 150 pages) and runs after every deploy. `pages` is the sitemap
+long tail (about 470 further pages) and runs in shards (`--shard 2/6`), because one session walking every page on every
+device is longer than a real-device session should be. `all` is both, de-duplicated by path.
+
+**What is recorded, per route and device.** Did it load (HTTP status, and whether a page was reached at all); console
+errors; page errors; failed requests; 4xx/5xx responses; horizontal overflow in pixels against the device's own width;
+the time it took; and a full-page screenshot. The screenshots and the per-device JSON are the run's artifact: the
+screenshot is the record a person opens, which is what "prove you are using it" means.
+
+**What fails the run.** A page that did not load, and a page that overflows the device width. Console errors and failed
+background requests are recorded and counted but do not fail it: a matrix that goes red on third-party chatter stops
+being read, which is how the journeys stayed red for ten days with nobody looking. A device listed in
+`MATRIX_DISCOVERY_DEVICES` (the tablet on its first run) records everything and fails nothing, because nobody knows what
+is broken there yet; it graduates to enforcing once its baseline is read.
+
+**When it runs.** On the deploy that changes the served build, and by hand. Not on a cron: GitHub Actions delivers about
+four scheduled runs a day per workflow in this repo whatever the cron says (measured across seven workflows), so a
+schedule cannot carry a per-deploy matrix. A deploy that republishes a build the matrix has already read skips before any
+provider contact, recorded as a `device/matrix` commit status on that build.
+
+**Where a failure lands.** The run fails, the step summary carries the table and the failing readings, and a `device-matrix`
+issue is opened or commented with the run link - so a red matrix is a thing a person is told about, not a red tick on a
+workflow page nobody opens.

@@ -177,6 +177,10 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       return;
     }
     const lookup = parsed.data satisfies CompanySeoLookup;
+    // ALERT-names-the-page (1 Jan 2027): three 503s on this route arrived as `GET /api/company-seo/directory/:slug`
+    // with a duration and nothing else, so they could be counted and not diagnosed. The page is known here, before any
+    // await, so it is recorded here: set at the top of the handler means it survives a lookup that never finishes.
+    res.locals.alertDetail = lookup.kind === "directory" ? { label: "slug", value: lookup.slug } : { label: "domain", value: lookup.domain };
     const key = lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });

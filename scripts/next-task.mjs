@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
+  BRANCH_LOG_FORMAT, LAND_SLOT, decisionIdFromFileName, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
@@ -645,7 +645,8 @@ function readDecisionRegister(commit) {
   const names = tryGit("ls-tree", "-r", "--name-only", commit, "docs/decisions");
   if (names) {
     for (const name of names.split("\n").map(line => line.trim()).filter(Boolean)) {
-      if (!/^docs\/decisions\/D-\d+\.md$/.test(name)) continue;
+      // BUG-7994: D-<id>.md, or D-z<base36>.md once the decimal name passes 255 bytes.
+      if (!name.startsWith("docs/decisions/") || name.slice("docs/decisions/".length).includes("/") || decisionIdFromFileName(name.slice("docs/decisions/".length)) === null) continue;
       const text = tryGit("show", `${commit}:${name}`);
       if (text === null) throw new Error(`${name} is missing on ${commit}; the picker cannot tell which decision is newest`);
       entries.push(parseDecisionFile(text));
@@ -2304,7 +2305,7 @@ async function runCommand(args) {
     // main's CI re-runs is not handed out twice.
     const pick = neverIdle(
       pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, fixMainMerges, ...(args.task ? { only: args.task } : {}) }),
-      { claimant: who, only: args.task },
+      { claimant: who, only: args.task, now },
     );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).

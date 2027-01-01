@@ -30,7 +30,9 @@ import {
 } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+// POOL-split (1 Jan 2027): the catalog store opens the jobs' pool, so the mock answers for that export too - the same
+// fake database, because these tests are about the store's behaviour, not about which pool served it.
+vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
 beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { decisionIdFromFileName } from "./nextTaskCore.mjs";
 import { decisionRows, joinRow, parseRow, splitRow } from "./decisionsTable.mjs";
 
 // A move to one file per decision is only safe if the table can be read and rebuilt exactly. This pins that before
@@ -28,7 +29,7 @@ describe("the decision table reads and rebuilds exactly", () => {
     expect(rows.length).toBeGreaterThan(800);
     // The register's invariant through the move: an id is in exactly one place, either the table or its own file, never
     // both. A fixed total would break every time a new decision is written as a file, which is now the normal way.
-    const files = readdirSync(new URL("../docs/decisions", import.meta.url)).filter(n => /^D-\d+\.md$/.test(n)).map(n => n.slice(0, -3));
+    const files = readdirSync(new URL("../docs/decisions", import.meta.url)).map(n => decisionIdFromFileName(n)).filter((id): id is string => id !== null);
     const inTable = rows.map(line => parseRow(line).id);
     expect(inTable.filter(id => files.includes(id))).toEqual([]);
     expect(inTable.length + files.length).toBeGreaterThanOrEqual(973);

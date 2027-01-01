@@ -27,7 +27,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { decisionFilesIn, decisionIdMagnitude, mergeDecisionRegister, nextDecisionId, parseDecisionRegister } from "./nextTaskCore.mjs";
+import { decisionFileName, decisionFilesIn, decisionIdFromFileName, decisionIdMagnitude, mergeDecisionRegister, nextDecisionId, parseDecisionRegister } from "./nextTaskCore.mjs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
@@ -51,8 +51,10 @@ export function registerAt(ref = "origin/main", git = gitOutput) {
   const table = git(["show", `${ref}:${DECISIONS}`]);
   const listing = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]);
   const files = String(listing ?? "").split("\n").map(line => line.trim()).flatMap(line => {
-    const match = /^docs\/decisions\/D-(\d{3,})\.md$/.exec(line);
-    return match ? [{ id: `D-${match[1]}` }] : [];
+    // BUG-7994: a name past 255 bytes is spelled D-z<base36>.md; decisionIdFromFileName reads both spellings.
+    const name = line.startsWith(`${DECISIONS_DIR}/`) ? line.slice(DECISIONS_DIR.length + 1) : "";
+    const id = name.includes("/") ? null : decisionIdFromFileName(name);
+    return id ? [{ id }] : [];
   });
   return { ref, table, files, next: registerIds(table, files).next };
 }
@@ -119,8 +121,10 @@ export function assignPendingFiles(dir = DECISIONS_DIR, { table = readFileSync(D
     const id = decisionId(next + BigInt(index));
     const path = `${dir}/${name}`;
     writeFileSync(path, assignPendingFileText(readFileSync(path, "utf8"), id));
-    renameSync(path, `${dir}/${id}.md`);
-    return { from: name, to: `${id}.md`, id };
+    // BUG-7994: D-<id>.md while it fits one 255-byte path component, D-z<base36>.md past it (never ENAMETOOLONG).
+    const to = decisionFileName(id);
+    renameSync(path, `${dir}/${to}`);
+    return { from: name, to, id };
   });
   return { assigned: assigned.length, ids: assigned.map(entry => entry.id), files: assigned };
 }
