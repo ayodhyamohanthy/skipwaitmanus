@@ -826,7 +826,28 @@ jobs:
       # Umami endpoint and website id) are deliberately NOT set: they change what the page reports, not what it renders,
       # and turning the analytics and error SDKs on in CI would send the owner's analytics real CI traffic and put
       # third-party network inside a timing gate. That residual difference is recorded in the perf row.
-      # scripts/e2eBuildFlags.test.ts keeps this list and deploy-pages.yml from drifting apart.
+      # scripts/e2eBuildFlags.test.ts keeps this list and deploy-pages.yml from drifting apart; the server halves come
+      # from wrangler.jsonc in the step above, and REASONS_COACH_ENABLED is deliberately "true" there while
+      # VITE_REASONS_COACH_ENABLED is "false" here - that asymmetry is production's, and it is recorded in the PR.
+      # CI-flags-one-source (owner, 1 Jan 2027): the server halves of the same flags, and they come from the file the
+      # deployed Worker reads rather than from a list typed here. Setting only the client half created a state that
+      # exists nowhere - production serves both halves on, the rollback serves both off - and e2e/impact-card.e2e.ts
+      # caught it: its "ordinary CI and rollback state" asserts the referrer home makes no impact-card request, and
+      # with the client flag on and the server flag unset the build asked and the server 404'd.
+      - name: Release flags from wrangler.jsonc
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: node scripts/releaseFlagEnv.mjs --from-wrangler >> "$GITHUB_ENV"
+
+      # CI-flags-received (owner, 1 Jan 2027): the run records what the server actually got, not what the workflow
+      # handed it. `node scripts/e2e-server.mjs env` writes the environment the harness starts the server with, so this
+      # compares that file against wrangler.jsonc and fails on any difference - the same shape as the database
+      # assertion, and the reason a future edit to either file cannot leave CI proving a state nobody serves.
+      - name: The e2e server receives the release flags the deploy serves
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: |
+          node scripts/e2e-server.mjs env --out "$RUNNER_TEMP/e2e-server.env"
+          node scripts/releaseFlagEnv.mjs --check "$RUNNER_TEMP/e2e-server.env"
+
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         env:

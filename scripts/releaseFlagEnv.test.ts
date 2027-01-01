@@ -1,0 +1,101 @@
+// @vitest-environment node
+// CI-flags-one-source (owner, 1 Jan 2027): the server halves of the client flags come from wrangler.jsonc, and a step
+// compares the environment the e2e server actually received against that file. These pin the two things that would
+// make that guard lie: a parser that mistakes a `//` inside a string for a comment, and a mapping that quietly invents
+// a server half for a flag that has none.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseJsonc, releaseFlags, serverKeyFor } from "./releaseFlagEnv.mjs";
+
+const root = resolve(__dirname, "..");
+
+describe("parseJsonc", () => {
+  it("keeps a // inside a string and still strips a real comment", () => {
+    const parsed = parseJsonc(`{
+      // a comment with "quotes" and , commas
+      "pattern": "skipwait.me/api/health", // trailing comment
+      "vars": { "A": "true" /* inline */ }
+    }`);
+    expect(parsed).toEqual({ pattern: "skipwait.me/api/health", vars: { A: "true" } });
+  });
+
+  it("allows a trailing comma, which JSONC permits and JSON does not", () => {
+    expect(parseJsonc(`{ "vars": { "A": "true", }, }`)).toEqual({ vars: { A: "true" } });
+  });
+});
+
+describe("serverKeyFor", () => {
+  const vars = { SHARE_IMPACT_CARD_ENABLED: "true", WEB_PUSH_ENABLED: "true" };
+  it("takes the _ENABLED twin of a client flag", () => {
+    expect(serverKeyFor("SHARE_IMPACT_CARD", vars)).toBe("SHARE_IMPACT_CARD_ENABLED");
+  });
+  it("keeps a flag that already names its server switch", () => {
+    expect(serverKeyFor("WEB_PUSH_ENABLED", vars)).toBe("WEB_PUSH_ENABLED");
+  });
+  it("returns null rather than inventing a server half", () => {
+    expect(serverKeyFor("SHARE_WIN_CARD", vars)).toBeNull();
+  });
+});
+
+describe("releaseFlags against this repository", () => {
+  it("pairs every client flag the deploy serves with wrangler.jsonc's value, and names the client-only ones", () => {
+    const { pairs, clientOnly } = releaseFlags({
+      deployPages: readFileSync(join(root, ".github/workflows/deploy-pages.yml"), "utf8"),
+      wrangler: readFileSync(join(root, "wrangler.jsonc"), "utf8"),
+    });
+    const byServer = new Map(pairs.map(pair => [pair.server, pair.serverValue]));
+    // The two that have no server half must stay client-only rather than being guessed at.
+    expect(clientOnly).toEqual(expect.arrayContaining(["ONE_TAP_PAY_SIGNIN", "SHARE_WIN_CARD"]));
+    expect(byServer.has("ONE_TAP_PAY_SIGNIN_ENABLED")).toBe(false);
+    // A sample of the real pairs, including the asymmetry that is production's and not ours to harmonise.
+    expect(byServer.get("SHARE_IMPACT_CARD_ENABLED")).toBe("true");
+    expect(byServer.get("GROUP_PLAN_ENABLED")).toBe("false");
+    expect(byServer.get("REASONS_COACH_ENABLED")).toBe("true");
+    // Every pair's value must be the file's, not the client flag's.
+    expect(pairs.every(pair => pair.serverValue === "true" || pair.serverValue === "false")).toBe(true);
+  });
+});
+
+describe("the --check CLI the workflow runs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-flags-"));
+  const envFile = join(dir, "server.env");
+
+  it("passes when the server's environment carries wrangler.jsonc's values", () => {
+    const out = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8" });
+    writeFileSync(envFile, out.split("\n").filter(line => line && !line.startsWith("::")).join("\n"));
+    const checked = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--check", envFile], { encoding: "utf8" });
+    expect(checked).toContain("received all");
+  });
+
+  it("fails loudly when the server got a different value", () => {
+    const out = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8" });
+    const lines = out.split("\n").filter(line => line && !line.startsWith("::"));
+    writeFileSync(envFile, lines.map(line => line.startsWith("SHARE_IMPACT_CARD_ENABLED=") ? "SHARE_IMPACT_CARD_ENABLED=false" : line).join("\n"));
+    let status = 0;
+    let stderr = "";
+    try {
+      execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--check", envFile], { encoding: "utf8", stdio: "pipe" });
+    } catch (error) {
+      status = (error as { status?: number }).status ?? 1;
+      stderr = String((error as { stderr?: string }).stderr ?? "");
+    }
+    expect(status).toBe(1);
+    expect(stderr).toContain("SHARE_IMPACT_CARD_ENABLED is \"false\"");
+  });
+
+  it("fails when a flag is missing from the server's environment altogether", () => {
+    const out = execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--from-wrangler"], { encoding: "utf8" });
+    const lines = out.split("\n").filter(line => line && !line.startsWith("::") && !line.startsWith("GROUP_PLAN_ENABLED="));
+    writeFileSync(envFile, lines.join("\n"));
+    let status = 0;
+    try {
+      execFileSync(process.execPath, [join(root, "scripts/releaseFlagEnv.mjs"), "--check", envFile], { encoding: "utf8", stdio: "pipe" });
+    } catch (error) {
+      status = (error as { status?: number }).status ?? 1;
+    }
+    expect(status).toBe(1);
+  });
+});
