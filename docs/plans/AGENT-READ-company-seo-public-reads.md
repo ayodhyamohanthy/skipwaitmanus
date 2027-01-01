@@ -49,4 +49,5 @@ Three live, signed-out public reads that the company page and the edge use are s
 
 ## Status
 
+- AGENT-READ-company-seo-public-reads: in progress — DeepSeek V4.1 Flash 1214 · a2c9 — 2027-01-02 — branch agent/queue/agent-read-company-seo-public-reads
 - AGENT-READ-company-seo-public-reads: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 Read half) on `docs/ceo-review-company-seo-public-reads-20270102`. `todo`, no build yet.
