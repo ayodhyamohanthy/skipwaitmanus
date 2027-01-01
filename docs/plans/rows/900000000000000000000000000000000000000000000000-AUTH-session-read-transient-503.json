@@ -17,6 +17,12 @@
     "server/_core/trpc.ts",
     "server/_core/sessionReadTransient.test.ts",
     "client/src/_core/auth.tsx",
+    "server/routers.ts",
+    "server/_core/devAuth.session.test.ts",
+    "client/src/_core/authCompat.test.ts",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/components/AppShell.tsx",
+    "client/src/components/appShell.test.tsx",
     "docs/plans/AUTH-session-read-transient-503.md",
     "docs/plans/rows/900000000000000000000000000000000000000000000000-AUTH-session-read-transient-503.json"
   ],
