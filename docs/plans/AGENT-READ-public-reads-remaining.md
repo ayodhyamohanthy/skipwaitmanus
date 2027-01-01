@@ -1,6 +1,6 @@
 # AGENT-READ-public-reads-remaining: three live public reads remain invisible to assistants
 
-**Registration only · 1 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.md) · row `docs/plans/rows/50000002-AGENT-READ-public-reads-remaining.json` · branch `agent/queue/agent-read-public-reads-remaining`.
+**Done · 1 Jan 2027 · `done` · Tier 2 · ROADMAP.** [Decision](../decisions/D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.md) · row `docs/plans/rows/50000002-AGENT-READ-public-reads-remaining.json` · branch `agent/queue/agent-read-public-reads-remaining`.
 
 ## Why
 
@@ -47,3 +47,6 @@ Three live, signed-out public reads that company and job pages use are still not
 ## Status
 
 - AGENT-READ-public-reads-remaining: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 Read half) on `docs/ceo-review-agent-read-public-reads-20270101`. `todo`, no build yet.
+- Done 1 Jan 2027: #7916 merged as `4282b9822c`; API and web live on `4282b9822c` (14:20 UTC). Live `llms.txt` and `llms-full.txt` each carry `/api/careers-site`, `/api/referral-impact` and the job-description line "seconds left of its 15-minute read, at most 900"; live `robots.txt` has `Allow: /api/careers-site$`, `Allow: /api/careers-site?` and `Allow: /api/referral-impact$`. Landed report sent by Claude Code · db76.
+- AGENT-READ-public-reads-remaining: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/agent-read-public-reads-remaining
+- AGENT-READ-public-reads-remaining: landing — Claude Code · db76 — 2027-01-01 — took the quiet landing over; checked every documented limit, cache and status against server/careersSiteRoutes.ts, server/privateReferralRoutes.ts and server/jobDescriptionRoutes.ts and corrected one: a job description's cache is `public, max-age` of the seconds left of its fifteen-minute read (at most 900), not a fixed 900; live reads at 12:24 UTC matched the careers-site (200, `public, max-age=3600`) and referral-impact (200, `public, max-age=120`) lines.

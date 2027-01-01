@@ -57,6 +57,56 @@ Not yet implemented. Whoever picks it up: the decision lives in `scripts/release
 dispatched head (`github.event.inputs` / the run's `head_sha`), and it belongs in the decision script so it
 is tested rather than only read.
 
+## Step 1 built, 1 Jan 2027: the run honours the dispatched head or refuses it
+
+`DEPLOY-honour-dispatched-head` (incident #7856) implements step 1. `resolve-target` no longer ships the newest
+journey-tested commit in the dispatched head's place:
+
+- It asks `node scripts/releaseTarget.mjs --requested <github.sha>` for a verdict on the head the run was dispatched
+  for: **qualified** (its own green run executed the journeys, or an identical tree was tested), **pending** (its own
+  run is still queued or running) or **refused** (red, green without the journeys, superseded before any verdict, or no
+  run), with the reason.
+- `scripts/deployTargetDecision.mjs` then decides about that head only: `ship what was requested` when production is
+  behind it and it is qualified or pending; `nothing owed` when production runs it or is ahead; `blocked: <reason>`
+  otherwise, naming the requested head, why, and the newest journey-tested commit - which is named so a person knows
+  what would ship, and is never shipped in its place.
+- `deploy target:` and `decision:` are printed from the decision, so `deploy requested:` and `deploy target:` agree on
+  every run that ships, and the verdict step (steps 2-3) is unchanged and passes.
+
+A pending head ships because a dispatch can only name `main`, and the catch-up dispatches exactly when the tip's own CI
+run starts; the release gate waits for that run and refuses anything but green with the journeys. The ruling and its
+costs (a run waits up to one CI cycle in the gate; under a red tip production holds instead of catching up to the last
+green commit) are in [the decision](./decisions/D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000073514.md), rated 8/10.
+
+The incident closes on one real Deploy API run after the merge whose requested, resolved and answered shas agree.
+
+Proven live, 1 Jan 2027: Deploy API run 53129474640 (started 11:04 UTC, after the merge) logged
+`deploy requested: 032e9501439765c2417e988cd850f091fbc8bd69`, a pending verdict (its own CI run 53129078516 was
+running), `deploy target: 032e9501439765c2417e988cd850f091fbc8bd69` and `decision: ship what was requested`; the
+release gate passed once that run went green, the verdict step passed, and `/api/health/ready` answered `commitSha`
+`032e9501439765c2417e988cd850f091fbc8bd69` on three reads at 11:35 UTC. Incident #7856 was closed with that evidence.
+
+## A documentation-only head is nothing owed, 1 Jan 2027 (DEPLOY-docs-only-head)
+
+Step 1 refused a head it should have skipped. Deploy API run 53132737962 was dispatched for the documentation-only
+tip `2abea61b44`, and the verdict was `refused - documentation only, so the CI classifier sent it down the docs-only
+path and no journey ran on it`, so the run failed as `blocked`. But production already answered `032e950143`, and
+`032e950143..2abea61b44` changes only documentation. Before step 1 the resolver landed on production as the newest
+journey-tested commit and the run was green as `nothing owed`. After it, light 4 went red, and while a light is red only
+documentation lands, so every later dispatch was documentation-only and refused the same way.
+
+`releaseTarget.mjs --requested <head> --deployed <production>` now answers `unchanged` first when production is an
+ancestor of the head and every file between them is a documentation path (`isDocsOnlyPath`, the CI classifier's own
+rule); `deployTargetDecision.mjs` answers `nothing owed` for it. On the real pair the verdict reads `unchanged -
+production 032e95014 already serves everything it changes: every file between them is documentation (2 files)`, and
+the decision is `nothing owed`. An empty comparison, or one that could be truncated (300 files), proves nothing and
+falls through to the head's own evidence.
+
+Still blocked, on purpose: production behind a journey-tested commit `T` with a documentation-only head on top. The
+head cannot ship, because the release gate judges the commit it ships and refuses one whose own tests skipped the
+journeys, and `T` is not shipped in the head's place. That case clears as soon as a journey-tested commit becomes the
+tip.
+
 ## Correction, 1 Jan 2027: build-info.json never spoke for the API
 
 Every "production answers X" line above that quoted `/api/health/ready` and `/build-info.json` as a pair was
