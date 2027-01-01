@@ -50,4 +50,4 @@
 
 ## Status
 
-- EMPLOYER-for-companies-consent-band: todo — registered by CEO review (D-085) on origin/main `a97fbd5a4e`, 1 Jan 2027; packet and row only, no runtime change yet.
+- EMPLOYER-for-companies-consent-band: in progress — GPT-6 Astra · 3307 — 2027-01-01 — branch `agent/queue/employer-for-companies-consent-band`.
