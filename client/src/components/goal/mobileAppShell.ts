@@ -13,6 +13,16 @@ import { usePullToRefresh, type PullState } from "@/hooks/usePullToRefresh";
 const scrollByPath = new Map<string, number>();
 let navigatedInApp = false;
 
+// THROWAWAY DEBUG (lane 9, never merges): the map and the flag are module-scoped, so a read from
+// outside needs a seam. Read-only getters; nothing here changes behaviour.
+if (typeof window !== "undefined") {
+  (window as unknown as { __shell?: unknown }).__shell = {
+    map: () => [...scrollByPath.entries()],
+    navigatedInApp: () => navigatedInApp,
+    restores: () => ((window as unknown as { __debug?: { restores?: unknown[] } }).__debug?.restores ?? []),
+  };
+}
+
 /** Test seam: forget remembered scroll positions and in-app history. */
 export function resetMobileAppShellMemoryForTests(): void {
   scrollByPath.clear();
@@ -54,7 +64,27 @@ export function useMobileAppShell() {
   // the page's smooth scroll: a tab switch happens 100+ times a day, so it must not glide.
   useEffect(() => {
     if (!enabled || !navigatedInApp) return;
+    const dbg = ((window as unknown as { __debug?: Record<string, unknown> }).__debug ??= {});
+    const restore = {
+      location,
+      mapValue: scrollByPath.get(location) ?? null,
+      mapKeys: [...scrollByPath.entries()],
+      navigatedInApp,
+      scrollYAtEffect: window.scrollY,
+      scrollHeightAtEffect: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollYAfterCall: 0 as number,
+      scrollYNextFrame: 0 as number,
+      scrollHeightNextFrame: 0 as number,
+    };
     window.scrollTo({ top: scrollByPath.get(location) ?? 0, left: 0, behavior: "instant" });
+    restore.scrollYAfterCall = window.scrollY;
+    requestAnimationFrame(() => {
+      restore.scrollYNextFrame = window.scrollY;
+      restore.scrollHeightNextFrame = document.documentElement.scrollHeight;
+      console.log("[scroll-debug] restore", JSON.stringify(restore));
+    });
+    ((dbg.restores ??= []) as unknown[]).push(restore);
   }, [enabled, location]);
 
   const phone = !matches("(min-width: 641px)");

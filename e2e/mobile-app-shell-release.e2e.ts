@@ -13,6 +13,14 @@ import { settleConsent } from "./consent";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+// THROWAWAY DEBUG (lane 9, never merges): surface the shell's own restore record in the run log.
+test.beforeEach(async ({ page }) => {
+  page.on("console", message => {
+    const text = message.text();
+    if (text.includes("[scroll-debug]")) console.log(text);
+  });
+});
 const RELEASED = "export const MOBILE_APP_SHELL = true;";
 // GATE-origin-follows-base (1 Jan 2027): the gate runs the journeys through a proxy and passes that proxy as
 // E2E_BASE_URL, so the page's origin is the proxy's, not the container's port. Pinning the container port here made
@@ -346,6 +354,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 780 }
         await tap(page, tab(page, "Find"));
         await expectExplore(page);
         await expectSameDocument(page, "seeker");
+        console.log("[scroll-debug] at-assertion", JSON.stringify(await page.evaluate(() => {
+          const w = window as unknown as { scrollY: number; __shell?: { map: () => unknown; navigatedInApp: () => boolean }; __debug?: unknown };
+          return { scrollY: w.scrollY, findScrollExpected: true, map: w.__shell?.map(), navigatedInApp: w.__shell?.navigatedInApp(), debug: w.__debug };
+        })));
         await expect.poll(() => page.evaluate(() => window.scrollY), "Find returns to where it was").toBe(findScroll);
         await expectKeyboardFocusOnTabs(page);
 
