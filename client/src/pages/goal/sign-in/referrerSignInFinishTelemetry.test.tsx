@@ -140,6 +140,10 @@ describe("REFER-door-signin-finish-telemetry: GoalOtpSignIn", () => {
 
     cleanup();
     telemetry.signInFinish.mockReset();
+    // REFER-password: the password success above now remembers the email and first-sign-in marker; clear the
+    // device storage so this refusal render starts as a fresh visit (expectations unchanged).
+    window.localStorage.clear();
+    window.sessionStorage.clear();
     stubFetch(url => url === REFERRER_PASSWORD_SIGN_IN_PATH ? fail(401, { error: "invalid_credentials", message: "That email and password do not match." }) : ok({}));
     const refused = vi.fn();
     render(<GoalOtpSignIn onSignedIn={refused} />);
