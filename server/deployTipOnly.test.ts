@@ -76,7 +76,8 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
     expect(runs.map(run => run.head_sha)).toEqual([sha]);
     // RELEASE-walk-has-a-budget: the walk carries a deadline, so an exhausted walk reports what it did not reach
     // instead of being killed with no output. The cap and the rule are unchanged.
-    expect(workflow).toContain('target=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
+    // DEPLOY-honour-dispatched-head (1 Jan 2027): the walk now only names the newest journey-tested commit in a refusal.
+    expect(workflow).toContain('newest=$(node scripts/releaseTarget.mjs --deployed "$live" --cap 25 --budget-ms 90000)');
   });
 
   it("answers nothing to deploy when CI reports no successful run or an unreadable body", async () => {
@@ -98,7 +99,10 @@ describe("DEPLOY-newest-tested-at-execution: the newest green main run reader", 
     expect(workflow).not.toContain("CI reports no successful run on main yet; falling back to this run's commit");
     expect(workflow).not.toContain('if [ -z "$target" ]');
     expect(workflow).not.toMatch(/if \[ -z "\$target" \]; then[\s\S]{0,200}target=\$HEAD_SHA/);
-    expect(workflow).toContain('--live "$live" --target "$target" --tip "$tip" --head "$HEAD_SHA"');
+    // DEPLOY-honour-dispatched-head (1 Jan 2027): the requested head is shipped only on its own verdict - qualified, or
+    // its own CI still running so the release gate judges it - never as a fallback when nothing else qualified.
+    expect(workflow).toContain('--live "$live" --target "$newest" --tip "$tip" --head "$requested"');
+    expect(workflow).toContain('--requested-state "$requested_state"');
   });
 });
 
