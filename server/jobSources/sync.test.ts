@@ -393,14 +393,14 @@ describe("a failed read and the last good list (JOBS-catalog-sync-scale, D-503 (
     for (const reason of ["redirect_refused", "over_cap", "refused_host", "unsafe_destination", "invalid_input"] as const) expect(catalogFailureKind({ ok: false, reason })).toBe("lasting");
   });
 
-  it.each([503, 500])("a %s within a day of the last good read writes nothing, so the board keeps its list and is read again next hour", async status => {
+  it.each([503, 500])("a %s within a day of the last good read keeps the board's list (no failing mark, no publication) and is read again next hour; BUG-7814 notes only the attempt", async status => {
     const store = fakeStore();
     expect(await syncOneSource(readAnHourAgo, store, now, answer(status))).toEqual({ ok: false, closed: 0, count: 0 });
     expect(store.calls.markFetchFailed).toHaveLength(0);
     expect(store.calls.applyFetch).toHaveLength(0);
   });
 
-  it("a network failure within a day of the last good read writes nothing", async () => {
+  it("a network failure within a day of the last good read keeps the list: no failing mark", async () => {
     const store = fakeStore();
     expect(await syncOneSource(readAnHourAgo, store, now, async () => { throw new Error("offline"); })).toEqual({ ok: false, closed: 0, count: 0 });
     expect(store.calls.markFetchFailed).toHaveLength(0);

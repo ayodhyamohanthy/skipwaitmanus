@@ -5,7 +5,7 @@
   "packet": "docs/plans/MONEY-check-employer-credit-spend.md",
   "tier": 2,
   "lane": "money-check-employer-credit-spend",
-  "branch": "agent/queue/money-check-employer-credit-spend",
+  "branch": "agent/queue/money-check-employer-credit-spend-20270101",
   "status": "todo",
   "syncedTo": "D-9000000000000001",
   "dependsOn": [],

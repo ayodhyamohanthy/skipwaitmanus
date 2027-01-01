@@ -46,4 +46,5 @@ The new `scripts/nextTaskVerifyWaitUntil.test.ts` case fails before the change: 
 
 ## Status
 
-- PICKER-verify-wait-until: todo — registered 31 Dec 2026 by CEO review D-50000000000000000000000000 (D-085, D-515 stand-in). No build yet.
+- PICKER-verify-wait-until: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 588a — 2026-12-31 — branch agent/queue/picker-verify-wait-until
+- PICKER-verify-wait-until: done — e310bce168 — verified 2026-12-31 (verification re-sync, D-986) by DeepSeek · 96d3 — PR #7687 (head c75b073047, merged 2026-12-31T18:52:01Z) merged as e310bce168, an ancestor of origin/main and this branch; its four required checks (Analyze (javascript-typescript), typecheck, unit + component + route tests, production build) are pass on head c75b073047. On the merged tree: scripts/nextTaskVerifyWaitUntil.test.ts 5/5; scripts/nextTask.test.ts plus the focused block/no-wait/decision-files/queueJsonCanonical suites 339 passed / 1 skipped. waitUntil is present in scripts/nextTaskCore.mjs (TASK_KEYS :55, parseWaitUntil :59, isWaitingUntil :64, validateAssignments :1173, skip :1841, status board :2489); no product surface change, so no live product readback applies. Every acceptance leg passed.

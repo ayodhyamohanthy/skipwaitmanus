@@ -56,3 +56,5 @@ The full evidence is in the decision, recorded on origin/main `da07d5e686` (31 D
 ## Status
 
 - REFER-claim-deadline-refresh: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-claim-refresh-deadline-20261231`. `todo`, no claim or build yet.
+- REFER-claim-deadline-refresh: in progress — DeepSeek · 591d — 2026-12-31 — branch agent/queue/refer-claim-deadline-refresh
+- REFER-claim-deadline-refresh: done — PR #7651 merged into main as `941542e04`, 31 Dec 2026; row marked done by RESYNC after the landed report (D-942, D-200000000000000000000).

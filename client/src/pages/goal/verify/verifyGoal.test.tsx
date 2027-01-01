@@ -68,7 +68,7 @@ const JOINED_PENDING = "You joined from an invite. Your first decision on a refe
 const INVITE_KEY = "skipwait:company-coverage-invite";
 
 /** Walks /verify with the stored coverage invite to the done panel for the given enroll reply. */
-async function completeInviteVerify(enroll: Reply, options: { referrerSearch?: Reply[]; inbox?: Reply[]; url?: string } = {}) {
+async function completeInviteVerify(enroll: Reply, options: { referrerSearch?: Reply[]; inbox?: Reply[]; preferences?: Reply[]; url?: string } = {}) {
   sessionStorage.setItem(INVITE_KEY, "cov-tcs-1");
   window.history.replaceState({}, "", options.url ?? "/verify?company=tcs.com");
   const calls = stubApi({
@@ -370,5 +370,40 @@ describe("REFER-verify-result-hidden-copy: the verified-result panel states the 
     expect(copy).toContain("Your work email stays hidden from seekers; they see your name and title only after you accept one.");
     expect(copy).not.toMatch(/name and address/i);
     expect(copy).not.toMatch(/stay hidden until you accept one/i);
+  });
+});
+
+describe("REFER-verify-done-return: the done panel keeps the carried return link when the referral-preferences read fails", () => {
+  const PREFERENCES_FAILED: Reply = { status: 500, body: { error: "We could not load your referrer settings." } };
+
+  it("keeps the waiting-request return link beside the error and Try again", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), {
+      url: "/verify?company=tcs.com&returnTo=%2Freferrer%3Frequest%3D901",
+      preferences: [PREFERENCES_FAILED],
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your referrer settings.");
+    const review = screen.getByRole("link", { name: /Review the request/ });
+    expect(review.getAttribute("href")).toBe("/referrer?request=901");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("keeps the conversation return link beside the error and Try again", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), {
+      url: "/verify?company=tcs.com&returnTo=%2Fconversation%2F9%3Ffrom%3Dinbox",
+      preferences: [PREFERENCES_FAILED],
+    });
+    await screen.findByRole("alert");
+    const conversation = screen.getByRole("link", { name: /Open the conversation/ });
+    expect(conversation.getAttribute("href")).toBe("/conversation/9?from=inbox");
+  });
+
+  it("keeps the no-returnTo error branch as today: Try again only, no invented destination", async () => {
+    await completeInviteVerify(ok({ verified: true, workEmailDomain: "tcs.com" }), { preferences: [PREFERENCES_FAILED] });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load your referrer settings.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
   });
 });

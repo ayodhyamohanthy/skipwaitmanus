@@ -27,7 +27,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { decisionFilesIn, mergeDecisionRegister, parseDecisionRegister } from "./nextTaskCore.mjs";
+import { decisionFilesIn, decisionIdMagnitude, mergeDecisionRegister, nextDecisionId, parseDecisionRegister } from "./nextTaskCore.mjs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
@@ -39,7 +39,8 @@ const PENDING = /^\| D-PENDING \|/;
 const PENDING_FILE = /^D-PENDING(?:-[a-z0-9-]+)?\.md$/;
 const PENDING_FILE_ID = /^id:\s*D-PENDING\s*$/m;
 
-const decisionId = n => `D-${String(n).padStart(3, "0")}`;
+// D-7663: ids are formatted from BigInt magnitudes, never from a float that collapses above 2^53.
+const decisionId = n => `D-${n.toString().padStart(3, "0")}`;
 
 function gitOutput(args) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
@@ -51,40 +52,40 @@ export function registerAt(ref = "origin/main", git = gitOutput) {
   const listing = git(["ls-tree", "-r", "--name-only", ref, DECISIONS_DIR]);
   const files = String(listing ?? "").split("\n").map(line => line.trim()).flatMap(line => {
     const match = /^docs\/decisions\/D-(\d{3,})\.md$/.exec(line);
-    return match ? [{ id: `D-${match[1]}`, number: Number(match[1]) }] : [];
+    return match ? [{ id: `D-${match[1]}` }] : [];
   });
   return { ref, table, files, next: registerIds(table, files).next };
 }
 
-/** Every id in a register, in file order, and the next free number above them. */
+/** Every id in a register, in file order, and the next free number above them (a BigInt, exact above 2^53). */
 export function registerIds(text, files = []) {
   // decisions files (docs/decisions/README.md): a decision is a file now, and the migration moves rows in
   // batches, so an id assigned from the table alone takes a number a file already holds. A malformed register
   // still has ids to count, so the assigner falls back to reading them off the lines.
   let ids;
-  try { ids = mergeDecisionRegister([...parseDecisionRegister(text), ...(Array.isArray(files) ? files : [])]).map(entry => entry.number); }
+  try { ids = mergeDecisionRegister([...parseDecisionRegister(text), ...(Array.isArray(files) ? files : [])]).map(entry => entry.id); }
   catch {
     ids = String(text ?? "").split("\n").flatMap(line => {
       const m = ROW_ID.exec(line);
-      return m ? [Number(m[1])] : [];
-    }).concat((Array.isArray(files) ? files : []).map(entry => Number(entry?.number)).filter(Number.isSafeInteger));
+      return m ? [`D-${m[1]}`] : [];
+    }).concat((Array.isArray(files) ? files : []).map(entry => (typeof entry?.id === "string" ? entry.id : "")).filter(id => /^D-\d+$/.test(id)));
   }
-  const highest = ids.reduce((max, n) => (n > max ? n : max), 0);
-  return { ids, next: highest + 1 };
+  return { ids, next: decisionIdMagnitude(nextDecisionId(ids)) };
 }
 
 /** The register with each `| D-PENDING |` row given the next free id, in file order. */
 export function assignPendingIds(text, files = [], { nextAtLeast = 0 } = {}) {
   const { next: registerNext } = registerIds(text, files);
-  const next = Math.max(registerNext, Number.isSafeInteger(nextAtLeast) ? nextAtLeast : 0);
+  const floor = decisionIdMagnitude(nextAtLeast);
+  const next = registerNext > floor ? registerNext : floor;
   let assigned = 0;
   const lines = String(text ?? "").split("\n").map(line => {
     if (!PENDING.test(line)) return line;
-    const id = decisionId(next + assigned);
+    const id = decisionId(next + BigInt(assigned));
     assigned += 1;
     return line.replace("| D-PENDING |", `| ${id} |`);
   });
-  return { text: lines.join("\n"), assigned, ids: Array.from({ length: assigned }, (_, i) => decisionId(next + i)) };
+  return { text: lines.join("\n"), assigned, ids: Array.from({ length: assigned }, (_, i) => decisionId(next + BigInt(i))) };
 }
 
 export function pendingRows(text) {
@@ -112,10 +113,10 @@ export function assignPendingFiles(dir = DECISIONS_DIR, { table = readFileSync(D
   const pending = pendingDecisionFiles(dir);
   if (!pending.length) return { assigned: 0, ids: [], files: [] };
   const branchNext = registerIds(table, files).next;
-  const baseNext = base ? (Number.isSafeInteger(base.next) ? base.next : registerIds(base.table ?? "", base.files ?? []).next) : 0;
-  const next = Math.max(branchNext, baseNext);
+  const baseNext = base ? (base.next === undefined || base.next === null ? registerIds(base.table ?? "", base.files ?? []).next : decisionIdMagnitude(base.next)) : 0n;
+  const next = branchNext > baseNext ? branchNext : baseNext;
   const assigned = pending.map((name, index) => {
-    const id = decisionId(next + index);
+    const id = decisionId(next + BigInt(index));
     const path = `${dir}/${name}`;
     writeFileSync(path, assignPendingFileText(readFileSync(path, "utf8"), id));
     renameSync(path, `${dir}/${id}.md`);

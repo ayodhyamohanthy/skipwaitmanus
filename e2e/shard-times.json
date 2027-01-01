@@ -130,10 +130,13 @@
     "e2e/device-next-step-reading.e2e.ts": 5.4,
     "e2e/device-send-clearance.e2e.ts": 0.9,
     "e2e/typed-field-pending-work.e2e.ts": 1.2,
-    "e2e/front-door.e2e.ts": 1.17
+    "e2e/front-door.e2e.ts": 1.17,
+    "e2e/outcome-capture-wire.e2e.ts": 13,
+    "e2e/refer-inbox-home-stepup.e2e.ts": 6
   },
   "_unmeasured": [
     "e2e/release-captures.e2e.ts \u2014 not exercised in the measured run (skipped there); given the median so it still lands in a shard",
-    "e2e/breakage-watch.e2e.ts - added 29 Dec 2026 with the APIRequestContext guard fix; 2 s is an estimate until the next measured run"
+    "e2e/breakage-watch.e2e.ts - added 29 Dec 2026 with the APIRequestContext guard fix; 2 s is an estimate until the next measured run",
+    "e2e/refer-inbox-home-stepup.e2e.ts - added 1 Jan 2027 for REFER-inbox-home-stepup; 6 s is an estimate until the next measured run"
   ]
 }

@@ -1671,6 +1671,15 @@ export const agentSubscriptionCancelResponseSchema = z.strictObject({
 export type AgentSubscriptionCancelResponse = z.infer<typeof agentSubscriptionCancelResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-card-validation: the provider-hosted Chargebee page URL the agent
+ * card-validation route prepares for the grant owner's free-allowance card check — the same
+ * strict `{ url }` shape the person's `POST /api/chargebee/card-validation` route answers, with
+ * a length bound; no card data reaches SkipWait or the agent.
+ */
+export const agentCardValidationResponseSchema = z.strictObject({ url: z.string().url().max(2048) });
+export type AgentCardValidationResponse = z.infer<typeof agentCardValidationResponseSchema>;
+
+/**
  * D-443 (2), AGENT-ACT-supply-rewards: the grant owner's own referral-reward summary as the agent
  * route returns it — the same strict `supplyRewardSummarySchema` the person's `/api/supply-rewards/me`
  * route returns, wrapped like credits. Aggregate counts only; never an invitation, employee or
@@ -2231,6 +2240,10 @@ export const AGENT_ERROR = {
   referrerInboxScope: "Choose new, saved or completed.",
   /** D-443 (2), AGENT-ACT-referrer-inbox (D-680000): the referral inbox is unavailable right now. */
   referrerInboxUnavailable: "We could not load your referral inbox right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the person has no verified work email, so there is no colleague invite to read. */
+  referrerColleagueInviteUnverified: "Verify your work email to see your colleague invite.",
+  /** D-443 (2), AGENT-ACT-referrer-colleague-invite (D-750000000000): the colleague invite is unavailable right now. */
+  referrerColleagueInviteUnavailable: "We could not load the colleague invite right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): opening referral capacity needs the `send` scope. */
   referrerAvailabilityScope: "This agent cannot open referral capacity",
   /** D-443 (2), AGENT-ACT-referrer-availability (D-1200000): the grant owner has no verified work email. */
@@ -2399,6 +2412,12 @@ export const AGENT_ERROR = {
   jobLinkPreviewInvalid: "Paste a complete public HTTP(S) job link.",
   /** D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): the preview pipeline is unavailable right now. */
   jobLinkPreviewUnavailable: "We could not preview this job link right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-card-validation: starting the free-allowance card validation needs the `send` scope. */
+  cardValidationScope: "This agent cannot set up card validation",
+  /** D-443 (2), AGENT-ACT-card-validation: the switch is off or the hosted-page dependency is not wired (the person route's 503 sentence). */
+  cardValidationNotAvailable: "Card validation is not available. Nothing has been charged.",
+  /** D-443 (2), AGENT-ACT-card-validation: Chargebee's hosted page could not be created right now (the person route's 502 sentence). */
+  cardValidationUnavailable: "Card validation is unavailable right now. Nothing has been charged.",
 } as const;
 
 /**

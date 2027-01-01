@@ -1,6 +1,6 @@
 // QA-admin-jobs-readback (D-1200000000): the Live QA `admin-jobs-readback` mode's pure contracts and runner.
 // Manual dispatch only. Signs in as the fixed D-393 QA admin demo (admin@reviewer.skipwait.me, D-542; never the
-// founder, D-400) and proves the four remaining admin-gated jobs legs in one run:
+// founder, D-400) and proves the six admin-gated jobs legs in one run:
 //   1. POST /api/admin/job-sources for a board that cannot be proved inside the 20 s bound answers 422
 //      board_unproven within the bound and writes no source row;
 //   2. POST /api/admin/companies/import with apply:false returns a plan row with non-empty registryMatches (and the
@@ -15,6 +15,9 @@
 //      the /admin/flow-health wish-demand panel renders signed in at 1280, 390 and 320 matching the API, and every
 //      listed company has no joined verified employee (a wished company whose verified employee joined is absent;
 //      when production holds none the exclusion check is recorded unproven, never failed).
+//   6. D-707 / #7519 run-record readback: GET /api/admin/jobs shows job-catalog-sync's latest run terminal
+//      (not running, finishedAt set, succeeded or failed with an abandoned: error) and GET /api/admin/activity
+//      (action=scheduled_job.run_notes, bounded pages) carries a job-catalog-sync publish: note after the fix window.
 // The browser sends only GET and HEAD to the canonical origin; the admin writes go through the signed-in context
 // request. Never prints the admin email or password: evidence is redacted before it is written or summarised.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
@@ -43,6 +46,13 @@ export const COMPANY_REFERRAL_DEMAND_API = "/api/admin/company-referral-demand";
 export const ADMIN_ACTIVITY_API = "/api/admin/activity";
 export const DEMAND_PAGE_PATH = "/admin/flow-health";
 export const DEMAND_ACTIVITY_ACTION = "company_referral_demand.request";
+// D-707 / #7519 run-record readback: the two admin-gated GETs and the fixed window after the fix went live.
+export const ADMIN_JOBS_API = "/api/admin/jobs";
+export const JOB_CATALOG_SYNC_JOB = "job-catalog-sync";
+export const RUN_NOTES_ACTIVITY_ACTION = "scheduled_job.run_notes";
+export const RUN_RECORD_MIN_WINDOW = "2026-12-31T18:00Z";
+export const RUN_NOTES_PAGE_LIMIT = 250;
+export const RUN_NOTES_MAX_PAGES = 10;
 // The product's words (client/src/pages/goal/admin-ops/CompanyReferralDemandPanel.tsx); the test pins them.
 export const COMPANY_REFERRAL_DEMAND_TITLE = "Companies people asked to be referred at — no verified employee yet";
 export const DEMAND_LIST_LABEL = "Companies where people asked to be referred";
@@ -481,6 +491,126 @@ function panelChecksProblems(checks, label) {
   return problems;
 }
 
+const WINDOW_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
+function windowKeyMs(key) {
+  if (typeof key !== "string" || !WINDOW_KEY_PATTERN.test(key)) return null;
+  const ms = Date.parse(`${key.slice(0, 16)}:00Z`);
+  return Number.isFinite(ms) && `${new Date(ms).toISOString().slice(0, 16)}Z` === key ? ms : null;
+}
+function isoMs(value) {
+  if (typeof value !== "string") return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString() === value ? ms : null;
+}
+/** The catalog sweep's publish: line: read, published, unchanged (304), superseded, failed and closed counts. */
+export function parsePublishNote(notes) {
+  if (typeof notes !== "string") return null;
+  for (const segment of notes.split(" | ")) {
+    const match = /^publish:\s*(\d+)\s+read,\s*(\d+)\s+published,\s*(\d+)\s+unchanged \(304\),\s*(\d+)\s+superseded,\s*(\d+)\s+failed,\s*(\d+)\s+closed\s*$/.exec(segment.trim());
+    if (!match) continue;
+    const [read, published, unchanged304, superseded, failed, closed] = match.slice(1).map(Number);
+    if ([read, published, unchanged304, superseded, failed, closed].every(value => Number.isSafeInteger(value) && value >= 0)) {
+      return { read, published, unchanged304, superseded, failed, closed };
+    }
+  }
+  return null;
+}
+function metadataObject(event) {
+  const raw = event?.metadata;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch { return null; }
+}
+function privateNoStore(cacheControl) {
+  return typeof cacheControl === "string" && /private/i.test(cacheControl) && /no-store/i.test(cacheControl);
+}
+
+/** GET /api/admin/jobs: job-catalog-sync's latest run is terminal, finished and either succeeded or abandoned. */
+export function runRecordJobsVerdict({ httpStatus, cacheControl = "", body } = {}) {
+  const problems = [];
+  const result = {
+    status: "failed", httpStatus: Number.isInteger(httpStatus) ? httpStatus : null,
+    cacheControl: typeof cacheControl === "string" ? cacheControl : "",
+    jobStatus: null, finishedAt: null, windowKey: null, processed: null, failed: null, abandoned: null, overdue: null, problems,
+  };
+  if (result.httpStatus !== 200) { problems.push(`GET ${ADMIN_JOBS_API} answered ${result.httpStatus ?? "nothing"}`); return result; }
+  if (!privateNoStore(result.cacheControl)) problems.push(`${ADMIN_JOBS_API} is not private, no-store`);
+  const jobs = Array.isArray(body?.jobs) ? body.jobs : null;
+  if (!jobs) { problems.push(`${ADMIN_JOBS_API} answer has no jobs list`); return result; }
+  const job = jobs.find(entry => entry?.name === JOB_CATALOG_SYNC_JOB);
+  if (!job) { problems.push(`${JOB_CATALOG_SYNC_JOB} is missing from ${ADMIN_JOBS_API}`); return result; }
+  result.overdue = job.overdue === true;
+  const lastRun = job.lastRun;
+  if (!lastRun || typeof lastRun !== "object") { problems.push(`${JOB_CATALOG_SYNC_JOB} has no latest run record`); return result; }
+  result.jobStatus = typeof lastRun.status === "string" ? lastRun.status : null;
+  result.windowKey = typeof lastRun.windowKey === "string" ? lastRun.windowKey : null;
+  result.processed = Number.isInteger(lastRun.processed) && lastRun.processed >= 0 ? lastRun.processed : null;
+  result.failed = Number.isInteger(lastRun.failed) && lastRun.failed >= 0 ? lastRun.failed : null;
+  result.finishedAt = isoMs(lastRun.finishedAt) !== null ? lastRun.finishedAt : null;
+  if (result.jobStatus === "running") problems.push(`${JOB_CATALOG_SYNC_JOB} latest run is still running`);
+  else if (result.jobStatus === "succeeded") result.abandoned = false;
+  else if (result.jobStatus === "failed") {
+    const error = typeof lastRun.error === "string" ? lastRun.error.trim() : "";
+    result.abandoned = /^abandoned:/i.test(error);
+    if (!result.abandoned) problems.push(`${JOB_CATALOG_SYNC_JOB} latest run failed without an abandoned: error`);
+  } else problems.push(`${JOB_CATALOG_SYNC_JOB} latest run status is ${result.jobStatus ?? "unknown"}`);
+  if (!result.finishedAt) problems.push(`${JOB_CATALOG_SYNC_JOB} latest run has no finishedAt`);
+  if (windowKeyMs(result.windowKey) === null) problems.push(`${JOB_CATALOG_SYNC_JOB} latest run windowKey is invalid`);
+  if (result.processed === null || result.failed === null) problems.push(`${JOB_CATALOG_SYNC_JOB} latest run counts are invalid`);
+  if (problems.length === 0) result.status = "verified";
+  return result;
+}
+
+/** GET /api/admin/activity?action=scheduled_job.run_notes: a job-catalog-sync publish: row after the fix window. */
+export function runRecordNotesVerdict({
+  httpStatus, cacheControl = "", events = [], pagesRead = 0, bounded = false, minWindowKey = RUN_RECORD_MIN_WINDOW,
+} = {}) {
+  const problems = [];
+  const result = {
+    status: "failed", httpStatus: Number.isInteger(httpStatus) ? httpStatus : null,
+    cacheControl: typeof cacheControl === "string" ? cacheControl : "",
+    windowKey: null, publish: null, notesCreatedAt: null,
+    pagesRead: Number.isInteger(pagesRead) && pagesRead >= 0 ? pagesRead : 0, bounded: bounded === true, problems,
+  };
+  if (result.httpStatus !== 200) { problems.push(`GET ${ADMIN_ACTIVITY_API} answered ${result.httpStatus ?? "nothing"}`); return result; }
+  if (!privateNoStore(result.cacheControl)) problems.push(`${ADMIN_ACTIVITY_API} is not private, no-store`);
+  const minMs = windowKeyMs(minWindowKey);
+  const rows = Array.isArray(events) ? events : [];
+  const syncRows = rows.filter(event => event?.action === RUN_NOTES_ACTIVITY_ACTION && event?.resourceId === JOB_CATALOG_SYNC_JOB);
+  if (syncRows.length === 0) {
+    problems.push(`no ${RUN_NOTES_ACTIVITY_ACTION} row for ${JOB_CATALOG_SYNC_JOB} with a publish: line${result.bounded ? ` within ${result.pagesRead} bounded pages` : ""}`);
+    return result;
+  }
+  let sawMetadata = false;
+  let sawPublish = false;
+  let sawWindowAfter = false;
+  for (const event of syncRows) {
+    const meta = metadataObject(event);
+    if (!meta) continue;
+    sawMetadata = true;
+    const publish = parsePublishNote(meta.notes);
+    if (!publish) continue;
+    sawPublish = true;
+    const keyMs = windowKeyMs(meta.windowKey);
+    if (keyMs === null || minMs === null || keyMs < minMs) continue;
+    sawWindowAfter = true;
+    result.windowKey = meta.windowKey;
+    result.publish = publish;
+    result.notesCreatedAt = isoMs(event.createdAt) !== null ? event.createdAt : null;
+    break;
+  }
+  if (!sawMetadata) problems.push(`${JOB_CATALOG_SYNC_JOB} run-notes row metadata is unreadable`);
+  else if (!sawPublish) problems.push(`${JOB_CATALOG_SYNC_JOB} run-notes row has no publish: line`);
+  else if (!sawWindowAfter) problems.push(`${JOB_CATALOG_SYNC_JOB} run-notes row windowKey is before ${minWindowKey}`);
+  if (result.notesCreatedAt === null && problems.length === 0) problems.push(`${JOB_CATALOG_SYNC_JOB} run-notes row has no createdAt`);
+  if (problems.length === 0) result.status = "verified";
+  return result;
+}
+
 /** Every leg and every panel state at every width: only the bounded refusal and a data-dependent demand exclusion may be unproven. */
 export function completenessProblems(summary) {
   const problems = [];
@@ -494,7 +624,7 @@ export function completenessProblems(summary) {
   else if (bounded.status !== "verified" && bounded.status !== "unproven") {
     problems.push(`boundedRefusal: ${bounded.status}${bounded.problems?.length ? ` (${bounded.problems.join("; ")})` : ""}`);
   }
-  for (const key of ["registryPreview", "coverage", "jobTech"]) {
+  for (const key of ["registryPreview", "coverage", "jobTech", "runRecord"]) {
     const leg = legs[key];
     if (!leg) problems.push(`${key} leg missing`);
     else if (leg.status !== "verified") problems.push(`${key}: ${leg.status}${leg.problems?.length ? ` (${leg.problems.join("; ")})` : ""}`);
@@ -547,6 +677,7 @@ function markdownOf(summary) {
   const coverage = summary.legs.coverage;
   const jobtech = summary.legs.jobTech;
   const demand = summary.legs.demandRanking;
+  const runRecord = summary.legs.runRecord;
   const panelRows = VIEWPORTS.map(viewport => {
     const cells = PANEL_STATES.map(state => {
       const check = summary.panel.checks.find(entry => entry.viewport === viewport.width && entry.state === state);
@@ -573,6 +704,7 @@ function markdownOf(summary) {
     `| Jobs coverage API | ${legCell("coverage")} | status ${coverage?.httpStatus ?? "none"} · catalog ${coverage?.catalogState ?? "unknown"} · most-searched ${coverage?.topSearchedState ?? "unknown"} |`,
     `| JobTech live readback | ${legCell("jobTech")} | company #${jobtech?.companyId ?? "?"}${jobtech?.companyCreated ? " (created)" : " (existing)"} · source #${jobtech?.sourceId ?? "?"}${jobtech?.sourceCreated ? " (created)" : " (existing)"} · results jobs ${jobtech?.resultsJobs ?? 0} · company page jobs ${jobtech?.companyJobs ?? 0} |`,
     `| Admin wish-demand ranking | ${legCell("demandRanking")} | status ${demand?.httpStatus ?? "none"} · ${demand?.cacheControl ?? "cache-control unknown"} · companies ${demand?.companies ?? 0} · listed ${demand?.listedCount ?? 0} (present ${demand?.listedPresentCount ?? 0}, unknown ${demand?.listedUnknownCount ?? 0}) · wished ${demand?.wishedCount ?? "unknown"} · joined wished ${demand?.joinedWishedCount ?? 0} · absent ${demand?.joinedWishedAbsent === true ? "yes" : demand?.joinedWishedAbsent === false ? "no" : "unproven"} |`,
+    `| Job-catalog-sync run record | ${legCell("runRecord")} | admin jobs ${runRecord?.httpStatus ?? "none"} · latest ${runRecord?.jobStatus ?? "none"} · finished ${runRecord?.finishedAt ?? "none"} · window ${runRecord?.notesWindowKey ?? runRecord?.windowKey ?? "none"} · publish ${runRecord?.publish ? `${runRecord.publish.read} read, ${runRecord.publish.published} published, ${runRecord.publish.unchanged304} unchanged (304), ${runRecord.publish.superseded} superseded, ${runRecord.publish.failed} failed, ${runRecord.publish.closed} closed` : "missing"} · notes ${runRecord?.notesCreatedAt ?? "none"} · pages ${runRecord?.pagesRead ?? 0}${runRecord?.bounded ? " (bounded)" : ""} |`,
     "",
     "| Width | Jobs ready | Jobs empty (simulated) | Jobs error (simulated) | Jobs retry | Demand ready | Demand empty (simulated) | Demand error (simulated) | Demand retry |",
     "|---|---|---|---|---|---|---|---|---|",
@@ -1116,6 +1248,42 @@ async function demandRankingLeg(context) {
   return { ...api, ...exclusion, problems };
 }
 
+async function runRecordLeg(context) {
+  const jobs = await apiJson(context, "GET", ADMIN_JOBS_API);
+  const jobsVerdict = runRecordJobsVerdict({ httpStatus: jobs.status ?? 0, cacheControl: jobs.headers?.["cache-control"] ?? "", body: jobs.body });
+  const events = [];
+  let before = null;
+  let notesStatus = null;
+  let notesCacheControl = "";
+  let pagesRead = 0;
+  let bounded = false;
+  for (let page = 0; page < RUN_NOTES_MAX_PAGES; page += 1) {
+    const query = `?action=${encodeURIComponent(RUN_NOTES_ACTIVITY_ACTION)}&limit=${RUN_NOTES_PAGE_LIMIT}${before ? `&before=${before}` : ""}`;
+    const got = await apiJson(context, "GET", `${ADMIN_ACTIVITY_API}${query}`);
+    notesStatus = got.status ?? null;
+    notesCacheControl = got.headers?.["cache-control"] ?? "";
+    if (got.status !== 200) break;
+    pagesRead += 1;
+    const pageEvents = Array.isArray(got.body?.events) ? got.body.events : [];
+    events.push(...pageEvents);
+    const next = got.body?.nextBefore;
+    if (pageEvents.length === 0 || !Number.isInteger(next) || next <= 0 || next === before) break;
+    if (page + 1 >= RUN_NOTES_MAX_PAGES) { bounded = true; break; }
+    before = next;
+  }
+  const notesVerdict = runRecordNotesVerdict({ httpStatus: notesStatus ?? 0, cacheControl: notesCacheControl, events, pagesRead, bounded });
+  const problems = [...jobsVerdict.problems, ...notesVerdict.problems];
+  return {
+    status: problems.length === 0 ? "verified" : "failed",
+    httpStatus: jobsVerdict.httpStatus, cacheControl: jobsVerdict.cacheControl,
+    jobStatus: jobsVerdict.jobStatus, finishedAt: jobsVerdict.finishedAt, windowKey: jobsVerdict.windowKey,
+    processed: jobsVerdict.processed, failed: jobsVerdict.failed, abandoned: jobsVerdict.abandoned, overdue: jobsVerdict.overdue,
+    notesHttpStatus: notesVerdict.httpStatus, notesCacheControl: notesVerdict.cacheControl,
+    notesWindowKey: notesVerdict.windowKey, publish: notesVerdict.publish, notesCreatedAt: notesVerdict.notesCreatedAt,
+    pagesRead: notesVerdict.pagesRead, bounded: notesVerdict.bounded, problems,
+  };
+}
+
 export async function runAdminJobsQa({
   env = process.env,
   launch = async () => (await import("playwright")).chromium.launch(),
@@ -1139,7 +1307,7 @@ export async function runAdminJobsQa({
     demandPanel: { checks: [] },
     failureCode: null,
     failures: [],
-    certification: "Manual-dispatch Live QA proof as the fixed QA admin demo: bounded job-source refusal (422 board_unproven inside the 20 s bound, nothing written), registry import preview (registryMatches and the Companies House state), the jobs coverage API and the signed-in /admin Jobs coverage panel at 1280, 390 and 320 in its ready, simulated empty, simulated error and retry states, the JobTech live readback, and the admin wish-demand ranking readback (GET /api/admin/company-referral-demand, the signed-in /admin/flow-health demand panel at 1280, 390 and 320 in its four states, and the D-36000000 joined-employee exclusion cross-checked against the public company read). The JobTech company and source rows are real production directory rows left in place. Captures show the panel alone and are redacted.",
+    certification: "Manual-dispatch Live QA proof as the fixed QA admin demo: bounded job-source refusal (422 board_unproven inside the 20 s bound, nothing written), registry import preview (registryMatches and the Companies House state), the jobs coverage API and the signed-in /admin Jobs coverage panel at 1280, 390 and 320 in its ready, simulated empty, simulated error and retry states, the JobTech live readback, the admin wish-demand ranking readback (GET /api/admin/company-referral-demand, the signed-in /admin/flow-health demand panel at 1280, 390 and 320 in its four states, and the D-36000000 joined-employee exclusion cross-checked against the public company read), and the D-707/#7519 job-catalog-sync run-record readback (GET /api/admin/jobs latest run terminal and GET /api/admin/activity action=scheduled_job.run_notes publish: counts after the fix window). The JobTech company and source rows are real production directory rows left in place. Captures show the panel alone and are redacted.",
   };
   let browser;
   try {
@@ -1169,6 +1337,7 @@ export async function runAdminJobsQa({
       ["coverage", () => coverageLeg(context)],
       ["jobTech", () => jobTechLeg(context)],
       ["demandRanking", () => demandRankingLeg(context)],
+      ["runRecord", () => runRecordLeg(context)],
     ]) {
       try { summary.legs[key] = await run(); }
       catch (error) { summary.legs[key] = { status: "failed", problems: [sanitize(error?.message ?? String(error))] }; }
@@ -1231,7 +1400,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       appendSummary: text => process.env.GITHUB_STEP_SUMMARY ? appendFile(process.env.GITHUB_STEP_SUMMARY, text) : Promise.resolve(),
       setOutput: text => process.env.GITHUB_OUTPUT ? appendFile(process.env.GITHUB_OUTPUT, `${text}\n`) : Promise.resolve(),
     });
-    console.log(`admin-jobs-readback QA: ${result.code ? `FAIL (${result.summary.failures.join("; ")})` : "PASS (five admin jobs legs and the /admin Jobs coverage and demand panels at 1280, 390 and 320)"}`);
+    console.log(`admin-jobs-readback QA: ${result.code ? `FAIL (${result.summary.failures.join("; ")})` : "PASS (six admin jobs legs and the /admin Jobs coverage and demand panels at 1280, 390 and 320)"}`);
     process.exitCode = result.code;
   } catch {
     console.error("Admin jobs readback QA could not persist complete sanitized evidence");
