@@ -112,6 +112,9 @@ function runDeploy(scenario: "success" | "fail" | "samerelease" | "rollback-no-t
         WARM_TIMEOUT_SECONDS: "4",
         ROLLBACK_TIMEOUT_SECONDS: "6",
         PRODUCT_TIMEOUT_SECONDS: "4",
+        // BUG-8037: the post-promotion page read retries before it rolls back; two reads, no wait, keep the run short.
+        PAGE_PROBE_ATTEMPTS: "2",
+        PAGE_PROBE_DELAY_SECONDS: "0",
       },
     });
   } catch (error) {
