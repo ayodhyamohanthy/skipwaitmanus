@@ -1,5 +1,6 @@
 // Public catalog projection only. Reads JOBS_RESULTS_V2 (true in shared/jobsResults.ts); false is the one-line rollback.
 import type { Express } from "express";
+import { markTiming } from "./_core/apiTiming";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, withoutTrackingParams, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
 import { incrementFunnelStep } from "./funnelCounter";
@@ -95,7 +96,16 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       return res.status(status).json({ error: ERROR_MESSAGE });
     };
     try {
-      const result = jobsResultsResponseSchema.safeParse(await deps.store.results(query.data));
+      // JOBS-latency-attribution (31 Dec 2026): two marks on the existing Server-Timing header split a slow
+      // search into the read (every database hop) and the validation of the answer, so a 7.5s spike says which
+      // half spent it instead of leaving it to inference. No behaviour change: marks ride the header apiTiming
+      // already writes, and a response with no marks is byte-identical to before.
+      const readStarted = performance.now();
+      const stored = await deps.store.results(query.data);
+      markTiming(res, "jobs", performance.now() - readStarted);
+      const parseStarted = performance.now();
+      const result = jobsResultsResponseSchema.safeParse(stored);
+      markTiming(res, "parse", performance.now() - parseStarted);
       if (!result.success) return fail(500, "invalid_response");
       return res.set("Cache-Control", "public, max-age=30").json(result.data);
     } catch (error) {
