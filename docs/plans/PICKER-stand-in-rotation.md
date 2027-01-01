@@ -39,4 +39,4 @@ Registered by the CEO review in `docs/decisions/D-100000000000000000000000000000
 
 ## Status
 
-- PICKER-stand-in-rotation: registered — Claude Code · db76 — 2027-01-01 — decision and packet on `docs/ceo-review-stand-in-rotation-20270101`; build not started.
+- PICKER-stand-in-rotation: done — f58cdb3ab0 — Freebuff · 7a95 — 2027-01-01 — branch agent/queue/picker-stand-in-rotation
