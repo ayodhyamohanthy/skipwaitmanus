@@ -6,6 +6,7 @@ import {
   createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
   type CompanySeoRowAdapter, type CompanySeoStoreRow,
 } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_CANDIDATES } from "./companySeoRefresh";
 
 const NOW = Date.parse("2026-12-03T12:00:00.000Z"), DOMAIN = "cedar-labs.com";
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -206,6 +207,50 @@ describe("durable company SEO storage state machine", () => {
     expect(result).toEqual(["expired-seo.com", "current-seo.com", "reserved-seo.com", "duplicate-seo.com"]);
     expect(calls).toEqual([{ before: new Date(cutoff), limit: 25 }]);
     expect(JSON.stringify(result)).not.toMatch(/payload|digest|provider|private/);
+  });
+  it("accepts the full refresh batch as a due bound and filters the rows it returns", async () => {
+    const d = durable(), cutoff = NOW - 50 * 60_000;
+    const rows = [
+      ...Array.from({ length: COMPANY_SEO_REFRESH_BATCH - 1 }, (_, index) => successful(`firm${index}.com`, NOW - 60 * 60_000)),
+      { ...reserved("reserved-seo.com"), updatedAt: new Date(cutoff) },
+      successful("recent-seo.com"),
+    ];
+    const calls: { before: Date; limit: number }[] = [];
+    const store = createCompanySeoStore({ ...d.adapter, async scanRefreshDue(before: Date, limit: number) {
+      calls.push({ before, limit }); return rows;
+    } });
+    const result = await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, NOW);
+    expect(result).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
+    expect(result).not.toContain("recent-seo.com");
+    expect(calls).toEqual([{ before: new Date(cutoff), limit: COMPANY_SEO_REFRESH_BATCH }]);
+  });
+  it("answers the wider candidate read through the due scan when the adapter has no candidate scan", async () => {
+    const d = durable(), cutoff = NOW - 50 * 60_000;
+    const rows = [
+      successful("expired-seo.com", NOW - 60 * 60_000),
+      { ...reserved("reserved-seo.com"), updatedAt: new Date(cutoff) },
+      { ...reserved("corrupt-seo.com"), updatedAt: new Date(cutoff), digest: "0".repeat(64) },
+      successful("recent-seo.com"),
+    ];
+    const calls: { before: Date; limit: number }[] = [];
+    const store = createCompanySeoStore({ ...d.adapter, async scanRefreshDue(before: Date, limit: number) {
+      calls.push({ before, limit }); return rows;
+    } });
+    expect(await store.listRefreshCandidates?.(COMPANY_SEO_REFRESH_CANDIDATES, NOW)).toEqual(["expired-seo.com", "reserved-seo.com"]);
+    expect(calls).toEqual([{ before: new Date(cutoff), limit: COMPANY_SEO_REFRESH_CANDIDATES }]);
+  });
+  it("still prefers the candidate scan when the adapter provides one", async () => {
+    const d = durable();
+    const candidate = vi.fn(async () => [successful("candidate-seo.com", NOW - 60 * 60_000)]);
+    const due = vi.fn(async () => [successful("due-seo.com", NOW - 60 * 60_000)]);
+    const store = createCompanySeoStore({ ...d.adapter, scanRefreshCandidates: candidate, scanRefreshDue: due });
+    expect(await store.listRefreshCandidates?.(2, NOW)).toEqual(["candidate-seo.com"]);
+    expect(candidate).toHaveBeenCalledWith(new Date(NOW - 50 * 60_000), 2);
+    expect(due).not.toHaveBeenCalled();
+  });
+  it("rejects a candidate read when the adapter has neither scan", async () => {
+    const d = durable();
+    await expect(d.store.listRefreshCandidates?.(COMPANY_SEO_REFRESH_CANDIDATES, NOW)).rejects.toThrow(CompanySeoStoreUnavailableError);
   });
   it("bounds inventory across restart and rotates a reserved attempt before source I/O", async () => {
     const d = durable(); d.rows.set(DOMAIN, successful(DOMAIN, NOW - 60 * 60_000));

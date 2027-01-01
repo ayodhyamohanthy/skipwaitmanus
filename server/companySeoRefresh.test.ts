@@ -7,6 +7,7 @@ import { buildCompanySeoDirectory } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
 import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
 import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
+import { createCompanySeoStore } from "./companySeoStore";
 import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
@@ -120,6 +121,30 @@ describe("company-seo-refresh", () => {
     const h = harness();
     expect(await h.run(ctx)).toEqual({ processed: 0, failed: 0 });
     expect(h.loadDirectory).not.toHaveBeenCalled();
+  });
+
+  it("runs its batch through a factory store whose adapter has only the due scan", async () => {
+    const due = Array.from({ length: COMPANY_SEO_REFRESH_BATCH }, (_, index) => `firm${index}.com`);
+    const rows = due.map(domain => ({
+      domain, schemaVersion: 1 as const, refreshGeneration: "1", generation: null, companyId: null,
+      payload: null, digest: null, checkedAt: null, expiresAt: null, generatedAt: null, contentLastmod: null,
+      updatedAt: new Date(T0 - 50 * 60_000),
+    }));
+    const store = createCompanySeoStore({
+      withLockedRow: async () => { throw new Error("reserve not expected in this fixture"); },
+      read: async () => undefined,
+      scan: async () => [],
+      scanRefreshDue: async (_before: Date, limit: number) => rows.slice(0, limit),
+    });
+    const refresh = vi.fn(async () => "published" as const);
+    const run = createCompanySeoRefresh({
+      store: () => store,
+      service: () => ({ refresh }) as never,
+      loadDirectory: async () => view(),
+      listUninventoried: async () => [],
+    });
+    expect(await run(ctx)).toMatchObject({ processed: COMPANY_SEO_REFRESH_BATCH, failed: 0, itemFailures: 0 });
+    expect(refresh).toHaveBeenCalledTimes(COMPANY_SEO_REFRESH_BATCH);
   });
 });
 
