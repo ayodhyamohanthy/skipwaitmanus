@@ -231,7 +231,6 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "Deel", domain: "deel.com", country: "US" },
   { name: "Chime", domain: "chime.com", country: "US" },
   { name: "Postman", domain: "postman.com", country: "US" },
-  { name: "Canva", domain: "canva.com", country: "AU" },
   { name: "DoorDash", domain: "doordash.com", country: "US" },
   { name: "Unity", domain: "unity.com", country: "US" },
   { name: "Wayfair", domain: "wayfair.com", country: "US" },

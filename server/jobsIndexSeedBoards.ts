@@ -42,12 +42,12 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = 
   // Swiggy and it is not proof the employer controls the token; the D-424 (3) proof at check time is what decides.
   { name: "Swiggy", domain: "swiggy.com", country: "IN", board: { provider: "smartrecruiters", token: "swiggy" } },
   // JOBS-canva-wise-seed (owner, 31 Dec 2026): same evidence class as Swiggy and read the same way before seeding -
-  // Canva is deliberately NOT here yet: it is already a curated entry and server/jobsIndexSeed.test.ts pins canva.com in
-  // that list, so moving it needs that frozen list to change first. Wise moved the same way Swiggy did.
+  // Both moved the way Swiggy did: out of the curated list, into the recorded boards with their own token.
   // Canva 31 postings over one page (31 distinct ids, every row named and placed, 13 AU / 6 GB / 6 US / 2 SG / 1 each
   // DE, JP, KR, NZ), Wise 260 over three pages (260 distinct, every row named and placed, 66 GB / 43 EE / 33 BR / 32 SG
   // / 27 IN / 23 US / 20 HU). Both footprints match the company. Neither careers page names the board in its HTML, so
   // the token is the employer's own ATS account and not a link seen on their site; the D-424 (3) proof decides.
+  { name: "Canva", domain: "canva.com", country: "AU", board: { provider: "smartrecruiters", token: "canva" } },
   { name: "Wise", domain: "wise.com", country: "GB", board: { provider: "smartrecruiters", token: "wise" } },
 ];
 
