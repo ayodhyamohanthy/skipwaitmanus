@@ -39,4 +39,4 @@ Registered by the CEO review in `docs/decisions/D-100000000000000000000000000000
 
 ## Status
 
-- PICKER-stand-in-rotation: in progress — Freebuff · 7a95 — 2027-01-01 — branch agent/queue/picker-stand-in-rotation
+- PICKER-stand-in-rotation: done — f58cdb3ab0 — Freebuff · 7a95 — 2027-01-01 — branch agent/queue/picker-stand-in-rotation
