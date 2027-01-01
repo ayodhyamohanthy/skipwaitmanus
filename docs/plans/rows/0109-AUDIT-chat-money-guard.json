@@ -7,8 +7,10 @@
   "lane": "audit-chat-money-guard",
   "branch": "agent/queue/audit-chat-money-guard",
   "status": "todo",
-  "syncedTo": "D-490",
-  "dependsOn": [],
+  "syncedTo": "D-12000000000",
+  "dependsOn": [
+    "QA-live-chat-money-guard"
+  ],
   "owns": [
     "server/dmRoutes.ts",
     "server/chatMoneyGuard.ts",
@@ -19,8 +21,6 @@
     "server/safetyRoutes.ts",
     "docs/plans/GAPS-dec9.md"
   ],
-  "note": "Packet B4-5. Reproduce first, then fix.",
-  "epic": "GAPS-dec9",
-  "needsAccess": "demo-accounts",
-  "needsAccessReason": "the D-393 sandbox conversation between the fixed demo seeker and referrer accounts with matching and clean messages at 1280 and 390, and the one-tap report reaching the admin queue, need the demo credentials (repository secrets; no session holds them) and a sandbox conversation; no live QA mode covers the chat money guard (the safety mode covers reports, blocks and suggestions, not chat)."
+  "note": "Packet B4-5. Reproduce first, then fix. D-12000000000 (CEO review, the board's red, blocked and re-sync rows): the demo-accounts block is stale — CHAT_MONEY_GUARD_ENABLED is true (shared/chatMoneyGuard.ts:3), release row 0111 is done, and the fixed D-393 demo seeker/referrer and QA admin demo already sign in inside the manual-dispatch Live QA modes (safety, referrer-journey); removed needsAccess and pointed this row at QA-live-chat-money-guard (manual-dispatch mode chat-money-guard) to prove the sandbox conversation, notice, reminder and one-tap report to the admin queue at 1280 and 390.",
+  "epic": "GAPS-dec9"
 }
