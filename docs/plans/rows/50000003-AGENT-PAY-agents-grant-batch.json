@@ -1,0 +1,24 @@
+{
+  "id": "AGENT-PAY-agents-grant-batch",
+  "title": "Open issue #7986: signed-in /agents reads one GET /api/seeker/agents/:id/payment-grant per agent plus credits, notifications and the banded offer at once; after #7897 bounded the request pool queue (queueLimit 20 on 10 connections) the burst refuses session reads and REST answers 401/503 - read every agent's strict { settings, spentReferrals } state in one request for /agents (include it in GET /api/seeker/agents when payments.enabled() or add one batch read), pass it into AgentSpendGrantControls and keep the per-agent GET/POST for other callers and saves, red-first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-PAY-agents-grant-batch.md",
+  "tier": 2,
+  "lane": "agent-pay-agents-grant-batch",
+  "branch": "agent/queue/agent-pay-agents-grant-batch",
+  "status": "todo",
+  "syncedTo": "D-20270101191500",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/agents/GoalAgents.tsx",
+    "client/src/pages/goal/agents/AgentSpendGrantControls.tsx",
+    "client/src/pages/goal/agents/agentPaymentGrants.test.tsx",
+    "server/seekerAgentRoutes.ts",
+    "server/seekerAgentPaymentGrantsBatch.test.ts",
+    "shared/seekerAgents.ts",
+    "docs/plans/AGENT-PAY-agents-grant-batch.md",
+    "docs/plans/rows/50000003-AGENT-PAY-agents-grant-batch.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - open issue #7986 with no queue row), 1 Jan 2027, origin/main d1ae9c4a58; issue #7986 and its diagnosis comment read. Evidence: issue #7986 (open bug, 13:38 UTC 1 Jan 2027, live QA key seeker:/agents) records a signed-in demo seeker on /agents at 1280/390/320 getting 401 on several GET /api/seeker/agents/:id/payment-grant, GET /api/credits/summary and GET /api/notifications and 503 on GET /api/chargebee/banded/offer; the failing agent ids differ on every load (1,9,3,8,7 then 15,1,8,7,3,2,5 then 4,6,8,1,2,9). Diagnosis on #7986: /agents passed at 09:59 and 10:28 and fails since #7897 (ce8ab54aff) set REQUEST_POOL_QUEUE_LIMIT 20 on a 10-connection pool (server/db.ts:309,478); /agents mounts AgentSpendGrantControls for each agent (GoalAgents.tsx:155) and each calls GET /api/seeker/agents/:id/payment-grant (AgentSpendGrantControls.tsx:36,50) plus credits, notifications and the banded offer, so the burst refuses session reads; sdk.verifySessionStrict throws SessionReadUnavailableError (server/_core/sdk.ts:38,127-130), resolveDevIdentity (server/_core/devAuth.ts:111) returns undefined and REST routes answer 401. Server: GET /api/seeker/agents at server/seekerAgentRoutes.ts:12844-12854 returns { agents, paused, autoSendAvailable }; per-agent GET at :12983-12996, POST at :12998-13013. Not covered (rows, decisions, open PRs checked): no row, packet, decision or open PR names #7986 or a batch grant read; AGENT-PAY-ui built the per-agent controls. Fix per packet docs/plans/AGENT-PAY-agents-grant-batch.md: make /agents read all grant states in one request (include each agent's strict { settings, spentReferrals } in GET /api/seeker/agents when payments.enabled() and omit while off, or one batch read), pass initial state into AgentSpendGrantControls so no per-agent GET fires on mount, keep per-agent GET/POST for other callers and saves, red-first agentPaymentGrants.test.tsx and seekerAgentPaymentGrantsBatch.test.ts; no money, price, settings, scope, spend, agent API, schema, migration, switch, env key, dependency, login, identity, privacy, legal or ranking change. The separate REST 503 truthfulness fix is row AUTH-rest-session-unavailable-503. Packet docs/plans/AGENT-PAY-agents-grant-batch.md."
+}
