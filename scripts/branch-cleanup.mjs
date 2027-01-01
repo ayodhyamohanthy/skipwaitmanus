@@ -15,6 +15,8 @@
 //   a held branch is never deleted, and without the list the dry run's delete rows are candidates only;
 // - it stops, deleting nothing, when origin is not the repository the task list names, when a task status
 //   is unknown, or when the open or merged pull requests (an open one's head and base) cannot be read exactly;
+//   a transient transport failure or a 5xx/429 is retried three times first, so one dropped connection does
+//   not cost a whole run (BUG-7996 residual, run 53187924408); a 4xx stops at once;
 // - a marker branch carrying anything besides empty picker markers is kept;
 // - before each batch it reads everything again and deletes only the rows still "delete" at the same SHA,
 //   each with a lease on that SHA; batches are atomic and the count comes from origin, not exit codes.
@@ -58,13 +60,46 @@ function parseArgs(argv) {
   return out;
 }
 
+// BUG-7996 residual: the first scheduled run (1 Jan 2027, run 53187924408) classified 526 branches and then
+// deleted none, because one open-pull-request read hit a transient network error ("fetch failed") and a single
+// attempt treated it as a stop. The run failing closed was right; never trying again was not - one dropped
+// connection left light 3 red with every done-task marker still on origin. A transport failure or a 5xx/429 is
+// retried a bounded number of times with a short backoff. A 4xx is not: an unauthenticated or forbidden read will
+// answer the same way, and retrying it only delays the stop. A body that parses but carries no usable head still
+// stops at its caller, so a fault in what GitHub returns is never mistaken for a hiccup.
+const READ_ATTEMPTS = 3;
+const RETRY_MS = Number.parseInt(process.env.BRANCH_CLEANUP_RETRY_MS ?? "", 10) || 250;
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 async function github(repo, path) {
   const base = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   const headers = { accept: "application/vnd.github+json", "user-agent": "skipwait-branch-cleanup", ...(token ? { authorization: `Bearer ${token}` } : {}) };
-  const res = await fetch(`${base}/repos/${repo}${path}`, { headers, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`GitHub ${path.split("?")[0]} answered ${res.status}`);
-  return res.json();
+  const url = `${base}/repos/${repo}${path}`;
+  const short = path.split("?")[0];
+  for (let attempt = 1; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+    } catch (error) {
+      // A transport failure (DNS, reset, timeout) says nothing about the repository; a 4xx never arrives here.
+      if (attempt < READ_ATTEMPTS) {
+        console.log(`retry   ${short}: ${error?.message ?? error} (attempt ${attempt}/${READ_ATTEMPTS})`);
+        await sleep(RETRY_MS * attempt);
+        continue;
+      }
+      throw new Error(`GitHub ${short} could not be reached after ${READ_ATTEMPTS} attempts (${error?.message ?? error})`);
+    }
+    if (res.ok) return res.json();
+    if (RETRYABLE_STATUS.has(res.status) && attempt < READ_ATTEMPTS) {
+      console.log(`retry   ${short}: answered ${res.status} (attempt ${attempt}/${READ_ATTEMPTS})`);
+      await sleep(RETRY_MS * attempt);
+      continue;
+    }
+    throw new Error(`GitHub ${short} answered ${res.status}`);
+  }
 }
 
 /** Every pull request in a state, page by page; a short page ends it. */
