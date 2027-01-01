@@ -15,7 +15,7 @@ import { isReferrerReverifyCurrent } from "../shared/reverify";
 import type { PublicOpportunityPost } from "../shared/companyOpportunities";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
 import { listCompanyOpportunityPostsForSlug, notifySeekerAlertsForCompany } from "./db";
-import { createDirectoryListCache, DIRECTORY_LIST_MAX_AGE_MS, type DirectoryListCacheState } from "./companyDirectoryListCache";
+import { createDirectoryListCache, directoryListMaxAgeMs, type DirectoryListCacheState } from "./companyDirectoryListCache";
 import { isOpenReferrer, isVerifiedEmployeeOfCompany, type ReferrerAvailability, type ReferrerCandidate } from "./referrerAvailability";
 
 // The availability rule moved to server/referrerAvailability.ts (D-034/D-047/
@@ -151,7 +151,7 @@ export type DirectoryListingReader = { read(): Promise<DirectoryListing>; invali
  */
 export function createDirectoryListing(resolveSource: () => Promise<CompanyDirectorySource>, options: { maxAgeMs?: number; now?: () => number; log?: (line: string) => void } = {}): DirectoryListingReader {
   const cache = createDirectoryListCache<DirectoryListing>({
-    maxAgeMs: options.maxAgeMs ?? DIRECTORY_LIST_MAX_AGE_MS,
+    maxAgeMs: options.maxAgeMs ?? directoryListMaxAgeMs(),
     ...(options.now ? { now: options.now } : {}),
     ...(options.log ? { log: options.log } : {}),
     load: async () => {

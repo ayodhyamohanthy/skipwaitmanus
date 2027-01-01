@@ -383,7 +383,11 @@ describe("presenceForSlugs", () => {
     expect((await perSlug.directory.get("beta", NOW))?.referrerPresence).toBe("none");
     const batched = counted({ companies: [acme, beta], domains, candidates: [referrer(10, "acme.com")] });
     await batched.directory.presenceForSlugs(["acme", "beta"], NOW);
-    expect(perSlug.reads).toEqual({ companies: 2, domains: 2, candidates: 2, allocated: 2 });
+    // READY-probe-directory (2 Jan 2027): the two whole-table reads are cached now, so the per-slug path no longer pays
+    // them once per slug - it pays the referrer reads once per slug and the tables once. This line was
+    // { companies: 2, domains: 2, candidates: 2, allocated: 2 } before that change; the batching benefit it protects is
+    // still real, and is still asserted on the reads that are not cached.
+    expect(perSlug.reads).toEqual({ companies: 1, domains: 1, candidates: 2, allocated: 2 });
     expect(batched.reads).toEqual({ companies: 1, domains: 1, candidates: 1, allocated: 1 });
   });
 
