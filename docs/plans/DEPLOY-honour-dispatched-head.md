@@ -1,6 +1,6 @@
 # DEPLOY-honour-dispatched-head: resolve-target honours the dispatched head or refuses loudly (incident #7856)
 
-**Built · 1 Jan 2027 · `review` · Tier 2 · ROADMAP.** [Decision](../decisions/D-271828182845904523536.md) · `agent/queue/deploy-honour-dispatched-head` · no dependencies (incident fix).
+**Done · 1 Jan 2027 · `done` · Tier 2 · ROADMAP.** [Decision](../decisions/D-271828182845904523536.md) · `agent/queue/deploy-honour-dispatched-head` · no dependencies (incident fix).
 
 **Human:** on 1 Jan 2027 every Deploy API (Cloudflare Containers) run has been failing the new step `The commit this run was asked for is the commit it shipped` (PR #7840) while still deploying: the latest run, 53113097573, was dispatched for `a988afe1d6` and shipped `4391d026b1` because the resolver picks the newest journey-tested main commit at execution. The owner's fix shape in `docs/deploy-target-mismatch.md` has three steps; only the red verdict (steps 2-3) exists. Production keeps moving but incident #7856 stays open, the board reads `No open incident: red`, and **landings are held** (D-520 (5)).
 
@@ -54,3 +54,4 @@
 ## Status
 
 - DEPLOY-honour-dispatched-head: review — Claude Code · db76 — 2027-01-01 — branch agent/queue/deploy-honour-dispatched-head; built red-first, open leg: one real Deploy API run on the merged fix whose requested, resolved and answered shas agree, then close #7856 (registered by CEO review, D-085, D-515 stand-in, on origin/main `005b9eeda0`).
+- DEPLOY-honour-dispatched-head: done — live proof passed — Claude Code · db76 — 2027-01-01 — PR #7924 merged as `b74ddd2765`. Deploy API run 53129474640 (started 11:04 UTC, after the merge) logged `deploy requested:` and `deploy target:` both `032e9501439765c2417e988cd850f091fbc8bd69` with `decision: ship what was requested` (its own CI run 53129078516 was pending, then green, and the release gate waited for it); the step `The commit this run was asked for is the commit it shipped` passed; `/api/health/ready` answered `commitSha` `032e9501439765c2417e988cd850f091fbc8bd69` on three reads at 11:35 UTC. Incident #7856 commented and closed with those shas and the run id.
