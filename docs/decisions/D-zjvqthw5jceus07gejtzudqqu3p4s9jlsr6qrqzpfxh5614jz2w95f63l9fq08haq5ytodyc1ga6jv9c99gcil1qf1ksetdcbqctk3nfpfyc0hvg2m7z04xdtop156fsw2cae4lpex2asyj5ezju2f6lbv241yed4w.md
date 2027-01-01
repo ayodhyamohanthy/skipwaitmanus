@@ -27,8 +27,6 @@ CEO review under D-085 and D-515 (stand-in — starting focus: the referrer jour
 
 **(b) No other row changes.**
 
-**(c) The generated-index guard reads a base36-spelled decision file by its decoded id** (`scripts/decisionFileShape.test.ts:111`). BUG-7994 spells a decision past the decimal file-name limit `D-z<base36>.md`; the index lists the decoded `D-<digits>` id, and the loop compared the file stem with it, so the next decision at the saturated decimal frontier would fail the test. The loop now compares `decisionIdFromFileName(name)`. No generator or runtime change.
-
 ## (3) Rating and the case against
 
 Rated 6/10: the fit packet, the evidence panel and the colleague hand-off are the three reads a referrer uses to decide on a request, and they are mounted across the claimed review, queue, email review and conversation surfaces. Each already shows a plain offline sentence when the browser's offline flag is set, but a connection that drops without that flag (a lift, a dead Wi-Fi spot, a server that stops answering) shows the browser's own "Failed to fetch" / "Load failed" in the alert. The fix is one shared translation and three call sites, with no logic, money or privacy change. It is not rated higher because no happy path, money, identity or privacy behaviour changes, and no test pins the raw string today.
