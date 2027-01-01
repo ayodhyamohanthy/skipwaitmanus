@@ -1,0 +1,20 @@
+{
+  "id": "PICKER-standin-focus-now",
+  "title": "P0: The picker's CEO-review stand-in crashes at the claim with TypeError: now.getTime is not a function because neverIdle passes Date.now() (a number) to standInFocus, which calls now.getTime() (scripts/nextTaskStandIn.mjs:30,52; scripts/next-task.mjs:2308) - accept a Date or epoch milliseconds in standInFocus and pin the numeric clock red-first (D-324, D-470, D-515, D-085)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PICKER-standin-focus-now.md",
+  "tier": 2,
+  "lane": "picker-standin-focus-now",
+  "branch": "agent/queue/picker-standin-focus-now",
+  "status": "todo",
+  "syncedTo": "D-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999997",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskStandIn.mjs",
+    "scripts/nextTaskNeverIdle.test.ts",
+    "docs/plans/PICKER-standin-focus-now.md",
+    "docs/plans/rows/20270101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001-PICKER-standin-focus-now.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows), 1 Jan 2027, origin/main b210b26074. Evidence: node scripts/next-task.mjs --claim and --as \"DeepSeek V4.1 Flash 1214 · 0a15\" both die with TypeError: now.getTime is not a function at standInFocus (scripts/nextTaskStandIn.mjs:30) <- neverIdle (:52) <- runCommand (scripts/next-task.mjs:2306). Cause: scripts/next-task.mjs:2250 sets const now = Date.now() (number) and :2308 passes it to neverIdle, whose standInFocus(who, now = new Date()) calls now.getTime(); introduced by f58cdb3ab0 (PICKER-stand-in-rotation, 1 Jan 2027 09:23:21 UTC). Test gap: scripts/nextTaskNeverIdle.test.ts:93-108 pass only Dates and :115-119 pins the CLI call text without executing it. Rule D-324/D-470 (an error at the claim is a picker defect, fix same day), D-515 (a held queue hands the CEO review). Fix per packet docs/plans/PICKER-standin-focus-now.md: in standInFocus normalise a Date or epoch milliseconds (const ms = now instanceof Date ? now.getTime() : Number(now); non-finite -> Date.now()) and add a red-first numeric-clock pin in scripts/nextTaskNeverIdle.test.ts; no other picker behaviour changes."
+}
