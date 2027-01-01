@@ -1529,7 +1529,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("private, no-store");
       expect(line).toContain("upsert/delete per (requestId, referrerId) pair");
       expect(line).toContain("audit log records only the outcome and the request id and saved flag, never the company domain, seeker, referrer identity, note or another account's row");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("one-click review and saving stay person-only");
     }
   });
@@ -1552,7 +1553,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `referrerAvailabilityUnavailable`");
       expect(line).toContain("one-transaction `openCompanyReferralAvailability` store");
       expect(line).toContain("the audit log records only the outcome, never the company domain, request ids, counts, seeker identity or email");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
       expect(line).not.toContain("saving and availability/open stay person-only");
     }
@@ -1685,7 +1687,8 @@ describe("llms.txt (D-443)", () => {
       expect(line).toContain("503 `{ code: \"unavailable\", error: referrerHandoffUnavailable }`");
       expect(line).toContain("a first hand-off returns 201 and an identical repeat replays 200 with `replayed: true` on the store's own `operationId` key and writes no second notice");
       expect(line).toContain("the audit log records only the outcome, never the colleague's email, the note, the request id or the seeker");
-      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
+      expect(line).toContain("Claiming, reviewing, accepting, declining and one-click review have agent routes under the `send` scope and a verified work email (`POST /api/agent/v1/requests/:requestId/claim`, `POST /api/agent/v1/requests/:requestId/review` and `POST /api/agent/v1/requests/:requestId/one-click-review`), and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.");
+      expect(line).not.toContain("Claiming, reviewing, accepting, declining and one-click review stay person-only");
       expect(line).not.toContain("handoff and saving stay person-only");
     }
   });
