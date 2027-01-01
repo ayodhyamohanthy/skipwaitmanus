@@ -249,24 +249,41 @@ export function drizzleBothRolesPromptStore(db: BothRolesPromptDb): BothRolesPro
       }, { isolationLevel: "read committed" });
     },
     async recordOffered(input) {
-      const userIds = await person.personUserIds(input.userId);
-      if (userIds.length === 0) return;
-      const own = (await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, input.userId)).limit(1))[0];
-      const scope = { personId: own?.canonicalPersonId ?? null, userIds };
-      const resourceIds = matchingResourceIds(scope);
-      const existing = await queries.offers(userIds, resourceIds);
-      if (existing.length > 0) return;
-      // The owner reads the two cohorts as separate lines, so the offered row carries which one.
-      const created = (await db.select({ createdAt: users.createdAt }).from(users)
-        .where(inArray(users.id, [...userIds])).orderBy(asc(users.id)).limit(1))[0];
-      await db.insert(operationalActivityLogs).values({
-        actorUserId: input.userId,
-        action: BOTH_ROLES_PROMPT_OFFERED_ACTION,
-        outcome: "success",
-        resourceType: "both_roles_prompt",
-        resourceId: resourceIds[0] ?? `user:${input.userId}`,
-        metadata: JSON.stringify({ version: 2, trigger: input.trigger, cohort: bothRolesOfferCohort(created?.createdAt) }),
-      });
+      // BOTH-ROLES-OFFERED-GUARD (owner, 1 Jan 2027): this receipt is written on the read path that decides to offer the
+      // sheet, so the same person can reach it twice at once - two tabs, a reload, two app instances opening together.
+      // Read-then-insert with no lock let both callers see no receipt and both write one, which double-counts the
+      // denominator of the owner's 20-person cohort test. The insert now happens inside the same transaction and the
+      // same person row lock the dismissal below already uses, and the existing-receipt check is repeated under that
+      // lock: a second writer waits for the first to commit, then finds its row and returns.
+      //
+      // What this covers: concurrent offers for one person, from any number of tabs or app instances, because both take
+      // the canonicalPeople row lock (or the users row when the person has no canonical identity yet) before they read.
+      // What it does not cover: receipts already written before this guard, so any count that spans them still needs
+      // DISTINCT on the person key; and a schema-level guarantee, which needs the unique key recorded as its own row.
+      await db.transaction(async tx => {
+        const scope = await lockedPerson(tx, input.userId);
+        if (!scope || scope.userIds.length === 0) return;
+        const resourceIds = matchingResourceIds(scope);
+        const existing = await tx.select({ id: operationalActivityLogs.id }).from(operationalActivityLogs).where(and(
+          eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_OFFERED_ACTION),
+          or(
+            inArray(operationalActivityLogs.actorUserId, [...scope.userIds]),
+            inArray(operationalActivityLogs.resourceId, [...resourceIds]),
+          ),
+        )).limit(1);
+        if (existing.length > 0) return;
+        // The owner reads the two cohorts as separate lines, so the offered row carries which one.
+        const created = (await tx.select({ createdAt: users.createdAt }).from(users)
+          .where(inArray(users.id, [...scope.userIds])).orderBy(asc(users.id)).limit(1))[0];
+        await tx.insert(operationalActivityLogs).values({
+          actorUserId: input.userId,
+          action: BOTH_ROLES_PROMPT_OFFERED_ACTION,
+          outcome: "success",
+          resourceType: "both_roles_prompt",
+          resourceId: resourceIds[0] ?? `user:${input.userId}`,
+          metadata: JSON.stringify({ version: 2, trigger: input.trigger, cohort: bothRolesOfferCohort(created?.createdAt) }),
+        });
+      }, { isolationLevel: "read committed" });
     },
   };
 }

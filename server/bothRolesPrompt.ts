@@ -44,7 +44,17 @@ export async function bothRolesSessionPromptFor(store: BothRolesPromptStore, inp
     hasAnyRequest: firstRequestIds.length > 0,
     dismissed: await store.dismissedAny(userIds),
   });
-  if (show) await store.recordOffered({ userId: input.userId, trigger: "first_session" });
+  // BOTH-ROLES-OFFERED-NOT-ON-READ (owner, 1 Jan 2027): the cohort receipt is a side effect on a page-load read, so its
+  // failure must not become the answer. A receipt that cannot be written is logged and the sheet is still offered: a
+  // missing denominator is a reporting problem, while a suppressed sheet or a 500 on page load is a person losing the
+  // offer and a read failing for a reason that has nothing to do with what it was asked.
+  if (show) {
+    try {
+      await store.recordOffered({ userId: input.userId, trigger: "first_session" });
+    } catch (error) {
+      console.error("both-roles: the first-session offered receipt was not written; the sheet is still offered", error);
+    }
+  }
   return show;
 }
 
