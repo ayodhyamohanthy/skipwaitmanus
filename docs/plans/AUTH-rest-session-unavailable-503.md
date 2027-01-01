@@ -42,4 +42,4 @@ Issue #7986 shows a signed-in seeker on `/agents` being told they are signed out
 
 ## Status
 
-- AUTH-rest-session-unavailable-503: registered by CEO review (D-085, D-515 stand-in, open issue #7986) on `docs/ceo-review-bug-7986-20270101`. `todo`, no build yet.
+- AUTH-rest-session-unavailable-503: in progress — DeepSeek V4.1 Flash · fb5c — 2027-01-02 — branch agent/queue/auth-rest-session-unavailable-503
