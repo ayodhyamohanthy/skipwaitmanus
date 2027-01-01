@@ -10,7 +10,7 @@ import {
   jobsResultsSalaryPeriodSchema, companyFirstRemoteQuery, isBareJobSearchQuery, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, remoteInPlace, roleRemotePlaceQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, correctedRoleTypoQuery, correctedRoleWord, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
@@ -836,6 +836,17 @@ async function correctedTypoQuery(snapshot: JobExplorerSnapshot, q: string): Pro
   return roleCorrected;
 }
 
+/** SEARCH-manger-typo: true when the typed query carries a clear role-word typo ("sales manger")
+ * that is not a prefix completion ("react" -> "reactjs"); only a typo may win over a loose literal. */
+function hasLooseLiteralRoleTypo(rawQuery: string): boolean {
+  return rawQuery.trim().split(/\s+/).filter(Boolean).some(token => {
+    const corrected = correctedRoleWord(token);
+    if (!corrected) return false;
+    const folded = token.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return !(corrected.length > folded.length && corrected.startsWith(folded));
+  });
+}
+
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
 function typedSplitPlace(rawQuery: string, folded: string): string {
   // D-862: a bare whole-query place ("san francisco", "San Francisco") keeps the typed words.
@@ -1514,7 +1525,11 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         // exactly is a typo candidate; a clear correction re-runs the search as that company.
         // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
         // SEARCH-role-typos: a clearly misspelled role word is forgiven the same way.
-        if (response.total > 0 || query.exact === "1" || !query.q.trim()) return response;
+        // SEARCH-manger-typo: a clear role-word typo is also forgiven over a literal answer that is far
+        // smaller than the corrected one ("sales manger" matches two typo'd titles; "sales manager" 829).
+        if (query.exact === "1" || !query.q.trim()) return response;
+        const looseRoleTypo = response.total > 0 && hasLooseLiteralRoleTypo(query.q);
+        if (response.total > 0 && !looseRoleTypo) return response;
         const corrected = await correctedTypoQuery(snapshot, query.q);
         if (!corrected) {
           // SEARCH-role-typos: a role-word typo the place splitter read as a place ("product manger" ->
@@ -1531,6 +1546,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         }
         const correctedQuery = jobsResultsQuerySchema.parse({ ...query, q: corrected, exact: undefined });
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
+        // SEARCH-manger-typo: keep the literal answer unless the corrected role actually finds more jobs.
+        if (response.total > 0 && correctedResponse.total <= response.total) return response;
         return jobsResultsResponseSchema.parse({
           ...correctedResponse,
           ...(splitValues.splitWorkMode === undefined ? {} : { splitWorkMode: splitValues.splitWorkMode }),
