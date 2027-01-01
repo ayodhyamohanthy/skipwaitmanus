@@ -40,3 +40,7 @@
 ## Red-first check
 
 Run the new tests with the check unchanged: the below-highest and far-above cases pass the current check, so the tests fail. Then they pass with the change, and `node scripts/decision-id-check.mjs` on current main reports nothing (no head-added ids).
+
+## Status
+
+- PROCESS-decision-id-monotonic: in progress — DeepSeek V4.1 Flash 1214 · d706 — 2027-01-02 — branch agent/queue/process-decision-id-monotonic
