@@ -57,9 +57,22 @@ const hostLastRequestAt = new Map<string, number>();
 export const WORKDAY_MAX_BACKOFF_MS = 30 * 60_000;
 const hostThrottle = new Map<string, { until: number; strikes: number }>();
 
+/**
+ * JOBS-workday-pod-throttle (31 Dec 2026): Workday rate-limits a POD, not a tenant. `crowdstrike.wd5` and `visa.wd5`
+ * are two hostnames on one server, and on 31 Dec 2026 three tenants across `wd5` and `wd3` were refused with 429 in
+ * the same second (12:00:27Z) while our back-off, keyed on the tenant hostname, saw three unrelated hosts and asked
+ * all three. The key for every wait below is therefore the pod: `wd5.myworkdayjobs.com`, never the employer's host.
+ */
+const POD_HOST = /^[a-z0-9-]+\.(wd\d+)\.myworkdayjobs\.com$/i;
+export function workdayPodOf(host: string): string {
+  const lowered = String(host ?? "").trim().toLowerCase();
+  const match = POD_HOST.exec(lowered);
+  return match ? `${match[1]}.myworkdayjobs.com` : lowered;
+}
+
 /** When this host may next be read, 0 when it may be read now. */
 export function workdayHostReadyAt(host: string): number {
-  return hostThrottle.get(host.toLowerCase())?.until ?? 0;
+  return hostThrottle.get(workdayPodOf(host))?.until ?? 0;
 }
 
 /** Forget every host's wait. Tests only. */
@@ -70,7 +83,7 @@ export function resetWorkdayThrottleForTests(): void {
 
 /** Record a refusal: the provider's own Retry-After wins, otherwise a jittered exponential backoff per host. */
 export function noteWorkdayThrottle(host: string, retryAfterMs: number | null | undefined, nowMs: number = Date.now()): number {
-  const key = host.toLowerCase();
+  const key = workdayPodOf(host);
   const previous = hostThrottle.get(key)?.strikes ?? 0;
   const strikes = Math.min(previous + 1, 10);
   const exponential = Math.min(WORKDAY_BASE_BACKOFF_MS * 2 ** (strikes - 1), WORKDAY_MAX_BACKOFF_MS);
@@ -84,7 +97,7 @@ export function noteWorkdayThrottle(host: string, retryAfterMs: number | null | 
 
 /** A completed read clears the host's strikes, so a host that recovers is not punished for one bad minute. */
 export function clearWorkdayThrottle(host: string): void {
-  hostThrottle.delete(host.toLowerCase());
+  hostThrottle.delete(workdayPodOf(host));
 }
 /** A page cap, not a total: the reader stops on a short page, so this only bounds a board that never ends. */
 export const WORKDAY_MAX_PAGES = 200;
@@ -346,12 +359,12 @@ export async function fetchWorkdayDetailRemoteType(
   const now = opts.now ?? (() => Date.now());
   const readyAt = workdayHostReadyAt(target.host);
   if (readyAt > now()) return { ok: false, reason: "throttled" };
-  const last = hostLastRequestAt.get(target.host);
+  const last = hostLastRequestAt.get(workdayPodOf(target.host));
   if (last !== undefined) {
     const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now() - last);
     if (wait > 0) await (opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))))(wait);
   }
-  hostLastRequestAt.set(target.host, now());
+  hostLastRequestAt.set(workdayPodOf(target.host), now());
   const read = await fetchGuardedJson(url, { allowedHost: [target.host], fetchImpl: opts.fetchImpl });
   if (!read.ok) {
     if (read.reason === "http_error" && (read.status === 429 || read.status === 403)) noteWorkdayThrottle(target.host, read.retryAfterMs, now());
@@ -503,12 +516,12 @@ export async function fetchWorkdayJobBoard(
       return { ok: true, notModified: false, jobs, bytes, etag: boardCursorValue(offset, passStartedAt), whole: false };
     }
     // Never back to back: hold the host's minimum interval before each request after the first.
-    const last = hostLastRequestAt.get(target.host);
+    const last = hostLastRequestAt.get(workdayPodOf(target.host));
     if (last !== undefined) {
       const wait = WORKDAY_MIN_HOST_INTERVAL_MS - (now - last);
       if (wait > 0) await sleep(wait);
     }
-    hostLastRequestAt.set(target.host, opts.now?.() ?? Date.now());
+    hostLastRequestAt.set(workdayPodOf(target.host), opts.now?.() ?? Date.now());
     const read = await fetchGuardedWorkdayJobs(url, workdaySearchBody(searchText, offset), {
       allowedHost: [target.host], fetchImpl: opts.fetchImpl,
     });
