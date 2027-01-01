@@ -75,6 +75,8 @@ describe("llms.txt (D-443)", () => {
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
     expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual([
+      "/api/careers-site$",
+      "/api/careers-site?",
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
@@ -89,6 +91,7 @@ describe("llms.txt (D-443)", () => {
       "/api/mcp/public$",
       "/api/opportunities$",
       "/api/public-proof$",
+      "/api/referral-impact$",
       "/api/safety-report-reasons$",
       "/api/search",
       "/api/wall/job-markers$",
