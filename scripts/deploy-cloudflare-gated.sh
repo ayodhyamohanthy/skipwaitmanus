@@ -91,6 +91,33 @@ poll_product(){
   return 1
 }
 
+# BUG-8037: the post-promotion page read used to be one curl, and one 503 while the promoted container converged
+# rolled production back (Deploy API runs 52345162378, 52541399508, 52590641181, 52746053695, 53185752612: each ended
+# with production ready on the promoted sha, the rollback not taking, and a false "Deploy failed" incident holding
+# every landing). A release that cannot serve the page still fails here: it must answer a fresh 200 at least once in
+# PAGE_PROBE_ATTEMPTS reads on poll_product's backoff (10 20 40 60 s from PAGE_PROBE_DELAY_SECONDS). Leaves page_code,
+# page_stale and page_attempts.
+probe_live_page(){
+  local url="$1" attempts="${PAGE_PROBE_ATTEMPTS:-5}" delay="${PAGE_PROBE_DELAY_SECONDS:-10}" headers="$secrets_dir/page.h"
+  page_attempts=0
+  while (( page_attempts < attempts )); do
+    page_attempts=$(( page_attempts + 1 ))
+    page_stale=""
+    : > "$headers"
+    page_code=$(curl -sS -D "$headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "$url" || echo 000)
+    if [[ -s "$headers" ]] && grep -qi '^x-skipwait-stale: 1' "$headers"; then page_stale=1; fi
+    if [[ "$page_code" == "200" && -z "$page_stale" ]]; then
+      echo "page probe: $url answered 200 on read $page_attempts of $attempts"
+      return 0
+    fi
+    echo "page probe: $url answered $page_code${page_stale:+ (stale fallback)} on read $page_attempts of $attempts"
+    (( page_attempts < attempts )) || break
+    sleep "$delay"
+    delay=$(( delay * 2 > 60 ? 60 : delay * 2 ))
+  done
+  return 1
+}
+
 json_field() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.versions||[]).map(v=>v.version_id).filter(Boolean)[0]||""))}catch{process.stdout.write("")}})'; }
 
 serving_version_id(){ $WRANGLER deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const vs=j.versions||[];const full=vs.find(v=>Number(v.percentage)===100)||vs[0];process.stdout.write(String(full?.version_id||""))}catch{process.stdout.write("")}})'; }
@@ -265,10 +292,9 @@ if (( ready_status == 0 )); then
   direct_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://skipwaitmanus.ayodhya-711.workers.dev/api/health/ready || true)
   [[ "$direct_status" == "404" ]] || { echo "::error::Public workers.dev origin returned $direct_status, expected 404"; exit 3; }
   # A real page, not just the API: and it must not be the stale fallback the edge serves when a read fails.
-  page_headers="$secrets_dir/page.h"
-  page_code=$(curl -sS -D "$page_headers" -o "$secrets_dir/page.html" -w '%{http_code}' --max-time 25 "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}" || echo 000)
-  if [[ "$page_code" != "200" ]] || grep -qi '^x-skipwait-stale: 1' "$page_headers"; then
-    rollback_to_current "Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code$([[ -s "$page_headers" ]] && grep -qi '^x-skipwait-stale: 1' "$page_headers" && echo ' as the stale fallback')"
+  # BUG-8037: one sample is not a verdict. Read the page again on the product probe's schedule before rolling back.
+  if ! probe_live_page "https://skipwait.me/explore/${PRODUCT_SLUG:-stripe}"; then
+    rollback_to_current "Release $EXPECTED_SHA is promoted but /explore/${PRODUCT_SLUG:-stripe} answered $page_code${page_stale:+ as the stale fallback} on all $page_attempts reads"
   fi
   echo "::notice::Release $EXPECTED_SHA is live${new:+ on version $new}; the previous version $current is the rollback target"
   exit 0
