@@ -86,6 +86,9 @@ describe("the list itself", () => {
       sitemapUrls: ["https://skipwait.me/", "https://skipwait.me/a-page-only-the-sitemap-knows"],
     });
     expect(built.total).toBe(built.count);
+    expect(built.expected).toBe(built.total);
+    expect(built.sources.router).toBeGreaterThan(100);
+    expect(built.sources.sitemap).toBe(1);
     expect(new Set(built.routes.map(route => route.path)).size).toBe(built.total);
     // A page in both sources is one page: the router's entry wins because it names the route that renders it.
     const root = built.routes.find(route => route.path === "/");
