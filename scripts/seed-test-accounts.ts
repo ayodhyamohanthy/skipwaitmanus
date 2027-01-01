@@ -182,7 +182,8 @@ export type SeededStepUpDeps = Omit<ReferrerStepUpRouteDeps, "sendCode">;
  * the step-up handlers from.
  *
  * The handlers key one of their four rate-limit buckets on the caller's address
- * (`stepup-ip10m`, five sends per ten minutes, server/referrerStepUpRoutes.ts). Every
+ * (`stepup-ip10m`, five sends per ten minutes then; thirty since REFER-stepup-ip-bucket,
+ * `STEP_UP_IP_SENDS_PER_10_MIN` in server/referrerStepUpRoutes.ts). Every
  * journey in a run shares this machine, so while they all called from 127.0.0.1 that
  * bucket was a budget for the whole suite rather than for a caller. A push to main
  * collapses the suite into one job, and seven referral journeys failed there, one of

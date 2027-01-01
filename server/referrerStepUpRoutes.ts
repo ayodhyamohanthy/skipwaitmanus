@@ -64,8 +64,10 @@ const stepUpEmailLimits = (limiterKey: (kind: string, value: string) => string, 
   { key: limiterKey("stepup-email10m", email), windowMs: 600_000, limit: 5 },
   { key: limiterKey("stepup-email30s", email), windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 },
 ];
-/** Step-up code sends one request address may start in 10 minutes. */
-export const STEP_UP_IP_SENDS_PER_10_MIN = 5;
+/** Step-up code sends one request address may start in 10 minutes. An office or campus behind one NAT shares the
+ * address, so this is a burst ceiling for the building, not a per-person limit: the per-email, per-account and global
+ * buckets below bound abuse without the address (REFER-stepup-ip-bucket, issue #7765). */
+export const STEP_UP_IP_SENDS_PER_10_MIN = 30;
 /** Every bucket one step-up code send consumes, in order. An unreadable address gets no per-IP bucket, so unknown
  * callers never share one limit (D-491 (2)). */
 export const stepUpSendLimits = (limiterKey: (kind: string, value: string) => string, keys: { ip: string; email: string; account: number }) => [
