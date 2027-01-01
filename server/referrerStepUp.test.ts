@@ -21,13 +21,13 @@ const identityFns = vi.hoisted(() => ({
 // one of them is a spy here; the route deps below never hand the router any db.
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
-import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
+import { registerReferrerStepUpRoutes, reSignOwnCookie, stepUpSendLimits, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
 import { createDrizzleStepUpStore, createMemoryStepUpStore, isFreshStepUpProof, revokeReferrerStepUpsForSessionToken, sha256Hex, stepUpProofRefusal, type StepUpProfile } from "./referrerStepUp";
 import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
 import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
-import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
+import { OTP_LOCK_AFTER_FAILURES, OTP_RESEND_COOLDOWN_SECONDS } from "./otpPolicy";
 import { passwordSessionCredentialOpenId } from "./_core/referrerPassword";
 import { STEP_UP_CODE_TTL_MS, STEP_UP_PROOF_TTL_MS } from "../shared/referrerStepUp";
 
@@ -552,6 +552,94 @@ describe("step-up code limits per real visitor (P0-email-code-server)", () => {
     w.advance(31_000);
     expect((await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" })).status).toBe(200);
     expect(refundLimits).toHaveBeenCalledTimes(1);
+  });
+});
+
+// REFER-stepup-ip-bucket (issue #7765): an office or campus behind one public address (one NAT) is a burst ceiling
+// for step-up code sends, not a per-person limit; the per-email, per-account and global buckets bound abuse without
+// the address and stay as they are.
+describe("step-up send limits: a shared office address (REFER-stepup-ip-bucket)", () => {
+  const plainKey = (kind: string, value: string) => `${kind}:${value}`;
+  // The same fixed-window rule as workEmailOtp.consumeLimits: one transaction per send, so a refused bucket gives back
+  // the hits the earlier buckets took, and the refusal's retry seconds run to the end of that bucket's window.
+  const fixedWindowLimiter = () => {
+    const hits = new Map<string, number>();
+    return async (limits: Array<{ key: string; windowMs: number; limit: number }>, at: number) => {
+      const taken: string[] = [];
+      for (const limit of limits) {
+        const start = Math.floor(at / limit.windowMs) * limit.windowMs;
+        const slot = `${limit.key}|${start}`;
+        const count = hits.get(slot) ?? 0;
+        if (count >= limit.limit) {
+          for (const undo of taken) hits.set(undo, (hits.get(undo) ?? 1) - 1);
+          throw Object.assign(new Error("OTP_RATE_LIMITED"), { retryAfterSeconds: Math.max(1, Math.ceil((start + limit.windowMs - at) / 1000)) });
+        }
+        hits.set(slot, count + 1);
+        taken.push(slot);
+      }
+    };
+  };
+  // Thirty-one verified colleagues at acme.com, each with their own session and their own work address.
+  const office = () => {
+    const w = world();
+    const limiter = fixedWindowLimiter();
+    w.deps.consumeLimits = (keys, at) => limiter(stepUpSendLimits(plainKey, keys), at);
+    w.app.set("trust proxy", true);
+    const colleagues = Array.from({ length: 31 }, (_, index) => {
+      const id = 100 + index, openId = `user_office_${id}`, who = `O-${id}`;
+      w.accounts.set(openId, { id, openId, suspended: false, sessionsValidAfter: new Date(T0 - 86_400_000) });
+      w.profiles.set(id, { accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(T0) });
+      w.identities.set(who, { account: { id, openId }, sessionOpenId: openId, sessionKey: `workos:session_office_${id}` });
+      return { who, email: `colleague${id}@acme.com` };
+    });
+    const send = (who: string, email: string, ip: string) => request(w.app).post("/api/referrer/step-up/send").set("x-test-user", who).set("X-Forwarded-For", ip).send({ email });
+    return { w, colleagues, send };
+  };
+
+  it("admits thirty colleagues' code sends from one office address inside ten minutes", async () => {
+    const { w, colleagues, send } = office();
+    const statuses: number[] = [];
+    for (const colleague of colleagues.slice(0, 30)) { statuses.push((await send(colleague.who, colleague.email, "203.0.113.10")).status); w.advance(1_000); }
+    expect(statuses).toEqual(Array(30).fill(200));
+    expect(w.sent).toHaveLength(30);
+  });
+
+  it("refuses the thirty-first with step_up_rate_limited and the seconds left in the 10-minute window", async () => {
+    const { w, colleagues, send } = office();
+    for (const colleague of colleagues.slice(0, 30)) expect((await send(colleague.who, colleague.email, "203.0.113.10")).status).toBe(200);
+    const last = colleagues[30];
+    const refused = await send(last.who, last.email, "203.0.113.10");
+    expect(refused.status).toBe(429);
+    const windowEnd = (Math.floor(w.now() / 600_000) + 1) * 600_000;
+    expect(refused.body).toEqual({ code: "step_up_rate_limited", error: "Too many code requests. Wait before trying again.", retryAfterSeconds: Math.ceil((windowEnd - w.now()) / 1000) });
+    expect(refused.headers["retry-after"]).toBe(String(Math.ceil((windowEnd - w.now()) / 1000)));
+    expect(w.sent).toHaveLength(30);
+    // Another address is a different office: its first colleague is still admitted.
+    expect((await send(last.who, last.email, "198.51.100.77")).status).toBe(200);
+  });
+
+  it("keeps every other bucket as it was, and gives an unreadable address no per-IP bucket", () => {
+    const keys = { ip: "203.0.113.10", email: "fp-colleague", account: 100 };
+    expect(stepUpSendLimits(plainKey, keys)).toEqual([
+      { key: "stepup-ip10m:203.0.113.10", windowMs: 600_000, limit: 30 },
+      { key: "stepup-email10m:fp-colleague", windowMs: 600_000, limit: 5 },
+      { key: "stepup-email30s:fp-colleague", windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 },
+      { key: "stepup-account1h:100", windowMs: 3_600_000, limit: 10 },
+      { key: "stepup-global1h:all", windowMs: 3_600_000, limit: 200 },
+    ]);
+    for (const ip of ["unknown", ""]) expect(stepUpSendLimits(plainKey, { ...keys, ip }).map(limit => limit.key.split(":")[0])).toEqual(["stepup-email10m", "stepup-email30s", "stepup-account1h", "stepup-global1h"]);
+  });
+
+  it("still gives one account one code each 30 seconds and five each 10 minutes from any address", async () => {
+    const { w, colleagues, send } = office();
+    const { who, email } = colleagues[0];
+    expect((await send(who, email, "203.0.113.10")).status).toBe(200);
+    const tooSoon = await send(who, email, "203.0.113.10");
+    expect(tooSoon.status).toBe(429);
+    expect(tooSoon.body.error).toBe("Wait a moment before requesting another code.");
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 5; attempt += 1) { w.advance(31_000); statuses.push((await send(who, email, `198.51.100.${attempt + 1}`)).status); }
+    expect(statuses).toEqual([200, 200, 200, 200, 429]);
   });
 });
 
