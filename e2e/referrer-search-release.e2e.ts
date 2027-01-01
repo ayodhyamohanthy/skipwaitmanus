@@ -18,6 +18,7 @@ import type { BrowserContext, Locator, Page } from "playwright/test";
 import { remeasureBottomBarTargets } from "../scripts/liveQaA11y.mjs";
 import { REFERRER_SEARCH_LIMITS } from "../shared/referrerSearch";
 import { expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.RSEARCH_CAPTURE_DIR ? join(ROOT, process.env.RSEARCH_CAPTURE_DIR) : null;
@@ -186,6 +187,7 @@ async function seedPerson(context: BrowserContext, origin: string, pool: Pool, n
 async function optInViaApi(context: BrowserContext, origin: string, profile: Record<string, unknown>): Promise<void> {
   const page = await context.newPage();
   await page.goto(`${origin}/`);
+  await settleConsent(page);
   const result = await page.evaluate(async profile => {
     const response = await fetch("/api/referrer-search/visibility", {
       method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -261,6 +263,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       const adaPage = await adaContext.newPage();
       await adaPage.setViewportSize({ width: viewport.width, height: viewport.height });
       await adaPage.goto(`${origin}/settings?section=privacy`);
+      await settleConsent(adaPage);
       await expect(adaPage.getByRole("heading", { name: "Let verified employees find you" })).toBeVisible({ timeout: 20_000 });
       await adaPage.locator("#find-me-role").fill(uniqueRole);
       await adaPage.locator("#find-me-function").selectOption("Design");
@@ -285,6 +288,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       const privacyPage = await adaContext.newPage();
       await privacyPage.setViewportSize({ width: viewport.width, height: viewport.height });
       await privacyPage.goto(`${origin}/privacy`);
+      await settleConsent(privacyPage);
       await expect(privacyPage.getByText(PRIVACY_SENTENCE, { exact: true })).toBeVisible({ timeout: 20_000 });
       const privacySection = privacyPage.locator('section[aria-labelledby="policy-05"]');
       await privacySection.scrollIntoViewIfNeeded();
@@ -341,6 +345,7 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       const activeConsentCount = Array.from(latestConsent.values()).filter(value => value === 1).length;
       expect(activeConsentCount).toBeGreaterThanOrEqual(3);
       await referrerPage.goto(`${origin}/referrer-home`);
+      await settleConsent(referrerPage);
       const entry = referrerPage.getByTestId("find-candidates-entry");
       await expect(entry).toBeVisible({ timeout: 25_000 });
       // A slow count is not a failure and a failed one is not copy drift. Wait for the count, and if the entry

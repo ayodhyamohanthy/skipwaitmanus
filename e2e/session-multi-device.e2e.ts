@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { users, sessionRevocations } from "../drizzle/schema";
 import { devSignIn, expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
 if (!["localhost", "127.0.0.1"].includes(target.hostname) || target.pathname !== "/skipwait") {
@@ -35,7 +36,9 @@ for (const width of [375, 390]) {
     await phonePage.setViewportSize({ width, height: 844 });
     expect(accountSchema.parse(await (await phone.request.get("/api/dev-auth/session")).json()).account.id).toBe(account.id);
     await page.goto("/explore");
+    await settleConsent(page);
     await phonePage.goto("/explore");
+    await settleConsent(phonePage);
     await expect(page.getByRole("button", { name: "Account menu" }).first()).toBeVisible();
     await phonePage.getByRole("button", { name: "Account menu" }).first().click();
     const signedOut = phonePage.waitForResponse(response => response.url().endsWith("/api/dev-auth/logout") && response.request().method() === "POST");

@@ -446,6 +446,7 @@ Money rules in `docs/DECISIONS.md`:
 - **CLI verification:** Run the applicable headless checks immediately after implementation: `pnpm check`, focused Vitest files, lint/quality checks when configured, and `pnpm build` for runtime or bundle changes.
 - **Test-first debugging:** For business-logic defects, add an isolated failing test or reproduction script first, then make it pass without weakening its intent.
 - **Verification scripts:** Every feature and fix ships with a focused deterministic script or test that proves the changed contract. Production work also requires exact-release verification on the canonical surface.
+- **Settle the consent notice before clicking page content (CONSENT-settle, 31 Dec 2026):** a journey that clicks or hit-tests page content calls `settleConsent` from `e2e/consent.ts` first. It is settled when the app's own stored answer exists and the notice is off the screen - never when the notice merely has not rendered yet, which is how `e2e/company-seo.e2e.ts` failed twice in one minute at 02:24 on 31 Dec. A page that cannot be proved either way throws with its reading. A suite that asserts the notice appears on a first visit keeps its own dismissal and is named in `scripts/consentSettle.test.ts`.
 - **Defensive UI states:** Every product UI handles loading, zero-data/empty, error, and network-failure states explicitly.
 
 ## 6. SkipWait system overview map
