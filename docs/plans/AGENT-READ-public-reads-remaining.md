@@ -47,3 +47,4 @@ Three live, signed-out public reads that company and job pages use are still not
 ## Status
 
 - AGENT-READ-public-reads-remaining: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 Read half) on `docs/ceo-review-agent-read-public-reads-20270101`. `todo`, no build yet.
+- AGENT-READ-public-reads-remaining: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-01 — branch agent/queue/agent-read-public-reads-remaining
