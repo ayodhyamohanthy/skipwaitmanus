@@ -17,6 +17,7 @@
     "client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx",
     "client/src/pages/goal/sign-in/GoalForgotPassword.tsx",
     "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+    "client/src/pages/goal/sign-in/useConsentBand.ts",
     "client/src/pages/goal/sign-in/signInConsentBand.test.tsx",
     "docs/plans/REFER-signin-consent-band.md",
     "docs/plans/rows/1000000000000000000000000000000000000000000000000000000000000-REFER-signin-consent-band.json"

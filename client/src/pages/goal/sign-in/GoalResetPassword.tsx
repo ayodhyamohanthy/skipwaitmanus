@@ -13,10 +13,12 @@ import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { LinkPersonalPassword, PASSWORD_LINK_GOAL_LINE } from "@/components/continuity/LinkPersonalPassword";
 import { apiFetch } from "@/lib/apiFetch";
+import { cn } from "@/lib/utils";
 import { takeContinuityFragment } from "@/lib/referrerContinuityApi";
 import { referrerForgotPasswordHref, referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { seekerForgotPasswordHref, seekerSignInHref } from "@/lib/seekerPasswordReturn";
-import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
+import { GoalAuthFrame, NETWORK_MESSAGE, SIGN_IN_COMMIT_DOCK, SIGN_IN_COMMIT_DOCK_STUCK, SIGN_IN_COMMIT_SCROLL, serverWords } from "./GoalAuthFrame";
+import { useConsentBand } from "./useConsentBand";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Set a new password and get back in." } as const;
@@ -71,6 +73,8 @@ function OrdinaryResetPassword() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // REFER-signin-consent-band: the commit dock pins only while the notice is covering the screen.
+  const banded = useConsentBand();
 
   const checkLink = useCallback(async (signal: { active: boolean }) => {
     // The confirmation endpoint validates the token; do not preflight a retired URL.
@@ -173,7 +177,12 @@ function OrdinaryResetPassword() {
             ))}
           </ul>
           {error ? <ErrorLine text={error} /> : null}
-          <GoalButton type="submit" variant="primary" className="w-full" busy={busy} busyLabel="Updating…" disabledReason={rulesPass ? undefined : "Meet the three password rules first"}>Update password</GoalButton>
+          {/* REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000):
+              the notice covers `Update password` at 390x844, 375x667, 360x640 and 320x568, so the commit
+              pays the published band and pins above the notice only while it is there. */}
+          <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn(SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+            <GoalButton type="submit" variant="primary" className={`w-full ${SIGN_IN_COMMIT_SCROLL}`} busy={busy} busyLabel="Updating…" disabledReason={rulesPass ? undefined : "Meet the three password rules first"}>Update password</GoalButton>
+          </div>
         </form>
       </GoalNextStep>
     );

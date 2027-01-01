@@ -114,6 +114,40 @@ function replayable(init: RequestInit | undefined): boolean {
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+/**
+ * DEPLOY-validating-503-retry-every-call-site (1 Jan 2027): the retry above only ever reached the call sites that
+ * import apiFetch - eighteen of them, against two hundred and seventy-four that call fetch directly. A form POST
+ * answered 503 in the boot window is lost at every one of those, which is the defect the retry was written for.
+ * Editing two hundred call sites is not the fix; wrapping the one function they all call is. `installValidatingRetry`
+ * puts the same one retry, under the same conditions, in front of every fetch on the page.
+ */
+const RETRY_WRAPPED = Symbol.for("skipwait.validatingRetryInstalled");
+
+function retryWrapperInstalled(): boolean {
+  const current = globalThis.fetch as unknown as Record<symbol, unknown> | undefined;
+  return typeof globalThis.fetch === "function" && current?.[RETRY_WRAPPED] === true;
+}
+
+/**
+ * Installs the validating-503 retry on globalThis.fetch once per page. Idempotent: a second call is a no-op, so a
+ * double import cannot stack two retries. `apiFetch` reads the same mark and leaves the retry to the wrapper, so a
+ * request is sent at most twice however it was made.
+ */
+export function installValidatingRetry(): void {
+  const base = globalThis.fetch;
+  if (typeof base !== "function" || retryWrapperInstalled()) return;
+  const wrapped = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+    const first = await base(input, init);
+    if (!replayable(init) || init?.signal?.aborted) return first;
+    if (!await isStillValidating(first)) return first;
+    await wait(retryAfterMs(first));
+    if (init?.signal?.aborted) return first;
+    return base(input, init);
+  };
+  (wrapped as unknown as Record<symbol, unknown>)[RETRY_WRAPPED] = true;
+  globalThis.fetch = wrapped as typeof fetch;
+}
+
 /** Same signature and result as fetch; records outage-shaped failures. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   const [input, init] = args;
@@ -125,8 +159,9 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
     throw error;
   }
   inspect(response, input, init);
-  // DEPLOY-validating-503-retry: one retry, and only when the API says it is still validating.
-  if (replayable(init) && !init?.signal?.aborted && await isStillValidating(response)) {
+  // DEPLOY-validating-503-retry: one retry, and only when the API says it is still validating. When the page-wide
+  // wrapper is installed it has already made that retry, and doing it again here would send the request three times.
+  if (!retryWrapperInstalled() && replayable(init) && !init?.signal?.aborted && await isStillValidating(response)) {
     await wait(retryAfterMs(response));
     if (init?.signal?.aborted) return response;
     try {

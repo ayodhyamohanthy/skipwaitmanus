@@ -327,7 +327,10 @@ test("RSEARCH-release: real-server seeker opt-in, referrer search/interest and s
       expect(accessVerdict.status(), "the stepped-up referrer's /access").toBe(200);
       const verdictBody = (await accessVerdict.json()) as { verifiedCompanyAccess?: boolean; codeRequired?: boolean; referrerSearchAvailable?: boolean };
       expect(verdictBody.verifiedCompanyAccess, "the referrer is verified at its seeded company").toBe(true);
-      expect(verdictBody.codeRequired, "the referrer's own step-up proof passes the session gate").not.toBe(true);
+      // RSEARCH-assert-the-value (owner, 1 Jan 2027): `.not.toBe(true)` passed when the field was absent altogether, and
+      // /access omits it whenever the gate leaves no boolean - so this assertion was green while proving nothing, which is
+      // why the 403 row stayed ambiguous. It now requires the value the passing case actually produces.
+      expect(verdictBody.codeRequired, "the referrer's own step-up proof passes the session gate").toBe(false);
       expect(verdictBody.referrerSearchAvailable, "the entry mounts for this viewer").toBe(true);
 
       const referrerPage = await referrerContext.newPage();
