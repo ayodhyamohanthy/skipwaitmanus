@@ -28,6 +28,7 @@ describe("directory list cache", () => {
     expect(await cache.get()).toBe("load-1");
     expect(load).toHaveBeenCalledTimes(1);
     expect(cache.state().hits).toBe(1);
+    // Exactly at the bound is no longer "younger than the bound".
     c.advance(1);
     expect(await cache.get()).toBe("load-2");
     expect(load).toHaveBeenCalledTimes(2);

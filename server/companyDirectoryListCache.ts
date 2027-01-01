@@ -90,7 +90,9 @@ export function createDirectoryListCache<T>(options: {
 
   return {
     async get(): Promise<T> {
-      if (entry && ageOf(entry.atMs) <= maxAgeMs) {
+      // Strictly younger than the bound: a copy exactly at the bound is no longer served, which is what "younger than
+      // maxAgeMs" says and what the tests pin at 59_999 against 60_000.
+      if (entry && ageOf(entry.atMs) < maxAgeMs) {
         hits += 1;
         return entry.value;
       }
