@@ -8,25 +8,26 @@
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
+import { useLocation } from "wouter";
 import { BothRolesSessionPrompt } from "./BothRolesSheet";
 
 /**
- * Routes that already ask for a work email, that a signed-out person is on their way through, or
- * that own their own sheet: /ask is the composer, which offers this same sheet after a send. Asking
- * there would be the same question twice on one screen, and it would land on the ask-flow work in
- * flight.
+ * The one surface this mounts on (owner, 1 Jan 2027): "/" is where a signed-in person lands - Home
+ * renders the account router (HomeSignedIn) for them - so the offer arrives on the page they came to
+ * rather than over a page they chose on purpose. The first shape here was a quiet list of routes to
+ * stay off (/verify, /sign-in, /refer, /start, /reset-password, /ask), and that was the wrong shape:
+ * every route added to the list was evidence the mount was too broad, and a modal over /settings the
+ * moment someone signs in interrupts a person who went somewhere deliberately to ask about a
+ * different place. A prompt about where you work belongs where you would use it.
  */
-const QUIET_PREFIXES = ["/verify", "/sign-in", "/refer", "/start", "/reset-password", "/ask"] as const;
-
-function onQuietRoute(): boolean {
-  if (typeof window === "undefined") return true;
-  const path = window.location.pathname;
-  return QUIET_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
-}
+const LANDING_ROUTE = "/";
 
 export function FirstSessionReferrerPrompt() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  if (!BOTH_ROLES_PROMPT || !isLoaded || !isSignedIn || onQuietRoute()) return null;
+  // Subscribed rather than read once: a person who signs in on /sign-in is redirected to /, and this
+  // mount is a sibling of the router, so nothing else re-renders it on that navigation.
+  const [path] = useLocation();
+  if (!BOTH_ROLES_PROMPT || !isLoaded || !isSignedIn || path !== LANDING_ROUTE) return null;
   return <BothRolesSessionPrompt fetchToken={fetchToken} />;
 }
