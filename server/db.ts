@@ -131,6 +131,7 @@ import { BlockedPersonalLinkError, PERSONAL_LINK_UNAVAILABLE, blockedCounterpart
 import { assertNotOwnEmployer, drizzleOwnEmployerStore } from "./ownEmployerGuard";
 import { isHiddenFromEmployer, isOwnEmployerForTalent, isSameEmployerDomain, normalizeCompanyText, normalizeEmployerDomain, talentEmployerIdentityOf, type TalentEmployerIdentity, type TalentHideFacts, type TalentWorkFacts } from "../shared/ownEmployer";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
+import { poolPlanFromEnv, poolPlanLogLine } from "./dbPoolSizing";
 import { notifyColleaguesOfReleasedRequest, enqueueReferrerNotificationPushTx, insertedPushNotificationId, pushPairBlockedTx } from "./poolNudges";
 import { enqueuePushNotificationTx, revokePushBindingsTx } from "./pushNotificationStore";
 import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
@@ -299,14 +300,21 @@ let _jobDb: ReturnType<typeof drizzle> | null = null;
  * answered in 0.1 s, and search took 6.4 s under thirty concurrent queries. A job that can only starve itself is a job
  * that cannot take the site down with it, so jobs get their own small pool and their own drizzle instance.
  */
-export const JOB_POOL_CONNECTION_LIMIT = 3;
-export const JOB_POOL_QUEUE_LIMIT = 6;
+// POOL-sizing (2 Jan 2027): these limits are derived from what a page actually costs, not chosen. One production page
+// load makes 17 API calls with about five in flight at once, so a job pool of three connections plus a queue of six -
+// nine acquisitions - was overflowed by two visitors. dbPoolSizing.ts holds the arithmetic (database ceiling divided by
+// the containers the platform may run, minus a reserve, split between the request path and the jobs) and the log line
+// that states whether the ceiling it used was configured or assumed.
+export const POOL_PLAN = poolPlanFromEnv();
+export const JOB_POOL_CONNECTION_LIMIT = POOL_PLAN.jobConnections;
+export const JOB_POOL_QUEUE_LIMIT = POOL_PLAN.jobQueue;
+export const REQUEST_POOL_CONNECTION_LIMIT = POOL_PLAN.requestConnections;
 /**
  * How many waiters the request pool will queue before refusing. mysql2 has no acquisition timeout, so this is the
  * bound that exists: past it, a request is answered with an error immediately instead of queueing behind work it will
  * never see start. `isPoolQueueFull` names that error so the caller can answer 503 rather than 500.
  */
-export const REQUEST_POOL_QUEUE_LIMIT = 20;
+export const REQUEST_POOL_QUEUE_LIMIT = POOL_PLAN.requestQueue;
 
 /**
  * A query that is sent and never returns hangs its caller exactly like an acquisition that never completes. MySQL 8
@@ -475,11 +483,14 @@ async function openPool(limits: { connectionLimit: number; queueLimit: number })
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      const connection = await openPool({ connectionLimit: 10, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
+      const connection = await openPool({ connectionLimit: REQUEST_POOL_CONNECTION_LIMIT, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
       watchPoolAcquire(connection);
+      // POOL-sizing: the plan is printed once, when the request pool opens, so the numbers a refusal is measured
+      // against are in the process's own log and not only in this file.
+      console.log(poolPlanLogLine(POOL_PLAN));
       // Warm every connection the pool may hold, in the background: a cold container should not be opening
       // connections while the first visitors arrive (best effort, never blocks or fails startup).
-      void warmPool(connection, 10);
+      void warmPool(connection, REQUEST_POOL_CONNECTION_LIMIT);
       _db = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
     } catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
