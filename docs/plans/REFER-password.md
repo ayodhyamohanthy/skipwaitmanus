@@ -54,3 +54,4 @@ On origin/main `0065ad127c`, clearing storage and signing in through "Sign in wi
 ## Status
 
 - REFER-password: registered by CEO review (D-085, D-515 stand-in, referrer journey: sign-in, review, accept) on `docs/ceo-review-refer-password-20270101`. `todo`, no claim or build yet.
+- REFER-password: in progress — DeepSeek V4.1 Flash · fa62 — 2027-01-01 — branch agent/queue/refer-password.
