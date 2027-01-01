@@ -70,12 +70,32 @@ export function classifyShard(report) {
       reason: `every one of the ${failures.length} failed journeys came from a server that never started (${example}); this shard has no verdict about the site`,
     };
   }
+  // GATE-not-every-red-is-an-assertion (1 Jan 2027): the first version called every non-fixture failure "an assertion",
+  // and run 53083851124 showed what that costs - 10 of 12 failures in shard 4 were `net::ERR_BLOCKED_BY_CLIENT` on a
+  // navigation, which is a browser refusing a request rather than a test asserting something about the page. The count
+  // is the same either way, but a reader decides what to fix from the words, so the words now name the class.
+  const other = failures.filter(message => fixtureSignature(message) === null);
+  const blocked = other.filter(message => BLOCKED_BY_CLIENT.test(message));
+  const assertions = other.length - blocked.length;
+  const parts = [];
+  if (assertions > 0) parts.push(`${assertions} on an assertion`);
+  if (blocked.length > 0) parts.push(`${blocked.length} with the browser refusing a navigation (${firstLine(blocked[0])})`);
+  if (matched.length > 0) parts.push(`${matched.length} from a server that never started`);
   return {
     kind: "journeys",
     failures: failures.length,
     fixture: matched.length,
-    reason: `${failures.length} journeys failed, ${failures.length - matched.length} of them on an assertion`,
+    blocked: blocked.length,
+    reason: `${failures.length} journeys failed: ${parts.join(", ")}`,
   };
+}
+
+/** A navigation the browser itself refused: not a fixture server, and not an assertion about the page either. */
+export const BLOCKED_BY_CLIENT = /net::ERR_BLOCKED_BY_CLIENT/;
+
+/** The first line of an error, trimmed, so a reason stays one line in the evidence. */
+export function firstLine(message) {
+  return String(message ?? "").split("\n")[0].slice(0, 120);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

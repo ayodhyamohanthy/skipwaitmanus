@@ -62,4 +62,18 @@ describe("GATE-harness-failure: a server that never started is not a broken site
     };
     expect(failureMessages(mixed)).toHaveLength(1);
   });
+
+  // GATE-not-every-red-is-an-assertion (1 Jan 2027): run 53083851124's shard 4 had 10 failures the browser caused by
+  // refusing a navigation, and the reason string called all of them assertions. The count is the same; the words are
+  // what a reader fixes from.
+  it("names a refused navigation as one, not as an assertion", () => {
+    const blocked = "Error: page.goto: net::ERR_BLOCKED_BY_CLIENT at http://127.0.0.1:3101/explore\nCall log:\n  - navigating to \"http://127.0.0.1:3101/explore\"";
+    const result = classifyShard(report([blocked, blocked, assertion]));
+    expect(result.kind).toBe("journeys");
+    expect(result.failures).toBe(3);
+    expect(result.blocked).toBe(2);
+    expect(result.reason).toContain("2 with the browser refusing a navigation");
+    expect(result.reason).toContain("1 on an assertion");
+    expect(result.reason).not.toContain("3 of them on an assertion");
+  });
 });
