@@ -17,6 +17,15 @@ import { GoalField, GoalTextInput } from "./GoalField";
 
 type Sent = { challengeId: string; email: string };
 
+// REFER-stepup-band (D-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999998):
+// on a first-visit phone the pinned cookie notice covers the step-up's one black commit. The notice publishes
+// the space it covers as `--sw-consent-height`; both sections collapse their vertical spacing by that band,
+// pay it as their bottom reserve and give their primary controls its scroll margin. Every expression resolves
+// to today's value at a 0px band, so a returning visitor's layout is unchanged.
+const STEP_UP_SECTION = "g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12 max-gdesk:gap-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pt-[max(0px,calc(2rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[calc(2rem+var(--sw-consent-height,0px))]";
+const STEP_UP_HEADER = "grid gap-2 max-gdesk:gap-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]";
+const STEP_UP_COMMIT = "max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
+
 export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
   const { userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
@@ -106,8 +115,8 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
 
   if (renewal === "needed") {
     return (
-      <section data-skipwait-screen="referrer-work-email-renewal" aria-labelledby={`${emailId}-title`} className="g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12">
-        <div className="grid gap-2">
+      <section data-skipwait-screen="referrer-work-email-renewal" aria-labelledby={`${emailId}-title`} className={STEP_UP_SECTION}>
+        <div className={STEP_UP_HEADER}>
           <p className="flex items-center gap-2 text-g-meta text-g-ink-3"><BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />Verified at {company}</p>
           <h2 id={`${emailId}-title`} className="text-g-heading text-g-ink">Confirm you still work at {company}.</h2>
           <p className="text-g-body text-g-ink-2">We&apos;ll email a one-click link to your work email. Tapping it confirms you still work there; your requests and history stay as they are.</p>
@@ -115,7 +124,7 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
         {renewalSent ? <p role="status" className="text-g-small text-g-ink-2">Check your work email for the one-click link. It works once and expires in 10 minutes.</p> : null}
         {renewalError ? <p role="alert" className="rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{renewalError}</p> : null}
         <div className="flex flex-wrap items-center gap-2">
-          <GoalButton type="button" variant="primary" busy={renewalBusy} busyLabel="Sending link" onClick={() => { void sendRenewalLink(); }}>{renewalSent ? "Send the link again" : "Email me a confirmation link"}</GoalButton>
+          <GoalButton type="button" variant="primary" busy={renewalBusy} busyLabel="Sending link" className={STEP_UP_COMMIT} onClick={() => { void sendRenewalLink(); }}>{renewalSent ? "Send the link again" : "Email me a confirmation link"}</GoalButton>
           <GoalButton type="button" variant="ghost" onClick={() => { setRenewal("code"); setRenewalError(""); }}>Use a code instead</GoalButton>
         </div>
       </section>
@@ -123,8 +132,8 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
   }
 
   return (
-    <section data-skipwait-screen="referrer-step-up" aria-labelledby={`${emailId}-title`} className="g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12">
-      <div className="grid gap-2">
+    <section data-skipwait-screen="referrer-step-up" aria-labelledby={`${emailId}-title`} className={STEP_UP_SECTION}>
+      <div className={STEP_UP_HEADER}>
         <p className="flex items-center gap-2 text-g-meta text-g-ink-3"><BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />Verified at {company}</p>
         <h2 id={`${emailId}-title`} className="text-g-heading text-g-ink">Confirm you still work at {company} with a code to your work email.</h2>
         <p className="text-g-body text-g-ink-2">Your requests and history stay as they are. The code works for this sign-in only.</p>
@@ -134,7 +143,7 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
           <GoalField label="Work email" htmlFor={emailId} hint={{ icon: Mail, text: `@${access.domain}`, tone: "muted" }} error={error || undefined}>
             <GoalTextInput id={emailId} type="email" inputMode="email" autoComplete="email" value={email} invalid={Boolean(error)} onChange={event => setEmail(event.target.value)} placeholder={`you@${access.domain}`} />
           </GoalField>
-          <GoalButton type="submit" variant="primary" busy={busy === "send"} busyLabel="Sending code">Send code</GoalButton>
+          <GoalButton type="submit" variant="primary" busy={busy === "send"} busyLabel="Sending code" className={STEP_UP_COMMIT}>Send code</GoalButton>
         </form>
       ) : (
         <form className="grid gap-4" onSubmit={confirm} noValidate>
@@ -143,7 +152,7 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
             <GoalTextInput id={codeId} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} invalid={Boolean(error)} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" />
           </GoalField>
           <div className="flex flex-wrap items-center gap-2">
-            <GoalButton type="submit" variant="primary" busy={busy === "confirm"} busyLabel="Confirming" disabledReason={confirmed ? "Confirmed" : undefined}>Confirm</GoalButton>
+            <GoalButton type="submit" variant="primary" busy={busy === "confirm"} busyLabel="Confirming" className={STEP_UP_COMMIT} disabledReason={confirmed ? "Confirmed" : undefined}>Confirm</GoalButton>
             <GoalButton type="button" variant="ghost" onClick={() => { setSent(null); setError(""); }}>Use another address</GoalButton>
             <GoalButton type="button" variant="ghost" onClick={() => { void send(); }} disabledReason={busy ? "Sending" : undefined}>Send a new code</GoalButton>
           </div>

@@ -23,27 +23,13 @@ import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@
 import { ReferrerFears, ReferrerFearsLines, ReferrerFearsMarks } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 import { safeReturnTo } from "@/lib/referrerSignIn";
+import { cn } from "@/lib/utils";
+import { SIGN_IN_COMMIT_DOCK, SIGN_IN_COMMIT_DOCK_STUCK, SIGN_IN_COMMIT_SCROLL } from "./GoalAuthFrame";
+import { useConsentBand } from "./useConsentBand";
+import { rememberGoalWorkEmail } from "./referrerWorkEmailHandoff";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
 const REFERRER_DEFAULT_RETURN_TO = "/referrer-setup";
-
-/** Same keys WorkEmailSignIn and GoalOtpSignIn write; /referrer's enrollment effect reads them (D-990 / D-064). */
-const EMPLOYEE_SIGN_IN_EMAIL_KEY = "skipwait:employee-sign-in-email";
-const COVERAGE_INVITE_KEY = "skipwait:company-coverage-invite";
-
-/** D-990 / D-064: hand the verified work email and the door returnTo's coverage invite to /referrer's enrollment effect. */
-function rememberGoalWorkEmail(email: string): void {
-  if (typeof window === "undefined") return;
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) return;
-  try {
-    window.sessionStorage.setItem(EMPLOYEE_SIGN_IN_EMAIL_KEY, normalized);
-    const returnTo = new URLSearchParams(window.location.search).get("returnTo") ?? "";
-    const invite = new URLSearchParams(returnTo.split("?")[1] ?? "").get("invite")?.trim();
-    if (invite) window.sessionStorage.setItem(COVERAGE_INVITE_KEY, invite);
-    else window.sessionStorage.removeItem(COVERAGE_INVITE_KEY);
-  } catch { /* storage is best effort; the sign-in still stands */ }
-}
 
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
@@ -68,6 +54,9 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
   const passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn();
   const passkeyPrimary = passkeyLeading && passkeyReady;
   const passkeySignedIn = () => { rememberGoalWorkEmail(rememberedSignInEmail("referrer") || email); recordReferDoorSignInFinish(); if (onSignedIn) onSignedIn(); else window.location.reload(); };
+  // REFER-signin-consent-band: whether a notice is covering the screen right now; the commit dock
+  // pins only while it is, so a returning visitor's layout is unchanged.
+  const banded = useConsentBand();
 
   const send = async () => {
     if (busy) return;
@@ -159,9 +148,15 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
         {!passkeyLeading ? <ReferrerPasskeyButton enabled={passkeyReady} onSignedIn={passkeySignedIn} /> : null}
         {remembered ? <button type="button" className="g-hit mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
+        {/* REFER-signin-consent-band (D-1000000000000000000000000000000000000000000000000000000000000):
+            on a first-visit phone the cookie notice covers the foot of the screen, which on this stage is
+            `Send my code`. The dock pays the published band as its reserve and, only while a notice is
+            actually there, pins the commit above it. With no notice it is today's row, unchanged. */}
+        <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+          <GoalButton variant={passkeyPrimary ? "outline" : "primary"} className={cn(compact && "w-full", SIGN_IN_COMMIT_SCROLL)} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton>
+        </div>
         {compact ? <ReferrerFearsMarks /> : null}
-        {passwordEveryoneEnabled ? <button type="button" className="g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
+        {passwordEveryoneEnabled ? <button type="button" className={`g-hit mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2 ${SIGN_IN_COMMIT_SCROLL}`} onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );
   }
@@ -180,9 +175,11 @@ export function GoalReferrerCodeForm({ returnTo, onSignedIn, compact = false, pa
       </div>
       <GoalCodeHelp resendIn={resendIn} resending={resending} onResend={() => { void resend(); }} />
       {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <GoalButton variant="primary" busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
-        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
+      {/* REFER-signin-consent-band: the code stage's commit (`Verify & sign in`) gets the same dock as the
+          email stage, so it clears the notice on a first-visit phone; `Change email` stays beside it. */}
+      <div data-signin-commit-dock data-consent-banded={banded ? "" : undefined} className={cn("mt-4 flex flex-wrap gap-2", SIGN_IN_COMMIT_DOCK, banded && SIGN_IN_COMMIT_DOCK_STUCK)}>
+        <GoalButton variant="primary" className={SIGN_IN_COMMIT_SCROLL} busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
+        <GoalButton variant="outline" className={SIGN_IN_COMMIT_SCROLL} onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
       </div>
     </div>
   );

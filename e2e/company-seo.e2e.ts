@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 import { expect, test, type Page, type TestInfo } from "playwright/test";
-import { dismissConsentBanner } from "./consent";
+import { settleConsent } from "./consent";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "../server/companySeoSnapshot";
 import { COMPANY_SEO_ENABLED, companySeoDocumentSchema } from "../shared/companySeo";
 import { renderCompanySeoHtml } from "../shared/companySeoHtml";
@@ -378,7 +378,7 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
   await page.goto(`/explore/${slugs.hidden}`);
   // The consent notice covers page content until it is answered, so the marker hit-test below needs the page a real
   // visitor has after answering it - not a bare page. It mounts once above every route and remembers the answer.
-  await dismissConsentBanner(page);
+  await settleConsent(page);
   await expect(page.getByText("This door doesn’t lead anywhere.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,follow");
 
@@ -437,7 +437,7 @@ test("hidden, empty, failing and expired doors explain themselves without a dead
     await expect(marker).toBeVisible();
     // Answered above, and answered again here for the width that reloads first: the hit test below is only honest
     // when nothing of the notice is left over the page.
-    await dismissConsentBanner(page);
+    await settleConsent(page);
     // Visible is not enough at 390: a line pushed out of the section or overlapped by the ask bar reads as absent.
     const markerBox = await marker.boundingBox();
     expect(markerBox).not.toBeNull();

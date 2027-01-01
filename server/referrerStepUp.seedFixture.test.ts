@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), getDb: async () => undefined }));
 
-import { isLocalSeedHarness, stepUpSeededReferrer, SEED_ACCOUNTS } from "../scripts/seed-test-accounts";
+import { isLocalSeedHarness, sendStepUpCodeWithCooldown, stepUpSeededReferrer, SEED_ACCOUNTS } from "../scripts/seed-test-accounts";
 import { registerReferrerStepUpRoutes, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
 import { createMemoryStepUpStore, type StepUpProfile } from "./referrerStepUp";
 import type { GateIdentity, ReferrerSessionGateDeps } from "./referrerSessionGate";
@@ -198,5 +198,51 @@ describe("the harness is local-only and cannot change production authorization",
     };
     for (const dir of ["server", "shared", "client/src"]) walk(join(root, dir));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("the seeder waits out the limiter's own cooldown instead of failing the server start", () => {
+  const refusal = (retryAfterSeconds?: number) => ({ status: 429, ok: false, body: { code: "step_up_rate_limited", ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) } });
+  const accepted = { status: 200, ok: true, body: { challengeId: "ch-1" } };
+
+  it("asks again after the seconds the refusal names, and the second answer is the seed's answer", async () => {
+    const replies = [refusal(12), accepted];
+    const post = vi.fn(async () => replies.shift()!);
+    const waited: number[] = [];
+    const logged: string[] = [];
+    const sent = await sendStepUpCodeWithCooldown(post, "/api/referrer/step-up/send", { email: "qa.referrer@acme.example" }, message => logged.push(message), async ms => { waited.push(ms); });
+    expect(sent).toEqual(accepted);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(waited).toEqual([12_250]);
+    expect(logged[0]).toContain("asked for 12s");
+  });
+
+  it("does not wait on a refusal that is not the cooldown, and does not retry it", async () => {
+    const other = { status: 429, ok: false, body: { code: "step_up_too_many", retryAfterSeconds: 600 } };
+    const post = vi.fn(async () => other);
+    const waited: number[] = [];
+    expect(await sendStepUpCodeWithCooldown(post, "/p", { email: "a@b.example" }, () => undefined, async ms => { waited.push(ms); })).toEqual(other);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(waited).toEqual([]);
+  });
+
+  it("asks twice at most, and a second refusal is the answer the seed reports", async () => {
+    const post = vi.fn(async () => refusal(30));
+    const waited: number[] = [];
+    expect(await sendStepUpCodeWithCooldown(post, "/p", { email: "a@b.example" }, () => undefined, async ms => { waited.push(ms); })).toEqual(refusal(30));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(waited).toEqual([30_250]);
+  });
+
+  it("caps the wait so a refusal naming an hour cannot hang a server start, and assumes 30s when none is named", async () => {
+    const post = vi.fn(async () => refusal(3600));
+    const waited: number[] = [];
+    await sendStepUpCodeWithCooldown(post, "/p", { email: "a@b.example" }, () => undefined, async ms => { waited.push(ms); });
+    expect(waited).toEqual([35_000]);
+
+    const unnamed = vi.fn(async () => refusal());
+    const second: number[] = [];
+    await sendStepUpCodeWithCooldown(unnamed, "/p", { email: "a@b.example" }, () => undefined, async ms => { second.push(ms); });
+    expect(second).toEqual([30_250]);
   });
 });

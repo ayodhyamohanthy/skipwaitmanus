@@ -530,6 +530,27 @@ export function exploreSearchField(page: Page) {
     .or(page.locator('input[type="search"]')).first();
 }
 
+/**
+ * BUG-7816: /jobs picks its filter layout with useIsDesktop's "(min-width: 641px)"
+ * (client/src/components/goal/useIsDesktop.ts). Below it a Filters button opens a sheet; from it up the fields
+ * render inline (role group "Filter jobs") beside "Reset filters", with no sheet and no aria-haspopup trigger.
+ * Every iPad is the inline layout, so the tablet leg had no sheet to open.
+ */
+export const JOBS_FILTERS_INLINE_MIN_WIDTH = 641;
+/** The sheet trigger's accessible name, with or without its active-count badge ("Filters 2"); never "Reset filters". */
+export const JOBS_FILTERS_TRIGGER_NAME = /^filters\b/i;
+export type JobsFiltersLayout = { layout: "sheet" } | { layout: "inline" } | { layout: "missing"; reason: string };
+
+/** Which filter layout the device got: the sheet wherever its trigger shows, inline only at a desktop width. */
+export function jobsFiltersLayout(reading: { triggerVisible: boolean; inlineFieldsVisible: boolean; viewportWidth: number }): JobsFiltersLayout {
+  if (reading.triggerVisible) return { layout: "sheet" };
+  if (reading.inlineFieldsVisible && reading.viewportWidth >= JOBS_FILTERS_INLINE_MIN_WIDTH) return { layout: "inline" };
+  if (reading.inlineFieldsVisible) {
+    return { layout: "missing", reason: `the filters render inline at ${reading.viewportWidth}px, below the ${JOBS_FILTERS_INLINE_MIN_WIDTH}px breakpoint where the page uses the sheet, and there is no Filters control` };
+  }
+  return { layout: "missing", reason: `no Filters control and no inline filters at ${reading.viewportWidth}px` };
+}
+
 export type JourneyResult = { failure: Error | null; leftovers: string[]; requestId: number | null };
 
 /**
@@ -837,10 +858,48 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
           // ("Filters 2") that a strict name match would miss. The label and text are fallbacks, and a miss reports the
           // candidates the page actually had instead of costing another device round trip to find out.
           const filters = page.locator('[aria-haspopup="dialog"]').first()
-            .or(page.getByRole("button", { name: /filter/i }).first())
+            .or(page.getByRole("button", { name: JOBS_FILTERS_TRIGGER_NAME }).first())
             .or(page.getByText(/^Filters$/).first());
-          const found = await filters.waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false);
-          if (!found) {
+          // BUG-7816: from 641 CSS px up (every tablet) /jobs renders the fields inline with no sheet and no trigger, and
+          // the old /filter/i name fallback tapped "Reset filters" there. So the step reads which layout the device got
+          // before it looks for a sheet. CSS, not the role engine (see the sheet locator below for why).
+          const inlineFields = page.locator('[role="group"][aria-label="Filter jobs"]').first();
+          const found = await filters.or(inlineFields).first().waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false);
+          const reading = {
+            triggerVisible: found && await filters.isVisible().catch(() => false),
+            inlineFieldsVisible: found && await inlineFields.isVisible().catch(() => false),
+            viewportWidth: await page.evaluate(() => window.innerWidth).catch(() => 0),
+          };
+          const decision = jobsFiltersLayout(reading);
+          if (decision.layout === "inline") {
+            // The same touch-target reading the sheet takes, over the inline group. Nothing is tapped: tapping would
+            // change the results, and the inline layout has no sheet whose focus trap, lock or return could be read.
+            const inlineControls = await inlineFields.evaluate(root => Array.from(root.querySelectorAll("button,[role=combobox],input[type=checkbox],[role=checkbox],select")).map(node => {
+              const target = node.matches("input[type=checkbox],[role=checkbox]") ? (node.closest("label") ?? node.parentElement ?? node) : node;
+              const box = target.getBoundingClientRect();
+              return {
+                label: (node.getAttribute("aria-label") || node.textContent || node.getAttribute("name") || "").trim().slice(0, 32),
+                w: Math.round(box.width), h: Math.round(box.height), visible: box.width > 0 && box.height > 0,
+              };
+            })).catch(() => []);
+            const inlineVisible = inlineControls.filter(control => control.visible);
+            const inlineSmall = inlineVisible.filter(control => control.w < 44 || control.h < 44);
+            const inlineShot = await page.screenshot({ path: info.outputPath("jobs-filters-inline.png"), fullPage: false, timeout: 20_000 })
+              .catch(() => null);
+            if (inlineShot) await info.attach("jobs-filters-inline", { body: inlineShot, contentType: "image/png" });
+            measured.taken.push(
+              { name: "jobs-filters.layout", value: "inline" },
+              { name: "jobs-filters.viewport_width", value: reading.viewportWidth },
+              { name: "jobs-filters.controls_visible", value: inlineVisible.length },
+              { name: "jobs-filters.controls_under_44", value: inlineSmall.length, detail: inlineSmall.map(c => `${c.label} ${c.w}x${c.h}`).join(" | ") || undefined },
+              { name: "jobs-filters.page_errors", value: pageErrors },
+            );
+            measured.unverified.push(`jobs-filters: ${info.project.name} renders the /jobs filters inline at ${reading.viewportWidth}px (the page uses the sheet only below ${JOBS_FILTERS_INLINE_MIN_WIDTH}px), so the sheet's focus trap, scroll lock and focus return have no reading on this device`);
+            if (inlineVisible.length === 0) throw new Error(`jobs filters inline: the "Filter jobs" group showed no visible control at ${reading.viewportWidth}px`);
+            if (pageErrors > 0) throw new Error(`jobs filters inline: ${pageErrors} page error(s)`);
+            return;
+          }
+          if (decision.layout === "missing") {
             const candidates = await page.evaluate(() => Array.from(document.querySelectorAll("button,a,[role=button],[aria-haspopup]")).map(node => {
               const box = node.getBoundingClientRect();
               return {
@@ -871,8 +930,12 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
             if (leftTheRoute) {
               throw new Error(`the app left /jobs before the filter sheet could be measured: the navigation resolved on ${landingState.url || "(no url)"} (HTTP ${landingState.status}, x-skipwait-snapshot=${landingState.snapshot || "none"}) and the page is now at ${page.url()}. This is the known WebKit bounce - seen on iOS Safari only, on the second navigation in the session, about 1.8 s into boot with the home hero and the sign-in sheet showing - not a deploy regression. No ${info.project.name} reading exists for this sheet until /jobs holds on that engine; the step stays red rather than expected-red so the day it changes is visible. The ask-and-accept journey on this device does not run while the bounce lasts - it is unreachable, not skipped - so its absence from this run is the bounce, not a passing journey. The page had ${JSON.stringify(candidates.slice(0, 12))}. [route record: ${navLog.slice(0, 700)}] [framenavigated: ${navEvidence.events.join(" ; ").slice(0, 400) || "none"}] [document requests: ${navEvidence.documents.join(" ; ").slice(0, 500) || "none"}] [console during the window: ${consoleTrail.join(" | ").slice(0, 400) || "none"}] [sw-signed-in: ${signedInFlag}] [service worker: ${serviceWorker}]`);
             }
-            throw new Error(`no Filters control found on /jobs; /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
+            throw new Error(`no Filters control found on /jobs (${decision.reason}); /jobs answered ${landingState.status} ${landingState.url || "(no url)"} snapshot=${landingState.snapshot || "none"}, the page is now at ${page.url()}; the page had ${JSON.stringify(candidates.slice(0, 12))}`);
           }
+          measured.taken.push(
+            { name: "jobs-filters.layout", value: "sheet" },
+            { name: "jobs-filters.viewport_width", value: reading.viewportWidth },
+          );
           const handle = await filters.elementHandle();
           const closedState = handle
             ? await handle.evaluate(node => ({ ha: node.getAttribute("aria-haspopup"), expanded: node.getAttribute("aria-expanded") }))

@@ -1,0 +1,23 @@
+{
+  "id": "AGENT-READ-public-reads-remaining",
+  "title": "Three live public reads remain invisible to assistants: GET /api/careers-site?name=&domain= (public careers-page lookup, D-432), GET /api/referral-impact (public aggregate accepted-referral count) and GET /api/jobs/:id/description (public full job description, D-465) are absent from llms.txt and llms-full.txt, and the first two are disallowed by robots.txt under Disallow: /api/ - document all three with their live limits, caches, states and response shapes in both llms files and add exact robots allows, red-first in scripts/llmsTxt.test.ts and scripts/robotsTxt.test.ts",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-READ-public-reads-remaining.md",
+  "tier": 2,
+  "lane": "agent-read-public-reads-remaining",
+  "branch": "agent/queue/agent-read-public-reads-remaining",
+  "status": "done",
+  "syncedTo": "D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "client/public/robots.txt",
+    "scripts/llmsTxt.test.ts",
+    "scripts/robotsTxt.test.ts",
+    "docs/plans/AGENT-READ-public-reads-remaining.md",
+    "docs/plans/rows/50000002-AGENT-READ-public-reads-remaining.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - agent readiness, D-443 Read half), 1 Jan 2027, origin/main 7dc427d0e2; live API/web 08:46 UTC; code, tests, rows, decisions, issues and open PR files read. Live reads: GET https://skipwait.me/api/careers-site?name=Figma&domain=figma.com -> 200 cache-control public, max-age=3600, {\"company\":{\"name\":\"Figma\",\"domain\":\"figma.com\"},\"careersUrl\":\"https://www.figma.com/careers/\",\"checkedAt\":\"2027-01-01T08:46:08.843Z\"}; GET https://skipwait.me/api/referral-impact -> 200 cache-control public, max-age=120, {\"acceptedReferrals\":7}; GET https://skipwait.me/api/jobs/950215/description -> 200 cache-control public, max-age=900, x-skipwait-description-cache: miss, {\"state\":\"available\",\"jobId\":950215,\"companyName\":\"EWOR\",\"sourceUrl\":\"https://jobs.lever.co/ewor/b63c6032-3f0a-41a9-8c11-a6d3c87118c4\",\"readAt\":\"2027-01-01T08:46:36.924Z\",\"expiresAt\":\"2027-01-01T09:01:36.924Z\",\"blocks\":[...]}; live robots.txt has Disallow: /api/ with no allow for careers-site or referral-impact (it already allows /api/jobs prefix); live llms.txt and llms-full.txt have 0 occurrences of careers-site, referral-impact, /api/jobs/:id/description or description. Code: server/careersSiteRoutes.ts:31-66 public GET, CAREERS_SITE_ENABLED true and CAREERS_SITE_RATE_LIMIT 30/min in shared/careersSite.ts:12,15, invalid query 400, unsettled null private no-store, settled public cache 3600/300, 429 with Retry-After, failure 500; server/privateReferralRoutes.ts:1578-1584 public GET /api/referral-impact, Cache-Control public max-age 120, failure 503; server/jobDescriptionRoutes.ts:20-100 public GET /api/jobs/:id/description, JOB_FULL_DESCRIPTION_ENABLED true, 60/min per IP, invalid 400, not found 404, 503/500 no-store; shared/careersSite.ts careersSiteQuerySchema/careersSiteResponseSchema; shared/jobDescription.ts jobDescriptionParamsSchema/jobDescriptionResponseSchema. Not covered (origin/main 7dc427d0e2; rows, decisions, issues and open PR files checked): AGENT-READ-robots-public-reads (1630, done) opened only public reads documented in llms.txt at that time; open PR #7809 (AGENT-READ-profile-drive-llms) covers /p/:handle, /drive/:slug and their JSON reads; open PRs #7775 (AGENT-ACT-wall-careers-picks) and #7725 (AGENT-ACT-card-validation) touch llms/robots for their own agent routes; no row, packet, decision, issue or open PR names these three reads in llms/robots. Shared files: client/public/llms.txt, client/public/llms-full.txt, client/public/robots.txt, scripts/llmsTxt.test.ts with open PRs #7775, #7725 and #7809; whoever lands second merges current main and keeps both. Fix per packet docs/plans/AGENT-READ-public-reads-remaining.md: add exact Allow: /api/careers-site$ and Allow: /api/careers-site? and Allow: /api/referral-impact$ to client/public/robots.txt keeping Disallow: /api/ and all existing lines; document the three public reads with their live limits, caches, states and shapes in llms.txt and llms-full.txt; red-first pins in scripts/llmsTxt.test.ts and scripts/robotsTxt.test.ts; no route, schema, cache, rate-limit, switch, env key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/AGENT-READ-public-reads-remaining.md."
+}

@@ -1454,14 +1454,20 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
   if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && splitLevel === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
     uncorrectedJobs = await readJobs(searchText);
-    if (uncorrectedJobs.length === 0) {
+    // SEARCH-manger-typo: a loose literal answer (jobs that match only part of the typed words, e.g.
+    // "product" from "product manger") never wins over a clear role-word typo: correct the role words and
+    // return correctedQuery with the corrected answer.
+    const looseRoleTypo = uncorrectedJobs.length > 0 && correctedRoleQuery(snapshot.companies, searchText) !== null;
+    if (uncorrectedJobs.length === 0 || looseRoleTypo) {
       // D-835: "stirpe software engineer" answers the Stripe software engineer jobs, the typed words undone by one link.
       const mixed = mixedWords ? correctedMixedCompanyQuery(snapshot.companies, searchText) : null;
       if (mixed) {
         searchText = mixed.correctedQuery;
         uncorrectedJobs = undefined;
         typo = { correctedQuery: mixed.correctedQuery };
-      } else if (!titleWords) {
+      } else if (!titleWords && correctedRoleQuery(snapshot.companies, searchText) === null) {
+        // #7865: a bare clear role-word typo ("desiner") is the role, never a company-name prefix typo
+        // ("Deliveroo"); the role correction below owns it, exactly as /api/jobs/results does (#7697).
         const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
         // #3328: a real company of exactly the typed name is never corrected into a different listed one.
         if (forgiven.correctedQuery) {

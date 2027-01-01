@@ -1,6 +1,6 @@
 // SEO-company-backend (D-430/D-537, D-452 (8)): the hourly company SEO refresh through the existing scheduler.
-// Each run takes at most 25 identities: inventory rows not refreshed for 50 minutes (oldest attempt first), then
-// listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
+// Each run takes at most COMPANY_SEO_REFRESH_BATCH identities: inventory rows not refreshed for 50 minutes (oldest
+// attempt first), then listed directory companies with no row yet. At most four read at once, each given 12 seconds. A failed or
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
 // On (COMPANY_SEO_ENABLED true, shared/companySeo.ts:10); while it is false nothing is read or written.
@@ -15,7 +15,17 @@ import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "
 import type { CompanySeoStore } from "./companySeoStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 
-export const COMPANY_SEO_REFRESH_BATCH = 25;
+/**
+ * SEO-company-capacity (owner, 1 Jan 2027): 180, not 25. A copy's validity is bounded by its own source check -
+ * validUntil = min(generatedAt, checkedAt) + COMPANY_SEO_MAX_AGE_MS - so every identity has to be re-derived inside
+ * that six-hour window or it lapses and drops out of the sitemap until the queue reaches it. At 25 an hour the cycle
+ * was 899/25 = 36 hours against a six-hour validity, so about five sixths of the directory was stale at any moment and
+ * the pages expired in waves: the sitemap served 766 companies at 19:00 on 1 Jan 2027, 735 at 19:44 and 582 at 20:44 on
+ * an unmoved build. 180 an hour holds the whole directory inside the window (180 x 6 = 1,080 against 899 companies
+ * today) with headroom for the directory to grow. Each identity is a database read of the catalog's stored jobs, not a
+ * board fetch, so the run costs query time rather than upstream requests.
+ */
+export const COMPANY_SEO_REFRESH_BATCH = 180;
 /**
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): 2, not 4. Each item is capped at 12 s, so a 25-item run is at most four
  * rounds at 4 and about thirteen at 2 - both fit the hourly window, so halving peak concurrent load on the shared
@@ -23,7 +33,10 @@ export const COMPANY_SEO_REFRESH_BATCH = 25;
  * competing with requests is the leading suspicion behind the job-detail stalls measured on 29 Dec 2026.
  */
 export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
-/** JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. */
+/**
+ * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. Kept well
+ * above the batch so the demand ranking still has a choice to make (SEO-company-capacity, 1 Jan 2027).
+ */
 export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
@@ -87,7 +100,10 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     const store = deps.store();
     // JOBS-seo-refresh-demand (owner, 29 Dec 2026): read a window wide enough to rank, then spend the batch on the pages
-    // people actually ask about. A store without the wider scan keeps the old oldest-first behaviour exactly.
+    // people actually ask about. A store without the wider scan ranks what it does have the same way - the demanded
+    // pages still lead, with the oldest-first order it returned as the tiebreak (SEO-company-capacity, 1 Jan 2027:
+    // the earlier comment here claimed the fallback kept the old order exactly, and a test passed only because the
+    // demanded page fell outside the 25-item batch, so neither the comment nor the test described the code).
     const candidates = store.listRefreshCandidates
       ? await store.listRefreshCandidates(COMPANY_SEO_REFRESH_CANDIDATES, nowMs)
       : await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);

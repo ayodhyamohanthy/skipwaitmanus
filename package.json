@@ -13,6 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "playwright test -c e2e/playwright.config.ts",
+    "worktrees:sweep": "node scripts/worktreeSweep.mjs --apply --github",
+    "worktrees:check": "node scripts/worktreeSweep.mjs --check --github",
     "quality:gate": "pnpm check && pnpm vitest run --maxWorkers=1 && pnpm build",
     "db:push": "drizzle-kit generate && drizzle-kit migrate",
     "decisions:assign": "node scripts/decision-id-assign.mjs",

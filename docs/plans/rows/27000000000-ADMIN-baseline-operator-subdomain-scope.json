@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "admin-baseline-operator-subdomain-scope",
   "branch": "agent/queue/admin-baseline-operator-subdomain-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-27000000000",
   "dependsOn": [],
   "epic": "ROADMAP",

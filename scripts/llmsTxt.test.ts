@@ -75,9 +75,12 @@ describe("llms.txt (D-443)", () => {
   it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
     const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
     expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual([
+      "/api/careers-site$",
+      "/api/careers-site?",
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs$",
       "/api/drives$",
       "/api/jobs",
       "/api/landing/wordmarks$",
@@ -88,8 +91,11 @@ describe("llms.txt (D-443)", () => {
       "/api/mcp/public$",
       "/api/opportunities$",
       "/api/public-proof$",
+      "/api/referral-impact$",
       "/api/safety-report-reasons$",
       "/api/search",
+      "/api/wall/job-markers$",
+      "/api/wall/job-markers?",
     ]);
     expect(robots).toMatch(/^Disallow: \/api\/$/m);
     for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
@@ -157,7 +163,7 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("only under that person's own live grant");
     expect(acting).toContain("pause or revoke it under /agents");
     expect(acting).toContain("sending and withdrawing referral requests, reading and replying in their accepted referral conversations, and reading and answering their \"Interested in you\" inbox through the grant surface");
-    expect(acting).toContain("confirming a held request and answering its pre-accept question");
+    expect(acting).toContain("confirming a held request and reading, asking or answering its one anonymous pre-accept question on the same rules as the person");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
     expect(line).toBeDefined();
@@ -166,8 +172,28 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("`/requests/<id>/pre-accept-question/reply`");
     expect(line).toContain("needs the `send` scope");
     expect(line).toContain("claim window is open");
-    expect(line).toContain("never asks a pre-accept question");
+    expect(line).toContain("The pre-accept question ask route covers");
+    expect(line).not.toContain("An agent never asks a pre-accept question");
     expect(line).toContain("awaitingReconfirm");
+  });
+
+  it("documents the agent pre-accept question ask route and the truthful read rule in both briefs (D-443, AGENT-ACT-pre-accept-question-ask)", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      expect(body, name).not.toContain("An agent never asks a pre-accept question");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting, name).toBeDefined();
+      expect(acting, name).toContain("confirming a held request and reading, asking or answering its one anonymous pre-accept question on the same rules as the person");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
+      expect(line, name).toBeDefined();
+      expect(line, name).toContain("`/requests/<id>/pre-accept-question`");
+      expect(line, name).toContain("The pre-accept question ask route covers `POST /api/agent/v1/requests/<id>/pre-accept-question`");
+      expect(line, name).toContain("a live grant for the claiming verified referrer asks the one anonymous question while the claim window is open");
+      expect(line, name).toContain("needs the `send` scope and a verified work email");
+      expect(line, name).toContain("reads the same exchange or the `can_ask` state (with the current `claimEventId` and `replyDeadlineAt`)");
+      expect(line, name).toContain("unverified grant owner or a non-claimant keeps the closed `unavailable` state");
+      expect(line, name).toContain("same one-question, one-reply, deadline, anonymity and idempotent replay rules as the person's panel");
+      expect(line, name).toContain("the audit log records only the outcome and the request id, never the question text");
+    }
   });
 
   it("documents the agent interests routes on the grant REST surface and their scope and auto-send rules (D-443, D-629)", () => {
@@ -563,6 +589,7 @@ describe("llms.txt (D-443)", () => {
       "/api/jobs",
       "/api/company-bonuses",
       "/api/company-demand",
+      "/api/discovered-companies/jobs",
       "/api/locations",
       "/api/locations/default",
       "/api/locations/near",
@@ -572,6 +599,7 @@ describe("llms.txt (D-443)", () => {
       "/api/landing/wordmarks",
       "/api/safety-report-reasons",
       "/api/mcp/public",
+      "/api/wall/job-markers",
     ]) {
       expect(crawlerMayRead(target), target).toBe(true);
     }
@@ -584,8 +612,74 @@ describe("llms.txt (D-443)", () => {
       "/api/privacy/requests",
       "/api/notifications",
       "/api/admin",
+      "/api/wall/careers-jobs",
+      "/api/wall/job-markers-private",
+      "/api/discovered-companies",
+      "/api/discovered-companies/jobs/extra",
     ]) {
       expect(crawlerMayRead(target), target).toBe(false);
+    }
+  });
+
+  // AGENT-READ-wall-job-markers (D-443, D-568): the public batch marker read is documented and crawler-readable.
+  it("documents the public wall job-markers read, its limits and response shape in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/wall/job-markers"));
+      expect(line, name).toBeDefined();
+      for (const detail of ["public, read-only", "public, max-age=30", "40", "markers", "url", "opportunityId", "closed or expired", "{ \"markers\": [] }", "500", "/ask?post="]) {
+        expect(line, `${name} missing ${detail}`).toContain(detail);
+      }
+      expect(line, name).toContain("no person");
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(crawlerMayRead("/api/wall/job-markers")).toBe(true);
+    expect(crawlerMayRead("/api/wall/job-markers?url=https%3A%2F%2Fexample.test%2Fjob")).toBe(true);
+    expect(crawlerMayRead("/api/wall/careers-jobs")).toBe(false);
+    expect(crawlerMayRead("/api/wall/job-markers-private")).toBe(false);
+  });
+
+  // AGENT-READ-public-reads-remaining (D-443, D-432, D-465): the public careers-site, referral-impact and
+  // job-description reads are documented with their live limits and shapes, and crawler-readable.
+  it("documents the public careers-site, referral-impact and job-description reads, their limits and shapes in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/careers-site?name=<name>&domain=<domain>"));
+      expect(line, name).toBeDefined();
+      for (const detail of [
+        "GET /api/careers-site?name=<name>&domain=<domain>",
+        "30 calls per client per minute", "Retry-After", "public, max-age=3600", "public, max-age=300", "private, no-store",
+        "careersUrl", "checkedAt", "Invalid company", "500",
+        "GET /api/referral-impact", "acceptedReferrals", "public, max-age=120", "503",
+        "GET /api/jobs/<id>/description", "60 calls per client per minute", "jobId", "companyName", "sourceUrl", "readAt",
+        "expiresAt", "blocks", "available", "unavailable", "reason", "public, max-age=<seconds left of its 15-minute read, at most 900>", "400", "404",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/careers-site\$$/m);
+    expect(robots).toMatch(/^Allow: \/api\/careers-site\?$/m);
+    expect(robots).toMatch(/^Allow: \/api\/referral-impact\$$/m);
+    expect(crawlerMayRead("/api/careers-site")).toBe(true);
+    expect(crawlerMayRead("/api/careers-site?name=Figma&domain=figma.com")).toBe(true);
+    expect(crawlerMayRead("/api/referral-impact")).toBe(true);
+    expect(crawlerMayRead("/api/jobs/950215/description")).toBe(true);
+    expect(crawlerMayRead("/api/careers-site-private")).toBe(false);
+    expect(crawlerMayRead("/api/referral-impact/private")).toBe(false);
+  });
+
+  // AGENT-READ-discovered-company-jobs (D-443, D-423, D-501): the public worldwide-company jobs read is documented
+  // in both briefs and crawler-readable at its exact path only.
+  it("documents the worldwide-company jobs read, its filters, limits and states, and allows its exact path in robots.txt", () => {
+    expect(robots).toMatch(/^Allow: \/api\/discovered-companies\/jobs\$$/m);
+    expect(crawlerMayRead("/api/discovered-companies/jobs")).toBe(true);
+    expect(crawlerMayRead("/api/discovered-companies/jobs/extra")).toBe(false);
+    expect(crawlerMayRead("/api/discovered-companies")).toBe(false);
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      expect(body, name).toContain("GET /api/discovered-companies/jobs?name=<company>&domain=<domain>");
+      expect(body, name).toContain("public, max-age=300");
+      expect(body, name).toContain("private, no-store");
+      expect(body, name).toContain("30 calls per client per minute");
+      expect(body, name).toContain("Retry-After");
+      for (const fragment of ["`q`", "`location`", "`workMode`", "`level`", "`function`", "`posted`", "`offset`", "\"listed\"", "\"none\"", "\"degraded\"", "/api/companies/<slug>/jobs"]) {
+        expect(body, `${name}: ${fragment}`).toContain(fragment);
+      }
     }
   });
 
@@ -2746,4 +2840,28 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
     expect(cost).toContain("3 free referrals a month at any level with a verified card; no carry-forward; paid plans add more.");
     expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
+});
+
+// D-443 (2), AGENT-ACT-card-validation: the agent can prepare the grant owner's free-allowance
+// card-validation hosted Chargebee page (the same step /plans offers), with the `send` scope,
+// nothing charged and card details staying on Chargebee's page. Both briefs must name the route
+// and the rule.
+describe("agent card-validation route and rule in both agent briefs (D-443 (2), AGENT-ACT-card-validation)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "names /card-validation on the agent REST surface and the hosted-page rule in %s",
+    (_name, body) => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      const routes = line!.slice(at, end).split(", ").map(token => token.replace(/`/g, "").trim());
+      expect(routes).toContain("/card-validation");
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person happens only"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("An agent with the `send` scope can prepare the free-allowance card-validation hosted Chargebee page for the grant owner");
+      expect(acting).toContain("the same `POST /api/chargebee/card-validation` step the person's `/plans` page offers");
+      expect(acting).toContain("nothing is charged, card details stay on Chargebee's page, and the agent never sees card data");
+    },
+  );
 });

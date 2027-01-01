@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import type { BrowserContext, Page } from "playwright/test";
 import { devSignIn, expect, test } from "./fixtures";
+import { settleConsent } from "./consent";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CAPTURE_DIR = process.env.FEEDBACK_CAPTURE_DIR ? join(ROOT, process.env.FEEDBACK_CAPTURE_DIR) : null;
@@ -147,6 +148,7 @@ test.describe("FEEDBACK-release on the real server and MySQL", () => {
         const page = await signIn.newPage();
         await page.setViewportSize({ width, height: HEIGHTS[width] });
         await page.goto("/settings");
+        await settleConsent(page);
         const dialog = await openFeedback(page);
         for (const state of MODAL_STATES) {
           await dialog.getByRole("radio", { name: state.label }).click();
@@ -257,6 +259,7 @@ test.describe("FEEDBACK-release on the real server and MySQL", () => {
       await adminContext.addCookies([{ name: "app_session_id", value: adminCookie, url: baseURL ?? "http://127.0.0.1:3100" }]);
       const adminPage = await adminContext.newPage();
       await adminPage.goto("/admin/feedback");
+      await settleConsent(adminPage);
       await expect(adminPage.getByRole("heading", { name: "Turn feedback into fixes." })).toBeVisible();
       // CONSENT-shell-mount: answer the shell's cookie notice so the admin captures show the page, not the notice.
       const adminNotice = adminPage.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });

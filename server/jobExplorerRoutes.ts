@@ -1,5 +1,8 @@
 // Public catalog projection only. Reads JOBS_RESULTS_V2 (true in shared/jobsResults.ts); false is the one-line rollback.
-import type { Express } from "express";
+import type { Express, Response } from "express";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
+import { markTiming } from "./_core/apiTiming";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema, withoutTrackingParams, type JobsResultsQuery } from "../shared/jobsResults";
 import { classifyDevice, classifySource, isBotUserAgent, type JourneyDevice, type JourneySource } from "../shared/journeyDimensions";
 import { incrementFunnelStep } from "./funnelCounter";
@@ -9,6 +12,18 @@ import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 type Failure = "unavailable" | "read_failed" | "invalid_response";
+
+/**
+ * POOL-queue-bound (1 Jan 2027): a refusal is the bound working, not a fault, so it is counted and answered rather than
+ * reported - and with the sentence the browser retries on, which is what makes these reads recoverable. Module scope
+ * because all three routes below answer the same refusal.
+ */
+function refusePoolBusy(res: Response, error: unknown): boolean {
+  if (!isPoolQueueFull(error)) return false;
+  notePoolBusyRefusal();
+  res.status(503).set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+  return true;
+}
 export interface JobExplorerRouteDeps {
   store: JobExplorerStore;
   enabled?: () => boolean;
@@ -95,10 +110,20 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       return res.status(status).json({ error: ERROR_MESSAGE });
     };
     try {
-      const result = jobsResultsResponseSchema.safeParse(await deps.store.results(query.data));
+      // JOBS-latency-attribution (31 Dec 2026): two marks on the existing Server-Timing header split a slow
+      // search into the read (every database hop) and the validation of the answer, so a 7.5s spike says which
+      // half spent it instead of leaving it to inference. No behaviour change: marks ride the header apiTiming
+      // already writes, and a response with no marks is byte-identical to before.
+      const readStarted = performance.now();
+      const stored = await deps.store.results(query.data);
+      markTiming(res, "jobs", performance.now() - readStarted);
+      const parseStarted = performance.now();
+      const result = jobsResultsResponseSchema.safeParse(stored);
+      markTiming(res, "parse", performance.now() - parseStarted);
       if (!result.success) return fail(500, "invalid_response");
       return res.set("Cache-Control", "public, max-age=30").json(result.data);
     } catch (error) {
+      if (refusePoolBusy(res, error)) return;
       return fail(503, error instanceof JobExplorerUnavailableError ? "unavailable" : "read_failed");
     }
   });
@@ -114,6 +139,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       const result = await deps.store.sitemapPage(page);
       return res.set("Cache-Control", "public, max-age=3600").json({ total: result.total, page, pageSize: JOB_SITEMAP_PAGE_SIZE, jobs: result.jobs });
     } catch (error) {
+      if (refusePoolBusy(res, error)) return;
       res.locals.errorReported = true;
       const context = { route: SITEMAP_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const };
       console.error("[JobsSitemap] load failed", context);
@@ -139,6 +165,7 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       }
       return res.set("Cache-Control", "public, max-age=60").json({ job });
     } catch (error) {
+      if (refusePoolBusy(res, error)) return;
       res.locals.errorReported = true;
       // The alert that found this route named no job, so the captured context carries the id: a single bad row and a
       // database blip read differently once the id is in the report.

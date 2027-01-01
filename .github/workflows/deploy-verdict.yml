@@ -1,0 +1,48 @@
+name: Deploy API verdict
+
+# DEPLOY-requested-vs-resolved witness (owner, 1 Jan 2027, ruling on PR #7849): a Deploy API run is green only
+# when it shipped the commit it was dispatched for. The comparison lives here, in its own workflow_run reader,
+# and not inside deploy-api.yml: scripts/requireGreenRelease.test.ts pins that a job in deploy-api.yml carrying
+# a require-green-release step has no `if:` beyond its needs condition, and a check inside the deploy job is
+# skipped exactly when the deploy is (run 53094223516 resolved a commit already live, skipped every job, and
+# concluded green having shipped nothing - run 53088125303 shipped a commit 24 behind the head it was
+# dispatched for and every job passed). docs/deploy-target-mismatch.md carries the evidence and the fix shape.
+#
+# This workflow never deploys and never stops a deploy. It reads the completed Deploy API run's requested head
+# and its resolve-target output ("deploy target:"), prints both with their ancestry and the live API sha, and
+# fails its own run loudly when they differ. It is raised by deploy-api.yml for every Deploy API run (shipped,
+# skipped, refused or cancelled) because a workflow_run caused by the Actions bot's own token raises no run: every
+# automatic deploy comes through `gh workflow run` with GITHUB_TOKEN (the same finding deploy-api.yml records for
+# DEPLOY-reconcile-on-deploy-completion). workflow_run stays for runs that do emit it (a manual dispatch), and a
+# person can raise it by hand with a run id.
+on:
+  workflow_run:
+    workflows: ["Deploy API (Cloudflare Containers)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Deploy API run id to judge"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Keyed on the Deploy API run it judges: two completed deploy runs never cancel each other's verdict.
+concurrency:
+  group: deploy-api-verdict-${{ inputs.run_id || github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  verdict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the shipped commit with the one the run was dispatched for
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+        run: node scripts/deployVerdict.mjs --run "$DEPLOY_RUN_ID"

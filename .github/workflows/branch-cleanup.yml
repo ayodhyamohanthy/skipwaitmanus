@@ -1,0 +1,58 @@
+name: Branch cleanup
+
+# BRANCH-HYGIENE-1 (D-205, issue #7996): scripts/branch-cleanup.mjs is the only deleter of merged
+# branches and done-task markers (agent/heartbeat/<slug>, agent/review/<slug>, agent/architect/<slug>),
+# and nothing ran it. A marker left behind after a cloud landing keeps live release light 3 ("Landed
+# cleanly", D-212) red for that release, because the landing session cannot delete refs through its
+# proxy. This runs the script hourly and on demand; the script already fails closed (retention list,
+# unreadable status/pulls/CI, protected refs, branch of a task not done, 150-deletion cap,
+# force-with-lease on the SHA it read) and this workflow adds no deletion rule of its own.
+on:
+  schedule:
+    - cron: "27 * * * *"
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Allow more than the script's 150-deletion cap, after a CEO has read the dry run (blank keeps the cap)"
+        required: false
+        default: ""
+
+concurrency:
+  group: branch-cleanup
+  cancel-in-progress: false
+
+permissions:
+  # Deleting branches on origin (git push --delete) needs contents: write.
+  contents: write
+  # The script reads every open and merged pull request (open heads and bases are kept).
+  pull-requests: read
+  # The script reads main's CI runs to keep a red main's fix-main lock.
+  actions: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Full history: the script classifies every origin branch against main and reads the row register
+      # and the retention list from origin/main.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Delete merged branches and done-task markers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLEANUP_MAX: ${{ github.event_name == 'workflow_dispatch' && inputs.max || '' }}
+        run: |
+          if [ -n "$CLEANUP_MAX" ]; then
+            node scripts/branch-cleanup.mjs --apply --max "$CLEANUP_MAX"
+          else
+            node scripts/branch-cleanup.mjs --apply
+          fi

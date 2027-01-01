@@ -117,3 +117,22 @@ describe("operator-email seeker accounts are not demand (D-900000000000)", () =>
     expect(listCoverageGaps([], requests, [])).toEqual([{ companyDomain: "acme.example", waitingRequests: 5, verifiedCoverage: 0 }]);
   });
 });
+
+describe("operator-domain subdomains are not external supply (D-900000000000000000000000000000000000000000000000000000000000000000000000000000000)", () => {
+  it("keeps a company whose only verified referrer is on an operator subdomain in the coverage gaps list", () => {
+    const operator = ["skipwait.me", "reviewer.skipwait.me"];
+    const referrers: CoverageReferrerCandidate[] = [
+      { ...base, workEmailDomain: "careers.skipwait.me" },
+      { ...base, workEmailDomain: "qa.reviewer.skipwait.me" },
+    ];
+    const requests = [
+      { companyDomain: "careers.skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "qa.reviewer.skipwait.me", status: "pending", referrerId: null },
+    ];
+    // Before the fix each operator-subdomain referrer counted as external coverage (verifiedCoverage 1, row filtered out).
+    expect(listCoverageGaps(referrers, requests, operator)).toEqual([
+      { companyDomain: "careers.skipwait.me", waitingRequests: 1, verifiedCoverage: 0 },
+      { companyDomain: "qa.reviewer.skipwait.me", waitingRequests: 1, verifiedCoverage: 0 },
+    ]);
+  });
+});

@@ -29,7 +29,9 @@ async function requestReview(fixture: Sandbox): Promise<number> {
 }
 
 test("real database completion removes both linked accounts' personal data, preserves money and counterparts, and replays once", async () => {
-  expect(ERASURE_COMPLETION_ENABLED, "Production completion remains off; only the in-process fixture opts in").toBe(false);
+  // RELEASE-nine-switches (owner, 22 Dec 2026): completion is on in the served config, so the premise is the served value.
+  // The body still exercises completion through the fixture's explicit opt-in, not through the ambient flag.
+  expect(ERASURE_COMPLETION_ENABLED, "Completion is on in the served config (wrangler.jsonc ERASURE_COMPLETION_ENABLED true since 22 Dec 2026); the fixture still opts in explicitly").toBe(true);
   const fixture = await createErasureSandbox();
   try {
     expect((await fixture.http.post("/api/privacy/requests/erasure")).status).toBe(401);

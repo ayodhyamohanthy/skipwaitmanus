@@ -4,6 +4,7 @@ import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 import type { PublicCompany } from "../shared/companies";
 import type { CompanyJobsResponse } from "../shared/jobCatalog";
+import { settleConsent } from "./consent";
 
 let preview: ViteDevServer;
 const PREVIEW_ORIGIN = "http://127.0.0.1:3187";
@@ -103,6 +104,14 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/companies/example-works/outcomes") return json({ counts: [], asOf: "2026-12-17" });
       // COMPANY-reply-signal (D-556): the company page's banded, dated reply signal; this fictional company has too few decisions.
       if (url.pathname === "/api/companies/example-works/reply-signal") return json({ signal: { state: "insufficient", asOf: "2026-12-17" } });
+      // COMPANY-response-signal (D-104): with COMPANY_RESPONSE_SIGNAL_ENABLED on - which is what production serves, and
+      // what this run now builds - the page reads the banded responsiveness signal as well as the reply signal. This
+      // fictional company has too few decisions, which the client treats as "render nothing"; answering it here keeps
+      // the unexpected-read guard meaningful instead of letting an expected read trip it.
+      if (url.pathname === "/api/companies/example-works/response-signal") return json({ signal: { state: "insufficient" } });
+      // BONUS-pages (D-590): with BONUS_PAGES_ENABLED on the page lists published referral bonuses, and none of them are
+      // this fictional company's. Empty is the honest answer, not a stand-in for a missing fixture.
+      if (url.pathname === "/api/company-bonuses") return json({ bonuses: [] });
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
       // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
@@ -116,6 +125,7 @@ for (const width of [1280, 390]) {
     });
     const section = page.getByRole("region", { name: "Jobs from the company careers site" });
     await page.goto(`${PREVIEW_ORIGIN}/explore/example-works`);
+    await settleConsent(page);
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
     await expect(section.getByText("Verified referrers have joined", { exact: true })).toBeVisible();
     // D-174 §6.6: the jobs list now hands the picked row to the composer, so the

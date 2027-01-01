@@ -11,6 +11,8 @@ import { incrementFunnelStep } from "./funnelCounter";
 import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
 
 export type SearchRouteDeps = {
   /** `correctTypos` (D-498), `locationDefault` (D-514/D-441), `offset` (SEARCH-api-paging) and `exact` (D-783) travel only when the client asked for them. */
@@ -90,6 +92,12 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
       const result = deps.reachWitness ? { ...found, discovered: withReachWitnesses(found.discovered, deps.reachWitness) } : found;
       res.set("Cache-Control", result.discoveryState === "degraded" || result.catalogState === "unavailable" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
+      // POOL-queue-bound (1 Jan 2027): a search refused by the pool answers the retryable 503 rather than a 500 - the
+      // query never ran, and "we could not search right now" is the wrong sentence for "we did not try".
+      if (isPoolQueueFull(error)) {
+        notePoolBusyRefusal();
+        return res.status(503).set("Cache-Control", "no-store").set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+      }
       if (error instanceof CompanyDirectoryUnavailableError) {
         return res.status(503).set("Cache-Control", "no-store").json({ error: error.message });
       }

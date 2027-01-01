@@ -15,7 +15,7 @@ import {
   snapshotKey,
   snapshotUsable,
 } from "./pageSnapshots";
-import { servePageSnapshot, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
+import { coalesceSnapshotWrite, servePageSnapshot, snapshotWritesInFlight, storePageSnapshot, warmDirectorySnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
 import { EMPTY_JOBS_RESULTS_FACETS } from "./jobsResults";
 
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
@@ -294,5 +294,62 @@ describe("PERF-first-api-cold-start: the directory copy", () => {
     expect(refused).toMatchObject({ stored: false, status: 500 });
     const invalid = await warmDirectorySnapshot({ store: store({}), buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage: async () => new Response(JSON.stringify({ companies: "nope" }), { status: 200 }) });
     expect(invalid).toMatchObject({ stored: false, reason: "invalid body" });
+  });
+});
+
+describe("a burst of reads writes once per source (JOBS-read-write-coalescing)", () => {
+  const page = () => new Response(goodJson(), { status: 200, headers: { "content-type": "application/json" } });
+  const context = (s: SnapshotStore) => ({ store: s, buildId: "build-1", now: () => NOW });
+  const request = (location = "India") => new Request(`https://skipwait.me/api/jobs/results?offset=0&location=${location}`);
+
+  it("turns eight concurrent reads of one source into exactly one write", async () => {
+    const s = store({});
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const gated: SnapshotStore = { ...s, async write(key, body, contentType, storedAt) { await gate; await s.write(key, body, contentType, storedAt); } };
+    const reads = Array.from({ length: 8 }, () => storePageSnapshot(request(), page(), context(gated)));
+    release();
+    const results = await Promise.all(reads);
+    expect(s.writes.map(w => w.key)).toEqual([snapshotKey("build-1", "India")]);
+    expect(results.every(stored => stored === true)).toBe(true);
+  });
+
+  it("still writes once per source when the reads are for different countries", async () => {
+    const s = store({});
+    const countries = ["India", "Canada", "Germany", "Brazil"];
+    const results = await Promise.all(countries.map(country => storePageSnapshot(request(country), page(), context(s))));
+    expect(results.every(stored => stored === true)).toBe(true);
+    expect(s.writes.map(w => w.key).sort()).toEqual(countries.map(country => snapshotKey("build-1", country)).sort());
+  });
+
+  it("does not suppress the next read: a later one writes again", async () => {
+    const s = store({});
+    await expect(storePageSnapshot(request(), page(), context(s))).resolves.toBe(true);
+    await expect(storePageSnapshot(request(), page(), context(s))).resolves.toBe(true);
+    expect(s.writes).toHaveLength(2);
+  });
+
+  it("empties the in-flight map when the write finishes or fails, so one bad write cannot wedge a source", async () => {
+    snapshotWritesInFlight.clear();
+    const broken = { read: async () => null, write: async () => { throw new Error("D1 down"); } } as SnapshotStore;
+    await expect(storePageSnapshot(request(), page(), context(broken))).resolves.toBe(false);
+    expect(snapshotWritesInFlight.size).toBe(0);
+    const s = store({});
+    await expect(storePageSnapshot(request(), page(), context(s))).resolves.toBe(true);
+    expect(s.writes).toHaveLength(1);
+  });
+
+  it("joins the running write rather than starting a second, and reports its result", async () => {
+    const inFlight = new Map<string, Promise<boolean>>();
+    let started = 0;
+    const slow = async () => { started += 1; await new Promise(resolve => setTimeout(resolve, 5)); return true; };
+    const results = await Promise.all([
+      coalesceSnapshotWrite("k", slow, inFlight),
+      coalesceSnapshotWrite("k", slow, inFlight),
+      coalesceSnapshotWrite("k", slow, inFlight),
+    ]);
+    expect(started).toBe(1);
+    expect(results).toEqual([true, true, true]);
+    expect(inFlight.size).toBe(0);
   });
 });

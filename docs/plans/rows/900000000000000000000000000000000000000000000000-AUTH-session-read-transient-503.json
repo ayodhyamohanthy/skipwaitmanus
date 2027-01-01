@@ -1,0 +1,30 @@
+{
+  "id": "AUTH-session-read-transient-503",
+  "title": "A transient account or session read failure during an API rollout is shown to a signed-in person as signed out: server/_core/sdk.ts:114-124 verifySession catches every error (including readAccount's SESSION_ACCOUNT_UNAVAILABLE at :37-40) and returns null, server/_core/devAuth.ts:78-106 resolveDevIdentity maps a null session or thrown error to undefined, server/_core/workosAuth.ts:258-290 resolves the cookie through it and server/_core/context.ts:15-31 sets user = null, so auth.me (server/routers.ts:32) answers null, the client auth query (client/src/_core/auth.tsx:71) shows the sign-in prompt and protectedProcedure (server/_core/trpc.ts:61-76) answers 401; issue #7693 saw admin-flow-health signed_out at 390/320 during the Deploy API rollout and PR #7694 merged only the Live QA retry budget, leaving the product fix unregistered - separate an invalid session (signed out) from a transient account-read failure (typed retryable 503 server-side, a retryable error rather than the sign-in prompt in the client), red-first (D-900000000000000000000000000000000000000000000000, D-019, D-030, D-049, D-057, D-406, D-408, D-494, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-session-read-transient-503.md",
+  "tier": 2,
+  "lane": "auth-session-read-transient",
+  "branch": "agent/queue/auth-session-read-transient-503",
+  "status": "done",
+  "syncedTo": "D-900000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/_core/sdk.ts",
+    "server/_core/devAuth.ts",
+    "server/_core/context.ts",
+    "server/_core/trpc.ts",
+    "server/_core/sessionReadTransient.test.ts",
+    "client/src/_core/auth.tsx",
+    "server/routers.ts",
+    "server/_core/devAuth.session.test.ts",
+    "client/src/_core/authCompat.test.ts",
+    "client/src/components/goal/goalBoundary.test.ts",
+    "client/src/components/AppShell.tsx",
+    "client/src/components/appShell.test.tsx",
+    "docs/plans/AUTH-session-read-transient-503.md",
+    "docs/plans/rows/900000000000000000000000000000000000000000000000-AUTH-session-read-transient-503.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the open bug issue that no queue row covers any more: issue #7693's product half), 1 Jan 2027, origin/main ae4b2cb58c; code, issue #7693 and open PRs read. Evidence: issue #7693 (open, bug, automated): Live QA runs 53006420918 (17:20-17:25 UTC, overlapped Deploy API 53005280383) and 53008423621 (17:43-17:44, API converging on 8d3245d6) showed admin-flow-health signed_out at 390/320 after a verified sign-in 200 and a passing 1280; /api/health answered 29ee2ecd at both start and end; clean rerun 53012344717 on stable 8d3245d6 at 18:30 PASSED; hypothesis: sdk.verifySession returns null on any exception so a read failing on a cold instance looks signed out; fix option 3: separate session invalid from account read failed so a transient failure answers 503. Code: server/_core/sdk.ts:37-40 readAccount throws SESSION_ACCOUNT_UNAVAILABLE on db.getUserByOpenId error; :114-124 verifySession catches all and returns null; :54-72 readSignedSession returns null for invalid tokens; server/_core/devAuth.ts:78-106 resolveDevIdentity returns undefined on null session (:82) and catches any throw (:104-106), reading the account again at :83; server/_core/workosAuth.ts:258-290 resolves the cookie through it; server/_core/context.ts:15-31 sets user=null on absent identity and on any error (:28-30); server/routers.ts:32 auth.me answers null; client/src/_core/auth.tsx:71 is the auth.me query; server/_core/trpc.ts:61-76 requireUser throws UNAUTHORIZED for protected procedures. PR #7694 (merged) touched only scripts/live-qa-signed-in.mjs and scripts/liveQaSignedIn.test.ts (SIGNED_IN_RUN_BUDGET_MS); the picker board now shows BUG-7693 done while the issue stays open. Not covered (1 Jan 2027, origin/main ae4b2cb58c; rows, decisions and every open pull request's files/titles checked): no open row, packet or decision names verifySession's catch-all or a transient account-read failure (SESSION_ACCOUNT_UNAVAILABLE appears in no row); no open PR touches sdk.ts, devAuth.ts, context.ts, workosAuth.ts or trpc.ts; QA-scheduled-capture-starvation covers only the Live QA run budget. Fix per packet docs/plans/AUTH-session-read-transient-503.md: (1) sdk.ts verifySession rethrows readAccount/revocation read failures as a typed transient error while invalid/expired/revoked tokens and absent/suspended accounts keep returning null; (2) devAuth.ts resolveDevIdentity propagates it; (3) context.ts + trpc.ts carry it and auth.me/protected routes answer a retryable 503 with a closed code (e.g. AUTH_TEMPORARILY_UNAVAILABLE) instead of null/401; (4) client auth.tsx shows a retryable error state and retries instead of the sign-in prompt; red-first tests in server/_core/sessionReadTransient.test.ts; keep sdk.session, sdk.perDevice, sdk.security, devAuth.session, workosAuth, sessionRevocations and client authCompat suites green. Out of scope: Live QA runner, hosted/WorkOS flows beyond the resolver, otpLogin/passkeyLogin/referrerPassword, login screens, auth copy/legal text, schema, migration, switch, env key, dependency, price, money, login rule, identity, privacy, legal text or ranking order. Packet docs/plans/AUTH-session-read-transient-503.md."
+}
