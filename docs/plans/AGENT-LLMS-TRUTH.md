@@ -60,3 +60,4 @@
 ## Status
 
 - AGENT-LLMS-TRUTH: registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half) on `docs/ceo-review-agent-llms-truth-20270101`. `todo`, no build yet.
+- AGENT-LLMS-TRUTH: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9df9 — 2027-01-02 — branch agent/queue/agent-llms-truth
