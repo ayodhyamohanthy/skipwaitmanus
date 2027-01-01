@@ -1,5 +1,5 @@
 ---
-id: D-PENDING
+id: D-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999920270104
 date: 2027-01-02
 status: active
 affects: none
@@ -27,4 +27,4 @@ Nothing. No new row and no code change; this PR only adds this decision, the §5
 - Current main at registration: `e5dbcc65f1dda295d52368e4deb76bc7c414d988` (2 Jan 2027); code, config, rows and open PR files read. No live probe needed; the finding is in code comments, config and one doc line.
 - Read `AGENTS.md`, `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, `docs/plans/FINAL-open-all.md` (§0, §5.48–§5.57), the newest decisions shown by the picker, and the D-481 list sources (`wrangler.jsonc`, `deploy-pages.yml`, `.env.example`, `server/billingSettings.ts`, `shared/runtimeFlag.ts`, `shared/clientRouteFlags.ts`, `shared/flagReport.ts`, `server/flagsRoute.ts`, `client/index.html`).
 - Goal contribution: the D-481 final-version list's switch record and its inventory stay accurate (D-481, D-068, D-153).
-- Conflicts or missing evidence: none. The decision id is D-PENDING and is assigned at land by `scripts/decision-id-assign.mjs`. `docs/plans/FINAL-open-all.md` overlaps open PRs #7780, #7530 and #7305 in other lines and dated §5.x sections, none adding this §5.58 section or re-pointing §0 line 69; if another lands first, the next recount re-checks the section numbering and inventory lines against current main.
+- Conflicts or missing evidence: none. The decision id is `D-z1tu94ntkw1jv380q1tsu7sd2ga09fxmul2bx3yes93iymit9kbb7xl9x43ebihxzj5pxhjupyaw0dkdbb76o713hitvvo4gp6x5npkpmewzejk5rzw3l3i4tuiji2doqbdwguyf4urby5ak4torfdmilw7o02e9llpg4i1i1ctsmkz2ncxbjez4jlph17tw2gzpwu9xve4vsq5t8w4o7l8o5so8t1gtstmb4tbsl4xl1xaxn9lpug`, the next free id above main's register at registration (`scripts/decision-id-assign.mjs`). `docs/plans/FINAL-open-all.md` overlaps open PRs #7780, #7530 and #7305 in other lines and dated §5.x sections, none adding this §5.58 section or re-pointing §0 line 69; if another lands first, the next recount re-checks the section numbering and inventory lines against current main.
