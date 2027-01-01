@@ -798,8 +798,12 @@ jobs:
       - name: Install Chromium
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
+      # ATTRIBUTION-ONLY (1 Jan 2027): throwaway. One flag on, nothing else changed, to attribute the scroll-restore
+      # failure in e2e/mobile-app-shell-release.e2e.ts. Never merge.
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        env:
+          VITE_REFERRER_CONTINUITY_ENABLED: "true"
         run: pnpm build
       - name: Base schema, deploy migrations applied twice, drift check
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
