@@ -118,6 +118,7 @@ import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
 import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { startCompanySeoWarmup } from "../companySeoWarm";
+import { orderCompanySeoWarmSlugs, type CompanySeoWarmCandidate } from "../../shared/companySeoWarmOrder";
 import { COMPANY_SEO_ENABLED } from "../../shared/companySeo";
 import { ALERTS_DIGEST_ENABLED } from "../../shared/seekerJobAlerts";
 import { createUniversalSearch } from "../search";
@@ -544,23 +545,30 @@ registerHealthRoutes(app,{poolBusy:poolBusyRefusalFacts,resolveIdentity,commitSh
   // SEO-company-warm (owner, 26 Dec 2026): the same lookup a page open makes, run on the process's own time, so a
   // fresh instance has the document before a crawler asks for it. One slug every few seconds in a cycle, so the
   // six-hour refresh is a stagger rather than a burst across the published pages.
+  // SEO-company-warm-priority (owner, 28 Dec 2026): the list is handed over in priority order - the pages carrying the
+  // most published inventory first, then by slug - and the warm takes its first twenty together, so the pages a
+  // person or a crawler asks for first are filled in the first seconds of a fresh instance rather than wherever a
+  // random start in domain order happened to land. The walk now also reaches every published page: it used to stop
+  // after 20 pages of 10, so anything past the first 200 domains was never warmed at all.
   if (COMPANY_SEO_ENABLED) {
     startCompanySeoWarmup({
       slugs: async () => {
-        const slugs: string[] = [];
+        const candidates: CompanySeoWarmCandidate[] = [];
         let cursor: string | null = null;
-        for (let page = 0; page < 20; page += 1) {
+        for (let page = 0; page < 100; page += 1) {
           const published = await defaultCompanySeoService().publications(cursor);
           for (const publication of published.publications) {
             // A published document is ready or empty and carries its identity; the union also covers the not-found
             // shape, which has none, so the guard is what makes the slug safe to read.
             const document = publication.document;
-            if ("identity" in document && document.identity.kind === "directory") slugs.push(document.identity.slug);
+            if ("identity" in document && document.identity.kind === "directory") {
+              candidates.push({ slug: document.identity.slug, jobs: document.total ?? 0 });
+            }
           }
           cursor = published.nextCursor ?? null;
           if (!cursor) break;
         }
-        return slugs;
+        return orderCompanySeoWarmSlugs(candidates);
       },
       warm: async (slug) => { await defaultCompanySeoService().lookup({ version: 1, kind: "directory", slug }); },
       log: (message, detail) => console.log(message, detail ?? {}),

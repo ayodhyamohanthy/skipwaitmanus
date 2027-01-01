@@ -4,20 +4,33 @@
 // COMPANY_SEO_ANSWER_WAIT_MS and then answers "unavailable", and the crawler tail keeps asking.
 //
 // So the same lookup a page open makes is run here, on the process's own time, so a fresh instance fills its store
-// before anyone asks. It is deliberately staggered rather than a burst at the six-hour mark: one slug every gap, in
-// a cycle, with a random start per process so several instances do not walk the same order. A full pass over the
-// published pages at the default gap takes under an hour, well inside the six-hour validity, so nothing is warmed
-// twice in a cycle and nothing is left stale for long.
+// before anyone asks. It is deliberately staggered rather than a burst: one slug every gap, in a cycle, with a random
+// start per process so several instances do not walk the same order. A full pass over the published pages at the
+// default gap takes under an hour, well inside the six-hour validity, so nothing is warmed twice in a cycle and
+// nothing is left stale for long.
+//
+// SEO-company-warm-priority (owner, 28 Dec 2026): a stagger alone is the wrong shape for the first seconds of a fresh
+// instance - the walk started at a random point in the list, so the page a person asks for first could be half an hour
+// away. The caller hands this list in priority order (shared/companySeoWarmOrder.ts), and the first
+// COMPANY_SEO_WARM_PRIORITY pages are warmed together at COMPANY_SEO_WARM_CONCURRENCY before the staggered walk of the
+// rest begins. That head is the same on every instance, which is the point: it is the twenty pages worth warming
+// everywhere first. The tail keeps the stagger and the random start.
 
-/** Gap between two slugs. 585 pages at 5s is a pass of about 49 minutes. */
+import { COMPANY_SEO_WARM_CONCURRENCY, COMPANY_SEO_WARM_PRIORITY } from "../shared/companySeoWarmOrder";
+
+/** Gap between two slugs in the staggered walk. 585 pages at 5s is a pass of about 49 minutes. */
 export const COMPANY_SEO_WARM_GAP_MS = 5_000;
 
 export type CompanySeoWarmDeps = {
-  /** Every slug worth warming, in a stable order. Read again at the end of each cycle. */
+  /** Every slug worth warming, in priority order (the pages carrying the most inventory first). */
   slugs: () => Promise<string[]>;
   /** The lookup a page open makes, so warming fills the same stored snapshot a visitor would have filled. */
   warm: (slug: string) => Promise<void>;
   gapMs?: number;
+  /** How many of the priority pages are warmed together. Defaults to COMPANY_SEO_WARM_CONCURRENCY. */
+  concurrency?: number;
+  /** How many pages the head holds. Defaults to COMPANY_SEO_WARM_PRIORITY. */
+  priority?: number;
   log?: (message: string, detail?: Record<string, unknown>) => void;
   random?: () => number;
 };
@@ -25,6 +38,8 @@ export type CompanySeoWarmDeps = {
 /** Starts the cycle and returns a stop function. Never throws: a warm that fails is logged and the cycle goes on. */
 export function startCompanySeoWarmup(deps: CompanySeoWarmDeps): () => void {
   const gap = deps.gapMs ?? COMPANY_SEO_WARM_GAP_MS;
+  const priority = Math.max(0, deps.priority ?? COMPANY_SEO_WARM_PRIORITY);
+  const concurrency = Math.max(1, deps.concurrency ?? COMPANY_SEO_WARM_CONCURRENCY);
   const random = deps.random ?? Math.random;
   const log = deps.log ?? (() => {});
   let stopped = false;
@@ -33,21 +48,17 @@ export function startCompanySeoWarmup(deps: CompanySeoWarmDeps): () => void {
   let warmed = 0;
   let failed = 0;
 
-  // A random start per process: several instances warming the same list in the same order is a burst on whichever
-  // page is first, which is the thing the stagger exists to avoid.
+  // A random start per process: several instances walking the same tail in the same order is a burst on whichever
+  // page is first, which is the thing the stagger exists to avoid. The priority head is deliberately not randomised.
   const startOffset = (length: number) => (length > 0 ? Math.floor(random() * length) : 0);
 
-  const fill = async (): Promise<boolean> => {
+  const warmOne = async (slug: string): Promise<void> => {
     try {
-      const slugs = await deps.slugs();
-      if (slugs.length === 0) { queue = []; return false; }
-      const at = startOffset(slugs.length);
-      queue = [...slugs.slice(at), ...slugs.slice(0, at)];
-      return true;
+      await deps.warm(slug);
+      warmed += 1;
     } catch (error) {
-      log("[company-seo-warm] could not read the slug list", { error: String(error).slice(0, 200) });
-      queue = [];
-      return false;
+      failed += 1;
+      log("[company-seo-warm] warm failed", { slug, error: String(error).slice(0, 200) });
     }
   };
 
@@ -57,27 +68,54 @@ export function startCompanySeoWarmup(deps: CompanySeoWarmDeps): () => void {
     (timer as unknown as { unref?: () => void }).unref?.();
   };
 
-  const step = async () => {
+  /** The priority head, at most `concurrency` at a time, so a deploy of several instances is not a burst. */
+  const warmHead = async (head: readonly string[]): Promise<void> => {
+    let next = 0;
+    const worker = async () => {
+      while (!stopped && next < head.length) {
+        const slug = head[next];
+        next += 1;
+        if (slug !== undefined) await warmOne(slug);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, head.length) }, worker));
+    if (head.length > 0) log("[company-seo-warm] priority pages warmed", { count: head.length, warmed, failed });
+  };
+
+  /** One pass: read the list, warm the head together, then hand the rest to the staggered walk. */
+  const cycle = async (): Promise<void> => {
     if (stopped) return;
-    if (queue.length === 0) {
-      await fill();
-      if (queue.length === 0) { schedule(gap); return; }
-    }
-    const slug = queue.shift();
-    if (slug === undefined) { schedule(gap); return; }
+    let slugs: string[];
     try {
-      await deps.warm(slug);
-      warmed += 1;
-      if (warmed % 100 === 0) log("[company-seo-warm] cycle progress", { warmed, failed, remaining: queue.length });
+      slugs = await deps.slugs();
     } catch (error) {
-      failed += 1;
-      log("[company-seo-warm] warm failed", { slug, error: String(error).slice(0, 200) });
+      log("[company-seo-warm] could not read the slug list", { error: String(error).slice(0, 200) });
+      queue = [];
+      schedule(gap);
+      return;
     }
+    if (slugs.length === 0) { queue = []; schedule(gap); return; }
+    const head = slugs.slice(0, priority);
+    const tail = slugs.slice(priority);
+    const at = startOffset(tail.length);
+    queue = [...tail.slice(at), ...tail.slice(0, at)];
+    await warmHead(head);
+    if (stopped) return;
     schedule(gap);
   };
 
-  // Warm on start: the first slug goes now, so a fresh instance is not empty for the length of one gap.
-  void step();
+  const step = async (): Promise<void> => {
+    if (stopped) return;
+    if (queue.length === 0) { await cycle(); return; }
+    const slug = queue.shift();
+    if (slug === undefined) { schedule(gap); return; }
+    await warmOne(slug);
+    if (warmed % 100 === 0) log("[company-seo-warm] cycle progress", { warmed, failed, remaining: queue.length });
+    schedule(gap);
+  };
+
+  // Warm on start: the priority head goes now, so a fresh instance is not empty for the length of one gap.
+  void cycle();
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);

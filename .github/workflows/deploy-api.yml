@@ -585,6 +585,21 @@ jobs:
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git worktree add --detach .deploy-assertion "$GITHUB_SHA"
           node .deploy-assertion/scripts/assertDeployShipped.mjs
+      # SEO-company-warm-priority (owner, 28 Dec 2026): the 27-minute pass was the bug, not the 5-second gap. A deploy
+      # leaves every instance with an empty last-served store, a page open waits 1.5s and answers "unavailable", and
+      # the warm walk used to reach the page someone asks for first half an hour in. The process now warms its twenty
+      # highest-inventory pages on start, together at bounded concurrency, and this checks it from outside on the same
+      # public list in the same order. No retries: the claim is that these pages answer on a cold instance within
+      # seconds of the deploy, and a retry loop would hide the gap it is checking.
+      - name: Warm and verify the company directory pages a cold instance owes first
+        if: steps.changes.outputs.classification == 'runtime'
+        run: |
+          set -euo pipefail
+          # Read the script from the workflow's own commit like the assertion above: the checkout is the resolved
+          # target, which can predate this file.
+          script=.deploy-assertion/scripts/warmCompanySeoDirectory.mjs
+          if [ ! -f "$script" ]; then script=scripts/warmCompanySeoDirectory.mjs; fi
+          node "$script" --base https://skipwait.me --count 20
       - name: Validate deploy pipeline fixtures
         if: steps.changes.outputs.classification == 'pipeline'
         run: pnpm vitest run client/src/pipeline/apiChangeClassification.test.ts server/cloudflareContainerRelease.test.ts scripts/requireGreenRelease.test.ts
