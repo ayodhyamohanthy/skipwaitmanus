@@ -66,3 +66,7 @@ No other files are owned. No change to the chat money guard detector, `server/ch
 - Code on origin/main `fbb884d8cf`: `shared/chatMoneyGuard.ts:3`; `server/chatMoneyGuard.ts:8-24`; `server/privateReferralRoutes.ts:92,2178,2206`; `server/dmRoutes.ts:7,80,121`; `client/src/pages/conversation/ChatMoneyGuard.tsx` (`CHAT_MONEY_NOTICE`, `CHAT_MONEY_REMINDER`, `REPORT_REASON`, `data-testid="chat-money-notice"`, `data-testid="chat-money-reminder"`); `scripts/live-qa-safety.mjs:406-450`; `scripts/live-qa-referrer-journey.mjs:157,173,198-236`; `.github/workflows/live-qa.yml:17-20,232,591-639`.
 - Rows: `docs/plans/rows/0109-AUDIT-chat-money-guard.json` (re-carried), `0111-AUDIT-chat-money-guard-release.json` (done), `1200000000-QA-admin-jobs-readback.json` (precedent).
 - Tests: `shared/chatMoneyGuard.test.ts`, `server/chatMoneyGuard.test.ts`, `server/chatMoneyGuardRoutes.test.ts`, `scripts/liveQaSafety.test.ts`, `scripts/ciMarkerSkip.test.ts`.
+
+## Status
+
+- QA-live-chat-money-guard: in progress — DeepSeek V4.1 Flash · ce75 — 2027-01-02 — branch agent/queue/qa-live-chat-money-guard
