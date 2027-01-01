@@ -108,6 +108,7 @@ describe("the generated index", () => {
     expect(existsSync(join(dir, "INDEX.md"))).toBe(false);
     const generated = generateIndex(dir);
     expect(generated).toContain(`${decisionFiles(dir).length} decisions.`);
-    for (const name of decisionFiles(dir)) expect(generated).toContain(name.slice(0, -3));
+    // The index prints the decision id; for a base36-named file (BUG-7994) that id is the decoded id, not the file stem.
+    for (const name of decisionFiles(dir)) expect(generated).toContain(decisionIdFromFileName(name));
   });
 });
