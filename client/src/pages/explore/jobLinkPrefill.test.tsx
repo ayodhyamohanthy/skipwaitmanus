@@ -184,9 +184,12 @@ describe("the line builder (packet T3)", () => {
     expect(jobLinkLine({ url: "https://www.wipro.com/careers/search", preview: unreachable, company: WIPRO })).toBeNull();
   });
 
-  it("keeps the reachability line for a link it cannot place", () => {
+  it("keeps the reachability line for a link it cannot place, and suppresses it on a company door", () => {
     const unreachable = preview("https://jobs.example.com/42", { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." });
-    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: WIPRO })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
+    // D-10000000000000000000000000000000000000000000000: on a company door the field error ("This link isn’t
+    // from Wipro...") already blocks Send and says what to do; the still-send sentence would contradict it.
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: WIPRO })).toBeNull();
+    expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: null, company: WIPRO })).toBeNull();
     expect(jobLinkLine({ url: "https://jobs.example.com/42", preview: unreachable, company: null })).toBe("We could not reach this job link. You can still send it; we check the company when you send.");
   });
 
@@ -383,6 +386,26 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     // No contradictory "we'll confirm it when you send" hint under a link already known to be another company's.
     expect(within(drawer).queryByText(/when you send/)).toBeNull();
     expect(document.activeElement).toBe(link);
+  });
+
+  it("suppresses the still-send line on a company door for a foreign non-hosted link whose field error blocks Send (D-10000000000000000000000000000000000000000000000)", async () => {
+    const fetchMock = stub({
+      previewReply: url => ({ status: 200, body: preview(url, { status: "unreachable", employerConfidence: "unreachable", companyDomain: undefined, reason: "We could not reach this job link." }) }),
+    });
+    const drawer = await openDoorDrawer();
+    fillLink(drawer, "https://jobs.example.com/42");
+    await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const error = "This link isn’t from Wipro. Paste a job link from Wipro’s own careers page.";
+    expect(within(drawer).getByText(error)).toBeTruthy();
+    expect(within(drawer).getByLabelText("Job link").getAttribute("aria-invalid")).toBe("true");
+    expect(within(drawer).queryByText(/You can still send it/)).toBeNull();
+    expect(within(drawer).queryByTestId("job-link-from-posting")).toBeNull();
+    // Send stops on the field error before any request; the error is beside Send and nothing is posted.
+    const toastError = vi.spyOn(toast, "error");
+    fireEvent.click(sendButton(drawer));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(error, expect.objectContaining({ id: "ask-send-problem" })));
+    expect(fetchMock.mock.calls.filter(([url, init]) => String(url) === "/api/company-referrals" && (init as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
   });
 
   it("shows what is missing in crimson and a toast, and takes the seeker to the field (P0)", async () => {

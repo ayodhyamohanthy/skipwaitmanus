@@ -403,6 +403,13 @@ Money rules in `docs/DECISIONS.md`:
 
   Applying it here (D-023): ratings and counter-arguments apply to ideas, proposals and decisions, not to routine status reports; every criticism is grounded in data, code facts or cited research (D-010), and "I don't know" names what would resolve it. Disagreeing never means acting on your own view: the owner still decides, and an owner decision stands until new evidence justifies raising it again.
 
+## Worktrees: a task removes its own checkout (owner, 1 Jan 2027)
+- **Remove it when you finish.** An agent that creates a worktree removes it in the same task: `git worktree remove <path>` once its work is merged or abandoned, and `git worktree prune` if the directory is already gone. Do not leave it for someone else to find.
+- **If you cannot remove it, say so.** A worktree holding uncommitted changes or commits that are not in main stays where it is, and the report names it and why. A silent leftover is the failure this rule exists to stop.
+- **Why:** a full checkout of this repository costs 5 to 8 GB once `node_modules`, `.next` and `.turbo` are in it, and nothing was ever reclaiming them. Ninety of them had accumulated on the owner's Mac over months, mostly detached at commits that had been in main for weeks.
+- **The sweeper, for the ones anyone forgets.** `node scripts/worktreeSweep.mjs` reports, `--apply` removes, `--check` exits 1 when something is removable. It removes only a worktree whose working tree is clean and whose HEAD is already an ancestor of `origin/main`, and it never touches one with uncommitted changes, unmerged commits, a lock, a missing directory, or the checkout it is running in. Nothing is forced. Run `pnpm worktrees:check` as the last step of a lane cycle, and `pnpm worktrees:sweep` when it reports.
+- **What the sweeper deliberately does not do:** a worktree parked on a pull request's head commit stays, because a squash merge puts a different commit in main and the sweeper cannot prove the old one is represented. Those are exactly the ones the first rule is for.
+
 ## 1. Operator protocol (human rules and hygiene)
 - **Context hygiene:** Start a fresh work thread for every distinct sub-task or feature. Close completed context before starting unrelated work.
 - **Atomic commits:** Commit immediately after every working, validated change. Version history is the recovery point if an implementation enters a destructive loop.
