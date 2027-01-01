@@ -57,6 +57,29 @@ Not yet implemented. Whoever picks it up: the decision lives in `scripts/release
 dispatched head (`github.event.inputs` / the run's `head_sha`), and it belongs in the decision script so it
 is tested rather than only read.
 
+## Step 1 built, 1 Jan 2027: the run honours the dispatched head or refuses it
+
+`DEPLOY-honour-dispatched-head` (incident #7856) implements step 1. `resolve-target` no longer ships the newest
+journey-tested commit in the dispatched head's place:
+
+- It asks `node scripts/releaseTarget.mjs --requested <github.sha>` for a verdict on the head the run was dispatched
+  for: **qualified** (its own green run executed the journeys, or an identical tree was tested), **pending** (its own
+  run is still queued or running) or **refused** (red, green without the journeys, superseded before any verdict, or no
+  run), with the reason.
+- `scripts/deployTargetDecision.mjs` then decides about that head only: `ship what was requested` when production is
+  behind it and it is qualified or pending; `nothing owed` when production runs it or is ahead; `blocked: <reason>`
+  otherwise, naming the requested head, why, and the newest journey-tested commit - which is named so a person knows
+  what would ship, and is never shipped in its place.
+- `deploy target:` and `decision:` are printed from the decision, so `deploy requested:` and `deploy target:` agree on
+  every run that ships, and the verdict step (steps 2-3) is unchanged and passes.
+
+A pending head ships because a dispatch can only name `main`, and the catch-up dispatches exactly when the tip's own CI
+run starts; the release gate waits for that run and refuses anything but green with the journeys. The ruling and its
+costs (a run waits up to one CI cycle in the gate; under a red tip production holds instead of catching up to the last
+green commit) are in [the decision](./decisions/D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000073514.md), rated 8/10.
+
+The incident closes on one real Deploy API run after the merge whose requested, resolved and answered shas agree.
+
 ## Correction, 1 Jan 2027: build-info.json never spoke for the API
 
 Every "production answers X" line above that quoted `/api/health/ready` and `/build-info.json` as a pair was
