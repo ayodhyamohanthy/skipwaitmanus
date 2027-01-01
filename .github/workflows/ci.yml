@@ -798,6 +798,22 @@ jobs:
       - name: Install Chromium
         if: ${{ steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false' }}
         run: pnpm exec playwright install --with-deps chromium
+      - name: One Tap stand-ins for this run, never a real WorkOS value
+        # GATE-one-tap-nonce (owner, 1 Jan 2027): the page's One Tap client id is a build-time constant, so the bundle has
+        # to be built with one or the prompt can never initialise; and the e2e server deletes WORKOS_* to run on a local
+        # JWT session, which switches One Tap off at runtime because the ceremony nonce is signed with
+        # WORKOS_COOKIE_PASSWORD. With both missing, three journeys waited fifteen seconds for a prompt this environment
+        # had decided not to produce and reported the absence as a failure. The secret is random per run - never checked
+        # in, never a real WorkOS value, never the same twice - and reaches only the e2e server's own environment.
+        if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "E2E_ONE_TAP_COOKIE_SECRET=$secret"
+            echo "E2E_ONE_TAP_CLIENT_ID=e2e-${{ github.run_id }}.apps.googleusercontent.com"
+          } >> "$GITHUB_ENV"
       - name: Build
         if: ${{ (github.event_name == 'workflow_dispatch' && matrix.shard == 1) || (github.event_name != 'workflow_dispatch' && steps.docs.outputs.docs_only != 'true' && steps.ui.outputs.ui_relevant != 'false') }}
         run: pnpm build

@@ -107,6 +107,23 @@ jobs:
           printf '%s\n' "$SHA" > commit-sha.txt
           echo "baking $(cat commit-sha.txt) into the image"
 
+      - name: Give this image a One Tap client id it can bake
+        env:
+          E2E_ONE_TAP_CLIENT_ID: e2e-${{ github.run_id }}.apps.googleusercontent.com
+        run: |
+          set -euo pipefail
+          # GATE-one-tap-nonce (owner, 1 Jan 2027): the page's One Tap client id reaches the browser as a build-time
+          # constant (`import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID`), so an image built without one serves a page whose
+          # One Tap can never initialise, whatever its runtime environment says. Three journeys then waited fifteen
+          # seconds for a prompt the build had already made impossible and reported the absence as a failure.
+          #
+          # `wrangler containers build` takes no build argument, so the value goes where vite looks for it: the mode's
+          # local env file, which .dockerignore does not exclude and .gitignore does, so it can neither be committed nor
+          # survive outside this runner's build. Fake by construction and different every run, so it can never be
+          # mistaken for, or replayed against, the real id.
+          printf 'VITE_GOOGLE_ONE_TAP_CLIENT_ID=%s\n' "$E2E_ONE_TAP_CLIENT_ID" > .env.production.local
+          echo "the image will bake the e2e One Tap client id: $E2E_ONE_TAP_CLIENT_ID"
+
       - name: Build and push the image for this commit
         id: build
         env:
@@ -202,6 +219,21 @@ jobs:
         env:
           E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
         run: node scripts/e2e-server.mjs prepare
+
+      - name: One Tap stand-ins for this run, never a real WorkOS value
+        # GATE-one-tap-nonce (owner, 1 Jan 2027): the e2e server deletes WORKOS_* to run on a local JWT session, which is
+        # right for sessions but also switches One Tap off, because the ceremony nonce is signed with
+        # WORKOS_COOKIE_PASSWORD and the availability endpoint answers oneTap:false without it. The secret is random per
+        # run - never checked in, never a real WorkOS value, never the same twice, so a nonce minted here cannot be
+        # replayed anywhere - and it reaches only this server's own environment, through the harness's env file below.
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          {
+            echo "E2E_ONE_TAP_COOKIE_SECRET=$secret"
+            echo "E2E_ONE_TAP_CLIENT_ID=e2e-${{ github.run_id }}.apps.googleusercontent.com"
+          } >> "$GITHUB_ENV"
 
       - name: The environment the image runs with
         env:
