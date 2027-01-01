@@ -2304,7 +2304,7 @@ async function runCommand(args) {
     // main's CI re-runs is not handed out twice.
     const pick = neverIdle(
       pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, fixMainMerges, ...(args.task ? { only: args.task } : {}) }),
-      { claimant: who, only: args.task },
+      { claimant: who, only: args.task, now },
     );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
