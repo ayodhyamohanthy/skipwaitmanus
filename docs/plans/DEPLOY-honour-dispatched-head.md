@@ -45,4 +45,4 @@
 
 ## Status
 
-- DEPLOY-honour-dispatched-head: todo — registered by CEO review (D-085, D-515 stand-in) on origin/main `005b9eeda0`, 1 Jan 2027; packet and row only, no runtime change yet.
+- DEPLOY-honour-dispatched-head: in progress — Claude Code · db76 — 2027-01-01 — branch agent/queue/deploy-honour-dispatched-head (registered by CEO review, D-085, D-515 stand-in, on origin/main `005b9eeda0`).
