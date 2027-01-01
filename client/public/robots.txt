@@ -34,6 +34,11 @@ Allow: /api/companies
 Allow: /api/jobs
 Allow: /api/company-bonuses
 Allow: /api/company-demand
+# Company SEO public reads (D-430, D-537, D-443): exact paths only; other paths under /api/company-seo/ stay private.
+Allow: /api/company-seo/directory/
+Allow: /api/company-seo/worldwide/
+Allow: /api/company-seo/publications$
+Allow: /api/company-seo/publications?
 # Exact public reads; nested routes under the same prefixes keep the /api/ restriction.
 Allow: /api/discovered-companies/jobs$
 Allow: /api/opportunities$
