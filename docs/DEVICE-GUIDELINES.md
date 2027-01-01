@@ -261,6 +261,18 @@ four scheduled runs a day per workflow in this repo whatever the cron says (meas
 schedule cannot carry a per-deploy matrix. A deploy that republishes a build the matrix has already read skips before any
 provider contact, recorded as a `device/matrix` commit status on that build.
 
+**A device the provider will not start is not a break.** The first full run asked for an iPhone SE 2022 on iOS 15 and
+the provider's Playwright CDP endpoint refused it outright (`Could not start Mobile Browser ... Invalid Command`) while
+iOS 18 and 27 devices started normally, so the resolver now picks a small iPhone from the versions that transport
+serves. If the account offers nothing newer the device is still resolved and the matrix records it as *unavailable* - no
+readings, the provider's own words - and fails on it, because a device that is claimed and never read must not pass for
+coverage.
+
+**Expectations are explicit and empty by default.** `e2e/devices/matrixExpectations.json` can name routes the product
+genuinely does not serve, where a 404 is the correct answer. It is empty on purpose: a route the router declares and the
+product refuses is a break (the `/groups` pages while `GROUP_PLAN_PAGES_ENABLED` is off), and it stays red until the
+router stops declaring it.
+
 **Where a failure lands.** The run fails, the step summary carries the table and the failing readings, and a `device-matrix`
 issue is opened or commented with the run link - so a red matrix is a thing a person is told about, not a red tick on a
 workflow page nobody opens.
