@@ -32,7 +32,7 @@ const DISCOVERY_DEVICES = (process.env.MATRIX_DISCOVERY_DEVICES ?? "")
 test("every route loads, holds the device width, and leaves a screenshot", async ({}, info) => {
   const device = deviceFor(info.project.name);
   test.skip(device.engine !== "webkit", "Android devices run through the provider's SDK entry point");
-  const { routes, scope, shard } = loadMatrixRoutes();
+  const { routes, scope, shard, expected } = loadMatrixRoutes();
   const { expected404 } = loadExpectations();
   const build = (process.env.DEVICE_BUILD_NAME ?? "").trim() || `skipwait-matrix-${process.env.GITHUB_RUN_ID ?? "local"}`;
   const startedAt = new Date().toISOString();
@@ -53,6 +53,7 @@ test("every route loads, holds the device width, and leaves a screenshot", async
       startedAt,
       finishedAt: new Date().toISOString(),
       routes: routes.length,
+      expected,
       readings: [],
       unavailable: reason,
     });
@@ -78,6 +79,7 @@ test("every route loads, holds the device width, and leaves a screenshot", async
       startedAt,
       finishedAt: new Date().toISOString(),
       routes: routes.length,
+      expected,
       readings,
     };
     writeDeviceReport(report);

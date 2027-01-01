@@ -45,6 +45,8 @@ export type DeviceReport = {
   startedAt: string;
   finishedAt: string;
   routes: number;
+  /** The whole set this scope should cover, so a run that enumerated fewer pages than the sources hold is visible. */
+  expected?: number;
   readings: RouteReading[];
   /** Set when the provider would not start the device: no page was read, and that is not the product failing. */
   unavailable?: string;
@@ -59,8 +61,8 @@ export const MATRIX_OUT_DIR = (process.env.MATRIX_OUT_DIR ?? "").trim() || path.
 const clip = (value: string, max = 220): string => value.replace(/\s+/g, " ").trim().slice(0, max);
 
 /** The enumerated route list. A missing list fails the run: an empty matrix must never read as a clean one. */
-export function loadMatrixRoutes(file = MATRIX_ROUTES_FILE): { routes: MatrixRoute[]; scope: string; shard: string } {
-  let parsed: { routes?: MatrixRoute[]; scope?: string; shard?: string };
+export function loadMatrixRoutes(file = MATRIX_ROUTES_FILE): { routes: MatrixRoute[]; scope: string; shard: string; expected: number } {
+  let parsed: { routes?: MatrixRoute[]; scope?: string; shard?: string; expected?: number };
   try {
     parsed = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
@@ -68,7 +70,8 @@ export function loadMatrixRoutes(file = MATRIX_ROUTES_FILE): { routes: MatrixRou
   }
   const routes = (parsed.routes ?? []).filter(entry => entry && typeof entry.path === "string" && entry.path.startsWith("/"));
   if (!routes.length) throw new Error(`device matrix: the route list at ${file} is empty; refusing to report a clean matrix over no pages`);
-  return { routes, scope: parsed.scope ?? "routes", shard: parsed.shard ?? "1/1" };
+  const expected = Number(parsed.expected ?? routes.length);
+  return { routes, scope: parsed.scope ?? "routes", shard: parsed.shard ?? "1/1", expected: Number.isFinite(expected) ? expected : routes.length };
 }
 
 /** A screenshot filename that sorts by route and survives a path with slashes, parameters or a query. */
@@ -201,13 +204,33 @@ export function gateFailures(
 ): RouteReading[] {
   if (options.discovery) return [];
   const expected = new Set((options.expected404 ?? []).map(route => route.trim()).filter(Boolean));
-  return report.readings.filter(reading => {
+  const failures = report.readings.filter(reading => {
     if (reading.overflowPx > 0) return true;
     if (reading.loaded) return false;
     // A route the product genuinely does not serve answers 404, and only an entry in the expectations file makes that
     // tolerated. A 404 for a route the router declares is never tolerated: that is a link that exists and fails.
     return !(expected.has(reading.path) && reading.status === 404);
   });
+  // A device that read fewer routes than the enumeration should have given it is a lane failure, not a clean run.
+  if (typeof report.expected === "number" && report.expected > 0 && report.readings.length < report.expected && report.readings.length < report.routes) {
+    failures.push({
+      route: "(enumeration)",
+      path: "(enumeration)",
+      source: "router",
+      status: null,
+      finalPath: "",
+      loaded: false,
+      consoleErrors: [],
+      pageErrors: [],
+      failedRequests: [],
+      badResponses: [],
+      overflowPx: 0,
+      screenshot: "",
+      ms: 0,
+      error: `read ${report.readings.length} of ${report.expected} routes the enumeration produced`,
+    });
+  }
+  return failures;
 }
 
 /** Routes that are genuinely absent from the product, so a 404 there is the correct answer rather than a break. */
@@ -232,5 +255,6 @@ export function writeDeviceReport(report: DeviceReport, outDir = MATRIX_OUT_DIR)
 /** One line per device for the run log and the step summary. */
 export function deviceSummaryLine(report: DeviceReport): string {
   const s = summarize(report.readings);
-  return `${report.device} (${report.deviceName}): ${s.loaded}/${s.routes} loaded, ${s.overflow} overflowing, ${s.withConsoleErrors} with console errors, ${s.withFailedRequests} with failed requests, ${s.withBadResponses} with 4xx/5xx`;
+  const of = typeof report.expected === "number" ? ` of ${report.expected} enumerated` : "";
+  return `${report.device} (${report.deviceName}): ${s.loaded}/${s.routes} loaded${of}, ${s.overflow} overflowing, ${s.withConsoleErrors} with console errors, ${s.withFailedRequests} with failed requests, ${s.withBadResponses} with 4xx/5xx`;
 }
