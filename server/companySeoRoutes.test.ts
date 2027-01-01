@@ -140,6 +140,25 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect((context as { route?: string }).route).toContain("company-seo");
   }, 20_000);
 
+  // ALERT-names-the-page (1 Jan 2027): the alert for this route used to say `:slug` and a duration, which is enough
+  // to count a fault and not enough to find it. The page is recorded at the top of the handler, before any await, so
+  // a lookup that never finishes still names itself. Asserted at the moment the response is written, because that is
+  // the last point at which the capture middleware can still see it.
+  it("names the page on the response that answers 503", async () => {
+    const slow = { ...fakeService(), lookup: vi.fn(() => new Promise<CompanySeoAnswer>(() => { /* never settles */ })) };
+    const app = express();
+    let detail: unknown;
+    app.use((_req, res, next) => {
+      const json = res.json.bind(res);
+      res.json = (body: unknown) => { detail = res.locals.alertDetail; return json(body); };
+      next();
+    });
+    registerCompanySeoRoutes(app, { enabled: true, now: () => T0, service: vi.fn(() => slow as unknown as CompanySeoService) });
+    const response = await request(app).get("/api/company-seo/directory/cedar-labs");
+    expect(response.status).toBe(503);
+    expect(detail).toEqual({ label: "slug", value: "cedar-labs" });
+  }, 20_000);
+
   // The other direction: a served snapshot is a slow answer, not a failure. Capturing it would make every slow
   // lookup look like an error and bury the ones that really had nothing to serve.
   it("does not capture when it serves the snapshot it last served", async () => {

@@ -21,6 +21,18 @@
  *
  * D-1241 (25 Dec 2026): an unreadable production sha is blocked as well. It used to ship on the guess that
  * production was behind, so a run could report a deploy it could never prove moved production forward.
+ *
+ * DEPLOY-honour-dispatched-head (incident #7856; owner fix shape, docs/deploy-target-mismatch.md, 1 Jan 2027): when
+ * the workflow passes `requestedState` - the verdict scripts/releaseTarget.mjs --requested gave on the head this run
+ * was dispatched for - the decision is about that head and nothing else:
+ *   ship what was requested   production is behind the requested head and it qualified, or its own CI is still
+ *                             running (the release gate waits for that run and refuses anything but green with the
+ *                             journeys executed);
+ *   nothing owed              production already runs the requested head, or is ahead of it;
+ *   blocked: <reason>         the requested head cannot ship (its verdict and the newest journey-tested commit are
+ *                             both named), histories diverged, or a sha is unreadable.
+ * The newest journey-tested commit (`target`) is only named in a refusal. It is never shipped in the requested
+ * head's place: that substitution is what made every Deploy API run red on 1 Jan 2027 (seven in a row).
  */
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -33,9 +45,15 @@ const yes = value => value === true || value === "true";
  *   headSha = the commit this run was queued for; the two ancestor flags are the workflow's own git answers.
  * @returns {{ship:boolean, blocked:boolean, reason:string}}
  */
-export function decideDeployTarget({ live, target, tip, headSha, liveIsAncestorOfTarget = false, targetIsAncestorOfLive = false } = {}) {
-  const blocked = reason => ({ ship: false, blocked: true, reason });
-  const notice = reason => ({ ship: false, blocked: false, reason });
+export function decideDeployTarget({
+  live, target, tip, headSha, liveIsAncestorOfTarget = false, targetIsAncestorOfLive = false,
+  requestedState, requestedWhy = "", liveIsAncestorOfHead = false, headIsAncestorOfLive = false,
+} = {}) {
+  if (requestedState !== undefined && requestedState !== null && requestedState !== "") {
+    return decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive });
+  }
+  const blocked = reason => ({ ship: false, blocked: true, reason, target: "", decision: `blocked: ${reason}` });
+  const notice = reason => ({ ship: false, blocked: false, reason, target: target ?? "", decision: "nothing owed" });
   const moved = tip && headSha && tip !== headSha ? ` (main moved to ${tip} after this run was queued, and the target is re-resolved here)` : "";
 
   if (!live || live === "unknown" || !FULL_SHA.test(live)) {
@@ -45,19 +63,49 @@ export function decideDeployTarget({ live, target, tip, headSha, liveIsAncestorO
     return blocked(`no readable green main commit to deploy while production serves ${live}; production stays where it is until one exists`);
   }
   if (live === target) return notice(`production already runs ${live}, the newest green main commit; nothing to deploy`);
-  if (yes(liveIsAncestorOfTarget)) return { ship: true, blocked: false, reason: `production is behind at ${live} and this run carries it forward to ${target}${moved}` };
+  if (yes(liveIsAncestorOfTarget)) return { ship: true, blocked: false, reason: `production is behind at ${live} and this run carries it forward to ${target}${moved}`, target, decision: "ship the resolved target" };
   if (yes(targetIsAncestorOfLive)) {
     return notice(`production is ahead at ${live}; the newest green main commit ${target} is already in it, so there is nothing to add`);
   }
   return blocked(`histories diverged from ${live}; deploying ${target} would drop commits production already carries, so a person decides`);
 }
 
+/** The honour-or-refuse decision about the head this run was dispatched for (DEPLOY-honour-dispatched-head). */
+function decideRequestedHead({ live, target, headSha, requestedState, requestedWhy, liveIsAncestorOfHead, headIsAncestorOfLive }) {
+  const blocked = reason => ({ ship: false, blocked: true, reason, target: "", decision: `blocked: ${reason}` });
+  const notice = reason => ({ ship: false, blocked: false, reason, target: headSha, decision: "nothing owed" });
+  if (!live || live === "unknown" || !FULL_SHA.test(live)) {
+    return blocked("production sha is unreadable, so this run cannot prove production is behind the head it was dispatched for; failing loudly instead of shipping blind");
+  }
+  if (!headSha || !FULL_SHA.test(headSha)) return blocked(`the head this run was dispatched for ("${headSha ?? ""}") is not a full sha`);
+  if (live === headSha) return notice(`production already runs ${headSha}, the head this run was dispatched for; nothing to deploy`);
+  if (yes(headIsAncestorOfLive)) return notice(`production is ahead at ${live}; the requested head ${headSha} is already in it, so there is nothing to add`);
+  if (!yes(liveIsAncestorOfHead)) {
+    return blocked(`histories diverged from ${live}; deploying the requested head ${headSha} would drop commits production already carries, so a person decides`);
+  }
+  const why = String(requestedWhy ?? "").trim();
+  if (requestedState === "qualified" || requestedState === "pending") {
+    return {
+      ship: true, blocked: false, target: headSha, decision: "ship what was requested",
+      reason: `production is behind at ${live} and this run ships ${headSha}, the head it was dispatched for${why ? `: ${why}` : ""}`,
+    };
+  }
+  const newest = target && FULL_SHA.test(target) && target !== headSha
+    ? `the newest journey-tested main commit is ${target}, and it is not shipped in its place (a run ships only the commit it was dispatched for); dispatch again once the head qualifies`
+    : "no journey-tested commit could be named either; production stays where it is";
+  if (requestedState === "refused") return blocked(`the requested head ${headSha} cannot ship: ${why || "it did not qualify"}; ${newest}`);
+  return blocked(`the requested head ${headSha} has an unknown verdict "${requestedState}"; ${newest}`);
+}
+
 /** `key=value` lines for $GITHUB_OUTPUT; the reason is one line so a log reader gets the whole sentence. */
 export function decisionOutputs(decision) {
+  const oneLine = value => String(value ?? "").replace(/\s+/g, " ").trim();
   return [
     `is_tip=${decision.ship ? "true" : "false"}`,
     `blocked=${decision.blocked ? "true" : "false"}`,
-    `reason=${String(decision.reason).replace(/\s+/g, " ").trim()}`,
+    `reason=${oneLine(decision.reason)}`,
+    `target=${oneLine(decision.target)}`,
+    `decision=${oneLine(decision.decision)}`,
   ].join("\n");
 }
 
@@ -75,6 +123,10 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     headSha: argOf(argv, "head"),
     liveIsAncestorOfTarget: argOf(argv, "live-ancestor-of-target"),
     targetIsAncestorOfLive: argOf(argv, "target-ancestor-of-live"),
+    requestedState: argOf(argv, "requested-state"),
+    requestedWhy: argOf(argv, "requested-why"),
+    liveIsAncestorOfHead: argOf(argv, "live-ancestor-of-head"),
+    headIsAncestorOfLive: argOf(argv, "head-ancestor-of-live"),
   });
   process.stdout.write(`${decisionOutputs(decision)}\n`);
   process.stderr.write(`deploy-target: ${decision.ship ? "ship" : decision.blocked ? "blocked" : "nothing owed"} - ${decision.reason}\n`);

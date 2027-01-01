@@ -90,15 +90,31 @@ describe("PICKER-never-idle", () => {
     expect(text(ceo)).toContain("Nothing is left for you");
   });
 
-  it("each session keeps one focus, and sessions spread over the focus list", () => {
-    expect(standInFocus(ME)).toBe(standInFocus(ME));
-    const seen = new Set(Array.from({ length: 64 }, (_, i) => standInFocus(`Session · s${i}`)));
+  it("each session keeps one focus within an hour, and sessions spread over the focus list", () => {
+    const now = new Date(NOW);
+    expect(standInFocus(ME, now)).toBe(standInFocus(ME, now));
+    const seen = new Set(Array.from({ length: 64 }, (_, i) => standInFocus(`Session · s${i}`, now)));
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it("one session visits all 8 focuses over 8 consecutive UTC hours", () => {
+    const seen = new Set(Array.from({ length: 8 }, (_, h) => standInFocus(ME, new Date(NOW + h * HOUR))));
     expect(seen.size).toBe(STAND_IN_FOCUS.length);
   });
 
-  it("the picker CLI applies it to every pick it prints", () => {
+  it("two calls in the same UTC hour return the same focus, and another hour can return a different one", () => {
+    expect(standInFocus(ME, new Date(NOW))).toBe(standInFocus(ME, new Date(NOW + 60_000)));
+    expect(standInFocus(ME, new Date(NOW + HOUR))).not.toBe(standInFocus(ME, new Date(NOW)));
+  });
+
+  it("the CEO review text says a clean review lands nothing", () => {
+    const ceo = { kind: "ceo", skipped: [] };
+    expect(text(ceo)).toContain("If the review found nothing to register, unblock, re-sync or change, land nothing");
+  });
+
+  it("the picker CLI applies it to every pick it prints, with its own clock", () => {
     const src = readFileSync(new URL("./next-task.mjs", import.meta.url), "utf8");
     expect(src).toMatch(/const pick = neverIdle\(\s*pickNextTask\(/);
-    expect(src).toContain("{ claimant: who, only: args.task }");
+    expect(src).toContain("{ claimant: who, only: args.task, now }");
   });
 });

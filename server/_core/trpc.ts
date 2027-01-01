@@ -1,5 +1,7 @@
 import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
+import { POOL_BUSY_MESSAGE } from '@shared/poolBusy';
 import { initTRPC, TRPCError } from "@trpc/server";
+import { isPoolQueueFull, notePoolBusyRefusal } from "../db";
 import superjson from "superjson";
 import { ZodError } from "zod";
 import type { TrpcContext } from "./context";
@@ -37,12 +39,24 @@ const NEUTRAL_BY_CODE: Partial<Record<TRPCError["code"], string>> = {
   SERVICE_UNAVAILABLE: "This is temporarily unavailable. Please try again.",
 };
 
+/**
+ * POOL-split (1 Jan 2027): a caller the request pool refused because its queue was full is a retryable condition, not a
+ * server fault. It answers 503 with a neutral message, the same shape the unchecked-session refusal already uses, so a
+ * client that knows what to do with a 503 does it and one that does not gets a sentence rather than a silence.
+ */
+export const POOL_BUSY_MSG = POOL_BUSY_MESSAGE;
+
+/** The 503 for a pool that refused a waiter, or null when this error is something else. */
+export function poolBusyError(error: unknown): TRPCError | null {
+  return isPoolQueueFull(error) ? new TRPCError({ code: "SERVICE_UNAVAILABLE", message: POOL_BUSY_MSG }) : null;
+}
+
 /** The message the client may see for this error, by explicit classification. */
 export function clientSafeErrorMessage(error: TRPCError): string {
   if (error.code === "INTERNAL_SERVER_ERROR") return NEUTRAL_INTERNAL_ERROR_MESSAGE;
   // Input validation from a procedure's own schema: the schema's messages.
   if (error.code === "BAD_REQUEST" && error.cause instanceof ZodError) return error.message;
-  if (error.code === "SERVICE_UNAVAILABLE" && error.message === AUTH_TEMPORARILY_UNAVAILABLE_MSG) return error.message;
+  if (error.code === "SERVICE_UNAVAILABLE" && (error.message === AUTH_TEMPORARILY_UNAVAILABLE_MSG || error.message === POOL_BUSY_MSG)) return error.message;
   if ((error.code === "UNAUTHORIZED" || error.code === "FORBIDDEN") && SAFE_CLIENT_ERROR_MESSAGES.has(error.message)) {
     return error.message;
   }
@@ -62,7 +76,24 @@ const t = initTRPC.context<TrpcContext>().create({
 });
 
 export const router = t.router;
-export const publicProcedure = t.procedure;
+
+/**
+ * POOL-split (1 Jan 2027): every procedure runs behind this. A resolver whose database call was refused because the
+ * request pool's queue was full answers 503 instead of a 500 or a 20-second silence - the bound is only worth having if
+ * the answer to it is a fast, honest refusal.
+ */
+const refuseWhenPoolSaturated = t.middleware(async ({ next }) => {
+  try {
+    return await next();
+  } catch (error) {
+    const busy = poolBusyError(error);
+    // Counted here rather than where the error is raised: this is the one place a refusal becomes an answer.
+    if (busy) notePoolBusyRefusal();
+    throw busy ?? error;
+  }
+});
+
+export const publicProcedure = t.procedure.use(refuseWhenPoolSaturated);
 
 /**
  * AUTH-session-read-transient-503 (#7693): a presented session that could not be checked answers a retryable 503, never
@@ -88,9 +119,9 @@ const requireUser = t.middleware(async opts => {
   });
 });
 
-export const protectedProcedure = t.procedure.use(requireUser);
+export const protectedProcedure = t.procedure.use(refuseWhenPoolSaturated).use(requireUser);
 
-export const adminProcedure = t.procedure.use(
+export const adminProcedure = t.procedure.use(refuseWhenPoolSaturated).use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
