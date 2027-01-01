@@ -195,6 +195,27 @@ describe("seeker agents (Skippy step 5)", () => {
     expect(list.body.agents[0].keyPrefix).toBe(key.slice(0, 12));
   });
 
+  it("BUG-7986: the list carries each agent's payment grant so /agents needs no per-agent payment-grant GET", async () => {
+    const { app, grants } = makeApp({ userId: 7 });
+    await grantKey(app);
+    const list = await request(app).get("/api/seeker/agents");
+    expect(list.status).toBe(200);
+    expect(list.body.agents[0].paymentGrant).toEqual({
+      settings: { scopes: [], allowPaidBalanceSpend: false, maxReferralsPerGrant: 0, allowedBands: [], allowedPlanIds: [] },
+      spentReferrals: 0,
+    });
+    Object.assign(grants[0], {
+      paymentScopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3,
+      paidReferralsSpent: 2, allowedBands: ["mid"], allowedPlanIds: [],
+    });
+    const saved = await request(app).get("/api/seeker/agents");
+    expect(saved.status).toBe(200);
+    expect(saved.body.agents[0].paymentGrant).toEqual({
+      settings: { scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3, allowedBands: ["mid"], allowedPlanIds: [] },
+      spentReferrals: 2,
+    });
+  });
+
   it("requires sign-in for the seeker surface", async () => {
     const { app } = makeApp();
     expect((await request(app).get("/api/seeker/agents")).status).toBe(401);
