@@ -92,6 +92,9 @@ function run(base: string, env: Record<string, string> = {}) {
       GITHUB_REPOSITORY: "o/r",
       GITHUB_API_URL: base,
       SKIPWAIT_HEALTH_URL: `${base}/api/health`,
+      // #7988: the fixtures stamp run times from this process's clock, so under the clock forecast the
+      // script must read the same shifted clock rather than the real one.
+      ...(process.env.CLOCK_FORECAST_SHIFT_MS ? { NODE_OPTIONS: process.env.NODE_OPTIONS ?? "", CLOCK_FORECAST_SHIFT_MS: process.env.CLOCK_FORECAST_SHIFT_MS } : {}),
       ...env,
     },
   });

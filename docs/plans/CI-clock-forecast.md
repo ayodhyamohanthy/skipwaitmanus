@@ -25,6 +25,22 @@ See [D-100000000000000000000000](../decisions/D-100000000000000000000000.md) §1
 - A deliberately reintroduced fixed-date fixture fails under the +1-day shift (output recorded, change not committed).
 - No change to product code, required checks, the main CI workflow, deploy workflows, dependencies, environment keys, prices, legal text, login or identity.
 
+## Follow-up: false forecasts from the harness (#7988, 1 Jan 2027)
+
+The first scheduled run (53143454869 on `cb79de308c`) filed 42 forecast issues. Each one came from the harness, not from a dated test:
+
+- **Relative preload path.** `NODE_OPTIONS` named `./scripts/clockForecast.cjs`, so every child `node` process started outside the repo root crashed ("Cannot find module", 31 times in one shard). The fixtures start picker, sync, scope-check and deploy scripts inside temporary repositories. The workflow now names `${{ github.workspace }}/scripts/clockForecast.cjs`.
+- **Pinned clock shifted twice.** `vi.spyOn(Date, "now").mockReturnValue(T)` replaces `now` on the real `Date`, and the proxy added the shift on top. The preload now returns a replaced `Date.now` unchanged. It keeps one stable shifted reader, so assigning a saved `Date.now` back restores the shifted clock. `new Date()` with no arguments keeps the shifted clock, as a real `Date` ignores a `Date.now` spy.
+- **git on the real clock.** The shifted step runs git through `scripts/clockForecastGit.sh`. The shim dates a new commit on the shifted clock and keeps any date the caller chose.
+- **Two tests read a second clock.**
+  - `scripts/nextTaskRunQueue.test.ts` compared kernel file mtimes with its own clock. It now stamps each fresh lock with its own clock.
+  - `scripts/deployReconcile.test.ts` spawned its script with a minimal environment, which dropped the preload. It now passes the forecast variables through when they are set.
+
+Proof:
+- All 42 flagged files pass at +1 day and +3 days under the workflow's exact conditions: absolute preload, shim on `PATH`, 1,169 tests.
+- They also pass unshifted.
+- The preload test gains red-first checks for the relative path, the pinned clock and the shim.
+
 ## Status
 
 - CI-clock-forecast: in progress — DeepSeek V4.1 Flash 1214 · 40fd — 2026-12-31 — branch agent/queue/ci-clock-forecast

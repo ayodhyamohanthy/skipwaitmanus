@@ -37,12 +37,18 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Same Node, pnpm install and locale setup as the unit job in ci.yml (vitest.config.ts pins
       # TZ=UTC and LC_ALL/LANG=en_US.UTF-8 for the workers). Only this step sees the shifted clock.
+      # #7988: the preload path is absolute because every child node process inherits NODE_OPTIONS
+      # and the fixtures start scripts inside temporary repositories; git runs through a shim that
+      # dates new commits on the same shifted clock, so a fresh fixture commit does not read a day old.
       - name: Vitest with the clock moved forward
         env:
-          NODE_OPTIONS: "--require ./scripts/clockForecast.cjs"
+          NODE_OPTIONS: "--require ${{ github.workspace }}/scripts/clockForecast.cjs"
           CLOCK_FORECAST_SHIFT_MS: ${{ matrix.shift }}
         run: |
-          mkdir -p clock-forecast
+          mkdir -p clock-forecast "$RUNNER_TEMP/clock-forecast-bin"
+          export CLOCK_FORECAST_REAL_GIT="$(command -v git)"
+          ln -sf "$GITHUB_WORKSPACE/scripts/clockForecastGit.sh" "$RUNNER_TEMP/clock-forecast-bin/git"
+          export PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"
           pnpm vitest run --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile.json=clock-forecast/clock-forecast-${{ matrix.shift }}-${{ matrix.shard }}.json
       - name: Upload the JSON report
         if: always()

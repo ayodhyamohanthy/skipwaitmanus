@@ -4,7 +4,7 @@
 // clock-forecast workflow so the failure shows up one to three days early; an unset, zero or invalid
 // shift changes nothing; the shift reaches the vitest forks workers through NODE_OPTIONS; and the
 // workflow runs only on schedule and workflow_dispatch.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -127,6 +127,36 @@ describe("clockForecast preload", () => {
   it("keeps instanceof Date true for shifted dates", async () => {
     expect((await probe(String(DAY_MS))).instance).toBe(true);
   });
+
+  // #7988: vi.spyOn(Date, "now").mockReturnValue(T) replaces `now` on the real Date. A pinned clock
+  // must read T, not T plus the shift, and restoring the original must bring the shifted clock back.
+  it("leaves a replaced Date.now alone and shifts again once it is restored", async () => {
+    const script = [
+      "const real = () => performance.timeOrigin + performance.now();",
+      "const original = Object.getOwnPropertyDescriptor(Date, 'now');",
+      "const before = Date.now;",
+      "Object.defineProperty(Date, 'now', { value: () => 1234, configurable: true, writable: true });",
+      "const spied = Date.now();",
+      "const freshWhileSpied = new Date().getTime() - real();",
+      "Object.defineProperty(Date, 'now', original);",
+      "const restored = Date.now() - real();",
+      "Date.now = () => 5678;",
+      "const assigned = Date.now();",
+      "Date.now = before;",
+      "const reassigned = Date.now() - real();",
+      "process.stdout.write(JSON.stringify({ spied, freshWhileSpied, restored, assigned, reassigned }));",
+    ].join("\n");
+    const result = await run(process.execPath, ["--require", preload, "-e", script], cleanEnv({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }), 30_000);
+    expect(result.status, result.stderr).toBe(0);
+    const p = JSON.parse(result.stdout) as { spied: number; freshWhileSpied: number; restored: number; assigned: number; reassigned: number };
+    expect(p.spied).toBe(1234);
+    expect(p.assigned).toBe(5678);
+    // new Date() ignores a Date.now spy without the preload, so it keeps the shifted clock here too.
+    for (const drift of [p.freshWhileSpied, p.restored, p.reassigned]) {
+      expect(drift).toBeGreaterThan(DAY_MS - TOLERANCE_MS);
+      expect(drift).toBeLessThan(DAY_MS + TOLERANCE_MS);
+    }
+  });
 });
 
 describe("clockForecast preload in vitest workers", () => {
@@ -168,8 +198,30 @@ describe("clock-forecast workflow", () => {
     expect(workflow).toContain(`shift: [${DAY_MS}, ${THREE_DAYS_MS}]`);
     expect(workflow).toContain("shard: [1, 2, 3]");
     expect(workflow).toContain("--shard=${{ matrix.shard }}/3");
-    expect(workflow).toContain('NODE_OPTIONS: "--require ./scripts/clockForecast.cjs"');
+    expect(workflow).toContain('NODE_OPTIONS: "--require ${{ github.workspace }}/scripts/clockForecast.cjs"');
     expect(workflow).toContain("CLOCK_FORECAST_SHIFT_MS: ${{ matrix.shift }}");
+  });
+
+  // #7988: every child node process inherits NODE_OPTIONS, and the test fixtures start picker, sync and
+  // deploy scripts inside temporary repositories. A relative preload path crashed each of them.
+  it("loads the preload in a child started outside the repository root", async () => {
+    const value = workflow.match(/^\s+NODE_OPTIONS: "([^"]+)"$/m)?.[1] ?? "";
+    expect(value).not.toBe("");
+    const dir = mkdtempSync(join(tmpdir(), "clock-forecast-cwd-"));
+    try {
+      const env = cleanEnv({ NODE_OPTIONS: value.replace("${{ github.workspace }}", root), CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) });
+      const child = spawnSync(process.execPath, ["-e", "process.stdout.write(String(Date.now() - (performance.timeOrigin + performance.now())))"], { cwd: dir, env, encoding: "utf8" });
+      expect(child.status, child.stderr).toBe(0);
+      expect(Number(child.stdout)).toBeGreaterThan(DAY_MS - TOLERANCE_MS);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("runs git through the shim that dates new commits on the shifted clock", () => {
+    expect(workflow).toContain('CLOCK_FORECAST_REAL_GIT="$(command -v git)"');
+    expect(workflow).toContain('ln -sf "$GITHUB_WORKSPACE/scripts/clockForecastGit.sh" "$RUNNER_TEMP/clock-forecast-bin/git"');
+    expect(workflow).toContain('PATH="$RUNNER_TEMP/clock-forecast-bin:$PATH"');
   });
 
   it("files one deduplicated bug + automated issue per failing file and closes it when the file passes", () => {
@@ -183,5 +235,36 @@ describe("clock-forecast workflow", () => {
   it("has read-only contents and issue write on the reporting job only", () => {
     expect(workflow).toMatch(/^permissions:\n  contents: read$/m);
     expect(workflow).toMatch(/^    permissions:\n      contents: read\n      issues: write$/m);
+  });
+});
+
+// #7988: Node reads the shifted clock and git did not, so a fixture commit made "now" read a day old to
+// the picker. The shim dates a new commit on the shifted clock and keeps any date the caller chose.
+describe("clockForecast git shim", () => {
+  const shim = resolve(root, "scripts/clockForecastGit.sh");
+  const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+
+  function commitTime(extra: Record<string, string>): number {
+    const dir = mkdtempSync(join(tmpdir(), "clock-forecast-git-"));
+    try {
+      const env = cleanEnv({ CLOCK_FORECAST_REAL_GIT: realGit, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", ...extra });
+      const git = (...args: string[]) => execFileSync(shim, args, { cwd: dir, env, encoding: "utf8" });
+      git("init", "-q");
+      git("-c", "user.name=forecast", "-c", "user.email=forecast@example.invalid", "commit", "-q", "--allow-empty", "-m", "probe");
+      return Number(git("log", "-1", "--format=%ct").trim()) * 1000;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("dates a new commit one day ahead under a one-day shift", () => {
+    const drift = commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS) }) - Date.now();
+    expect(drift).toBeGreaterThan(DAY_MS - 5_000);
+    expect(drift).toBeLessThan(DAY_MS + 5_000);
+  });
+
+  it("keeps the real clock with no shift and keeps an explicit committer date", () => {
+    expect(Math.abs(commitTime({}) - Date.now())).toBeLessThan(5_000);
+    expect(commitTime({ CLOCK_FORECAST_SHIFT_MS: String(DAY_MS), GIT_COMMITTER_DATE: "1700000000 +0000", GIT_AUTHOR_DATE: "1700000000 +0000" })).toBe(1_700_000_000_000);
   });
 });
