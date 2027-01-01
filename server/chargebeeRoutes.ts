@@ -2,8 +2,9 @@ import type { Express, Request, Response } from "express";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import { basicAuthMatches, CHARGEBEE_TOKEN_PACKS, createChargebeeCheckout, isTokenPackId, isTokenQuantity, parseGiftEvent, parsePaidPaymentEvent, parsePaymentSourceEvent, parseRefundEvent, parseSubscriptionEvent, retrieveChargebeeHostedPage, scheduleChargebeeSubscriptionCancellation, tokenPackFromAmount } from "./chargebee";
 import type { TokenRole, VerifiedChargebeeHostedPage } from "./chargebee";
-import { resolveBillingEnvironment, resolveChargebeeRuntime, resolveChargebeeRuntimeForEnvironment, resolveChargebeeWebhookSecret } from "./chargebeeEnvironment";
-import { retrieveCheckoutSubscription, subscriptionEventFromCheckoutPage, type RetrievedCheckoutSubscription } from "./chargebeeSubscriptionApi";
+import { resolveBillingEnvironment, resolveChargebeeRuntime, resolveChargebeeWebhookSecret } from "./chargebeeEnvironment";
+import type { RetrievedCheckoutSubscription } from "./chargebeeSubscriptionApi";
+import { CheckoutRecoveryNotConfiguredError, recoverCreditCheckout, recoverSubscriptionCheckout } from "./checkoutRecovery";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
 import { giftClaimRequestSchema } from "../shared/giftSubscriptions";
 import { PLAN_RETIRED_CODE, kitPlanCheckoutRequestSchema, packCheckoutRequestSchema } from "../shared/subscriptionManagement";
@@ -296,34 +297,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       const hostedPageId = typeof req.body?.hostedPageId === "string" ? req.body.hostedPageId.trim() : "";
       if (!hostedPageId || hostedPageId.length > 255) return res.status(400).json({ error: "Your secure payment reference is unavailable. Your credits will still appear after provider verification." });
       if (!deps.getPaymentRecovery) return res.status(503).json({ error: "Payment confirmation is temporarily unavailable" });
-      const payment = await deps.getPaymentRecovery(identity.account.id, role, hostedPageId);
-      if (!payment) return res.status(404).json({ error: "We could not find this payment for your account" });
-      const summary = async () => deps.getCreditSummary ? await deps.getCreditSummary(identity.account.id, role) : undefined;
-      if (payment.status === "credited") return res.json({ status: "credited", tokenCount: payment.tokenCount, summary: await summary() });
-      if (payment.status === "requires_review") return res.json({ status: "requires_review", summary: await summary() });
-
-      const runtime = deps.retrieveHostedPage ? undefined : resolveChargebeeRuntime(req.hostname);
-      const hostedPage = await (deps.retrieveHostedPage ?? retrieveChargebeeHostedPage)(hostedPageId, runtime ? { site: runtime.site, apiKey: runtime.apiKey } : undefined);
-      if (!hostedPage) return res.json({ status: "pending", summary: await summary() });
-      // Recovery is a convenience read, never an alternate trust path: only an
-      // explicitly succeeded page with a paid source-of-truth invoice can credit.
-      if (!hostedPage.paid) return res.json({ status: "pending", summary: await summary() });
-      if (!hostedPage.passThruContent || !Number.isInteger(hostedPage.amount) || !hostedPage.currency) {
-        await deps.markPaymentForReview?.(payment.id, "provider_page_incomplete", paidEvidence(hostedPage));
-        return res.json({ status: "requires_review", summary: await summary() });
-      }
-      if (hostedPage.passThruContent !== payment.checkoutIntentId || hostedPage.amount !== payment.amount || hostedPage.currency !== payment.currency) {
-        await deps.markPaymentForReview?.(payment.id, "provider_page_mismatch", paidEvidence(hostedPage));
-        void deps.alertPaymentReview?.({ paymentId: payment.id, reason: "provider_page_mismatch", expectedAmount: payment.amount, expectedCurrency: payment.currency, paidAmount: hostedPage.amount as number, paidCurrency: hostedPage.currency as string }).catch(() => undefined);
-        return res.json({ status: "requires_review", summary: await summary() });
-      }
-      const result = await deps.fulfillPayment({ eventId: `hosted_page:${hostedPage.hostedPageId}`, hostedPageId: hostedPage.hostedPageId, invoiceId: hostedPage.invoiceId, passThruContent: hostedPage.passThruContent, amount: hostedPage.amount, currency: hostedPage.currency });
-      if ((result as { status?: string }).status === "credited" || (result as { status?: string }).status === "duplicate") return res.json({ status: "credited", tokenCount: payment.tokenCount, summary: await summary() });
-      await deps.markPaymentForReview?.(payment.id, "reconciliation_rejected", paidEvidence(hostedPage));
-      return res.json({ status: "requires_review", summary: await summary() });
+      // AGENT-ACT-checkout-recovery: the provider-page recovery is shared with the agent's
+      // checkout confirmation (server/checkoutRecovery.ts) - one helper, one money path.
+      const outcome = await recoverCreditCheckout(deps, { userId: identity.account.id, role, hostedPageId, hostname: req.hostname });
+      if (outcome.status === "not_found") return res.status(404).json({ error: "We could not find this payment for your account" });
+      if (outcome.status === "credited") return res.json({ status: "credited", tokenCount: outcome.tokenCount, summary: outcome.summary });
+      return res.json({ status: outcome.status, summary: outcome.summary });
     } catch (error) {
       console.error("[Chargebee] payment recovery error", error);
-      if (isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
+      if (error instanceof CheckoutRecoveryNotConfiguredError || isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
       return res.status(502).json({ error: "We are still securely confirming this payment. No action is needed from you." });
     }
   });
@@ -358,64 +340,14 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       const hostedPageId = typeof req.body?.hostedPageId === "string" ? req.body.hostedPageId.trim() : "";
       if (!hostedPageId || hostedPageId.length > 255) return res.status(400).json({ error: "Your secure checkout reference is unavailable. Your pass will still activate after provider verification." });
       if (!deps.getSubscriptionCheckoutIntent || !deps.applySubscriptionEvent) return res.status(503).json({ error: "Pass confirmation is temporarily unavailable" });
-      const intent = await deps.getSubscriptionCheckoutIntent(hostedPageId);
-      if (!intent || intent.userId !== identity.account.id || intent.role !== role) return res.status(404).json({ error: "We could not find this checkout for your account" });
-      const summary = async () => deps.getCreditSummary ? await deps.getCreditSummary(identity.account.id, role) : undefined;
-      if (intent.status === "activated") return res.json({ status: "activated", summary: await summary() });
-      if (intent.status === "cancelled") return res.json({ status: "cancelled", summary: await summary() });
-      // Parked for human review (mismatch, refused or a non-access subscription status): say so,
-      // never "cancelled", and never alert again - the park already alerted once.
-      if (intent.failureReason) return res.json({ status: "requires_review", summary: await summary() });
-      // QA review (#359 finding 4): no non-null assertion - the injected reader wins,
-      // else the configured site is resolved and a missing one answers 503.
-      let page: RetrievedCheckoutSubscription | null;
-      if (deps.retrieveCheckout) {
-        page = await deps.retrieveCheckout(hostedPageId);
-      } else {
-        // RECOVERY-site-from-intent (28 Dec 2026): ask the site that issued this page, not the process current pair.
-        let runtime: ReturnType<typeof resolveChargebeeRuntimeForEnvironment>;
-        try {
-          runtime = resolveChargebeeRuntimeForEnvironment(intent.site ?? resolveBillingEnvironment());
-        } catch {
-          return res.status(503).json({ error: "Chargebee is not configured" });
-        }
-        page = await retrieveCheckoutSubscription(runtime, hostedPageId);
-      }
-      if (!page) return res.json({ status: "pending", summary: await summary() });
-      if (page.state === "cancelled" || page.state === "expired") {
-        await deps.markSubscriptionCheckoutIntentCancelled?.(hostedPageId, "checkout_expired");
-        return res.json({ status: "cancelled", summary: await summary() });
-      }
-      if (page.state !== "succeeded") return res.json({ status: "pending", summary: await summary() });
-      const event = subscriptionEventFromCheckoutPage(page);
-      if (!event) return res.json({ status: "pending", summary: await summary() });
-      // Recovery never grants a checkout that disagrees with its own intent: a
-      // different intent id, term (item price) or currency is a human review,
-      // and the owner hears about it.
-      if (page.passThruContent !== intent.checkoutIntentId || (event.itemPriceId && event.itemPriceId !== intent.itemPriceId) || (event.currency && event.currency !== intent.currency)) {
-        await deps.markSubscriptionCheckoutIntentReview?.(hostedPageId, "review_mismatch");
-        record({ action: "billing.subscription_recovery_mismatch", outcome: "failure", resourceType: "chargebee_subscription", resourceId: event.subscriptionId, metadata: { hostedPageId, reason: "provider_page_mismatch", itemPriceId: event.itemPriceId } });
-        void deps.alertRetiredPlanEvent?.({ eventId: event.eventId, eventType: "subscription_recovery", reason: "unlinked_subscription", subscriptionId: event.subscriptionId, itemPriceId: event.itemPriceId }).catch(() => undefined);
-        return res.json({ status: "requires_review", summary: await summary() });
-      }
-      // QA review (#359 finding 2): only a subscription whose status keeps access
-      // (active / non_renewing) may be told "Your pass is active". A cancelled,
-      // paused or future subscription at read time is human review, not a grant.
-      if (event.status !== "active" && event.status !== "non_renewing") {
-        await deps.markSubscriptionCheckoutIntentReview?.(hostedPageId, "review_status");
-        record({ action: "billing.subscription_recovery_refused", outcome: "failure", resourceType: "chargebee_subscription", resourceId: event.subscriptionId, metadata: { hostedPageId, reason: `subscription_status_${event.status}`, itemPriceId: event.itemPriceId } });
-        void deps.alertRetiredPlanEvent?.({ eventId: event.eventId, eventType: "subscription_recovery", reason: "unlinked_subscription", subscriptionId: event.subscriptionId, itemPriceId: event.itemPriceId }).catch(() => undefined);
-        return res.json({ status: "requires_review", summary: await summary() });
-      }
-      const result = (await deps.applySubscriptionEvent(event)) as { status?: string; reason?: string } | undefined;
-      if (result?.status === "applied" || result?.status === "duplicate") return res.json({ status: "activated", summary: await summary() });
-      await deps.markSubscriptionCheckoutIntentReview?.(hostedPageId, "review_refused");
-      record({ action: "billing.subscription_recovery_refused", outcome: "failure", resourceType: "chargebee_subscription", resourceId: event.subscriptionId, metadata: { hostedPageId, reason: result?.reason ?? result?.status ?? "unknown", itemPriceId: event.itemPriceId } });
-      void deps.alertRetiredPlanEvent?.({ eventId: event.eventId, eventType: "subscription_recovery", reason: "unlinked_subscription", subscriptionId: event.subscriptionId, itemPriceId: event.itemPriceId }).catch(() => undefined);
-      return res.json({ status: "requires_review", summary: await summary() });
+      // AGENT-ACT-checkout-recovery: the provider-page recovery is shared with the agent's
+      // checkout confirmation (server/checkoutRecovery.ts) - one helper, one money path.
+      const outcome = await recoverSubscriptionCheckout(deps, { userId: identity.account.id, role, hostedPageId, hostname: req.hostname });
+      if (outcome.status === "not_found") return res.status(404).json({ error: "We could not find this checkout for your account" });
+      return res.json({ status: outcome.status, summary: outcome.summary });
     } catch (error) {
       console.error("[Chargebee] subscription recovery error", error);
-      if (isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
+      if (error instanceof CheckoutRecoveryNotConfiguredError || isChargebeeNotConfigured(error)) return res.status(503).json({ error: "Chargebee is not configured" });
       return res.status(502).json({ error: "We are still securely confirming your pass. No action is needed from you." });
     }
   });

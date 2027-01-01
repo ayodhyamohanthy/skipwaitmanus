@@ -460,7 +460,7 @@ import { agentFeedbackActor } from "./feedbackIdentity";
 import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
 import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
-import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
+import { AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR, agentCheckoutConfirmInputSchema, agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
@@ -7149,6 +7149,83 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "failure" });
       reportAgentFailure(res, "unavailable");
       return noStore(res).status(503).json({ error: "Checkout is not available right now. Nothing has been charged." });
+    }
+  });
+
+  /**
+   * AGENT-ACT-checkout-recovery (D-443, D-475): after the person completes the hosted
+   * page the agent prepared, the agent confirms it and reads the provider page's typed
+   * outcome (activated / credited / pending / cancelled / requires_review) through the
+   * same owner-scoped recovery the person's return routes run
+   * (server/checkoutRecovery.ts). Needs the send scope; only the calling grant's own
+   * proposal is ever read; another grant's approvalId or hostedPageId answers 404.
+   */
+  const checkoutConfirmLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/checkout-intent/confirm", checkoutConfirmLimit, async (req, res) => {
+    const action = "agent.checkout_intent_confirm";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
+      return noStore(res).status(403).json({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR });
+    }
+    const parsed = agentCheckoutConfirmInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid confirm" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Send the approvalId or the hostedPageId from your checkout-intent result." });
+    }
+    if (!payments.confirmCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "Payment confirmation is temporarily unavailable. Try again in a moment." });
+    }
+    try {
+      const result = await payments.confirmCheckoutIntent({
+        userId: grant.userId,
+        grantId: grant.id,
+        agentName: grant.name,
+        approvalId: parsed.data.approvalId,
+        hostedPageId: parsed.data.hostedPageId,
+        hostname: req.hostname,
+        nowMs: nowMs(),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `${result.status} approval ${result.approvalId}` });
+      return noStore(res).json(result);
+    } catch (error) {
+      if (error instanceof AgentPaymentError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: error.code });
+        return noStore(res).status(error.status).json({ ...error.extra, error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not confirm this checkout right now. Try again in a moment." });
+    }
+  });
+
+  /** The calling grant's own checkout proposal (approval, kind, prepare status, hosted page); any live grant reads, no scope. */
+  app.get("/api/agent/v1/checkout-intent/:approvalId", checkoutIntentLimit, async (req, res) => {
+    const action = "agent.checkout_intent_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const approvalId = /^[1-9]\d{0,9}$/.test(req.params.approvalId ?? "") ? Number(req.params.approvalId) : NaN;
+    if (!Number.isSafeInteger(approvalId) || approvalId <= 0 || approvalId > 2_147_483_647 || !payments.readCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+      return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+    }
+    try {
+      const view = await payments.readCheckoutIntent({ userId: grant.userId, grantId: grant.id, approvalId });
+      if (!view) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not read this checkout right now. Try again in a moment." });
     }
   });
 
