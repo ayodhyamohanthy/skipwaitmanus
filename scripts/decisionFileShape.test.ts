@@ -108,7 +108,7 @@ describe("the generated index", () => {
     expect(existsSync(join(dir, "INDEX.md"))).toBe(false);
     const generated = generateIndex(dir);
     expect(generated).toContain(`${decisionFiles(dir).length} decisions.`);
-    // The index prints the decision id; for a base36-named file (BUG-7994) that id is the decoded id, not the file stem.
-    for (const name of decisionFiles(dir)) expect(generated).toContain(decisionIdFromFileName(name));
+    // BUG-7994: a D-z<base36>.md file is listed under its decimal id, so compare ids, not file stems.
+    for (const name of decisionFiles(dir)) expect(generated).toContain(`| ${decisionIdFromFileName(name)} |`);
   });
 });

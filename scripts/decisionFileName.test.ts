@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { assignPendingFiles, registerAt } from "./decision-id-assign.mjs";
 import { addedDecisionIds } from "./decisionIdCollision.mjs";
-import { decisionFiles } from "./decisions-index.mjs";
+import { decisionFiles, generateIndex } from "./decisions-index.mjs";
 import { DECISION_FILE_NAME_MAX, decisionFileName, decisionFilesIn, decisionIdFromFileName } from "./nextTaskCore.mjs";
 
 const top250 = `D-${"9".repeat(250)}`; // the largest id whose decimal file name fits: 255 bytes
@@ -88,5 +88,18 @@ describe("every reader and the assigner use the same name", () => {
       { status: "added", filename: "docs/decisions/D-PENDING-slug.md" },
     ];
     expect(addedDecisionIds(files)).toEqual([first251, "D-1234"]);
+  });
+});
+
+describe("the generated index lists a base-36 file under its decimal id", () => {
+  it("writes the id, not the file stem, for a D-z name, and counts every file", () => {
+    const dir = tempDir();
+    writeFileSync(path.join(dir, `${top250}.md`), decisionText(top250, "Last decimal name"));
+    writeFileSync(path.join(dir, decisionFileName(first251)), decisionText(first251, "First base-36 name"));
+    const index = generateIndex(dir);
+    expect(index).toContain("2 decisions.");
+    expect(index).toContain(`| ${top250} |`);
+    expect(index).toContain(`| ${first251} |`);
+    expect(index).not.toContain(decisionFileName(first251).slice(0, -3));
   });
 });
