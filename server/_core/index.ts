@@ -207,6 +207,7 @@ import { registerPaymentWebhookRoutes } from "../paymentWebhooks";
 import { registerWorkosWebhookRoutes } from "../workosWebhooks";
 import { registerPasswordAuthRoutes } from "./passwordAuthRoutes";
 import { apiTiming } from "./apiTiming";
+import { uncheckedSession503 } from "./uncheckedSession503";
 import { getLastReconcileAttempt, getLastReconcileError, getLastReconcileResults, isServingReady, startSchemaReconcileRecovery } from "../schemaReconcile";
 import { registerHealthRoutes } from "../healthRoutes";
 import { schemaValidatingGate } from "../schemaValidatingGate";
@@ -264,6 +265,9 @@ async function startServer() {
   // further down, so every route registered earlier - including /api/jobs/:id, the one route in the performance row
   // with no timing - answered without the header, while the health routes registered after it carried one.
   app.use("/api", apiTiming);
+  // BUG-8040 (#8040): a raw /api route whose identity check could not complete because a durable session read failed
+  // answers a retryable 503, never the route's 401 "Sign in ..." to a signed-in person; tRPC already answers 503.
+  app.use("/api", uncheckedSession503);
   registerInviteUnfurlRoutes(app);
   // ACTIVATION-coverage-before-resume (#99): the coarse coverage answer /start shows before the resume.
   registerCompanyCoverageRoutes(app);
