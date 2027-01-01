@@ -72,6 +72,13 @@ type MeQueryError = { data?: { code?: string; httpStatus?: number } | null } | n
 export const isSessionCheckUnavailable = (error: MeQueryError): boolean =>
   Boolean(error?.data && (error.data.code === "SERVICE_UNAVAILABLE" || error.data.httpStatus === 503));
 export const SESSION_CHECK_RETRY_MS = 5_000;
+// BUG-7874: the two retries after a 503 must recover fast. React Query's default backoff (1 s, then 2 s)
+// added 3 s to every signed-in page during a rollout that failed two session reads in a row: live QA run
+// 53104762917 measured /requests commit usable at 5154 ms (LCP 1648 ms) on 1 Jan 2027. 250 ms and 500 ms
+// recover inside a second while still giving a converging container two chances before the 5 s poll.
+export const SESSION_CHECK_RETRY_DELAY_MS = 250;
+export const sessionCheckRetryDelay = (attempt: number): number =>
+  Math.min(SESSION_CHECK_RETRY_DELAY_MS * 2 ** attempt, 1_000);
 
 function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth: CompatSdkAuth }) {
   const auth = sdkAuth;
@@ -81,6 +88,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
   const synthetic = smokeState().active ? smokeState().identity : undefined;
   const meQuery = trpc.auth.me.useQuery(undefined, {
     retry: (failures, error) => isSessionCheckUnavailable(error) && failures < 2,
+    retryDelay: sessionCheckRetryDelay,
     refetchInterval: query => isSessionCheckUnavailable(query.state.error) ? SESSION_CHECK_RETRY_MS : false,
     refetchOnWindowFocus: false,
     enabled: !synthetic,
