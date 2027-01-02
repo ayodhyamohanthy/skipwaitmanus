@@ -110,7 +110,7 @@ describe("the reader and the probe flag", () => {
     const fetchImpl = (async (url: string) => {
       calls.push(String(url));
       return new Response("not found", { status: 404 });
-    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    }) as unknown as NonNullable<Parameters<typeof fetchWorkdayJobBoard>[1]>["fetchImpl"];
 
     const closed = await fetchWorkdayJobBoard({ provider: "workday", boardToken: "ghr.wd1.myworkdayjobs.com/lateral-us" }, { fetchImpl });
     expect(closed.ok).toBe(false);
@@ -131,7 +131,7 @@ describe("the reader and the probe flag", () => {
     const fetchImpl = (async (url: string) => {
       calls.push(String(url));
       return new Response("{}", { status: 200 });
-    }) as unknown as Parameters<typeof fetchWorkdayJobBoard>[1]["fetchImpl"];
+    }) as unknown as NonNullable<Parameters<typeof fetchWorkdayJobBoard>[1]>["fetchImpl"];
     const result = await fetchWorkdayJobBoard(
       { provider: "workday", boardToken: "citi.wd5.myworkdayjobs.com/2" },
       { fetchImpl, probeAdmission: true },
