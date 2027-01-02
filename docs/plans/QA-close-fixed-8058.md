@@ -54,3 +54,4 @@ Merged PR #8094 (`2357abec3d770c5f5384a01482569ea07d998921`, 2027-01-01T22:27:58
 ## Status
 
 - QA-close-fixed-8058: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `61c62b9cc1`, 2 Jan 2027; packet and row only, no runtime change.
+- QA-close-fixed-8058: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-02 — branch agent/queue/qa-close-fixed-8058.
