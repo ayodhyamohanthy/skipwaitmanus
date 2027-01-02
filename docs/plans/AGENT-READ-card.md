@@ -61,3 +61,4 @@
 ## Status
 
 - AGENT-READ-card: registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Read half) on `docs/ceo-review-agent-read-card-20270102`. `todo`, no build yet.
+- AGENT-READ-card: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 517c — 2027-01-02 — branch agent/queue/agent-read-card.
