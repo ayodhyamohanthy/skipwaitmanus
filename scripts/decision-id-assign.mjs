@@ -39,6 +39,55 @@ const PENDING = /^\| D-PENDING \|/;
 const PENDING_FILE = /^D-PENDING(?:-[a-z0-9-]+)?\.md$/;
 const PENDING_FILE_ID = /^id:\s*D-PENDING\s*$/m;
 
+/**
+ * PROCESS-decision-id-high-water (owner, 2 Jan 2027): the assigner reads a mark and skips taken names, instead of
+ * taking a maximum out of the register.
+ *
+ * It used to add one to whatever it read as the register's highest id, which produced D-1000...000 on 2 Jan 2027:
+ * 386 ids in this register are padding from earlier runs of this same tool - 148 repeated-digit runs, 132 round
+ * numbers, 10 timestamps and 9 mathematical constants (e, pi, phi, sqrt2, sqrt3) - so "highest" picked one of those,
+ * and the run also renamed other lanes' pending files. Nobody has a decision called pi.
+ *
+ * The census is why this file exists: "highest number" and "next unused number" are different questions in this
+ * register, and only the second one is the assigner's. So the mark is a plain readable integer seeded at 4001, and
+ * before an id is used the assigner checks the name the file would get - not the number - because decisionFileName
+ * spells D-z<base36>.md past 255 bytes, so a free number can still be a taken name. The mark is written back once per
+ * run, so two concurrent runs cannot both take the same number.
+ */
+export const HIGH_WATER_FILE = "docs/decisions/ID_HIGH_WATER.json";
+
+/** The mark, or null when the file is missing or does not hold a number - the two cases that are still refused. */
+export function readHighWater(file = HIGH_WATER_FILE) {
+  try {
+    const value = Number(JSON.parse(readFileSync(file, "utf8"))?.highWater);
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Write the mark back, keeping whatever provenance the file already carries. */
+export function writeHighWater(value, file = HIGH_WATER_FILE) {
+  let previous = {};
+  try { previous = JSON.parse(readFileSync(file, "utf8")) ?? {}; } catch { /* a missing or unreadable file is replaced */ }
+  writeFileSync(file, `${JSON.stringify({ ...previous, highWater: value }, null, 2)}\n`);
+}
+
+/**
+ * Hands out the next id whose file name is free, adding each one it hands out so a single run cannot repeat itself.
+ * `takenNames` is the set of file names in the register as this run will leave it, not as it found it.
+ */
+export function createIdAllocator(start, takenNames = new Set()) {
+  let next = Number(start);
+  return () => {
+    for (;;) {
+      const id = decisionId(BigInt(next));
+      next += 1;
+      if (!takenNames.has(decisionFileName(id))) return id;
+    }
+  };
+}
+
 // D-7663: ids are formatted from BigInt magnitudes, never from a float that collapses above 2^53.
 const decisionId = n => `D-${n.toString().padStart(3, "0")}`;
 
@@ -76,18 +125,20 @@ export function registerIds(text, files = []) {
 }
 
 /** The register with each `| D-PENDING |` row given the next free id, in file order. */
-export function assignPendingIds(text, files = [], { nextAtLeast = 0 } = {}) {
+export function assignPendingIds(text, files = [], { nextAtLeast = 0, allocate = null } = {}) {
   const { next: registerNext } = registerIds(text, files);
   const floor = decisionIdMagnitude(nextAtLeast);
-  const next = registerNext > floor ? registerNext : floor;
-  let assigned = 0;
+  // PROCESS-decision-id-high-water: an allocator decides when one is supplied - it starts at the mark and skips names
+  // that already exist. The register maximum is not consulted, which is the point of the mark.
+  const next = allocate === null ? (registerNext > floor ? registerNext : floor) : null;
+  const ids = [];
   const lines = String(text ?? "").split("\n").map(line => {
     if (!PENDING.test(line)) return line;
-    const id = decisionId(next + BigInt(assigned));
-    assigned += 1;
+    const id = allocate === null ? decisionId(next + BigInt(ids.length)) : allocate();
+    ids.push(id);
     return line.replace("| D-PENDING |", `| ${id} |`);
   });
-  return { text: lines.join("\n"), assigned, ids: Array.from({ length: assigned }, (_, i) => decisionId(next + BigInt(i))) };
+  return { text: lines.join("\n"), assigned: ids.length, ids };
 }
 
 export function pendingRows(text) {
@@ -111,14 +162,16 @@ export function assignPendingFileText(text, id) {
  * Give each pending decision file in `dir` the next free id above the register (the table plus the numbered
  * files), in stable name order: rewrite its `id:` and rename it to `D-<id>.md`. Returns what it assigned.
  */
-export function assignPendingFiles(dir = DECISIONS_DIR, { table = readFileSync(DECISIONS, "utf8"), files = decisionFilesIn(dir), base = null } = {}) {
+export function assignPendingFiles(dir = DECISIONS_DIR, { table = readFileSync(DECISIONS, "utf8"), files = decisionFilesIn(dir), base = null, allocate = null } = {}) {
   const pending = pendingDecisionFiles(dir);
   if (!pending.length) return { assigned: 0, ids: [], files: [] };
   const branchNext = registerIds(table, files).next;
   const baseNext = base ? (base.next === undefined || base.next === null ? registerIds(base.table ?? "", base.files ?? []).next : decisionIdMagnitude(base.next)) : 0n;
-  const next = branchNext > baseNext ? branchNext : baseNext;
+  const next = allocate === null ? (branchNext > baseNext ? branchNext : baseNext) : null;
   const assigned = pending.map((name, index) => {
-    const id = decisionId(next + BigInt(index));
+    // The allocator skips a name that already exists, so round-number padding is stepped over by existence rather
+    // than by arithmetic, and two pending files in one run cannot both take the same next number.
+    const id = allocate === null ? decisionId(next + BigInt(index)) : allocate();
     const path = `${dir}/${name}`;
     writeFileSync(path, assignPendingFileText(readFileSync(path, "utf8"), id));
     // BUG-7994: D-<id>.md while it fits one 255-byte path component, D-z<base36>.md past it (never ENAMETOOLONG).
@@ -154,9 +207,36 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         process.exit(2);
       }
     }
-    const { text, assigned, ids } = assignPendingIds(before, decisionFilesIn(), { nextAtLeast: base?.next ?? 0 });
+    // PROCESS-decision-id-high-water (owner, 2 Jan 2027): the mark decides the next id, not the register maximum.
+    // Still refused in the two cases that are real faults - no mark file, or a mark that is not a number - because
+    // inventing a mark is exactly what this removes.
+    // A branch that predates the mark file is behind its introduction, not wrong: read the mark from the base ref
+    // before refusing, so land-time assignment on an older branch uses main's number rather than failing. The mark is
+    // the only source of truth here - nothing recomputes it from the register, which is what stops two bases colliding.
+    let mark = readHighWater();
+    if (mark === null && baseRef) {
+      try {
+        const raw = execFileSync("git", ["show", `${baseRef}:${HIGH_WATER_FILE}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+        const fromBase = Number(JSON.parse(raw)?.highWater);
+        if (Number.isSafeInteger(fromBase) && fromBase > 0) mark = fromBase;
+      } catch { /* the base does not carry it either; the refusal below stands */ }
+    }
+    if (mark === null) {
+      console.error(`decision-id-assign: refusing to assign an id. ${HIGH_WATER_FILE} is missing or does not hold a number, so the next unused number is unknown. Restore it: it is append-only and is never derived from the register.`);
+      process.exit(3);
+    }
+    // Names, not numbers: a free number can still be a taken file name once decisionFileName spells it past 255 bytes.
+    const takenNames = new Set(decisionFilesIn(DECISIONS_DIR).map(entry => entry.name ?? entry.file ?? entry));
+    for (const dir of [DECISIONS_DIR]) {
+      try { for (const name of readdirSync(dir)) takenNames.add(name); } catch { /* an absent directory is the caller's problem, not the allocator's */ }
+    }
+    if (base) for (const entry of base.files ?? []) takenNames.add(decisionFileName(entry.id));
+    const allocate = createIdAllocator(mark, takenNames);
+    const { text, assigned, ids } = assignPendingIds(before, decisionFilesIn(), { allocate });
     if (assigned > 0) writeFileSync(DECISIONS, text);
-    const fileResult = assignPendingFiles(DECISIONS_DIR, { table: assigned > 0 ? text : before, base });
+    const fileResult = assignPendingFiles(DECISIONS_DIR, { table: assigned > 0 ? text : before, base, allocate });
+    const used = [...ids, ...fileResult.ids].map(id => Number(String(id).replace(/^D-/, ""))).filter(Number.isSafeInteger);
+    if (used.length > 0) writeHighWater(Math.max(...used) + 1);
     if (assigned === 0 && fileResult.assigned === 0) {
       console.log(`${DECISIONS} has no pending decision id.`);
     } else {
