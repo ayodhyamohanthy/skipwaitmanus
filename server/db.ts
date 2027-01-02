@@ -3665,7 +3665,9 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // A request funded by the buyer's prepaid seat is exempt, and the exemption is stated rather than inferred: the group
     // already paid for that seat, so the candidate has nothing to add a card for and refusing would be a payment break on a
     // paid flow. groupPlanSendStore is the only caller that sets fundedByPrepaidSeat, and no HTTP body can carry it.
-    if(!sandbox&&priorAsks>0&&input.fundedByPrepaidSeat!==true&&lockedWallet.cardValidatedAt==null&&!lockedWallet.subscriptionId&&lockedWallet.plan==="free")throw new Error(SECOND_REQUEST_NEEDS_CARD);
+    // The rule only exists while the card check is on: with FREE_CREDITS_REQUIRE_CARD_VALIDATION off there is no card to
+    // add, and the copy drops the clause with the same switch (moneyCopy FIRST_REQUEST_FREE_LINE).
+    if(!sandbox&&priorAsks>0&&input.fundedByPrepaidSeat!==true&&freeCreditsRequireCardValidation()&&lockedWallet.cardValidatedAt==null&&!lockedWallet.subscriptionId&&lockedWallet.plan==="free")throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays

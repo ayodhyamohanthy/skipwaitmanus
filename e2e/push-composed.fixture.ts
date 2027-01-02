@@ -146,6 +146,8 @@ export async function withComposedStack(run: (stack: ComposedStack) => Promise<v
     await database.insert(tokenBalances).values({
       userId: seeker.userId, role: "job_seeker", plan: "free", balance: 0,
       monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: currentMonthlyCycleKey(new Date()),
+      // FIRST-REQUEST-FREE: this journey sends a second request, so its seeker is a returning carded account.
+      cardValidatedAt: new Date(),
     });
     const [attachment] = await database.insert(referralAttachments).values({
       ownerId: seeker.userId, fileName: "fictional-resume.pdf", fileKey: `composed/${suffix}/resume`,
