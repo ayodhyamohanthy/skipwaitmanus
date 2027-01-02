@@ -102,10 +102,35 @@ export const JOB_CATALOG_DUE_CANDIDATES = 3 * JOB_CATALOG_SYNC_BATCH;
 /** How recently each source gained a job: ids of sources with a job first seen in the busy and in the quiet window. */
 export type CatalogSourceActivity = { busy: ReadonlySet<number>; recent: ReadonlySet<number> };
 
-/** A source's place in the D-614 due order: 0 never fetched, 1 busy, 2 the rest. */
-export function catalogDueTier(row: { id: number; lastFetchedAt?: Date | null }, activity: CatalogSourceActivity): 0 | 1 | 2 {
+/**
+ * JOBS-sync-starvation (owner, 3 Jan 2027): how long a board may go unread before it outranks every busy board.
+ *
+ * A lane reads its boards one after another and stops when the sweep's four-minute pot is spent (sync.ts), so a lane
+ * with a dozen paced Workday tenants can reach its last boards only if the ones ahead of it are cheap. Measured on
+ * 3 Jan 2027: crowdstrike had not been read for 48 hours while answering a plain read in 681 ms with rows, and visa had
+ * not been read for 43 hours and answered 429 - so the board that had gone quiet was exactly the one nobody asked, and
+ * a refusal there never got recorded, which meant its 20-hour retry clock never started either.
+ *
+ * Six hours is six hourly sweeps. A board past it is read before any busy board, whatever it last published: being
+ * skipped does not move lastFetchedAt, so the same rule puts it first again next run until it is finally read. A per-org
+ * board already waits six hours by design, so its starvation window is twice its own cadence instead.
+ */
+export const JOB_CATALOG_STARVATION_MS = 6 * 60 * 60_000;
+
+/** The starvation window for one row: twice its own cadence for a per-org board, six hours for everything else. */
+export function starvationWindowMs(row: { provider?: string | null }): number {
+  return isPerOrgCatalogProvider(row.provider) ? 2 * JOB_CATALOG_PER_ORG_REFRESH_MS : JOB_CATALOG_STARVATION_MS;
+}
+
+/** A source's place in the due order: 0 never fetched, 1 starving, 2 busy, 3 the rest. */
+export function catalogDueTier(
+  row: { id: number; lastFetchedAt?: Date | null; provider?: string | null },
+  activity: CatalogSourceActivity,
+  now?: Date,
+): 0 | 1 | 2 | 3 {
   if (!row.lastFetchedAt) return 0;
-  return activity.busy.has(row.id) ? 1 : 2;
+  if (now && row.lastFetchedAt.getTime() <= now.getTime() - starvationWindowMs(row)) return 1;
+  return activity.busy.has(row.id) ? 2 : 3;
 }
 
 /** True for a fetched board that lists jobs but gained none in the quiet window (a board with no jobs is never quiet). */
@@ -127,7 +152,7 @@ export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null
   const due = rows.filter(row => isPerOrgCatalogProvider(row.provider)
     || !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
   const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
-  return due.sort((a, b) => catalogDueTier(a, activity) - catalogDueTier(b, activity) || at(a) - at(b) || a.id - b.id).slice(0, limit);
+  return due.sort((a, b) => catalogDueTier(a, activity, now) - catalogDueTier(b, activity, now) || at(a) - at(b) || a.id - b.id).slice(0, limit);
 }
 
 // Compare opaque tags in JavaScript: the database's text collation must never
