@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-8291",
+  "title": "Verify the merged server/jobSources/sync.test.ts flake fix (PR #8295 8fa5ece83d, PR #8285 4d6f21f17d) on main and close open bug issue #8291, which has no row, packet, decision, branch or live-qa-key closure carrier (D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-8291.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-8291",
+  "branch": "agent/queue/qa-close-fixed-8291",
+  "status": "todo",
+  "syncedTo": "D-4027",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/qa-close-fixed-8291.md",
+    "docs/plans/QA-close-fixed-8291.md",
+    "docs/plans/rows/202701030040-QA-close-fixed-8291.json"
+  ],
+  "note": "Refs #8291\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 3 Jan 2027, origin/main ad6a46bcc0. Evidence: open --label incident none; open --label bug 11 (#8291, #8211, #8208, #8179, #8058, #8057, #8056, #7847, #5774, #2935, #2914), ten carried (#8211 PR #8226; #8208 PR #8214; #8179 row QA-close-fixed-8179/PR #8359; #8058 row QA-close-fixed-8058; #8057 PR #8078; #8056 row QA-close-fixed-8056; #7847 PR #7895; #5774/#2935/#2914 owner row QA-verify-fixed-bug-issues and PRs #7454/#7523). Issue #8291 (labels bug,P1, opened 2027-01-02T11:14:27Z) carries no live-qa-key or automated label (qa-file-bugs.mjs never closes it) and no row, packet, decision, branch or open PR names it: on e01aa684c3 CI run 53281361356 job unit tests (shard 1/3) 165004618424 failed server/jobSources/sync.test.ts:477:36 'expected false to be true' (reads different providers at the same time and never one provider twice at once), 1 failed of 13,832, holding Deploy API run 53281456556 while production stayed 5b2cb6eabf. Cause and fix merged: PR #8295 8fa5ece83d (test-only noStatedDelay crawlDelayMs seam at sync.test.ts:47-50; PR #8234's production default fetched each lane host's robots.txt before its first board and staggered the lanes) and PR #8285 4d6f21f17d (sync.ts skips the live robots read when read is injected); both are ancestors of origin/main ad6a46bcc0; post-fix main CI run 53335486206 on 5fb584fcb3 passed unit tests (shard 1/3). Fix per packet docs/plans/QA-close-fixed-8291.md: verify merges/tests/CI, write docs/qa/qa-close-fixed-8291.md, close #8291 with evidence or leave open naming the failing run. Verification only, no code change. Packet docs/plans/QA-close-fixed-8291.md."
+}
