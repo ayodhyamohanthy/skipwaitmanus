@@ -67,6 +67,7 @@ import { getSignupAttributionSplit } from "../signupAttribution";
 import { sql } from "drizzle-orm";
 import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
+import { restUncheckedSessionAs503 } from "./restSessionUnavailable";
 import { serveStatic, setupVite } from "./vite";
 import { registerFlagsRoute } from "../flagsRoute";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
@@ -258,6 +259,8 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
+  // BUG-7986: a REST route whose session read could not be checked answers the retryable 503, not a 401 "signed out".
+  app.use(restUncheckedSessionAs503);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
   // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
   // PERF-api-transport (30 Dec 2026): mounted before the route registrations below, not after them. It used to sit

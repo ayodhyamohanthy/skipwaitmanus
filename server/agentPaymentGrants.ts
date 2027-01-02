@@ -14,6 +14,7 @@ import {
   agentCheckoutProposals,
   agentReferralSpends,
   assistantApprovals,
+  bandedCheckoutIntents,
   seekerAgentControls,
   seekerAgentGrants,
   users,
@@ -21,12 +22,16 @@ import {
 import { acceptedAskCostSchema, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import {
   AGENT_PAYMENT_GRANTS_ENABLED,
+  agentCheckoutConfirmResultSchema,
   agentCheckoutIntentInputSchema,
   agentCheckoutIntentResultSchema,
+  agentCheckoutProposalViewSchema,
   agentPaymentGrantSettingsSchema,
   agentPaymentSpendInputSchema,
+  type AgentCheckoutConfirmResult,
   type AgentCheckoutIntentInput,
   type AgentCheckoutIntentResult,
+  type AgentCheckoutProposalView,
   type AgentPaymentGrantSettings,
 } from "../shared/agentPaymentGrants";
 import { getApprovalExpiresAtMs } from "../shared/assistant";
@@ -43,6 +48,14 @@ import {
   type BandedRuntime,
 } from "./bandedCheckout";
 import { bandedCheckoutStore } from "./bandedCheckoutStore";
+import {
+  CheckoutRecoveryNotConfiguredError,
+  recoverCreditCheckout,
+  recoverSubscriptionCheckout,
+  type CheckoutRecoveryDeps,
+  type PaymentRecoveryRow,
+} from "./checkoutRecovery";
+import type { TokenRole } from "./chargebee";
 
 type Db = MySql2Database<Record<string, unknown>>;
 type GrantRow = typeof seekerAgentGrants.$inferSelect;
@@ -449,6 +462,8 @@ export type AgentCheckoutRuntime = {
   checkout: BandedCheckoutDeps;
   createSubscriptionIntent?: (input: AgentCheckoutSubscriptionIntent) => Promise<unknown>;
   runtime?: () => BandedRuntime | null;
+  /** Owner-scoped provider-page recovery deps (server/checkoutRecovery.ts); production wires the Chargebee/db readers. */
+  recovery?: CheckoutRecoveryDeps;
 };
 
 function checkoutBodyHash(input: AgentCheckoutIntentInput): string {
@@ -677,21 +692,153 @@ export async function prepareAgentCheckoutIntent(db: Db, input: AgentCheckoutInt
 }
 
 // ---------------------------------------------------------------------------
+// Hosted checkout confirmation and proposal read (AGENT-ACT-checkout-recovery)
+// ---------------------------------------------------------------------------
+
+export type AgentCheckoutConfirmRequest = {
+  userId: number;
+  grantId: number;
+  agentName: string;
+  approvalId?: number;
+  hostedPageId?: string;
+  hostname?: string;
+  nowMs: number;
+};
+
+export type AgentCheckoutProposalRequest = { userId: number; grantId: number; approvalId: number };
+
+const BANDED_RECOVERY_STATUS: Record<string, PaymentRecoveryRow["status"]> = {
+  fulfilled: "credited", requires_review: "requires_review", cancelled: "cancelled", pending: "pending", creating: "pending",
+};
+
+/** A banded extra-referral checkout row read as the recovery contract: the payer's own row only, never another's. */
+export async function bandedReferralRecovery(db: Db, userId: number, role: TokenRole, hostedPageId: string): Promise<PaymentRecoveryRow | undefined> {
+  if (role !== "job_seeker") return undefined;
+  const [intent] = await db.select().from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.hostedPageId, hostedPageId)).limit(2);
+  if (!intent || intent.kind !== "referral" || intent.userId !== userId) return undefined;
+  return {
+    id: intent.id,
+    status: BANDED_RECOVERY_STATUS[intent.status] ?? "pending",
+    hostedPageId,
+    checkoutIntentId: intent.checkoutIntentId,
+    tokenCount: 0,
+    amount: intent.expectedTotal,
+    currency: intent.currency,
+    reconciliationReason: intent.failureReason ?? null,
+  };
+}
+
+let productionRecoveryDeps: CheckoutRecoveryDeps | undefined;
+
+/** Production recovery wiring: the same db readers and alerters the person's Chargebee recovery routes use. Imported lazily because db.ts imports this module. */
+async function productionRecovery(): Promise<CheckoutRecoveryDeps> {
+  if (productionRecoveryDeps) return productionRecoveryDeps;
+  const [db, alerting] = await Promise.all([import("./db"), import("./errorAlerting")]);
+  const deps: CheckoutRecoveryDeps = {
+    getPaymentRecovery: async (userId, role, hostedPageId) => {
+      const payment = await db.getChargebeePaymentRecovery(userId, role, hostedPageId);
+      if (payment) return payment;
+      const database = await db.getDb();
+      return database ? bandedReferralRecovery(database, userId, role, hostedPageId) : undefined;
+    },
+    getSubscriptionCheckoutIntent: db.getSubscriptionCheckoutIntent,
+    markSubscriptionCheckoutIntentCancelled: db.markSubscriptionCheckoutIntentCancelled,
+    markSubscriptionCheckoutIntentReview: db.markSubscriptionCheckoutIntentReview,
+    markPaymentForReview: db.markChargebeePaymentForReview,
+    getCreditSummary: db.getTokenWallet,
+    alertPaymentReview: alerting.createPaymentReviewAlerter(),
+    alertRetiredPlanEvent: alerting.createRetiredPlanAlerter(),
+    fulfillPayment: db.fulfillChargebeePayment,
+    applySubscriptionEvent: db.applyChargebeeSubscriptionEvent,
+    recordActivity: db.recordOperationalActivity,
+  };
+  productionRecoveryDeps = deps;
+  return deps;
+}
+
+/**
+ * Confirms a hosted checkout the calling grant prepared through the same
+ * owner-scoped provider-page recovery the person's return routes run
+ * (server/checkoutRecovery.ts): a plan answers activated / pending / cancelled /
+ * requires_review, extra referrals answer credited / pending / cancelled /
+ * requires_review. Only the grant owner's own proposal is looked at: another
+ * user's or grant's approvalId or hostedPageId is never read and answers 404.
+ * Replay is idempotent (event id hosted_page:<id>); nothing is credited twice.
+ */
+export async function confirmAgentCheckoutIntent(db: Db, input: AgentCheckoutConfirmRequest, runtimeDeps: AgentCheckoutRuntime): Promise<AgentCheckoutConfirmResult> {
+  const byApproval = input.approvalId !== undefined;
+  const byPage = input.hostedPageId !== undefined;
+  if (byApproval === byPage) throw new AgentPaymentError("invalid_confirm", 400, "Send the approvalId or the hostedPageId from the checkout-intent result.");
+  const proposal = (await db.select().from(agentCheckoutProposals).where(and(
+    eq(agentCheckoutProposals.userId, input.userId),
+    eq(agentCheckoutProposals.grantId, input.grantId),
+    byApproval ? eq(agentCheckoutProposals.approvalId, input.approvalId as number) : eq(agentCheckoutProposals.hostedPageId, input.hostedPageId as string),
+  )).limit(1))[0];
+  if (!proposal) throw new AgentPaymentError("not_found", 404, "We could not find this checkout for your agent.");
+  if (proposal.status === "creating") throw new AgentPaymentError("checkout_in_progress", 409, "A checkout link is already being prepared. Try again in a moment.");
+  if (proposal.status === "failed" || !proposal.hostedPageId) throw new AgentPaymentError("checkout_failed", 409, "This checkout did not open a payment page. Prepare a new checkout link.");
+  const recovery = runtimeDeps.recovery;
+  if (!recovery) throw new AgentPaymentError("checkout_unavailable", 503, "Payment confirmation is temporarily unavailable. Try again in a moment.");
+  const shared = { userId: input.userId, role: "job_seeker" as const, hostedPageId: proposal.hostedPageId, hostname: input.hostname, site: proposal.site };
+  let status: AgentCheckoutConfirmResult["status"];
+  try {
+    if (proposal.kind === "plan") {
+      if (!recovery.getSubscriptionCheckoutIntent || !recovery.applySubscriptionEvent) throw new AgentPaymentError("checkout_unavailable", 503, "Payment confirmation is temporarily unavailable. Try again in a moment.");
+      const outcome = await recoverSubscriptionCheckout(recovery, shared);
+      if (outcome.status === "not_found") throw new AgentPaymentError("not_found", 404, "We could not find this checkout for your account.");
+      status = outcome.status;
+    } else {
+      if (!recovery.getPaymentRecovery) throw new AgentPaymentError("checkout_unavailable", 503, "Payment confirmation is temporarily unavailable. Try again in a moment.");
+      const outcome = await recoverCreditCheckout(recovery, shared);
+      if (outcome.status === "not_found") throw new AgentPaymentError("not_found", 404, "We could not find this checkout for your account.");
+      status = outcome.status;
+    }
+  } catch (error) {
+    if (error instanceof CheckoutRecoveryNotConfiguredError) throw new AgentPaymentError("checkout_unavailable", 503, "Payment confirmation is temporarily unavailable. Try again in a moment.");
+    throw error;
+  }
+  return agentCheckoutConfirmResultSchema.parse({ status, approvalId: proposal.approvalId, hostedPageId: proposal.hostedPageId });
+}
+
+/** The calling grant's own proposal (approval, kind, prepare status, hosted page); another grant's is null. */
+export async function readAgentCheckoutProposal(db: Db, input: AgentCheckoutProposalRequest): Promise<AgentCheckoutProposalView | null> {
+  const [proposal] = await db.select().from(agentCheckoutProposals).where(and(
+    eq(agentCheckoutProposals.userId, input.userId),
+    eq(agentCheckoutProposals.grantId, input.grantId),
+    eq(agentCheckoutProposals.approvalId, input.approvalId),
+  )).limit(1);
+  if (!proposal) return null;
+  return agentCheckoutProposalViewSchema.parse({
+    approvalId: proposal.approvalId,
+    kind: proposal.kind,
+    status: proposal.status,
+    hostedPageId: proposal.hostedPageId,
+    checkoutUrl: proposal.checkoutUrl,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Route wiring
 // ---------------------------------------------------------------------------
 
 export type PrepareAgentCheckoutIntent = (input: AgentCheckoutIntentRequest) => Promise<AgentCheckoutIntentResult>;
+export type ConfirmAgentCheckoutIntent = (input: AgentCheckoutConfirmRequest) => Promise<AgentCheckoutConfirmResult>;
+export type ReadAgentCheckoutProposal = (input: AgentCheckoutProposalRequest) => Promise<AgentCheckoutProposalView | null>;
 
 export type AgentPaymentRouteDeps = {
   enabled: () => boolean;
   readGrantState: (userId: number, grantId: number) => Promise<AgentPaymentGrantState>;
   saveGrantState: (userId: number, grantId: number, settings: AgentPaymentGrantSettings) => Promise<AgentPaymentGrantState>;
   prepareCheckoutIntent: PrepareAgentCheckoutIntent;
+  confirmCheckoutIntent?: ConfirmAgentCheckoutIntent;
+  readCheckoutIntent?: ReadAgentCheckoutProposal;
 };
 
 export type AgentPaymentRouteOptions = {
   enabled?: () => boolean;
   checkout?: () => AgentCheckoutRuntime;
+  /** Recovery deps for confirming a hosted checkout; production wires the Chargebee/db readers through productionRecovery(). */
+  recovery?: () => CheckoutRecoveryDeps | Promise<CheckoutRecoveryDeps>;
 };
 
 /** Production wiring: real DB and existing banded checkout store; AGENT_PAYMENT_GRANTS_ENABLED is "true" in wrangler.jsonc; false is the rollback. */
@@ -706,10 +853,17 @@ export function createAgentPaymentRouteDeps(getDatabase: () => Promise<Db | null
     const store = bandedCheckoutStore(getDatabase);
     return { checkout: store.checkout, createSubscriptionIntent: store.createSubscriptionIntent };
   };
+  const confirmRuntime = async (): Promise<AgentCheckoutRuntime> => {
+    const runtime = checkoutRuntime();
+    if (runtime.recovery) return runtime;
+    return { ...runtime, recovery: options.recovery ? await options.recovery() : await productionRecovery() };
+  };
   return {
     enabled: options.enabled ?? (() => AGENT_PAYMENT_GRANTS_ENABLED),
     readGrantState: async (userId, grantId) => readAgentPaymentGrant(await database(), userId, grantId),
     saveGrantState: async (userId, grantId, settings) => writeAgentPaymentGrant(await database(), userId, grantId, settings),
     prepareCheckoutIntent: async input => prepareAgentCheckoutIntent(await database(), input, checkoutRuntime()),
+    confirmCheckoutIntent: async input => confirmAgentCheckoutIntent(await database(), input, await confirmRuntime()),
+    readCheckoutIntent: async input => readAgentCheckoutProposal(await database(), input),
   };
 }

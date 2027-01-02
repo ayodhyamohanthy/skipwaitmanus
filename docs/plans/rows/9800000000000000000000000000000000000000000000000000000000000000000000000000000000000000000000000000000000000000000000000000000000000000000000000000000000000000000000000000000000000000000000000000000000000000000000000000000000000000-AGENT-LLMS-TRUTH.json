@@ -1,0 +1,21 @@
+{
+  "id": "AGENT-LLMS-TRUTH",
+  "title": "Both llms briefs tell assistants that claiming, reviewing, accepting, declining and one-click review stay person-only although POST /api/agent/v1/requests/:requestId/claim, /review and /one-click-review are shipped and documented later in the same brief: correct both briefs and the three test pins so the sentence is true (D-443, D-153)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-LLMS-TRUTH.md",
+  "tier": 2,
+  "lane": "agent-llms-truth",
+  "branch": "agent/queue/agent-llms-truth",
+  "status": "todo",
+  "syncedTo": "D-70000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-LLMS-TRUTH.md",
+    "docs/plans/rows/9800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000-AGENT-LLMS-TRUTH.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half), 1 Jan 2027, origin/main a322201971; live API/web d1ae9c4a58a89711eaa59cac4e17f6aac5c1a2d4; code, briefs, tests and live probes read. Evidence: client/public/llms.txt:72 and client/public/llms-full.txt:55 read \"Claiming, reviewing, accepting, declining and one-click review stay person-only, and the audit log records only the outcome, never candidate name, note, contact, attachments, status or company.\" (live both files verbatim at 20:20 UTC 1 Jan 2027) while server/seekerAgentRoutes.ts:2582 POST /api/agent/v1/requests/:requestId/claim (AGENT-ACT-referrer-claim, D-940000, bfb55255ca), :2772 POST .../review and :2828 POST .../one-click-review (AGENT-ACT-referrer-decision, D-750000, 7d69a0d501) exist on the send scope and a verified work email (shared/seekerAgents.ts:2974 agentReferrerReviewBodySchema, :2987 agentReferrerOneClickReviewBodySchema); the same line 72 later documents \"The referrer claim route covers claiming the grant owner's own pending referral request\" and \"The request review decision routes cover the grant owner's own accept or decline decision on a claimed referral request\". Chronology: 659f774d1f (AGENT-ACT-request-detail, D-690000, 30 Dec 18:36 +0530) wrote the sentence before the routes existed; 7d69a0d501 and bfb55255ca added them later, and the save/availability/handoff rows rewrote other clauses but left this one. scripts/llmsTxt.test.ts:1532, :1555 and :1688 pin the stale sentence (D-5100000, D-1200000, D-3100000). Live probes 20:20 UTC: POST /api/agent/v1/requests/1/claim, /review and /one-click-review with an unknown bearer answer 401 {\"error\":\"This agent key is not valid\"} (control /api/agent/v1/requests/1/nope-route-x 404 {\"error\":\"Not found\"}). Build: replace the false clause in both briefs with the truth (agent routes under the send scope and a verified work email, the routes the same line documents), keep the audit-log clause and every other clause; update the three pins and add a not.toContain pin of the stale sentence; no runtime, route, scope or other behaviour change. Packet docs/plans/AGENT-LLMS-TRUTH.md."
+}

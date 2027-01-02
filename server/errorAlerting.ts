@@ -5,11 +5,12 @@ import { recordOperationalActivity } from "./db";
 import { isServerSentryActive } from "./sentry";
 import { scrubTelemetryPath } from "../shared/telemetryScrub";
 import { routeTemplateOf } from "./httpErrorCapture";
+import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/adminIdentity";
 
-const ADMIN_ERROR_RECIPIENT = "ayodhya@skipwait.me";
-// Copies: the owner mailbox and, since D-400, the administrator mailbox. Best effort: the primary result decides success.
+const ADMIN_ERROR_RECIPIENT = FOUNDER_SUPER_ADMIN_EMAIL;
+// Copies: the owner mailbox and, since D-400, the administrator seat SKIPWAIT_ADMIN_EMAIL names (its copy follows
+// the seat on a handover). Best effort: the primary result decides success.
 export const ADMIN_ALERT_COPY_RECIPIENT = "ayodhya@mail.instinct.com";
-export const ADMIN_MAILBOX_COPY_RECIPIENT = "admin@skipwait.me";
 
 export async function sendAdminAlertEmail(fetchImpl: typeof fetch | undefined, input: { subject: string; text: string }) {
   // An email outage still leaves a trace in Sentry; the message carries only the fixed part of the subject.
@@ -21,7 +22,7 @@ export async function sendAdminAlertEmail(fetchImpl: typeof fetch | undefined, i
   } catch { /* the alert path must never fail because of Sentry */ }
   const send = createTransactionalEmailSender({ fetchImpl });
   const primary = await send({ to: ADMIN_ERROR_RECIPIENT, ...input });
-  for (const copy of [ADMIN_ALERT_COPY_RECIPIENT, ADMIN_MAILBOX_COPY_RECIPIENT]) {
+  for (const copy of [ADMIN_ALERT_COPY_RECIPIENT, ...administratorCopyRecipients()]) {
     try { await send({ to: copy, ...input }); } catch { /* copy is best effort */ }
   }
   return primary;
