@@ -13,7 +13,10 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/wall", changefreq: "hourly", priority: "0.9" },
   { path: "/jobs", changefreq: "daily", priority: "0.9" },
   { path: "/explore", changefreq: "weekly", priority: "0.7" },
-  { path: "/premium", changefreq: "weekly", priority: "0.7" },
+  // PRICING-live-catalog (owner, 2 Jan 2027): /premium is where credits are bought while packs are on
+  // sale, so it stays routed and stays prerendered (shared/publicRoutes.ts is the prerender's registry, not
+  // a sitemap). It is out of the sitemap because /plans is the page that answers "what can I buy now":
+  // /premium is a legacy money URL and it was the highest-ranked one here at 0.7.
   { path: "/plans", changefreq: "weekly", priority: "0.6" },
   { path: "/pricing", changefreq: "weekly", priority: "0.6" },
   { path: "/referrer", changefreq: "weekly", priority: "0.6" },
