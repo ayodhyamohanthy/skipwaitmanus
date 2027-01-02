@@ -1,0 +1,20 @@
+{
+  "id": "PROCESS-landing-squash-text",
+  "title": "Picker landing text and test pins say merge commit and never squash, contradicting DEPLOY-squash-only (issue #8113) - change every landing instruction in scripts/nextTaskText.mjs to gh pr merge --squash and update the three pins in scripts/nextTask.test.ts red-first (D-443, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/PROCESS-landing-squash-text.md",
+  "tier": 2,
+  "lane": "process-landing-squash-text",
+  "branch": "agent/queue/process-landing-squash-text",
+  "status": "todo",
+  "syncedTo": "D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731561",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/PROCESS-landing-squash-text.md",
+    "docs/plans/rows/202701020345-PROCESS-landing-squash-text.json"
+  ],
+  "note": "Refs #8113\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main 61c62b9cc1be957ba190a6282581c6c421e9e6f0. Evidence: issue #8113 (bug,automated, opened 2027-01-02T02:32:40Z) records that scripts/nextTaskText.mjs:34 (land), :121 (bug-row landing), :210 (landing slot) and :250 (fix-main) still instruct landing with a merge commit and never --squash (D-134 (6)) while docs/DEPLOY.md 'What a merge publishes' (DEPLOY-squash-only, b80dc4a377) requires squash always; scripts/nextTask.test.ts:706, :926-927 and :930-931 pin the wrong wording. Measured mixed landings on main 2 Jan: merge commits 6c2f9a37e0 (#8092), 81cbc7829a (#8087), f95455fa56 (#8101), 431dd49166 (#8107), 9b6772e018 (#8083) and squashes adfd713c55 and a5ae8b0b22 (#8106). Open PR #7470 (PROCESS-squash-only-instructions, registration only) covers AGENTS.md/BRIEF.md/DELEGATION.md docs wording only and does not change nextTaskText.mjs or nextTask.test.ts; REL-light3 fixes light 3's parent count only; no row, packet, decision or open PR names the picker text or its pins. Fix: update all four landing instructions to gh pr merge <number> --squash (never --admin, --merge or --rebase), naming DEPLOY-squash-only and docs/DEPLOY.md, and update the red-first test pins in scripts/nextTask.test.ts. Out of scope: PR #7470 docs wording, REL-light3, pick order, landing slot, other gates, runtime/product code, prices, money, login, identity, privacy, legal text, ranking. Packet docs/plans/PROCESS-landing-squash-text.md."
+}
