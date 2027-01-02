@@ -148,12 +148,40 @@ else
   echo "production answers ${before_sha:-nothing}, not $EXPECTED_SHA, so this release changes the container image; it needs a full deploy"
 fi
 
+# Read the readiness answer production gives right now into live_status / live_sha / live_state.
+read_live_readiness(){
+  local file answer
+  file=$(mktemp)
+  live_status=$(curl -sS --max-time 20 -o "$file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
+  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$file" 2>/dev/null || echo '- -')
+  rm -f "$file"
+  live_sha=${answer%% *}; live_state=${answer#* }
+}
+
 # A rollback that is described is not a rollback. This one re-states the version that was serving before the run,
 # then requires production to answer the sha it answered before the run - the old container's own sha - before it
 # calls the rollback done. If the container does not come back, the run says exactly that instead of claiming a
 # recovery it did not get, because a version rollback restores worker code and only `deploy` moves containers.
+#
+# DEPLOY-incident-8031 (incident #8031): on the image-change (full deploy) path a versions rollout cannot move the
+# container image at all. Never issue one there and never announce a rollback that cannot happen: read what
+# production answers and state the true outcome - the promoted release still serving, the previous release still
+# answering, or an unknown state that needs rollback.yml (a real image rollback).
 rollback_to_current(){
   local reason="$1"
+  if (( image_changes )); then
+    read_live_readiness
+    if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
+      echo "::error::${reason}; no rollback was issued because a versions rollout cannot move a container image; production is still serving the promoted release $EXPECTED_SHA (state ready); it is still healthy at the readiness endpoint"
+      exit 1
+    fi
+    if [[ "$live_status" == 200 && "$live_state" == ready && -n "$before_sha" && "$live_sha" == "$before_sha" ]]; then
+      echo "::error::${reason}; no rollback was issued; production is still answering the previous release $before_sha (state ready), not the promoted $EXPECTED_SHA; a versions rollout cannot move a container image"
+      exit 1
+    fi
+    echo "::error::${reason}; no rollback was issued because a versions rollout cannot move a container image; production answers HTTP ${live_status:-000} sha ${live_sha} state ${live_state}; Re-deploy the previous release with rollback.yml"
+    exit 1
+  fi
   echo "::error::${reason}; rolling production back to version $current"
   $WRANGLER versions deploy "${current}@100%" -y || echo '::warning::Could not re-state the previous version at 100%'
   if [[ -z "$before_sha" ]]; then
@@ -168,12 +196,7 @@ rollback_to_current(){
   # nothing about what production serves now. Read the answer before reporting: a versions rollback cannot move a
   # container image, so production may still be answering the promoted EXPECTED_SHA, healthy - telling an operator
   # to re-deploy the previous release then would take a healthy production backwards.
-  local live_file live_status live_sha live_state answer
-  live_file=$(mktemp)
-  live_status=$(curl -sS --max-time 20 -o "$live_file" -w '%{http_code}' "$READY_URL" 2>/dev/null || echo 000)
-  answer=$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j={};try{j=JSON.parse(s)}catch{};process.stdout.write(String(j.commitSha||"-")+" "+String(j.state||"-"))})' <"$live_file" 2>/dev/null || echo '- -')
-  rm -f "$live_file"
-  live_sha=${answer%% *}; live_state=${answer#* }
+  read_live_readiness
   if [[ "$live_status" == 200 && "$live_state" == ready && "$live_sha" == "$EXPECTED_SHA" ]]; then
     echo "::error::Rollback to $current did not take: production is still answering the promoted release $EXPECTED_SHA (state ready), not the previous $before_sha. Nothing was rolled back; check before re-deploying the previous release"
     exit 1

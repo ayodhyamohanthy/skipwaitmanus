@@ -86,3 +86,44 @@ export const agentCheckoutIntentResultSchema = checkoutResponseSchema.extend({
   checkoutUrl: hostedCheckoutUrlSchema,
 });
 export type AgentCheckoutIntentResult = z.infer<typeof agentCheckoutIntentResultSchema>;
+
+/**
+ * AGENT-ACT-checkout-recovery (D-443, D-475): after the person completes the hosted page an agent
+ * prepared, the agent confirms it through the same provider-page recovery the person's own return
+ * runs: a plan answers activated, extra referrals answer credited, and the provider page's state
+ * answers pending / cancelled / requires_review. Never "paid" from an unpaid page.
+ */
+export const AGENT_CHECKOUT_CONFIRM_STATUSES = ["activated", "credited", "pending", "cancelled", "requires_review"] as const;
+export const agentCheckoutConfirmStatusSchema = z.enum(AGENT_CHECKOUT_CONFIRM_STATUSES);
+export type AgentCheckoutConfirmStatus = z.infer<typeof agentCheckoutConfirmStatusSchema>;
+
+/** A confirmation names exactly one of the two references the checkout-intent result carried. */
+export const agentCheckoutConfirmInputSchema = z.strictObject({
+  approvalId: rowIdSchema.optional(),
+  hostedPageId: z.string().min(1).max(255).optional(),
+}).superRefine((value, context) => {
+  if ((value.approvalId === undefined) === (value.hostedPageId === undefined)) {
+    context.addIssue({ code: "custom", message: "Send the approvalId or the hostedPageId from the checkout-intent result" });
+  }
+});
+export type AgentCheckoutConfirmInput = z.infer<typeof agentCheckoutConfirmInputSchema>;
+
+export const agentCheckoutConfirmResultSchema = z.strictObject({
+  status: agentCheckoutConfirmStatusSchema,
+  approvalId: rowIdSchema,
+  hostedPageId: z.string().min(1).max(128),
+});
+export type AgentCheckoutConfirmResult = z.infer<typeof agentCheckoutConfirmResultSchema>;
+
+/** The calling grant's own checkout proposal as the agent prepared it; never card data. */
+export const agentCheckoutProposalViewSchema = z.strictObject({
+  approvalId: rowIdSchema,
+  kind: z.enum(["plan", "referral"]),
+  status: z.enum(["creating", "awaiting_human_checkout", "failed"]),
+  hostedPageId: z.string().max(128).nullable(),
+  checkoutUrl: hostedCheckoutUrlSchema.nullable(),
+});
+export type AgentCheckoutProposalView = z.infer<typeof agentCheckoutProposalViewSchema>;
+
+/** D-443 (2): confirming a checkout an agent prepared needs the same send scope a send needs. */
+export const AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR = "Confirming a checkout needs this agent's send permission";

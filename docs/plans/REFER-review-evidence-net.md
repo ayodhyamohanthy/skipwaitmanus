@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `1df2aea7d1` (2 Ja
 
 ## Status
 
-- REFER-review-evidence-net: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-review-evidence-net-20270102`. `todo`, no claim or build yet.
+- REFER-review-evidence-net: done — 64649c34f9 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2ab6 — 2027-01-02 — branch agent/queue/refer-review-evidence-net — landing PR #8082: merged origin/main f6b1080348 at e16505249a; red first 6 failing in reviewEvidence.networkError.test.tsx before reviewReadFailure; gate: pnpm check 0, design-token-audit OK, lint-deploy-migrations OK, check-deploy-triggers OK, focused vitest 4 files / 28 tests passed, goalPagesBoundary 83/83, pnpm build 0; live readback after the web deploy is recorded in the landing report (D-520 (4)).

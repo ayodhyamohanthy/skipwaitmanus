@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
+import { reviewReadFailureMessage } from "./reviewReadFailure";
 import {
   REFER_HANDOFF_COPY, REFER_HANDOFF_NOTE_MAX, REFER_HANDOFF_PATH,
   referHandoffErrorCopy, referHandoffResultSchema, referrerHandoffNoteSchema, type ReferHandoffResult,
@@ -93,7 +94,7 @@ export function Handoff({ requestId, onCancel, onHandedOff }: {
       operationId.current = null;
       onHandedOff?.(parsed.data);
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : referHandoffErrorCopy("unavailable"));
+      setError(reviewReadFailureMessage(reason, referHandoffErrorCopy("unavailable")));
     } finally {
       setSending(false);
     }

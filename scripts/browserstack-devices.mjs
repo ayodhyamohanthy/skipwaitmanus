@@ -109,9 +109,11 @@ export function availableDevices(payload) {
 /**
  * The oldest iOS the provider's Playwright CDP endpoint will start. iOS 15 on an iPhone SE 2022 was refused outright
  * ("Could not start Mobile Browser ... Invalid Command", matrix run 53185686466, 3 seconds, no page read), while iOS 18
- * and 27 devices started normally, so a small iPhone is picked from the versions the transport actually serves. If the
- * account offers nothing newer the old device is still resolved, and the matrix records it as unavailable rather than
- * losing the class silently.
+ * and 27 devices started normally, so a small iPhone is picked from the versions the transport actually serves. The
+ * preference is applied per class, never to the whole webkit pool: a class whose offered devices are all older than
+ * this still resolves to its device (the matrix records it as unavailable), instead of every class going missing. When
+ * no modern small iPhone matches, a modern base iPhone (not the large Pro Max/Plus class) is used for ios-small if the
+ * account offers one.
  */
 export const MIN_CDP_IOS_MAJOR = 16;
 
@@ -121,15 +123,28 @@ const iosMajor = entry => {
   return Number.isFinite(major) ? major : null;
 };
 
+/** The preferred device of one class inside a pool of that platform's devices: an exact prefer name, else the pattern. */
+function pickForClass(pool, group) {
+  const named = group.prefer.map(preference => pool.find(entry => entry.device.toLowerCase() === preference.toLowerCase())).find(Boolean);
+  return named ?? pool.find(entry => group.match.test(entry.device));
+}
+
+/** A startable modern iPhone small enough for the small class: a base model (iPhone 15/14/16), never Pro Max or Plus. */
+function pickModernBaseIphone(pool) {
+  return pool.find(entry => /^iPhone\b/i.test(entry.device) && !/Pro Max|Plus/i.test(entry.device));
+}
+
 export function resolveDevices(devices, classes = DEVICE_CLASSES) {
   const resolved = [];
   const missing = [];
   for (const group of classes) {
     const all = devices.filter(entry => entry.os.startsWith(group.platform) || (group.platform === "ipados" && entry.os.startsWith("ios") && /iPad/i.test(entry.device)));
     const modern = group.engine === "webkit" ? all.filter(entry => (iosMajor(entry) ?? MIN_CDP_IOS_MAJOR) >= MIN_CDP_IOS_MAJOR) : all;
-    const pool = modern.length ? modern : all;
-    const named = group.prefer.map(preference => pool.find(entry => entry.device.toLowerCase() === preference.toLowerCase())).find(Boolean);
-    const pattern = named ?? pool.find(entry => group.match.test(entry.device));
+    // The modern preference is per class: a modern member of the class wins, else a modern base iPhone for the small
+    // class, else the class's older device so the matrix records it as unavailable instead of losing the whole run.
+    const pattern = pickForClass(modern, group)
+      ?? (group.id === "ios-small" ? pickModernBaseIphone(modern) : undefined)
+      ?? pickForClass(all, group);
     if (!pattern) { missing.push(group.id); continue; }
     resolved.push({
       id: group.id,

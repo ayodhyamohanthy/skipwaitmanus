@@ -15,6 +15,22 @@ const statuses = z.object({ sha, statuses: z.array(z.object({ context: z.string(
 const pull = z.object({ number: z.number().int().positive(), merged_at: z.string().nullable(), merge_commit_sha: sha.nullable(),
   head: z.object({ sha, ref: z.string() }), base: z.object({ ref: z.string(), repo: z.object({ full_name: z.string() }) }) });
 const newest = list => [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)[0] ?? null;
+const REQUIRED_CHECK_FALLBACK = ["typecheck", "unit + component + route tests", "production build", "Analyze (javascript-typescript)"];
+const checkRun = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() });
+const checkRuns = z.object({ total_count: z.number().int().nonnegative().optional(), check_runs: z.array(checkRun) });
+const FAILED_CHECK = new Set(["failure", "error", "timed_out"]);
+/** Required check names from the main ruleset when readable; null when the rules payload is unreadable. */
+const requiredNamesFrom = rules => {
+  if (!Array.isArray(rules)) return null;
+  const names = [];
+  for (const rule of rules) {
+    if (!rule || typeof rule !== "object" || rule.type !== "required_status_checks") continue;
+    const list = rule.parameters && typeof rule.parameters === "object" ? rule.parameters.required_status_checks : null;
+    if (!Array.isArray(list)) continue;
+    for (const item of list) if (item && typeof item.context === "string" && item.context) names.push(item.context);
+  }
+  return [...new Set(names)];
+};
 
 export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl = fetch, warn = console.error }) {
   // All additional reads share one wall-clock budget; claims do not wait on a broken monitor.
@@ -87,8 +103,31 @@ export async function readLiveRelease({ repo, github, mainCi, tryGit, fetchImpl 
       : parents.trim().split(/\s+/).length === 3 && !refs ? "green" : "red";
     const prRuns = runs.parse(await get(`/actions/workflows/ci.yml/runs?head_sha=${pr.head.sha}&event=pull_request&per_page=10`));
     const ci = newest(prRuns.workflow_runs.filter(r => r.head_sha === pr.head.sha));
+    // D-370 + REL-light2: the required checks on the exact released PR head decide light 2; a failed non-required job
+    // (for example the decision-id queue check) is named beside a green verdict instead of turning it red. An
+    // unreadable check-runs read stays unknown (requiredChecks null); an unreadable rules read uses the fixed names.
+    let requiredChecks = null, failedNonRequired = null;
+    if (ci && ci.status === "completed") {
+      try {
+        const [rulesRaw, checksRaw] = await Promise.all([
+          get("/rules/branches/main").catch(() => null),
+          get(`/commits/${pr.head.sha}/check-runs?per_page=100`),
+        ]);
+        const names = requiredNamesFrom(rulesRaw);
+        const requiredNames = names && names.length ? names : [...REQUIRED_CHECK_FALLBACK];
+        const list = checkRuns.parse(checksRaw).check_runs;
+        requiredChecks = requiredNames.map(name => {
+          const hit = list.find(c => c.name === name);
+          return hit ? { name, status: hit.status, conclusion: hit.conclusion } : { name, status: "missing", conclusion: null };
+        });
+        failedNonRequired = list.filter(c => c.status === "completed" && FAILED_CHECK.has(c.conclusion) && !requiredNames.includes(c.name)).map(c => c.name);
+      } catch {
+        requiredChecks = null;
+        failedNonRequired = null;
+      }
+    }
     // D-370: CI is the evidence; a successful review step alone never proves it.
-    return { landed, checks: ci };
+    return { landed, checks: ci, requiredChecks, failedNonRequired };
   }) : null;
   // REL-web-target-verify: after REL-web-follows-api a Pages run deploys the API's commit (the target), not its
   // head_sha. The workflow records the target as release/web-target on the run's head commit; fall back to the
