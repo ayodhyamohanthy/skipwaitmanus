@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { paymentFailureReasonFrom, type PaymentFailureReason, type PaymentMethod } from "../shared/billingAccount";
 import { ChargebeeApiError, chargebeeRequest, idPath, providerDate, type ChargebeeCredentials } from "./chargebeeApi";
+import { publicCheckoutUrl } from "./chargebeeCheckoutHost";
 
 const customerSchema = z.object({ customer: z.object({ id: z.string().min(1).max(80), primary_payment_source_id: z.string().optional() }) });
 
@@ -68,7 +69,7 @@ export async function assignPrimaryPaymentSource(credentials: ChargebeeCredentia
 export async function createManagePaymentSourcesPage(credentials: ChargebeeCredentials, input: { customerId: string; redirectUrl: string }): Promise<string> {
   const form = new URLSearchParams({ "customer[id]": input.customerId, redirect_url: input.redirectUrl });
   const body = await chargebeeRequest(credentials, { method: "POST", path: "/hosted_pages/manage_payment_sources", form }, z.object({ hosted_page: z.object({ url: z.string().url() }) }));
-  return body.hosted_page.url;
+  return publicCheckoutUrl(body.hosted_page.url);
 }
 
 /**

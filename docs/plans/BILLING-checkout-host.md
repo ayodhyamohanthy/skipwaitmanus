@@ -31,8 +31,10 @@ browser still originates the payment on an origin Razorpay refuses, so every liv
 One helper, `server/chargebeeCheckoutHost.ts`, rewrites the host of a Chargebee hosted-page URL to the public
 billing host (default `billing.skipwait.me`, overridable with `CHARGEBEE_PUBLIC_CHECKOUT_HOST`). It only ever
 rewrites hosts under `chargebee.com`, keeps path, query and fragment, and returns anything else untouched. It is
-applied at the three places the app receives a hosted-page URL, so every surface (plans, packs, referrals,
-kit, Skippie cards) hands the browser the same public origin.
+applied at every place the app receives a hosted-page URL (the three checkout paths and the card-validation
+manage-payment-sources page), so every surface (plans, packs, referrals, kit, Skippie cards, card validation)
+hands the browser the same public origin. The override is declared blank in `.env.example` and forwarded to the
+container through `src/worker.ts` `CONTAINER_ENV_KEYS`.
 
 ## Acceptance
 
@@ -52,3 +54,6 @@ kit, Skippie cards) hands the browser the same public origin.
 ## Status
 
 - BILLING-checkout-host: owner — D-921 (CEO review, 20 Dec 2026) — carrier PR #2473 merged `255827fb0` on 2026-12-10T20:10:34Z; remaining condition: the owner completes a live checkout on `billing.skipwait.me` and Razorpay's written website approval names that origin (D-512, D-065, D-434 (3)).
+- BILLING-checkout-host: in progress — new-provider-18/deepseekv4.1-flash-1214 · 8c3f — 2026-12-20 — build-ahead of the owner hold (D-399): wired the packet's `CHARGEBEE_PUBLIC_CHECKOUT_HOST` override through `.env.example` and `src/worker.ts` `CONTAINER_ENV_KEYS` with a config-contract pin, and applied `publicCheckoutUrl` to the fourth hosted-page URL the carrier missed (`createManagePaymentSourcesPage`, the D-079 card-validation page); focused tests 79 pass, `pnpm check` clean; draft PR #4080; row stays owner until the owner's live checkout and Razorpay approval.
+- BILLING-checkout-host: owner — Claude Code · e080 — 2026-12-30 — take-over build-ahead (D-399): merged origin/main into the branch and resolved the worker/config conflicts, keeping `CHARGEBEE_PUBLIC_CHECKOUT_HOST` beside `COMPANIES_HOUSE_API_KEY`; the card-page test now stubs the live runtime D-078 guard; focused 5 files 95 tests pass; draft PR #4080; owner acceptance (live checkout on billing.skipwait.me + Razorpay written approval) unchanged.
+- BILLING-checkout-host: owner — DeepSeek V4.1 Flash 1214 · 3165 — 2026-12-31 — take-over build-ahead (D-399): merged origin/main cleanly (`364a03ae0`); focused 5 files 95 tests pass (chargebeeCheckoutHost, chargebeeAccountApi, configContract, bandedCheckoutProvider, chargebeeBillingApi); `pnpm check`, token audit, migration lint and deploy triggers pass; draft PR #4080; owner acceptance (live checkout on billing.skipwait.me + Razorpay written approval) unchanged; row stays owner.
