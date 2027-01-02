@@ -4,6 +4,7 @@ import { enqueueBillingReviewTx } from "./billingReviewOutbox";
 import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_RECONFIRM_ENABLED, RECONFIRM_AFTER_DAYS, type AskReconfirmResponse } from "../shared/askReconfirm";
 import { ASK_RECONFIRM_NOTICE_TITLE, ASK_RECONFIRM_PROMPT, SECOND_REQUEST_NEEDS_CARD } from "../shared/moneyCopy";
+import { EmployerUnidentifiedError, SecondRequestNeedsCardError } from "./askRefusals";
 import { buildReferrerHome, monthStartUtc } from "./referrerHome";
 import { enrichInboxRow, latestPassTimes } from "./inboxEnrichment";
 import { transitionNotificationKind } from "./notificationKinds";
@@ -3287,7 +3288,7 @@ export async function resolveAskJobContext(db: any, input: AskJobResolutionInput
   }
   const companyDomain = resolvedDomain ?? confirmedDomain;
   if (!companyDomain) {
-    throw new Error("We could not safely identify the employer behind this job link. Paste the employer’s careers-page link so we notify only the right employees.");
+    throw new EmployerUnidentifiedError();
   }
   const publishedAt = input.publishedAt ?? new Date();
   const jobRow = companyAskJobRow({
@@ -3731,7 +3732,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // "Cardless" is the repo's own meaning of it (creditCycles.ts cardLocked): a Free wallet with no subscription and no
     // validated card. A plan subscriber has a card on file by definition and their wallet says so, so the gate must not read
     // a paid account as cardless - it did, and a subscriber's second request came back 500 (askFromJob).
-    if(secondRequestNeedsCard({sandbox,priorAsks,fundedByPrepaidSeat:input.fundedByPrepaidSeat,wallet:lockedWallet}))throw new Error(SECOND_REQUEST_NEEDS_CARD);
+    if(secondRequestNeedsCard({sandbox,priorAsks,fundedByPrepaidSeat:input.fundedByPrepaidSeat,wallet:lockedWallet}))throw new SecondRequestNeedsCardError();
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
