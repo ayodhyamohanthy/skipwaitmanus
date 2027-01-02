@@ -41,6 +41,10 @@ describe("what the submitted sign-in form settled to", () => {
     expect(suspendedSignInFailure({ path: "/reviewer-sign-in", refusalShown: false, formError: "" })).toBeNull();
   });
 
+  it("treats a trailing slash on the form as the same page", () => {
+    expect(suspendedSignInFailure({ path: "/reviewer-sign-in/", refusalShown: false, formError: "" })).toBeNull();
+  });
+
   it("names the missing fixture once the identity has landed on another page", () => {
     const message = suspendedSignInFailure({ path: "/", refusalShown: false, formError: "" });
     expect(message).toContain("suspended test account not provisioned");

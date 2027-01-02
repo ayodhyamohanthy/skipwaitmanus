@@ -1874,7 +1874,8 @@ export type SuspendedSignInProbe = {
 
 export function suspendedSignInFailure(probe: SuspendedSignInProbe): string | null {
   if (probe.refusalShown) return null;
-  if (probe.path !== "/reviewer-sign-in") return suspendedPreconditionFailure(probe.path, probe.refusalShown);
+  const path = probe.path.replace(/\/+$/, "") || "/";
+  if (path !== "/reviewer-sign-in") return suspendedPreconditionFailure(path, probe.refusalShown);
   const error = probe.formError.replace(/\s+/g, " ").trim();
   if (error) {
     return `the reviewer sign-in form showed an error instead of the suspension notice: "${error.slice(0, 240)}" (the device stayed on ${probe.path})`;
