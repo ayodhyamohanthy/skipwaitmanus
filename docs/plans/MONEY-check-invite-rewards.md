@@ -49,6 +49,8 @@ With `server/dailyMoneyCheck.inviteRewards.test.ts` seeded with (a) a granted pe
 
 ## Sources
 
+**Unblock · GPT-6 · f73d · 3 Jan 2027:** [ruling](../decisions/D-4016.md) retires the stale #8221 main-CI hold (93 focused tests pass); at PR head `45af72dd46`, a temporary 23-test review suite passes 21 and fails 2 because repeated/extra pending rewards reuse Set backing. Continue #8221 with multiplicity repair; required CI, landing and live acceptance remain unverified.
+
 - Code on origin/main `cf56a27785`: `server/db.ts:2578-2594,3699,4000,4962,5271-5303,5318-5336,6673-6683,6691-6724,6849-6873,7084-7103,7246,7288-7303`; `server/dailyMoneyCheck.ts:4-33,146-192,1760,1840,1970,1991,2009-2010,2138-2180`; `shared/creditSpend.ts:53-74`; `shared/creditLedger.ts:71-78`; `shared/supplyReward.ts:6`; `drizzle/schema.ts:2146,2153,2164-2202`; `server/privateReferralRoutes.ts:1787-1796,2688-2702`.
 - Tests: `server/db.creditLedger.test.ts:302,320`; `server/dailyMoneyCheck.supplyReward.test.ts:44`; `server/dailyMoneyCheck.test.ts`; `server/dailyMoneyCheck.agent.test.ts`; `server/dailyMoneyCheck.banded.test.ts`.
 - Decisions and plans: D-065, D-055, D-437, D-153, D-434, D-200, D-085, D-515; `docs/plans/MONEY-check-supply-reward.md`; `docs/plans/rows/*-MONEY-check-supply-reward.json`.
