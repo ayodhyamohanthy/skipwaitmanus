@@ -210,7 +210,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     // PROCESS-decision-id-high-water (owner, 2 Jan 2027): the mark decides the next id, not the register maximum.
     // Still refused in the two cases that are real faults - no mark file, or a mark that is not a number - because
     // inventing a mark is exactly what this removes.
-    const mark = readHighWater();
+    // A branch that predates the mark file is behind its introduction, not wrong: read the mark from the base ref
+    // before refusing, so land-time assignment on an older branch uses main's number rather than failing. The mark is
+    // the only source of truth here - nothing recomputes it from the register, which is what stops two bases colliding.
+    let mark = readHighWater();
+    if (mark === null && baseRef) {
+      try {
+        const raw = execFileSync("git", ["show", `${baseRef}:${HIGH_WATER_FILE}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+        const fromBase = Number(JSON.parse(raw)?.highWater);
+        if (Number.isSafeInteger(fromBase) && fromBase > 0) mark = fromBase;
+      } catch { /* the base does not carry it either; the refusal below stands */ }
+    }
     if (mark === null) {
       console.error(`decision-id-assign: refusing to assign an id. ${HIGH_WATER_FILE} is missing or does not hold a number, so the next unused number is unknown. Restore it: it is append-only and is never derived from the register.`);
       process.exit(3);
