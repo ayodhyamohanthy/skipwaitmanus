@@ -6,7 +6,7 @@ vi.mock("./askNoExpiry", async importOriginal => ({
   ASK_NO_EXPIRY_ENABLED: false,
 }));
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "./referral";
-import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, landingReferralCostCopy, topUpHref } from "./moneyCopy";
+import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, landingReferralCostCopy, topUpHref, FREE_ALLOWANCE_LINE } from "./moneyCopy";
 
 // FIRST-REQUEST-FREE (2 Jan 2027, owner): the canonical sentence, long form above Send and short form on a chip.
 const LONG = "First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward.";
@@ -154,14 +154,18 @@ describe("askCostLine: known-uncovered deferred cost grounding (D-132 item 3)", 
 describe("MONEY-free-card-claims: the short free-allowance sentence names the verified card (D-150000)", () => {
   it("carries the verified-card condition on every short sentence while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    // FIRST-REQUEST-FREE (2 Jan 2027, owner): the chip is the short form, the sentence above Send carries the second clause.
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): this assertion used to pin ASK_COST_SENTENCE to the LONG sentence. Its
+    // meaning changed on the owner's decision: the sentence above Send is the short one, because a money sentence must not
+    // state a count that is not true for the reader at that moment, and a carded reader past their third request would
+    // read "3 referral requests a month" beside a charge it does not explain. The long sentence is still pinned, where it
+    // lives: on the pricing surfaces, through FREE_ALLOWANCE_LINE.
     expect(FREE_ASKS_CHIP).toBe(SHORT);
-    expect(ASK_COST_SENTENCE).toBe(LONG);
+    expect(ASK_COST_SENTENCE).toBe(SHORT);
     for (const line of [ASK_COST_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT]) {
       expect(line).toContain(SHORT);
-      // FIRST-REQUEST-FREE: the second clause states the monthly allowance with a verified card, not the bare card line.
-      expect(line).toContain("a month with a verified card");
     }
+    expect(FREE_ALLOWANCE_LINE).toBe(LONG);
+    expect(FREE_ALLOWANCE_LINE).toContain("a month with a verified card");
     expect(FREE_ASKS_CHIP).not.toMatch(/verified card/i);
   });
 

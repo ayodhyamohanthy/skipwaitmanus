@@ -80,7 +80,13 @@ export const PRICING_PAGE_DESCRIPTION = BANDED_SALES_ON
 export const FREE_ASKS_CHIP = FIRST_REQUEST_FREE_SHORT;
 
 /** The seeker half of the money sentence: what asking costs. */
-export const ASK_COST_SENTENCE = FIRST_REQUEST_FREE_LINE;
+/**
+ * FIRST-REQUEST-FREE (owner, 2 Jan 2027): the sentence above Send is the SHORT one. moneyCopy's own rule is that a money
+ * sentence must not state a count that is not true for the reader at that moment, and a carded reader past their third
+ * request would read "3 referral requests a month" beside a charge it does not explain. The count and the card live on
+ * the pricing surfaces (FREE_ALLOWANCE_LINE), where the allowance is the thing being described.
+ */
+export const ASK_COST_SENTENCE = FIRST_REQUEST_FREE_SHORT;
 
 /**
  * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
