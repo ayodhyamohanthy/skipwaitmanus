@@ -1,6 +1,6 @@
 # OPS-reviewer-reset-admin-proof: the protected reviewer reset proves four roles after it ships but not the admin demo whose hash it derives (D-437, D-153)
 
-**Row:** `OPS-reviewer-reset-admin-proof` · Tier 2 · lane `ops-reviewer-reset-admin-proof` · branch `agent/queue/ops-reviewer-reset-admin-proof` · decision D-4025 · registered 2 Jan 2027 by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows: unblock what you may, re-sync what trails a decision).
+**Row:** `OPS-reviewer-reset-admin-proof` · Tier 2 · lane `ops-reviewer-reset-admin-proof` · branch `agent/queue/ops-reviewer-reset-admin-proof` · decision D-4026 · registered 2 Jan 2027 by CEO review (D-085, D-515 stand-in — the board's red, blocked and re-sync rows: unblock what you may, re-sync what trails a decision).
 
 **In one line:** `.github/workflows/reviewer-qa-passwords.yml:73-118` ("Prove the reset took effect, or fail naming drift") checks `seeker@`, `referrer@`, `employer@` and `suspended@reviewer.skipwait.me` after a reset, but not `admin@reviewer.skipwait.me`, although `deploy-api.yml:311` and `scripts/build-deploy-secrets.mjs:68-69` derive `REVIEWER_ADMIN_PASSWORD_HASH` from the same reset. The admin demo is what the admin-gated Live QA modes sign in as, and the 2 Jan admin hash drift (D-4500, issue #8302) therefore passed this proof step and only failed later as run 53282258440 `sign_in_rejected`.
 
@@ -40,11 +40,11 @@ On origin/main `a6202ffacd`, the proof step has no `REVIEWER_ADMIN_PASSWORD` env
 
 ## Sources
 
-- Decision: [D-4025](../decisions/D-4025.md) (CEO review, D-085, D-515 stand-in — the board's red, blocked and re-sync rows).
+- Decision: [D-4026](../decisions/D-4026.md) (CEO review, D-085, D-515 stand-in — the board's red, blocked and re-sync rows).
 - Code on origin/main `a6202ffacd`: `.github/workflows/reviewer-qa-passwords.yml:73-118`; `.github/workflows/deploy-api.yml:311`; `scripts/build-deploy-secrets.mjs:67-69`; `wrangler.jsonc:160`; `server/_core/reviewerLogin.ts:17-20,119`; `server/configContract.test.ts:112-132`; `scripts/liveQaWorkflows.test.ts:10-71`.
 - QA modes: `scripts/liveQaSafety.mjs:9,175`; `scripts/liveQaChatMoneyGuard.mjs:117`; `scripts/liveQaPrivacy.mjs:130`; `scripts/liveQaAdminJobs.mjs:153`; `scripts/liveQaAdminFlowHealth.mjs:83`.
 - Reports: D-4500 (`docs/decisions/D-4500.md`, merged `09bff72660`); issue #8302; live-qa run 53282258440; reviewer-qa-passwords run 52063562759; deploy-api run 53332181270.
 
 ## Status
 
-- OPS-reviewer-reset-admin-proof: todo — registered by CEO review (D-085, D-515 stand-in, red/blocked/re-sync focus), 2 Jan 2027, origin/main `a6202ffacd95b905b84e1b2cb7573b8e5dfa1bb5`, decision D-4025, row file `docs/plans/rows/202701021900-OPS-reviewer-reset-admin-proof.json`. Built: not yet.
+- OPS-reviewer-reset-admin-proof: todo — registered by CEO review (D-085, D-515 stand-in, red/blocked/re-sync focus), 2 Jan 2027, origin/main `a6202ffacd95b905b84e1b2cb7573b8e5dfa1bb5`, decision D-4026, row file `docs/plans/rows/202701021900-OPS-reviewer-reset-admin-proof.json`. Built: not yet.

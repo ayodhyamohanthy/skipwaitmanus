@@ -1,13 +1,13 @@
 {
   "id": "OPS-reviewer-reset-admin-proof",
-  "title": "The protected reviewer reset proves the seeker, referrer, employer and suspended sign-ins after it ships but never proves the admin demo admin@reviewer.skipwait.me, although the same reset derives REVIEWER_ADMIN_PASSWORD_HASH (deploy-api.yml:311, scripts/build-deploy-secrets.mjs:68-69) and the admin demo is the identity the admin-gated Live QA modes sign in as (liveQaSafety.mjs:175, liveQaChatMoneyGuard.mjs:117, liveQaPrivacy.mjs:130, liveQaAdminJobs.mjs:153, liveQaAdminFlowHealth.mjs:83) - the 2 Jan admin hash drift (D-4500, issue #8302, live-qa run 53282258440 sign_in_rejected) passed the reset workflow's own proof step (reviewer-qa-passwords.yml:79-83,110-117) and only failed later in Live QA - add the masked env-only admin sign-in check beside the four existing checks, red-first (D-4025, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "title": "The protected reviewer reset proves the seeker, referrer, employer and suspended sign-ins after it ships but never proves the admin demo admin@reviewer.skipwait.me, although the same reset derives REVIEWER_ADMIN_PASSWORD_HASH (deploy-api.yml:311, scripts/build-deploy-secrets.mjs:68-69) and the admin demo is the identity the admin-gated Live QA modes sign in as (liveQaSafety.mjs:175, liveQaChatMoneyGuard.mjs:117, liveQaPrivacy.mjs:130, liveQaAdminJobs.mjs:153, liveQaAdminFlowHealth.mjs:83) - the 2 Jan admin hash drift (D-4500, issue #8302, live-qa run 53282258440 sign_in_rejected) passed the reset workflow's own proof step (reviewer-qa-passwords.yml:79-83,110-117) and only failed later in Live QA - add the masked env-only admin sign-in check beside the four existing checks, red-first (D-4026, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/OPS-reviewer-reset-admin-proof.md",
   "tier": 2,
   "lane": "ops-reviewer-reset-admin-proof",
   "branch": "agent/queue/ops-reviewer-reset-admin-proof",
   "status": "todo",
-  "syncedTo": "D-4025",
+  "syncedTo": "D-4026",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
