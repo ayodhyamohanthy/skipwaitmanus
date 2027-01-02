@@ -19,10 +19,10 @@
 import { pathToFileURL } from "node:url";
 
 /** The job the row was opened for. Named here rather than passed in, so a dispatch cannot choose the statement. */
-export const FOCUS_JOB = "job-source-visibility";
+export const FOCUS_JOB = "company-seo-refresh";
 
 /** How many of the focus job's recent windows to print. */
-export const RECENT_ROWS = 8;
+export const RECENT_ROWS = 24;
 
 /** Columns this file depends on. A rename must fail loudly rather than print a quiet zero. */
 export const REQUIRED_COLUMNS = { jobRuns: ["jobName", "windowKey", "status", "attempt", "startedAt", "finishedAt", "processedCount", "failedCount", "error"] };
