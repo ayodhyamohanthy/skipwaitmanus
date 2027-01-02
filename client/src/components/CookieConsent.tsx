@@ -349,10 +349,23 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     void document.fonts?.ready?.then(yieldToFirstStep, () => {});
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(yieldToFirstStep);
     observer?.observe(document.body);
+    // CONSENT-jobs-dock: on a cold /jobs the results list grows the page first and the lazy detail dock's
+    // "Request a referral" mounts afterwards without changing the body's height, so the ResizeObserver never
+    // fires and data-cookie-place stayed "default" over the commit. A late-mounting first step (or control)
+    // is a childList change: look again then, coalesced to one frame per burst like the band effect's schedule.
+    let mutationFrame = 0;
+    const scheduleYield = () => {
+      if (mutationFrame || typeof requestAnimationFrame !== "function") return;
+      mutationFrame = requestAnimationFrame(() => { mutationFrame = 0; yieldToFirstStep(); });
+    };
+    const mutations = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(scheduleYield);
+    mutations?.observe(document.body, { childList: true, subtree: true });
     return () => {
       watching = false;
       if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+      if (mutationFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(mutationFrame);
       observer?.disconnect();
+      mutations?.disconnect();
     };
   }, [visible, variant, facesSettled, place, lift, measureRun]);
 
