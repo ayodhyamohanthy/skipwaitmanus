@@ -239,7 +239,7 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
      */
     async listRefreshExpiring(limit, nowMs, horizonMs) {
       if (!timeSchema.safeParse(nowMs).success || !timeSchema.safeParse(horizonMs).success || horizonMs < 0
-        || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_EXPIRED_MAX).safeParse(limit).success) throw new InvalidArguments();
+        || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_EXPIRING_MAX).safeParse(limit).success) throw new InvalidArguments();
       return available(async () => {
         // SEO-refresh-capacity-guard (2 Jan 2027): the horizon scan is optional on an adapter, and a store whose adapter
         // does not have one must not fail the run for it. It answers with the lapsed rows it can read - the #7913 read -
@@ -330,6 +330,16 @@ export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 1_200;
 export const COMPANY_SEO_REFRESH_DUE_MAX = 200;
 /** COMPANY-seo-expired-named (#7913): the most lapsed publications one run retries first, and the expired read's cap. */
 export const COMPANY_SEO_REFRESH_EXPIRED_MAX = 25;
+/**
+ * COMPANY-seo-expiring-soon (2 Jan 2027): the horizon read's cap, and the most expiring publications one run may read.
+ * 200, not the 25 the lapsed read uses. Expiries arrive in cohorts rather than evenly, and a cap has to cover the largest
+ * thing that arrives at once instead of the typical arrival: measured over all 749 published copies on 2 Jan 2027, the
+ * largest expiry cohort was 189 copies inside ten minutes and 166 inside five, while only 46 copies sat inside a
+ * 70-minute horizon at the moment of reading. A cap of 25 therefore covered a seventh of a single cohort. 189 is a floor
+ * on the worst case from one reading, not the worst case, so the cap is the batch's size and not the cohort's: reading
+ * more rows than a run can renew would not renew any of them.
+ */
+export const COMPANY_SEO_REFRESH_EXPIRING_MAX = 200;
 
 const selection = { ...getTableColumns(table), refreshGeneration: sql<string>`CAST(${table.refreshGeneration} AS CHAR)`,
   generation: sql<string | null>`CAST(${table.generation} AS CHAR)` };

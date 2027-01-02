@@ -3,7 +3,7 @@ import { companySeoSnapshots } from "../drizzle/schema";
 import { COMPANY_SEO_ENABLED } from "../shared/companySeo";
 import { serializeCompanySeoSnapshot, type CompanySeoSnapshotInput } from "./companySeoSnapshot";
 import {
-  COMPANY_SEO_REFRESH_DUE_MAX, COMPANY_SEO_REFRESH_EXPIRED_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
+  COMPANY_SEO_REFRESH_DUE_MAX, COMPANY_SEO_REFRESH_EXPIRED_MAX, COMPANY_SEO_REFRESH_EXPIRING_MAX, createCompanySeoStore, createMysqlCompanySeoStore, CompanySeoStoreUnavailableError,
   type CompanySeoRowAdapter, type CompanySeoStoreRow,
 } from "./companySeoStore";
 import { COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_CANDIDATES } from "./companySeoRefresh";
@@ -394,13 +394,13 @@ describe("durable company SEO storage state machine", () => {
     const adapter = { ...d.adapter, async scanRefreshExpiring(before: Date, limit: number) {
       calls.push({ before, limit }); return scanRows.slice(0, limit);
     } };
-    const result = await createCompanySeoStore(adapter).listRefreshExpiring!(COMPANY_SEO_REFRESH_EXPIRED_MAX, NOW, 90 * 60_000);
+    const result = await createCompanySeoStore(adapter).listRefreshExpiring!(COMPANY_SEO_REFRESH_EXPIRING_MAX, NOW, 70 * 60_000);
     expect(result).toEqual([
       { domain: "soon.com", expiresAtMs: NOW },
       { domain: "sooner.com", expiresAtMs: NOW + 30_000 },
       { domain: "later.com", expiresAtMs: NOW + 60 * 60_000 },
     ]);
-    expect(calls).toEqual([{ before: new Date(NOW + 90 * 60_000), limit: COMPANY_SEO_REFRESH_EXPIRED_MAX }]);
+    expect(calls).toEqual([{ before: new Date(NOW + 70 * 60_000), limit: COMPANY_SEO_REFRESH_EXPIRING_MAX }]);
     expect(JSON.stringify(result)).not.toMatch(/payload|digest|provider|private/);
   });
   it("rejects an out-of-range expiry horizon or bound and sanitizes a missing or failing scan", async () => {
@@ -408,7 +408,7 @@ describe("durable company SEO storage state machine", () => {
     const store = createCompanySeoStore({ ...d.adapter, scanRefreshExpiring: scan });
     for (const horizon of [-1, NaN, NOW + 0.5])
       await expect(store.listRefreshExpiring!(1, NOW, horizon)).rejects.toThrow("Invalid company SEO store arguments");
-    for (const limit of [0, COMPANY_SEO_REFRESH_EXPIRED_MAX + 1, 1.5])
+    for (const limit of [0, COMPANY_SEO_REFRESH_EXPIRING_MAX + 1, 1.5])
       await expect(store.listRefreshExpiring!(limit, NOW, 60_000)).rejects.toThrow("Invalid company SEO store arguments");
     expect(scan).not.toHaveBeenCalled();
     await expect(d.store.listRefreshExpiring!(1, NOW, 60_000)).rejects.toThrow(CompanySeoStoreUnavailableError);
