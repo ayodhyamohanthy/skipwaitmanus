@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "qa-account-menu-retry",
   "branch": "agent/queue/qa-account-menu-retry",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4008",
   "dependsOn": [],
   "epic": "ROADMAP",
