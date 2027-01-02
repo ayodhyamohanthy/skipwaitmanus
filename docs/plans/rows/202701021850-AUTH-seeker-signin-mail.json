@@ -1,13 +1,13 @@
 {
   "id": "AUTH-seeker-signin-mail",
-  "title": "A seeker signing up with a mail.instinct.com plus address is shown \"We sent a sign-in link and a six-digit code\" and no email arrives, twice, while a Gmail plus address delivers and a different sender reaches the same mailbox: POST /api/auth/workos/email-code/send answers { sent: true } on any provider 2xx (server/_core/seekerEmailCode.ts:79-80; server/workEmailOtp.ts:270-283), the client then shows the code screen claiming delivery (GoalSeekerEmailCode.tsx:62,115-117), and a seeker hard bounce or suppression is dropped (if (!context.seeker && isHardBounceDelivery(...)), server/workEmailOtp.ts:277; recordWorkEmailBouncedByEmail returns for non-work domains, server/db.ts:2706-2715) so a later bounce or post-accept suppression is never recorded; establish the failing leg from the otp_send record (GET /api/admin/otp-sends, requestId/outcome) and a plain-vs-plus pair at mail.instinct.com, then record a seeker delivery failure durably and honest refusal on the next send, red-first (D-4024, D-019, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "title": "A seeker signing up with a mail.instinct.com plus address is shown \"We sent a sign-in link and a six-digit code\" and no email arrives, twice, while a Gmail plus address delivers and a different sender reaches the same mailbox: POST /api/auth/workos/email-code/send answers { sent: true } on any provider 2xx (server/_core/seekerEmailCode.ts:79-80; server/workEmailOtp.ts:270-283), the client then shows the code screen claiming delivery (GoalSeekerEmailCode.tsx:62,115-117), and a seeker hard bounce or suppression is dropped (if (!context.seeker && isHardBounceDelivery(...)), server/workEmailOtp.ts:277; recordWorkEmailBouncedByEmail returns for non-work domains, server/db.ts:2706-2715) so a later bounce or post-accept suppression is never recorded; establish the failing leg from the otp_send record (GET /api/admin/otp-sends, requestId/outcome) and a plain-vs-plus pair at mail.instinct.com, then record a seeker delivery failure durably and honest refusal on the next send, red-first (D-4026, D-019, D-437, D-153, D-434, D-200, D-085, D-515)",
   "row": "ROADMAP",
   "packet": "docs/plans/AUTH-seeker-signin-mail.md",
   "tier": 2,
   "lane": "auth-seeker-signin-mail",
   "branch": "agent/queue/auth-seeker-signin-mail",
   "status": "todo",
-  "syncedTo": "D-4024",
+  "syncedTo": "D-4026",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
