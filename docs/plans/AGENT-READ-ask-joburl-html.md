@@ -47,4 +47,4 @@
 
 ## Status
 
-- AGENT-READ-ask-joburl-html: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 Read half) on `docs/ceo-review-ask-joburl-html-20270102`. `todo`, no build yet.
+- AGENT-READ-ask-joburl-html: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6697 — 2027-01-02 — branch agent/queue/agent-read-ask-joburl-html-20270102
