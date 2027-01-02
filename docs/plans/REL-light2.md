@@ -46,3 +46,5 @@ The released commit `1df2aea7d1…` (live web and API at 1 Jan 2027 21:30–21:3
 ## Status
 
 - REL-light2: registered by CEO review (D-085, D-515 stand-in, the board's red, blocked and re-sync rows) on `docs/ceo-review-rel-light2-20270102`. `todo`, no build yet.
+- REL-light2: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0eaa — 2027-01-02 — branch agent/queue/rel-light2.
+- REL-light2: verify — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0eaa — 2027-01-02 — built on branch agent/queue/rel-light2 (d2dc15ab3d; merged main 291263d7ac): light 2 reads the required status checks from GET /rules/branches/main (fixed fallback) and the head check-runs — green when every required check is success/skipped, red on failure/error/timed_out, unknown on pending/missing/unreadable, naming failed non-required jobs beside the verdict; red-first pins in nextTaskReleaseRead.test.ts and nextTaskRelease.test.ts pass; focused suites 97/97, tsc clean; live --status at 02:2xZ reads light 2 green ("required checks green; exact released PR head (D-370)") on live 9e48ba8ca3; waiting on required CI and merge.
