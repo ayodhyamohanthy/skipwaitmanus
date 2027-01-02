@@ -7,6 +7,28 @@ const workflowState = run => !run || run.status !== "completed" ? "unknown"
   : ["failure", "timed_out", "action_required", "startup_failure"].includes(run.conclusion) ? "red" : "unknown";
 const issuesState = (issues, complete = true) => Array.isArray(issues) ? issues.length ? "red" : complete ? "green" : "unknown" : "unknown";
 const issueNumbers = issues => Array.isArray(issues) ? issues.map(i => i.number).filter(Number.isSafeInteger) : [];
+const REQUIRED_CHECK_GREEN = new Set(["success", "skipped"]);
+const REQUIRED_CHECK_RED = new Set(["failure", "error", "timed_out"]);
+const requiredCheckState = checks => !Array.isArray(checks) || checks.length === 0 ? "unknown"
+  : combine(checks.map(check => !check || check.status !== "completed" ? "unknown"
+    : REQUIRED_CHECK_GREEN.has(check.conclusion) ? "green"
+    : REQUIRED_CHECK_RED.has(check.conclusion) ? "red" : "unknown"));
+
+// REL-light2 (D-212 light 2): the required checks on the exact released PR head decide "Required CI", not the whole
+// ci.yml run conclusion. A failed non-required job (for example the decision-id queue check) never turns required CI
+// red; it is named beside the required verdict. A missing or unreadable required-check read stays unknown.
+function requiredCi(e) {
+  if (e.requiredChecks === null) {
+    return { state: "unknown", detail: "required checks on the exact released PR head unreadable (D-370); no review dependency" };
+  }
+  if (Array.isArray(e.requiredChecks)) {
+    const state = requiredCheckState(e.requiredChecks);
+    const failed = Array.isArray(e.failedNonRequired) ? e.failedNonRequired.filter(name => typeof name === "string" && name) : [];
+    const note = failed.length ? `; non-required failed: ${failed.join(", ")}` : "";
+    return { state, detail: `required checks ${state}${note}; exact released PR head (D-370); no review dependency` };
+  }
+  return { state: workflowState(e.checks), detail: "CI workflow on the exact released PR head (D-370); no review dependency" };
+}
 
 const API_GRACE_MINUTES = 60;
 
@@ -54,13 +76,14 @@ export function releaseLights(e = {}) {
     ? e.verified.state === "success" ? "green" : ["failure", "error"].includes(e.verified.state) ? "red" : "unknown"
     : "unknown";
   const jobs = typeof e.jobs?.ok === "boolean" ? e.jobs.ok ? "green" : "red" : "unknown";
+  const required = requiredCi(e);
   const light = (number, label, state, detail) => ({ number, label, state, sha, detail });
   return {
     sha, apiSha: isSha(e.liveApi) ? e.liveApi : null,
     incidents: [...new Set([...issueNumbers(e.downIssues), ...issueNumbers(e.incidents)])],
     lights: [
       light(1, "Built right", known(e.mainCi?.state), `main CI: ${e.mainCi?.state ?? "unknown"}`),
-      light(2, "Required CI", workflowState(e.checks), "CI workflow on the exact released PR head (D-370); no review dependency"),
+      light(2, "Required CI", required.state, required.detail),
       light(3, "Landed cleanly", known(e.landed), "merged PR into main, merge commit and retired branch/markers"),
       light(4, "Deployed", combine([workflowState(e.deployApi), workflowState(e.deployWeb)]),
         `Deploy API: ${workflowState(e.deployApi)}; Deploy Web: ${workflowState(e.deployWeb)}`),
