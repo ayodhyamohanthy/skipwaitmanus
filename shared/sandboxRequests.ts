@@ -34,6 +34,32 @@ export function isSandboxReferrer(email: string | null | undefined): boolean {
 }
 
 /**
+ * QA-FIXTURE-count-exclusion (2 Jan 2027): every fixed reviewer identity, for count exclusion only.
+ *
+ * The two demo accounts above carry sandbox *privileges* (no limits, the demo referrer only). The reviewer
+ * employer, the stale-work-email fixture, the reviewer admin and the suspended identity carry none of that:
+ * they exist so a served-bytes check has something to look at. They are listed here because they are
+ * fixtures, not people, and a fixture that inflates a funnel or an employer count is worse than no fixture.
+ *
+ * Never use this predicate to grant a privilege: `isSandboxAccount` stays the routing and freshness
+ * definition (D-393, D-494), and the reviewer employer must stay outside it - the test below asserts it.
+ */
+export const QA_FIXTURE_EMAILS = [
+  SANDBOX_SEEKER_EMAIL,
+  SANDBOX_REFERRER_EMAIL,
+  `employer@${SANDBOX_DOMAIN}`,
+  `stale@${SANDBOX_DOMAIN}`,
+  `admin@${SANDBOX_DOMAIN}`,
+  `suspended@${SANDBOX_DOMAIN}`,
+] as const;
+
+/** True for any fixed reviewer/QA identity. For count exclusion only - never for routing or freshness. */
+export function isQaFixtureAccount(email: string | null | undefined): boolean {
+  const value = normalize(email);
+  return (QA_FIXTURE_EMAILS as readonly string[]).includes(value);
+}
+
+/**
  * The referrers a request may reach (D-393). A real request keeps exactly the eligible set its
  * company and availability rules produced. A sandbox request reaches the demo referrer alone, and
  * never falls back to a real employee when the demo referrer is missing: an empty result means the
