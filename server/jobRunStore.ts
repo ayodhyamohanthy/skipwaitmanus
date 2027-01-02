@@ -44,10 +44,18 @@ export type JobRunCompletion = {
   processedCount: number;
   failedCount: number;
   error: string | null;
+  /** JOBS-tick-budget (2 Jan 2027): a resumable job's position for the next slice; null means the cycle is finished. */
+  position: string | null;
 };
 
 export interface JobRunStore {
-  /** Inserts the window's row as running at attempt 1, or reports that the window already has a row. */
+  /**
+   * Inserts the window's row as running at attempt 1, or reports that the window already has a row.
+   *
+   * JOBS-tick-budget (2 Jan 2027): a first insert always records position null. A claim starts with nothing recorded;
+   * only complete() writes the position, from the cursor the job returned, so a resumable job resumes from the last
+   * position a run actually recorded and never from one a claim inherited.
+   */
   insertRunning(claim: JobRunClaim): Promise<"inserted" | "duplicate">;
   find(jobName: string, windowKey: string): Promise<JobRunRecord | undefined>;
   /** Takes over a failed or lease-expired row only if it is still at `fromAttempt`. */
@@ -96,7 +104,7 @@ export function createMysqlJobRunStore(): JobRunStore {
     async insertRunning(claim) {
       const db = await requireDb();
       try {
-        await db.insert(jobRuns).values({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0 });
+        await db.insert(jobRuns).values({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0, position: null });
         return "inserted";
       } catch (error) {
         if (isDuplicateEntryError(error)) return "duplicate";
@@ -123,7 +131,7 @@ export function createMysqlJobRunStore(): JobRunStore {
     async complete(completion) {
       const db = await requireDb();
       const [result] = await db.update(jobRuns)
-        .set({ status: completion.status, finishedAt: completion.finishedAt, processedCount: completion.processedCount, failedCount: completion.failedCount, error: completion.error })
+        .set({ status: completion.status, finishedAt: completion.finishedAt, processedCount: completion.processedCount, failedCount: completion.failedCount, error: completion.error, position: completion.position })
         .where(and(eq(jobRuns.jobName, completion.jobName), eq(jobRuns.windowKey, completion.windowKey), eq(jobRuns.leaseOwner, completion.leaseOwner), eq(jobRuns.status, "running")));
       return result.affectedRows === 1;
     },
