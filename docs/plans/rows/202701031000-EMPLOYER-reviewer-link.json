@@ -1,0 +1,22 @@
+{
+  "id": "EMPLOYER-reviewer-link",
+  "title": "The reviewer employer account cannot post an urgent role and the refusal names an administrator link no route provides: an approved employer whose company is not in the directory can never post - link the reviewer demo account to its own domain and make the refusal sentence name the self-serve directory-pick path, red-first (issue #8300)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/EMPLOYER-reviewer-link.md",
+  "tier": 2,
+  "lane": "employer-reviewer-link",
+  "branch": "agent/queue/employer-reviewer-link",
+  "status": "todo",
+  "syncedTo": "D-3306000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/_core/reviewerLogin.ts",
+    "server/_core/reviewerLogin.test.ts",
+    "server/employerPosting.ts",
+    "server/employerPostOpportunity.test.ts",
+    "docs/plans/EMPLOYER-reviewer-link.md",
+    "docs/plans/rows/202701031000-EMPLOYER-reviewer-link.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in), 3 Jan 2027, origin/main 098e766cc1; open issue #8300 (live 2 Jan 2027 on 5b2cb6eabff9c4207d8f6b41eb8bf94524052576) and code read. Evidence: the reviewer employer account is seeded at server/_core/reviewerLogin.ts:81 with companyName 'Demo Employer (review account)' and billingEmail employer@reviewer.skipwait.me, approved; server/db.ts:9104-9113 publishEmployerOpportunity resolves the posting company with employerPostingDomain (server/employerPosting.ts:53-62), which accepts only a directory match or a domain-shaped companyName, so every post is refused with the sentence at :61 - '...or ask an administrator to link it' - while no route sets an employer account's company (server/db.ts:8644 approval decision and :8707 employer resubmission are the only employerAccounts writes besides credits; admin route server/privateReferralRoutes.ts:2444). A real approved employer whose company is missing from the directory hits the same false promise; the working self-serve path (EmployerCompanyField directory pick on /employer, client/src/pages/goal/employer/GoalEmployer.tsx:152, PR #4828) is not named. Not covered (3 Jan 2027; rows, decisions, packets, open PR files checked): EMPLOYER-signup-company (PR #4828) changed the signup picker only; EMPLOYER-opening-company-page (D-536) is the demo referrer's unlisted opening page; AGENT-ACT-employer-post-role (D-45000, done) is the agent post path; QA-final-employer (D-481) is view-only and excludes posting; no row, packet, decision or open PR makes the reviewer employer postable or the sentence true. Issue #8302 (reviewer admin sign-in rejected) is separate and out of scope. Fix in packet: link the demo account to reviewer.skipwait.me on insert and idempotently on an existing 'Demo Employer (review account)' row, and rewrite the refusal sentence to the working path, red-first."
+}
