@@ -41,7 +41,9 @@ export interface ResumeAutofillRunDeps {
 /** One helper result for the person route and the agent path, so every rule stays single-sourced. */
 export type ResumeAutofillRunResult =
   | { readonly ok: true; readonly suggestions: ResumeAutofillSuggestions }
-  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string; readonly retryAfterSeconds?: number };
+  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string; readonly retryAfterSeconds?: number;
+      /** OPS-resume-autofill-503: the closed name of the path that answered 503, so the capture can tag it. */
+      readonly reason?: string };
 
 async function getOwnedResume(userId: number, attachmentId: number): Promise<OwnedResume | undefined> {
   const database = await getDb();
@@ -60,14 +62,15 @@ const HOUR_MS = 3_600_000;
 const BODY_LIMIT = 1024;
 const UNAVAILABLE = "Resume suggestions are unavailable right now. You can still enter your details yourself.";
 const RATE_LIMITED = "You've used 20 resume checks this hour. Try again next hour, or enter your details yourself.";
-const unavailable = (): ResumeAutofillRunResult => ({ ok: false, status: 503, code: "unavailable", error: UNAVAILABLE });
+const unavailable = (reason: string): ResumeAutofillRunResult => ({ ok: false, status: 503, code: "unavailable", error: UNAVAILABLE, reason });
 
 /**
  * OPS-resume-autofill-503: distinct failures leave this route as the same closed 503 - a client abort at one of three
  * checkpoints, a limiter that could not answer, a missing document, any throw from the owned lookup, storage or the
- * parser, and the route's own catch-all. In Sentry they are indistinguishable: captureServerError carries only
- * { route } and the SDK drops its extra, which is why an intermittent 503 running since before 2026-12-25 could not
- * be attributed to any one of them. One structured line names the path that fired, with the person, the attachment
+ * parser, and the route's own catch-all. In Sentry they were indistinguishable: captureServerError carried only
+ * { route }, which is why an intermittent 503 running since before 2026-12-25 could not be attributed to any one of
+ * them. captureServerError has mirrored `reason` into a `capture.reason` tag since 30 Dec 2026, so the result now
+ * carries the closed reason and the capture tags it. One structured line names the path that fired, with the person, the attachment
  * and the elapsed time, so the next occurrence identifies itself. It reads nothing: the leading hypothesis for this
  * route is connection pressure, so a failure path must not queue a query of its own. Nothing here carries resume
  * text, a storage key or a dependency's message.
@@ -140,7 +143,7 @@ export async function runResumeAutofill(
     }
     stage = "owned_lookup";
     const attachment = await ownedResume(userId, attachmentId);
-    if (signal?.aborted) { log503("client_aborted_after_owned_lookup"); return unavailable(); }
+    if (signal?.aborted) { log503("client_aborted_after_owned_lookup"); return unavailable("client_aborted_after_owned_lookup"); }
     if (!attachment) {
       return { ok: false, status: 404, code: "attachment_not_found", error: "That resume is not available in your account." };
     }
@@ -152,11 +155,11 @@ export async function runResumeAutofill(
     }
     stage = "storage";
     const bytes = await deps.storageGetBytes(attachment.fileKey);
-    if (signal?.aborted) { log503("client_aborted_after_storage"); return unavailable(); }
+    if (signal?.aborted) { log503("client_aborted_after_storage"); return unavailable("client_aborted_after_storage"); }
     if (!bytes) throw new ResumeAutofillUnavailable("document_missing");
     stage = "parse";
     const text = await parsePdf(bytes, { signal });
-    if (signal?.aborted) { log503("client_aborted_after_parse"); return unavailable(); }
+    if (signal?.aborted) { log503("client_aborted_after_parse"); return unavailable("client_aborted_after_parse"); }
     stage = "derive";
     return { ok: true, suggestions: deriveResumeAutofill(text) };
   } catch (error) {
@@ -173,7 +176,7 @@ export async function runResumeAutofill(
       ? `client_aborted_during_${stage}`
       : error instanceof ResumeAutofillUnavailable ? error.reason : "unexpected_error";
     log503(path, safeErrorName(error));
-    return unavailable();
+    return unavailable(path);
   }
 }
 
@@ -224,7 +227,9 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
       if (controller.signal.aborted || res.destroyed) return;
       if (result.ok) { res.json(result.suggestions); return; }
       if (result.retryAfterSeconds !== undefined) res.set("Retry-After", String(result.retryAfterSeconds));
-      if (result.status === 503) captureServerError(new Error("Resume autofill failed"), { route: ROUTE });
+      // OPS-resume-autofill-503: `reason` is a closed name and captureServerError mirrors it into a
+      // `capture.reason` tag, so this issue stops being one bucket for every 503 this route can answer.
+      if (result.status === 503) captureServerError(new Error("Resume autofill failed"), { route: ROUTE, reason: result.reason ?? "unavailable_unnamed" });
       res.status(result.status).json({ code: result.code, error: result.error });
     })().catch(error => {
       if (controller.signal.aborted || res.destroyed) return;
@@ -232,7 +237,7 @@ export function registerResumeAutofillRoutes(app: Express, deps: ResumeAutofillR
         userId, attachmentId, elapsedMs: now() - startedAt, stage: "route", errorName: safeErrorName(error),
       });
       // Parser/provider exceptions can contain document text or storage keys. Report a closed error only.
-      captureServerError(new Error("Resume autofill failed"), { route: ROUTE });
+      captureServerError(new Error("Resume autofill failed"), { route: ROUTE, reason: "route_threw" });
       res.status(503).json({ code: "unavailable", error: UNAVAILABLE });
     }).finally(() => {
       req.off("aborted", abort);
