@@ -62,4 +62,4 @@
 
 ## Status
 
-- AGENT-READ-company-coverage: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 Read half) on `docs/ceo-review-agent-read-company-coverage-20270102`. `todo`, no build yet.
+- AGENT-READ-company-coverage: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8d48 — 2027-01-03 — branch agent/queue/agent-read-company-coverage (registered by CEO review, D-085/D-515 stand-in, agent readiness D-443 Read half, on `docs/ceo-review-agent-read-company-coverage-20270102`).

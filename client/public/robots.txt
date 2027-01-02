@@ -26,9 +26,10 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 # D-443: well-behaved agents may read the public, rate-limited endpoints (search, company directory, jobs,
-# the published company referral-bonus facts, the public company-demand list, the public wall and drives,
-# the public proof, the landing wordmarks, the public safety-report reasons, the default and nearest-city
-# location reads, the public giving-card reads and the read-only public MCP server). Everything else under /api/ stays private.
+# the published company referral-bonus facts, the public company-demand list, the public company coverage check,
+# the public wall and drives, the public proof, the landing wordmarks, the public safety-report reasons,
+# the default and nearest-city location reads, the public giving-card reads and the read-only public MCP server).
+# Everything else under /api/ stays private.
 Allow: /api/search
 Allow: /api/companies
 Allow: /api/jobs
@@ -39,6 +40,9 @@ Allow: /api/company-seo/directory/
 Allow: /api/company-seo/worldwide/
 Allow: /api/company-seo/publications$
 Allow: /api/company-seo/publications?
+# Public company-coverage read (D-443, D-174): prefix only, because the path carries the domain; the bare
+# /api/company-coverage path and look-alike names stay private under Disallow: /api/.
+Allow: /api/company-coverage/
 # Public giving-card reads (D-557, D-443): exact prefixes only; /api/giving-card/me and /api/giving-card/request/ stay private.
 Allow: /api/giving-card/link/
 Allow: /api/giving-card/profile/
