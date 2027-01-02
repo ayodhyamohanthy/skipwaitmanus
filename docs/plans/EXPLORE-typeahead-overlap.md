@@ -54,4 +54,4 @@ On origin/main `d4c172cb6aa558e8dc064091057085e215cf93b9`, the typeahead renders
 
 ## Status
 
-- EXPLORE-typeahead-overlap: todo — registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main `d4c172cb6aa558e8dc064091057085e215cf93b9`; session `DeepSeek · f951`.
+- EXPLORE-typeahead-overlap: in progress — DeepSeek · f951 — 2027-01-02 — branch agent/queue/explore-typeahead-overlap. Registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), origin/main `d4c172cb6aa558e8dc064091057085e215cf93b9`, landed as PR #8215 (`2f4e8ec64c`).
