@@ -10,6 +10,7 @@ import { GoalNum } from "@/components/goal/GoalNum";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { readApiJson } from "@/lib/apiResponse";
 import { workKindLabel } from "@/components/profile/workItems";
+import { reviewReadFailureMessage } from "./reviewReadFailure";
 import { ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import {
   VOUCH_AI_BRIEF_NOTE, VOUCH_AI_BRIEF_TITLE, VOUCH_AI_BRIEF_UNAVAILABLE,
@@ -50,7 +51,7 @@ function VouchEvidencePanel({ requestId, className }: { requestId: number; class
       setEvidence(parsed.data);
     } catch (reason) {
       setEvidence(null);
-      setError(reason instanceof Error && reason.message ? reason.message : FALLBACK);
+      setError(reviewReadFailureMessage(reason, FALLBACK));
     } finally { setLoading(false); }
   }, [getToken, requestId]);
 

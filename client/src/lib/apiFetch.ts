@@ -129,6 +129,30 @@ function replayable(init: RequestInit | undefined): boolean {
   return false;
 }
 
+/**
+ * DEPLOY-validating-503-request-input (1 Jan 2027): `replayable` reads `init.body`, so a caller that passes a Request
+ * object carries the body inside the Request, the check passes, and the second send then throws "body already used" -
+ * a clean 503 turned into an exception the caller has to handle. A Request can be sent twice only if it is copied
+ * before the first send, because that send consumes its body; one whose body cannot be copied is not retried at all.
+ *
+ * The copy is taken only for a Request that carries its own body, which is the uncommon call shape (the two hundred
+ * and seventy-four call sites pass a URL and an init), so the ordinary POST pays nothing for this. A GET Request has
+ * no body to consume and is sent again as itself.
+ */
+type Replay = { readonly input: Parameters<typeof fetch>[0]; readonly init: RequestInit | undefined };
+
+function replayCopy(input: Parameters<typeof fetch>[0], init: RequestInit | undefined): Replay | null {
+  if (!replayable(init)) return null;
+  // fetch replaces a Request's body with init.body, so the Request itself is not consumed in that case.
+  if (init?.body !== undefined) return { input, init };
+  if (typeof Request === "undefined" || !(input instanceof Request) || input.body === null) return { input, init };
+  try {
+    return { input: input.clone(), init };
+  } catch {
+    return null;
+  }
+}
+
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /**
@@ -154,17 +178,19 @@ export function installValidatingRetry(): void {
   const base = globalThis.fetch;
   if (typeof base !== "function" || retryWrapperInstalled()) return;
   const wrapped = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+    // Taken before the first send: that send consumes a Request's body, so a copy made afterwards cannot be sent.
+    const replay = replayCopy(input, init);
     const first = await base(input, init);
-    if (!replayable(init) || init?.signal?.aborted) return first;
+    if (!replay || init?.signal?.aborted) return first;
     if (await isPoolBusy(first)) {
       await wait(POOL_BUSY_RETRY_MS);
       if (init?.signal?.aborted) return first;
-      return base(input, init);
+      return base(replay.input, replay.init);
     }
     if (!await isStillValidating(first)) return first;
     await wait(retryAfterMs(first));
     if (init?.signal?.aborted) return first;
-    return base(input, init);
+    return base(replay.input, replay.init);
   };
   (wrapped as unknown as Record<symbol, unknown>)[RETRY_WRAPPED] = true;
   globalThis.fetch = wrapped as typeof fetch;
@@ -173,6 +199,8 @@ export function installValidatingRetry(): void {
 /** Same signature and result as fetch; records outage-shaped failures. */
 export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   const [input, init] = args;
+  // Taken before the first send, for the same reason as in the wrapper: a Request's body is consumed by that send.
+  const replay = replayCopy(input, init);
   let response: Response;
   try {
     response = await globalThis.fetch(...args);
@@ -183,11 +211,11 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
   inspect(response, input, init);
   // POOL-queue-bound: the pool refused this caller; the handler never ran, so sending it again is safe and is the only
   // way a bound turns a hang into an answer rather than into an error the person reads.
-  if (!retryWrapperInstalled() && replayable(init) && !init?.signal?.aborted && await isPoolBusy(response)) {
+  if (!retryWrapperInstalled() && replay && !init?.signal?.aborted && await isPoolBusy(response)) {
     await wait(POOL_BUSY_RETRY_MS);
     if (init?.signal?.aborted) return response;
     try {
-      response = await globalThis.fetch(...args);
+      response = await globalThis.fetch(replay.input, replay.init);
     } catch (error) {
       if (!isAbort(error)) report("api_network_error", input, init);
       throw error;
@@ -196,11 +224,11 @@ export async function apiFetch(...args: Parameters<typeof fetch>): Promise<Respo
   }
   // DEPLOY-validating-503-retry: one retry, and only when the API says it is still validating. When the page-wide
   // wrapper is installed it has already made that retry, and doing it again here would send the request three times.
-  if (!retryWrapperInstalled() && replayable(init) && !init?.signal?.aborted && await isStillValidating(response)) {
+  if (!retryWrapperInstalled() && replay && !init?.signal?.aborted && await isStillValidating(response)) {
     await wait(retryAfterMs(response));
     if (init?.signal?.aborted) return response;
     try {
-      response = await globalThis.fetch(...args);
+      response = await globalThis.fetch(replay.input, replay.init);
     } catch (error) {
       if (!isAbort(error)) report("api_network_error", input, init);
       throw error;

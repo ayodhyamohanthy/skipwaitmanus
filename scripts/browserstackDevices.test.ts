@@ -175,4 +175,37 @@ describe("resolving a device the transport can start", () => {
     const { resolved } = resolveDevices([pool[0]]);
     expect(resolved.find(entry => entry.id === "ios-small")?.device).toBe("iPhone SE 2022");
   });
+
+  // DEVICE-MATRIX-ios-small-fallback: the account's real list offers a modern large iPhone next to an old small
+  // iPhone, so the modern-iOS filter must be applied per class, not to the whole webkit pool (issue #8067).
+  const accountPool = [
+    { id: 1, device: "iPhone SE 2022", os: "ios", version: "15", realMobile: true },
+    { id: 2, device: "iPhone 16 Pro Max", os: "ios", version: "27", realMobile: true },
+    { id: 3, device: "iPad 9th", os: "ipados", version: "18", realMobile: true },
+    { id: 4, device: "Samsung Galaxy S23", os: "android", version: "13.0", realMobile: true },
+    { id: 5, device: "Samsung Galaxy S23 Ultra", os: "android", version: "13.0", realMobile: true },
+  ];
+
+  it("resolves the old small iPhone in a pool that also offers a modern large iPhone, keeping every class", () => {
+    const { resolved, missing } = resolveDevices(accountPool);
+    expect(resolved.find(entry => entry.id === "ios-small")?.device).toBe("iPhone SE 2022");
+    expect(resolved.find(entry => entry.id === "ios-large")?.device).toBe("iPhone 16 Pro Max");
+    expect(resolved.find(entry => entry.id === "tablet")?.device).toBe("iPad 9th");
+    expect(missing).toEqual([]);
+  });
+
+  it("prefers a startable modern base iPhone for the small class when the account offers one", () => {
+    const withBase = [...accountPool, { id: 6, device: "iPhone 15", os: "ios", version: "18", realMobile: true }];
+    const { resolved, missing } = resolveDevices(withBase);
+    expect(resolved.find(entry => entry.id === "ios-small")?.device).toBe("iPhone 15");
+    expect(resolved.find(entry => entry.id === "ios-large")?.device).toBe("iPhone 16 Pro Max");
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps a class in missing when the account offers no device for it at all", () => {
+    const noTablet = accountPool.filter(entry => entry.id !== 3);
+    expect(resolveDevices(noTablet).missing).toEqual(["tablet"]);
+    const onlyLargeIphone = accountPool.filter(entry => entry.id !== 1);
+    expect(resolveDevices(onlyLargeIphone).missing).toEqual(["ios-small"]);
+  });
 });

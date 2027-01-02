@@ -186,6 +186,7 @@ import {
   type AgentResumeRemoveResponse,
   agentAtsConsentViewSchema,
   agentReferrerAtsSubmitResponseSchema,
+  agentReferrerAtsSendResponseSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
   agentVerifiedEmployerCodeResponseSchema,
@@ -348,6 +349,19 @@ import {
   type AgentReferrerDecisionServiceResult,
 } from "../shared/seekerAgents";
 import {
+  WALL_CAREERS_PICKS_ERROR_CODES as WALL_PICKS_CODE,
+  WALL_CAREERS_PICKS_ERROR_MESSAGES as WALL_PICKS_MESSAGE,
+  wallCareersPicksQuerySchema,
+  wallCareersPicksResponseSchema,
+  wallCareersPicksTickRequestSchema,
+  wallCareersPicksTickResponseSchema,
+  wallCareersPicksUntickResponseSchema,
+  type WallCareersPicksQuery,
+  type WallCareersPicksResponse,
+  type WallCareersPicksTickRequest,
+} from "../shared/wallCareersPicks";
+import type { WallCareersPicksTickOutcome, WallCareersPicksUntickOutcome } from "./wallCareersPicksRoutes";
+import {
   companyReferralDemandDisplayName,
   companyReferralDemandMessage,
   companyReferralDemandResponseSchema,
@@ -396,7 +410,7 @@ import {
   type ReferrerThankYouWall,
 } from "../shared/landedJourney";
 import { ATS_EMPLOYER_SUBMIT_ENABLED, atsEmployerProviderSchema } from "../shared/atsEmployerSubmit";
-import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectionPublicView, type AtsReferrerSubmitView, type AtsSeekerConsentView } from "./atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsActor, type AtsConnectionPublicView, type AtsReferrerSubmitView, type AtsSeekerConsentView, type AtsSubmissionReceiptView } from "./atsEmployerSubmit";
 import { ATS_RECEIPT_PROOF_ENABLED, atsReferralProofStatusSchema, type AtsReferralProofStatus } from "../shared/atsReferralProof";
 import { AtsProofServiceError, MAX_ATS_RECEIPT_BYTES, type AtsProofUploadResult } from "./atsReferralProof";
 import { parseJobFunction } from "../shared/jobFunctions";
@@ -460,8 +474,8 @@ import { agentFeedbackActor } from "./feedbackIdentity";
 import { FeedbackStoreError, type FeedbackActor } from "./feedbackStoreTypes";
 import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
-import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
-import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
+import { AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR, agentCheckoutConfirmInputSchema, agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
+import { AgentPaymentError, agentPaymentGrantState, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
 import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { AskReconfirmError, DirectMessageConflictError, DirectMessageFollowRequiredError, DirectMessageRateLimitError, getDb, ReferralConversationConflictError, ReferralTransitionConflict, type DmThreadMessage, type DmThreadSummary, type FollowSummary } from "./db";
@@ -531,6 +545,14 @@ export type GrantRow = {
   revokedAt: Date | null;
   lastUsedAt: Date | null;
   createdAt: Date;
+  // AGENT-PAY (D-443): optional on the store row so the list response can carry each agent's payment grant in the
+  // same read; the drizzle store fills them from the same seekerAgentGrants row (BUG-7986).
+  paymentScopes?: unknown;
+  allowPaidBalanceSpend?: boolean;
+  maxReferralsPerGrant?: number;
+  paidReferralsSpent?: number;
+  allowedBands?: unknown;
+  allowedPlanIds?: unknown;
 };
 export type DraftRow = { id: number; grantId: number; userId: number; companySlug: string; targetRoleUrl: string; note: string; jobLevel: number; creditCost: number; status: "draft" | "discarded"; createdAt: Date };
 export type EventRow = { id: number; grantId: number | null; agentName: string; action: string; outcome: "success" | "denied" | "failure"; detail: string | null; createdAt: Date };
@@ -1091,11 +1113,12 @@ export type SeekerAgentRouteDeps = {
     upload: (userId: number, requestId: number, bytes: Uint8Array) => Promise<AtsProofUploadResult>;
   };
   /**
-   * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS
-   * referral submit status through the same `getReferrerSubmitState` service the
-   * person's GET /api/company-referrals/:requestId/ats-submit route calls, always on
-   * the grant owner's own user id; owning-referrer scope, suspended account, block
-   * pair, verified work-email match and the closed truth label stay single-sourced.
+   * D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS
+   * referral submit status and send through the same `getReferrerSubmitState` and
+   * `sendReferral` services the person's GET/POST /api/company-referrals/:requestId/ats-submit
+   * routes call, always on the grant owner's own user id; owning-referrer scope,
+   * suspended account, block pair, verified work-email match, the closed truth label
+   * and the send rules, lease and replay stay single-sourced.
    * Optional so an older caller answers 503 until wired; `enabled` defaults to
    * ATS_EMPLOYER_SUBMIT_ENABLED.
    */
@@ -1103,6 +1126,7 @@ export type SeekerAgentRouteDeps = {
     enabled?: () => boolean;
     access: (userId: number) => Promise<unknown>;
     get: (userId: number, requestId: number) => Promise<AtsReferrerSubmitView>;
+    send: (userId: number, requestId: number) => Promise<AtsSubmissionReceiptView>;
   };
   /**
    * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
@@ -1969,6 +1993,21 @@ export type SeekerAgentRouteDeps = {
     close: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
   };
   /**
+   * D-443 (2), AGENT-ACT-wall-careers-picks (D-5000000000000000000000000000000000000000000000000):
+   * the grant owner's own verified employer's open careers roles and ticking or unticking one
+   * for the Opportunity Wall through the same shared `createWallCareersPicksSurface` the
+   * person's `/api/wall/careers-jobs*` routes call, always on the grant owner's user id; the
+   * employer-policy answer, one live post per job, 25-open-post cap, closed-job handling,
+   * 30-day posts and verified work-email check stay single-sourced. Optional so an older
+   * caller answers 503 until wired.
+   */
+  wallCareersPicks?: {
+    verified: (userId: number) => Promise<{ workEmailDomain?: string | null } | undefined>;
+    listOf: (userId: number, workEmailDomain: string, query: WallCareersPicksQuery) => Promise<WallCareersPicksResponse>;
+    tickOf: (userId: number, workEmailDomain: string, jobId: number, input: WallCareersPicksTickRequest) => Promise<WallCareersPicksTickOutcome>;
+    untickOf: (userId: number, workEmailDomain: string, jobId: number) => Promise<WallCareersPicksUntickOutcome>;
+  };
+  /**
    * D-443 (2), AGENT-ACT-job-link-preview (D-110000000000): a pasted job link's preview through the
    * same `previewJobLinkRequest` pipeline the person's POST /api/job-link/preview route uses (the
    * same URL validation, own-job-page, permitted-board, Workday, SmartRecruiters and SuccessFactors
@@ -2101,6 +2140,24 @@ const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActi
 });
 const draftView = (row: DraftRow): AgentDraftView => ({ id: row.id, companySlug: row.companySlug, targetRoleUrl: row.targetRoleUrl, note: row.note, jobLevel: row.jobLevel, creditCost: row.creditCost, status: row.status, createdAt: row.createdAt.toISOString() });
 const eventView = (row: EventRow): AgentEventView => ({ id: row.id, agentName: row.agentName, action: row.action, outcome: row.outcome, detail: row.detail, createdAt: row.createdAt.toISOString() });
+
+/**
+ * BUG-7986: the seeker's agent list carries each agent's payment grant in the same response, so /agents renders every
+ * payment panel from this one read instead of firing one GET /api/seeker/agents/:id/payment-grant per agent into the
+ * request pool at once. The pool's queue filled on a many-agent account and the refused session reads came back 401.
+ * Only the signed-in owner's own grants are read here, exactly the state the person route returns.
+ */
+const listGrantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive: boolean) => ({
+  ...grantView(grant, paused, nowMs, autoSendActive),
+  paymentGrant: agentPaymentGrantState({
+    paymentScopes: grant.paymentScopes ?? null,
+    allowPaidBalanceSpend: grant.allowPaidBalanceSpend === true,
+    maxReferralsPerGrant: grant.maxReferralsPerGrant ?? 0,
+    paidReferralsSpent: grant.paidReferralsSpent ?? 0,
+    allowedBands: grant.allowedBands ?? null,
+    allowedPlanIds: grant.allowedPlanIds ?? null,
+  }),
+});
 
 const isoOf = (value: unknown): string | null => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
@@ -7152,6 +7209,83 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  /**
+   * AGENT-ACT-checkout-recovery (D-443, D-475): after the person completes the hosted
+   * page the agent prepared, the agent confirms it and reads the provider page's typed
+   * outcome (activated / credited / pending / cancelled / requires_review) through the
+   * same owner-scoped recovery the person's return routes run
+   * (server/checkoutRecovery.ts). Needs the send scope; only the calling grant's own
+   * proposal is ever read; another grant's approvalId or hostedPageId answers 404.
+   */
+  const checkoutConfirmLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/checkout-intent/confirm", checkoutConfirmLimit, async (req, res) => {
+    const action = "agent.checkout_intent_confirm";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "missing send scope" });
+      return noStore(res).status(403).json({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR });
+    }
+    const parsed = agentCheckoutConfirmInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid confirm" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Send the approvalId or the hostedPageId from your checkout-intent result." });
+    }
+    if (!payments.confirmCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "Payment confirmation is temporarily unavailable. Try again in a moment." });
+    }
+    try {
+      const result = await payments.confirmCheckoutIntent({
+        userId: grant.userId,
+        grantId: grant.id,
+        agentName: grant.name,
+        approvalId: parsed.data.approvalId,
+        hostedPageId: parsed.data.hostedPageId,
+        hostname: req.hostname,
+        nowMs: nowMs(),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `${result.status} approval ${result.approvalId}` });
+      return noStore(res).json(result);
+    } catch (error) {
+      if (error instanceof AgentPaymentError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: error.code });
+        return noStore(res).status(error.status).json({ ...error.extra, error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not confirm this checkout right now. Try again in a moment." });
+    }
+  });
+
+  /** The calling grant's own checkout proposal (approval, kind, prepare status, hosted page); any live grant reads, no scope. */
+  app.get("/api/agent/v1/checkout-intent/:approvalId", checkoutIntentLimit, async (req, res) => {
+    const action = "agent.checkout_intent_read";
+    if (!deps.enabled() || !payments.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const approvalId = /^[1-9]\d{0,9}$/.test(req.params.approvalId ?? "") ? Number(req.params.approvalId) : NaN;
+    if (!Number.isSafeInteger(approvalId) || approvalId <= 0 || approvalId > 2_147_483_647 || !payments.readCheckoutIntent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+      return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+    }
+    try {
+      const view = await payments.readCheckoutIntent({ userId: grant.userId, grantId: grant.id, approvalId });
+      if (!view) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "not found" });
+        return noStore(res).status(404).json({ error: "We could not find this checkout for your agent." });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "unavailable");
+      return noStore(res).status(503).json({ error: "We could not read this checkout right now. Try again in a moment." });
+    }
+  });
+
   // ---- Seeker surface (signed-in session) ----
 
   // ---- AGENT-ACT-profile (D-443 (2), D-764): the grant owner's own profile, setup and work items ----
@@ -8276,14 +8410,16 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  // ---- D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS referral submit status ----
-  // The same `getReferrerSubmitState` service, truth-label contract and owning-referrer / suspended /
-  // block-pair / verified-work-email authorization the person's GET /api/company-referrals/:requestId/ats-submit
-  // route calls, always on the grant owner's own user id. Read-only: any live grant reads and no scope
-  // is needed; nothing sends to the employer's ATS (`POST .../ats-submit` stays person-only). Off (either
-  // switch) answers 404 before identity or store work; a malformed or zero request answers the person
-  // route's own neutral 404. The audit event carries the outcome and the request id only — never the
-  // label, company, provider, copy, preview fields, receipt, sentAt or providerReference.
+  // ---- D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS referral submit status and send ----
+  // The same `getReferrerSubmitState` and `sendReferral` services, truth-label contract and
+  // owning-referrer / suspended / block-pair / verified-work-email authorization the person's
+  // GET/POST /api/company-referrals/:requestId/ats-submit routes call, always on the grant owner's
+  // own user id. The GET route is read-only: any live grant reads and no scope is needed. The POST
+  // route sends through the same service and needs the `send` scope; the service owns the send
+  // rules, lease and replay. Off (either switch) answers 404 before identity or store work; a
+  // malformed or zero request answers the person route's own neutral 404. The audit event carries
+  // the outcome and the request id only — never the label, company, provider, copy, preview fields,
+  // receipt, error code, sentAt or providerReference.
   const referrerAtsSubmitLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const referrerAtsSubmitOn = () => (deps.referrerAtsSubmit?.enabled ? deps.referrerAtsSubmit.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
   const referrerAtsSubmitId = (req: Request): number | null => {
@@ -8317,6 +8453,46 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const view = agentReferrerAtsSubmitResponseSchema.parse({ submit: await deps.referrerAtsSubmit.get(grant.userId, requestId) });
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
       return noStore(res).json(view);
+    } catch (error) {
+      if (error instanceof AtsSubmitError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      reportAgentFailure(res, "referrerAtsSubmitUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-submit", referrerAtsSubmitLimit, async (req, res) => {
+    const action = "agent.referrer_ats_submit_sent";
+    if (!deps.enabled() || !referrerAtsSubmitOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const requestId = referrerAtsSubmitId(req);
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: requestId === null ? "invalid request id" : `request ${requestId}` });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSendScope });
+    }
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.referrerAtsSubmitNotAvailable, code: "not_found" });
+    }
+    const send = deps.referrerAtsSubmit?.send;
+    if (!deps.referrerAtsSubmit || typeof send !== "function") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `request ${requestId}` });
+      reportAgentFailure(res, "referrerAtsSubmitUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.referrerAtsSubmitUnavailable });
+    }
+    try {
+      const access = await deps.referrerAtsSubmit.access(grant.userId);
+      if (!access) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+      }
+      const receipt = await send(grant.userId, requestId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).json(agentReferrerAtsSendResponseSchema.parse({ receipt }));
     } catch (error) {
       if (error instanceof AtsSubmitError) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
@@ -9820,6 +9996,158 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       reportAgentFailure(res, "opportunityWallUnavailable");
       return noStore(res).status(503).json({ error: AGENT_ERROR.opportunityWallUnavailable });
+    }
+  });
+
+  // ---- AGENT-ACT-wall-careers-picks (D-443 (2), D-5000000000000000000000000000000000000000000000000):
+  // the grant owner's own verified employer's open careers roles and ticking one for the wall ----
+  // Same shared surface (`createWallCareersPicksSurface`) the person's /api/wall/careers-jobs* routes
+  // call, always on the grant owner's user id: the verified work-email check, employer-policy
+  // answer, one live post per job, 25-open-post cap, closed-job handling, 30-day posts and strict
+  // contracts stay single-sourced. Any live grant reads; ticking or unticking needs the `send`
+  // scope. Audit events carry the outcome only — never the role title, job id, company or count.
+  const wallCareersPicksLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const wallCareersPicksFail = (res: Response, status: number, code: string, error: string) => noStore(res).status(status).json({ code, error });
+  const wallCareersPicksAccess = async (
+    res: Response, grant: GrantRow, action: string, needSend: boolean,
+  ): Promise<{ dep: NonNullable<SeekerAgentRouteDeps["wallCareersPicks"]>; workEmailDomain: string } | null> => {
+    if (needSend && !grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksScope });
+      noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksScope });
+      return null;
+    }
+    const dep = deps.wallCareersPicks;
+    if (!dep) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return null;
+    }
+    try {
+      const access = await dep.verified(grant.userId);
+      if (!access?.workEmailDomain) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.wallCareersPicksVerifiedOnly });
+        noStore(res).status(403).json({ error: AGENT_ERROR.wallCareersPicksVerifiedOnly });
+        return null;
+      }
+      return { dep, workEmailDomain: access.workEmailDomain.trim().toLowerCase() };
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+      return null;
+    }
+  };
+
+  app.get("/api/agent/v1/wall/careers-jobs", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, false);
+    if (!ctx) return;
+    const parsedQuery = wallCareersPicksQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidRequest, WALL_PICKS_MESSAGE.invalidRequest);
+    }
+    try {
+      const view = wallCareersPicksResponseSchema.parse(await ctx.dep.listOf(grant.userId, ctx.workEmailDomain, parsedQuery.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/wall/careers-jobs/:jobId/tick", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_tick";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, true);
+    if (!ctx) return;
+    const jobId = opportunityIdOf(req.params.jobId);
+    if (jobId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidJob, WALL_PICKS_MESSAGE.invalidJob);
+    }
+    const parsed = wallCareersPicksTickRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: AGENT_ERROR.wallCareersPicksInvalid });
+    }
+    try {
+      const outcome = await ctx.dep.tickOf(grant.userId, ctx.workEmailDomain, jobId, parsed.data);
+      if (outcome.kind === "employer_policy_no") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.employerPolicyNo });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.employerPolicyNo, WALL_PICKS_MESSAGE.employerPolicyNo);
+      }
+      if (outcome.kind === "invalid_rules") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid rules" });
+        return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidRequest, outcome.message);
+      }
+      if (outcome.kind === "job_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobNotFound });
+        return wallCareersPicksFail(res, 404, WALL_PICKS_CODE.jobNotFound, WALL_PICKS_MESSAGE.jobNotFound);
+      }
+      if (outcome.kind === "not_your_company_job") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.notYourCompanyJob });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.notYourCompanyJob, WALL_PICKS_MESSAGE.notYourCompanyJob);
+      }
+      if (outcome.kind === "job_closed") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobClosed });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.jobClosed, WALL_PICKS_MESSAGE.jobClosed);
+      }
+      if (outcome.kind === "job_unavailable") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobUnavailable });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.jobUnavailable, WALL_PICKS_MESSAGE.jobUnavailable);
+      }
+      if (outcome.kind === "cap_reached") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.openPostCap });
+        return wallCareersPicksFail(res, 409, WALL_PICKS_CODE.openPostCap, WALL_PICKS_MESSAGE.openPostCap);
+      }
+      const view = wallCareersPicksTickResponseSchema.parse(outcome.body);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).status(outcome.created ? 201 : 200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/wall/careers-jobs/:jobId/untick", wallCareersPicksLimit, async (req, res) => {
+    const action = "agent.wall_careers_jobs_untick";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const ctx = await wallCareersPicksAccess(res, grant, action, true);
+    if (!ctx) return;
+    const jobId = opportunityIdOf(req.params.jobId);
+    if (jobId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return wallCareersPicksFail(res, 400, WALL_PICKS_CODE.invalidJob, WALL_PICKS_MESSAGE.invalidJob);
+    }
+    try {
+      const outcome = await ctx.dep.untickOf(grant.userId, ctx.workEmailDomain, jobId);
+      if (outcome.kind === "job_not_found") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.jobNotFound });
+        return wallCareersPicksFail(res, 404, WALL_PICKS_CODE.jobNotFound, WALL_PICKS_MESSAGE.jobNotFound);
+      }
+      if (outcome.kind === "not_your_company_job") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: WALL_PICKS_CODE.notYourCompanyJob });
+        return wallCareersPicksFail(res, 403, WALL_PICKS_CODE.notYourCompanyJob, WALL_PICKS_MESSAGE.notYourCompanyJobUntick);
+      }
+      const view = wallCareersPicksUntickResponseSchema.parse(outcome.body);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      reportAgentFailure(res, "wallCareersPicksUnavailable");
+      return noStore(res).status(503).json({ error: AGENT_ERROR.wallCareersPicksUnavailable });
     }
   });
 
@@ -12847,7 +13175,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (userId === undefined) return;
     const [grants, paused] = await Promise.all([deps.store.listGrants(userId), deps.store.isPaused(userId)]);
     noStore(res).json({
-      agents: grants.map(g => grantView(g, paused, nowMs(), autoSendOn())),
+      agents: grants.map(g => listGrantView(g, paused, nowMs(), autoSendOn())),
       paused,
       autoSendAvailable: autoSendOn(),
     });

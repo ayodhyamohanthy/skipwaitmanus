@@ -8,7 +8,7 @@ import { COMPANY_SLUG_PATTERN, companyIdentityFieldsSchema } from "./companies";
 import { companyResponseTimeResponseSchema, type CompanyResponseTimeResponse } from "./companyResponseTime";
 import { ASK_WORK_ITEM_KINDS, askWorkItemSchema, MAX_ASK_WORK_ITEMS } from "./askWorkItems";
 import { dmSendBlockSchema } from "./directMessages";
-import { atsEmployerCapabilitySchema, atsEmployerConnectionStatusSchema, atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
+import { atsEmployerCapabilitySchema, atsEmployerConnectionStatusSchema, atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmissionStateSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema } from "./atsEmployerSubmit";
 import { agentPaymentGrantSettingsSchema } from "./agentPaymentGrants";
 import { WALLET_PLAN_IDS } from "./billingCatalog";
 import { creditsLedgerSchema } from "./creditLedger";
@@ -1145,6 +1145,21 @@ export const agentReferrerAtsSubmitResponseSchema = z.strictObject({ submit: age
 export type AgentReferrerAtsSubmitResponse = z.infer<typeof agentReferrerAtsSubmitResponseSchema>;
 
 /**
+ * D-443 (2), AGENT-ACT-referrer-ats-send: the closed receipt the person's
+ * POST /api/company-referrals/:requestId/ats-submit send answers (`AtsSubmissionReceiptView`),
+ * the same five fields the `sendReferral` service stores and returns on replay.
+ */
+export const agentReferrerAtsSendReceiptSchema = z.strictObject({
+  state: atsEmployerSubmissionStateSchema,
+  errorCode: atsEmployerSubmitErrorCodeSchema.nullable(),
+  sentAt: z.string().nullable(),
+  provider: atsEmployerProviderSchema,
+  providerReference: z.string().nullable(),
+});
+export const agentReferrerAtsSendResponseSchema = z.strictObject({ receipt: agentReferrerAtsSendReceiptSchema });
+export type AgentReferrerAtsSendResponse = z.infer<typeof agentReferrerAtsSendResponseSchema>;
+
+/**
  * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
  * the same fields the person's own Settings -> Verified employers list returns (id, company name,
  * work-email domain and verification date), never the raw work email or another account's rows.
@@ -1976,6 +1991,14 @@ export const AGENT_ERROR = {
   opportunityWallNotFound: "This opening is not available",
   /** D-443 (2), AGENT-ACT-opportunity-wall-manage (D-49500): the openings store is unavailable right now. */
   opportunityWallUnavailable: "Your openings are unavailable right now",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: ticking or unticking a role for the person's Opportunity Wall needs the `send` scope. */
+  wallCareersPicksScope: "This agent cannot choose roles for your wall",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the person has no verified work email, so there are no employer roles to read or tick. */
+  wallCareersPicksVerifiedOnly: "Verify your work email before choosing roles for your wall",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the tick body is not the strict employer-policy request shape. */
+  wallCareersPicksInvalid: "Check your employer-policy answer and the role choice and try again",
+  /** D-443 (2), AGENT-ACT-wall-careers-picks: the employer-roles surface is unavailable right now. */
+  wallCareersPicksUnavailable: "Your company's roles are unavailable right now",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
@@ -2044,6 +2067,8 @@ export const AGENT_ERROR = {
   referrerAtsSubmitNotAvailable: "This referral request is not available.",
   /** D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the ATS referral status is unavailable right now. */
   referrerAtsSubmitUnavailable: "This is unavailable right now. Try again shortly.",
+  /** D-443 (2), AGENT-ACT-referrer-ats-send: sending the grant owner's own accepted referral to the employer's ATS needs the `send` scope. */
+  referrerAtsSendScope: "This agent cannot send referrals to the ATS",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
   /** D-443 (2), D-867 (AGENT-ACT-dms): sending a direct message needs the `send` scope. */

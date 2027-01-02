@@ -30,9 +30,30 @@ export type CapacitySettingsInput = { referralCapacity: number; preferAreas: str
 
 const knownFunction = (value: string) => (WORK_FUNCTIONS as readonly string[]).includes(value);
 
+const OFFLINE_MESSAGE = "You are currently offline. Check your connection and try again.";
+const UNREACHABLE_MESSAGE = "Unable to reach the server. Please check your connection and try again.";
+
+/**
+ * REFER-capacity-net (D-1345): a rejected fetch is the browser's own TypeError ("Failed to fetch" in Chrome, "Load
+ * failed" in Safari), never the server's words. Map it to the plain sentence the rest of the referrer journey shows,
+ * and an offline device to the offline sentence; anything else keeps propagating unchanged.
+ */
+function networkFailureMessage(reason: unknown): string | null {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return OFFLINE_MESSAGE;
+  if (reason instanceof Error && (reason.name === "TypeError" || /failed to fetch|load failed|networkerror/i.test(reason.message))) return UNREACHABLE_MESSAGE;
+  return null;
+}
+
 async function authedJson(path: string, getToken: TokenSource, fallback: string, init?: RequestInit): Promise<Record<string, unknown>> {
   const token = await getToken();
-  const response = await fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  } catch (reason) {
+    const message = networkFailureMessage(reason);
+    if (message) throw new Error(message);
+    throw reason;
+  }
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
   if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();

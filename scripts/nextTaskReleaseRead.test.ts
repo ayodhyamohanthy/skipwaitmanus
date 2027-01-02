@@ -9,6 +9,12 @@ const HEALTH = "https://skipwait.me/api/health";
 const API_RUNS = "/actions/workflows/deploy-api.yml/runs?branch=main&per_page=100";
 const workflow = (head_sha: string, id = 1) => ({ id, head_sha, head_branch: "main", status: "completed", conclusion: "success", created_at: DATE });
 const issue = (number: number, title = "Incident") => ({ number, title, state: "open" });
+const REQUIRED = ["typecheck", "unit + component + route tests", "production build", "Analyze (javascript-typescript)"];
+const checkRun = (name: string, conclusion: string | null = "success", status = "completed") => ({ name, status, conclusion });
+const checksPayload = (list: (string | object)[], total = list.length) => ({
+  total_count: total, check_runs: list.map(entry => typeof entry === "string" ? checkRun(entry) : entry),
+});
+const rulesPayload = (names = REQUIRED) => [{ type: "required_status_checks", parameters: { required_status_checks: names.map(context => ({ context })) } }];
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -25,6 +31,8 @@ function fixture(liveApi = API) {
       head: { sha: HEAD, ref: "agent/queue/test" }, base: { ref: "main", repo: { full_name: "o/r" } } }]],
     [`/actions/workflows/ci.yml/runs?head_sha=${HEAD}&event=pull_request&per_page=10`, { workflow_runs: [workflow(HEAD, 4)] }],
     ["/actions/runs/4/jobs?filter=latest&per_page=100", { jobs: [{ name: "typecheck", steps: [{ name: "Review gate (independent Tier 1 pass)", status: "completed", conclusion: "success" }] }] }],
+    ["/rules/branches/main", rulesPayload()],
+    [`/commits/${HEAD}/check-runs?per_page=100`, checksPayload(REQUIRED)],
   ]);
   const publicData = new Map([
     ["https://skipwait.me/", `<html><head><meta name="git-commit" content="${WEB}"></head></html>`],
@@ -70,10 +78,58 @@ describe("the live release adapter reads exact, independently deployed evidence"
     f.data.set(`/actions/workflows/ci.yml/runs?head_sha=${HEAD}&event=pull_request&per_page=10`, {
       workflow_runs: [{ ...workflow(HEAD, 4), conclusion: "failure" }],
     });
+    f.data.set(`/commits/${HEAD}/check-runs?per_page=100`, checksPayload(REQUIRED.map(n => checkRun(n, n === "typecheck" ? "failure" : "success"))));
     const result = await f.read();
     expect(result.lights[1]).toMatchObject({ label: "Required CI", state: "red" });
     expect(result.lights[1].detail).not.toContain("D-352");
     expect(releaseLandingHold(result)).toBeNull();
+  });
+
+  it("REL-light2: green required checks with a failed non-required CI job keep light 2 green and name the failed job", async () => {
+    const f = fixture();
+    const failed = "queue checks (no two pull requests claim the same decision id)";
+    f.data.set(`/actions/workflows/ci.yml/runs?head_sha=${HEAD}&event=pull_request&per_page=10`, {
+      workflow_runs: [{ ...workflow(HEAD, 4), conclusion: "failure" }],
+    });
+    f.data.set(`/commits/${HEAD}/check-runs?per_page=100`, checksPayload([...REQUIRED.map(n => checkRun(n)), checkRun(failed, "failure")]));
+    const result = await f.read();
+    expect(result.lights[1]).toMatchObject({ label: "Required CI", state: "green" });
+    expect(result.lights[1].detail).toContain(`required checks green; non-required failed: ${failed}`);
+    expect(releaseLandingHold(result)).toBeNull();
+  });
+
+  it("REL-light2: a failed required check on the exact head is red even when the other checks passed", async () => {
+    const f = fixture();
+    f.data.set(`/commits/${HEAD}/check-runs?per_page=100`,
+      checksPayload(REQUIRED.map(n => checkRun(n, n === "unit + component + route tests" ? "failure" : "success"))));
+    expect((await f.read()).lights[1]).toMatchObject({ label: "Required CI", state: "red" });
+  });
+
+  it.each(["in_progress", "queued"])("REL-light2: a %s required check keeps light 2 unknown", async status => {
+    const f = fixture();
+    f.data.set(`/commits/${HEAD}/check-runs?per_page=100`,
+      checksPayload(REQUIRED.map((n, i) => i === 0 ? checkRun(n, null, status) : checkRun(n))));
+    expect((await f.read()).lights[1].state).toBe("unknown");
+  });
+
+  it("REL-light2: an absent required check keeps light 2 unknown", async () => {
+    const f = fixture();
+    f.data.set(`/commits/${HEAD}/check-runs?per_page=100`, checksPayload(REQUIRED.slice(1)));
+    expect((await f.read()).lights[1].state).toBe("unknown");
+  });
+
+  it("REL-light2: an unreadable check-runs read keeps light 2 unknown, not red or green", async () => {
+    const f = fixture();
+    f.data.delete(`/commits/${HEAD}/check-runs?per_page=100`);
+    const result = await f.read();
+    expect(result.lights[1].state).toBe("unknown");
+    expect(result.lights[1].detail).not.toContain("required checks red");
+  });
+
+  it("REL-light2: an unreadable rules read falls back to the fixed required names", async () => {
+    const f = fixture();
+    f.data.delete("/rules/branches/main");
+    expect((await f.read()).lights[1]).toMatchObject({ label: "Required CI", state: "green" });
   });
 
   it.each(["in_progress", "queued"])("D-370 keeps %s exact-head CI unknown", async status => {
@@ -195,7 +251,7 @@ describe("the live release adapter reads exact, independently deployed evidence"
     expect(result.lights[4]).toMatchObject({ state: "unknown", detail: expect.stringContaining("rolling out, 12 min into a 60 min window") });
     expect(releaseLandingHold(result)).toBeNull();
     expect(f.tryGit).not.toHaveBeenCalledWith("rev-list", "-1", `${API}..${OLD}`);
-    expect(f.calls).toHaveLength(9); // Same GitHub reads as for a matching API.
+    expect(f.calls).toHaveLength(11); // Same GitHub reads as for a matching API (including rules + check-runs for light 2).
   });
 
   // PICKER-release-ahead-grace (D-1210, #5368): the 24 Dec rollouts served the new commit ~1 min before the marker moved.

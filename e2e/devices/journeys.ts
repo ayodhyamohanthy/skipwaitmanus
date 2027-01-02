@@ -141,6 +141,19 @@ export async function capture(page: Page, info: TestInfo, name: string): Promise
   }
 }
 
+/**
+ * BUG-8058: the GoalErrorFallback carries the boundary's own account of what it caught in `data-error` (the
+ * BOUNDARY-diagnostic, 27 Dec 2026), but the break line only records the page's innerText, which never holds an
+ * attribute. Run 53125523024 failed at the referrer accept button over the error screen and the line said only
+ * "Something went wrong", so the run could not tell a stale-chunk reload apart from a product render error. This
+ * returns the attribute as a break-line note, bounded, and empty when the page is not the error screen.
+ */
+export function errorBoundaryNote(diagnostic: string | null | undefined): string {
+  const value = (diagnostic ?? "").trim();
+  if (!value) return "";
+  return ` [error boundary: ${value.length > 300 ? `${value.slice(0, 300)}…` : value}]`;
+}
+
 async function step(page: Page, info: TestInfo, name: string, run: () => Promise<void>): Promise<void> {
   try {
     await run();
@@ -162,8 +175,11 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .filter(meta => /commit|sha|version|build/i.test(`${meta.getAttribute("name") ?? ""} ${meta.getAttribute("property") ?? ""}`))
       .map(meta => `${meta.getAttribute("name") ?? meta.getAttribute("property")}=${(meta.getAttribute("content") ?? "").slice(0, 40)}`)
       .slice(0, 4).join(" | ")).catch(() => "");
+    // What the error boundary caught, when the device is looking at the error screen (BUG-8058).
+    const boundary = await page.evaluate(() => document.querySelector("[data-goal-wrapper='error']")?.getAttribute("data-error") ?? "").catch(() => "");
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
       + ` [page build: ${build || "no commit meta on the page"}]`
+      + errorBoundaryNote(boundary)
       + ` [failed requests: ${failed.map(entry => entry.value).join(" ; ")}]`);
   }
 }

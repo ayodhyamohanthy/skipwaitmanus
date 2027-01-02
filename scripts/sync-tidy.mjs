@@ -10,9 +10,18 @@
 // goes only when every commit is on GitHub, nothing that stays has it checked out, and it has been idle; it is
 // deleted with a checked ref update, so a branch that moved meanwhile stays. Nothing on GitHub changes.
 // Exit 0: done (or nothing to do). 2: it could not run.
+//
+// WORKTREE-RECLAIM-MERGED-PR (owner, 2 Jan 2027): --github also counts a worktree as on GitHub when the pull request
+// its HEAD belongs to has MERGED. Without it, a worktree parked on a squash-merged branch (main carries a different
+// commit, the branch is deleted on origin) is kept forever, which is the normal case in this repository and the one
+// that fills the disk. The token comes from GITHUB_TOKEN, then GH_TOKEN, then `gh auth token`; with none the run says
+// so once and judges on reachability exactly as before, because a cleanup hook that fails on one machine is worse than
+// one that frees nothing there. --require-token turns the missing token back into a refusal for a person who wants it.
 import { execFileSync, spawnSync } from "node:child_process";
 import { statSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { githubToken, mergedPullRequestFor, parseRepoSlug } from "./worktreeSweep.mjs";
 import { DEFAULT_IDLE_HOURS, idleHoursOf, parseIdleHours, parseWorktrees, planLocalBranch, planWorktree } from "./syncTidyCore.mjs";
 
 class Stop extends Error {}
@@ -23,11 +32,13 @@ const tryGit = (args, cwd) => { try { return git(args, cwd); } catch { return nu
 const mtime = file => { try { return statSync(file).mtimeMs; } catch { return NaN; } };
 
 function parseArgs(argv) {
-  const out = { apply: false, idleHours: DEFAULT_IDLE_HOURS };
+  const out = { apply: false, idleHours: DEFAULT_IDLE_HOURS, github: false, maxGithub: 200 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") out.apply = true;
+    else if (a === "--github") out.github = true;
     else if (a === "--idle-hours") { try { out.idleHours = parseIdleHours(argv[++i]); } catch (e) { throw new Stop(e.message); } }
+    else if (a === "--max-github") { const n = Number.parseInt(argv[++i], 10); if (!Number.isInteger(n) || n < 1) throw new Stop("--max-github needs a whole number of at least 1"); out.maxGithub = n; }
     else throw new Stop(`unknown argument ${a}`);
   }
   return out;
@@ -39,13 +50,35 @@ const unpushedOf = (sha, top) => {
   return n === null ? null : Number.parseInt(n, 10);
 };
 
+/**
+ * Fill in `mergedPr` for the worktrees that would otherwise be kept for "commits not on GitHub". Only a clean,
+ * unlocked, non-current worktree with commits origin lacks is looked up, at most `max` of them, and a lookup that
+ * fails leaves the worktree kept exactly as it is today. Returns how many merged pull requests it confirmed.
+ */
+export async function enrichMergedPullRequests(trees, { slug, token, err = console.error, max = 200, fetchImpl = fetch } = {}) {
+  const candidates = trees.filter(t => !t.facts.isMain && !t.facts.isCurrent && !t.facts.locked && t.facts.files === 0 && t.facts.head && t.facts.unpushed > 0);
+  if (!candidates.length) return 0;
+  if (!slug) { err("sync-tidy: --github cannot tell which repository origin is, so merged pull requests cannot be confirmed; judging on reachability."); return 0; }
+  if (candidates.length > max) err(`sync-tidy: --github: ${candidates.length} candidates, looking at the first ${max}; raise --max-github to see the rest.`);
+  let found = 0;
+  for (const t of candidates.slice(0, max)) {
+    try {
+      const number = await mergedPullRequestFor(t.facts.head, slug, token, fetchImpl);
+      if (number) { t.facts.mergedPr = number; found += 1; }
+    } catch (error) {
+      err(`sync-tidy: --github: ${t.w.path}: ${error instanceof Error ? error.message : String(error)}; kept`);
+    }
+  }
+  return found;
+}
+
 /** Facts for one worktree. Its age comes from HEAD and its reflog only: `git status` may rewrite the index. */
 function worktreeFacts(w, { mainPath, top, now }) {
   const gitDir = tryGit(["rev-parse", "--absolute-git-dir"], w.path);
   const idleHours = gitDir ? idleHoursOf([mtime(path.join(gitDir, "HEAD")), mtime(path.join(gitDir, "logs", "HEAD"))], now) : 0;
   const status = tryGit(["status", "--porcelain", "--untracked-files=normal"], w.path);
   return {
-    path: w.path, branch: w.branch,
+    path: w.path, branch: w.branch, head: w.head,
     isMain: path.resolve(w.path) === path.resolve(mainPath),
     isCurrent: path.resolve(w.path) === path.resolve(top),
     locked: w.locked,
@@ -61,7 +94,7 @@ function branchFacts(name, sha, { commonDir, checkedOut, top, now }) {
   return { name, sha, checkedOut: checkedOut.has(name), unpushed: unpushedOf(sha, top), idleHours: idleHoursOf([reflog, Number.isFinite(reflog) ? NaN : committed], now) };
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const say = line => console.log(line);
   const top = tryGit(["rev-parse", "--show-toplevel"], process.cwd());
@@ -76,7 +109,13 @@ function main() {
   const listed = parseWorktrees(git(["worktree", "list", "--porcelain"], top)).filter(w => !w.bare && !w.prunable);
   const mainPath = listed[0]?.path ?? top;
   const ctx = { mainPath, top, now };
-  const trees = listed.map(w => ({ w, facts: worktreeFacts(w, ctx) })).map(t => ({ ...t, plan: planWorktree(t.facts, { minIdleHours: args.idleHours }) }));
+  const trees = listed.map(w => ({ w, facts: worktreeFacts(w, ctx) }));
+  if (args.github) {
+    const token = githubToken();
+    if (token) await enrichMergedPullRequests(trees, { slug: repoSlug(top), token: token.token, err: console.error, max: args.maxGithub });
+    else console.error("sync-tidy: --github was asked for but there is no GITHUB_TOKEN, GH_TOKEN or gh login, so a worktree parked on a squash-merged pull request is kept; judging on reachability.");
+  }
+  for (const t of trees) t.plan = planWorktree(t.facts, { minIdleHours: args.idleHours });
   const removable = trees.filter(t => t.plan.action === "remove");
   const kept = trees.filter(t => t.plan.action === "keep");
 
@@ -87,7 +126,8 @@ function main() {
       const again = planWorktree(worktreeFacts(t.w, { ...ctx, now: Date.now() }), { minIdleHours: args.idleHours });
       if (again.action !== "remove") { say(`kept worktree ${t.w.path}: ${again.reason}`); continue; }
       const r = spawnSync("git", ["worktree", "remove", t.w.path], { cwd: top, env: ENV, encoding: "utf8" });
-      if (r.status === 0) { removedPaths.add(t.w.path); say(`removed worktree ${t.w.path}${t.w.branch ? ` (${t.w.branch})` : ""}`); }
+      // The receipt: what went, and why - including the pull request number it trusted, so a removal can be traced.
+    if (r.status === 0) { removedPaths.add(t.w.path); say(`removed worktree ${t.w.path}${t.w.branch ? ` (${t.w.branch})` : ""}: ${t.plan.reason}`); }
       else say(`kept worktree ${t.w.path}: git refused (${(r.stderr || "").trim().split("\n").at(-1)})`);
     }
   } else for (const t of removable) say(`would remove worktree ${t.w.path}${t.w.branch ? ` (${t.w.branch})` : ""}: ${t.plan.reason}`);
@@ -122,9 +162,15 @@ function main() {
   return 0;
 }
 
-try {
-  process.exitCode = main();
-} catch (error) {
-  console.error(`sync-tidy: ${error instanceof Stop ? error.message : error?.stack ?? String(error)}`);
-  process.exitCode = 2;
+/** `git@github.com:owner/repo.git` and `https://github.com/owner/repo.git` both become owner/repo. */
+function repoSlug(top) {
+  try { return parseRepoSlug(git(["remote", "get-url", "origin"], top)); } catch { return null; }
+}
+
+// Only when run as a program: the tests import `githubToken` from here, and importing must not tidy anything.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().then(code => { process.exitCode = code; }, error => {
+    console.error(`sync-tidy: ${error instanceof Stop ? error.message : error?.stack ?? String(error)}`);
+    process.exitCode = 2;
+  });
 }

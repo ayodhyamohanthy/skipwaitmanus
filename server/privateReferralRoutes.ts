@@ -302,7 +302,7 @@ export type PrivateReferralRouteDeps = {
   resolveRequiresReviewPayment?: (adminUserId: number, paymentId: number, decision: PaymentReviewDecision, note?: string, credits?: number) => Promise<PaymentReviewOutcome>;
   listRecentPayments?: (limit?: number) => Promise<unknown[]>;
   revokeCreditedPaymentCredits?: (adminUserId: number, paymentId: number, note?: string) => Promise<{ paymentId: number; creditsRevoked: boolean; tokenCount: number; userId: number; role: string; provider: string; amount: number; currency: string }>;
-  getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; banded?: { totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; byKind: Array<{ kind: string; currency: string; totalAmount: number; count: number }>; byPlan: Array<{ planId: string; currency: string; totalAmount: number; count: number }> }; recordedAt: Date }>;
+  getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; banded?: { totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; byKind: Array<{ kind: string; currency: string; totalAmount: number; count: number }>; byPlan: Array<{ planId: string; currency: string; totalAmount: number; count: number }> }; employer?: { totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }> }; recordedAt: Date }>;
   listAdminApprovalQueue?: (limit?: number) => Promise<unknown[]>;
   resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
   listJobs?: (input: { query?: string; location?: string }) => Promise<Array<Partial<typeof jobs.$inferSelect>>>;
@@ -1564,7 +1564,19 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(typeof sessionPasses === "boolean" ? { codeRequired: body.verifiedCompanyAccess && !sessionPasses } : {}),
         ...(inboxWanted ? { inboxNew, inboxCompleted } : {}),
       });
-    } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
+    } catch (error) {
+      // OBS-referrals-access-500 (owner, 2 Jan 2027): this catch used to swallow the error, so seven 500s in one
+      // night left no stack anywhere - the alert mail carries status, route and duration only, and the [slow-api]
+      // line carries no error at all. Bind it, log it, and send it to Sentry; the response body is unchanged,
+      // because this route is access control and a message on the wire would be a leak.
+      console.error("[referrals-access] 500", {
+        route: `${req.method} ${req.baseUrl}${req.path}`,
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      captureServerError(error instanceof Error ? error : new Error("Company-email access check failed"), { area: "referrals_access" });
+      res.status(500).json({ error: "We could not check your company-email access" });
+    }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
     try {
@@ -2650,11 +2662,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!identity || identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
       // ADMIN-revenue-banded (D-604): additive banded block (fulfilled plan and extra-referral
       // purchases) beside the legacy credit-pack totals; an older summary shape still answers the
-      // existing fields with an empty banded block.
+      // existing fields with an empty banded block. ADMIN-revenue-employer: the same additive pass-through
+      // for the live Razorpay employer unlock-credit payments block.
       const summary = await deps.getRevenueSummary?.();
       const revenue = summary
-        ? { ...summary, banded: summary.banded ?? { totalsByCurrency: [], byKind: [], byPlan: [] } }
-        : { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: { totalsByCurrency: [], byKind: [], byPlan: [] }, recordedAt: new Date() };
+        ? { ...summary, banded: summary.banded ?? { totalsByCurrency: [], byKind: [], byPlan: [] }, employer: summary.employer ?? { totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] } }
+        : { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: { totalsByCurrency: [], byKind: [], byPlan: [] }, employer: { totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] }, recordedAt: new Date() };
       record({ actorUserId: identity.account.id, action: "admin.revenue_viewed", outcome: "success", resourceType: "revenue" });
       res.json({ revenue });
     } catch { res.status(500).json({ error: "We could not load revenue" }); }

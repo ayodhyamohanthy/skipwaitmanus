@@ -123,6 +123,19 @@ describe("queue gate follows the server's verified-referrer verdict", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  // REFER-queue-network-copy (1 Jan 2027): the verification-error panel says the plain network sentence, not
+  // the browser's "Failed to fetch", when the access check loses the connection.
+  it("shows the plain network sentence, not Failed to fetch, when the verification check loses the connection", async () => {
+    networkDown = true;
+    accessReplies = [VERIFIED];
+    renderQueue();
+    const alert = await screen.findByRole("alert", undefined, { timeout: 4000 });
+    expect(alert.textContent).toContain("We couldn’t check your verification");
+    expect(alert.textContent).toContain("Unable to reach the server. Please check your connection and try again.");
+    expect(alert.textContent).toContain("Nothing changed on your account. Try again in a moment.");
+    expect(alert.textContent).not.toContain("Failed to fetch");
+  });
+
   it("treats a malformed verification reply as an error, not as unverified", async () => {
     accessReplies = [{ status: 200, body: { requests: [] } }];
     renderQueue();

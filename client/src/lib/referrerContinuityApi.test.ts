@@ -9,6 +9,7 @@ import {
   savePendingContinuityGoogle, startPersonalGoogleLink, startPersonalPasswordLink, takeContinuityFragment,
 } from "./referrerContinuityApi";
 import { REFERRER_CONTINUITY_PATHS } from "@shared/referrerContinuity";
+import { notePageTeardown, resetPageTeardownForTest } from "@/lib/cancelledRequest";
 
 const STATE = {
   version: 1, personalLogin: "absent", employment: "verified", companyDomain: "acme.com",
@@ -57,6 +58,18 @@ describe("continuity API edge", () => {
   it("surfaces a dropped connection as the network refusal", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await expect(fetchContinuityState(token)).rejects.toMatchObject({ code: "network" });
+  });
+
+  it("rethrows a fetch the browser cancelled at teardown instead of calling it a network failure", async () => {
+    // TEARDOWN-not-network (2 Jan 2027): React Query's controller is not aborted when a tab closes, so the browser
+    // kills the request and it arrives as a TypeError. That is not a dropped connection and must not be reported as
+    // one - the query client's own classifier (lib/cancelledRequest) decides. The test above is the control: the same
+    // TypeError, outside a teardown turn, still becomes the network refusal.
+    resetPageTeardownForTest();
+    notePageTeardown();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(fetchContinuityState(token)).rejects.toBeInstanceOf(TypeError);
+    resetPageTeardownForTest();
   });
 
   it("starts password and Google links on their own routes with strict bodies", async () => {
