@@ -40,7 +40,12 @@ export const DEVICE_SLOT_JOURNEY_WAIT_MS = 70 * 60_000;
 // How long the matrix waits for a journey run whose `decide` gate is still running before it defers: the decide job
 // takes seconds, and deferring is always safe (the next deploy or schedule evaluates the build again).
 export const DEVICE_SLOT_MATRIX_DECIDE_WAIT_MS = 90_000;
-export const DEVICE_SLOT_POLL_MS = 1_500;
+// PICKER-device-slot-quota (3 Jan 2027): the installation's 5,000 reads an hour are spent by the waiters, not by the
+// work. At 1,500ms + up to 800ms of jitter a waiter read about once every two seconds, so a journeys job waiting its
+// full 70 minutes made roughly 2,100 reads - 42% of the whole hourly pool - and around 4,200 if it read journey states
+// on each poll. Fifteen seconds keeps a handover instant to a person (the holds measured are minutes) and takes the
+// same waiter to about 210 reads. Do not raise it above 30,000: past that a released slot starts to feel slow.
+export const DEVICE_SLOT_POLL_MS = 15_000;
 export const DEVICE_SLOT_POLL_JITTER_MS = 800;
 export const JOURNEY_WORKFLOWS = Object.freeze(["live-qa-devices-live.yml", "live-qa-devices.yml"]);
 
@@ -126,7 +131,42 @@ export function matrixSlotBlocker({ holderMessage, runId, nowMs = Date.now(), jo
   return null;
 }
 
-async function slotGitHubRequest(origin, token, method, path, body) {
+// A sleep the tests can replace: a real wait here is minutes, and a test must not wait it out.
+let slotSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+/** Test-only: replace the sleep, and restore it with the returned function. */
+export function setSlotSleepForTest(fn) {
+  const previous = slotSleep;
+  slotSleep = typeof fn === "function" ? fn : ms => new Promise(resolve => setTimeout(resolve, ms));
+  return () => { slotSleep = previous; };
+}
+
+// A reset further out than this is not slept through in one go: the caller's own wait budget is 30 to 70 minutes, and a
+// single unbounded sleep would take a run past its job timeout with nothing to show for it. Capped, the next read is
+// fifteen minutes later rather than two seconds later, and the headers are re-read then.
+export const DEVICE_SLOT_RATE_LIMIT_MAX_SLEEP_MS = 15 * 60_000;
+
+/**
+ * PICKER-device-slot-quota: when a response says the installation's read pool is spent, the epoch-ms to wait until it
+ * comes back - `x-ratelimit-remaining: 0` with `x-ratelimit-reset`, or a `retry-after`. 0 when nothing says to wait.
+ * A waiter that polls through a refusal is the difference between a stall and a wall: it spends the pool it waits on.
+ */
+export function rateLimitResumeAtMs(headers, nowMs = Date.now()) {
+  const read = name => {
+    const raw = headers?.get?.(name);
+    return raw === null || raw === undefined || raw === "" ? null : Number(raw);
+  };
+  const remaining = read("x-ratelimit-remaining");
+  const reset = read("x-ratelimit-reset");
+  const retryAfter = read("retry-after");
+  const exhausted = remaining !== null && Number.isFinite(remaining) && remaining <= 0;
+  const refused = retryAfter !== null && Number.isFinite(retryAfter) && retryAfter > 0;
+  if (!exhausted && !refused) return 0;
+  if (refused) return nowMs + retryAfter * 1000;
+  if (reset !== null && Number.isFinite(reset) && reset > 0) return Math.max(nowMs + 1000, reset * 1000);
+  return nowMs + DEVICE_SLOT_POLL_MS;
+}
+
+export async function slotGitHubRequest(origin, token, method, path, body) {
   const response = await fetch(`${origin}/repos/${process.env.GITHUB_REPOSITORY}${path}`, {
     method,
     headers: {
@@ -140,7 +180,14 @@ async function slotGitHubRequest(origin, token, method, path, body) {
   const text = await response.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = null; }
-  return { status: response.status, body: json };
+  // PICKER-device-slot-quota: honour the pool headers before the caller's next poll, so a refused read costs one sleep
+  // to the reset instead of a read every poll interval.
+  const resumeAt = rateLimitResumeAtMs(response.headers);
+  if (resumeAt > 0) {
+    const waitMs = Math.min(resumeAt - Date.now(), DEVICE_SLOT_RATE_LIMIT_MAX_SLEEP_MS);
+    if (waitMs > 0) await slotSleep(waitMs);
+  }
+  return { status: response.status, body: json, resumeAt };
 }
 
 /** The lease ref as git sees it: {sha} where "" means absent, or null when git could not answer. */
@@ -325,7 +372,7 @@ async function acquireMatrixSlot({ origin, token, runId, sha, ttlMs, waitMs }) {
     if (decision.action === "acquire") return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
     if (decision.action === "fail") return matrixGaveUp(waitedMs, waitMs, reason);
     reason = decision.reason ?? reason;
-    await sleep(DEVICE_SLOT_POLL_MS + Math.floor(Math.random() * DEVICE_SLOT_POLL_JITTER_MS));
+    await slotSleep(DEVICE_SLOT_POLL_MS + Math.floor(Math.random() * DEVICE_SLOT_POLL_JITTER_MS));
   }
 }
 

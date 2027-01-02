@@ -15,6 +15,8 @@ import {
   DEVICE_SLOT_LEASE_TAG,
   DEVICE_SLOT_LEASE_TTL_MS,
   DEVICE_SLOT_MATRIX_WAIT_MS,
+  DEVICE_SLOT_POLL_MS,
+  DEVICE_SLOT_RATE_LIMIT_MAX_SLEEP_MS,
   DEVICE_SLOT_PRIORITY_JOURNEYS,
   DEVICE_SLOT_PRIORITY_MATRIX,
   deviceSlotBlocks,
@@ -23,6 +25,9 @@ import {
   matrixWaitDecision,
   parseDeviceSlotHolder,
   parseDeviceSlotRefSha,
+  rateLimitResumeAtMs,
+  setSlotSleepForTest,
+  slotGitHubRequest,
   slotHolderConcluded,
 } from "./deviceSlotLease.mjs";
 
@@ -262,5 +267,52 @@ describe("matrix slot decision", () => {
     const matrixPath = script.slice(script.indexOf("async function acquireMatrixSlot"), script.indexOf("async function acquireJourneysSlot"));
     expect(matrixPath).toContain("matrixGaveUp(");
     expect(matrixPath).not.toContain("deferred(");
+  });
+});
+
+// PICKER-device-slot-quota (3 Jan 2027): the installation's 5,000 reads an hour were being spent by the waiters. A
+// journeys job waiting its full 70 minutes read about 2,100 times at a 1,500ms poll; the poll is now 15s, and a
+// response that says the pool is spent is slept to instead of polled through.
+describe("the device-slot waiter does not spend the read pool it is waiting on", () => {
+  it("polls every fifteen seconds, not every second and a half", () => {
+    // Asserted from the constant: the waits are minutes, so a handover inside fifteen seconds is still instant, and a
+    // 70-minute waiter makes about 210 reads instead of about 2,100.
+    expect(DEVICE_SLOT_POLL_MS).toBe(15_000);
+    expect(DEVICE_SLOT_POLL_MS).toBeLessThanOrEqual(30_000);
+  });
+
+  it("reads the reset from the pool headers, and nothing at all from a healthy response", () => {
+    const now = 1_700_000_000_000;
+    const reset = Math.floor((now + 120_000) / 1000);
+    expect(rateLimitResumeAtMs(new Headers({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) }), now)).toBe(reset * 1000);
+    expect(rateLimitResumeAtMs(new Headers({ "retry-after": "30" }), now)).toBe(now + 30_000);
+    expect(rateLimitResumeAtMs(new Headers({ "x-ratelimit-remaining": "4200", "x-ratelimit-reset": String(reset) }), now)).toBe(0);
+    expect(rateLimitResumeAtMs(new Headers(), now)).toBe(0);
+  });
+
+  it("sleeps to the reset on a refused read: one read and one sleep, never a poll through it", async () => {
+    const sleeps: number[] = [];
+    const restore = setSlotSleepForTest(ms => { sleeps.push(ms); return Promise.resolve(); });
+    const reset = Math.floor((Date.now() + 120_000) / 1000);
+    const previousRepo = process.env.GITHUB_REPOSITORY;
+    process.env.GITHUB_REPOSITORY = "o/r";
+    let reads = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      reads += 1;
+      return { status: 403, text: async () => "", headers: new Headers({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) }) };
+    }) as unknown as typeof fetch;
+    try {
+      const result = await slotGitHubRequest("https://api.github.com", "t", "GET", "/git/ref/x");
+      expect(reads).toBe(1);
+      expect(sleeps).toHaveLength(1);
+      expect(sleeps[0]).toBeGreaterThan(60_000);
+      expect(sleeps[0]).toBeLessThanOrEqual(DEVICE_SLOT_RATE_LIMIT_MAX_SLEEP_MS);
+      expect(result.status).toBe(403);
+    } finally {
+      globalThis.fetch = realFetch;
+      restore();
+      if (previousRepo === undefined) delete process.env.GITHUB_REPOSITORY; else process.env.GITHUB_REPOSITORY = previousRepo;
+    }
   });
 });
