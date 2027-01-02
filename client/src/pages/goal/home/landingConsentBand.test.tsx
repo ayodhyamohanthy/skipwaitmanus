@@ -28,14 +28,21 @@ describe("the landing pays the consent band on phones", () => {
   });
 
   it("collapses the heading's top margin and the bar's top margin by the band", () => {
-    expect(phones).toContain(".sw-landing .sw-heading { margin-top: max(0px, calc(24px - var(--sw-consent-height, 0px))); }");
+    expect(phones).toMatch(/\.sw-landing \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(24px - var\(--sw-consent-height, 0px\)\)\)/);
     expect(phones).toContain(".sw-landing .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }");
+  });
+
+  it("gives the heading the rest of the band, down to a readable floor", () => {
+    // On a short phone the hero's own top spacing is already spent, so the heading is the only space left
+    // above the note: it takes the band and stops at 28px.
+    expect(phones).toMatch(/\.sw-landing \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(40px, 7\.2vw, 62px\) - var\(--sw-consent-height, 0px\)\)\)/);
   });
 
   it("keeps the 600px-and-below values, so a 360 phone resolves to today's numbers with no card", () => {
     const small = block("@media (max-width: 600px) {\n  .sw-landing .sw-hero { padding-top: max(", "\n}\n\n/* LANDING-note-fold");
     expect(small).toContain(".sw-landing .sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }");
-    expect(small).toContain(".sw-landing .sw-heading { margin-top: max(0px, calc(16px - var(--sw-consent-height, 0px))); }");
+    expect(small).toMatch(/\.sw-landing \.sw-heading \{ [^}]*margin-top: max\(0px, calc\(16px - var\(--sw-consent-height, 0px\)\)\)/);
+    expect(small).toMatch(/\.sw-landing \.sw-heading \{ [^}]*font-size: max\(28px, calc\(clamp\(32px, 10\.26vw, 54px\) - var\(--sw-consent-height, 0px\)\)\)/);
   });
 
   it("resolves to today's spacing when no card is up", () => {
