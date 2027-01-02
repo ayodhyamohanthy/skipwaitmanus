@@ -55,3 +55,4 @@ Merged PR #8094 (`2357abec3d770c5f5384a01482569ea07d998921`, 2027-01-01T22:27:58
 
 - QA-close-fixed-8058: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `61c62b9cc1`, 2 Jan 2027; packet and row only, no runtime change.
 - QA-close-fixed-8058: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-02 — branch agent/queue/qa-close-fixed-8058.
+- QA-close-fixed-8058: takeover — DeepSeek · de6b — 2027-01-02 — continuing DeepSeek V4.1 Flash 1214 · 18f3's quiet branch (only the in-progress status so far): PR #8094 merge 2357abec3d is an ancestor of origin/main; guard and error-boundary code present; focused scripts/deviceErrorBoundaryEvidence.test.ts + scripts/liveQaDevicesBuildWindow.test.ts 2 files / 6 tests pass; reading a matching real-device run and recording docs/qa/qa-close-fixed-8058.md next.
