@@ -106,6 +106,7 @@ describe("functions/ask/index job-link answer (AGENT-READ-ask-joburl-html)", () 
     ["a non-HTTPS jobUrl", `https://skipwait.me/ask?jobUrl=${encodeURIComponent("http://stripe.com/jobs/1")}`],
     ["a localhost jobUrl", `https://skipwait.me/ask?jobUrl=${encodeURIComponent("https://localhost/jobs/1")}`],
     ["a private-address jobUrl", `https://skipwait.me/ask?jobUrl=${encodeURIComponent("https://127.0.0.1/jobs/1")}`],
+    ["a credential-bearing jobUrl", `https://skipwait.me/ask?jobUrl=${encodeURIComponent("https://user:pass@stripe.com/jobs/1")}`],
     ["an over-long jobUrl", `https://skipwait.me/ask?jobUrl=${encodeURIComponent(`https://stripe.com/jobs/${"a".repeat(2048)}`)}`],
   ])("serves today's page byte-for-byte and calls no preview for %s", async (_label, url) => {
     const { ctx, next, api } = context({ url });

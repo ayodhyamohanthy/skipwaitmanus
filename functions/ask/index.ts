@@ -73,9 +73,23 @@ async function readPreview(env: Env, target: string, link: string): Promise<AskJ
   return read;
 }
 
+/** A job link carrying URL credentials is refused before parsing, so the preview never receives them. */
+function credentialBearingJobUrl(search: string): boolean {
+  const values = new URLSearchParams(search).getAll("jobUrl");
+  if (values.length !== 1) return false;
+  try {
+    const url = new URL(values[0]);
+    return url.username !== "" || url.password !== "";
+  } catch {
+    return false;
+  }
+}
+
 export const onRequest: PagesFunction<Env> = async context => {
   if (context.request.method !== "GET") return context.next();
-  const link = readExtensionJobUrl(new URL(context.request.url).search);
+  const search = new URL(context.request.url).search;
+  if (credentialBearingJobUrl(search)) return context.next();
+  const link = readExtensionJobUrl(search);
   if (link === null) return context.next();
   const env = context.env ?? {};
   // Through the binding the URL must be the canonical one the API Worker accepts (functions/explore/[slug].ts).
