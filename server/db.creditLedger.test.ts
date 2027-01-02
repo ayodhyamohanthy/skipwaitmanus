@@ -328,6 +328,52 @@ describe("supply-reward rows in the ledger audit (MONEY-check-supply-reward)", (
   });
 });
 
+describe("MONEY-check-invite-rewards: balance-crediting rows outside the purchased source reconcile", () => {
+  const bareWallet = () => wallet({ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: "2026-10", balance: 1 });
+
+  it("an action-gated invite reward row in wallet.balance counts in the purchased bucket, so the audit is clean and the ledger shows bucket purchased", async () => {
+    fixture.reset({
+      wallets: [bareWallet()],
+      txns: [{
+        id: 1, userId: SEEKER, role: "job_seeker", tokenCount: 1, kind: "invite_reward_granted", source: "action_gated_reward",
+        referenceType: "pending_reward", referenceId: "5", idempotencyKey: "reward-5", rewardStatus: "granted", createdAt: at("2026-10-05T00:00:00Z"),
+      }],
+      users: [{ id: SEEKER, canonicalPersonId: 1 }],
+    });
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
+    expect(await listCreditLedger(SEEKER, "job_seeker", 50)).toEqual([
+      { id: 1, kind: "invite_reward_granted", credits: 1, bucket: "purchased", reference: { type: "pending_reward", id: "5" }, createdAt: "2026-10-05T00:00:00.000Z" },
+    ]);
+  });
+
+  it("an admin token-recovery row in wallet.balance counts in the purchased bucket too", async () => {
+    fixture.reset({
+      wallets: [bareWallet()],
+      txns: [{
+        id: 1, userId: SEEKER, role: "job_seeker", tokenCount: 1, kind: "admin_adjustment", source: "admin_recovery",
+        referenceType: "admin_token_adjustment", referenceId: "7", idempotencyKey: "admin-adjustment-7", createdAt: at("2026-10-05T00:00:00Z"),
+      }],
+      users: [{ id: SEEKER, canonicalPersonId: 1 }],
+    });
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
+    expect(await listCreditLedger(SEEKER, "job_seeker", 50)).toEqual([
+      { id: 1, kind: "admin_adjustment", credits: 1, bucket: "purchased", reference: { type: "admin_token_adjustment", id: "7" }, createdAt: "2026-10-05T00:00:00.000Z" },
+    ]);
+  });
+
+  it("still reports a real purchased-bucket drift beside a reward row", async () => {
+    fixture.reset({
+      wallets: [wallet({ ...{ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: "2026-10", balance: 2 } })],
+      txns: [{
+        id: 1, userId: SEEKER, role: "job_seeker", tokenCount: 1, kind: "invite_reward_granted", source: "action_gated_reward",
+        referenceType: "pending_reward", referenceId: "5", idempotencyKey: "reward-5", rewardStatus: "granted", createdAt: at("2026-10-05T00:00:00Z"),
+      }],
+      users: [{ id: SEEKER, canonicalPersonId: 1 }],
+    });
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([expect.objectContaining({ userId: SEEKER, bucket: "purchased_balance", expected: 1, actual: 2 })]);
+  });
+});
+
 describe("reverse trial credits", () => {
   const freeWallet = () => wallet({ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: "2026-10", balance: 0 });
   // The fixture database stands in for drizzle's transaction handle.
