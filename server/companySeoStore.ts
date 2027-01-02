@@ -241,7 +241,23 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
       if (!timeSchema.safeParse(nowMs).success || !timeSchema.safeParse(horizonMs).success || horizonMs < 0
         || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_EXPIRED_MAX).safeParse(limit).success) throw new InvalidArguments();
       return available(async () => {
-        if (!adapter.scanRefreshExpiring) throw new CompanySeoStoreUnavailableError();
+        // SEO-refresh-capacity-guard (2 Jan 2027): the horizon scan is optional on an adapter, and a store whose adapter
+        // does not have one must not fail the run for it. It answers with the lapsed rows it can read - the #7913 read -
+        // mapped onto the horizon shape with the clock as their expiry, so the lapsed publications still lead the batch
+        // and every caller keeps one code path.
+        if (!adapter.scanRefreshExpiring) {
+          if (!adapter.scanRefreshExpired) return [];
+          const lapsed = await adapter.scanRefreshExpired(new Date(nowMs), limit);
+          if (lapsed.length > limit) throw new CompanySeoStoreUnavailableError();
+          const seenLapsed = new Set<string>(), lapsedOut: CompanySeoRefreshExpiring[] = [];
+          for (const row of lapsed) {
+            if (inspect(row, row.domain, nowMs).status !== "verified" || seenLapsed.has(row.domain)) continue;
+            seenLapsed.add(row.domain);
+            lapsedOut.push({ domain: row.domain, expiresAtMs: row.expiresAt === null ? nowMs : time(row.expiresAt) });
+          }
+          return lapsedOut.sort((left, right) => left.expiresAtMs - right.expiresAtMs
+            || (left.domain < right.domain ? -1 : left.domain > right.domain ? 1 : 0));
+        }
         const until = nowMs + horizonMs, rows = await adapter.scanRefreshExpiring(new Date(until), limit);
         if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
         const seen = new Set<string>(), expiring: CompanySeoRefreshExpiring[] = [];
