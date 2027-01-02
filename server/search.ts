@@ -31,6 +31,7 @@ import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_M
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord } from "./companyDirectorySource";
 import { createDirectoryListCache, directoryListMaxAgeMs } from "./companyDirectoryListCache";
+import { registerDirectorySnapshotInvalidator } from "./directorySnapshotInvalidation";
 import { correctedMixedCompanyQuery, correctedRoleQuery, inCompanyAtQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord, aliasResolution } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
@@ -1622,6 +1623,11 @@ export function createDirectorySnapshotLoader(resolveSource: () => Promise<Compa
 }
 
 const liveDirectory = createDirectorySnapshotLoader(resolveCompanySource);
+
+// DIRECTORY-list-cache invalidation: a directory write in this process drops the snapshot immediately instead of
+// waiting out the bound. The writers call directorySnapshotInvalidation.ts, which imports nothing, so this stays a
+// registration rather than a cycle through the search module's imports.
+registerDirectorySnapshotInvalidator(() => liveDirectory.invalidate());
 
 /** The live directory read: cached listed rows plus the presence ids from one live referrer read. */
 async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
