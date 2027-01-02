@@ -3,6 +3,7 @@ import {
   RADANCY_DEFAULT_PAGE_BUDGET, fetchRadancyJobBoard, pageOfEtag, parseRadancySearchPage, radancyHost, radancyJobOf,
   radancySearchUrl, radancyShape, resetRadancyCachesForTests,
 } from "./radancy";
+import { robotsAllows } from "./careerRobots";
 import { radancyHostAdmitted } from "./sourceAdmission";
 
 // The two hosts' robots.txt as measured on 22 Dec 2026: Ford's allows the search and posting paths.
@@ -270,6 +271,16 @@ describe("Radancy's second template (Intuit, measured 22 Dec 2026)", () => {
     expect(result.ok && result.jobs[0].title).toBe("Account Management Senior Associate (Hunter)");
     expect(result.ok && result.jobs[0].locations).toEqual(["Frisco, Texas"]);
     expect(calls.some(url => url.includes("jobs.intuit.com/search-jobs"))).toBe(true);
+  });
+
+  // JOBS-intuit-robots (owner ruling, 3 Jan 2027): the host's robots.txt is one rule, measured on
+  // jobs.intuit.com/robots.txt on 3 Jan 2027 (200, 39 bytes). The reader's own URLs do not match the disallow; the
+  // trailing-slash form does. This test exists so nobody has to re-derive the ruling from the file again.
+  it("keeps the reader inside what Intuit's own robots.txt allows", () => {
+    const robots = "User-agent: *\nDisallow:/search-jobs/\n";
+    expect(robotsAllows(robots, radancyShape(INTUIT).searchPath)).toBe(true);
+    expect(robotsAllows(robots, "/search-jobs?p=2")).toBe(true);
+    expect(robotsAllows(robots, "/search-jobs/")).toBe(false);
   });
 
   it("is admitted, while an unmeasured Radancy host is not", () => {

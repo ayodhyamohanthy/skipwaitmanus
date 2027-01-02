@@ -110,6 +110,18 @@ export function radancyShape(host: string): RadancyShape {
   return SHAPES.get(String(host ?? "").trim().toLowerCase()) ?? FORD_SHAPE;
 }
 
+// JOBS-intuit-robots (owner ruling, 3 Jan 2027): Intuit's robots.txt is a single rule - `User-agent: *` then
+// `Disallow:/search-jobs/` - measured on https://jobs.intuit.com/robots.txt that morning (200, 39 bytes). The paths
+// this reader asks for are `/search-jobs` and `/search-jobs?p=<n>`, and the disallow names the trailing-slash form, so
+// neither of them matches it: robotsAllows returns true for both and false for `/search-jobs/`. The owner ruled on
+// 3 Jan 2027 that the reader keeps reading, because the URLs it reads are inside what the file allows.
+//
+// The same host publishes an unambiguously allowed alternative, and it was measured before deciding: /sitemap.xml
+// (200, 366,263 bytes, a flat <urlset>) lists 1,620 <loc>s, exactly 577 of them `/job/...` postings - the same 577 the
+// search page reports in data-total-results (both read on 3 Jan 2027). It is not the cheaper path today: a sitemap
+// read needs one posting page per job, and Intuit's posting page is 578,853 bytes and the sitemap carries neither a
+// title nor a location, while this search page carries both for 15 postings in 2.0 MB. So the search page stays the
+// reader, and the sitemap is the surface to reach for if the search page ever stops serving rows.
 /** One page of the search. Page 1 is the bare path; later pages carry `?p=<n>`. */
 export function radancySearchUrl(host: string, page: number): string {
   const n = Number.isFinite(page) && page > 1 ? Math.floor(page) : 1;
