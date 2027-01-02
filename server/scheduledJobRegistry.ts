@@ -185,6 +185,9 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the four-minute lane budget the comment above names, plus the writes it makes after
+    // the last lane closes. Declared so the tick does not start this job with less room than it needs.
+    expectedMs: 5 * MINUTE,
     run: createJobCatalogSync(),
   },
   {
@@ -281,6 +284,12 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // outlasts the run's own 5-minute budget plus in-flight items, so a slow-but-bounded run is never declared
     // abandoned and its work is never thrown away.
     leaseMs: 25 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the worst case of one run, for the tick's budget only. BUG-8241's pot stops the
+    // run starting new identities at five minutes and an item in flight finishes inside its own 12 s plus the abandon
+    // grace, so a run ends in about 5 m 15 s; the extra 20 s covers the queue reads that happen before the first
+    // identity. `resumable` is what lets the run record where the pot stopped it (jobRuns.position).
+    expectedMs: 5 * MINUTE + 20_000,
+    resumable: true,
     run: createDefaultCompanySeoRefresh(),
   },
   {

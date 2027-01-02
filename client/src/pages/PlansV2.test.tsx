@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { planCatalogResponse } from "@shared/billingCatalog";
 import { BAND_LEVELS, LEVEL_DISPLAY_NAME, PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
+import { FREE_ALLOWANCE_LINE } from "@shared/moneyCopy";
 import { money } from "@/components/plans/format";
 import PlansV2 from "./PlansV2";
 import PlansV2Connected from "./PlansV2Connected";
@@ -88,7 +89,8 @@ describe("PlansV2 frozen banded render", () => {
   it("reads the free-card condition from shared/planFamily.ts: a verified card is required while the card switch is on (D-079)", () => {
     render(<PlansV2 book="INR" />);
     const free = screen.getByRole("region", { name: "Free" });
-    expect(free.textContent).toContain("₹0 / month · verified card required");
+    // FIRST-REQUEST-FREE: the Free card states the free first request; the verified-card condition is in the body below it.
+    expect(free.textContent).toContain("₹0 / month · no card for your first request");
     expect(document.body.textContent).toMatch(/verified card/i);
   });
 });
@@ -123,7 +125,7 @@ describe("PlansV2 on a phone: every price in one glimpse (owner, Dec 19 2026)", 
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe(lines.id);
     expect(lines.className).toContain("max-gdesk:hidden");
-    for (const line of ["Every account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
+    for (const line of [FREE_ALLOWANCE_LINE + " Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
       expect(lines.textContent).toContain(line);
     }
     expect(lines.textContent).toMatch(/verified card/i);

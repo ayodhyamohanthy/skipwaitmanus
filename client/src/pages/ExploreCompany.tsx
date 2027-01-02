@@ -28,6 +28,20 @@ import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
 import type { CompanyResponseSignal } from "@shared/companyResponseSignal";
 import { ASK_COST_SENTENCE, MONEY_SENTENCE } from "@shared/moneyCopy";
+
+/**
+ * COMPANY-seo-stale-listings (owner, 2 Jan 2027): a copy served past its validity says when its listings were last
+ * checked, in the visitor's terms. The date is absolute rather than a relative "13 hours ago" because a relative age is
+ * only true at the moment it renders - this page can be prerendered and cached, so the age would itself go stale and
+ * state something false. A date stays true whenever it is read.
+ */
+function listingsStaleLine(document: DirectorySeoDocument): string {
+  const checked = Date.parse(document.checkedAt ?? document.generatedAt);
+  const when = Number.isFinite(checked) ? formatDay(new Date(checked)) : null;
+  return when
+    ? `These listings were last checked on ${when}. The company’s careers site could not be reached just now, so a role may have closed since.`
+    : "These listings could not be checked against the company’s careers site just now, so a role may have closed since.";
+}
 import { oneRequestSentence, requestWaitsNote } from "@shared/referrerPresenceCopy";
 // ASK_COST_SENTENCE stays for the SEO description below; the block states the
 // cost once, through MONEY_SENTENCE.
@@ -364,7 +378,14 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
                 ? <Suspense fallback={null}><CompanyJobs company={company} onSettled={settleJobs} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
                 : null}
             </>
-              : COMPANY_JOBS_ENABLED ? <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onSettled={settleJobs} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense> : null}
+              : COMPANY_JOBS_ENABLED ? <>
+                {/* COMPANY-seo-stale-listings (owner, 2 Jan 2027): the marker sits above the jobs, not below them, and it
+                    shows whenever the document is a marked stale copy - which until now was never: the service has set
+                    listingsStale since 27 Dec 2026 and nothing rendered it, so an expired copy showed old listings that
+                    looked current. */}
+                {seoDocument?.listingsStale ? <p role="status" className="mt-4 text-g-meta text-g-ink-2">{listingsStaleLine(seoDocument)}</p> : null}
+                <Suspense fallback={null}><CompanyJobs company={company} bootstrap={seoDocument} onSettled={settleJobs} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /></Suspense>
+              </> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>

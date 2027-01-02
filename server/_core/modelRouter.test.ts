@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { admitAiProviderAttempt, aiCapFallback, aiProviderStatus, aiUnavailableFallback, modelRouterConfigured, routeChat } from "./modelRouter";
+import { admitAiProviderAttempt, aiCapFallback, aiProviderStatus, aiUnavailableFallback, modelRouterConfigured, routeChat, aiFailureCodeForStatus, clearAiFailureRecord, lastAiFailureRecord } from "./modelRouter";
 import type { DurableLimitStore } from "./durableRateLimit";
 import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./memoryDurableLimitStore";
 
@@ -185,18 +185,31 @@ describe("model router", () => {
     expect(Array.from(usageStore.rows.values(), row => row.hitCount)).toEqual([1, 1]);
   });
 
-  it("logs only closed failure codes, without reading provider errors or leaking private text", async () => {
+  // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): this test used to pin the opposite - that the router never read the
+  // provider's body, so every failure logged one word. The owner reversed that after four production AI calls failed
+  // with nothing recorded but "provider_error": the body, the status and the transport are now recorded, because a
+  // failure nobody can read is a failure nobody can fix. What must still never be logged is the member's own text and
+  // the key, and that half of the test is unchanged.
+  it("logs the provider's own answer, the transport and the status, and never the request text or the key", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const providerBody = vi.fn(async () => "private provider response");
-    stubFetch(async () => ({ ok: false, status: 503, text: providerBody }));
+    const providerBody = vi.fn(async () => '{"error":{"message":"Invalid API Key","type":"invalid_request_error"}}');
+    stubFetch(async () => ({ ok: false, status: 401, text: providerBody }));
     await expect(routeChat(usageInput())).resolves.toBe(aiUnavailableFallback(FALLBACK));
+    expect(providerBody).toHaveBeenCalled();
+    const lines = warn.mock.calls.map(call => String(call[0]));
+    const failure = lines.find(line => line.includes("provider_error"));
+    expect(failure).toContain("transport=ai-env");
+    expect(failure).toContain("status=401");
+    expect(failure).toContain("Invalid API Key");
     stubFetch(async () => { throw new Error("private upstream exception"); });
     await expect(routeChat(usageInput())).resolves.toBe(aiUnavailableFallback(FALLBACK));
+    const thrown = warn.mock.calls.map(call => String(call[0])).find(line => line.includes("request_failed"));
+    expect(thrown).toContain("transport=ai-env");
+    expect(thrown).toContain("private upstream exception");
     usageMocks.store.mockRejectedValue(new Error("private database exception"));
     await expect(routeChat(usageInput())).resolves.toBe(FALLBACK);
-    expect(providerBody).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalled();
-    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private|candidate|sk_router_test_key|Draft only facts/i);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/candidate|sk_router_test_key|Draft only facts/i);
   });
 
   it("uses one no-retry policy and shared deadline for legacy model discovery and completion", async () => {
@@ -385,5 +398,43 @@ describe("durable AI admission", () => {
     const result = z.object({ fallback: z.string(), notice: z.string() }).parse(JSON.parse(aiCapFallback(fallback, "json")));
     expect(result.fallback).toBe(fallback);
     expect(result.notice).toMatch(/midnight UTC/i);
+  });
+});
+
+// AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the last failed completion is served on /api/health, because no lane can read
+// the Worker console. The code is a closed vocabulary derived from the status; the provider's own words never reach it.
+describe("the last AI failure a public probe can read", () => {
+  it("maps a status onto the closed vocabulary", () => {
+    expect(aiFailureCodeForStatus(401)).toBe("unauthorized");
+    expect(aiFailureCodeForStatus(403)).toBe("unauthorized");
+    expect(aiFailureCodeForStatus(404)).toBe("model_or_path_not_found");
+    expect(aiFailureCodeForStatus(400)).toBe("bad_request");
+    expect(aiFailureCodeForStatus(422)).toBe("bad_request");
+    expect(aiFailureCodeForStatus(429)).toBe("rate_limited");
+    expect(aiFailureCodeForStatus(500)).toBe("provider_error");
+    expect(aiFailureCodeForStatus(503)).toBe("provider_error");
+    expect(aiFailureCodeForStatus(null)).toBe("transport_error");
+  });
+
+  it("records the transport, the status and the code, and never the body, the key or the request text", async () => {
+    clearAiFailureRecord();
+    expect(lastAiFailureRecord()).toBeNull();
+    stubFetch(async () => ({ ok: false, status: 401, text: async () => '{"error":{"message":"Invalid API Key","key":"sk_router_test_key"}}' }));
+    await expect(routeChat(usageInput())).resolves.toBe(aiUnavailableFallback(FALLBACK));
+    const record = lastAiFailureRecord();
+    expect(record).toMatchObject({ transport: "ai-env", status: 401, code: "unauthorized" });
+    expect(typeof record?.at).toBe("number");
+    expect(JSON.stringify(record)).not.toMatch(/Invalid API Key|sk_router_test_key|candidate|Draft only facts/i);
+  });
+
+  it("records a thrown call as a transport error, and a missing provider as not attempted", async () => {
+    clearAiFailureRecord();
+    stubFetch(async () => { throw new Error("ECONNREFUSED"); });
+    await routeChat(usageInput());
+    expect(lastAiFailureRecord()).toMatchObject({ transport: "ai-env", status: null, code: "transport_error" });
+    clearAiFailureRecord();
+    for (const key of AI_KEYS) delete process.env[key];
+    await routeChat(usageInput());
+    expect(lastAiFailureRecord()).toMatchObject({ transport: "none", status: null, code: "not_attempted" });
   });
 });

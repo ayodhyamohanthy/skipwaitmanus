@@ -32,7 +32,10 @@ beforeEach(() => {
 describe("MySQL job run store", () => {
   it("inserts a window as running at attempt 1 with JS timestamps", async () => {
     expect(await createMysqlJobRunStore().insertRunning(claim)).toBe("inserted");
-    expect(last().values).toEqual({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0 });
+    // JOBS-tick-budget: a first insert records no position. A claim starts with nothing recorded - the position is
+    // written only by complete(), from the cursor the job returned - so the resume read can never pick up a value a run
+    // did not record itself.
+    expect(last().values).toEqual({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0, position: null });
   });
 
   it("reads a duplicate-key insert as another runner owning the window", async () => {
