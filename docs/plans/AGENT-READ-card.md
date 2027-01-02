@@ -62,3 +62,4 @@
 
 - AGENT-READ-card: registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Read half) on `docs/ceo-review-agent-read-card-20270102`. `todo`, no build yet.
 - AGENT-READ-card: built — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 517c — 2027-01-02 — PR #8162; red-first pins (3 failed before), then `scripts/llmsTxt.test.ts` + `scripts/robotsTxt.test.ts` 166 passed and `pnpm check` green; docs, robots allows and pins only, no runtime change; live readback pending after release.
+- AGENT-READ-card: done — 43c516c24a — DeepSeek · 0ef1 — 2027-01-02 — landing: merged latest origin/main; resolved the `llms-full.txt` conflict keeping main's six public-read bullets plus this task's giving-card bullet (same order as `llms.txt`); `scripts/llmsTxt.test.ts` + `scripts/robotsTxt.test.ts` 170 passed; row status set to done; landing waits the main-red fix (`shared/seekerAgents.ts` `AGENT_ERROR_CODE` missing `skippieSendScope`/`skippieAutoSend`).
