@@ -276,6 +276,12 @@ export const GLOBAL_LANDING = {
   slotUnknownCompany: "that company",
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
   slotNeutralCompany: "the company you want to join",
+  /**
+   * LANDING-explain-above-field (owner, 2 Jan 2027, phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): "I had to read below the
+   * search box to understand what skipwait actually does. Try putting 'Find a job and ask a verified employee for a
+   * referral' above the field." His words, in his order: the sentence sits above the field, not in the heading.
+   */
+  barLead: "Find a job and ask a verified employee for a referral",
   /** One label for the field, regardless of its current destination. */
   barPlaceholder: "Job title or job link",
   barCommitLink: "Request a referral",
@@ -310,6 +316,12 @@ export const GLOBAL_LANDING = {
   madeWithCare: "Made with care, in beta.",
   referrerLink: "I can refer at my company",
   createAccountLink: "New here? Create a free account",
+  /**
+   * The same review, second half: "Beside 'Create a free account,' explain which step needs an account and what
+   * I'll see after signing up." Searching is open to anyone; the account is the send (PROGRESSIVE_SIGNIN, D-030),
+   * and /ask opens with the pasted link so this sentence describes the page the visitor actually lands on.
+   */
+  createAccountNote: "No account needed to search. You sign in to send: the request opens with your job link, you add your résumé and a short note, and you follow it from your account.",
   /** The globe's six cards are links (D-508 (3)): the list's name, and each card's ("Stripe jobs"). `{platform}` names a job board. */
   globeCompaniesLabel: "Companies",
   globeJobsAt: "{company} jobs",
@@ -382,6 +394,7 @@ export type LandingGlobalContent = {
   wordmarkLead: string;
   slotUnknownCompany: string;
   slotNeutralCompany: string;
+  barLead: string;
   barPlaceholder: string;
   barCommitLink: string;
   seekerSubmit: string;
@@ -418,6 +431,7 @@ export type LandingGlobalContent = {
   madeWithCare: string;
   referrerLink: string;
   createAccountLink: string;
+  createAccountNote: string;
   globeCompaniesLabel: string;
   globeJobsAt: string;
   globeJobOn: string;
