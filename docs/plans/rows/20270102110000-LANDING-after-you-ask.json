@@ -1,0 +1,29 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/LANDING-after-you-ask.md",
+  "syncedTo": "D-1190",
+  "status": "in-review",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": ["LANDING-explain-above-field"],
+  "id": "LANDING-after-you-ask",
+  "title": "The landing answers what happens after a request is sent, how a referrer is verified, how long it takes, where it works and what it costs",
+  "lane": "landing-after-you-ask",
+  "branch": "agent/instinct/landing-after-you-ask",
+  "owns": [
+    "shared/landingContent.ts",
+    "shared/landingContentEs.ts",
+    "shared/landingContentPtBr.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "client/src/pages/goal/home/LandingAfterAsk.tsx",
+    "client/src/pages/goal/home/GoalMobileLanding.tsx",
+    "client/src/pages/GoalLandingV9.tsx",
+    "client/src/pages/goal/home/globalLanding.test.tsx",
+    "client/src/pages/home.snapshotParity.test.tsx",
+    "client/src/index.css",
+    "scripts/prerender-public-pages.tsx",
+    "docs/plans/LANDING-after-you-ask.md"
+  ],
+  "note": "Three reviews of the public landing, 2 Jan 2027, all landing on the same gap. Verification, timing and after-you-ask answered in one section under the story band, with the four facts (verification incl. what it does not prove, no matching queue, uneven coverage, ASK_COST_SENTENCE) and links to /pricing, /privacy and /suggest-company. Deliberately absent: a live count of covered companies (today it would read as roughly two, which is worse than the sentence - recorded in the packet so it is not mistaken for an oversight), any example referral (no honest one exists; the component carries a marked place and the packet lists the four things a real one needs), any average or reply time, any claim that a job title or seniority is verified, and any restatement of the privacy policy. Also carries a 14px globe-stage top gap so the top company card stops sitting on the header rule at 390. No server, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity or legal-text change."
+}
