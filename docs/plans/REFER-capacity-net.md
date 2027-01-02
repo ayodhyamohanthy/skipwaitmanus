@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `291263d7ac` (2 Ja
 
 ## Status
 
-- REFER-capacity-net: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-capacity-net-20270102`. `todo`, no claim or build yet.
+- REFER-capacity-net: in progress — DeepSeek · de6b — 2027-01-02 — branch agent/queue/refer-capacity-net
