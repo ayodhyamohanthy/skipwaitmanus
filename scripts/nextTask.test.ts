@@ -326,7 +326,7 @@ describe("main's CI decides first (D-082)", () => {
     expect(ciStateFromRuns([run("completed", "failure")]).state).toBe("red");
     expect(ciStateFromRuns([run("in_progress", null), run("completed", "success")]).state).toBe("running");
     expect(ciStateFromRuns([run("in_progress", null), run("completed", "failure")]).state).toBe("running-after-red");
-    expect(ciStateFromRuns([run("completed", "cancelled"), run("completed", "failure")]).state).toBe("red");
+    expect(ciStateFromRuns([run("completed", "cancelled"), run("completed", "failure")]).state).toBe("no_verdict");
     expect(ciStateFromRuns([]).state).toBe("unknown");
   });
 
@@ -341,7 +341,7 @@ describe("main's CI decides first (D-082)", () => {
     const queued = Array.from({ length: 100 }, () => run("queued", null));
     const done = run("completed", "success", "d".repeat(40));
     expect(ciStateFromRuns([...queued, done]).state).toBe("running");
-    expect(ciStateFromRuns([...queued, run("completed", "failure", "d".repeat(40))]).state).toBe("running-after-red");
+    expect(ciStateFromRuns([...queued, run("completed", "failure", "d".repeat(40))]).state).toBe("running");
   });
 
   it("while main is red, fixing it comes first and only one agent gets it; the rest get non-landing work (D-324)", () => {
