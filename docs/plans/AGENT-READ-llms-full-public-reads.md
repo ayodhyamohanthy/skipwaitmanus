@@ -52,3 +52,4 @@
 ## Status
 
 - AGENT-READ-llms-full-public-reads: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 58b0 — 2027-01-02 — branch agent/queue/agent-read-llms-full-public-reads
+- AGENT-READ-llms-full-public-reads: done — 5ca06a4236 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 58b0 — 2027-01-02 — branch agent/queue/agent-read-llms-full-public-reads — red-first `scripts/llmsTxt.test.ts` parity test failed on main (llms-full.txt had 0 occurrences of the four families) and passes after; `client/public/llms-full.txt` adds company demand, public proof, landing wordmarks and the three location reads with the same live shapes, caches, limits and states `llms.txt` states; focused `scripts/llmsTxt.test.ts` + `scripts/robotsTxt.test.ts` 165/165, `pnpm check` 0, design-token-audit, lint-deploy-migrations and check-deploy-triggers pass; merged origin/main at `5ca06a4236`; no open sibling branch conflicts.
