@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENT_ERROR_CODE, AGENT_ROUTE_ERROR_CODES } from "../shared/seekerAgents";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
 // D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
@@ -21,6 +22,23 @@ describe("agent pitch-card documentation (D-49000)", () => {
     for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
       expect(rule).toContain(detail);
     }
+  });
+});
+
+// D-443 (2), AGENT-CODE: the agent API error envelope, its stable codes and Retry-After on 429.
+describe("agent error code documentation (D-443 (2), AGENT-CODE)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the { code, error } envelope, every stable code and Retry-After on 429 in %s", (_name, body) => {
+    const line = body.split("\n").find(entry => entry.startsWith("- Agent API errors (D-443 (2), AGENT-CODE):"));
+    expect(line).toBeDefined();
+    if (!line) return;
+    expect(line).toContain('{ "code": "bad_key", "error": "This agent key is not valid" }');
+    expect(line).toContain("Retry-After");
+    expect(line).toContain("never on the English sentence");
+    expect(line).toContain("`bad_key`");
+    expect(line).toContain("`unknown_key`");
+    expect(line).toContain("`rate_limited`");
+    const stable = new Set<string>([...Object.values(AGENT_ERROR_CODE), ...AGENT_ROUTE_ERROR_CODES]);
+    for (const code of stable) expect(line, code).toContain(`\`${code}\``);
   });
 });
 

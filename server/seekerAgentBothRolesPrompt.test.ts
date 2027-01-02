@@ -199,7 +199,7 @@ describe("GET /api/agent/v1/both-roles-prompt (D-443 (2), D-9965)", () => {
     for (const query of ["", "?requestId=0", "?requestId=abc", "?requestId=1&requestId=2", `?requestId=${FIRST_REQUEST}&userId=9`]) {
       const res = await read(h.app, query);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Send the request you just sent" });
+      expect(res.body).toEqual({ error: "Send the request you just sent", code: "recent_request_required"});
     }
     expect(h.firstRequestIds).not.toHaveBeenCalled();
     expect(h.events.filter(entry => entry.action === "agent.both_roles_prompt_read" && entry.outcome === "denied").length).toBe(5);
@@ -209,7 +209,7 @@ describe("GET /api/agent/v1/both-roles-prompt (D-443 (2), D-9965)", () => {
   it("answers 404 for both switches before token lookup, and 503 when the dep or store is missing or fails", async () => {
     const agentOff = makeApp({ enabled: false });
     expect((await read(agentOff.app)).status).toBe(404);
-    expect((await read(agentOff.app)).body).toEqual({ error: "Not found" });
+    expect((await read(agentOff.app)).body).toEqual({ error: "Not found", code: "not_found"});
     expect(agentOff.findGrantByKeyHash).not.toHaveBeenCalled();
 
     const promptOff = makeApp({ promptEnabled: false });
@@ -218,16 +218,16 @@ describe("GET /api/agent/v1/both-roles-prompt (D-443 (2), D-9965)", () => {
 
     const missing = makeApp({ promptDep: false });
     expect((await read(missing.app)).status).toBe(503);
-    expect((await read(missing.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect((await read(missing.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
 
     const noStore = makeApp({ store: null });
     expect((await read(noStore.app)).status).toBe(503);
-    expect((await read(noStore.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect((await read(noStore.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
 
     const failing = makeApp({ storeError: new Error("db down") });
     const failed = await read(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect(failed.body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.both_roles_prompt_read", outcome: "failure", userId: GRANT_USER }));
   });
 
@@ -262,7 +262,7 @@ describe("GET /api/agent/v1/both-roles-prompt (D-443 (2), D-9965)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await read(capped.app)).status).toBe(200);
     const over = await read(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("always reads the grant owner's own facts, never another account's", async () => {
@@ -310,7 +310,7 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     expect((await read(h.app)).status).toBe(200);
     const res = await dismissRequest(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.bothRolesPromptScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.bothRolesPromptScope, code: "both_roles_prompt_scope"});
     expect(h.dismiss).not.toHaveBeenCalled();
     expect(h.events).toContainEqual({ userId: GRANT_USER, grantId: 1, agentName: "both-roles-assistant", action: "agent.both_roles_prompt_dismissed", outcome: "denied" });
   });
@@ -320,7 +320,7 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     for (const body of [{}, { requestId: 0 }, { requestId: "501" }, { requestId: FIRST_REQUEST, userId: 9 }, { requestId: 2_147_483_648 }]) {
       const res = await dismissRequest(h.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Choose the request you just sent" });
+      expect(res.body).toEqual({ error: "Choose the request you just sent", code: "recent_request_choice_required"});
     }
     expect(h.dismiss).not.toHaveBeenCalled();
   });
@@ -329,7 +329,7 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     const second = makeApp({ world: baseWorld({ requests: [{ id: FIRST_REQUEST, seeker: GRANT_USER }, { id: 502, seeker: GRANT_USER }] }) });
     const secondRes = await dismissRequest(second.app);
     expect(secondRes.status).toBe(404);
-    expect(secondRes.body).toEqual({ error: "This offer is no longer available" });
+    expect(secondRes.body).toEqual({ error: "This offer is no longer available", code: "offer_not_available"});
     expect(second.world.dismissals).toEqual([]);
 
     resetAgentCallWindowsForTest();
@@ -341,7 +341,7 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     const suspended = makeApp({ world: baseWorld({ suspended: true }) });
     const suspendedRes = await dismissRequest(suspended.app);
     expect(suspendedRes.status).toBe(404);
-    expect(suspendedRes.body).toEqual({ error: "This offer is no longer available" });
+    expect(suspendedRes.body).toEqual({ error: "This offer is no longer available", code: "offer_not_available"});
     expect(suspended.events).toContainEqual(expect.objectContaining({ action: "agent.both_roles_prompt_dismissed", outcome: "denied", userId: GRANT_USER }));
   });
 
@@ -372,22 +372,22 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await read(capped.app)).status).toBe(200);
     const over = await dismissRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 503 when the dep or store is missing or fails, never recording a dismissal", async () => {
     const missing = makeApp({ promptDep: false });
     expect((await dismissRequest(missing.app)).status).toBe(503);
-    expect((await dismissRequest(missing.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect((await dismissRequest(missing.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
 
     const noStore = makeApp({ store: null });
     expect((await dismissRequest(noStore.app)).status).toBe(503);
-    expect((await dismissRequest(noStore.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect((await dismissRequest(noStore.app)).body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
 
     const failing = makeApp({ storeError: new Error("db down") });
     const failed = await dismissRequest(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable });
+    expect(failed.body).toEqual({ error: AGENT_ERROR.bothRolesPromptUnavailable, code: "both_roles_prompt_unavailable"});
     expect(failing.world.dismissals).toEqual([]);
   });
 
@@ -405,7 +405,7 @@ describe("POST /api/agent/v1/both-roles-prompt/dismiss (D-443 (2), D-9965)", () 
     resetAgentCallWindowsForTest();
     const foreign = await dismissRequest(h.app, { requestId: FIRST_REQUEST });
     expect(foreign.status).toBe(404);
-    expect(foreign.body).toEqual({ error: "This offer is no longer available" });
+    expect(foreign.body).toEqual({ error: "This offer is no longer available", code: "offer_not_available"});
     expect(h.world.dismissals).toEqual([{ userId: 8, requestId: 777 }]);
   });
 });

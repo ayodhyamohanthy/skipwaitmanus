@@ -192,7 +192,7 @@ describe("AGENT-ACT-wall-careers-picks: wiring and guard", () => {
       await agentPost(harness.app, agentUntickPath(101)),
     ]) {
       expect(response.status).toBe(503);
-      expect(response.body).toEqual({ error: UNAVAILABLE });
+      expect(response.body).toEqual({ error: UNAVAILABLE, code: "wall_careers_picks_unavailable"});
     }
     expect(fixture.rows(companyOpportunities)).toHaveLength(0);
   });
@@ -200,22 +200,22 @@ describe("AGENT-ACT-wall-careers-picks: wiring and guard", () => {
   it("refuses revoked, expired, paused and over-cap grants as the sibling agent routes do", async () => {
     const revoked = makeApp({ grant: grantFor({ revokedAt: new Date(NOW_MS) }) });
     expect((await agentGet(revoked.app)).status).toBe(401);
-    expect((await agentGet(revoked.app)).body).toEqual({ error: AGENT_ERROR.revoked });
+    expect((await agentGet(revoked.app)).body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
 
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW_MS - 1000) }) });
     expect((await agentGet(expired.app)).status).toBe(401);
-    expect((await agentGet(expired.app)).body).toEqual({ error: AGENT_ERROR.expired });
+    expect((await agentGet(expired.app)).body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
 
     const paused = makeApp({ paused: true });
     expect((await agentGet(paused.app)).status).toBe(403);
-    expect((await agentGet(paused.app)).body).toEqual({ error: AGENT_ERROR.paused });
+    expect((await agentGet(paused.app)).body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
 
     resetAgentCallWindowsForTest();
     const over = makeApp();
     for (let index = 0; index < AGENT_HOURLY_CALL_CAP; index += 1) expect((await agentGet(over.app)).status).toBe(200);
     const denied = await agentGet(over.app);
     expect(denied.status).toBe(429);
-    expect(denied.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(denied.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("requires a verified work email for reads and writes", async () => {
@@ -226,7 +226,7 @@ describe("AGENT-ACT-wall-careers-picks: wiring and guard", () => {
       await agentPost(harness.app, agentUntickPath(101)),
     ]) {
       expect(response.status).toBe(403);
-      expect(response.body).toEqual({ error: VERIFIED_ONLY });
+      expect(response.body).toEqual({ error: VERIFIED_ONLY, code: "wall_careers_picks_verified_only"});
     }
     expect(fixture.rows(companyOpportunities)).toHaveLength(0);
   });
@@ -263,10 +263,10 @@ describe("AGENT-ACT-wall-careers-picks: reading and ticking the employer's roles
     const harness = makeApp({ grant: grantFor({ canSend: false }) });
     const tick = await agentPost(harness.app, agentTickPath(101), { policyAnswer: "yes" });
     expect(tick.status).toBe(403);
-    expect(tick.body).toEqual({ error: SCOPE });
+    expect(tick.body).toEqual({ error: SCOPE, code: "wall_careers_picks_scope"});
     const untick = await agentPost(harness.app, agentUntickPath(101));
     expect(untick.status).toBe(403);
-    expect(untick.body).toEqual({ error: SCOPE });
+    expect(untick.body).toEqual({ error: SCOPE, code: "wall_careers_picks_scope"});
     expect(fixture.rows(companyOpportunities)).toHaveLength(0);
   });
 
@@ -275,11 +275,11 @@ describe("AGENT-ACT-wall-careers-picks: reading and ticking the employer's roles
     for (const body of [{}, { policyAnswer: "maybe" }, { policyAnswer: "yes", ownerId: 6 }]) {
       const response = await agentPost(harness.app, agentTickPath(101), body);
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error: INVALID });
+      expect(response.body).toEqual({ error: INVALID, code: "wall_careers_picks_invalid"});
     }
     const badRule = await agentPost(harness.app, agentTickPath(101), { policyAnswer: "yes", rules: [{ kind: "check", text: "short" }] });
     expect(badRule.status).toBe(400);
-    expect(badRule.body).toEqual({ error: INVALID });
+    expect(badRule.body).toEqual({ error: INVALID, code: "wall_careers_picks_invalid"});
     const badJob = await agentPost(harness.app, agentTickPath("abc"), { policyAnswer: "yes" });
     expect(badJob.status).toBe(400);
     expect(badJob.body).toEqual({ code: "invalid_job", error: "That role reference is not valid." });

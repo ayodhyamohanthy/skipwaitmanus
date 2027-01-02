@@ -339,7 +339,7 @@ describe("GET /api/agent/v1/requests reviewState (D-1157)", () => {
     deps.listRequests.mockRejectedValueOnce(new Error("Block checks are temporarily unavailable"));
     const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Your referral requests are unavailable right now. Try again in a moment." });
+    expect(res.body).toEqual({ error: "Your referral requests are unavailable right now. Try again in a moment.", code: "referral_requests_unavailable"});
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.requests", outcome: "failure" }));
   });
 });
@@ -375,7 +375,7 @@ describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () =>
     const { app, deps } = makeApp({ withdrawRequest });
     const res = await post(app, 99);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This referral request is not in your account" });
+    expect(res.body).toEqual({ error: "This referral request is not in your account", code: "request_not_found"});
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "denied", detail: "request 99" }));
   });
 
@@ -383,7 +383,7 @@ describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () =>
     const claimed = vi.fn(async () => { throw new Error("This request was already claimed by a verified employee and can no longer be withdrawn"); });
     const first = await post(makeApp({ withdrawRequest: claimed }).app, 31);
     expect(first.status).toBe(409);
-    expect(first.body).toEqual({ error: "This request was already claimed by a verified employee and can no longer be withdrawn" });
+    expect(first.body).toEqual({ error: "This request was already claimed by a verified employee and can no longer be withdrawn", code: "request_not_withdrawable"});
 
     const closed = vi.fn(async () => { throw new Error("This ask has already closed, so it can no longer be withdrawn"); });
     const { app, deps } = makeApp({ withdrawRequest: closed });
@@ -398,7 +398,7 @@ describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () =>
     const { app } = makeApp({ withdrawRequest: vi.fn(async () => { throw conflict; }) });
     const res = await post(app, 31);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "This request conflicts with the current state", currentState: { status: "claimed", revision: 2 } });
+    expect(res.body).toEqual({ error: "This request conflicts with the current state", code: "request_not_withdrawable", currentState: { status: "claimed", revision: 2 } });
   });
 
   it("answers 403 without the send scope and never touches the store", async () => {
@@ -406,7 +406,7 @@ describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () =>
     const { app, deps } = makeApp({ grant: grantFor({ canSend: false }), withdrawRequest });
     const res = await post(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.withdrawScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.withdrawScope, code: "withdraw_scope"});
     expect(withdrawRequest).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "denied" }));
   });
@@ -527,7 +527,7 @@ describe("POST /api/agent/v1/requests/:requestId/reconfirm (D-443, D-627)", () =
     const { app, deps } = makeApp({ reconfirmRequest });
     const res = await post(app, 99);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This referral request is not in your account" });
+    expect(res.body).toEqual({ error: "This referral request is not in your account", code: "request_not_found"});
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.reconfirm", outcome: "denied", detail: "request 99" }));
   });
 
@@ -535,20 +535,20 @@ describe("POST /api/agent/v1/requests/:requestId/reconfirm (D-443, D-627)", () =
     const notAwaiting = makeApp({ reconfirmRequest: vi.fn(async () => { throw new AskReconfirmError("not_awaiting"); }) });
     const first = await post(notAwaiting.app, 31);
     expect(first.status).toBe(409);
-    expect(first.body).toEqual({ error: "This referral request is not awaiting confirmation" });
+    expect(first.body).toEqual({ error: "This referral request is not awaiting confirmation", code: "reconfirm_conflict"});
     expect(notAwaiting.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.reconfirm", outcome: "denied", detail: "request 31" }));
 
     const disabled = makeApp({ reconfirmRequest: vi.fn(async () => { throw new AskReconfirmError("disabled"); }) });
     const second = await post(disabled.app, 31);
     expect(second.status).toBe(409);
-    expect(second.body).toEqual({ error: "Request confirmation is not available yet" });
+    expect(second.body).toEqual({ error: "Request confirmation is not available yet", code: "reconfirm_not_available" });
   });
 
   it("answers 403 without the send scope and never calls the store", async () => {
     const { app, deps } = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await post(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.confirmScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.confirmScope, code: "confirm_scope"});
     expect(deps.reconfirmRequest).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.reconfirm", outcome: "denied", detail: AGENT_ERROR.confirmScope }));
   });
@@ -654,7 +654,7 @@ describe("POST /api/agent/v1/requests/:requestId/confirm-referred (D-443, D-630)
     const { app, deps } = makeApp({ confirmReferredRequest });
     const res = await post(app, 99);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Referral Request not in your account" });
+    expect(res.body).toEqual({ error: "Referral Request not in your account", code: "request_not_found"});
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 99" }));
   });
 
@@ -663,7 +663,7 @@ describe("POST /api/agent/v1/requests/:requestId/confirm-referred (D-443, D-630)
     const { app, deps } = makeApp({ confirmReferredRequest: vi.fn(async () => { throw conflict; }) });
     const res = await post(app, 31);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "This referral request has not been accepted", currentState: { status: "pending", revision: 2 } });
+    expect(res.body).toEqual({ error: "This referral request has not been accepted", code: "confirm_referred_conflict", currentState: { status: "pending", revision: 2 } });
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 31" }));
   });
 
@@ -671,7 +671,7 @@ describe("POST /api/agent/v1/requests/:requestId/confirm-referred (D-443, D-630)
     const { app, deps } = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await post(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.confirmReferredScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.confirmReferredScope, code: "confirm_referred_scope"});
     expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope }));
   });
@@ -800,7 +800,7 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
       const { app, deps } = makeApp();
       const res = await get(app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(deps.readClarification).not.toHaveBeenCalled();
     }
   });
@@ -809,13 +809,13 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
     const agentsOff = makeApp({ enabled: false });
     const first = await get(agentsOff.app, 31);
     expect(first.status).toBe(404);
-    expect(first.body).toEqual({ error: "Not found" });
+    expect(first.body).toEqual({ error: "Not found", code: "not_found"});
     expect(agentsOff.deps.readClarification).not.toHaveBeenCalled();
 
     const clarificationOff = makeApp({ clarificationEnabled: () => false });
     const second = await get(clarificationOff.app, 31);
     expect(second.status).toBe(404);
-    expect(second.body).toEqual({ error: "Not found" });
+    expect(second.body).toEqual({ error: "Not found", code: "not_found"});
     expect(clarificationOff.deps.readClarification).not.toHaveBeenCalled();
   });
 
@@ -842,13 +842,13 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
     const failing = makeApp({ readClarification: vi.fn(async () => ({ ok: false, error: "temporarily_unavailable" })) });
     const first = await get(failing.app, 31);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(first.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
     expect(failing.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_read", outcome: "failure", detail: "request 31" }));
 
     const thrown = makeApp({ readClarification: vi.fn(async () => { throw new Error("Database unavailable"); }) });
     const second = await get(thrown.app, 31);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(second.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
 
     const unwired = makeApp({ readClarification: false });
     expect((await get(unwired.app, 31)).status).toBe(503);
@@ -901,7 +901,7 @@ describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-62
     const { app, deps } = makeApp({ clarificationAccess: vi.fn(async () => { throw new Error("Database unavailable"); }), readClarification });
     const res = await get(app, 31);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
     expect(readClarification).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_read", outcome: "failure", detail: "request 31" }));
   });
@@ -950,7 +950,7 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
       const { app, deps } = makeApp();
       const res = await post(app, 31, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(deps.replyClarification).not.toHaveBeenCalled();
       expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toContain("relocate");
     }
@@ -960,7 +960,7 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
     const { app, deps } = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await post(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.confirmScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.confirmScope, code: "confirm_scope"});
     expect(deps.replyClarification).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_reply", outcome: "denied", detail: AGENT_ERROR.confirmScope }));
   });
@@ -974,26 +974,26 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
       const { app, deps } = makeApp({ replyClarification: vi.fn(async () => ({ ok: false, error: code })) });
       const res = await post(app, 31);
       expect(res.status, code).toBe(status);
-      expect(res.body, code).toEqual({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code as keyof typeof PRE_ACCEPT_QUESTION_ERRORS] });
+      expect(res.body, code).toEqual({ error: code, code, message: PRE_ACCEPT_QUESTION_ERRORS[code as keyof typeof PRE_ACCEPT_QUESTION_ERRORS] });
       expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_reply", outcome: code === "temporarily_unavailable" ? "failure" : "denied", detail: "request 31" }));
     }
     const stale = makeApp({ replyClarification: vi.fn(async () => ({ ok: false, error: "work_email_code_required" })) });
     const staleRes = await post(stale.app, 31);
     expect(staleRes.status).toBe(404);
-    expect(staleRes.body).toEqual({ error: "not_found", message: PRE_ACCEPT_QUESTION_ERRORS.not_found });
+    expect(staleRes.body).toEqual({ error: "not_found", code: "not_found", message: PRE_ACCEPT_QUESTION_ERRORS.not_found });
   });
 
   it("answers 404 not_available_yet when the clarification switch is off and 404 while the agent switch is off", async () => {
     const clarificationOff = makeApp({ clarificationEnabled: () => false });
     const first = await post(clarificationOff.app, 31);
     expect(first.status).toBe(404);
-    expect(first.body).toEqual({ error: "not_available_yet", message: PRE_ACCEPT_QUESTION_ERRORS.not_available_yet });
+    expect(first.body).toEqual({ error: "not_available_yet", code: "not_available_yet", message: PRE_ACCEPT_QUESTION_ERRORS.not_available_yet });
     expect(clarificationOff.deps.replyClarification).not.toHaveBeenCalled();
 
     const agentsOff = makeApp({ enabled: false });
     const second = await post(agentsOff.app, 31);
     expect(second.status).toBe(404);
-    expect(second.body).toEqual({ error: "Not found" });
+    expect(second.body).toEqual({ error: "Not found", code: "not_found"});
     expect(agentsOff.deps.replyClarification).not.toHaveBeenCalled();
   });
 
@@ -1002,7 +1002,7 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
       const { app, deps } = makeApp();
       const res = await post(app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(deps.replyClarification).not.toHaveBeenCalled();
     }
   });
@@ -1031,7 +1031,7 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
     const thrown = makeApp({ replyClarification: vi.fn(async () => { throw new Error("Database unavailable"); }) });
     const res = await post(thrown.app, 31);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
     expect(thrown.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_reply", outcome: "failure", detail: "request 31" }));
 
     const unwired = makeApp({ replyClarification: false });
@@ -1079,7 +1079,7 @@ describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () =>
     const { app, deps } = makeApp({ recordProgress: vi.fn(async () => { throw conflict; }) });
     const res = await post(app, 31, { status: "offer" });
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "Choose a later real progress milestone", currentState: { status: "interview", revision: 2 } });
+    expect(res.body).toEqual({ error: "Choose a later real progress milestone", code: "progress_conflict", currentState: { status: "interview", revision: 2 } });
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
   });
 
@@ -1123,7 +1123,7 @@ describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () =>
     const blocked = makeApp({ blockedIds: [31] });
     const res = await post(blocked.app, 31);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This private request is not available" });
+    expect(res.body).toEqual({ error: "This private request is not available", code: "request_not_available"});
     expect(blocked.deps.recordProgress).not.toHaveBeenCalled();
     expect(blocked.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
 
@@ -1228,11 +1228,11 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     expect((await get(app, base)).status).toBe(200);
     const created = await post(app, base, createBody);
     expect(created.status).toBe(403);
-    expect(created.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareLinkScope, code: "share_link_scope"});
     expect(shareLinks!.create).not.toHaveBeenCalled();
     const revoked = await post(app, `${base}/revoke`, {});
     expect(revoked.status).toBe(403);
-    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareLinkScope, code: "share_link_scope"});
     expect(shareLinks!.revoke).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
@@ -1244,7 +1244,7 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     const { app, deps, shareLinks } = makeApp({ shareLinks: { preview, metadata: notOwned(), create: notOwned(), revoke: notOwned() } });
     for (const res of [await get(app, `${base}/preview`), await get(app, base), await post(app, base, createBody), await post(app, `${base}/revoke`, {})]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "not_available" });
+      expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     }
     expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
     expect(preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
@@ -1255,10 +1255,10 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     const { app, deps, shareLinks } = makeApp();
     const badCreate = await post(app, base, { operationId: SHARE_OPERATION });
     expect(badCreate.status).toBe(400);
-    expect(badCreate.body).toEqual({ error: "invalid_input" });
+    expect(badCreate.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     const badRevoke = await post(app, `${base}/revoke`, { extra: true });
     expect(badRevoke.status).toBe(400);
-    expect(badRevoke.body).toEqual({ error: "invalid_input" });
+    expect(badRevoke.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     const badId = await post(app, "/api/agent/v1/requests/abc/share-link", createBody);
     expect(badId.status).toBe(400);
     const badIdPreview = await get(app, "/api/agent/v1/requests/0/share-link/preview");
@@ -1276,7 +1276,7 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     const res = await post(app, base, createBody);
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("3600");
-    expect(res.body).toEqual({ error: "weekly_link_cap", nextSlotAt });
+    expect(res.body).toEqual({ error: "weekly_link_cap", code: "weekly_link_cap", nextSlotAt });
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: "request 31" }));
   });
 
@@ -1328,14 +1328,14 @@ describe("AGENT-ACT-share-link: waiting-request share link through the agent API
     const unwired = makeApp({ shareLinks: false });
     const unwiredRes = await get(unwired.app, `${base}/preview`);
     expect(unwiredRes.status).toBe(503);
-    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
 
     const downPreview = vi.fn(async () => { throw new RequestShareStoreError({ error: "temporarily_unavailable" }); });
     const down = makeApp({ shareLinks: { preview: downPreview } });
     const downRes = await get(down.app, `${base}/preview`);
     expect(downRes.status).toBe(503);
-    expect(downRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(downRes.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
   });
 });
@@ -1398,10 +1398,10 @@ describe("AGENT-ACT-referral-share-card: win share card through the agent API", 
     expect((await get(app, base)).status).toBe(200);
     const created = await post(app, base);
     expect(created.status).toBe(403);
-    expect(created.body).toEqual({ error: AGENT_ERROR.shareCardScope });
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareCardScope, code: "share_card_scope"});
     const revoked = await del(app, base);
     expect(revoked.status).toBe(403);
-    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareCardScope });
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareCardScope, code: "share_card_scope"});
     expect(shareCards!.getOrCreate).not.toHaveBeenCalled();
     expect(shareCards!.revoke).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "denied", detail: AGENT_ERROR.shareCardScope }));
@@ -1413,7 +1413,7 @@ describe("AGENT-ACT-referral-share-card: win share card through the agent API", 
     const { app, deps, shareCards } = makeApp({ shareCards: { getOrCreate: foreign(), state: foreign(), revoke: foreign() } });
     for (const res of [await get(app, base), await post(app, base), await del(app, base)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "not_available" });
+      expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     }
     expect(shareCards!.state).toHaveBeenCalledWith(7, 31);
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "denied", detail: "request 31" }));
@@ -1426,7 +1426,7 @@ describe("AGENT-ACT-referral-share-card: win share card through the agent API", 
       const { app, deps } = makeApp({ shareCards: { getOrCreate: ineligible(), state: ineligible(), revoke: ineligible() } });
       for (const res of [await get(app, base), await post(app, base), await del(app, base)]) {
         expect(res.status).toBe(403);
-        expect(res.body).toEqual({ error: message });
+        expect(res.body).toEqual({ error: message, code: "share_card_not_available"});
       }
       expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "denied", detail: "request 31" }));
     }
@@ -1488,14 +1488,14 @@ describe("AGENT-ACT-referral-share-card: win share card through the agent API", 
     const unwired = makeApp({ shareCards: false });
     const unwiredRes = await get(unwired.app, base);
     expect(unwiredRes.status).toBe(503);
-    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_read", outcome: "failure", detail: "request 31" }));
 
     const down = () => vi.fn(async () => { throw new Error("Database unavailable: secret connection detail"); });
     const unavailable = makeApp({ shareCards: { getOrCreate: down(), state: down(), revoke: down() } });
     for (const res of [await get(unavailable.app, base), await post(unavailable.app, base), await del(unavailable.app, base)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: "temporarily_unavailable" });
+      expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     }
     expect(unavailable.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_card_create", outcome: "failure", detail: "request 31" }));
 

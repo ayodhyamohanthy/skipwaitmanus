@@ -110,7 +110,7 @@ async function expectUnavailable(h: ReturnType<typeof makeApp>) {
   const res = await receiptsRequest(h.app);
   expect(res.status).toBe(503);
   expect(res.headers["cache-control"]).toBe("private, no-store");
-  expect(res.body).toEqual({ error: AGENT_ERROR.billingReceiptsUnavailable });
+  expect(res.body).toEqual({ error: AGENT_ERROR.billingReceiptsUnavailable, code: "billing_receipts_unavailable"});
   expect(h.events).toStrictEqual([{ ...AUDIT, outcome: "failure" }]);
   expect(h.resolveIdentity).not.toHaveBeenCalled();
 }
@@ -137,7 +137,7 @@ describe("agent billing-receipts switch and dependency (D-443 (2), D-1200)", () 
     const off = makeApp({ enabled: false });
     const res = await receiptsRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(off.resolveIdentity).not.toHaveBeenCalled();
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -262,7 +262,7 @@ describe("agent billing-receipts auth refusals (D-443 (2), D-1200)", () => {
     }
     const over = await receiptsRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.list).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 
@@ -275,7 +275,7 @@ describe("agent billing-receipts auth refusals (D-443 (2), D-1200)", () => {
     }
     const over = await receiptsRequest(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
 
