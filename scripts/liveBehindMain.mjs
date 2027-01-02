@@ -51,6 +51,10 @@ export function decideBehind({ live, target, compareStatus, greenSince, now, thr
  */
 export const WEB_PATHS = [
   /^client\//, /^shared\//, /^functions\//,
+  // WEB-content-json (owner, 1 Jan 2027): imported by client/src/pages/CompanyClaim.tsx, so it is served bytes even
+  // though it does not live under client/. This list must agree with deploy-pages.yml's push paths; when they
+  // disagree the catch-up and the behind-check describe the same web differently.
+  /^design\/goal-ui\/content\.json$/,
   /^scripts\/prerender-public-pages\.tsx$/, /^scripts\/prerenderSeo\.ts$/, /^scripts\/routePreload\.ts$/,
   /^vite\.config\.ts$/, /^package\.json$/, /^pnpm-lock\.yaml$/,
 ];
