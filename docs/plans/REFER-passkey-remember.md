@@ -56,3 +56,4 @@ On origin/main `cf56a27785`: clear storage, render the goal referrer sign-in for
 ## Status
 
 - REFER-passkey-remember: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0656 — 2027-01-02 — branch agent/queue/refer-passkey-remember.
+- REFER-passkey-remember: built — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0656 — 2027-01-02 — `referrerPasskeyCeremony.ts` remembers the verify route's `email` (`rememberSignInEmail` + `markFirstSignInDone` when PASSWORD_EVERYONE_ENABLED) and passes it to `onSignedIn`; `ReferrerPasskeyButton` passes it through; `GoalReferrerCodeForm` and `GoalOtpSignIn` hand off that verified email (typed/remembered only as fallback, non-string ignored for the telemetry mock's click event) to `rememberGoalWorkEmail`; new red-first `referrerPasskeyRemember.test.tsx` 4 tests failed on main (null / stale remembered) and pass; 25 sign-in/referrer suites 467 passed, `pnpm check` and `pnpm build` pass.
