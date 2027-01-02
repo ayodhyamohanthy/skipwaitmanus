@@ -60,7 +60,9 @@ describe("BUG-7986: REST answers a session read that could not be checked with 5
     for (const path of ["/api/credits/summary", "/api/documents/9"]) {
       const res = await signedIn(request(app).get(path), token);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG });
+      expect(res.body).toEqual({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG, code: "SERVICE_UNAVAILABLE", retryable: true });
+      expect(res.headers["retry-after"]).toBe("1");
+      expect(res.headers["cache-control"]).toContain("no-store");
     }
   });
 
@@ -82,7 +84,9 @@ describe("BUG-7986: REST answers a session read that could not be checked with 5
   });
 
   it("marks only the request whose session read failed", async () => {
-    mocks.getUserByOpenId.mockRejectedValueOnce(new Error("queue limit reached"));
+    // The account read keeps failing: BUG-8041 (#8081) retries a full pool queue three times before giving up, so a
+    // single refusal is absorbed and no longer reaches the route. The second request carries no session and reads no account.
+    mocks.getUserByOpenId.mockRejectedValue(new Error("queue limit reached"));
     const token = await cookie();
     const app = appWithRoutes();
     expect((await signedIn(request(app).get("/api/credits/summary"), token)).status).toBe(503);
