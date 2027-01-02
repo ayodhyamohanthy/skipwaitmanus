@@ -311,19 +311,25 @@ input, textarea { caret-color: var(--g-ink); }
 
 /* LANDING-consent-band (owner, 2 Jan 2027): on a first phone visit the fixed consent card covered the tail of
    the account note, so the sentence he asked to be visible was cut at 375 and 360. Collapse the hero's top
-   spacing by the band the card publishes, exactly as /for-companies does, so the note clears the card before
+   spacing by the band the card publishes, the /for-companies pattern, so the note clears the card before
    anyone picks a choice. With no card (--sw-consent-height 0) every value resolves to today's spacing, and the
-   floors keep the heading off the header on the shortest phones. */
+   floors keep the heading off the header on the shortest phones.
+
+   These selectors are deliberately one class deeper than the rules they must beat. The 600px block above sets
+   .sw-landing .sw-hero{padding-top:0} and, under max-height:820px, .sw-landing .sw-heading{font-size:...}; both
+   sit later in the built bundle than this block, so at equal specificity they won and this fix did nothing on
+   the phones it was written for (#8319, measured on build 5e69177fa: 14px and 51px of the note still covered).
+   Specificity, not !important and not source order, is what makes these win wherever the bundler puts them. */
 @media (max-width: 900px) {
-  .sw-landing .sw-hero { padding-top: max(8px, calc(44px - var(--sw-consent-height, 0px))); }
-  .sw-landing .sw-heading { margin-top: max(0px, calc(24px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(40px, 7.2vw, 62px) - var(--sw-consent-height, 0px))); }
-  .sw-landing .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }
+  .sw-landing section.sw-hero { padding-top: max(8px, calc(44px - var(--sw-consent-height, 0px))); }
+  .sw-landing .sw-copy .sw-heading { margin-top: max(0px, calc(24px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(40px, 7.2vw, 62px) - var(--sw-consent-height, 0px))); }
+  .sw-landing .sw-copy .sw-bar { margin-top: max(8px, calc(30px - var(--sw-consent-height, 0px))); }
 }
 @media (max-width: 600px) {
-  .sw-landing .sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }
+  .sw-landing section.sw-hero { padding-top: max(8px, calc(36px - var(--sw-consent-height, 0px))); }
   /* The heading is the only space left above the note on a short phone, so it takes the band, down to a
      readable 28px. The lead, the field and both doors keep their size and position. */
-  .sw-landing .sw-heading { margin-top: max(0px, calc(16px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(32px, 10.26vw, 54px) - var(--sw-consent-height, 0px))); line-height: 1.1; }
+  .sw-landing .sw-copy .sw-heading { margin-top: max(0px, calc(16px - var(--sw-consent-height, 0px))); font-size: max(28px, calc(clamp(32px, 10.26vw, 54px) - var(--sw-consent-height, 0px))); line-height: 1.1; }
 }
 
 /* LANDING-note-fold (owner, 2 Jan 2027): on a short desktop window (1280x720) the account note started 26px
