@@ -8,6 +8,7 @@
 // rather than a template. Token-shaped parameters get a well-formed unknown sentinel: a real invite or share token is a
 // one-time secret, and a screenshot run must never mint one.
 import { readFileSync, writeFileSync } from "node:fs";
+import { GROUP_PLAN_PAGES_ENABLED, isGroupPlanPagePath } from "../shared/groupPlanPages.ts";
 
 export const ORIGIN = "https://skipwait.me";
 
@@ -101,16 +102,22 @@ export function parseShard(text) {
   return { index, count };
 }
 
-/** Every route with a path to request: static paths as they are, parameterised ones expanded. */
-export function routerRoutes(appSource) {
-  return routerRoutePaths(appSource).map(route => ({ route, path: expandRoutePath(route) }));
+/**
+ * Every route with a path to request: static paths as they are, parameterised ones expanded. A page the product
+ * refuses at the edge because its page switch is off is not a page the matrix should ask for; the switch is read
+ * from the same shared source the edge reads, so the day it turns on the route returns with no second edit.
+ */
+export function routerRoutes(appSource, { groupPlanPagesEnabled = GROUP_PLAN_PAGES_ENABLED } = {}) {
+  return routerRoutePaths(appSource)
+    .map(route => ({ route, path: expandRoutePath(route) }))
+    .filter(entry => groupPlanPagesEnabled || !isGroupPlanPagePath(entry.path));
 }
 
 /**
  * The matrix list for one run. `scope` picks the source: `routes` is the router (fast, runs after every deploy),
  * `pages` is the sitemap (the long tail, run in shards), `all` is both de-duplicated by path.
  */
-export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN, scope = "routes", shard = "1/1" }) {
+export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN, scope = "routes", shard = "1/1", groupPlanPagesEnabled = GROUP_PLAN_PAGES_ENABLED }) {
   const wanted = String(scope);
   if (!["routes", "pages", "all"].includes(wanted)) throw new Error(`device matrix: unknown scope "${scope}"`);
   const entries = [];
@@ -121,7 +128,7 @@ export function buildMatrixRoutes({ appSource, sitemapUrls = [], origin = ORIGIN
     entries.push({ route, path, source });
   };
   if (wanted === "routes" || wanted === "all") {
-    for (const entry of routerRoutes(appSource)) push(entry.path, entry.route, "router");
+    for (const entry of routerRoutes(appSource, { groupPlanPagesEnabled })) push(entry.path, entry.route, "router");
   }
   if (wanted === "pages" || wanted === "all") {
     for (const path of sitemapPaths(sitemapUrls, origin)) push(path, path, "sitemap");
