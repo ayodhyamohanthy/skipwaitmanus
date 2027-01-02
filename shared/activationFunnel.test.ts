@@ -1064,3 +1064,87 @@ describe("activation funnel referrer actor scope (FUNNEL-ref-scope)", () => {
     expect(counts({ operatorDomains: operator, requests, viewedRequestIds: [1] }).seen_by_referrer).toBe(1);
   });
 });
+
+// FUNNEL-accepted-status-scope: Accepted counts approval evidence recorded by a market actor. An
+// approval taken by an excluded account must not come back through the request's current status,
+// which is the fallback only for a request with no approval evidence in the window (imported or
+// historical acceptance). Seen, Referred and the request cohort keep the FUNNEL-ref-scope rule.
+describe("activation funnel accepted status scope (FUNNEL-accepted-status-scope)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const counts = (input: Partial<Parameters<typeof buildActivationFunnel>[0]>) => {
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], ...input });
+    return Object.fromEntries(funnel.steps.map(step => [step.key, step.count]));
+  };
+  // The four current statuses ACCEPTED_STATUSES treats as accepted.
+  const acceptedStatuses = ["approved", "intro_made", "interview", "offer"];
+  const excludedActors: Array<{ label: string; scope: Partial<ActivationFunnelTransitionRow> }> = [
+    { label: "admin role", scope: { role: "admin" } },
+    { label: "suspended user", scope: { userSuspended: true } },
+    { label: "suspended canonical person", scope: { personSuspended: true } },
+    { label: "operator email domain", scope: { email: "ops@skipwait.me" } },
+  ];
+  const approval = (requestId: number, action: string, overrides: Partial<ActivationFunnelTransitionRow> = {}): ActivationFunnelTransitionRow => ({
+    referralRequestId: requestId, action, resultingStatus: "approved", createdAt: at(1),
+    actorUserId: 11, role: "job_seeker", userSuspended: false, personSuspended: false, email: "referrer@acme.com", ...overrides,
+  });
+
+  it("never counts an approval by an excluded actor, whatever the request's current status", () => {
+    for (const actor of excludedActors) {
+      for (const status of acceptedStatuses) {
+        for (const action of ["approve", "review"]) {
+          const requests = [requestRow({ id: 1, status, coverageVisibleAt: at(1) })];
+          const transitions = [approval(1, action, actor.scope)];
+          const c = counts({ operatorDomains: operator, requests, transitions });
+          // The request's current status is the real resulting status here, so the status fallback
+          // is what inflates Accepted today; Seen stays 0 because the actor is excluded.
+          expect([actor.label, status, action, c.accepted, c.seen_by_referrer]).toEqual([actor.label, status, action, 0, 0]);
+        }
+      }
+    }
+  });
+
+  it("keeps the current-status fallback for a request with no approval evidence", () => {
+    for (const status of acceptedStatuses) {
+      const requests = [requestRow({ id: 1, status, coverageVisibleAt: at(1) })];
+      expect([status, counts({ operatorDomains: operator, requests, transitions: [] }).accepted]).toEqual([status, 1]);
+    }
+    expect(counts({ operatorDomains: operator, requests: [requestRow({ id: 1, status: "pending" })], transitions: [] }).accepted).toBe(0);
+    // A view, claim, pass or progress event is not approval evidence: the fallback still applies.
+    const requests = [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })];
+    const transitions = [
+      approval(1, "claim", { resultingStatus: "pending" }),
+      approval(1, "progress", { resultingStatus: "interview" }),
+      approval(1, "pass", { resultingStatus: "declined" }),
+    ];
+    expect(counts({ operatorDomains: operator, requests, transitions }).accepted).toBe(1);
+  });
+
+  it("counts a request once when a valid approval sits beside an excluded one, in either order", () => {
+    const requests = [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })];
+    const valid = approval(1, "approve");
+    const excluded = approval(1, "review", { role: "admin" });
+    expect(counts({ operatorDomains: operator, requests, transitions: [valid, excluded] }).accepted).toBe(1);
+    expect(counts({ operatorDomains: operator, requests, transitions: [excluded, valid] }).accepted).toBe(1);
+    // An actor-less approval is still valid approval evidence.
+    const actorless = approval(1, "approve", { actorUserId: null, role: null, email: null });
+    expect(counts({ operatorDomains: operator, requests, transitions: [excluded, actorless] }).accepted).toBe(1);
+  });
+
+  it("scopes approval evidence to its own request", () => {
+    const requests = [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) }), requestRow({ id: 2, status: "approved", coverageVisibleAt: at(1) })];
+    const transitions = [approval(1, "approve", { role: "admin" })];
+    const c = counts({ operatorDomains: operator, requests, transitions });
+    // Request 1's only approval is excluded; request 2 has no approval evidence and keeps the fallback.
+    expect(c.accepted).toBe(1);
+    expect(c.seen_by_referrer).toBe(0);
+  });
+
+  it("does not revive through duplicate excluded approvals or out-of-window evidence", () => {
+    const requests = [requestRow({ id: 1, status: "offer", coverageVisibleAt: at(1) })];
+    const duplicates = [approval(1, "approve", { role: "admin" }), approval(1, "review", { email: "qa@reviewer.skipwait.me" })];
+    expect(counts({ operatorDomains: operator, requests, transitions: duplicates }).accepted).toBe(0);
+    // An approval event outside the window is not evidence, so the status fallback still applies.
+    const outOfWindow = [approval(1, "approve", { role: "admin", createdAt: at(40) })];
+    expect(counts({ operatorDomains: operator, requests, transitions: outOfWindow }).accepted).toBe(1);
+  });
+});
