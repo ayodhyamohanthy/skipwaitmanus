@@ -38,7 +38,7 @@ Own `server/dailyMoneyCheck.ts`, `server/dailyMoneyCheck.banded.test.ts`, this p
 
 ## Limits and precheck
 
-The change makes a read-only measurement consistent. It preserves actual mismatches, labels, alert wiring and per-user privacy. The target is the invariant already met by the employer/supply checks on the same instrument, not a public peer claim. Snapshot cost and production overlap frequency remain unmeasured; retain the current bounded batches and avoid locks. No prices, money movement, grants, refunds, schema, migration, switch, environment key, dependency, login, identity or legal-text change.
+The change makes a read-only measurement consistent. It preserves actual mismatches, labels, alert wiring and per-user privacy. The target is one committed state across the related reads; the employer/supply checks provide an existing transaction-structure example, but their concurrent-read behavior was not measured by this probe. Snapshot cost and production overlap frequency remain unmeasured; retain the current bounded batches and avoid locks. No prices, money movement, grants, refunds, schema, migration, switch, environment key, dependency, login, identity or legal-text change.
 
 ## Status
 
