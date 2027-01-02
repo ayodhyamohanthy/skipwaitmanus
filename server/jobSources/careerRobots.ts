@@ -2,7 +2,7 @@
 type RobotsGroup = { agents: string[]; rules: { path: string; allow: boolean }[]; delay: number };
 function parseRobotsGroups(text: string): RobotsGroup[] {
   const groups: RobotsGroup[] = [];
-  let group: Group = { agents: [], rules: [], delay: 0 };
+  let group: RobotsGroup = { agents: [], rules: [], delay: 0 };
   let hasDirectives = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("#", 1)[0]?.trim() ?? "";
