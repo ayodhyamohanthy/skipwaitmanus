@@ -5455,7 +5455,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       if (cost > grant.maxCreditsPerAsk) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
-        return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, code: AGENT_ERROR_CODE.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+        return noStore(res).status(400).json({ ...agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit), cost, limit: grant.maxCreditsPerAsk });
       }
       try {
         const [asksToday, creditsDay, creditsWeek] = await Promise.all([
@@ -5465,11 +5465,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         ]);
         if (asksToday >= grant.maxAsksPerDay) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, code: AGENT_ERROR_CODE.askLimit, limit: grant.maxAsksPerDay });
+          return noStore(res).status(429).json({ ...agentErrorBody(AGENT_ERROR_CODE.askLimit, AGENT_ERROR.askLimit), limit: grant.maxAsksPerDay });
         }
         if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
           event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
-          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit, code: AGENT_ERROR_CODE.creditLimit });
+          return noStore(res).status(429).json(agentErrorBody(AGENT_ERROR_CODE.creditLimit, AGENT_ERROR.creditLimit));
         }
       } catch {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: "confirm_send limits failed" });
