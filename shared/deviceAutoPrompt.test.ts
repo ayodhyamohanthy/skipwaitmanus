@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  DEVICE_AUTO_PROMPT_ENABLED, DEVICE_AUTO_PROMPT_QUIET_MS,
-  canAttemptDeviceAutoPrompt, classifyDevicePromptSurface,
+  DEVICE_AUTO_PROMPT_ENABLED, DEVICE_AUTO_PROMPT_QUIET_MS, ONE_TAP_MIN_VIEWPORT_WIDTH, PHONE_MAX_VIEWPORT_WIDTH,
+  canAttemptDeviceAutoPrompt, classifyDevicePromptSurface, isPhoneViewport, oneTapFitsViewport, oneTapPromptAllowed,
   type DeviceAutoPromptAttemptInput, type DevicePromptIntent,
 } from "./deviceAutoPrompt";
 
@@ -176,5 +176,57 @@ describe("D-510 device prompt eligibility", () => {
 
   it("stays quiet for a future dismissal timestamp instead of treating it as expired", () => {
     expect(attempt({ state: { status: "ready", visitUsed: false, dismissedAt: NOW + 1 } })).toBe(false);
+  });
+});
+
+describe("ONE-TAP-phone-tap-first (2 Jan 2027, owner): on a phone the prompt waits for the Sign in tap", () => {
+  it("calls a phone the width this app already calls a phone, and the short viewport of a sideways phone", () => {
+    expect(PHONE_MAX_VIEWPORT_WIDTH).toBe(640);
+    expect(isPhoneViewport(320, 780)).toBe(true);
+    expect(isPhoneViewport(390, 844)).toBe(true);
+    expect(isPhoneViewport(640, 900)).toBe(true);
+    expect(isPhoneViewport(641, 900)).toBe(false);
+    expect(isPhoneViewport(844, 390, true)).toBe(true);
+    // A short viewport with a fine pointer is a small desktop window, not a phone.
+    expect(isPhoneViewport(844, 390)).toBe(false);
+    expect(isPhoneViewport(900, 480)).toBe(false);
+    expect(isPhoneViewport(1280, 800)).toBe(false);
+    // An unknown height never makes a phone, and nonsense is never a phone.
+    expect(isPhoneViewport(1280, 0)).toBe(false);
+    expect(isPhoneViewport(NaN, 800)).toBe(false);
+    expect(isPhoneViewport(-1, -1)).toBe(false);
+  });
+
+  it("keeps the automatic prompt on desktop and asks a phone only once it asked to sign in", () => {
+    for (const width of [641, 768, 1024, 1280, 1920]) {
+      expect(oneTapPromptAllowed(width, 900, false)).toBe(true);
+      expect(oneTapPromptAllowed(width, 900, true)).toBe(true);
+    }
+    for (const [width, height] of [[320, 780], [360, 780], [390, 844], [430, 932], [844, 390]] as const) {
+      expect(oneTapPromptAllowed(width, height, false, true)).toBe(false);
+      expect(oneTapPromptAllowed(width, height, true, true)).toBe(width >= ONE_TAP_MIN_VIEWPORT_WIDTH);
+    }
+  });
+
+  it("treats only a coarse short viewport as a phone, so a short desktop window keeps the automatic prompt", () => {
+    // A phone turned sideways is short AND has a coarse pointer: it waits for the tap.
+    expect(isPhoneViewport(844, 390, true)).toBe(true);
+    expect(oneTapPromptAllowed(844, 390, false, true)).toBe(false);
+    expect(oneTapPromptAllowed(844, 390, true, true)).toBe(true);
+    // A short desktop window has the same shape and a fine pointer: it keeps the automatic prompt.
+    expect(isPhoneViewport(900, 480, false)).toBe(false);
+    expect(oneTapPromptAllowed(900, 480, false, false)).toBe(true);
+    // A phone held upright needs no pointer test - the width alone says phone, pointer or not.
+    expect(oneTapPromptAllowed(390, 844, false, false)).toBe(false);
+    expect(oneTapPromptAllowed(390, 844, false, true)).toBe(false);
+    // A desktop viewport is a desktop viewport, coarse pointer or not.
+    expect(oneTapPromptAllowed(1280, 800, false, false)).toBe(true);
+    expect(oneTapPromptAllowed(1280, 800, false, true)).toBe(true);
+  });
+
+  it("never asks for a prompt the 240px iframe cannot sit in, tap or no tap", () => {
+    expect(oneTapFitsViewport(389)).toBe(false);
+    expect(oneTapPromptAllowed(389, 780, true)).toBe(false);
+    expect(oneTapPromptAllowed(390, 780, true)).toBe(true);
   });
 });

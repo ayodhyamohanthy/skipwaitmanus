@@ -89,6 +89,35 @@ export function oneTapFitsViewport(width: number): boolean {
   return Number.isFinite(width) && width >= ONE_TAP_MIN_VIEWPORT_WIDTH;
 }
 
+/**
+ * ONE-TAP-phone-tap-first (2 Jan 2027, owner): the prompt appeared on its own on a phone and sat over the hero
+ * search field until dismissed, so on a phone it now waits until the visitor taps Sign in. Desktop keeps the
+ * automatic prompt, where it does not obstruct anything.
+ *
+ * "Phone" is the width this app already calls a phone - `(max-width: 640px)` (mobileAppShell.ts, Home.tsx,
+ * installSupport.ts, GoalSignInPage.tsx) - plus the short viewport a phone has when it is turned sideways, where a
+ * 240px prompt would cover the field just the same. An unknown height (0, as on the server) never makes a phone.
+ */
+export const PHONE_MAX_VIEWPORT_WIDTH = 640;
+export const PHONE_MAX_VIEWPORT_HEIGHT = 500;
+
+export function isPhoneViewport(width: number, height: number, coarsePointer = false): boolean {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  // A phone width is a phone whatever the pointer. A short viewport is only a sideways phone when the pointer is
+  // coarse: a 900x480 desktop window is short and is not a phone, and it keeps the automatic prompt.
+  return width <= PHONE_MAX_VIEWPORT_WIDTH || (height <= PHONE_MAX_VIEWPORT_HEIGHT && coarsePointer);
+}
+
+/**
+ * Whether Google's One Tap prompt may be asked for at this viewport. The prompt still has to fit
+ * (ONE-TAP-narrow-phone), and on a phone it is asked for only once the visitor has asked to sign in - by tapping
+ * Sign in, or by being on the sign-in page itself.
+ */
+export function oneTapPromptAllowed(width: number, height: number, signInIntent: boolean, coarsePointer = false): boolean {
+  if (!oneTapFitsViewport(width)) return false;
+  return signInIntent || !isPhoneViewport(width, height, coarsePointer);
+}
+
 /** Audience only: device support proves neither a saved passkey nor provider eligibility. */
 export function classifyDevicePromptSurface(input: DevicePromptSurfaceInput): DevicePromptSurface {
   if (input.requestInProgress) return "quiet";

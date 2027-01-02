@@ -278,3 +278,35 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
   expect(ceremonyRequests).toBe(0);
   expect(googleScriptRequests()).toBe(0);
 });
+
+// ONE-TAP-phone-tap-first (2 Jan 2027, owner): on a phone the prompt appeared on its own and sat over the hero search
+// field until dismissed, so on a phone it now waits for the visitor to tap Sign in. Desktop keeps the automatic
+// prompt. Both halves are asserted: an absence-only test passes if the prompt is broken outright.
+test("ONE-TAP-phone-tap-first: a phone first paint asks for no prompt, and the Sign in tap starts it", async ({ newContext, baseURL }) => {
+  const context = await newContext();
+  await consentToEssentialCookies(context);
+  await routeAvailability(context);
+  const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-phone" }) });
+  });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseURL}/`);
+  // The search field is on the first paint, uncovered: nothing of Google's was fetched, so nothing can sit over it.
+  await expect(page.locator('[data-testid="landing-bar-input"]')).toBeVisible();
+  await page.waitForTimeout(2_000);
+  expect(scriptRequests()).toBe(0);
+  expect(ceremonyRequests).toBe(0);
+  expect(await page.evaluate(() => Boolean((window as unknown as { __swOneTap?: { config?: unknown } }).__swOneTap?.config))).toBe(false);
+  // The visitor asks to sign in; the prompt starts on the page that tap opens, in the same visit.
+  await page.locator('a[href^="/sign-in"]').first().click();
+  await waitForOneTapConfig(page);
+  expect(scriptRequests()).toBe(1);
+  expect(ceremonyRequests).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string }; prompts: number } }).__swOneTap.config))
+    .toMatchObject({ nonce: "e2e-nonce-phone", client_id: expect.stringContaining(".apps.googleusercontent.com") });
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { prompts: number } }).__swOneTap.prompts)).toBe(1);
+});

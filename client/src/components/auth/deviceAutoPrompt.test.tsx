@@ -5,8 +5,9 @@ import { render } from "@testing-library/react";
 import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "./devicePromptStorage";
 import {
+  DeviceAutoPrompt,
   GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_FAILED_FALLBACK, ONE_TAP_LOAD_FAILED, ONE_TAP_NETWORK_FAILED,
-  devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
+  devicePromptReturnTo, isRequestInProgress, isSignInPath, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
 } from "./DeviceAutoPrompt";
 import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 import { toast } from "sonner";
@@ -47,7 +48,11 @@ afterEach(() => {
   delete document.documentElement.dataset.authIntent;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+  // ONE-TAP-phone-tap-first: a test that puts the page on a phone restores jsdom's own desktop window here.
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 768 });
   Reflect.deleteProperty(navigator, "credentials");
   trackSignupComplete.mockClear();
   document.body.innerHTML = "";
@@ -347,32 +352,114 @@ describe("D-510 device prompt orchestration", () => {
         ...base, storage: attempt.storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
         passkeyHint: () => false, passkeySupported: () => false, viewportWidth: width,
       });
-      expect(result).toBe("attempted");
+      expect(result).toBe("skipped");
       expect(fetchMock).not.toHaveBeenCalled();
       expect(initialize).not.toHaveBeenCalled();
       expect(prompt).not.toHaveBeenCalled();
     }
   });
 
-  it("asks Google for the prompt at 390 and wider, where it sits clear of the input and the link", async () => {
-    const { storage } = fixture();
+  it("asks Google for the prompt on a desktop width, where it sits clear of the input and the link", async () => {
+    for (const width of [641, 1280]) {
+      const { storage } = fixture();
+      const initialize = vi.fn();
+      const prompt = vi.fn();
+      (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+        throw new Error(`unexpected fetch ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const result = await maybeRunDeviceAutoPrompt({
+        ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+        passkeyHint: () => false, passkeySupported: () => false, viewportWidth: width, viewportHeight: 800,
+      });
+      expect(result).toBe("attempted");
+      expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
+      expect(initialize).toHaveBeenCalledTimes(1);
+      expect(prompt).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("ONE-TAP-phone-tap-first: a phone arrival asks for no prompt and spends no visit, so the Sign in tap still starts it", async () => {
+    // 2 Jan 2027, owner: on a phone the prompt waits until the visitor taps Sign in, so the hero search field is
+    // never covered. 390 is a phone width and used to prompt; desktop (641 and wider) keeps the automatic prompt.
+    const { sessionStorage, storage } = fixture();
     const initialize = vi.fn();
     const prompt = vi.fn();
     (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-tap" }) } as Response;
       throw new Error(`unexpected fetch ${url}`);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const result = await maybeRunDeviceAutoPrompt({
+    const arrival = await maybeRunDeviceAutoPrompt({
       ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
-      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390,
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844,
     });
-    expect(result).toBe("attempted");
+    expect(arrival).toBe("skipped");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(initialize).not.toHaveBeenCalled();
+    expect(prompt).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("skipwait-device-prompt-visit-v1")).toBeNull();
+    // The tap on Sign in lands on the sign-in page in the same visit; the prompt starts there.
+    const tapped = await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844, signInIntent: true,
+    });
+    expect(tapped).toBe("attempted");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
     expect(initialize).toHaveBeenCalledTimes(1);
     expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("ONE-TAP-phone-tap-first: a phone is a phone in landscape too, and the narrow-phone floor still holds after the tap", async () => {
+    const { storage } = fixture();
+    const fetchMock = vi.fn(async () => { throw new Error("no network call expected"); });
+    vi.stubGlobal("fetch", fetchMock);
+    // A phone turned sideways is wide but short; the 240px prompt would cover the field just the same.
+    expect(await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
+      viewportWidth: 844, viewportHeight: 390,
+    })).toBe("skipped");
+    // 320 and 360 stay without a prompt even once the visitor asked to sign in (ONE-TAP-narrow-phone).
+    expect(await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
+      viewportWidth: 320, viewportHeight: 780, signInIntent: true,
+    })).toBe("skipped");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ONE-TAP-phone-tap-first: the mounted prompt starts on the Sign in tap, not on arrival", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 844 });
+    const initialize = vi.fn();
+    const prompt = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt } } };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/auth/device-auto-prompt/availability") return { ok: true, status: 200, json: async () => ({ enabled: true, oneTap: true }) } as Response;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-tap" }) } as Response;
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    // The component path reads the client ID from the bundle, so the test supplies it the same way a deploy does.
+    vi.stubEnv("VITE_GOOGLE_ONE_TAP_CLIENT_ID", "test-client.apps.googleusercontent.com");
+    render(<DeviceAutoPrompt authLoaded signedIn={false} />);
+    // Arrival: nothing is asked of Google while the phone visitor is looking at the search field.
+    await new Promise(resolve => setTimeout(resolve, 400));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(initialize).not.toHaveBeenCalled();
+    // The tap: the hero's Sign in link is a real anchor to /sign-in.
+    const link = document.createElement("a");
+    link.href = "/sign-in";
+    link.textContent = "Sign in";
+    document.body.appendChild(link);
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(prompt).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
   });
 
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
