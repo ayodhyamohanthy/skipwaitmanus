@@ -10,25 +10,33 @@ name: Device matrix (every route on every device)
 # overflows the device's own width, and a full-page screenshot. The screenshots and the per-device JSON are uploaded as
 # this run's artifact, because the screenshot is the record a person opens, not a tick.
 #
-# Why it is not on a cron: GitHub Actions delivers about four scheduled runs a day per workflow in this repo whatever the
-# cron says (measured across seven workflows), so a schedule cannot carry a per-deploy matrix. It triggers on the deploy
-# itself, plus by hand. A deploy that republishes a build the matrix has already read skips before any provider contact,
-# recorded as a `device/matrix` commit status on the served build.
+# Two runs, because one cannot do both jobs (2 Jan 2027, owner):
+#   - per commit (workflow_run on Deploy Web): the focus set - twelve routes, one per surface where a device regression
+#     would be visible - on the full device set. Bound 30 minutes. 142 routes on every iPhone and iPad took 56m04s on
+#     2 Jan 2027 (run 53320122917, step 11), and deploys land every twenty to seventy minutes, so a full sweep per commit
+#     finishes after the build it was testing has been replaced. Evidence on every commit, cheap enough to keep up.
+#   - nightly (schedule, 20:30 UTC): the full router list on every device. Bound 120 minutes, and it can hold the shared
+#     device slot because nothing else competes at that hour. Full coverage daily.
 #
-# No demo-account lease: the matrix is the public site seen by a visitor with no account, so it cannot collide with the
-# signed-in journeys that hold the lease.
+# Why the per-commit run is not a cron: GitHub Actions delivers about four scheduled runs a day per workflow in this repo
+# whatever the cron says (measured across seven workflows), so a schedule cannot carry a per-deploy matrix. The schedule
+# carries the full sweep only; the per-deploy run triggers on the deploy itself, plus by hand. A deploy that republishes
+# a build the matrix has already read skips before any provider contact, recorded as a `device/matrix` commit status on
+# the served build. The nightly ignores that status on purpose: it is a sweep of production as it stands tonight.
 on:
   workflow_run:
     workflows: ["Deploy Web (Cloudflare Pages)"]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: "30 20 * * *"
   workflow_dispatch:
     inputs:
       scope:
-        description: "routes (router, fast, per deploy) | pages (sitemap, long tail) | all"
+        description: "focus (per commit) | routes (full router sweep) | pages (sitemap, long tail) | all"
         type: choice
-        options: [routes, pages, all]
-        default: routes
+        options: [focus, routes, pages, all]
+        default: focus
       shard:
         description: "Shard as i/n, e.g. 2/6 - lets the long tail be covered across runs"
         type: string
@@ -60,25 +68,31 @@ concurrency:
 jobs:
   # BUG-8179: one BrowserStack parallel session is shared with the post-deploy journeys (live-qa-devices-live.yml) and
   # the manual lane (live-qa-devices.yml). The matrix yields to the journeys: it asks for the shared device-slot lease
-  # only when no journey run is using or about to use the slot, and a busy slot defers this matrix run (`deferred
-  # (slot busy)`, acquired=false, job success), never a device failure. A deferred run records no device/matrix status,
-  # so the next deploy evaluates the build again. See scripts/deviceSlotLease.mjs.
+  # and waits (bounded) while a journey run is using or about to use the slot.
+  #
+  # MATRIX-WAITS (2 Jan 2027, owner): it used to defer instead, ending as `deferred (slot busy)` with acquired=false and
+  # a successful lease job, which skipped the matrix job and left the whole run green. On 2 Jan 2027 nine matrix runs in
+  # a row were skipped that way, each indistinguishable from a matrix that ran and passed - nine false greens on the one
+  # job that would catch a device regression. Now the matrix waits up to 30 minutes for the slot and, if it never gets
+  # it, fails this job with the reason: a visible red is worth more than a silent green.
   device-slot-lease:
     runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
-    timeout-minutes: 10
+    # 30-minute wait plus the lease's own reads and writes, with room for a slow runner before its own bound bites.
+    timeout-minutes: 35
     outputs:
       acquired: ${{ steps.slot.outputs.acquired }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Try the shared BrowserStack device-slot lease (defer to the journeys)
+      - name: Wait for the shared BrowserStack device-slot lease, then fail if it never comes
         id: slot
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          DEVICE_SLOT_MATRIX_WAIT_MS: "1800000"
         run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority matrix
 
   matrix:
@@ -87,15 +101,19 @@ jobs:
     if: needs.device-slot-lease.outputs.acquired == 'true'
     # One session walks every route in the list, per device, and the long tail is sharded rather than lengthened.
     #
-    # MATRIX-BOUND (2 Jan 2027): this was 180, and on 2 Jan a matrix run hung and held the account's only parallel
-    # session for 45 minutes - which is every other device lane's iOS half, lost at connect with the provider's
-    # "HTTP 404 Invalid Command" rather than waiting. The plan allows one session (parallel_sessions_max_allowed=1)
-    # and refuses a second rather than queueing it, so a hung matrix is not a slow run, it is the whole device lane.
-    # A full matrix reads its route list in about fifteen minutes; 25 leaves room for a slow device and still ends
-    # long before the session's own tolerance, so a hang kills itself instead of owning the slot.
-    timeout-minutes: 25
+    # MATRIX-BOUND (2 Jan 2027, corrected 2 Jan 21:00 IST, split 2 Jan 22:30 IST): this was 180, then 25, then 60. The
+    # 25-minute bound from #8246 killed runs that were still measuring: run 53311492088's iOS step had run 23m47s and had
+    # not finished when 25 cancelled it, and the always() Android step then ran into the runner's five-minute cancellation
+    # grace, which is why that job ended at exactly 30:00 and looked like a 30-minute limit that exists nowhere.
+    #
+    # 60 then let the iOS half finish - 56m04s, green, run 53320122917 - and the Android half was killed 7m53s in, with
+    # steps 13-17 never running and no artifact written. So one job cannot carry both halves inside any bound a deploy can
+    # wait for. The per-commit run now walks the focus set (twelve routes) inside 30 minutes, and the nightly sweep walks
+    # the full list inside 120. Both are above what the step measured and both leave room for a slow device.
+    timeout-minutes: ${{ github.event_name == 'schedule' && 120 || 30 }}
     env:
-      MATRIX_SCOPE: ${{ inputs.scope || 'routes' }}
+      # Per commit: the focus set. Nightly: the full router list. A manual dispatch may ask for any scope.
+      MATRIX_SCOPE: ${{ github.event_name == 'schedule' && 'routes' || (inputs.scope || 'focus') }}
       MATRIX_SHARD: ${{ inputs.shard || '1/1' }}
       MATRIX_DISCOVERY_DEVICES: ${{ inputs.discovery || 'tablet' }}
       DEVICE_BUILD_NAME: skipwait-matrix-${{ github.run_id }}
@@ -106,7 +124,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FORCE: ${{ inputs.force || '0' }}
+          # The nightly sweep measures production as it stands tonight, so it does not skip on an existing result.
+          FORCE: ${{ github.event_name == 'schedule' && '1' || (inputs.force || '0') }}
         run: |
           set -euo pipefail
           served=$(curl -fsS -H 'cache-control: no-cache' "$ORIGIN/" \
@@ -117,6 +136,26 @@ jobs:
           fi
           echo "served build: $served"
           echo "sha=$served" >> "$GITHUB_OUTPUT"
+          # MATRIX-NIGHTLY-RECENCY (2 Jan 2027, owner): this repo receives about four scheduled deliveries a day whatever
+          # the cron says, so `30 20 * * *` means "at most once a day" only if the run checks when the last full sweep
+          # finished. The record is the workflow's own run history, not a commit status: a status lives on one commit and
+          # production moves daily, so the last sweep's commit is usually not tonight's served build. A quiet night is
+          # announced with the reason, because a skip nobody can see is indistinguishable from a broken workflow.
+          if [ "${GITHUB_EVENT_NAME:-}" = "schedule" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/device-matrix.yml/runs?event=schedule&status=success&per_page=20" \
+              --jq '[.workflow_runs[] | select(.head_branch=="main")][0].updated_at // ""' 2>/dev/null || echo "")
+            if [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -lt 72000 ]; then
+                echo "proceed=false" >> "$GITHUB_OUTPUT"
+                echo "::notice::the last full sweep finished $last, ${age}s ago, inside the 20-hour recency guard; skipping tonight rather than holding the shared device slot a second time"
+                exit 0
+              fi
+              echo "last full sweep: $last (${age}s ago), past the 20-hour guard"
+            else
+              echo "no completed full sweep on record; running tonight"
+            fi
+          fi
           if [ "$FORCE" = "1" ]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::forced: running the matrix on $served"

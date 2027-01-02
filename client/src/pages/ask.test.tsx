@@ -543,8 +543,9 @@ describe("Goal redesign of /ask", () => {
     stub();
     renderPage();
     expect(await screen.findByText("01 · Official job posting")).toBeTruthy();
-    expect(screen.getByText("02 · Resume (locked until accepted)")).toBeTruthy();
-    expect(screen.getByText("03 · Strong-fit note")).toBeTruthy();
+    expect(screen.getByText("02 · Who can review it")).toBeTruthy();
+    expect(screen.getByText("03 · Resume (locked until accepted)")).toBeTruthy();
+    expect(screen.getByText("04 · Strong-fit note")).toBeTruthy();
     expect(screen.getByText("Before you send:")).toBeTruthy();
   });
 });
@@ -619,7 +620,7 @@ describe("Ask composer presence (D-832)", () => {
     fillLink();
     expect(await screen.findByTestId("goal-verified-mark")).toBeTruthy();
     expect(screen.getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
-    expect(await screen.findByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(await screen.findByText("No one at Wipro can review your request yet, but you can still send it.")).toBeTruthy();
     expect(screen.getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
   });
 

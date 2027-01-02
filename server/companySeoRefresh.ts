@@ -10,7 +10,7 @@ import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
 import { runWithRefreshSignal } from "./companySeoAbort";
-import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore, type CompanySeoRefreshExpiring } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX, COMPANY_SEO_REFRESH_EXPIRING_MAX, createMysqlCompanySeoStore, type CompanySeoRefreshExpiring } from "./companySeoStore";
 import { getJobDb } from "./db";
 import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "./companySeoService";
 import type { CompanySeoStore } from "./companySeoStore";
@@ -52,17 +52,49 @@ export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
  */
 export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
 /**
- * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. The
- * lead is 90 minutes - longer than the hourly interval plus a run's own worst case (180 items x 12 s / 2 concurrent =
- * 18 minutes) - so a copy that enters the horizon on one run is still inside it when the next run starts. Measured 2 Jan
- * 2027: 58 of 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one of them had been
- * derived from a source check at 00:00:39Z and crossed its expiry between two runs, and the queue had no expiry signal
- * to see them coming. #7913 retried a copy only after it had already gone.
+ * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. Measured 2 Jan 2027: 58 of
+ * 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one had been derived from a source check
+ * at 00:00:39Z and crossed its expiry between two runs, and the queue had no expiry signal to see them coming. #7913
+ * retried a copy only after it had already gone.
+ *
+ * The lead is 70 minutes, not 90 (2 Jan 2027, measured rather than assumed). Two limits set it. It must exceed the hourly
+ * interval plus a run's own worst case - 60 + 5.2 minutes for BUG-8241's pot, one item in flight and its abandon grace -
+ * or a copy that enters the horizon just after a run lapses before the next one starts. And it must stay near what one
+ * run can renew: at the old 90 minutes a run could not clear the horizon it read. 70 sits inside both.
+ *
+ * What the horizon actually holds is set by cohorts, not by the average: over all 749 published copies the largest
+ * expiry cohort was 189 inside ten minutes, and 46 copies sat inside a 70-minute horizon at the moment of reading. So
+ * the horizon's population swings with the cohorts, which is why the read's cap is COMPANY_SEO_REFRESH_EXPIRING_MAX
+ * (200) rather than the lapsed read's 25.
  */
-export const COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS = 90 * 60_000;
+export const COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS = 70 * 60_000;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
+/**
+ * JOBS-tick-budget (2 Jan 2027): where the run got to. BUG-8241's pot stops the run starting new identities and the
+ * identities it did not reach stay due for the next run - but nothing recorded that, so a partial run was
+ * indistinguishable from one that finished. The position is written on the run's jobRuns row and read back by the next
+ * run, which continues the cycle it started instead of spending a fresh batch.
+ */
+export type CompanySeoPosition = { cycle: string; done: number };
+/** `n=<done>|<cycle windowKey>`; strict, so a malformed position starts a fresh cycle rather than guessing. */
+export function parseCompanySeoPosition(position: string | undefined): CompanySeoPosition | undefined {
+  if (position === undefined) return undefined;
+  const match = /^n=(\d{1,6})\|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z)$/.exec(position);
+  if (!match) return undefined;
+  const done = Number(match[1]);
+  return Number.isSafeInteger(done) ? { done, cycle: match[2] } : undefined;
+}
+export function formatCompanySeoPosition(position: CompanySeoPosition): string {
+  return `n=${position.done}|${position.cycle}`;
+}
+/** A cycle key is a job window key, `YYYY-MM-DDTHH:MMZ`. */
+export function cycleStartMs(cycle: string): number {
+  return Date.parse(`${cycle.slice(0, 16)}:00Z`);
+}
+/** A position older than this cannot describe live work: it is a copy's own validity (six hours). */
+export const COMPANY_SEO_CYCLE_MAX_MS = 6 * 60 * 60_000;
 /**
  * BUG-8241 (2 Jan 2027): a run is bounded by wall clock as well as by count. At 180 identities, 2 at a time and 12 s
  * each plus the abandon grace, a worst-case run is 180 / 2 x 14 s = 21 minutes - longer than the Worker cron's
@@ -132,18 +164,28 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
   const enabled = deps.enabled ?? (() => COMPANY_SEO_ENABLED);
   const clock = deps.clock ?? Date.now;
   const budgetMs = deps.budgetMs ?? COMPANY_SEO_REFRESH_BUDGET_MS;
-  return async ({ nowMs }) => {
+  return async ({ nowMs, windowKey, resumeFrom }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     // BUG-8241: the wall-clock pot starts before the queue reads, so a slow setup eats the budget too.
     const startedAt = clock();
     const deadlineAt = startedAt + budgetMs;
     const store = deps.store();
+    // JOBS-tick-budget (2 Jan 2027): a cycle, not a run. The recorded position names the cycle it belongs to and how
+    // many copies that cycle has already taken, so a resumed run finishes the cycle it started rather than spending
+    // another full batch; a cycle that is finished, missing or stale starts again from the top.
+    const prior = parseCompanySeoPosition(resumeFrom);
+    const priorStartMs = prior === undefined ? Number.NaN : cycleStartMs(prior.cycle);
+    const continuing = prior !== undefined && Number.isFinite(priorStartMs) && nowMs >= priorStartMs && nowMs - priorStartMs < COMPANY_SEO_CYCLE_MAX_MS;
+    const cycle = continuing ? prior.cycle : windowKey;
+    const alreadyDone = continuing ? prior.done : 0;
+    const cap = Math.max(0, COMPANY_SEO_REFRESH_BATCH - alreadyDone);
+    if (cap === 0) return { processed: 0, failed: 0, notes: [`cycle ${cycle} already took its ${COMPANY_SEO_REFRESH_BATCH} copies; this run starts a new one`] };
     // COMPANY-seo-expiring-soon: expiry first, demand second. A copy inside the horizon is the only
     // thing that matters at that moment - the sitemap drops an expired row the moment it expires - so those rows lead
     // the batch in expiry order and demand ranks what is left. The horizon read includes the already-lapsed rows, so
     // #7913's guarantee is kept; a store without it falls back to the lapsed-only read, and then to nothing.
     const expiring: CompanySeoRefreshExpiring[] = store.listRefreshExpiring
-      ? await store.listRefreshExpiring(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS)
+      ? await store.listRefreshExpiring(COMPANY_SEO_REFRESH_EXPIRING_MAX, nowMs, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS)
       : store.listRefreshExpired
         ? (await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs)).map(domain => ({ domain, expiresAtMs: nowMs }))
         : [];
@@ -154,7 +196,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // demanded page fell outside the 25-item batch, so neither the comment nor the test described the code).
     const candidates = store.listRefreshCandidates
       ? await store.listRefreshCandidates(COMPANY_SEO_REFRESH_CANDIDATES, nowMs)
-      : await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);
+      : await store.listRefreshDue(cap, nowMs);
     // The queue-depth line, in the shape that makes the mismatch visible without sampling: how deep the queue is, what
     // the batch is, what the document claims, and the cycle that implies. `atLeast` because the window is capped.
     if (candidates.length >= COMPANY_SEO_REFRESH_BATCH) {
@@ -176,27 +218,27 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     let due: string[];
     if (deps.demandOf && candidates.length > 0) {
       try {
-        due = orderRefreshQueue(candidates, await deps.demandOf(candidates, nowMs), COMPANY_SEO_REFRESH_BATCH);
+        due = orderRefreshQueue(candidates, await deps.demandOf(candidates, nowMs), cap);
       } catch {
         // A demand read that fails must not stop the refresh: the queue falls back to the order it arrived in.
-        due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+        due = candidates.slice(0, cap);
       }
     } else {
-      due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+      due = candidates.slice(0, cap);
     }
     // COMPANY-seo-expiring-soon: the rows inside the horizon lead the batch in expiry order, soonest
     // first, deduplicated against the demand-ranked candidates, which fill the remaining slots; uninventoried listed
     // companies fill any last slots. Expiry is not a tiebreak here: a copy about to lapse outranks a high-demand copy
     // refreshed ten minutes ago, because only the first one is about to disappear from the sitemap.
-    const expiringFirst = Array.from(new Set(expiring.map(row => row.domain))).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const expiringFirst = Array.from(new Set(expiring.map(row => row.domain))).slice(0, cap);
     const expiringSet = new Set(expiringFirst);
     const picked = [...expiringFirst];
     for (const domain of due) {
-      if (picked.length >= COMPANY_SEO_REFRESH_BATCH) break;
+      if (picked.length >= cap) break;
       if (!expiringSet.has(domain)) picked.push(domain);
     }
-    const missing = picked.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - picked.length) : [];
-    const domains = Array.from(new Set([...picked, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const missing = picked.length < cap ? await deps.listUninventoried(cap - picked.length) : [];
+    const domains = Array.from(new Set([...picked, ...missing])).slice(0, cap);
     if (domains.length === 0) return { processed: 0, failed: 0 };
     const view = await deps.loadDirectory();
     const resolve = createCompanySeoResolver(view.records);
@@ -228,10 +270,12 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     };
     // BUG-8241: stop starting new identities once the pot is spent and leave the rest queued and still due; an item
     // already in flight finishes within its own 12 s deadline plus the abandon grace.
+    let attempted = 0;
     let stoppedOnBudget = false;
     const nextDomain = (): string | undefined => {
       if (queue.length === 0) return undefined;
       if (clock() >= deadlineAt) { stoppedOnBudget = true; return undefined; }
+      attempted += 1;
       return queue.shift();
     };
     const worker = async () => {
@@ -264,9 +308,15 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     }
     for (const { domain, result } of failedDomains) notes.push(`failed: ${domain} (${result})`);
     const boundedNotes = notes.slice(0, 20).map(line => line.slice(0, 300));
+    // JOBS-tick-budget: what is left in the queue is work for a later run, and this is the record of it. A run that
+    // emptied the queue records no position, which clears the cycle for the next one. The capacity verdict and the
+    // cursor travel together: a run that stopped on capacity still says where it got to.
+    const more = queue.length > 0;
+    const cursor = more ? formatCompanySeoPosition({ done: alreadyDone + attempted, cycle }) : undefined;
     return {
       processed, failed: overCapacity ? 1 : 0, itemFailures,
       ...(capacityError !== undefined ? { firstError: capacityError } : firstError === undefined ? {} : { firstError }),
+      ...(cursor === undefined ? {} : { cursor, hasMore: true }),
       ...(boundedNotes.length ? { notes: boundedNotes } : {}),
     };
   };

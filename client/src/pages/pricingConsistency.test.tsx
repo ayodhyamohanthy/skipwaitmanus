@@ -35,7 +35,7 @@ const offer = { onSale: true, memberPlan: null, plans: PLAN_FAMILY.map(plan => (
 const sales = { offer: { status: "ready", offer }, book: "USD", buying: null, failure: null, buyPlan: vi.fn(), buyReferrals: vi.fn() };
 
 describe("every pricing surface reads one source and says the same true thing", () => {
-  it("states the deployed sale state: banded plans on, legacy packs paused, a verified card on the free allowance", () => {
+  it("states the deployed sale state: banded plans on, legacy packs paused, a free first request with no card", () => {
     expect(BANDED_SALES_ON).toBe(true);
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     expect(PLANS_ON_SALE_LINE).toMatch(/on sale/);
@@ -47,7 +47,7 @@ describe("every pricing surface reads one source and says the same true thing", 
     expect(publicRoute("/pricing")?.description).toBe(PRICING_PAGE_DESCRIPTION);
   });
 
-  it("/plans sells the banded plans and asks for a verified card on the free allowance", () => {
+  it("/plans sells the banded plans and states the free first request needs no card", () => {
     render(<PlansV2 book="USD" sales={sales as never} />);
     // The released early bird offer changes the on-sale CTA from Buy to Claim (D-474, D-477).
     const cta = EARLY_BIRD_OFFER_ENABLED ? "Claim" : "Buy";
@@ -56,8 +56,8 @@ describe("every pricing surface reads one source and says the same true thing", 
     expect(screen.getByRole("link", { name: "Apply" })).toBeTruthy();
     expect(screen.queryByText("Checkout not switched on yet")).toBeNull();
     const free = screen.getByRole("region", { name: "Free" });
-    expect(free.textContent).toMatch(/verified card/i);
-    expect(free.textContent).not.toMatch(/no card needed/i);
+    expect(free.textContent).toMatch(/no card/i);
+    expect(free.textContent).not.toMatch(/verified card/i);
   });
 
   it("/pricing and /premium say the same thing and point to /plans", () => {
@@ -66,7 +66,7 @@ describe("every pricing surface reads one source and says the same true thing", 
     expect(container.textContent).toContain(EXTRA_REFERRALS_SALE_LINE);
     expect(container.textContent).toContain(LEGACY_PACKS_PAUSED_LINE);
     expect(container.textContent).toContain(FREE_ALLOWANCE_LINE);
-    expect(container.textContent).toMatch(/verified card/i);
+    expect(container.textContent).toMatch(/no card/i);
     expect(container.textContent).not.toMatch(/Checkout is not switched on|not switched on yet/i);
     cleanup();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
