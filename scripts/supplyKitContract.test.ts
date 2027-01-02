@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
+import { FIRST_REQUEST_FREE_SHORT, FREE_ALLOWANCE_LINE, FREE_ASKS_CHIP } from "../shared/moneyCopy";
 import { REVERIFY_DAYS } from "../shared/reverify";
 
 /**
@@ -110,7 +110,7 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
     expect(text).toContain(FREE_ALLOWANCE_LINE);
     // FIRST-REQUEST-FREE: the chip ends with a full stop now, so the join is a space rather than a semicolon.
     expect(text).toContain(`${FREE_ASKS_CHIP} Extra referral requests use your balance.`);
-    expect(text).toContain(SHORT);
+    expect(text).toContain(FIRST_REQUEST_FREE_SHORT);
     expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
     expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
     expect(text).not.toContain("Three referrals a month at any level are free");

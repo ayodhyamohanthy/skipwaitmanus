@@ -19,7 +19,7 @@
 // Money lines follow D-173/D-180: every one with a shared/moneyCopy.ts export is
 // imported, never retyped (D-063, D-134). The carry-over answer reads its rules
 // from shared/planFamily.ts flags (HELP-plan-carryover-truth, see below).
-import { ASK_COST_SENTENCE, CREDIT_RULE, MONEY_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, MONEY_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 import { FREE_PLAN } from "@shared/planCatalog";
 import { FREE_ALLOWANCE_NO_CARRY_FORWARD, PAID_CREDITS_NEVER_EXPIRE } from "@shared/planFamily";
@@ -42,7 +42,7 @@ export function openRequestsAnswer(noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): s
 
 export const HELP_ANSWERS: ReadonlyArray<HelpAnswer> = [
   // D-063: the money sentence, then the credit rule exactly as the ledger keeps it.
-  { category: "Asking", question: "Does asking for a referral cost anything?", answer: `${ASK_COST_SENTENCE} ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}` },
+  { category: "Asking", question: "Does asking for a referral cost anything?", answer: `${FREE_ASKS_CHIP} ${CREDIT_RULE} ${REFERRER_MONEY_SENTENCE}` },
   { category: "Asking", question: "How many referral requests can I have open?", answer: openRequestsAnswer() },
   // D-174: with the ask clocks off nothing expires, so the question and its answer change together.
   ASK_NO_EXPIRY_ENABLED

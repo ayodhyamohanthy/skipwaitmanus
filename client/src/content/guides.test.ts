@@ -72,7 +72,7 @@ describe("REFERRAL_REFUND_RULES states the live no-expiry rule (D-31000000)", ()
 
   it("keeps the rest of the refund-rules guide and every other guide unchanged", () => {
     const text = JSON.stringify(GUIDES);
-    expect(text).toContain("On skipwait.me, your first referral request is free, no card, and a verified card starts the monthly allowance.");
+    expect(text).toContain("On skipwait.me, your first referral request is free, no card, and extra requests use your balance.");
     expect(text).toContain("One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet.");
     expect(GUIDES.map(guide => guide.route)).toContain("/referral-refund-rules");
   });
