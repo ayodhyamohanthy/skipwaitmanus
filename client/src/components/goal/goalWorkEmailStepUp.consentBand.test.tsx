@@ -40,6 +40,14 @@ const BAND_GAP = `max-gdesk:gap-[max(0px,calc(1.25rem-${BAND}))]`;
 const BAND_HEAD_GAP = `max-gdesk:gap-[max(0px,calc(0.5rem-${BAND}))]`;
 /** The scroll margin every primary control pays so `scrollIntoView({ block: "nearest" })` leaves it above the card. */
 const BAND_SCROLL = `max-gdesk:scroll-mb-[calc(0.75rem+${BAND})]`;
+/** REFER-stepup-band (live first-paint leg, D-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999998):
+ * the live consent band is 197px at 390x844 on /referrer-setup, so the form gap and the field's inner gap
+ * collapse by the band too (0-band keeps today's 16px and 8px). */
+const BAND_FORM_GAP = `max-gdesk:gap-[max(0px,calc(1rem-${BAND}))]`;
+const BAND_FIELD_GAP = `max-gdesk:[&_[data-testid=goal-field]]:gap-[max(0px,calc(0.5rem-${BAND}))]`;
+/** The heading and body line-height collapse toward their readable minimum by the band (0px band keeps today's 28px / 24px). */
+const BAND_HEADING_LEADING = `max-gdesk:leading-[max(1.25rem,calc(1.75rem-${BAND}))]`;
+const BAND_BODY_LEADING = `max-gdesk:leading-[max(1.25rem,calc(1.5rem-${BAND}))]`;
 
 const SENT: Reply = { status: 200, body: { sent: true, challengeId: "c".repeat(43), expiresAt: "2026-10-30T10:10:00.000Z" } };
 
@@ -69,6 +77,12 @@ describe("consent band on the in-session work-email step-up", () => {
 
     const header = screen.getByRole("heading", { name: /Confirm you still work at Acme with a code/ }).parentElement;
     expect(header?.className).toContain(BAND_HEAD_GAP);
+    const heading = screen.getByRole("heading", { name: /Confirm you still work at Acme with a code/ });
+    expect(heading.className).toContain(BAND_HEADING_LEADING);
+    expect(screen.getByText(/Your requests and history stay as they are/).className).toContain(BAND_BODY_LEADING);
+    const form = send.closest("form") as HTMLElement | null;
+    expect(form?.className).toContain(BAND_FORM_GAP);
+    expect(form?.className).toContain(BAND_FIELD_GAP);
 
     fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "ref@acme.com" } });
     fireEvent.click(send);
@@ -92,5 +106,8 @@ describe("consent band on the in-session work-email step-up", () => {
 
     const header = screen.getByRole("heading", { name: "Confirm you still work at Acme." }).parentElement;
     expect(header?.className).toContain(BAND_HEAD_GAP);
+    const heading = screen.getByRole("heading", { name: "Confirm you still work at Acme." });
+    expect(heading.className).toContain(BAND_HEADING_LEADING);
+    expect(screen.getByText(/We'll email a one-click link/).className).toContain(BAND_BODY_LEADING);
   });
 });

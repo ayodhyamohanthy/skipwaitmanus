@@ -52,3 +52,4 @@ On origin/main `5c8843898a`: `listRefreshDue(180, NOW)` rejects "Invalid company
 ## Status
 
 - SEO-refresh-due: todo — registered by CEO review (D-085, D-515) on origin/main `5c8843898a`, 2 Jan 2027; packet and row only, no runtime change yet.
+- SEO-refresh-due: in progress — DeepSeek · d791 — 2027-01-02 — branch agent/queue/seo-refresh-due
