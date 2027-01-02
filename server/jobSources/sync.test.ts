@@ -30,9 +30,13 @@ import {
 } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-// POOL-split (1 Jan 2027): the catalog store opens the jobs' pool, so the mock answers for that export too - the same
-// fake database, because these tests are about the store's behaviour, not about which pool served it.
-vi.mock("../db", () => ({ getDb: database.getDb, getJobDb: () => database.getDb() }));
+
+// INJECT-db (2 Jan 2027): the store takes its pool as a parameter, so this file hands it the in-memory database and
+// mocks nothing about which pool served the read. Before this, each file carried its own ../db mock with an export list
+// that had to be widened every time the store reached for another one.
+const openStore = (options: { writeChunk?: number } = {}) =>
+  createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
+
 beforeEach(() => database.getDb.mockReset());
 
 const verified: CatalogSourceRow = { id: 7, companyId: 3, provider: "greenhouse", boardToken: "stripe", status: "verified" };
@@ -252,7 +256,7 @@ describe("conditional source refresh", () => {
     const job = { id: 33, companyId: source.companyId, sourceId: source.id, externalId: "keep", title: "Keep me", lastSeenAt: lastFetchedAt, lastFullReadAt: now, closedAt: null };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const rows = await store.loadSources(now);
     expect(rows[0]).toMatchObject({ etag: source.etag, lastCount: 17 });
     const jobsBefore = structuredClone(fixture.rows(catalogJobs));
@@ -273,7 +277,7 @@ describe("conditional source refresh", () => {
     };
     const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const rows = await store.loadSources(now);
     const fetchImpl = vi.fn(async () => new Response(null, { status: 304 }));
     expect(await syncOneSource(rows[0], store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 17 });
@@ -289,7 +293,7 @@ describe("conditional source refresh", () => {
     const before = new Date("2026-12-01T00:00:00Z");
     const fixture = createInMemoryDrizzle([[companyJobSources, [{ ...source, createdAt: before, updatedAt: before }]], [catalogJobs, []]]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const fetchImpl = async () => new Response(JSON.stringify({ jobs: [{
       id: 1, title: "Field role", location: { name: "Remote in the US, Canada" },
       absolute_url: "https://boards.greenhouse.io/stripe/jobs/1",
@@ -306,7 +310,7 @@ describe("conditional source refresh", () => {
       { id: 3, sourceId: source.id, externalId: "removed", title: "Closed opening", lastSeenAt: before, closedAt: null },
     ]]]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     expect(await syncOneSource(source, store, now, okFetch)).toEqual({ ok: true, closed: 1, count: 2 });
     expect(fixture.rows(catalogJobs).find(job => job.externalId === "1")).toMatchObject({ title: "Software Engineer", lastSeenAt: now, closedAt: null });
     expect(fixture.rows(catalogJobs).find(job => job.externalId === "2")).toMatchObject({ title: "Product Manager", lastSeenAt: now });
@@ -364,7 +368,7 @@ describe("catalog refresh at index scale (SEARCH-jobs-index)", () => {
       source(8, "verified", 55 * 60_000), source(9, "verified", 10 * 60_000),
     ]]]);
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     const due = await store.loadSources(T);
     // Board 9 was read 10 minutes ago and waits for the next hour; board 4 failed 2 hours ago and waits 20.
     expect(due.map(row => row.id)).toEqual([3, 5, 1, 7, 2, 8]);
