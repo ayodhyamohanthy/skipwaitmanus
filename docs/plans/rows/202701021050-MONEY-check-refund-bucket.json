@@ -1,0 +1,21 @@
+{
+  "id": "MONEY-check-refund-bucket",
+  "title": "The D-065 wallet audit reports a false purchased-balance mismatch after a provider full refund or an admin credit revocation, and the credits ledger shows those rows with no bucket: applyChargebeePaymentRefund (server/db.ts:7795) debits tokenBalances.balance and writes admin_adjustment source payment_refund (:7859), revokeCreditedPaymentCredits (:7661) debits balance and writes admin_adjustment source payment_credit_revocation (:7677), while auditLedgerWallets (:5293) counts only source purchased_balance or legacy source-less kinds in the purchased bucket, so purchased!==wallet.balance (:5296) fires in getFullCreditLedgerAudit/daily money check findings (:2009-2010) and bucketOfLedgerRow (shared/creditSpend.ts:69-74) returns null for both sources; include both sources in the purchased-bucket sum and map both (kind, source) pairs to purchased",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-refund-bucket.md",
+  "tier": 2,
+  "lane": "money-check-refund-bucket",
+  "branch": "agent/queue/money-check-refund-bucket",
+  "status": "todo",
+  "syncedTo": "D-4300",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/db.ts",
+    "shared/creditSpend.ts",
+    "server/db.creditLedger.test.ts",
+    "docs/plans/MONEY-check-refund-bucket.md",
+    "docs/plans/rows/202701021050-MONEY-check-refund-bucket.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the money and funnel numbers: D-018 panel, D-054 analytics, D-065 money check), 2 Jan 2027, origin/main 6ebd5c271a; live API 5b2cb6eabf; code and live probes read. Evidence: applyChargebeePaymentRefund (server/db.ts:7795, called from the Chargebee webhook server/chargebeeRoutes.ts:696-699, wired server/_core/index.ts:834) on a full refund sets paymentFulfillments.status=refunded, debits tokenBalances.balance by row.tokenCount and inserts tokenTransactions tokenCount -row.tokenCount, kind admin_adjustment, source payment_refund, referenceType payment_fulfillment, referenceId String(row.id), idempotencyKey payment-refund-<id> (:7859). revokeCreditedPaymentCredits (:7661, route POST /api/admin/payments/review/:paymentId/revoke-credits server/privateReferralRoutes.ts:2508-2521) debits balance and inserts the same shape with source payment_credit_revocation (:7677). auditLedgerWallets (server/db.ts:5290) purchased sum at :5293 counts source===purchased_balance or legacy kinds with no source, so both negative sourced rows are excluded while wallet.balance was debited -> purchased!==wallet.balance (:5296) -> false purchased_balance mismatch in getFullCreditLedgerAudit (:5337-5356, auditWallets server/dailyMoneyCheck.ts:147,1970, finding :2009-2010) and getCreditLedgerAudit (:5316). bucketOfLedgerRow (shared/creditSpend.ts:69-74) returns null for both pairs so listCreditLedger (server/db.ts:7257) shows bucket null (creditLedgerEntrySchema shared/creditLedger.ts:115-123) although spendableBuckets treats wallet.balance as purchased (shared/creditSpend.ts:53-58); the refund-review writer uses source purchased_balance (server/db.paymentReview.test.ts:115) and reconciles. payment_credit_revocation occurs only at server/db.ts:7677; payment_refund only at :7859 plus display map server/adminBillingLedger.ts:54. Live probes: GET /api/credits/ledger 401; POST /api/admin/payments/review/1/revoke-credits 403. No row, decision or open PR covers these two sources; PR #8221 (MONEY-check-invite-rewards) changes the same predicate/bucket function for action_gated_reward and admin_recovery only, so build on main after it lands and extend rather than replace."
+}

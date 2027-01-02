@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-8241",
+  "title": "Verify the merged company-seo-refresh fix (PR #8261, merge c8c34641d8) on the live release and close open P0 bug issue #8241, which has no live-qa-key or closure carrier (D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-8241.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-8241",
+  "branch": "agent/queue/qa-close-fixed-8241",
+  "status": "todo",
+  "syncedTo": "D-4015",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/qa-close-fixed-8241.md",
+    "docs/plans/QA-close-fixed-8241.md",
+    "docs/plans/rows/202701021101-QA-close-fixed-8241.json"
+  ],
+  "note": "Refs #8241\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main 2cd45e47db5bce0e17fdcc94a96e6d9a82025340. Evidence: issue #8241 (bug,automated, opened 2027-01-02T08:23:09Z, no live-qa-key, so scripts/qa-file-bugs.mjs never auto-closes it) records that live release light 6 has been red since about 07:00 UTC: GET https://skipwait.me/api/health/jobs answered ok:false, 16 jobs overdue at 07:32 UTC (company-seo-refresh and every main-tick job after it), company-seo-refresh overdue at 08:17 UTC; the 06:04 UTC run recorded no outcome (settled abandoned 06:30:28) and the 08:06:03-08:06:04 run failed with `limit must be 1..25`, so the 14 jobs after it did not run in the 05:00/06:00 ticks. The fix merged: PR #8261 (merge c8c34641d822b482e69a25654bc4b995cecd3ff1, head f31f3b4f8cb4a3fece70aa59e0190f4b21964134, 2027-01-02T10:04:43Z) sets COMPANY_SEO_UNINVENTORIED_LIMIT_MAX = 200 (server/companySeoDirectory.ts:114, RangeError :122), COMPANY_SEO_REFRESH_BUDGET_MS = 5 * 60_000 with the bounded note (server/companySeoRefresh.ts:53,215) and moves company-seo-refresh to the :30 sweeps tick (server/scheduledJobRegistry.ts:277-283; shared/jobsTick.ts:23-28), pinned by server/companySeoRefresh.test.ts:75,90,106 and server/scheduledJobsWorker.test.ts:200. The issue-derived BUG-8241 row shows done when PR #8261 closed; no row, packet, decision or open PR tracks verifying the fix on the live release or closing #8241. Live today: API /api/health/ready and web meta git-commit both 5b2cb6eabff9c4207d8f6b41eb8bf94524052576 (git merge-base --is-ancestor c8c34641d8 5b2cb6eabf is false) and /api/health/jobs answered ok:true with no overdue jobs at 11:00 UTC. Fix per packet docs/plans/QA-close-fixed-8241.md: confirm the live release contains c8c34641d8, read /api/health/jobs after the first :30 sweeps tick on it, write docs/qa/qa-close-fixed-8241.md, and close #8241 with one evidence comment (or leave open naming the failing read); docs/QA only, no code change."
+}
