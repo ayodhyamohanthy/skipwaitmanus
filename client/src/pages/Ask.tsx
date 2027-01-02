@@ -123,7 +123,11 @@ export default function Ask() {
   const authPending = !isLoaded;
   return (
     <GoalAppShell active="find" pageTitle="Ask for a referral">
-      <div data-skipwait-screen="ask" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
+      {/* CONSENT-320-ask-how: on a first-visit 320x568 phone the pinned cookie notice covers the job-link
+          field 100%; the phone top spacing, heading/form margins and card padding collapse by the published
+          band (--sw-consent-height) so the field clears it on first paint, while a stored choice (0px band) and
+          desktop keep today's spacing exactly. */}
+      <div data-skipwait-screen="ask" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-6">
         <Link href={company ? `/explore/${company.slug}` : "/explore"} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
           <ArrowLeft aria-hidden="true" className="size-4" />{company ? company.name : "All companies"}
         </Link>
@@ -145,12 +149,12 @@ export default function Ask() {
           </div>
         ) : (
           <>
-            <header className="mt-6">
+            <header className="mt-6 max-gdesk:mt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))]">
               <h1 className="wrap-anywhere text-g-display text-g-ink">{goalLine}</h1>
               {composer.context ? <p className={`mt-1 text-g-meta text-g-ink-3 ${composer.discoveredCompany ? "wrap-anywhere" : "truncate"}`}>{composer.context}</p> : null}
             </header>
 
-            <div className="mt-5 grid gap-2">
+            <div className="mt-5 grid gap-2 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))]">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
               {company && companyPresence === "none" ? (
                 <>
@@ -179,9 +183,9 @@ export default function Ask() {
                 )}
               </div>
             ) : null}
-            <SkippyEntry className="mt-3" />
+            <SkippyEntry className="mt-3 max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]" />
 
-            <div className="mt-8 grid gap-6">
+            <div className="mt-8 grid gap-6 max-gdesk:mt-[max(0px,calc(2rem-var(--sw-consent-height,0px)))]">
               <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} authPending={authPending} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
@@ -255,7 +259,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
   return (
-    <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4">
+    <div className="grid gap-6 rounded-g-popover border border-g-hairline bg-g-surface p-5 max-gdesk:p-4 max-gdesk:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[calc(1rem+var(--sw-consent-height,0px))]">
       <div className="grid gap-2">
         <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">{isJobsListPreview(composer.jobLinkPreview) ? "01 · Jobs list" : "01 · Official job posting"}</p>
         <GoalField
@@ -267,6 +271,7 @@ function AskFields({ composer, company, companies, getToken, authPending }: { co
           <GoalTextInput
             id={linkId}
             data-ask-send-field="link"
+            className="max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]"
             type="url"
             inputMode="url"
             autoCapitalize="none"
