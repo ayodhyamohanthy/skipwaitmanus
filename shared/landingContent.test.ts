@@ -122,8 +122,8 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
 describe("PRICING_CATEGORY_SUMMARY states the verified-card free allowance (D-400000)", () => {
   it("carries the verified-card condition while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    expect(PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; referral requests come with a free monthly allowance with a verified card, and paid plans add more.");
-    expect(PRICING_CATEGORY_SUMMARY).toContain("with a verified card");
+    expect(PRICING_CATEGORY_SUMMARY).toBe("skipwait.me is a job referral platform; your first referral request is free, no card, and paid plans add more.");
+    expect(PRICING_CATEGORY_SUMMARY).toContain("no card");
     expect(PRICING_CATEGORY_SUMMARY).not.toContain("free monthly allowance,");
   });
 

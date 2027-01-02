@@ -106,10 +106,10 @@ describe("the D-064 supply sprint kit states live product truth (D-814)", () => 
   // states the verified-card condition production requires, tied to the shared money copy.
   it("states the verified-card condition on the free allowance in every kit money place", () => {
     const text = kit();
-    expect(FREE_ALLOWANCE_LINE).toContain("with a verified card");
+    expect(FREE_ALLOWANCE_LINE).toContain("no card");
     expect(text).toContain(FREE_ALLOWANCE_LINE);
     expect(text).toContain(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
-    expect(text).toContain("Three referrals a month at any level with a verified card are free");
+    expect(text).toContain(SHORT);
     expect(text).not.toContain("3 free referrals every month at any level; extra referral requests use the balance.");
     expect(text).not.toContain("3 free referrals every month; extra referral requests use your balance.");
     expect(text).not.toContain("Three referrals a month at any level are free");

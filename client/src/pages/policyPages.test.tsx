@@ -26,7 +26,7 @@ beforeAll(async () => { await import("./goal/settings/GoalSettings"); });
 
 
 // Independent literal, not MONEY_SENTENCE imported as its own oracle.
-const EXPECTED_ALLOWANCE_COST = "3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.";
+const EXPECTED_ALLOWANCE_COST = "First referral request free, no card. Add a card when you want more. Referrers are never paid and never ask you for money.";
 const noBlanketReferralPromise = (text: string) => text.replace(EXPECTED_ALLOWANCE_COST, "");
 
 const { getToken, queryClient } = vi.hoisted(() => ({
@@ -146,7 +146,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getByText(/No money, gifts, or favours — before or after\. Seekers: if anyone asks for payment, report it\./)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText("Never pay a referrer, and never ask a seeker for money.")).toBeTruthy();
-    expect(screen.getByText("3 free referrals every month with a verified card; extra referral requests use your balance. Referrers are never paid and never ask you for money.")).toBeTruthy();
+    expect(screen.getByText("First referral request free, no card. Add a card when you want more. Referrers are never paid and never ask you for money.")).toBeTruthy();
     expect(FREE_PLAN.creditsPerMonth).toBe(3);
     expect((document.body.textContent ?? "").split(EXPECTED_ALLOWANCE_COST)).toHaveLength(2);
     expect(noBlanketReferralPromise(document.body.textContent ?? "")).not.toMatch(/Referrals are free|free referrals|unlimited (?:free )?(?:referrals?|requests?)|guaranteed? referrals?/i);
@@ -326,7 +326,7 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
   it("About states the live on-sale plans and extra referrals, legacy packs paused, and never says credit", () => {
     const { container: about } = render(<About />);
     const text = about.textContent ?? "";
-    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(text).toContain("First referral request free, no card. Add a card when you want more.");
     expect(text).toContain("Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application.");
     expect(text).toContain("Extra referrals can be bought for the referral levels your plan covers, with volume discounts.");
     expect(text).toContain("Legacy referral packs are paused, and referral requests already bought still work.");
@@ -389,13 +389,13 @@ describe("public reading pages give phone links a 44px hit area (D-9996)", () =>
 });
 
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {
-  it("/pricing states 3 free referrals a month at any level with a verified card, and contains no credit/ask in its free line", () => {
+  it("/pricing states the free first referral request with no card, and contains no credit/ask in its free line", () => {
     render(<Pricing />);
     const freeSection = screen.getByRole("heading", { name: "Free" }).closest("section")!;
-    expect(freeSection.textContent).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeSection.textContent).toContain("First referral request free, no card. Add a card when you want more.");
     expect(freeSection.textContent).toMatch(/verified card/i);
     const freeLine = freeSection.querySelector("p")?.textContent ?? "";
-    expect(freeLine).toBe("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeLine).toBe("First referral request free, no card. Add a card when you want more.");
     expect(freeLine).not.toMatch(/\bcredits?\b/i);
     expect(freeLine).not.toMatch(/\basks?\b/i);
     cleanup();

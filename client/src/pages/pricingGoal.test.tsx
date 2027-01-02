@@ -91,7 +91,7 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     render(<Pricing />);
     const text = pageText();
     expect(text).toContain(FREE_ALLOWANCE_LINE);
-    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(text).toContain("First referral request free, no card. Add a card when you want more.");
     expect(text).toContain("verified card");
     expect(text).toContain(PLANS_ON_SALE_LINE);
     expect(text).toContain(EXTRA_REFERRALS_SALE_LINE);

@@ -4,31 +4,32 @@ import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "../../../shared/planFamil
 import { ASK_NO_EXPIRY_ENABLED } from "../../../shared/askNoExpiry";
 
 // MONEY-free-card-claims-guides-remaining (D-450000, D-150000, D-219 (3), D-079, D-1259): production unlocks the
-// free allowance only after a verified card, so every English free-allowance claim carries "with a verified card"
+// FIRST-REQUEST-FREE (2 Jan 2027): no English claim may say a card is needed for the first referral request, and the old
+// carded-allowance wording is gone rather than reworded around.
 // while the production mirror requires it; with the mirror off the copy reverts byte-for-byte to today's wording.
 describe("English guides state the verified-card free allowance (D-450000)", () => {
   const claims = [
-    "Sending a referral request needs a seeker account, and you get a free monthly allowance of requests with a verified card.",
-    "No referral or interview is guaranteed. There is a free monthly allowance of requests with a verified card.",
-    "skipwait.me gives a free monthly allowance of referral requests with a verified card, and paid plans add more.",
+    "Sending a referral request needs a seeker account, and your first referral request is free, no card.",
+    "No referral or interview is guaranteed. Your first referral request is free, no card.",
+    "skipwait.me gives you your first referral request free, no card, and paid plans add more.",
   ];
 
   it("carries the condition on every free-allowance claim while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
     const text = JSON.stringify(GUIDES);
     for (const claim of claims) expect(text, claim).toContain(claim);
-    expect(text).not.toMatch(/free monthly allowance of (?:requests|referral requests)(?! with a verified card)/);
+    expect(text).not.toMatch(/free monthly allowance/i);
   });
 
   it("keeps the rest of each sentence, the links and the no-guarantee line unchanged", () => {
     const text = JSON.stringify(GUIDES);
-    expect(text).toContain("Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and you get a free monthly allowance of requests with a verified card.");
-    expect(text).toContain("Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. There is a free monthly allowance of requests with a verified card.");
-    expect(text).toContain("skipwait.me gives a free monthly allowance of referral requests with a verified card, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page.");
+    expect(text).toContain("Many jobs shown come from companies' own careers sites. Sending a referral request needs a seeker account, and your first referral request is free, no card.");
+    expect(text).toContain("Referrers are never paid, and nobody can buy a referral. No referral or interview is guaranteed. Your first referral request is free, no card.");
+    expect(text).toContain("skipwait.me gives you your first referral request free, no card, and paid plans add more. Referrers are never paid, and nobody can buy a referral. Current prices are on the pricing page.");
     expect(text).toContain("whether a free monthly allowance is offered");
   });
 
-  it("reverts to byte-for-byte old wording when the mirror is off", async () => {
+  it("no longer depends on the card mirror, because the first request needs no card", async () => {
     const onText = JSON.stringify(GUIDES);
     vi.resetModules();
     vi.doMock("../../../shared/planFamily", async importOriginal => ({
@@ -38,11 +39,11 @@ describe("English guides state the verified-card free allowance (D-450000)", () 
     try {
       const mod = await import("./guides");
       const offText = JSON.stringify(mod.GUIDES);
-      expect(offText).toBe(onText.split(" with a verified card").join(""));
-      expect(offText).toContain(claims[0].replace(" with a verified card", ""));
-      expect(offText).toContain(claims[1].replace(" with a verified card", ""));
-      expect(offText).toContain(claims[2].replace(" with a verified card", ""));
-      expect(offText).not.toContain("verified card");
+      // FIRST-REQUEST-FREE (2 Jan 2027): the guides state the first request is free with no card, which is true with the
+      // card gate on or off, so the flag no longer changes a word of them.
+      expect(offText).toBe(onText);
+      for (const claim of claims) expect(offText).toContain(claim);
+      expect(offText).not.toMatch(/verified card/i);
     } finally {
       vi.doUnmock("../../../shared/planFamily");
       vi.resetModules();
@@ -69,7 +70,7 @@ describe("REFERRAL_REFUND_RULES states the live no-expiry rule (D-31000000)", ()
 
   it("keeps the rest of the refund-rules guide and every other guide unchanged", () => {
     const text = JSON.stringify(GUIDES);
-    expect(text).toContain("On skipwait.me, 3 free referrals every month with a verified card; extra referral requests use your balance.");
+    expect(text).toContain("On skipwait.me, First referral request free, no card. Add a card when you want more.");
     expect(text).toContain("One limit stated plainly: skipwait.me does not promise that a referral will happen, and a request nobody has picked up is not one yet.");
     expect(GUIDES.map(guide => guide.route)).toContain("/referral-refund-rules");
   });

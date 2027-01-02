@@ -96,7 +96,7 @@ describe("truthful catalog-derived early bird copy", () => {
 
   it("qualifies the catalog's monthly allowance at every level", () => {
     expect(EARLY_BIRD_OFFER_COPY.freeAllowance).toContain(`${FREE_REFERRALS_PER_MONTH} free referrals every month at any level`);
-    expect(EARLY_BIRD_OFFER_COPY.freeAllowance.includes("with a verified card")).toBe(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD);
+    expect(EARLY_BIRD_OFFER_COPY.freeAllowance.includes("Add a card when you want more")).toBe(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD);
     expect(EARLY_BIRD_OFFER_COPY.freeAllowance.includes("no carry-forward")).toBe(FREE_ALLOWANCE_NO_CARRY_FORWARD);
     expect(EARLY_BIRD_OFFER_COPY.summary).toContain(EARLY_BIRD_OFFER_COPY.freeAllowance);
   });

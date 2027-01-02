@@ -17,7 +17,6 @@ import {
   BAND_LEVELS,
   FOUNDING_TERMS,
   FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
-  FREE_REFERRALS_PER_MONTH,
   LEVEL_DISPLAY_NAME,
   PLAN_FAMILY,
   TOPUP_PRICE,
@@ -72,7 +71,7 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
 }
 
 function FreePlanLink() {
-  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>;
+  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with your first request free</Link>;
 }
 
 const freeCardSummary = z.object({
@@ -122,10 +121,10 @@ function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSale
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">Free</h2>
       <p className="mt-1 text-g-badge text-g-ink-2 gdesk:text-g-small">
-        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? "verified card required" : "no card needed"}
+        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · "no card for your first request"
       </p>
       <p className="mt-1.5 border-t border-g-hairline pt-1.5 text-g-badge text-g-ink-2">
-        {FREE_REFERRALS_PER_MONTH} free referrals every month.
+        Your first referral request is free.
       </p>
       <div className="mt-auto pt-2">
         {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? <FreePlanAction sales={sales} /> : <FreePlanLink />}
@@ -214,7 +213,7 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
   const howId = useId();
   const [howOpen, setHowOpen] = useState(false);
   const maxDiscount = VOLUME_DISCOUNTS[VOLUME_DISCOUNTS.length - 1];
-  const planIntroduction = `Every account starts with ${FREE_ALLOWANCE_EVERY_MONTH}. Plans add monthly referrals inside a band of referrer levels.`;
+  const planIntroduction = `${FREE_ALLOWANCE_EVERY_MONTH} Plans add monthly referrals inside a band of referrer levels.`;
   return (
     <div className={`mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12 ${CONSENT_BAND_PT} ${CONSENT_BAND_PB}`}>
       {earlyBirdEnabled && !offerHighlight ? (

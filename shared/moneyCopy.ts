@@ -11,7 +11,7 @@ import { FREE_PLAN } from "./planCatalog";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS, REFERRED_DEADLINE_ENABLED } from "./referral";
-import { BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD, FREE_REFERRALS_PER_MONTH } from "./planFamily";
+import { BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 /** Free asks every account gets each UTC calendar month (D-039). */
 export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
@@ -24,10 +24,29 @@ export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
  * so they cannot drift from the deployed switches. No price is stated here
  * (D-219: prices stay in shared/planFamily.ts and are owner-reserved).
  */
-/** D-219 (3), D-079: the free allowance; the card condition is on in production (FREE_CREDITS_REQUIRE_CARD_VALIDATION "true" in wrangler.jsonc). */
-export const FREE_ALLOWANCE_LINE = `${FREE_REFERRALS_PER_MONTH} free referrals a month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : ""}; no carry-forward.`;
+/**
+ * FIRST-REQUEST-FREE (2 Jan 2027, owner): the free thing is now the first referral request, and it needs no card; the card
+ * starts at the second. The old line ("3 free referrals a month at any level with a verified card") stated the model this
+ * change replaces, so it is replaced rather than amended - the monthly allowance it described is what a carded account
+ * still gets, and the surfaces that price extra requests say so in their own sentence.
+ *
+ * The card clause is still driven by the production mirror (FREE_CREDITS_REQUIRE_CARD_VALIDATION): with the gate off there
+ * is no second clause, because there is no card to add.
+ */
+export const FIRST_REQUEST_FREE_LINE = `First referral request free, no card.${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " Add a card when you want more." : ""}`;
+/** The short form, for a chip or a search description that has no room for the second clause. */
+export const FIRST_REQUEST_FREE_SHORT = "First referral request free, no card.";
+export const FREE_ALLOWANCE_LINE = FIRST_REQUEST_FREE_LINE;
+/**
+ * FIRST-REQUEST-FREE (2 Jan 2027, owner): the refusal a seeker gets when the free first request is spent and no card is
+ * on the account. It names the second request rather than a balance, because a balance is not the reason, and it leaves
+ * "verified" out on purpose: the seeker adds the card and the provider confirms it, so the instruction names only what
+ * they do. The place it names is the navigation label ("Plans", PublicNav.tsx), not the phrase the old server strings used.
+ */
+export const SECOND_REQUEST_NEEDS_CARD = "That was your free first request. To send another, add a card in Plans.";
+
 /** The same fact as the /plans introduction words it. */
-export const FREE_ALLOWANCE_EVERY_MONTH = `${FREE_REFERRALS_PER_MONTH} free referrals every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}`;
+export const FREE_ALLOWANCE_EVERY_MONTH = FIRST_REQUEST_FREE_SHORT;
 /** D-219, D-370 (6): what is on sale, one source for every pricing surface. */
 export const PLANS_ON_SALE_LINE = BANDED_SALES_ON
   ? "Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application."
@@ -50,20 +69,18 @@ export const PREMIUM_PAGE_DESCRIPTION = BANDED_SALES_ON
 /** The /premium next step, shared by the page and its no-JavaScript snapshot. */
 export const PREMIUM_NEXT_LABEL = BANDED_SALES_ON ? "See plans and prices" : "Back to my referral request";
 export const PREMIUM_NEXT_HREF = BANDED_SALES_ON ? "/plans" : "/request";
-/** MONEY-free-card-claims (D-150000, D-079): the verified-card condition every short free-allowance claim carries while the production mirror requires it. */
-const VERIFIED_CARD = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " with a verified card" : "";
 
 /** /pricing's search description, in the same words as the page. */
 export const PRICING_PAGE_DESCRIPTION = BANDED_SALES_ON
-  ? `skipwait.me pricing: plans on sale at founding prices, 3 free referrals a month${VERIFIED_CARD}, extra referral requests in INR (India) and USD elsewhere.`
-  : `skipwait.me pricing: 3 free referrals a month${VERIFIED_CARD}, extra referral requests priced in INR (India) and USD elsewhere, cost shown before checkout.`;
+  ? `skipwait.me pricing: ${FIRST_REQUEST_FREE_LINE} Plans are on sale at founding prices, extra referral requests in INR (India) and USD elsewhere.`
+  : `skipwait.me pricing: ${FIRST_REQUEST_FREE_LINE} Extra referral requests priced in INR (India) and USD elsewhere, cost shown before checkout.`;
 
 /** A chip or trust-row label: the seeker half alone, never "free" on its own. */
 /** D-079: with card validation on, the seeker's free asks wait behind a one-time card check the provider owns (no charge); the chip states that condition from the production mirror (D-150000). */
-export const FREE_ASKS_CHIP = `${FREE_ASKS_PER_MONTH} free referrals every month${VERIFIED_CARD}`;
+export const FREE_ASKS_CHIP = FIRST_REQUEST_FREE_SHORT;
 
 /** The seeker half of the money sentence: what asking costs. */
-export const ASK_COST_SENTENCE = `${FREE_ASKS_CHIP}; extra referral requests use your balance.`;
+export const ASK_COST_SENTENCE = FIRST_REQUEST_FREE_LINE;
 
 /**
  * SPEC-first-ask C: the one sentence about price above Send, the same in every case. The edge cases
@@ -259,8 +276,8 @@ export const creditReservedPhrase = (levelCost: boolean): string => (levelCost ?
  * mirror off both are byte-identical to the earlier words. The flag parameter exists for the mirror-off pin.
  */
 export const landingReferralCostCopy = (verifiedCard: boolean = FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD): { stepBody: string; fairRule: string } => ({
-  stepBody: `See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance${verifiedCard ? " with a verified card" : ""}, then one you purchased.`,
-  fairRule: `A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies${verifiedCard ? ", with a verified card" : ""}.`,
+  stepBody: `See the cost before you send. Your first referral request is free. After that a referral at the role's level${verifiedCard ? " needs a card, and it is" : " is"} included in your plan first, then your monthly free allowance, then one you purchased.`,
+  fairRule: `A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.`,
 });
 
 /** Current request-level allowances (D-219/D-367), shared by mounted and prerendered landing pages. */

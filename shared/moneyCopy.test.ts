@@ -150,12 +150,14 @@ describe("askCostLine: known-uncovered deferred cost grounding (D-132 item 3)", 
 describe("MONEY-free-card-claims: the short free-allowance sentence names the verified card (D-150000)", () => {
   it("carries the verified-card condition on every short sentence while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    expect(FREE_ASKS_CHIP).toBe(`${FREE_ASKS_PER_MONTH} free referrals every month with a verified card`);
-    expect(ASK_COST_SENTENCE).toBe(`${FREE_ASKS_CHIP}; extra referral requests use your balance.`);
-    for (const line of [FREE_ASKS_CHIP, ASK_COST_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT]) {
-      expect(line).toContain("with a verified card");
-      expect(line).not.toMatch(/no card needed/i);
+    // FIRST-REQUEST-FREE (2 Jan 2027, owner): the chip is the short form, the sentence above Send carries the second clause.
+    expect(FREE_ASKS_CHIP).toBe(SHORT);
+    expect(ASK_COST_SENTENCE).toBe(LONG);
+    for (const line of [ASK_COST_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT]) {
+      expect(line).toContain(SHORT);
+      expect(line).toContain("Add a card when you want more.");
     }
+    expect(FREE_ASKS_CHIP).not.toMatch(/verified card/i);
   });
 
   it("reverts to the plain sentence when the mirror is off", async () => {
@@ -166,10 +168,11 @@ describe("MONEY-free-card-claims: the short free-allowance sentence names the ve
     }));
     try {
       const mod = await import("./moneyCopy");
-      expect(mod.FREE_ASKS_CHIP).toBe(`${FREE_ASKS_PER_MONTH} free referrals every month`);
-      expect(mod.ASK_COST_SENTENCE).toBe("3 free referrals every month; extra referral requests use your balance.");
-      expect(mod.MONEY_SENTENCE).toBe("3 free referrals every month; extra referral requests use your balance. Referrers are never paid and never ask you for money.");
-      expect(mod.MONEY_SENTENCE_SHORT).toBe("3 free referrals every month; extra referral requests use your balance. Referrers are never paid.");
+      // With the card gate off there is no second clause, because there is no card to add.
+      expect(mod.FREE_ASKS_CHIP).toBe(SHORT);
+      expect(mod.ASK_COST_SENTENCE).toBe(SHORT);
+      expect(mod.MONEY_SENTENCE).toBe(`${SHORT} Referrers are never paid and never ask you for money.`);
+      expect(mod.MONEY_SENTENCE_SHORT).toBe(`${SHORT} Referrers are never paid.`);
     } finally {
       vi.doUnmock("./planFamily");
       vi.resetModules();
@@ -183,18 +186,18 @@ describe("MONEY-free-card-claims: the short free-allowance sentence names the ve
 describe("MONEY-free-card-claims-how-it-works: the landing cost sentences name the verified card (D-720000)", () => {
   it("carries the verified-card condition in stepBody and fairRule while the mirror requires it", () => {
     expect(FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD).toBe(true);
-    expect(LANDING_REFERRAL_COST.stepBody).toContain("monthly free allowance with a verified card, then one you purchased.");
-    expect(LANDING_REFERRAL_COST.fairRule).toContain("only your free allowance applies, with a verified card.");
-    for (const line of [LANDING_REFERRAL_COST.stepBody, LANDING_REFERRAL_COST.fairRule]) {
-      expect(line).toContain("with a verified card");
-      expect(line).not.toMatch(/no card needed/i);
-    }
+    // FIRST-REQUEST-FREE (2 Jan 2027): the card now starts at the second request, so the card clause moved into the
+    // sentence that says what happens after the free one, and the fair rule states the allowance without it.
+    expect(LANDING_REFERRAL_COST.stepBody).toContain("Your first referral request is free.");
+    expect(LANDING_REFERRAL_COST.stepBody).toContain("needs a card, and it is included in your plan first, then your monthly free allowance, then one you purchased.");
+    expect(LANDING_REFERRAL_COST.fairRule).toContain("only your free allowance applies.");
+    expect(LANDING_REFERRAL_COST.stepBody).not.toMatch(/no card needed/i);
     expect(landingReferralCostCopy()).toEqual({ stepBody: LANDING_REFERRAL_COST.stepBody, fairRule: LANDING_REFERRAL_COST.fairRule });
   });
 
   it("keeps today's exact sentences when the mirror is off", () => {
     const off = landingReferralCostCopy(false);
-    expect(off.stepBody).toBe("See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.");
+    expect(off.stepBody).toBe("See the cost before you send. Your first referral request is free. After that a referral at the role's level is included in your plan first, then your monthly free allowance, then one you purchased.");
     expect(off.fairRule).toBe("A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.");
     expect(LANDING_REFERRAL_COST.waitBody).toBe("A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.");
   });
