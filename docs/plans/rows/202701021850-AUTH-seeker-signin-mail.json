@@ -1,0 +1,27 @@
+{
+  "id": "AUTH-seeker-signin-mail",
+  "title": "A seeker signing up with a mail.instinct.com plus address is shown \"We sent a sign-in link and a six-digit code\" and no email arrives, twice, while a Gmail plus address delivers and a different sender reaches the same mailbox: POST /api/auth/workos/email-code/send answers { sent: true } on any provider 2xx (server/_core/seekerEmailCode.ts:79-80; server/workEmailOtp.ts:270-283), the client then shows the code screen claiming delivery (GoalSeekerEmailCode.tsx:62,115-117), and a seeker hard bounce or suppression is dropped (if (!context.seeker && isHardBounceDelivery(...)), server/workEmailOtp.ts:277; recordWorkEmailBouncedByEmail returns for non-work domains, server/db.ts:2706-2715) so a later bounce or post-accept suppression is never recorded; establish the failing leg from the otp_send record (GET /api/admin/otp-sends, requestId/outcome) and a plain-vs-plus pair at mail.instinct.com, then record a seeker delivery failure durably and honest refusal on the next send, red-first (D-4217, D-019, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AUTH-seeker-signin-mail.md",
+  "tier": 2,
+  "lane": "auth-seeker-signin-mail",
+  "branch": "agent/queue/auth-seeker-signin-mail",
+  "status": "todo",
+  "syncedTo": "D-4217",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/_core/seekerEmailCode.ts",
+    "server/workEmailOtp.ts",
+    "server/emailDelivery.ts",
+    "server/workEmailOtpSendRecord.test.ts",
+    "server/workEmailOtp.test.ts",
+    "server/emailDelivery.test.ts",
+    "server/_core/seekerEmailCode.test.ts",
+    "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+    "client/src/pages/goal/sign-in/codeResend.test.tsx",
+    "docs/plans/AUTH-seeker-signin-mail.md",
+    "docs/plans/rows/202701021850-AUTH-seeker-signin-mail.json"
+  ],
+  "note": "Refs #8292\nCEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main 09bff72660b2aba94f9f6585f3a2cc02c6ac0bf7; live API/web 5fb584fcb39847c8247f4756ce9a89198c3d0e5a. Evidence: issue #8292 (open, opened 2027-01-02T11:18:43Z): on build 5b2cb6eabf (web and API both), /sign-in -> \"I want a referral\", ayodhya+newseeker3@mail.instinct.com, \"Email me a sign-in link\" moved to the code screen saying \"We sent a sign-in link and a six-digit code to ayodhya+newseeker3@mail.instinct.com. Tap the link, or enter the code here. Both work once, for 10 minutes.\" No email in inbox, spam or all-mail 30 minutes later, twice (+newseeker2 at 16:13 IST identical); a control sender to the same plus address delivered (smtp_status 250 OK, status delivered). Owner comment 2 Jan 17:00 IST: ayodhyarammohanthy+qa3@gmail.com (Gmail plus address) delivered \"782337 is your skipwait.me sign-in code\" about 20 s after the request, twice, both codes accepted - so plus addressing and the path work; the failure is at the mail.instinct.com plus addresses, and whether the domain or the plus tag there is the cause is unmeasured. Code: route POST /api/auth/workos/email-code/send (server/_core/seekerEmailCode.ts:66-94) calls workEmailOtpService.sendCode(email, {ip, seeker:true, plane:\"s\"}) at :79 and returns {sent:true} only when result.sent at :80; sendCode (server/workEmailOtp.ts:240-284) passes the seeker shape gate (:101-104, :242), MX/A (:247), limits (:264), sendEmail (:270 -> sendTransactionalEmail at :363-365), logs the otp_send line (:273) with outcome, latencyMs, requestId and the one-way addressHash, and returns sent:true at :282-283. emailDelivery (server/emailDelivery.ts:117-132) suppresses only reviewer.skipwait.me/localhost/.invalid/.localhost (:35-43, :125) then ZeptoMail (:61-86): any 2xx is sent:true with request_id (:82-83), non-2xx is delivery_failed with providerStatus (:82), Resend only on not_configured (:129); a post-accept bounce or suppression is never read back. No seeker bounce record: if (!context.seeker && isHardBounceDelivery(...)) at server/workEmailOtp.ts:277 skips seekers, and recordWorkEmailBouncedByEmail (server/db.ts:2706-2715) returns for non-work domains; reportOtpSend (server/workEmailOtp.ts:45-55) captures only non-sent outcomes. Admin read: GET /api/admin/otp-sends (server/adminOtpSends.ts:24-45, wired server/_core/index.ts:806); git status on 09bff72660 shows no row/decision/open PR names #8292 or seeker sign-in mail delivery. Live probes 2 Jan 2027 18:46 UTC: POST /api/auth/workos/email-code/send {} with Origin https://skipwait.me -> 400 {\"error\":\"Enter a valid email address\"} (mounted, no send); GET /api/admin/otp-sends signed out -> 401; /api/health/ready commitSha 5fb584fcb39847c8247f4756ce9a89198c3d0e5a. Fix per packet docs/plans/AUTH-seeker-signin-mail.md: read the otp_send rows for the two reported sends and run a plain-vs-plus pair at mail.instinct.com to name the failing leg (provider dashboard read is a written question in Status if needed), record a seeker hard-bounce/suppression durably by one-way fingerprint, answer a known-undeliverable address honestly instead of {sent:true}, red-first. No provider credential, from-address, domain/DNS, rate-limit, code-TTL, login-rule, price, money or schema change without a written question."
+}
