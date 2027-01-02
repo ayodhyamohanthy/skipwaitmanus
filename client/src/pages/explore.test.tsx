@@ -611,7 +611,7 @@ describe("Explore company door (goal, W2)", () => {
     renderWithQuery(<ExploreCompany />);
     await screen.findByRole("heading", { level: 1 });
     expect(document.title).toBe("Referrals at Wipro · skipwait.me");
-    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. 3 free referrals every month with a verified card; extra referral requests use your balance.");
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute("content")).toBe("Request a private introduction to someone at Wipro. First referral request free, no card.");
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe("https://skipwait.me/explore/wipro");
   });
 
@@ -1183,7 +1183,11 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(notice.getAttribute("role")).toBe("status");
     expect(notice.textContent).toBe("No product manager jobs in Bengaluru yet. Showing other cities.");
     expect(notice.compareDocumentPosition(otherJobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(otherJobs.compareDocumentPosition(screen.getByTestId("search-dual-bar")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // CLS-explore-front-door (2 Jan 2027): the results block now renders BELOW the search bar, so the other-jobs
+    // list follows the bar instead of preceding it. The intent above is untouched - the notice is announced once,
+    // before the list, and the line before this one still pins that - and only the direction of this comparison
+    // follows the page order the CLS fix set. Ported, not dropped.
+    expect(screen.getByTestId("search-dual-bar").compareDocumentPosition(otherJobs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {

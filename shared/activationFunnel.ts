@@ -396,6 +396,11 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
 
   const acceptedIds = new Set<number>();
   const referredIds = new Set<number>();
+  // FUNNEL-accepted-status-scope: any in-window approval recorded for a cohort request is evidence,
+  // from whichever actor took it. A request with evidence is counted from the evidence alone, so an
+  // approval by an excluded account cannot come back through the request's current status; a
+  // request with no approval evidence at all (imported or historical acceptance) keeps the status.
+  const approvalEvidenceIds = new Set<number>();
   // D-1405: "Seen by a verified referrer" counts a referrer actually opening (view activity rows,
   // verified-employee guarded) or acting on the ask (claim/approve/review/pass/decline), never
   // visibility alone: `coverageVisibleAt` is set at creation for every covered ask.
@@ -412,11 +417,13 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    const approval = (transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved";
+    if (approval) approvalEvidenceIds.add(transition.referralRequestId);
     // FUNNEL-ref-scope: a transition taken by an excluded account adds nothing to Seen, Accepted or
     // Referred; a transition with no actor account counts as today.
     if (transition.actorUserId != null && isExcludedFunnelActor(transition, operatorDomainList)) continue;
     if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
-    if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
+    if (approval) acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
 
@@ -510,7 +517,9 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     ask_drafted: draftMeasured ? drafters.size : null,
     request_sent: requests.length,
     seen_by_referrer: seenIds.size,
-    accepted: requests.filter(row => ACCEPTED_STATUSES.has(row.status) || acceptedIds.has(row.id)).length,
+    // FUNNEL-accepted-status-scope: approval evidence decides when the request has any; the current
+    // status is the fallback for a request with no approval evidence (imported/historical rows).
+    accepted: requests.filter(row => acceptedIds.has(row.id) || (!approvalEvidenceIds.has(row.id) && ACCEPTED_STATUSES.has(row.status))).length,
     referred: requests.filter(row => referredIds.has(row.id)).length,
   };
 

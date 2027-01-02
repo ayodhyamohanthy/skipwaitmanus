@@ -1,0 +1,19 @@
+{
+  "id": "QA-close-fixed-8179",
+  "title": "Verify the merged real-device slot serialisation (PR #8194, merge 59aa7c39cb) on a live device workflow pair and close open bug issue #8179, which has no live-qa-key or closure carrier (D-409, D-437, D-153, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/QA-close-fixed-8179.md",
+  "tier": 2,
+  "lane": "qa-close-fixed-8179",
+  "branch": "agent/queue/qa-close-fixed-8179",
+  "status": "todo",
+  "syncedTo": "D-4018",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "docs/qa/qa-close-fixed-8179.md",
+    "docs/plans/QA-close-fixed-8179.md",
+    "docs/plans/rows/202701021150-QA-close-fixed-8179.json"
+  ],
+  "note": "Refs #8179\nCEO review (D-085, D-515 stand-in - open GitHub issues labelled bug or incident that no queue row covers yet), 2 Jan 2027, origin/main 5ce7b94c9d. Evidence: issue #8179 (bug,automated, opened 2027-01-02T05:33:09Z, no live-qa-key so qa-file-bugs.mjs never auto-closes it) records that post-deploy journeys (live-qa-devices-live.yml) and the route matrix (device-matrix.yml) both start on every completed Deploy Web run and share the account's single BrowserStack parallel session, so the second starves with a connect timeout (runs 53249207081 and 53249207161). Merged PR #8194 (59aa7c39cb3ba102a9fd758a221a83078f24ec10, 2027-01-02T07:53:08Z) adds one shared qa-browserstack-slot tag lease (scripts/deviceSlotLease.mjs): journeys take it with bounded wait, matrix asks once and defers 'deferred (slot busy)' when a journey run is using or about to use the slot, manual lane shares it; workflow changes in .github/workflows/device-matrix.yml, live-qa-devices-live.yml and live-qa-devices.yml; tests scripts/deviceSlotLease.test.ts and scripts/liveQaWorkflows.test.ts. Lease observable live after merge: matrix dispatch 53277709604 deferred slot held by journeys 53274623372; matrix 53279778849 acquired slot 09:54Z; matrix workflow_run 53288347024/53290209787 deferred slot held by journeys 53288346941. No row, packet, decision, branch or open PR tracks the deploy-pair verification or closure (#8291 open PRs #8295/#8285; #8241 row QA-close-fixed-8241; #8211 PR #8226; #8208 PR #8214; #8058 row done left open; #8057/#8056 PRs #8078/#8074; #7876/#7875/#7847 PRs #7911/#7910/#7895; #5774 rows DEPLOY-web-*; #2935/#2914 owner row 1113). Fix per packet docs/plans/QA-close-fixed-8179.md: verify 59aa7c39cb on main and focused tests, read a live deploy-triggered pair (journeys summary with provider build/session ids, matrix starting only after it or deferred slot busy), record runs/timings/lease messages in docs/qa/qa-close-fixed-8179.md, and close #8179 with one evidence comment or leave open naming the failing run/step. Docs/QA only; no code or runtime change. Packet docs/plans/QA-close-fixed-8179.md."
+}
