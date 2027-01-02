@@ -166,7 +166,7 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
       }));
     },
     async listRefreshDue(limit, nowMs) {
-      if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(25).safeParse(limit).success) throw new InvalidArguments();
+      if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_DUE_MAX).safeParse(limit).success) throw new InvalidArguments();
       return available(async () => {
         if (!adapter.scanRefreshDue) throw new CompanySeoStoreUnavailableError();
         const cutoff = nowMs - 50 * 60_000, rows = await adapter.scanRefreshDue(new Date(cutoff), limit);
@@ -181,14 +181,16 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
     },
     /**
      * JOBS-seo-refresh-demand (owner, 29 Dec 2026): the due rows as a window wide enough to rank - the refresher's batch
-     * is 25, and it reads COMPANY_SEO_REFRESH_CANDIDATES so the pages people ask about are inside the window rather than
-     * however many hours behind them.
+     * is COMPANY_SEO_REFRESH_BATCH, and it reads COMPANY_SEO_REFRESH_CANDIDATES so the pages people ask about are inside
+     * the window rather than however many hours behind them. SEO-refresh-due: an adapter that has only the due scan
+     * answers this read through it, so a store without the wider scan falls back to the due order instead of failing.
      */
     async listRefreshCandidates(limit, nowMs) {
       if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_CANDIDATE_MAX).safeParse(limit).success) throw new InvalidArguments();
       return available(async () => {
-        if (!adapter.scanRefreshCandidates) throw new CompanySeoStoreUnavailableError();
-        const cutoff = nowMs - 50 * 60_000, rows = await adapter.scanRefreshCandidates(new Date(cutoff), limit);
+        const scan = adapter.scanRefreshCandidates ?? adapter.scanRefreshDue;
+        if (!scan) throw new CompanySeoStoreUnavailableError();
+        const cutoff = nowMs - 50 * 60_000, rows = await scan(new Date(cutoff), limit);
         if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
         const domains = new Set<string>();
         for (const row of rows) {
@@ -260,6 +262,13 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
  * table scan.
  */
 export const COMPANY_SEO_REFRESH_CANDIDATE_MAX = 200;
+/**
+ * SEO-refresh-due (CEO review 2 Jan 2027): the due read's bound is the refresh batch's bound, not the old 25 it was
+ * when COMPANY_SEO_REFRESH_BATCH was 25. A store asked for the batch (180) must accept it; the value stays at the
+ * candidate window (200) so one bound covers both reads. `server/companySeoStore.test.ts` pins
+ * COMPANY_SEO_REFRESH_BATCH <= COMPANY_SEO_REFRESH_DUE_MAX.
+ */
+export const COMPANY_SEO_REFRESH_DUE_MAX = 200;
 /** COMPANY-seo-expired-named (#7913): the most lapsed publications one run retries first, and the expired read's cap. */
 export const COMPANY_SEO_REFRESH_EXPIRED_MAX = 25;
 
