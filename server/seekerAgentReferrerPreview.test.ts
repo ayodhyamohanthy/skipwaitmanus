@@ -201,7 +201,7 @@ describe("agent referrer preview switch and unavailable dep (D-443 (2), D-670000
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.blocked).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe("agent referrer preview switch and unavailable dep (D-443 (2), D-670000
       const res = await readRequest(app.app);
       expect(res.status).toBe(503);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_preview_unavailable"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.load).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_preview_read", outcome: "failure", userId: 7, grantId: 1 }));
@@ -227,7 +227,7 @@ describe("agent referrer preview switch and unavailable dep (D-443 (2), D-670000
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_preview_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.blocked).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe("GET /api/agent/v1/requests/:requestId/preview (D-443 (2), D-670000)", 
     const res = await readRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_preview_not_available"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.request_preview_read", outcome: "denied", userId: GRANT_USER, grantId: 1, detail: `request ${REQUEST_ID}`,
@@ -302,7 +302,7 @@ describe("GET /api/agent/v1/requests/:requestId/preview (D-443 (2), D-670000)", 
       const res = await readRequest(app.app, bad);
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_preview_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.blocked).not.toHaveBeenCalled();
       expect(app.load).not.toHaveBeenCalled();
@@ -315,7 +315,7 @@ describe("GET /api/agent/v1/requests/:requestId/preview (D-443 (2), D-670000)", 
     const res = await readRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_preview_not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.request_preview_read", outcome: "denied", userId: GRANT_USER, grantId: 1, detail: `request ${REQUEST_ID}`,
     }));
@@ -334,7 +334,7 @@ describe("GET /api/agent/v1/requests/:requestId/preview (D-443 (2), D-670000)", 
       const res = await readRequest(app.app);
       expect(res.status).toBe(503);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_preview_unavailable"});
       expect(JSON.stringify(res.body)).not.toMatch(/Database unavailable|never echoed|Avery/i);
       expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable|never echoed|Avery/i);
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_preview_read", outcome: "failure", userId: GRANT_USER, grantId: 1 }));
@@ -389,7 +389,7 @@ describe("agent referrer preview auth refusals and limits (D-443 (2), D-670000)"
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -399,7 +399,7 @@ describe("agent referrer preview auth refusals and limits (D-443 (2), D-670000)"
     for (let i = 0; i < 30; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

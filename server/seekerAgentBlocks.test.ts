@@ -162,13 +162,13 @@ describe("GET /api/agent/v1/blocks (D-443 (2), D-722)", () => {
     const unavailable = makeApp({ listError: new BlockCheckUnavailableError() });
     const first = await getBlocks(unavailable.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "blocking_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.blocks_list", outcome: "failure" }));
 
     const failing = makeApp({ listError: new Error("Database unavailable") });
     const second = await getBlocks(failing.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "blocking_unavailable"});
 
     const unwired = makeApp({ blocksDep: false });
     expect((await getBlocks(unwired.app)).status).toBe(503);
@@ -210,7 +210,7 @@ describe("POST /api/agent/v1/blocks (D-443 (2), D-722)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postBlock(h.app, { referralRequestId: 31 });
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.blocksScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.blocksScope, code: "blocks_scope"});
     expect(h.findCounterpart).not.toHaveBeenCalled();
     expect(h.block).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
@@ -239,7 +239,7 @@ describe("POST /api/agent/v1/blocks (D-443 (2), D-722)", () => {
       const h = makeApp();
       const res = await postBlock(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error });
+      expect(res.body, JSON.stringify(body)).toEqual({ error, code: "invalid_block_input"});
       expect(h.findCounterpart).not.toHaveBeenCalled();
       expect(h.block).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.block_create", outcome: "denied" }));
@@ -261,7 +261,7 @@ describe("POST /api/agent/v1/blocks (D-443 (2), D-722)", () => {
       const h = makeApp(options as Parameters<typeof makeApp>[0]);
       const res = await postBlock(h.app, { referralRequestId: 31 });
       expect(res.status, message).toBe(status);
-      expect(res.body).toEqual({ error: message });
+      expect(res.body).toEqual({ error: message, code: status === 404 ? "conversation_not_found" : "block_refused" });
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.block_create", outcome: "denied", detail: "request 31" }));
     }
   });
@@ -270,13 +270,13 @@ describe("POST /api/agent/v1/blocks (D-443 (2), D-722)", () => {
     const unavailable = makeApp({ counterpartError: new BlockCheckUnavailableError() });
     const first = await postBlock(unavailable.app, { referralRequestId: 31 });
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "blocking_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.block_create", outcome: "failure" }));
 
     const failing = makeApp({ blockError: new BlockCheckUnavailableError() });
     const second = await postBlock(failing.app, { referralRequestId: 31 });
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "blocking_unavailable"});
 
     const unwired = makeApp({ blocksDep: false });
     expect((await postBlock(unwired.app, { referralRequestId: 31 })).status).toBe(503);
@@ -314,7 +314,7 @@ describe("DELETE /api/agent/v1/blocks/:blockId (D-443 (2), D-722)", () => {
     const h = makeApp({ unblockError: new Error("This block could not be found") });
     const res = await deleteBlock(h.app, 52);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This block could not be found" });
+    expect(res.body).toEqual({ error: "This block could not be found", code: "block_not_found"});
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.block_remove", outcome: "denied", detail: "block 52",
     }));
@@ -324,7 +324,7 @@ describe("DELETE /api/agent/v1/blocks/:blockId (D-443 (2), D-722)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await deleteBlock(h.app, 52);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.blocksScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.blocksScope, code: "blocks_scope"});
     expect(h.unblock).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.block_remove", outcome: "denied", detail: AGENT_ERROR.blocksScope,
@@ -336,7 +336,7 @@ describe("DELETE /api/agent/v1/blocks/:blockId (D-443 (2), D-722)", () => {
       const h = makeApp();
       const res = await deleteBlock(h.app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body, id).toEqual({ error: "Invalid block reference" });
+      expect(res.body, id).toEqual({ error: "Invalid block reference", code: "invalid_block_reference"});
       expect(h.unblock).not.toHaveBeenCalled();
     }
   });
@@ -353,7 +353,7 @@ describe("DELETE /api/agent/v1/blocks/:blockId (D-443 (2), D-722)", () => {
     const unavailable = makeApp({ unblockError: new BlockCheckUnavailableError() });
     const first = await deleteBlock(unavailable.app, 52);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "blocking_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({
       action: "agent.block_remove", outcome: "failure", detail: "block 52",
     }));

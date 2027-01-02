@@ -11,7 +11,7 @@
  * An agent key is never a session: nothing here returns or accepts a cookie.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { AGENT_ERROR, AGENT_KEY_PATTERN, AGENT_KEY_PREFIX } from "../shared/seekerAgents";
+import { AGENT_ERROR, AGENT_ERROR_CODE, AGENT_KEY_PATTERN, AGENT_KEY_PREFIX } from "../shared/seekerAgents";
 
 /** One bearer shape check before any store read: a D-141 grant key or a legacy assistant token. */
 export const AGENT_BEARER_RE = /^(?:swa_[0-9a-f]{64}|sw_[A-Za-z0-9_-]{32})$/;
@@ -48,7 +48,7 @@ export type AgentPrincipal =
 
 export type AgentAuthResult =
   | { ok: true; principal: AgentPrincipal; capKey: number }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code: string };
 
 export type AgentBearerDeps = {
   store: AgentBearerStore;
@@ -59,7 +59,8 @@ export type AgentBearerDeps = {
   now?: () => number;
 };
 
-const badToken: AgentAuthResult = { ok: false, status: 401, error: "This token is not valid. It may have been revoked." };
+const badToken: AgentAuthResult = { ok: false, status: 401, error: "This token is not valid. It may have been revoked.", code: "bad_token" };
+const unknownGrantKey: AgentAuthResult = { ...badToken, code: "unknown_key" };
 
 /**
  * Resolves a bearer to its principal, or to the refusal the caller answers with.
@@ -73,16 +74,16 @@ export async function resolveAgentBearer(token: string, deps: AgentBearerDeps): 
   if (!AGENT_KEY_PATTERN.test(token)) {
     const legacy = await deps.store.verifyLegacyBearer(hash);
     if (!legacy) return badToken;
-    if (!(await deps.allowed(legacy.userId))) return { ok: false, status: 404, error: "Not found" };
+    if (!(await deps.allowed(legacy.userId))) return { ok: false, status: 404, error: "Not found", code: "not_found" };
     return { ok: true, principal: { kind: "legacy", userId: legacy.userId, tokenId: legacy.tokenId }, capKey: legacy.tokenId };
   }
 
   const grant = await deps.store.findGrantByKeyHash(hash);
-  if (!grant) return badToken;
-  if (!(await deps.allowed(grant.userId))) return { ok: false, status: 404, error: "Not found" };
-  if (grant.revokedAt) return { ok: false, status: 401, error: AGENT_ERROR.revoked };
-  if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired };
-  if ((deps.enforcePause ?? true) && (await deps.store.isPaused(grant.userId))) return { ok: false, status: 403, error: AGENT_ERROR.paused };
+  if (!grant) return unknownGrantKey;
+  if (!(await deps.allowed(grant.userId))) return { ok: false, status: 404, error: "Not found", code: "not_found" };
+  if (grant.revokedAt) return { ok: false, status: 401, error: AGENT_ERROR.revoked, code: AGENT_ERROR_CODE.revoked };
+  if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired, code: AGENT_ERROR_CODE.expired };
+  if ((deps.enforcePause ?? true) && (await deps.store.isPaused(grant.userId))) return { ok: false, status: 403, error: AGENT_ERROR.paused, code: AGENT_ERROR_CODE.paused };
   await deps.store.touchGrantLastUsed(grant.id, new Date(nowMs)).catch(() => undefined);
   return { ok: true, principal: { kind: "grant", grantId: grant.id, userId: grant.userId, canLookup: grant.canLookup, canDraft: grant.canDraft }, capKey: grant.id };
 }

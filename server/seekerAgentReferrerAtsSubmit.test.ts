@@ -123,7 +123,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ enabled: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.access).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ atsEnabled: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.access).not.toHaveBeenCalled();
     expect(h.get).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     const h = makeApp({ dep: false });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "failure", detail: `request ${REQUEST_ID}` }));
   });
 
@@ -180,7 +180,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: switches and grant c
     for (let i = 0; i < 30; i += 1) expect((await getSubmit(h.app)).status).toBe(200);
     const over = await getSubmit(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -190,7 +190,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: access and authoriza
     const h = makeApp({ access: null });
     const res = await getSubmit(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSubmitUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSubmitUnverified, code: "referrer_ats_submit_unverified"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(h.get).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "denied", detail: `request ${REQUEST_ID}` }));
@@ -267,14 +267,14 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: payload and errors (
     const fromGet = makeApp({ getError: new Error("driver failed at secret-provider-token") });
     const resGet = await getSubmit(fromGet.app);
     expect(resGet.status).toBe(503);
-    expect(resGet.body).toEqual({ error: UNAVAILABLE });
+    expect(resGet.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(JSON.stringify(resGet.body)).not.toContain("secret-provider-token");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("secret-provider-token");
     expect(fromGet.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_ats_submit_read", outcome: "failure", detail: `request ${REQUEST_ID}` }));
     const fromAccess = makeApp({ accessError: new Error("driver failed at access-secret") });
     const resAccess = await getSubmit(fromAccess.app);
     expect(resAccess.status).toBe(503);
-    expect(resAccess.body).toEqual({ error: UNAVAILABLE });
+    expect(resAccess.body).toEqual({ error: UNAVAILABLE, code: "referrer_ats_submit_unavailable"});
     expect(fromAccess.get).not.toHaveBeenCalled();
   });
 

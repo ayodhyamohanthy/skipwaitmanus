@@ -97,7 +97,7 @@ describe("agent radar route: switches and grant checks (D-443 (2), D-61000)", ()
     const h = makeApp({ enabled: false });
     const res = await getRadar(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.load).not.toHaveBeenCalled();
     expect(h.events).toEqual([]);
@@ -199,7 +199,7 @@ describe("GET /api/agent/v1/radar (D-443 (2), D-61000)", () => {
     for (const query of ["?since=last-week", "?limit=5", "?since=2026-12-28T00:00:00.000Z&extra=1"]) {
       const res = await request(h.app).get(`${RADAR_PATH}${query}`).set("Authorization", `Bearer ${KEY}`);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.seekerRadarQuery });
+      expect(res.body).toEqual({ error: AGENT_ERROR.seekerRadarQuery, code: "seeker_radar_query"});
     }
     expect(h.load).not.toHaveBeenCalled();
   });
@@ -217,14 +217,14 @@ describe("GET /api/agent/v1/radar (D-443 (2), D-61000)", () => {
     const h = makeApp({ radarError: new Error("database down at private-host") });
     const res = await getRadar(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.seekerRadarUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.seekerRadarUnavailable, code: "seeker_radar_unavailable"});
     expect(JSON.stringify(res.body)).not.toContain("database");
     expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("database");
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.seeker_radar_read", outcome: "failure" }));
     const noDep = makeApp({ radarDep: false });
     const missing = await getRadar(noDep.app);
     expect(missing.status).toBe(503);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.seekerRadarUnavailable });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.seekerRadarUnavailable, code: "seeker_radar_unavailable"});
   });
 
   it("records one outcome-only audit event and never company, role, source, coverage or request data", async () => {

@@ -132,7 +132,7 @@ describe("GET /api/agent/v1/saved-roles (D-443 (2), D-836)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/saved-roles"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your saved roles" });
+    expect(res.body).toEqual({ error: "We could not load your saved roles", code: "saved_roles_load_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_roles_list", outcome: "failure" }));
   });
 });
@@ -174,10 +174,10 @@ describe("PUT and DELETE /api/agent/v1/saved-roles/:jobId (D-443 (2), D-836)", (
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const put = await auth(request(app.app).put("/api/agent/v1/saved-roles/41"));
     expect(put.status).toBe(403);
-    expect(put.body).toEqual({ error: AGENT_ERROR.savedRolesScope });
+    expect(put.body).toEqual({ error: AGENT_ERROR.savedRolesScope, code: "saved_roles_scope"});
     const del = await auth(request(app.app).delete("/api/agent/v1/saved-roles/41"));
     expect(del.status).toBe(403);
-    expect(del.body).toEqual({ error: AGENT_ERROR.savedRolesScope });
+    expect(del.body).toEqual({ error: AGENT_ERROR.savedRolesScope, code: "saved_roles_scope"});
     expect(app.set).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_save", outcome: "denied", detail: AGENT_ERROR.savedRolesScope }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_remove", outcome: "denied", detail: AGENT_ERROR.savedRolesScope }));
@@ -189,11 +189,11 @@ describe("PUT and DELETE /api/agent/v1/saved-roles/:jobId (D-443 (2), D-836)", (
       const app = makeApp();
       const put = await auth(request(app.app).put(`/api/agent/v1/saved-roles/${id}`));
       expect(put.status, `put ${id}`).toBe(400);
-      expect(put.body).toEqual({ error: "Invalid job reference" });
+      expect(put.body).toEqual({ error: "Invalid job reference", code: "invalid_job_reference"});
       expect(app.set).not.toHaveBeenCalled();
       const del = await auth(request(app.app).delete(`/api/agent/v1/saved-roles/${id}`));
       expect(del.status, `delete ${id}`).toBe(400);
-      expect(del.body).toEqual({ error: "Invalid job reference" });
+      expect(del.body).toEqual({ error: "Invalid job reference", code: "invalid_job_reference"});
       expect(app.set).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_save", outcome: "denied", detail: "invalid job id" }));
     }
@@ -203,14 +203,14 @@ describe("PUT and DELETE /api/agent/v1/saved-roles/:jobId (D-443 (2), D-836)", (
     const app = makeApp({ setError: new Error("This role is unavailable") });
     const put = await auth(request(app.app).put("/api/agent/v1/saved-roles/41"));
     expect(put.status).toBe(404);
-    expect(put.body).toEqual({ error: "This role is unavailable" });
+    expect(put.body).toEqual({ error: "This role is unavailable", code: "role_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_save", outcome: "denied", detail: "job 41" }));
 
     resetAgentCallWindowsForTest();
     const del = makeApp({ setError: new Error("This role is unavailable") });
     const delRes = await auth(request(del.app).delete("/api/agent/v1/saved-roles/41"));
     expect(delRes.status).toBe(404);
-    expect(delRes.body).toEqual({ error: "This role is unavailable" });
+    expect(delRes.body).toEqual({ error: "This role is unavailable", code: "role_unavailable"});
     expect(del.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_remove", outcome: "denied", detail: "job 41" }));
   });
 
@@ -218,7 +218,7 @@ describe("PUT and DELETE /api/agent/v1/saved-roles/:jobId (D-443 (2), D-836)", (
     const app = makeApp({ setError: new Error("Database unavailable") });
     const put = await auth(request(app.app).put("/api/agent/v1/saved-roles/41"));
     expect(put.status).toBe(503);
-    expect(put.body).toEqual({ error: "We could not update your saved roles" });
+    expect(put.body).toEqual({ error: "We could not update your saved roles", code: "saved_roles_update_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.saved_role_save", outcome: "failure", detail: "job 41" }));
   });
 });
@@ -246,6 +246,6 @@ describe("agent saved-roles auth refusals (D-443 (2), D-836)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/saved-roles"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

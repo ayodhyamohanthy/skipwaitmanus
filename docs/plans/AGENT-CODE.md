@@ -57,4 +57,4 @@
 
 ## Status
 
-- AGENT-CODE: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 8fb8 — 2027-01-02 — branch agent/queue/agent-code. Registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half) on `docs/ceo-review-agent-code-20270102`.
+- AGENT-CODE: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 8fb8 — 2027-01-02 — branch agent/queue/agent-code. Shared `AGENT_ERROR_CODE` (296 keys), `AGENT_ROUTE_ERROR_CODES` (372) and `agentErrorBody`/`agentErrorCodeOf` added; every `/api/agent/v1/*` error answer now carries `code` with statuses, sentences, headers and limits unchanged (auth `bad_key`/`unknown_key`/`revoked`/`expired`/`paused`, `rate_limited` with `Retry-After` on 429, disabled 404, every route refusal, existing ad-hoc codes kept); red-first `server/seekerAgentErrorCodes.test.ts` failed 10/10 on origin/main `0a97a69747` and passes 10/10; existing agent assertions updated; `llms.txt`/`llms-full.txt` document the envelope, all 659 codes and `Retry-After` (`llmsTxt.test.ts` 157 pass); `pnpm check`, `pnpm build` and static audits pass; PR/CI pending.
