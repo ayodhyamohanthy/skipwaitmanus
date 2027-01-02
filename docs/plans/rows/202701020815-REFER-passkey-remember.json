@@ -1,0 +1,25 @@
+{
+  "id": "REFER-passkey-remember",
+  "title": "A referrer who signs in with a passkey is not remembered on that browser and skips the work-email handoff: the verify route returns { signedIn: true, role, email } and referrerPasskeyCeremony.ts drops the email, no passkey path writes rememberSignInEmail/markFirstSignInDone, and the sign-in handlers hand off a guessed remembered email (empty on a fresh browser or stale from another address) instead of the verified one (D-408, D-494, D-990, D-064, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-passkey-remember.md",
+  "tier": 2,
+  "lane": "refer-passkey-remember",
+  "branch": "agent/queue/refer-passkey-remember",
+  "status": "todo",
+  "syncedTo": "D-4002",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/sign-in/referrerPasskeyCeremony.ts",
+    "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx",
+    "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+    "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+    "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx",
+    "client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx",
+    "client/src/pages/goal/sign-in/referrerPasskeyRemember.test.tsx",
+    "docs/plans/REFER-passkey-remember.md",
+    "docs/plans/rows/202701020815-REFER-passkey-remember.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — referrer journey: sign-in, review, accept on desktop and phone), 2 Jan 2027, origin/main `cf56a27785`; code, tests, rows and open pull requests read. The verify route answers `{ signedIn: true, role, email }` (server/_core/passkeyReferrer.ts:335, storedEmail is the passkey alias work address) and referrerPasskeyCeremony.ts:13-17,56-61 parses `email` then discards the parsed value, calling only recordSuccessfulSignIn + onSignedIn()/reload. No passkey file calls rememberSignInEmail or markFirstSignInDone, while the code path (GoalReferrerCodeForm.tsx:98,102), the password path (ReferrerPasswordForm.tsx:51-52) and the email-link path (GoalEmailLinkConfirm.tsx:33) all write both. GoalReferrerCodeForm.tsx:56 passkeySignedIn hands off `rememberedSignInEmail(\"referrer\") || email` (empty on a fresh browser or synced passkey, stale from another address) and GoalOtpSignIn.tsx:58 hands off the typed field only; ReferrerPasskeySignIn.tsx:56-59 ReferrerPasskeySignInLink gates write neither. rememberGoalWorkEmail returns early on an empty email (referrerWorkEmailHandoff.ts:10-19), so /referrer skips verify-work-email (GoalReferrer.tsx:462-466) and its /inbox landing (:548-553) and the coverage invite is never redeemed; next visit GoalReferrerCodeForm.tsx:41-44 opens code-first with a blank field (hasSignedInBefore false, passwordOfferPolicy.ts:34-35). Tests seed rememberSignInEmail by hand (ReferrerPasskeySignIn.test.tsx:200,318) and mock { signedIn: true } without email; no test asserts the remembered email, signed marker, handoff or next mode after a passkey success. Fix per docs/plans/REFER-passkey-remember.md: carry the route email through signInWithReferrerPasskey (rememberSignInEmail + markFirstSignInDone when PASSWORD_EVERYONE_ENABLED, pass email to onSignedIn) and into the GoalReferrerCodeForm / GoalOtpSignIn handoff, red-first tests for storage + next-visit password-first form + stale remembered email + gate. No change to server routes, refusal copy, register-save, seeker plane, login rule, schema, migrations, switches, env keys, dependencies, prices, money, identity, privacy, legal text or ranking order."
+}
