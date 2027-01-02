@@ -58,4 +58,4 @@
 
 ## Status
 
-- ADMIN-supply-reading-wish-demand: todo — registered by the CEO review (D-085, D-515 stand-in, D-064 supply focus; docs only); no build yet.
+- ADMIN-supply-reading-wish-demand: in progress — DeepSeek · 0ef1 — 2027-01-02 — branch agent/queue/admin-supply-reading-wish-demand.
