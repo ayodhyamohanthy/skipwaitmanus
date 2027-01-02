@@ -186,13 +186,13 @@ describe("GET /api/agent/v1/notifications (D-443 (2), D-878)", () => {
     const unavailable = makeApp({ listError: new Error("Database unavailable") });
     const first = await getNotifications(unavailable.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(first.body).toEqual({ error: LIST_UNAVAILABLE, code: "notifications_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.notifications_list", outcome: "failure" }));
 
     const unwired = makeApp({ notificationsDep: false });
     const second = await getNotifications(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: LIST_UNAVAILABLE });
+    expect(second.body).toEqual({ error: LIST_UNAVAILABLE, code: "notifications_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.notifications_list", outcome: "failure" }));
   });
 });
@@ -236,7 +236,7 @@ describe("POST /api/agent/v1/notifications/:notificationId/read (D-443 (2), D-87
     const h = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await postRead(h.app, 91);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.notificationsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.notificationsScope, code: "notifications_scope"});
     expect(h.markNotificationRead).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.notification_read", outcome: "denied", detail: AGENT_ERROR.notificationsScope,
@@ -248,7 +248,7 @@ describe("POST /api/agent/v1/notifications/:notificationId/read (D-443 (2), D-87
       const h = makeApp();
       const res = await postRead(h.app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body, id).toEqual({ error: "Invalid notification reference" });
+      expect(res.body, id).toEqual({ error: "Invalid notification reference", code: "invalid_notification_reference"});
       expect(h.markNotificationRead).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.notification_read", outcome: "denied", detail: "invalid notification id",
@@ -281,7 +281,7 @@ describe("POST /api/agent/v1/notifications/:notificationId/read (D-443 (2), D-87
     const unavailable = makeApp({ markError: new Error("Database unavailable") });
     const first = await postRead(unavailable.app, 91);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: READ_UNAVAILABLE });
+    expect(first.body).toEqual({ error: READ_UNAVAILABLE, code: "notification_update_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({
       action: "agent.notification_read", outcome: "failure", detail: "notification 91",
     }));
@@ -289,7 +289,7 @@ describe("POST /api/agent/v1/notifications/:notificationId/read (D-443 (2), D-87
     const unwired = makeApp({ notificationsDep: false });
     const second = await postRead(unwired.app, 91);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: READ_UNAVAILABLE });
+    expect(second.body).toEqual({ error: READ_UNAVAILABLE, code: "notification_update_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({
       action: "agent.notification_read", outcome: "failure", detail: "notification 91",
     }));

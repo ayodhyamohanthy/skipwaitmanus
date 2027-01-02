@@ -185,7 +185,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
       const off = makeApp({ enabled: false });
       const res = await send(off.app);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
       expect(off.access).not.toHaveBeenCalled();
       expect(off.isBlocked).not.toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
       const app = makeApp({ grant: grantFor({ canLookup: true, canDraft: true, canSend: false }) });
       const res = await send(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "referrer_decision_scope"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.access).not.toHaveBeenCalled();
       expect(app.isBlocked).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
       const app = makeApp({ access: null });
       const res = await send(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: UNVERIFIED });
+      expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_decision_unverified"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
       expect(app.isBlocked).not.toHaveBeenCalled();
@@ -247,7 +247,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
       const app = makeApp({ access: { workEmailDomain: "acme.com", reverifyRequired: true } });
       const res = await send(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: UNVERIFIED });
+      expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_decision_unverified"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
       expect(app.isBlocked).not.toHaveBeenCalled();
@@ -260,7 +260,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
   it("answers 503 typed when the dep, a method, the access check or the block check is unavailable", async () => {
     const noDep = makeApp({ noDep: true });
     expect((await postReview(noDep.app, APPROVE_BODY)).status).toBe(503);
-    expect((await postReview(noDep.app, APPROVE_BODY)).body).toEqual({ error: UNAVAILABLE });
+    expect((await postReview(noDep.app, APPROVE_BODY)).body).toEqual({ error: UNAVAILABLE, code: "referrer_decision_unavailable"});
     expect(noDep.review).not.toHaveBeenCalled();
     expect(noDep.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
 
@@ -268,7 +268,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
     const noAccessDep = makeApp({ noAccess: true });
     const accessRes = await postReview(noAccessDep.app, APPROVE_BODY);
     expect(accessRes.status).toBe(503);
-    expect(accessRes.body).toEqual({ error: UNAVAILABLE });
+    expect(accessRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_decision_unavailable"});
 
     resetAgentCallWindowsForTest();
     const accessFail = makeApp({ accessError: new Error("Database unavailable") });
@@ -279,7 +279,7 @@ describe("agent referrer decision switches, scope and verification (D-443 (2), D
     const blockFail = makeApp({ blockError: new Error("userBlocks missing") });
     const blockRes = await postReview(blockFail.app, APPROVE_BODY);
     expect(blockRes.status).toBe(503);
-    expect(blockRes.body).toEqual({ error: UNAVAILABLE });
+    expect(blockRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_decision_unavailable"});
     expect(blockFail.review).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -339,7 +339,7 @@ describe("POST /api/agent/v1/requests/:requestId/review (D-443 (2), D-750000)", 
       const app = makeApp();
       const res = await postReview(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "referrer_decision_invalid"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.access).not.toHaveBeenCalled();
       expect(app.review).not.toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe("POST /api/agent/v1/requests/:requestId/review (D-443 (2), D-750000)", 
       const app = makeApp();
       const res = await postReview(app.app, APPROVE_BODY, raw);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_decision_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.review).not.toHaveBeenCalled();
     }
@@ -362,7 +362,7 @@ describe("POST /api/agent/v1/requests/:requestId/review (D-443 (2), D-750000)", 
     const blockedRes = await postReview(blocked.app, APPROVE_BODY);
     expect(blockedRes.status).toBe(404);
     expect(blockedRes.headers["cache-control"]).toBe("private, no-store");
-    expect(blockedRes.body).toEqual({ error: BLOCKED });
+    expect(blockedRes.body).toEqual({ error: BLOCKED, code: "referrer_decision_blocked"});
     expect(blocked.review).not.toHaveBeenCalled();
     expect(blocked.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -398,7 +398,7 @@ describe("POST /api/agent/v1/requests/:requestId/review (D-443 (2), D-750000)", 
     const broken = makeApp({ reviewError: new Error("Database unavailable") });
     const brokenRes = await postReview(broken.app, APPROVE_BODY);
     expect(brokenRes.status).toBe(503);
-    expect(brokenRes.body).toEqual({ error: UNAVAILABLE });
+    expect(brokenRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_decision_unavailable"});
     expect(broken.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -459,7 +459,7 @@ describe("POST /api/agent/v1/requests/:requestId/one-click-review (D-443 (2), D-
       const app = makeApp();
       const res = await postOneClick(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "referrer_decision_invalid"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.oneClickReview).not.toHaveBeenCalled();
     }
@@ -471,14 +471,14 @@ describe("POST /api/agent/v1/requests/:requestId/one-click-review (D-443 (2), D-
       const app = makeApp();
       const res = await postOneClick(app.app, DECLINE_BODY, raw);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_decision_not_available"});
       expect(app.oneClickReview).not.toHaveBeenCalled();
     }
     resetAgentCallWindowsForTest();
     const blocked = makeApp({ blocked: [REQUEST_ID] });
     const blockedRes = await postOneClick(blocked.app, DECLINE_BODY);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: BLOCKED });
+    expect(blockedRes.body).toEqual({ error: BLOCKED, code: "referrer_decision_blocked"});
     expect(blocked.oneClickReview).not.toHaveBeenCalled();
   });
 
@@ -507,7 +507,7 @@ describe("POST /api/agent/v1/requests/:requestId/one-click-review (D-443 (2), D-
     const broken = makeApp({ oneClickError: new Error("Database unavailable") });
     const brokenRes = await postOneClick(broken.app, DECLINE_BODY);
     expect(brokenRes.status).toBe(503);
-    expect(brokenRes.body).toEqual({ error: UNAVAILABLE });
+    expect(brokenRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_decision_unavailable"});
   });
 
   it("adds no other write route: claim is the separate AGENT-ACT-referrer-claim route (D-940000); the GET forms answer 404 without calling the service", async () => {
@@ -560,7 +560,7 @@ describe("agent referrer decision auth refusals (D-443 (2), D-750000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postReview(app.app, APPROVE_BODY)).status).toBe(200);
     const over = await postReview(app.app, APPROVE_BODY);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 past the routes' 30/minute limiter with Retry-After", async () => {
@@ -570,7 +570,7 @@ describe("agent referrer decision auth refusals (D-443 (2), D-750000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await postReview(app.app, APPROVE_BODY)).status).toBe(200);
     const over = await postReview(app.app, APPROVE_BODY);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

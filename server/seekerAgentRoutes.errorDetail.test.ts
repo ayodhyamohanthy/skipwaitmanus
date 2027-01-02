@@ -86,7 +86,7 @@ describe("agent route error detail (issue #7608, D-1000000000000000000000)", () 
     });
     const res = await post(app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable, code: "resume_autofill_unavailable"});
     expect(captureServerError).toHaveBeenCalledTimes(1);
     const [reported, context] = vi.mocked(captureServerError).mock.calls[0];
     expect(reported).toBeInstanceOf(Error);
@@ -101,7 +101,7 @@ describe("agent route error detail (issue #7608, D-1000000000000000000000)", () 
     const { app, seen } = makeApp({ resumeAutofill: undefined });
     const res = await post(app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable, code: "resume_autofill_unavailable"});
     expect(captureServerError).toHaveBeenCalledTimes(1);
     expect(vi.mocked(captureServerError).mock.calls[0][1]).toEqual(CLOSED);
     expect(seen.errorReported).toBe(true);
@@ -111,7 +111,7 @@ describe("agent route error detail (issue #7608, D-1000000000000000000000)", () 
     const { app, seen } = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await post(app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillScope, code: "resume_autofill_scope"});
     expect(captureServerError).not.toHaveBeenCalled();
     expect(seen.errorReported).toBe(false);
   });

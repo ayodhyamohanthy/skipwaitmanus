@@ -733,8 +733,8 @@ registerHealthRoutes(app,{aiProvider:()=>aiProviderStatus().configured?"configur
       if (!result.ok) return { ok: false, status: result.status, error: result.error };
       const principal = result.principal;
       return principal.kind === "grant"
-        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft } }
-        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false } };
+        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft, canSend: principal.canSend } }
+        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false, canSend: false } };
     },
     recordActivity: db.recordOperationalActivity,
   });

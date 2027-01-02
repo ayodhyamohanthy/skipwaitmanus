@@ -151,7 +151,7 @@ describe("agent request fit-packet switches and unavailable service (D-443 (2), 
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
@@ -162,7 +162,7 @@ describe("agent request fit-packet switches and unavailable service (D-443 (2), 
     const app = makeApp({ noDep: true });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "fit_packet_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.access).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
@@ -173,14 +173,14 @@ describe("agent request fit-packet switches and unavailable service (D-443 (2), 
     const broken = makeApp({ brokenDep: true });
     const brokenRes = await readRequest(broken.app);
     expect(brokenRes.status).toBe(503);
-    expect(brokenRes.body).toEqual({ error: UNAVAILABLE });
+    expect(brokenRes.body).toEqual({ error: UNAVAILABLE, code: "fit_packet_unavailable"});
     expect(broken.access).toHaveBeenCalledExactlyOnceWith(7);
 
     resetAgentCallWindowsForTest();
     const accessFail = makeApp({ accessError: new Error("Database unavailable") });
     const accessRes = await readRequest(accessFail.app);
     expect(accessRes.status).toBe(503);
-    expect(accessRes.body).toEqual({ error: UNAVAILABLE });
+    expect(accessRes.body).toEqual({ error: UNAVAILABLE, code: "fit_packet_unavailable"});
     expect(accessFail.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(accessFail.load).not.toHaveBeenCalled();
     expect(accessFail.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -189,7 +189,7 @@ describe("agent request fit-packet switches and unavailable service (D-443 (2), 
     const loadFail = makeApp({ loadError: new Error("Database unavailable") });
     const loadRes = await readRequest(loadFail.app);
     expect(loadRes.status).toBe(503);
-    expect(loadRes.body).toEqual({ error: UNAVAILABLE });
+    expect(loadRes.body).toEqual({ error: UNAVAILABLE, code: "fit_packet_unavailable"});
     expect(loadFail.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(loadFail.load).toHaveBeenCalledExactlyOnceWith(7, 9);
     expect(loadFail.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -199,7 +199,7 @@ describe("agent request fit-packet switches and unavailable service (D-443 (2), 
     const app = makeApp({ access: null });
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "fit_packet_unverified"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
@@ -253,7 +253,7 @@ describe("GET /api/agent/v1/requests/:requestId/fit-packet (D-443 (2), D-660000)
       const res = await readRequest(app.app, `/api/agent/v1/requests/${raw}/fit-packet`);
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "fit_packet_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.load).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -265,7 +265,7 @@ describe("GET /api/agent/v1/requests/:requestId/fit-packet (D-443 (2), D-660000)
     const res = await readRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "fit_packet_not_available"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).toHaveBeenCalledExactlyOnceWith(7, 9);
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -325,7 +325,7 @@ describe("agent request fit-packet auth refusals (D-443 (2), D-660000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 past the route's 30/minute limiter", async () => {
@@ -335,7 +335,7 @@ describe("agent request fit-packet auth refusals (D-443 (2), D-660000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

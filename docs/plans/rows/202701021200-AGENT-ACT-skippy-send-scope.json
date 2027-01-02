@@ -6,7 +6,7 @@
   "tier": 2,
   "lane": "agent-act-skippy-send-scope",
   "branch": "agent/queue/agent-act-skippy-send-scope",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-4003",
   "dependsOn": [],
   "epic": "ROADMAP",

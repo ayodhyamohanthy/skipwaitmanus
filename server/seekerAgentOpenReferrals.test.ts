@@ -175,7 +175,7 @@ describe("GET /api/agent/v1/open-referrals (D-443 (2), D-905)", () => {
     const unwired = makeApp({ openReferralsDep: false });
     const unwiredRes = await auth(request(unwired.app).get("/api/agent/v1/open-referrals"));
     expect(unwiredRes.status).toBe(503);
-    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.interestUnavailable });
+    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.interestUnavailable, code: "interest_unavailable"});
 
     const down = makeApp({ stateError: new OpenReferralsError("storage_unavailable", "We could not save that right now. Try again.") });
     const downRes = await auth(request(down.app).get("/api/agent/v1/open-referrals"));
@@ -317,7 +317,7 @@ describe("POST /api/agent/v1/open-referrals/consent (D-443 (2), D-905)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await auth(request(h.app).post("/api/agent/v1/open-referrals/consent").send(CONSENT_BODY));
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.openReferralsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.openReferralsScope, code: "open_referrals_scope"});
     expect(h.consent).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.open_referrals_consent", outcome: "denied", detail: AGENT_ERROR.openReferralsScope,
@@ -455,7 +455,7 @@ describe("POST /api/agent/v1/open-referrals/consent (D-443 (2), D-905)", () => {
     const unwired = makeApp({ openReferralsDep: false });
     const res = await auth(request(unwired.app).post("/api/agent/v1/open-referrals/consent").send(CONSENT_BODY));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.interestUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.interestUnavailable, code: "interest_unavailable"});
   });
 
   it("applies the 60-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -465,7 +465,7 @@ describe("POST /api/agent/v1/open-referrals/consent (D-443 (2), D-905)", () => {
     for (let i = 0; i < 60; i += 1) expect((await auth(request(h.app).get("/api/agent/v1/open-referrals"))).status).toBe(200);
     const over = await auth(request(h.app).get("/api/agent/v1/open-referrals"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
