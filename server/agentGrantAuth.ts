@@ -31,6 +31,7 @@ export type AgentGrantFacts = {
   name: string;
   canLookup: boolean;
   canDraft: boolean;
+  canSend: boolean;
   expiresAt: Date;
   revokedAt: Date | null;
 };
@@ -43,7 +44,7 @@ export type AgentBearerStore = {
 };
 
 export type AgentPrincipal =
-  | { kind: "grant"; grantId: number; userId: number; canLookup: boolean; canDraft: boolean }
+  | { kind: "grant"; grantId: number; userId: number; canLookup: boolean; canDraft: boolean; canSend: boolean }
   | { kind: "legacy"; userId: number; tokenId: number };
 
 export type AgentAuthResult =
@@ -84,5 +85,5 @@ export async function resolveAgentBearer(token: string, deps: AgentBearerDeps): 
   if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired };
   if ((deps.enforcePause ?? true) && (await deps.store.isPaused(grant.userId))) return { ok: false, status: 403, error: AGENT_ERROR.paused };
   await deps.store.touchGrantLastUsed(grant.id, new Date(nowMs)).catch(() => undefined);
-  return { ok: true, principal: { kind: "grant", grantId: grant.id, userId: grant.userId, canLookup: grant.canLookup, canDraft: grant.canDraft }, capKey: grant.id };
+  return { ok: true, principal: { kind: "grant", grantId: grant.id, userId: grant.userId, canLookup: grant.canLookup, canDraft: grant.canDraft, canSend: grant.canSend }, capKey: grant.id };
 }

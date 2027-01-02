@@ -19,11 +19,12 @@ export const JOBS_TICK_MESSAGE_PREFIX = "jobs-tick:";
 export const JOBS_CRON = "0 * * * *";
 /**
  * P0-jobs-sweeps-overdue: the two heaviest search sweeps (board-discovery-sweep, jobs-index-sweep) run on
- * their own :30 trigger so the hourly tick stays inside the Worker's 15-minute wall-clock limit. Both
- * triggers are hourly, so every job's window still opens once per hour.
+ * their own :30 trigger so the hourly tick stays inside the Worker's 15-minute wall-clock limit. BUG-8241
+ * adds company-seo-refresh to the same :30 tick (its batch outlasts the hourly tick beside catalog-sync).
+ * Both triggers are hourly, so every job's window still opens once per hour.
  */
 export const JOBS_SWEEPS_CRON = "30 * * * *";
-/** Which jobs a tick runs: "main" is every job except the sweeps, "sweeps" is only the two sweeps. */
+/** Which jobs a tick runs: "main" is every job except the sweeps, "sweeps" is the :30 tick's jobs. */
 export const JOBS_TICK_SCOPES = ["main", "sweeps"] as const;
 export type JobsTickScope = (typeof JOBS_TICK_SCOPES)[number];
 /** Query parameter carrying the scope; only the Worker's scheduled() can reach the internal path. */

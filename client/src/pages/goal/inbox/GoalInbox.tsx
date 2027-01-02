@@ -78,11 +78,21 @@ function planNextStep(threads: readonly InboxThread[], visible: readonly InboxTh
   return { kind: "link", reason: "Nothing needs you right now.", detail: "A reply or a new referral request appears here when it does. Until then, one more strong request moves you faster.", label: "Find a referrer", href: "/explore" };
 }
 
-function PageHeading() {
+// CONSENT-320-inbox-alerts: on a first-visit 320x568 phone the pinned cookie consent card publishes the
+// space it covers as --sw-consent-height and sits over the signed-out sign-in options. The gate's phone
+// spacing collapses by that band, the block pays the band at its bottom and every sign-in control (the
+// Sign in commit, the work-email link and the passkey button) carries the band scroll margin. With no card
+// (0px band) and on desktop the layout is today's.
+const CONSENT_HEADING_BAND = "max-gdesk:gap-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))] max-gdesk:pt-[max(0px,calc(1.5rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[max(0px,calc(0.25rem-var(--sw-consent-height,0px)))]";
+const CONSENT_DISPLAY_BAND = "max-gdesk:leading-[max(1.25rem,calc(2.25rem-var(--sw-consent-height,0px)))]";
+const CONSENT_BODY_BAND = "max-gdesk:leading-[max(1.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]";
+const CONSENT_SCROLL_MB = "max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
+
+function PageHeading({ band = false }: { band?: boolean }) {
   return (
-    <header className="grid gap-1 px-4 pt-6 pb-1 gdesk:px-5 gdesk:pt-7 gdesk:pb-2">
-      <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
-      <p className="text-g-body text-g-ink-2">{SUBTITLE}</p>
+    <header className={`grid gap-1 px-4 pt-6 pb-1 gdesk:px-5 gdesk:pt-7 gdesk:pb-2${band ? ` ${CONSENT_HEADING_BAND}` : ""}`}>
+      <h1 className={`text-g-display text-g-ink${band ? ` ${CONSENT_DISPLAY_BAND}` : ""}`}>{GOAL_PAGE.goalLine}</h1>
+      <p className={`text-g-body text-g-ink-2${band ? ` ${CONSENT_BODY_BAND}` : ""}`}>{SUBTITLE}</p>
     </header>
   );
 }
@@ -147,15 +157,15 @@ export default function GoalInbox() {
   if (!isSignedIn) {
     return (
       <div data-skipwait-screen="inbox-sign-in" className="g-scope pb-10">
-        <PageHeading />
-        <div className="mx-4 my-5 gdesk:mx-5">
+        <PageHeading band />
+        <div className="mx-4 my-5 gdesk:mx-5 max-gdesk:mt-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:mb-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[var(--sw-consent-height,0px)] max-gdesk:[&>section]:pt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section]:pb-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>h2]:leading-[max(1.25rem,calc(1.75rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p]:mt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))] max-gdesk:[&>section>p]:leading-[max(1rem,calc(1.25rem-var(--sw-consent-height,0px)))]">
           <GoalNextStep reason="Sign in to read and reply. Conversations stay private until a referrer accepts.">
-            <GoalButton variant="primary" leadingIcon={LockKeyhole} className="mt-4" onClick={() => openSignIn()}>Sign in</GoalButton>
+            <GoalButton variant="primary" leadingIcon={LockKeyhole} className={`mt-4 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] ${CONSENT_SCROLL_MB}`} onClick={() => openSignIn()}>Sign in</GoalButton>
           </GoalNextStep>
           {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-wrap items-center gap-3 max-gdesk:mt-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:gap-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))] max-gdesk:[&_button]:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]">
             <p className="text-g-meta leading-relaxed text-g-ink-3">
-              Give referrals? You can <a href={referDoorHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+              Give referrals? You can <a href={referDoorHref("/inbox")} className={`${INLINE_LINK} ${CONSENT_SCROLL_MB}`}>sign in with your work email</a>.
             </p>
             {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
             <Suspense fallback={null}><ReferrerPasskeySignInLink returnTo="/inbox" primary={false} /></Suspense>
