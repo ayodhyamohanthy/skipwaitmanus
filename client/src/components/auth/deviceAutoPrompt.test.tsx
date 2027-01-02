@@ -397,7 +397,7 @@ describe("D-510 device prompt orchestration", () => {
     vi.stubGlobal("fetch", fetchMock);
     const arrival = await maybeRunDeviceAutoPrompt({
       ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
-      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844,
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844, coarsePointer: true,
     });
     expect(arrival).toBe("skipped");
     expect(fetchMock).not.toHaveBeenCalled();
@@ -407,7 +407,7 @@ describe("D-510 device prompt orchestration", () => {
     // The tap on Sign in lands on the sign-in page in the same visit; the prompt starts there.
     const tapped = await maybeRunDeviceAutoPrompt({
       ...base, pathname: "/sign-in", storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
-      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844, signInIntent: true,
+      passkeyHint: () => false, passkeySupported: () => false, viewportWidth: 390, viewportHeight: 844, coarsePointer: true, signInIntent: true,
     });
     expect(tapped).toBe("attempted");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/ceremony", expect.objectContaining({ method: "POST" }));
@@ -427,7 +427,7 @@ describe("D-510 device prompt orchestration", () => {
     // 320 and 360 stay without a prompt even once the visitor asked to sign in (ONE-TAP-narrow-phone).
     expect(await maybeRunDeviceAutoPrompt({
       ...base, pathname: "/sign-in", storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
-      viewportWidth: 320, viewportHeight: 780, signInIntent: true,
+      viewportWidth: 320, viewportHeight: 780, coarsePointer: true, signInIntent: true,
     })).toBe("skipped");
     expect(fetchMock).not.toHaveBeenCalled();
   });
