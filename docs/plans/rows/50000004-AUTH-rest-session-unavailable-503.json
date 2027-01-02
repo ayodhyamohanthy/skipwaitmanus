@@ -6,13 +6,15 @@
   "tier": 2,
   "lane": "auth-rest-session-unavailable-503",
   "branch": "agent/queue/auth-rest-session-unavailable-503",
-  "status": "todo",
+  "status": "done",
   "syncedTo": "D-20270101191500",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
     "server/_core/devAuth.ts",
     "server/_core/index.ts",
+    "server/_core/restSessionUnavailable.ts",
+    "server/_core/restSessionUnavailable.test.ts",
     "server/_core/sessionReadTransient.test.ts",
     "docs/plans/AUTH-rest-session-unavailable-503.md",
     "docs/plans/rows/50000004-AUTH-rest-session-unavailable-503.json"

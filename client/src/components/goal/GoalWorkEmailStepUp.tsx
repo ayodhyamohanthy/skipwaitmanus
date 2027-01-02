@@ -25,6 +25,12 @@ type Sent = { challengeId: string; email: string };
 const STEP_UP_SECTION = "g-scope mx-auto grid w-full max-w-[520px] gap-5 px-4 py-8 gdesk:py-12 max-gdesk:gap-[max(0px,calc(1.25rem-var(--sw-consent-height,0px)))] max-gdesk:pt-[max(0px,calc(2rem-var(--sw-consent-height,0px)))] max-gdesk:pb-[calc(2rem+var(--sw-consent-height,0px))]";
 const STEP_UP_HEADER = "grid gap-2 max-gdesk:gap-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]";
 const STEP_UP_COMMIT = "max-gdesk:scroll-mb-[calc(0.75rem+var(--sw-consent-height,0px))]";
+// REFER-stepup-band live first-paint leg: the live consent band is 197px at 390x844 on /referrer-setup, so the
+// form gap and the field's inner gap collapse by the band too (0-band keeps today's 16px and 8px), and the
+// heading and body line-height collapse toward their readable minimum (0-band keeps today's 28px and 24px).
+const STEP_UP_FORM = "grid gap-4 max-gdesk:gap-[max(0px,calc(1rem-var(--sw-consent-height,0px)))] max-gdesk:[&_[data-testid=goal-field]]:gap-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]";
+const STEP_UP_HEADING = "text-g-heading text-g-ink max-gdesk:leading-[max(1.25rem,calc(1.75rem-var(--sw-consent-height,0px)))]";
+const STEP_UP_BODY = "text-g-body text-g-ink-2 max-gdesk:leading-[max(1.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]";
 
 export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
   const { userId, getToken } = useAuth();
@@ -118,8 +124,8 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
       <section data-skipwait-screen="referrer-work-email-renewal" aria-labelledby={`${emailId}-title`} className={STEP_UP_SECTION}>
         <div className={STEP_UP_HEADER}>
           <p className="flex items-center gap-2 text-g-meta text-g-ink-3"><BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />Verified at {company}</p>
-          <h2 id={`${emailId}-title`} className="text-g-heading text-g-ink">Confirm you still work at {company}.</h2>
-          <p className="text-g-body text-g-ink-2">We&apos;ll email a one-click link to your work email. Tapping it confirms you still work there; your requests and history stay as they are.</p>
+          <h2 id={`${emailId}-title`} className={STEP_UP_HEADING}>Confirm you still work at {company}.</h2>
+          <p className={STEP_UP_BODY}>We&apos;ll email a one-click link to your work email. Tapping it confirms you still work there; your requests and history stay as they are.</p>
         </div>
         {renewalSent ? <p role="status" className="text-g-small text-g-ink-2">Check your work email for the one-click link. It works once and expires in 10 minutes.</p> : null}
         {renewalError ? <p role="alert" className="rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{renewalError}</p> : null}
@@ -135,18 +141,18 @@ export function GoalWorkEmailStepUp({ access }: { access: CompanyAccess }) {
     <section data-skipwait-screen="referrer-step-up" aria-labelledby={`${emailId}-title`} className={STEP_UP_SECTION}>
       <div className={STEP_UP_HEADER}>
         <p className="flex items-center gap-2 text-g-meta text-g-ink-3"><BadgeCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />Verified at {company}</p>
-        <h2 id={`${emailId}-title`} className="text-g-heading text-g-ink">Confirm you still work at {company} with a code to your work email.</h2>
-        <p className="text-g-body text-g-ink-2">Your requests and history stay as they are. The code works for this sign-in only.</p>
+        <h2 id={`${emailId}-title`} className={STEP_UP_HEADING}>Confirm you still work at {company} with a code to your work email.</h2>
+        <p className={STEP_UP_BODY}>Your requests and history stay as they are. The code works for this sign-in only.</p>
       </div>
       {!sent ? (
-        <form className="grid gap-4" onSubmit={send} noValidate>
+        <form className={STEP_UP_FORM} onSubmit={send} noValidate>
           <GoalField label="Work email" htmlFor={emailId} hint={{ icon: Mail, text: `@${access.domain}`, tone: "muted" }} error={error || undefined}>
             <GoalTextInput id={emailId} type="email" inputMode="email" autoComplete="email" value={email} invalid={Boolean(error)} onChange={event => setEmail(event.target.value)} placeholder={`you@${access.domain}`} />
           </GoalField>
           <GoalButton type="submit" variant="primary" busy={busy === "send"} busyLabel="Sending code" className={STEP_UP_COMMIT}>Send code</GoalButton>
         </form>
       ) : (
-        <form className="grid gap-4" onSubmit={confirm} noValidate>
+        <form className={STEP_UP_FORM} onSubmit={confirm} noValidate>
           <p role="status" className="text-g-small text-g-ink-2">We sent a code to {sent.email}. It works once and expires in 10 minutes.</p>
           <GoalField label="Code" htmlFor={codeId} error={error || undefined}>
             <GoalTextInput id={codeId} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} invalid={Boolean(error)} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" />

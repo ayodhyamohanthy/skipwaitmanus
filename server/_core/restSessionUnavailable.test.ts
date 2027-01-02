@@ -60,7 +60,9 @@ describe("BUG-7986: REST answers a session read that could not be checked with 5
     for (const path of ["/api/credits/summary", "/api/documents/9"]) {
       const res = await signedIn(request(app).get(path), token);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG });
+      expect(res.body).toEqual({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG, code: "SERVICE_UNAVAILABLE", retryable: true });
+      expect(res.headers["retry-after"]).toBe("1");
+      expect(res.headers["cache-control"]).toContain("no-store");
     }
   });
 
