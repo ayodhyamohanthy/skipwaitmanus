@@ -10,6 +10,7 @@ import {
   createCompanySeoRefresh, type CompanySeoRefreshDeps,
 } from "./companySeoRefresh";
 import type { CompanySeoTarget } from "./companySeoService";
+import { COMPANY_SEO_REFRESH_CANDIDATE_MAX } from "./companySeoStore";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
 
@@ -63,5 +64,13 @@ describe("capacity guard", () => {
     const out = await harness(["a.com", "b.com"]).run(ctx);
     expect(out.failed).toBe(0);
     expect(out.processed).toBe(2);
+  });
+
+  it("keeps the candidate window inside the bound the store validates it against", () => {
+    // SEO-refresh-capacity-guard (2 Jan 2027): the refresher reads COMPANY_SEO_REFRESH_CANDIDATES and the store rejects
+    // anything above COMPANY_SEO_REFRESH_CANDIDATE_MAX with InvalidArguments before the read reaches storage. The first
+    // cut of this change widened the window to 1,200 and left the bound at 200, so every run failed at its own read;
+    // the two numbers sat exactly at the bound with nothing tying them together. This test is that tie.
+    expect(COMPANY_SEO_REFRESH_CANDIDATES).toBeLessThanOrEqual(COMPANY_SEO_REFRESH_CANDIDATE_MAX);
   });
 });
