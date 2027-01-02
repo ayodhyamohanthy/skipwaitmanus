@@ -46,6 +46,14 @@ export type JobRunCompletion = {
   error: string | null;
 };
 
+export type JobRunRenewal = {
+  jobName: string;
+  windowKey: string;
+  leaseOwner: string;
+  leaseExpiresAt: Date;
+  processedCount: number;
+};
+
 export interface JobRunStore {
   /** Inserts the window's row as running at attempt 1, or reports that the window already has a row. */
   insertRunning(claim: JobRunClaim): Promise<"inserted" | "duplicate">;
@@ -54,6 +62,14 @@ export interface JobRunStore {
   takeOver(id: number, fromAttempt: number, claim: JobRunClaim): Promise<boolean>;
   /** Records the outcome only while `leaseOwner` still holds the running row. */
   complete(completion: JobRunCompletion): Promise<boolean>;
+  /**
+   * Extends the lease and records progress in the same write, only while `leaseOwner` still holds the running row
+   * (JOBS-lease-heartbeat, 1 Jan 2027). The caller decides whether the run has earned it: this method renews whatever
+   * it is asked to renew, and the runner only asks when the processed count has advanced since the last renewal.
+   * One statement, because the two facts are one fact - how far the run has got - and separate writes would let them
+   * disagree about it.
+   */
+  renew?(renewal: JobRunRenewal): Promise<boolean>;
   /** The most recently started run of a job, optionally only a successful one. */
   latest(jobName: string, status?: "succeeded"): Promise<JobRunRecord | undefined>;
   /**
@@ -117,6 +133,18 @@ export function createMysqlJobRunStore(): JobRunStore {
           eq(jobRuns.windowKey, claim.windowKey),
           eq(jobRuns.attempt, fromAttempt),
           or(eq(jobRuns.status, "failed"), and(eq(jobRuns.status, "running"), lt(jobRuns.leaseExpiresAt, claim.startedAt))),
+        ));
+      return result.affectedRows === 1;
+    },
+    async renew(renewal) {
+      const db = await requireDb();
+      const [result] = await db.update(jobRuns)
+        .set({ leaseExpiresAt: renewal.leaseExpiresAt, processedCount: renewal.processedCount })
+        .where(and(
+          eq(jobRuns.jobName, renewal.jobName),
+          eq(jobRuns.windowKey, renewal.windowKey),
+          eq(jobRuns.leaseOwner, renewal.leaseOwner),
+          eq(jobRuns.status, "running"),
         ));
       return result.affectedRows === 1;
     },

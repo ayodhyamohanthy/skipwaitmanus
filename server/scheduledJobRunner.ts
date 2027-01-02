@@ -11,7 +11,19 @@ import { JOB_RUN_ERROR_MAX, JOB_RUN_MAX_ATTEMPTS, jobWindowKey, type JobTickOutc
 import { JobRunStoreUnavailableError, type JobRunStore } from "./jobRunStore";
 import { redactReconcileLogText } from "./schemaReconcile";
 
-export type JobRunContext = { nowMs: number; windowKey: string };
+export type JobRunContext = {
+  nowMs: number;
+  windowKey: string;
+  /**
+   * How far the run has got, reported by the job as it works (JOBS-lease-heartbeat, 1 Jan 2027). The runner renews the
+   * lease only when this has advanced since the last renewal, so the lease is earned by progress rather than by a
+   * timer: a hung run stops renewing, its lease expires on schedule, and the next tick reclaims it exactly as before.
+   */
+  reportProgress?: (processed: number) => void;
+};
+
+/** How often a run may renew its lease, and the floor on that interval for a job with a short lease. */
+export const JOB_LEASE_HEARTBEAT_MS = 60_000;
 /** `firstError` is the first per-item failure, kept so Sentry sees the real cause. `skipped`
  * names steps a job deliberately did not run (a switched-off money path), which is not a failure.
  * `itemFailures` (P0-catalog-sync-overdue) counts items that failed on their own while the run worked: the job keeps
@@ -87,21 +99,53 @@ export async function runScheduledJob(job: ScheduledJobDefinition, deps: JobRunn
   let output: JobRunOutput = { processed: 0, failed: 0 };
   let thrown: unknown;
   let error: string | null = null;
+  // JOBS-lease-heartbeat: progress is reported by the job, renewed only when it advances, and written with the new
+  // expiry in one statement. No progress means no renewal, which is what keeps a hung run reclaimable.
+  let reportedProgress = 0;
+  let renewedProgress = 0;
+  let renewing = false;
+  const context: JobRunContext = {
+    nowMs,
+    windowKey,
+    reportProgress: (processed: number) => {
+      if (Number.isSafeInteger(processed) && processed > reportedProgress) reportedProgress = processed;
+    },
+  };
+  const heartbeat = deps.store.renew === undefined ? null : setInterval(() => {
+    if (renewing || reportedProgress <= renewedProgress) return;
+    const progress = reportedProgress;
+    renewing = true;
+    void Promise.resolve()
+      .then(() => deps.store.renew!({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, leaseExpiresAt: new Date(deps.now() + job.leaseMs), processedCount: progress }))
+      .then((renewed) => { if (renewed) renewedProgress = progress; })
+      .catch((caught) => deps.capture?.(caught, { job: job.name, windowKey, attempt, stage: "lease-heartbeat" }))
+      .finally(() => { renewing = false; });
+  }, Math.max(1_000, Math.min(JOB_LEASE_HEARTBEAT_MS, Math.floor(job.leaseMs / 3))));
+  heartbeat?.unref?.();
   try {
-    output = await job.run({ nowMs, windowKey });
+    output = await job.run(context);
     if (output.failed > 0) error = failureText(output);
   } catch (caught) {
     thrown = caught;
     error = safeJobError(caught);
+  } finally {
+    if (heartbeat !== null) clearInterval(heartbeat);
   }
   const status = error === null ? "succeeded" : "failed";
   const itemFailures = Number.isSafeInteger(output.itemFailures) && (output.itemFailures ?? 0) > 0 ? output.itemFailures ?? 0 : 0;
   const failedCount = output.failed + itemFailures;
-  const context = { job: job.name, windowKey, attempt, processed: output.processed, failed: failedCount };
-  if (status === "failed") deps.capture?.(thrown ?? output.firstError ?? new Error(`Scheduled job ${job.name} failed: ${error}`), context);
+  // Named apart from the JobRunContext above: the two are different objects and the same name shadowed the first.
+  const captureContext = { job: job.name, windowKey, attempt, processed: output.processed, failed: failedCount };
+  if (status === "failed") deps.capture?.(thrown ?? output.firstError ?? new Error(`Scheduled job ${job.name} failed: ${error}`), captureContext);
 
   const recorded = await deps.store.complete({ jobName: job.name, windowKey, leaseOwner: claim.leaseOwner, status, finishedAt: new Date(deps.now()), processedCount: output.processed, failedCount, error });
-  if (!recorded) deps.capture?.(new Error(`Scheduled job ${job.name} lost its lease before recording window ${windowKey}`), context);
+  if (!recorded) {
+    // JOBS-lease-heartbeat: losing the row is not a silent no-op. The work was done and the result is being dropped, so
+    // the record says what was dropped - the counts, the attempt and the window - rather than only that the write failed.
+    const lost = new Error(`Scheduled job ${job.name} lost its lease before recording window ${windowKey}: dropping processed=${output.processed} failed=${failedCount} attempt=${attempt}`);
+    deps.capture?.(lost, { ...captureContext, stage: "lease-lost", attempt });
+    console.error(lost.message);
+  }
   const notes = jobRunNotes(output.notes);
   return { job: job.name, windowKey, outcome: status === "succeeded" ? "ran" : "failed", attempt, processed: output.processed, failed: failedCount, ...(notes.length > 0 ? { notes } : {}) };
 }
