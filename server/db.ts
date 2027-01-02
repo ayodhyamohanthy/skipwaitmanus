@@ -3497,6 +3497,38 @@ export async function createCompanyReferralRequest(userId: number, input: Create
   return withCreateLockRetry(() => realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared)));
 }
 
+/**
+ * FIRST-REQUEST-FREE (2 Jan 2027, owner): whether this request needs a card. One named rule, so it can be stated once and
+ * tested as a truth table instead of being read out of a long condition inside a transaction.
+ *
+ * - A sandbox seeker is never refused: the demo account has no card and no billing.
+ * - The card gates the SECOND request, not the credit balance: a waiting request costs nothing until a referrer can see
+ *   it, so a refusal keyed on credits would let a cardless account send again for free.
+ * - A request the buyer's prepaid seat pays for is exempt, and the exemption is stated rather than inferred: the group
+ *   already paid for that seat, so the candidate has nothing to add a card for and refusing would be a payment break on a
+ *   paid flow. groupPlanSendStore is the only caller that sets fundedByPrepaidSeat, and no HTTP body can carry it.
+ * - "Cardless" is the repo's own meaning of it (creditCycles cardLocked): a Free wallet with no subscription and no
+ *   validated card. A plan subscriber has a card on file by definition and their wallet says so.
+ * - The rule only exists while the card check is on: with FREE_CREDITS_REQUIRE_CARD_VALIDATION off there is no card to
+ *   add, and the copy drops the clause with the same switch (moneyCopy FIRST_REQUEST_FREE_LINE).
+ */
+export function secondRequestNeedsCard(input: {
+  sandbox: boolean;
+  priorAsks: number;
+  fundedByPrepaidSeat?: boolean;
+  wallet: Pick<WalletRow, "role" | "plan" | "cardValidatedAt" | "subscriptionId">;
+}): boolean {
+  if (input.sandbox) return false;
+  if (input.priorAsks <= 0) return false;
+  if (input.fundedByPrepaidSeat === true) return false;
+  if (!freeCreditsRequireCardValidation()) return false;
+  const wallet = input.wallet;
+  if (wallet.role !== "job_seeker") return false;
+  if (wallet.plan !== "free") return false;
+  if (wallet.subscriptionId) return false;
+  return wallet.cardValidatedAt == null;
+}
+
 async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput, prepared: PreparedCompanyReferralRequest) {
   const { companyDomain, jobRow, level, fingerprint, referralRoleTitle, contact } = prepared;
   let fastTrackLink = prepared.fastTrackLink;
@@ -3662,12 +3694,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // "Cardless" is the repo's own meaning of it (creditCycles.ts cardLocked): a Free wallet with no subscription and no
     // validated card. A plan subscriber has a card on file by definition and their wallet says so, so the gate must not read
     // a paid account as cardless - it did, and a subscriber's second request came back 500 (askFromJob).
-    // A request funded by the buyer's prepaid seat is exempt, and the exemption is stated rather than inferred: the group
-    // already paid for that seat, so the candidate has nothing to add a card for and refusing would be a payment break on a
-    // paid flow. groupPlanSendStore is the only caller that sets fundedByPrepaidSeat, and no HTTP body can carry it.
-    // The rule only exists while the card check is on: with FREE_CREDITS_REQUIRE_CARD_VALIDATION off there is no card to
-    // add, and the copy drops the clause with the same switch (moneyCopy FIRST_REQUEST_FREE_LINE).
-    if(!sandbox&&priorAsks>0&&input.fundedByPrepaidSeat!==true&&freeCreditsRequireCardValidation()&&lockedWallet.cardValidatedAt==null&&!lockedWallet.subscriptionId&&lockedWallet.plan==="free")throw new Error(SECOND_REQUEST_NEEDS_CARD);
+    if(secondRequestNeedsCard({sandbox,priorAsks,fundedByPrepaidSeat:input.fundedByPrepaidSeat,wallet:lockedWallet}))throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
