@@ -179,7 +179,14 @@ export async function routeChat(input: {
         signal,
       });
       if (!response.ok) {
-        console.warn("[ModelRouter] provider_error");
+        // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): this used to log one word, so a provider's own answer was lost and a
+        // failing deployment could only be guessed at. Name the transport, the status and the start of the body; the key
+        // travels in the Authorization header and is never read here. Member-facing behaviour is unchanged: the same
+        // fallback and the same notice go back to the member.
+        let body = "";
+        // A test double or a provider that answers with no body must not turn this log into a second failure.
+        try { body = (await response.text()).replace(/\s+/g, " ").slice(0, 300); } catch { body = ""; }
+        console.warn(`[ModelRouter] provider_error transport=ai-env status=${response.status} body=${body}`);
         return aiUnavailableFallback(input.fallback, input.fallbackFormat);
       }
       const result = completionSchema.safeParse(await response.json());
@@ -188,7 +195,7 @@ export async function routeChat(input: {
         const content = result.data.choices[0]?.message.content.trim();
         if (content) return content;
       }
-      console.warn("[ModelRouter] invalid_completion");
+      console.warn("[ModelRouter] invalid_completion transport=ai-env");
     } else if (bedrock) {
       const reply = await bedrockConverse({
         config: bedrock,
@@ -199,7 +206,7 @@ export async function routeChat(input: {
       });
       signal.throwIfAborted();
       if (reply.text) return reply.text;
-      console.warn("[ModelRouter] bedrock_no_completion");
+      console.warn("[ModelRouter] bedrock_no_completion transport=bedrock");
     } else {
       const { invokeLLM, listLLMModels } = await import("./llm");
       const options: LlmRequestOptions = { retry: "none", signal };
@@ -215,11 +222,16 @@ export async function routeChat(input: {
         const content = response.choices[0]?.message?.content;
         if (typeof content === "string" && content.trim()) return content.trim();
       }
-      console.warn("[ModelRouter] legacy_no_completion");
+      console.warn("[ModelRouter] legacy_no_completion transport=forge");
     }
   } catch (error) {
     // A configured provider that cannot answer is a failure to report, not a quiet substitution.
-    console.warn("[ModelRouter] request_failed", error instanceof BedrockFailure ? error.reason : "");
+    // AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the transport and the thrown error are named here too, because a timeout or
+    // a thrown fetch says nothing about which of the three transports was answering, and the empty reason read as no
+    // information at all.
+    const name = error instanceof Error ? error.name : typeof error;
+    const message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, " ").slice(0, 300);
+    console.warn(`[ModelRouter] request_failed transport=${aiProviderStatus().provider} name=${name} message=${message}${error instanceof BedrockFailure ? ` reason=${error.reason}` : ""}`);
   }
   return aiUnavailableFallback(input.fallback, input.fallbackFormat);
 }
