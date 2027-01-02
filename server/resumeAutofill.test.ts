@@ -146,7 +146,9 @@ describe("resume autofill HTTP boundary", () => {
     const response = await post(app).send({ attachmentId: 1 }).expect(503);
     expect(response.body.code).toBe("unavailable");
     expect(deps.storageGetBytes).not.toHaveBeenCalled();
-    expect(captureServerError).toHaveBeenCalledWith(expect.objectContaining({ message: "Resume autofill failed" }), { route: ROUTE });
+    expect(captureServerError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Resume autofill failed: admission_limiter_unavailable@admission" }), { route: ROUTE },
+    );
   });
 
   it.each(["invalid_pdf", "pdf_limit"] as const)("returns a private recoverable %s error without raw parser data", async code => {
@@ -170,7 +172,9 @@ describe("resume autofill HTTP boundary", () => {
     const { app } = fixture({ storageGetBytes: async () => { throw new Error(privateMessage); } });
     const response = await post(app).send({ attachmentId: 1 }).expect(503);
     expect(JSON.stringify(response.body)).not.toContain(privateMessage);
-    expect(captureServerError).toHaveBeenCalledWith(expect.objectContaining({ message: "Resume autofill failed" }), { route: ROUTE });
+    expect(captureServerError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Resume autofill failed: unexpected_error@storage" }), { route: ROUTE },
+    );
   });
 
   it("cancels parser work when the HTTP client disconnects", async () => {
@@ -221,6 +225,18 @@ describe("resume autofill 503 identification", () => {
     expect(lines()[0]).toMatchObject({
       path: "admission_limiter_unavailable", userId: 1, attachmentId: 1, stage: "admission", errorName: "ResumeAutofillUnavailable",
     });
+  });
+
+  it("carries the same path into the reported error message, which is the only collected surface", async () => {
+    // The console line above runs in the container and is collected nowhere (skipwait-api observability is off),
+    // so the message is where the path has to land for the next occurrence to identify itself in Sentry.
+    const { app } = fixture({ storageGetBytes: async () => undefined });
+    await post(app).send({ attachmentId: 1 }).expect(503);
+    expect(captureServerError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Resume autofill failed: document_missing@storage" }), { route: ROUTE },
+    );
+    // The client still sees the closed failure, never the path.
+    expect(JSON.stringify(lines())).not.toContain("document_missing@storage");
   });
 
   it("names a missing document rather than a generic failure", async () => {
