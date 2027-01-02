@@ -9,7 +9,7 @@ import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "./referral";
 import { ASK_COST_SENTENCE, FREE_ASKS_CHIP, FREE_ASKS_PER_MONTH, LANDING_REFERRAL_COST, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, landingReferralCostCopy, topUpHref } from "./moneyCopy";
 
 // FIRST-REQUEST-FREE (2 Jan 2027, owner): the canonical sentence, long form above Send and short form on a chip.
-const LONG = "First referral request free, no card. Add a card when you want more.";
+const LONG = "First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward.";
 const SHORT = "First referral request free, no card.";
 import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 

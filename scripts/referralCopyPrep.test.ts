@@ -25,6 +25,7 @@ vi.mock("../shared/askNoExpiry", async importOriginal => ({
 }));
 import {
   CREDIT_RULE,
+  FREE_ALLOWANCE_LINE,
   FREE_ASKS_CHIP,
   FREE_ASKS_PER_MONTH,
   MONEY_SENTENCE,
@@ -104,9 +105,12 @@ describe("D-180 public money copy", () => {
 
   it("keeps the allowance derived from the live catalog, not a new hardcoded amount", () => {
     expect(FREE_ASKS_PER_MONTH).toBe(FREE_PLAN.creditsPerMonth);
-    const numbers = FREE_ASKS_CHIP.match(/\d+/g) ?? [];
-    expect(numbers).toEqual([String(FREE_ASKS_PER_MONTH)]);
-    expect(FREE_ASKS_CHIP.startsWith(`${FREE_ASKS_PER_MONTH} free `)).toBe(true);
+    // FIRST-REQUEST-FREE: the chip is the free first request, which carries no count, so the catalog-derived number is
+    // pinned on the line that does state the monthly allowance instead of disappearing from the suite.
+    expect(FREE_ASKS_CHIP).toBe("First referral request free, no card.");
+    expect(FREE_ASKS_CHIP).not.toMatch(/\d/);
+    expect(FREE_ALLOWANCE_LINE.match(/\d+/g)).toEqual([String(FREE_ASKS_PER_MONTH)]);
+    expect(FREE_ALLOWANCE_LINE).toContain(`${FREE_ASKS_PER_MONTH} referral requests a month with a verified card`);
   });
 
   it("keeps referrers unpaid and says so plainly", () => {

@@ -7,6 +7,7 @@ import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxR
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createCompanyReferralRequest, getCreditLedgerAudit, getFullCreditLedgerAudit, withdrawCompanyReferralRequest } from "./db";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { SECOND_REQUEST_NEEDS_CARD } from "../shared/moneyCopy";
 
 vi.mock("./referralTitle", async original => ({
   ...await original<typeof ReferralTitleModule>(),
@@ -145,7 +146,9 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
     expect(await getCreditLedgerAudit()).toMatchObject({ mismatches: [], integrity: [] });
     await store.db.update(tokenBalances).set({ balance: 0 }).where(eq(tokenBalances.userId, SEEKER));
     const before = store.rows(tokenTransactions);
-    await expect(send("ordinary-request-0002", 78)).rejects.toThrow(/no referral credits left/i);
+    // FIRST-REQUEST-FREE: a cardless account's second request is refused for the card, not for a balance. The refusal
+    // changes, the behaviour under test does not - nothing is topped up and the ledger does not move.
+    await expect(send("ordinary-request-0002", 78)).rejects.toThrow(SECOND_REQUEST_NEEDS_CARD);
     expect(store.rows(tokenTransactions)).toEqual(before);
     expect(store.rows(referralRequests)).toHaveLength(1);
   });

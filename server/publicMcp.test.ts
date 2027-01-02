@@ -335,7 +335,7 @@ describe("public MCP tools", () => {
     const { app } = appWith();
     const body = JSON.parse((await call(app, "how_it_works")).text);
     expect(body.cost).toBe(`Seekers get ${FREE_ALLOWANCE_LINE} Current prices are only on https://skipwait.me/pricing. Employees are never paid.`);
-    expect(body.cost).toContain("First referral request free, no card. Add a card when you want more.");
+    expect(body.cost).toContain("First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward.");
     expect(body.cost).toContain("no card");
     expect(body.cost).toContain("no carry-forward");
     expect(body.cost).not.toContain("free monthly allowance");

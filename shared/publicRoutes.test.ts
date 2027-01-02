@@ -3,7 +3,7 @@ import { FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 import { PUBLIC_ROUTES } from "./publicRoutes";
 
 /** A route description that states the monthly free allowance ("3 free a month", "3 free referrals a month" or "free referral requests"). */
-const FREE_ALLOWANCE_DESCRIPTION = /(?:3 free (?:referrals )?a month|free referral (?:request|referral)s?)/i;
+const FREE_ALLOWANCE_DESCRIPTION = /(?:3 free (?:referrals )?a month|free referral (?:request|referral)s?|first referral request)/i;
 
 // FIRST-REQUEST-FREE (2 Jan 2027, owner): the free thing is the first referral request and it needs no card, so the rule
 // this suite enforces is inverted from D-150000's: every route description that states the free offer must say the first

@@ -71,7 +71,7 @@ How it works, in plain facts:
 - What if nobody at the company has joined yet? The request still goes through. It waits, nothing is spent, and it reaches the first employee there who verifies a work email.
 - How do employees sign in? With their work email only: a one-time code (the same email carries a one-click sign-in link), a work-email passkey, or a work-email password set after the first sign-in — never a personal email or a social login. Referring is free.
 - Does it replace job boards? No. A referral is a way in alongside applying on a job board or a company careers site. See https://skipwait.me/skipwait-vs-job-boards
-- What does it cost? First referral request free, no card. Add a card when you want more. Paid plans add more. Current prices are only on https://skipwait.me/pricing
+- What does it cost? First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Paid plans add more. Current prices are only on https://skipwait.me/pricing
 
 ## More detail
 - [What is skipwait.me](https://skipwait.me/what-is-skipwait)

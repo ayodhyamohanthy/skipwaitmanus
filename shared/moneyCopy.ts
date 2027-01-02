@@ -33,7 +33,7 @@ export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
  * The card clause is still driven by the production mirror (FREE_CREDITS_REQUIRE_CARD_VALIDATION): with the gate off there
  * is no second clause, because there is no card to add.
  */
-export const FIRST_REQUEST_FREE_LINE = `First referral request free, no card.${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? " Add a card when you want more." : ""}`;
+export const FIRST_REQUEST_FREE_LINE = `First referral request free, no card.${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ` After that, ${FREE_ASKS_PER_MONTH} referral requests a month with a verified card, and no carry-forward.` : ""}`;
 /** The short form, for a chip or a search description that has no room for the second clause. */
 export const FIRST_REQUEST_FREE_SHORT = "First referral request free, no card.";
 export const FREE_ALLOWANCE_LINE = FIRST_REQUEST_FREE_LINE;
@@ -72,7 +72,7 @@ export const PREMIUM_NEXT_HREF = BANDED_SALES_ON ? "/plans" : "/request";
 
 /** /pricing's search description, in the same words as the page. */
 export const PRICING_PAGE_DESCRIPTION = BANDED_SALES_ON
-  ? `skipwait.me pricing: ${FIRST_REQUEST_FREE_LINE} Plans are on sale at founding prices, extra referral requests in INR (India) and USD elsewhere.`
+  ? `skipwait.me pricing: ${FIRST_REQUEST_FREE_SHORT} Plans are on sale at founding prices, extra referral requests in INR (India) and USD elsewhere.`
   : `skipwait.me pricing: ${FIRST_REQUEST_FREE_LINE} Extra referral requests priced in INR (India) and USD elsewhere, cost shown before checkout.`;
 
 /** A chip or trust-row label: the seeker half alone, never "free" on its own. */

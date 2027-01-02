@@ -3032,7 +3032,7 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
   it("states the same conditioned allowance in the llms-full.txt cost answer", () => {
     const cost = fullText.split("\n").find(line => line.startsWith("- What does it cost?"));
     expect(cost).toBeDefined();
-    expect(cost).toContain("First referral request free, no card. Add a card when you want more. Paid plans add more.");
+    expect(cost).toContain("First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Paid plans add more.");
     expect(cost).toContain("Current prices are only on https://skipwait.me/pricing");
   });
 });
