@@ -2885,6 +2885,60 @@ describe("llms-full.txt (D-1367)", () => {
       expect(fullText, `llms-full.txt carries ${sentence}`).toContain(sentence);
     }
   });
+
+  // AGENT-READ-llms-full-public-reads (D-443, D-1367): the four public read families robots.txt allows and
+  // llms.txt documents must also be stated in llms-full.txt with their live shapes, caches, limits and states.
+  it("documents the public proof, landing wordmark, location and company-demand reads (D-443)", () => {
+    const line = (needle: string) => fullText.split("\n").find(entry => entry.includes(needle));
+    const demand = line("GET /api/company-demand");
+    expect(demand).toBeDefined();
+    expect(demand).toContain("GET /api/company-demand/<slug>");
+    expect(demand).toContain("public, read-only");
+    expect(demand).toContain("public, max-age=300");
+    expect(demand).toContain("count");
+    expect(demand).toContain("few");
+    expect(demand).toContain("none");
+    expect(demand).toContain("60 calls per client per minute");
+    expect(demand).toContain("404");
+
+    const proof = line("GET /api/public-proof");
+    expect(proof).toBeDefined();
+    expect(proof).toContain("public, read-only");
+    expect(proof).toContain("public, max-age=300");
+    expect(proof).toContain("insufficient");
+    expect(proof).toContain("404");
+    expect(proof).toContain("503");
+    expect(proof).toContain("60 calls per client per minute");
+
+    const wordmarks = line("GET /api/landing/wordmarks");
+    expect(wordmarks).toBeDefined();
+    expect(wordmarks).toContain("public, read-only");
+    expect(wordmarks).toContain("public, max-age=60");
+    for (const slug of ["stripe", "openai", "coinbase", "pinterest"]) expect(wordmarks).toContain(slug);
+    expect(wordmarks).toContain("503");
+
+    const suggestions = line("GET /api/locations?q=");
+    expect(suggestions).toBeDefined();
+    expect(suggestions).toContain("at most 10");
+    expect(suggestions).toContain("{ id, kind, label }");
+    expect(suggestions).toContain("no-store");
+    expect(suggestions).toContain("60 calls per client per minute");
+    expect(suggestions).toContain("400");
+    expect(suggestions).toContain("429");
+
+    const defaultPlace = line("GET /api/locations/default");
+    expect(defaultPlace).toBeDefined();
+    expect(defaultPlace).toContain("private, no-store");
+    expect(defaultPlace).toContain("60 calls per client per minute");
+    expect(defaultPlace).toContain("countryCode");
+
+    const near = line("POST /api/locations/near");
+    expect(near).toBeDefined();
+    expect(near).toContain("30 calls per client per minute");
+    expect(near).toContain("one decimal");
+    expect(near).toContain("lat");
+    expect(near).toContain("lng");
+  });
 });
 
 // D-160000 (AGENT-llms-free-allowance-card): production's free allowance is 3 referrals a month at
