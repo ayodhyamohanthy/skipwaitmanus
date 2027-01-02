@@ -534,8 +534,11 @@ export default function Explore() {
           <div className="@container mt-3">
           {/* The bar lays out by its own width, not the screen's: in the narrow next-step card a single row left the words
               ~18px (a long search showed "se"), so it stacks like the phone layout until there is room for all three. */}
-          <div data-testid="search-dual-bar" className="flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus @3xl:flex-row @3xl:items-stretch">
-            <div className="relative min-w-0 flex-1">
+          {/* EXPLORE-typeahead-overlap: the bar is the panels' positioning context, so the suggestions and the
+              confirm card drop below the whole pill (the place field and the Search commit) instead of over the
+              place field, which sits directly under the words in the stacked bar. */}
+          <div data-testid="search-dual-bar" className="relative flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus @3xl:flex-row @3xl:items-stretch">
+            <div className="min-w-0 flex-1">
               {typeahead ? (
                 <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} invalidId={invalidMessage ? invalidId : undefined} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
               ) : (
@@ -729,29 +732,34 @@ function CompanyTypeahead({ value, onChange, search, invalidId, unlisted, onOpen
   };
 
   return (
-    <div data-testid="goal-search-input" className="relative">
-      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
-      <input
-        type="text"
-        role="combobox"
-        aria-label="Job title, company or job link"
-        aria-autocomplete="list"
-        aria-invalid={invalidId ? true : undefined}
-        aria-describedby={invalidId}
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
-        autoComplete="off"
-        value={value}
-        placeholder="Job title, company or job link"
-        onChange={event => { setDismissed(false); onChange(event.target.value); }}
-        onKeyDown={onKeyDown}
-        className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3"
-      />
+    <div data-testid="goal-search-input">
+      {/* EXPLORE-typeahead-overlap: the icon lives in its own relative box; the suggestion panel and the
+          confirm card stay outside it, so their absolute top-full anchors to the whole bar (search-dual-bar)
+          and drops below the place field and the Search commit instead of covering them. */}
+      <div className="relative">
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
+        <input
+          type="text"
+          role="combobox"
+          aria-label="Job title, company or job link"
+          aria-autocomplete="list"
+          aria-invalid={invalidId ? true : undefined}
+          aria-describedby={invalidId}
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+          autoComplete="off"
+          value={value}
+          placeholder="Job title, company or job link"
+          onChange={event => { setDismissed(false); onChange(event.target.value); }}
+          onKeyDown={onKeyDown}
+          className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3"
+        />
+      </div>
       {/* SEARCH-dual-bar-chips (D-477): the bar stays one row, so the suggestions and the confirm card drop
           below it as a panel (like the place field's own listbox), never growing the pill. */}
       {open ? (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-g-control border border-g-control-edge bg-g-surface shadow-g-popover">
+        <div data-testid="company-suggestions-panel" className="absolute inset-x-0 top-full z-30 mt-1 rounded-g-control border border-g-control-edge bg-g-surface shadow-g-popover">
           <AliasCaption aliasFor={search.aliasFor} className="px-3 pt-2 pb-1" />
           <ul id={listId} role="listbox" aria-label="Company suggestions" className="grid py-1">
             {options.map((option, index) => (
