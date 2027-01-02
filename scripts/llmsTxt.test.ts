@@ -1476,6 +1476,14 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the seeker's agent referrer-search interest decision scope in both files (D-443, AGENT-ACT-referrer-search-scope)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("answering a referrer-search interest through `POST /api/referrer-search/interests/<ref>/decision` with its grant bearer (the `send` scope is required and a legacy personal token cannot answer interests; any live grant reads the person's own interest inbox and quote through the same routes)");
+    }
+  });
+
   it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
