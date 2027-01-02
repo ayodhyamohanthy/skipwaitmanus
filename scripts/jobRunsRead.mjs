@@ -19,10 +19,10 @@
 import { pathToFileURL } from "node:url";
 
 /** The job the row was opened for. Named here rather than passed in, so a dispatch cannot choose the statement. */
-export const FOCUS_JOB = "company-seo-refresh";
+export const FOCUS_JOB = "job-source-visibility";
 
 /** How many of the focus job's recent windows to print. */
-export const RECENT_ROWS = 24;
+export const RECENT_ROWS = 8;
 
 /** Columns this file depends on. A rename must fail loudly rather than print a quiet zero. */
 export const REQUIRED_COLUMNS = { jobRuns: ["jobName", "windowKey", "status", "attempt", "startedAt", "finishedAt", "processedCount", "failedCount", "error"] };
@@ -37,13 +37,6 @@ export const STATEMENTS = {
   focus: `SELECT windowKey, status, attempt, startedAt, finishedAt, processedCount, failedCount,
                  LEFT(COALESCE(error, ''), 160) AS error
           FROM jobRuns WHERE jobName = '${FOCUS_JOB}' ORDER BY id DESC LIMIT ${RECENT_ROWS}`,
-  diagCounts: `SELECT COUNT(*) AS rowsTotal, SUM(updatedAt <= NOW() - INTERVAL 50 MINUTE) AS due50,
-                 SUM(updatedAt > NOW() - INTERVAL 50 MINUTE) AS recent50, SUM(expiresAt <= NOW()) AS expired
-          FROM companySeoSnapshots`,
-  diagMissing: `SELECT COUNT(*) AS missing FROM companyDomains d
-          INNER JOIN companies c ON c.id = d.companyId
-          LEFT JOIN companySeoSnapshots s ON s.domain = d.domain
-          WHERE c.status = 'listed' AND d.isPrimary = 1 AND s.domain IS NULL`,
 };
 
 /** Refuse anything that is not a SELECT, before it reaches the server. */
@@ -128,11 +121,6 @@ export async function main() {
         );
       }
     }
-    console.log("== company SEO queue counts (read-only diagnostic) ==");
-    const [counts] = await connection.query(assertReadOnly(STATEMENTS.diagCounts));
-    line("snapshots.counts", JSON.stringify(counts[0]));
-    const [missingRows] = await connection.query(assertReadOnly(STATEMENTS.diagMissing));
-    line("snapshots.missing", JSON.stringify(missingRows[0]));
     await connection.query("COMMIT");
   } finally {
     await connection.end();
