@@ -1,6 +1,6 @@
 # DEVICE-MATRIX-ios-small-fallback: full-tier device-matrix runs refuse at resolve because the iOS 16+ filter drops the account's only small iPhone (issue #8067)
 
-**Registration only · 1 Jan 2027 · Tier 2 · QUEUE.** [Decision](../decisions/D-z1tu94ntkw1jv380q1tsu7sd2ga09fxmul2bx3yes93iymit9kbb7xl9x43ebihxzj5pxhjupyaw0dkdbb76o713hitvvo4gp6x5npkpmewzejk5rzw3l3i4tuiji2doqbdwguyf4urby5ak4torfdmilw7o02e9llpg4i1i1ctsmkz2ncxbjez4jlph17tw2gzpwu9xve4vsq5t8w4o7l8o5so8t1gtstmb4tbsl4xl1xaxn9lpug.md) · row `docs/plans/rows/202701020400-DEVICE-MATRIX-ios-small-fallback.json` · branch `agent/queue/device-matrix-ios-small-fallback`.
+**Registration only · 1 Jan 2027 · Tier 2 · QUEUE.** [Decision](../decisions/D-zslrz8b65iui4r4n9rgut1u0jeoe92t30ukgahoyslrkheoln7d0rz7ww3ftpsu08szaic2bcs9rit26esfsp5a4remwhinew319o8hjev2syxerrk1roa9vykvyj7h9k24ecs1oxfyzk5cabo568a101ucrzopqiermt71xqc09rknmw9a03iee6434jn85y0shmonffhatevv8zedyl29mxcn229ozt1y28vlewhotnrulp44tgnu0.md) · row `docs/plans/rows/202701020400-DEVICE-MATRIX-ios-small-fallback.json` · branch `agent/queue/device-matrix-ios-small-fallback`.
 
 Refs issue: #8067
 
