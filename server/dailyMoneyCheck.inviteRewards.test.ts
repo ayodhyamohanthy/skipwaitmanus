@@ -180,6 +180,61 @@ describe("listInviteRewardFindings (MONEY-check-invite-rewards, D-065)", () => {
   });
 
   describe("invite_reward_reward_unbacked", () => {
+    it("reports a repeated personal inviter's missing pending row", async () => {
+      loadWith(seed => {
+        seed.personal.push(personalReward({ id: 2, invitationId: 13, joinerUserId: 11, joinerEmailHash: "b".repeat(64) }));
+        seed.txns.push(pendingRow(105, 11, "job_seeker"));
+      });
+      expect(await find()).toEqual([
+        "invite_reward_reward_unbacked: personal referral reward #2 (inviter user #7) has no matching invite_reward_pending row (role job_seeker, 1 credit(s))",
+      ]);
+    });
+
+    it("reports an extra pending row for an already-backed personal inviter", async () => {
+      loadWith(seed => { seed.txns.push(pendingRow(105, 7, "job_seeker")); });
+      expect(await find()).toEqual([
+        "invite_reward_reward_unbacked: pending row #105 (user #7, job_seeker, 1 credit(s)) matches no reward row",
+      ]);
+    });
+
+    it("reports nothing when a repeated personal inviter has one pending row per promise", async () => {
+      loadWith(seed => {
+        seed.personal.push(personalReward({ id: 2, invitationId: 13, joinerUserId: 11, joinerEmailHash: "b".repeat(64) }));
+        seed.txns.push(pendingRow(105, 11, "job_seeker"), pendingRow(106, 7, "job_seeker"));
+      });
+      expect(await find()).toEqual([]);
+    });
+
+    it("reports a repeated coverage inviter's missing pending row without requiring a referrer row", async () => {
+      loadWith(seed => { seed.coverage.push(coverageReward({ id: 2, invitationId: 13, joinerUserId: 11 })); });
+      expect(await find()).toEqual([
+        "invite_reward_reward_unbacked: company coverage reward #2 (inviter user #9) has no matching invite_reward_pending row (role job_seeker, 1 credit(s))",
+      ]);
+    });
+
+    it("reports nothing when a repeated coverage inviter has one pending row per promise", async () => {
+      loadWith(seed => {
+        seed.coverage.push(coverageReward({ id: 2, invitationId: 13, joinerUserId: 11 }));
+        seed.txns.push(pendingRow(105, 9, "job_seeker"));
+      });
+      expect(await find()).toEqual([]);
+    });
+
+    it("does not reuse a personal inviter's pending row for a coverage promise", async () => {
+      loadWith(seed => { seed.coverage.push(coverageReward({ id: 2, invitationId: 13, inviterUserId: 7, joinerUserId: 11 })); });
+      expect(await find()).toEqual([
+        "invite_reward_reward_unbacked: company coverage reward #2 (inviter user #7) has no matching invite_reward_pending row (role job_seeker, 1 credit(s))",
+      ]);
+    });
+
+    it("reports nothing when personal and coverage promises to the same inviter are both backed", async () => {
+      loadWith(seed => {
+        seed.coverage.push(coverageReward({ id: 2, invitationId: 13, inviterUserId: 7, joinerUserId: 11 }));
+        seed.txns.push(pendingRow(105, 7, "job_seeker"));
+      });
+      expect(await find()).toEqual([]);
+    });
+
     it("reports a personal referral reward with the wrong token count and the pending rows it then does not match", async () => {
       loadWith(seed => { seed.personal[0]!.tokenCount = PERSONAL_REFERRAL_REWARD_TOKENS + 1; });
       const lines = await find();
