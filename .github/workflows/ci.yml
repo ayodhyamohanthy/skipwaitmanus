@@ -463,7 +463,18 @@ jobs:
           if [ "$FULL_SUITE" = "true" ] || [ -z "${BASE_SHA:-}" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
           else
-            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }}
+            # CI-pr-zero-selection (2 Jan 2027): --changed with --passWithNoTests exits 0 having run nothing when the
+            # diff selects no test file at all - vitest prints "No test files found, exiting with code 0" - so a pull
+            # request could pass the required unit check having executed no test. The changed run's own output is
+            # read: when it selected nothing, this shard runs its full slice instead, and says so in the log and in an
+            # annotation. A selection that cannot be read is not treated as an empty one, and a changed run that
+            # fails still fails here under `set -o pipefail` rather than reaching the fallback.
+            changed_log=$(mktemp)
+            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.total }} 2>&1 | tee "$changed_log"
+            if grep -q "No test files found" "$changed_log"; then
+              echo "::warning title=Changed tests selected nothing::the diff from $BASE_SHA selects no test file, so this shard ran nothing; running the full shard instead of passing on zero tests."
+              pnpm vitest run --shard=${{ matrix.shard }}/${{ matrix.total }}
+            fi
             spawned=$(node scripts/ciChangedScriptTests.mjs --base "$BASE_SHA")
             if [ -n "$spawned" ]; then
               mapfile -t spawned_tests <<< "$spawned"
@@ -633,7 +644,18 @@ jobs:
     # push now runs the whole suite in ONE shard (matrix below), so the tip carries its own evidence at the
     # cost of one job slot. The classifier is deliberately not consulted here: on main the journeys always run,
     # so the judgement that decides whether a pull request needs them never stands between a tip and its proof.
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    #
+    # CI-pr-journeys-off (2 Jan 2027): a pull request no longer runs the journeys. Measured that morning with the
+    # queue at 20 CI runs waiting and 4 in flight - a 5.3-minute median wait before a run started, against a
+    # 10.2-minute median run, at 243 pull requests a day - every pull request carried four Playwright shards, each
+    # with its own MySQL pull, Chromium install and build, for a check that is not required and does not decide a
+    # merge. The journeys now run where the commit ships: a push to main runs the whole suite in one shard
+    # (CI-main-journeys), and the nightly schedule and a dispatch keep all four. What a pull request stops proving is
+    # written into the pull request body that made the change, in plain words, rather than left to be discovered: a
+    # pull request can merge on typecheck, its touched unit tests and the build, and then fail the full unit set or a
+    # journey on main. The deploy gate is unchanged - a main tip still carries its own journey evidence from its own
+    # push run, and releaseTarget still steps over a superseded push rather than shipping a tree nothing journeyed.
+    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
@@ -1024,7 +1046,10 @@ jobs:
   e2e:
     name: e2e journeys
     needs: e2e-shard
-    if: always()
+    # CI-pr-journeys-off (2 Jan 2027): the shard job no longer starts on a pull request, so this aggregate is skipped
+    # there rather than reading a skipped need as a failed journey. Every other event still runs it, and a shard that
+    # is red, or green having started no browser, is still reported exactly as it was.
+    if: ${{ always() && github.event_name != 'pull_request' }}
     # It installs nothing and runs no Playwright: only the shard job carries the 24.04 pin.
     runs-on: ubuntu-latest
     timeout-minutes: 5

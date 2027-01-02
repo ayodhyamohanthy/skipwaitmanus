@@ -193,7 +193,7 @@ describe("H1: every required job starts, and only its own classifier may skip st
     expect(needsLines).toEqual(["    needs: test-shard", "    needs: e2e-shard", "    needs: capture-plan"]);
     expect(jobBlock(CAPTURE_JOB)).toContain("\n    needs: capture-plan\n");
     expect(jobBlock(E2E_JOB)).toContain("\n    needs: e2e-shard\n");
-    expect(jobBlock(E2E_JOB)).toContain("\n    if: always()\n");
+    expect(jobBlock(E2E_JOB)).toContain("\n    if: ${{ always() && github.event_name != 'pull_request' }}\n");
     expect(jobBlock(E2E_SHARD_JOB), "the e2e shards must not wait on another job").not.toMatch(/^\s+needs:/m);
     for (const job of [...REQUIRED_JOBS, SHARD_JOB].filter((name) => name !== AGGREGATE_JOB)) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
@@ -388,7 +388,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // cannot see because nothing imports a YAML (scripts/ciChangedWorkflowTests.mjs). It adds files too.
     expect(vitestLines).toEqual([
       `            pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
-      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
+      `            pnpm vitest run --changed="$BASE_SHA" --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} 2>&1 | tee "$changed_log"`,
+      // CI-pr-zero-selection (2 Jan 2027): a changed run that selected no test file at all falls back to the full
+      // shard inside the same step, so the required unit check cannot be green having executed nothing.
+      `              pnpm vitest run --shard=\${{ matrix.shard }}/\${{ matrix.total }}`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${spawned_tests[@]}"`,
       `              pnpm vitest run --passWithNoTests --shard=\${{ matrix.shard }}/\${{ matrix.total }} "\${workflow_test_files[@]}"`,
       // CI-pr-boundary-audits (29 Dec 2026): the import-graph audits run on a pull request that touches pages or
