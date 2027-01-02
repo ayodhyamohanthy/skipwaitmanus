@@ -32,3 +32,7 @@ On origin/main `3a685352e5`, `GoalInbox.tsx` and `GoalAlerts.tsx` contain zero `
 ## Verification after the build
 
 Focused vitest, `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build`, required CI on the exact head; live readback at 320x568 and 390x664 on `/inbox` and `/alerts` with `skipwait:cookie-consent` cleared: primary, work-email link and passkey all clear on first paint and after `scrollIntoView({ block: "nearest" })`, each centre returning the control.
+
+## Status
+
+- CONSENT-320-inbox-alerts: in progress — DeepSeek · afb3 — 2027-01-02 — branch agent/queue/consent-320-inbox-alerts
