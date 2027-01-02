@@ -57,4 +57,4 @@
 
 ## Status
 
-- AGENT-CODE: registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half) on `docs/ceo-review-agent-code-20270102`. `todo`, no build yet.
+- AGENT-CODE: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 8fb8 — 2027-01-02 — branch agent/queue/agent-code. Registered by CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half) on `docs/ceo-review-agent-code-20270102`.
