@@ -62,7 +62,7 @@ import { REFERRER_SEARCH_ENABLED, type ReferrerSearchFilters, type ReferrerSearc
 import { ENV } from "./_core/env";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
-import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService, type AtsReferrerSubmitView } from "./atsEmployerSubmit";
+import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService, type AtsReferrerSubmitView, type AtsSubmissionReceiptView } from "./atsEmployerSubmit";
 import { countColleagueWaitingRequests } from "./colleagueInviteRoutes";
 import { createAtsProofService } from "./atsReferralProof";
 import { ATS_RECEIPT_PROOF_ENABLED } from "../shared/atsReferralProof";
@@ -1450,17 +1450,19 @@ export function createSeekerAgentSourceDeps(options: { accountSessions?: SeekerA
       upload: async (userId, requestId, bytes) => atsProofService.upload(userId, requestId, bytes),
     },
     /**
-     * D-443 (2), D-710000 (AGENT-ACT-referrer-ats-submit): the grant owner's own ATS
-     * referral submit status on an accepted referral through the same ATS employer
-     * submit service and `getReferrerSubmitState` the person's
-     * GET /api/company-referrals/:requestId/ats-submit route calls, always on the
-     * grant owner's own user id; owning-referrer scope, suspended account, block
-     * pair, verified work-email match and the closed truth label stay single-sourced.
+     * D-443 (2), D-710000 / AGENT-ACT-referrer-ats-send: the grant owner's own ATS
+     * referral submit status and send on an accepted referral through the same ATS
+     * employer submit service, `getReferrerSubmitState` and `sendReferral` the
+     * person's GET/POST /api/company-referrals/:requestId/ats-submit routes call,
+     * always on the grant owner's own user id; owning-referrer scope, suspended
+     * account, block pair, verified work-email match, the closed truth label, the
+     * send rules, lease and replay stay single-sourced.
      */
     referrerAtsSubmit: {
       enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
       access: (userId: number) => getVerifiedWorkEmailAccess(userId),
       get: (userId: number, requestId: number): Promise<AtsReferrerSubmitView> => requireAtsService().getReferrerSubmitState(atsActor(userId), requestId),
+      send: (userId: number, requestId: number): Promise<AtsSubmissionReceiptView> => requireAtsService().sendReferral(atsActor(userId), requestId),
     },
     /**
      * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past

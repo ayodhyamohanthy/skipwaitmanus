@@ -29,8 +29,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  devices:
+  # BUG-8179: the manual real-device lane shares the account's one BrowserStack parallel session with the post-deploy
+  # journeys (live-qa-devices-live.yml) and the device matrix (device-matrix.yml). This job takes the shared
+  # device-slot lease before any provider contact; the device job runs only when it was acquired.
+  device-slot-lease:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 75
+    outputs:
+      acquired: ${{ steps.slot.outputs.acquired }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the shared BrowserStack device-slot lease
+        id: slot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority journeys
+
+  devices:
+    needs: device-slot-lease
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.device-slot-lease.outputs.acquired == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -85,3 +107,20 @@ jobs:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         run: node scripts/live-qa-devices.mjs "$PROVIDER" "$JOURNEY" "$FREE_CONFIRMED"
+
+  # BUG-8179: release the shared BrowserStack device-slot lease after the device job, including a failed one.
+  device-slot-lease-release:
+    needs: [device-slot-lease, devices]
+    if: always() && needs.device-slot-lease.result == 'success' && needs.device-slot-lease.outputs.acquired == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the shared BrowserStack device-slot lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot release

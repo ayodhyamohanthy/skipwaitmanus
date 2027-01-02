@@ -1,7 +1,7 @@
 // AGENT-ACT-referrer-ats-submit (D-443 (2), D-710000): an agent acting for a verified referrer can
 // read the ATS referral status on an accepted referral through the exact same `getReferrerSubmitState`
 // service the person's GET /api/company-referrals/:requestId/ats-submit route calls. Any live grant may
-// read; no scope is needed and nothing sends to the employer's ATS (POST .../ats-submit stays person-only).
+// read; no scope is needed. The send is the sibling POST route (AGENT-ACT-referrer-ats-send).
 // The audit detail names only the request id — never the label, company, provider, preview or receipt.
 import express from "express";
 import request from "supertest";
@@ -107,6 +107,7 @@ function makeApp(options: {
         enabled: () => options.atsEnabled ?? true,
         access: access as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["access"],
         get: get as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["get"],
+        send: (async () => { throw new Error("unused"); }) as unknown as NonNullable<SeekerAgentRouteDeps["referrerAtsSubmit"]>["send"],
       },
     }),
   });
@@ -289,7 +290,7 @@ describe("GET /api/agent/v1/requests/:requestId/ats-submit: payload and errors (
   });
 });
 
-describe("person ATS submit route and no agent write route (D-443 (2), D-710000)", () => {
+describe("person ATS submit route and the agent send route (D-443 (2), D-710000)", () => {
   it("leaves GET /api/company-referrals/:requestId/ats-submit session-only and unchanged", async () => {
     const app = express();
     app.use(express.json());
@@ -311,10 +312,11 @@ describe("person ATS submit route and no agent write route (D-443 (2), D-710000)
     expect(personService.getReferrerSubmitState).not.toHaveBeenCalled();
   });
 
-  it("adds no agent write route for the ATS submit send", async () => {
-    const h = makeApp();
+  it("serves the agent ATS submit send route with the send-scope refusal instead of the old 404", async () => {
+    const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await request(h.app).post(`/api/agent/v1/requests/${REQUEST_ID}/ats-submit`).set("Authorization", `Bearer ${KEY}`).send({});
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerAtsSendScope });
     expect(h.get).not.toHaveBeenCalled();
   });
 });
