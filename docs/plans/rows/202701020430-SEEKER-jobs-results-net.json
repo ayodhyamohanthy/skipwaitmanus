@@ -1,0 +1,21 @@
+{
+  "id": "SEEKER-jobs-results-net",
+  "title": "The seeker's /jobs results load shows the browser's raw network error ('Failed to fetch' / 'Load failed') when the results fetch loses the connection while the browser still reports online: fetchJobsResultsPage (jobsResultsClient.ts:34) awaits fetch with no catch and JobsResultsPage.tsx:480,520 renders results.error.message as the error title, although the page already has an honest offline state and the server-sentence path; translate a rejected fetch into plain words (offline vs network), keep server sentences, red-first (D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/SEEKER-jobs-results-net.md",
+  "tier": 2,
+  "lane": "seeker-jobs-results-net",
+  "branch": "agent/queue/seeker-jobs-results-net",
+  "status": "todo",
+  "syncedTo": "D-20270103000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/jobs/JobsResultsPage.tsx",
+    "client/src/pages/jobs/jobsResultsClient.ts",
+    "client/src/pages/jobs/JobsResultsStates.test.tsx",
+    "docs/plans/SEEKER-jobs-results-net.md",
+    "docs/plans/rows/202701020430-SEEKER-jobs-results-net.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main b7abb83a20; code, tests, rows and every open PR's files read; probe run in a detached worktree at that main. Evidence: /jobs results query (JobsResultsPage.tsx:261-275, queryFn :272, enabled :274) calls fetchJobsResultsPage (jobsResultsClient.ts:25-40) whose fetch at :34 has no try/catch; a dropped request rejects with the browser's TypeError ('Failed to fetch' Chrome, 'Load failed' Safari) while useOnlineStatus (useOnlineStatus.ts:5-19) stays true (no offline event), paused (JobsResultsPage.tsx:454) is false, and resultsErrorMessage (:480) puts results.error.message into GoalErrorState title at :520 (body 'Your search and filters are kept. This is not a zero-match result.'). Probe: fetch rejecting TypeError('Failed to fetch') for /api/jobs/results? with navigator.onLine true rendered alert text 'Failed to fetchYour search and filters are kept. This is not a zero-match result.Try again'. Tests: JobsResultsStates.test.tsx:75-110 pins 503/gateway + server-sentence paths, :125 the offline state; no rejected-fetch test. Plain-words helper exists: reviewReadFailure.ts:4-20 (offline 'You are currently offline. Check your connection and try again.' / network 'Unable to reach the server. Please check your connection and try again.'); requestsApi.ts:41,98-103 and savedJobAlertsApi.ts:18,25-36 already translate rejected fetches. Not covered (origin/main b7abb83a20; rows, decisions and every open PR's files checked): SEEKER-ask-draft-net-copy (done; ask composer only), REFER-queue-network-copy, REFER-access-net, REFER-inbox-impact-net, REFER-capacity-net, REFER-claimed-review-network-error-copy; no row/decision/PR names JobsResultsPage.tsx or jobsResultsClient.ts for network copy and no open PR touches either file. Sibling named, not this row: GoalRadar.tsx:40-49,:134,180 (/radar). Fix per packet docs/plans/SEEKER-jobs-results-net.md."
+}
