@@ -10,7 +10,7 @@ import { ADMIN_COMPANY_REFERRAL_DEMAND_PATH, adminCompanyReferralDemandResponseS
 import { activationFunnelSchema } from "@shared/activationFunnel";
 import { flowBaselineSchema } from "@shared/flowBaseline";
 import { signupAttributionSplitSchema, type SignupAttributionSplit } from "@shared/signupAttribution";
-import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, type BandedRevenue } from "@/components/admin/adminApi";
+import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, employerRevenueSchema, type BandedRevenue, type EmployerRevenue } from "@/components/admin/adminApi";
 import { readApiJson } from "@/lib/apiResponse";
 
 export type TokenSource = () => Promise<string | null | undefined>;
@@ -156,12 +156,15 @@ export const flowHealthSchema = z.object({
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
 export const EMPTY_BANDED_REVENUE: BandedRevenue = { totalsByCurrency: [], byKind: [], byPlan: [] };
+export const EMPTY_EMPLOYER_REVENUE: EmployerRevenue = { totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] };
 export const revenueSummarySchema = z.object({
   byProvider: z.array(z.object({ provider: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   refundedTotalByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   /** ADMIN-revenue-banded (D-604): optional in an older API answer; absent reads as no banded revenue. */
   banded: bandedRevenueSchema.default(EMPTY_BANDED_REVENUE),
+  /** ADMIN-revenue-employer: optional in an older API answer; absent reads as no employer unlock-credit payments. */
+  employer: employerRevenueSchema.default(EMPTY_EMPLOYER_REVENUE),
   recordedAt: z.string().default(""),
 });
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;

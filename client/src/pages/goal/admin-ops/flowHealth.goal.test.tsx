@@ -110,11 +110,23 @@ const BANDED = {
   ],
 };
 const EMPTY_BANDED = { totalsByCurrency: [], byKind: [], byPlan: [] };
+// ADMIN-revenue-employer: credited Razorpay employer unlock-credit payments and their recorded refunds.
+const EMPLOYER = {
+  totalsByCurrency: [{ currency: "INR", totalAmount: 55700, count: 3 }],
+  byPack: [
+    { pack: "starter", currency: "INR", totalAmount: 2900, count: 1 },
+    { pack: "growth", currency: "INR", totalAmount: 12900, count: 1 },
+    { pack: "scale", currency: "INR", totalAmount: 39900, count: 1 },
+  ],
+  refundedTotalByCurrency: [{ currency: "INR", totalAmount: 39900, count: 1 }],
+};
+const EMPTY_EMPLOYER = { totalsByCurrency: [], byPack: [], refundedTotalByCurrency: [] };
 const REVENUE = {
   byProvider: [{ provider: "chargebee", currency: "INR", totalAmount: 229000, count: 12 }, { provider: "stripe", currency: "USD", totalAmount: 44900, count: 5 }],
   totalsByCurrency: [{ currency: "INR", totalAmount: 229000, count: 12 }, { currency: "USD", totalAmount: 44900, count: 5 }],
   refundedTotalByCurrency: [{ currency: "USD", totalAmount: 4490, count: 1 }],
   banded: BANDED,
+  employer: EMPLOYER,
   recordedAt: "2026-09-02T06:00:00.000Z",
 };
 
@@ -531,14 +543,25 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(within(planTable).getAllByText("Early to Mid")).toHaveLength(2);
     expect(within(planTable).getAllByText("₹229")).toHaveLength(1);
     // Legacy credit-pack totals keep their own figures and provider table.
-    expect(panel.getByText("INR settled")).toBeTruthy();
+    expect(panel.getAllByText("INR settled")).toHaveLength(2);
     expect(panel.getByText("USD settled")).toBeTruthy();
     expect(panel.getAllByText("₹2290").length).toBeGreaterThan(0);
     expect(panel.getByRole("region", { name: "Credit-pack payments by provider" })).toBeTruthy();
+    // ADMIN-revenue-employer: the employer unlock-credit block sits in the same panel, with its pack table and refunds.
+    expect(panel.getByRole("heading", { level: 3, name: "Employer unlock-credit payments" })).toBeTruthy();
+    expect(panel.getByText("₹557")).toBeTruthy();
+    const packTable = panel.getByRole("region", { name: "Employer unlock-credit payments by pack" });
+    expect(within(packTable).getByText("Starter pack")).toBeTruthy();
+    expect(within(packTable).getByText("₹29")).toBeTruthy();
+    expect(within(packTable).getByText("Growth pack")).toBeTruthy();
+    expect(within(packTable).getByText("₹129")).toBeTruthy();
+    expect(within(packTable).getByText("Scale pack")).toBeTruthy();
+    expect(within(packTable).getByText("₹399")).toBeTruthy();
+    expect(panel.getByText(/Recorded employer refunds/)).toBeTruthy();
     // The refund line names legacy-pack refunds only; no banded refund total is invented.
     expect(panel.getByText(/Legacy credit-pack refunds only/)).toBeTruthy();
     expect(panel.getByText(/^Refunded \$44\.90 · 1 payment$/)).toBeTruthy();
-    expect(panel.queryByText(/Refunded ₹/)).toBeNull();
+    expect(panel.getByText(/^Refunded ₹399 · 1 payment$/)).toBeTruthy();
   });
 
   // D-2301 (ADMIN-baseline-plan-mix-labels): the plan mix names each paid plan the way
@@ -696,7 +719,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
   it("shows the honest empties: no revenue, no uncovered corridor", async () => {
     stub({
       health: reply({ health: { ...HEALTH, coverageGaps: [] }, baseline: { ...BASELINE, weeks: [] } }),
-      revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED } }),
+      revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED, employer: EMPTY_EMPLOYER } }),
     });
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText("No revenue recorded yet")).toBeTruthy();
@@ -705,7 +728,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
   });
 
   it("names each side honestly when only banded or only legacy revenue is recorded", async () => {
-    stub({ revenue: reply({ revenue: { ...REVENUE, banded: EMPTY_BANDED } }) });
+    stub({ revenue: reply({ revenue: { ...REVENUE, banded: EMPTY_BANDED, employer: EMPTY_EMPLOYER } }) });
     renderPage(<GoalAdminFlowHealth />);
     const heading = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
     let panel = within(heading.closest("section") as HTMLElement);
@@ -714,13 +737,48 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(panel.getByText("INR settled")).toBeTruthy();
     cleanup();
 
-    stub({ revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: BANDED } }) });
+    stub({ revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: BANDED, employer: EMPTY_EMPLOYER } }) });
     renderPage(<GoalAdminFlowHealth />);
     const second = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
     panel = within(second.closest("section") as HTMLElement);
     expect(panel.getByText("No legacy credit-pack payments recorded yet")).toBeTruthy();
     expect(panel.queryByText("INR settled")).toBeNull();
     expect(panel.getByText("INR plan purchases")).toBeTruthy();
+  });
+
+  it("shows the panel, never 'No revenue recorded yet', when employer unlock-credit payments are the only revenue", async () => {
+    stub({
+      revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED, employer: EMPLOYER } }),
+    });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.queryByText("No revenue recorded yet")).toBeNull();
+    expect(screen.queryByText("No revenue recorded yet")).toBeNull();
+    expect(panel.getByText("No banded plan or extra-referral purchases recorded yet")).toBeTruthy();
+    expect(panel.getByText("No legacy credit-pack payments recorded yet")).toBeTruthy();
+    expect(panel.getByRole("heading", { level: 3, name: "Employer unlock-credit payments" })).toBeTruthy();
+    expect(panel.getByRole("region", { name: "Employer unlock-credit payments by pack" })).toBeTruthy();
+    expect(panel.getByText("₹557")).toBeTruthy();
+  });
+
+  it("reads an older revenue answer without an employer block as no employer payments and fails a malformed employer block", async () => {
+    const older = { ...REVENUE } as Record<string, unknown>;
+    delete older.employer;
+    stub({ revenue: reply({ revenue: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("No employer unlock-credit payments recorded yet")).toBeTruthy();
+    expect(panel.queryByRole("heading", { level: 3, name: "Employer unlock-credit payments" })).toBeNull();
+    cleanup();
+
+    stub({ revenue: reply({ revenue: { ...REVENUE, employer: { totalsByCurrency: "bad" } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load revenue");
+    expect(screen.queryByText("No revenue recorded yet")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeNull();
   });
 
   it("shows the revenue error state with no figures or zeros when the revenue read fails", async () => {
