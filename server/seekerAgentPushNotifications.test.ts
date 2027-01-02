@@ -158,13 +158,13 @@ describe("agent push notification switches and wiring (D-443 (2), D-1379)", () =
     const app = makeApp({ pushDep: false });
     const read = await getRequest(app.app);
     expect(read.status).toBe(503);
-    expect(read.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(read.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     const write = await prefRequest(app.app);
     expect(write.status).toBe(503);
-    expect(write.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(write.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     const view = await previewRequest(app.app);
     expect(view.status).toBe(503);
-    expect(view.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(view.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_read", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preferences", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preview", outcome: "failure" }));
@@ -194,7 +194,7 @@ describe("GET /api/agent/v1/push (D-443 (2), D-1379)", () => {
     const app = makeApp({ listError: new PushStoreError("unavailable", "Notifications are unavailable right now") });
     const res = await getRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_read", outcome: "failure" }));
   });
 });
@@ -215,7 +215,7 @@ describe("POST /api/agent/v1/push/preferences (D-443 (2), D-1379)", () => {
     for (const body of [{}, { ...PREFERENCES_BODY, extra: true }, { ...PREFERENCES_BODY, quietEndMinute: 1380 }, { ...PREFERENCES_BODY, subscriptionId: "not-a-uuid" }]) {
       const res = await prefRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.pushPreferencesInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.pushPreferencesInvalid, code: "push_preferences_invalid"});
     }
     expect(app.updatePreferences).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preferences", outcome: "denied", detail: "invalid input" }));
@@ -225,7 +225,7 @@ describe("POST /api/agent/v1/push/preferences (D-443 (2), D-1379)", () => {
     const app = makeApp({ updateError: new PushStoreError("stale_generation", "Refresh the page and try again") });
     const res = await prefRequest(app.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushStaleGeneration });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushStaleGeneration, code: "push_stale_generation"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preferences", outcome: "failure" }));
   });
 
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/push/preferences (D-443 (2), D-1379)", () => {
     const app = makeApp({ updateError: new PushStoreError("not_found", "That notification setting is not available") });
     const res = await prefRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionNotFound });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionNotFound, code: "push_subscription_not_found"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preferences", outcome: "denied" }));
   });
 });
@@ -253,7 +253,7 @@ describe("POST /api/agent/v1/push/preview (D-443 (2), D-1379)", () => {
     const app = makeApp();
     const res = await previewRequest(app.app, { version: 1, subscriptionId: "nope", generation: 1 });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Invalid notification preview" });
+    expect(res.body).toEqual({ error: "Invalid notification preview", code: "invalid_notification_preview"});
     expect(app.preview).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_preview", outcome: "denied" }));
   });
@@ -298,7 +298,7 @@ describe("agent push notification auth refusals (D-443 (2), D-1379)", () => {
     }
     const over = await getRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

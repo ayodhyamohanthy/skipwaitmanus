@@ -117,7 +117,7 @@ describe("GET /api/agent/v1/assistants/access: switch and failures (D-443 (2), D
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -128,7 +128,7 @@ describe("GET /api/agent/v1/assistants/access: switch and failures (D-443 (2), D
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "assistant_access_unavailable"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -138,7 +138,7 @@ describe("GET /api/agent/v1/assistants/access: switch and failures (D-443 (2), D
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "assistant_access_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_access_read", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(app.events)).not.toContain("Database unavailable");
   });
@@ -148,7 +148,7 @@ describe("GET /api/agent/v1/assistants/access: switch and failures (D-443 (2), D
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "assistant_access_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.assistant_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -228,7 +228,7 @@ describe("agent assistant-access auth refusals (D-443 (2), D-630000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the route's own 30-per-minute limiter is spent", async () => {
@@ -240,7 +240,7 @@ describe("agent assistant-access auth refusals (D-443 (2), D-630000)", () => {
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });

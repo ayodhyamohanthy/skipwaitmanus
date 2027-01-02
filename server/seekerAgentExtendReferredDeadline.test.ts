@@ -138,7 +138,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const off = makeApp({ enabled: false });
     const res = await postExtend(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.extend).not.toHaveBeenCalled();
@@ -150,7 +150,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: SCOPE });
+    expect(res.body).toEqual({ error: SCOPE, code: "extend_deadline_scope"});
     expect(app.access).not.toHaveBeenCalled();
     expect(app.isBlocked).not.toHaveBeenCalled();
     expect(app.extend).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
       const res = await auth(request(app.app).post(`/api/agent/v1/requests/${raw}/extend-referred-deadline`)).send({});
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "extend_deadline_not_available"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.extend).not.toHaveBeenCalled();
     }
@@ -185,7 +185,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "extend_deadline_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.isBlocked).not.toHaveBeenCalled();
     expect(app.extend).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "extend_deadline_not_available"});
     expect(app.isBlocked).toHaveBeenCalledWith(7, REQUEST_ID);
     expect(app.extend).not.toHaveBeenCalled();
   });
@@ -207,7 +207,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "extend_deadline_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -216,7 +216,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "extend_deadline_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(app.events)).not.toContain("Database unavailable");
   });
@@ -226,7 +226,7 @@ describe("POST /api/agent/v1/requests/:requestId/extend-referred-deadline: switc
     const res = await postExtend(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "extend_deadline_not_available"});
     expect(app.extend).toHaveBeenCalledExactlyOnceWith(7, REQUEST_ID, NOW.getTime());
   });
 
@@ -327,7 +327,7 @@ describe("agent extend-referred-deadline auth refusals (D-443 (2), D-2600000)", 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postExtend(app.app)).status).toBe(200);
     const over = await postExtend(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the route's own 30-per-minute limiter is spent", async () => {
@@ -339,7 +339,7 @@ describe("agent extend-referred-deadline auth refusals (D-443 (2), D-2600000)", 
     resetAgentCallWindowsForTest();
     const over = await postExtend(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });

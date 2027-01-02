@@ -204,7 +204,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
     const res = await postUnlock(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.isEmployer).not.toHaveBeenCalled();
     expect(off.unlockTalent).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const res = await postUnlock(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "employer_talent_unlock_scope"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.unlockTalent).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
     const res = await postUnlock(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.unlockTalent).not.toHaveBeenCalled();
   });
@@ -245,7 +245,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const res = await auth(request(app.app).post(`/api/agent/v1/employer/talent/${raw}/unlock`)).send({});
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_FOUND });
+      expect(res.body).toEqual({ error: NOT_FOUND, code: "talent_profile_not_found"});
       expect(app.unlockTalent).not.toHaveBeenCalled();
     }
   });
@@ -257,7 +257,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const res = await postUnlock(app.app);
       expect(res.status).toBe(503);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_talent_unlock_unavailable"});
       expect(app.unlockTalent).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     }
@@ -268,7 +268,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
     const first = await postUnlock(check.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "employer_talent_unlock_unavailable"});
     expect(check.unlockTalent).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -278,7 +278,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const second = await postUnlock(store.app);
       expect(second.status).toBe(503);
       expect(second.headers["cache-control"]).toBe("private, no-store");
-      expect(second.body).toEqual({ error: UNAVAILABLE });
+      expect(second.body).toEqual({ error: UNAVAILABLE, code: "employer_talent_unlock_unavailable"});
       expect(JSON.stringify(store.events)).not.toContain(failure);
       expect(store.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     }
@@ -299,7 +299,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const res = await postUnlock(missing.app);
       expect(res.status).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: NOT_FOUND });
+      expect(res.body).toEqual({ error: NOT_FOUND, code: "talent_profile_not_found"});
       expect(missing.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
     }
   });
@@ -311,7 +311,7 @@ describe("POST /api/agent/v1/employer/talent/:displayRef/unlock: switch and refu
       const res = await postUnlock(app.app);
       expect(res.status).toBe(409);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: REFUSED });
+      expect(res.body).toEqual({ error: REFUSED, code: "employer_account_required"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
     }
   });
@@ -383,7 +383,7 @@ describe("agent employer-talent unlock auth refusals (D-443 (2), D-100000000)", 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postUnlock(app.app)).status).toBe(201);
     const over = await postUnlock(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("shares the employer tools 30-a-minute limiter and answers 429 with Retry-After", async () => {
@@ -392,7 +392,7 @@ describe("agent employer-talent unlock auth refusals (D-443 (2), D-100000000)", 
     expect(responses.filter(res => res.status === 401)).toHaveLength(30);
     const limited = responses.filter(res => res.status === 429);
     expect(limited).toHaveLength(1);
-    expect(limited[0]!.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(limited[0]!.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(limited[0]!.headers["retry-after"]).toBeDefined();
     expect(app.unlockTalent).not.toHaveBeenCalled();
   });

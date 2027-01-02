@@ -115,7 +115,7 @@ describe("agent impact-card switches and unavailable store (D-443 (2), D-9400)",
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -125,7 +125,7 @@ describe("agent impact-card switches and unavailable store (D-443 (2), D-9400)",
     const off = makeApp({ cardEnabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
   });
@@ -134,7 +134,7 @@ describe("agent impact-card switches and unavailable store (D-443 (2), D-9400)",
     const app = makeApp({ noDep: true });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "impact_card_unavailable"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.impact_card_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -143,7 +143,7 @@ describe("agent impact-card switches and unavailable store (D-443 (2), D-9400)",
     const app = makeApp({ loadError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "impact_card_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.impact_card_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -224,7 +224,7 @@ describe("agent impact-card auth refusals (D-443 (2), D-9400)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

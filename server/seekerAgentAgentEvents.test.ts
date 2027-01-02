@@ -131,7 +131,7 @@ describe("GET /api/agent/v1/events: switch and failures (D-443 (2), D-21000000)"
     const off = makeApp({ enabled: false, rows: [eventRow()] });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.listEvents).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -142,7 +142,7 @@ describe("GET /api/agent/v1/events: switch and failures (D-443 (2), D-21000000)"
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "agent_events_unavailable"});
     expect(app.listEvents).toHaveBeenCalledExactlyOnceWith(7, 1, 100);
     const audit = app.events.find(e => e.action === "agent.events_read");
     expect(audit).toBeDefined();
@@ -159,7 +159,7 @@ describe("GET /api/agent/v1/events: switch and failures (D-443 (2), D-21000000)"
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "agent_events_unavailable"});
     expect(app.events.find(e => e.action === "agent.events_read")?.outcome).toBe("failure");
   });
 });
@@ -225,7 +225,7 @@ describe("agent activity-events auth refusals (D-443 (2), D-21000000)", () => {
     const missing = makeApp({ grant: null });
     const missingRes = await readRequest(missing.app);
     expect(missingRes.status).toBe(401);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(missing.listEvents).not.toHaveBeenCalled();
 
     const bad = makeApp();
@@ -235,7 +235,7 @@ describe("agent activity-events auth refusals (D-443 (2), D-21000000)", () => {
     const blocked = makeApp({ allowed: false });
     const blockedRes = await readRequest(blocked.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: "Not found" });
+    expect(blockedRes.body).toEqual({ error: "Not found", code: "not_found"});
     expect(blocked.listEvents).not.toHaveBeenCalled();
 
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
@@ -258,7 +258,7 @@ describe("agent activity-events auth refusals (D-443 (2), D-21000000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.listEvents).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 
@@ -271,7 +271,7 @@ describe("agent activity-events auth refusals (D-443 (2), D-21000000)", () => {
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
@@ -284,7 +284,7 @@ describe("the person's agent events route stays session-only and unchanged (D-44
 
     const personWithAgentKey = await auth(request(shared.app).get(PERSON_READ));
     expect(personWithAgentKey.status).toBe(401);
-    expect(personWithAgentKey.body).toEqual({ error: "Sign in to continue" });
+    expect(personWithAgentKey.body).toEqual({ error: "Sign in to continue", code: "sign_in_required"});
     expect(shared.listEvents).not.toHaveBeenCalled();
 
     const personWithSession = await request(shared.app).get(PERSON_READ).set("x-session", "member");
@@ -307,7 +307,7 @@ describe("the person's agent events route stays session-only and unchanged (D-44
 
     const foreign = await request(shared.app).get("/api/seeker/agents/99/events").set("x-session", "member");
     expect(foreign.status).toBe(404);
-    expect(foreign.body).toEqual({ error: "Unknown agent" });
+    expect(foreign.body).toEqual({ error: "Unknown agent", code: "unknown_agent"});
   });
 
   it("adds no write route for agent activity events", async () => {

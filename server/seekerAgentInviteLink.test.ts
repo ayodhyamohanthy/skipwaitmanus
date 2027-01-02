@@ -100,11 +100,11 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const { app, recordEvent, inviteLinks } = makeApp({ grant: grantFor({ canSend: false }) });
     const created = await post(app, base, {});
     expect(created.status).toBe(403);
-    expect(created.body).toEqual({ error: AGENT_ERROR.inviteLinkScope });
+    expect(created.body).toEqual({ error: AGENT_ERROR.inviteLinkScope, code: "invite_link_scope"});
     expect(inviteLinks!.create).not.toHaveBeenCalled();
     const revoked = await post(app, `${base}/revoke`, {});
     expect(revoked.status).toBe(403);
-    expect(revoked.body).toEqual({ error: AGENT_ERROR.inviteLinkScope });
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.inviteLinkScope, code: "invite_link_scope"});
     expect(inviteLinks!.revoke).not.toHaveBeenCalled();
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "denied", detail: AGENT_ERROR.inviteLinkScope }));
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_revoke", outcome: "denied", detail: AGENT_ERROR.inviteLinkScope }));
@@ -114,16 +114,16 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const { app, recordEvent, inviteLinks } = makeApp();
     const badId = await post(app, "/api/agent/v1/requests/abc/invite-link", {});
     expect(badId.status).toBe(400);
-    expect(badId.body).toEqual({ error: "Invalid referral reference" });
+    expect(badId.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
     const zeroId = await post(app, "/api/agent/v1/requests/0/invite-link/revoke", {});
     expect(zeroId.status).toBe(400);
-    expect(zeroId.body).toEqual({ error: "Invalid referral reference" });
+    expect(zeroId.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
     const badBody = await post(app, base, { extra: true });
     expect(badBody.status).toBe(400);
-    expect(badBody.body).toEqual({ error: "invalid_input" });
+    expect(badBody.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     const badRevokeBody = await post(app, `${base}/revoke`, { extra: true });
     expect(badRevokeBody.status).toBe(400);
-    expect(badRevokeBody.body).toEqual({ error: "invalid_input" });
+    expect(badRevokeBody.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     expect(inviteLinks!.create).not.toHaveBeenCalled();
     expect(inviteLinks!.revoke).not.toHaveBeenCalled();
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "denied" }));
@@ -134,21 +134,21 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const { app, recordEvent } = makeApp({ inviteLinks: { create: notOwned, revoke: notOwned } });
     const notFound = await post(app, base, {});
     expect(notFound.status).toBe(404);
-    expect(notFound.body).toEqual({ error: "This link is not available" });
+    expect(notFound.body).toEqual({ error: "This link is not available", code: "link_not_available"});
     const revokeNotFound = await post(app, `${base}/revoke`, {});
     expect(revokeNotFound.status).toBe(404);
-    expect(revokeNotFound.body).toEqual({ error: "This link is not available" });
+    expect(revokeNotFound.body).toEqual({ error: "This link is not available", code: "link_not_available"});
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "denied", detail: "request 31" }));
 
     const notWaiting = makeApp({ inviteLinks: { create: vi.fn(async () => { throw new AskInviteNotWaitingError(); }) } });
     const waitingRes = await post(notWaiting.app, base, {});
     expect(waitingRes.status).toBe(409);
-    expect(waitingRes.body).toEqual({ error: "ask_not_waiting" });
+    expect(waitingRes.body).toEqual({ error: "ask_not_waiting", code: "ask_not_waiting"});
 
     const active = makeApp({ inviteLinks: { create: vi.fn(async () => { throw new AskInviteLinkActiveError(); }) } });
     const activeRes = await post(active.app, base, {});
     expect(activeRes.status).toBe(409);
-    expect(activeRes.body).toEqual({ error: "link_active" });
+    expect(activeRes.body).toEqual({ error: "link_active", code: "link_active"});
   });
 
   it("answers 429 weekly_link_cap with nextSlotAt and Retry-After", async () => {
@@ -158,7 +158,7 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const res = await post(app, base, {});
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("3600");
-    expect(res.body).toEqual({ error: "weekly_link_cap", nextSlotAt: nextSlotAt.toISOString() });
+    expect(res.body).toEqual({ error: "weekly_link_cap", code: "weekly_link_cap", nextSlotAt: nextSlotAt.toISOString() });
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "denied", detail: "request 31" }));
   });
 
@@ -222,21 +222,21 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const unwired = makeApp({ inviteLinks: false });
     const unwiredCreate = await post(unwired.app, base, {});
     expect(unwiredCreate.status).toBe(503);
-    expect(unwiredCreate.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwiredCreate.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(unwired.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "failure", detail: "request 31" }));
     const unwiredRevoke = await post(unwired.app, `${base}/revoke`, {});
     expect(unwiredRevoke.status).toBe(503);
-    expect(unwiredRevoke.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwiredRevoke.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(unwired.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_revoke", outcome: "failure", detail: "request 31" }));
 
     const down = makeApp({ inviteLinks: { create: vi.fn(async () => { throw new Error("Database unavailable"); }), revoke: vi.fn(async () => { throw new Error("Database unavailable"); }) } });
     const downCreate = await post(down.app, base, {});
     expect(downCreate.status).toBe(503);
-    expect(downCreate.body).toEqual({ error: "temporarily_unavailable" });
+    expect(downCreate.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(down.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "failure", detail: "request 31" }));
     const downRevoke = await post(down.app, `${base}/revoke`, {});
     expect(downRevoke.status).toBe(503);
-    expect(downRevoke.body).toEqual({ error: "temporarily_unavailable" });
+    expect(downRevoke.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(down.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_revoke", outcome: "failure", detail: "request 31" }));
   });
 });

@@ -7,7 +7,7 @@
   "lane": "consent-320-seeker-gates",
   "branch": "agent/queue/consent-320-seeker-gates",
   "status": "todo",
-  "syncedTo": "D-4013",
+  "syncedTo": "D-4014",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
@@ -18,5 +18,5 @@
     "docs/plans/CONSENT-320-seeker-gates.md",
     "docs/plans/rows/202701020505-CONSENT-320-seeker-gates.json"
   ],
-  "note": "UNBLOCK ruling D-4013 (DeepSeek · 281d, 2 Jan 2027, packet docs/plans/CONSENT-320-seeker-gates.md; origin/main 6ebd5c271ab8136ebc26b472e1930c273bf9d689): the standing blocked report's only reason — awaiting Linux CI on the work head — is gone: checks-only draft PR #8271 on the block-evidence head 167f4b73edb5438d8d3b62fdc4b06b117d24b81e has GitHub Linux CI complete with every check passed (Analyze run 53280459520; typecheck, unit + component + route tests, production build, e2e 4/4 and all queue checks in run 53280459545; nothing failed or pending). Row stays todo on branch agent/queue/consent-320-seeker-gates; this ruling does not merge the draft PR (its body says checks-only); holder continues: mark PR #8271 ready, land by squash on green required CI and main CI, then the packet's live 320x568 readback on /requests, /profile and /settings and the landed report."
+  "note": "UNBLOCK ruling D-4014 (DeepSeek · 281d, 2 Jan 2027, packet docs/plans/CONSENT-320-seeker-gates.md; origin/main 6ebd5c271ab8136ebc26b472e1930c273bf9d689): the standing blocked report's only reason — awaiting Linux CI on the work head — is gone: checks-only draft PR #8271 on the block-evidence head 167f4b73edb5438d8d3b62fdc4b06b117d24b81e has GitHub Linux CI complete with every check passed (Analyze run 53280459520; typecheck, unit + component + route tests, production build, e2e 4/4 and all queue checks in run 53280459545; nothing failed or pending). Row stays todo on branch agent/queue/consent-320-seeker-gates; this ruling does not merge the draft PR (its body says checks-only); holder continues: mark PR #8271 ready, land by squash on green required CI and main CI, then the packet's live 320x568 readback on /requests, /profile and /settings and the landed report."
 }

@@ -226,13 +226,13 @@ describe("GET /api/agent/v1/talent-consent (D-443 (2), D-1953)", () => {
     const unavailable = makeApp({ stateError: new Error("Database unavailable") });
     const first = await getState(unavailable.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_read", outcome: "failure" }));
 
     const unwired = makeApp({ talentConsentDep: false });
     const second = await getState(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable" });
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_read", outcome: "failure" }));
   });
 });
@@ -274,13 +274,13 @@ describe("GET /api/agent/v1/talent-consent/access-history (D-443 (2), D-1953)", 
     const unavailable = makeApp({ historyError: new Error("Database unavailable") });
     const first = await getHistory(unavailable.app);
     expect(first.status).toBe(503);
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.talent_access_history_read", outcome: "failure" }));
 
     const unwired = makeApp({ talentConsentDep: false });
     const second = await getHistory(unwired.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable" });
   });
 });
 
@@ -302,7 +302,7 @@ describe("POST /api/agent/v1/talent-consent/grant (D-443 (2), D-1953)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postGrant(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.talentConsentScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.talentConsentScope, code: "talent_consent_scope"});
     expect(h.grant).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_granted", outcome: "denied", detail: AGENT_ERROR.talentConsentScope }));
   });
@@ -323,7 +323,7 @@ describe("POST /api/agent/v1/talent-consent/grant (D-443 (2), D-1953)", () => {
       const h = makeApp();
       const res = await postGrant(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "invalid_talent_consent"});
       expect(h.grant).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_granted", outcome: "denied", detail: "invalid body" }));
     }
@@ -338,14 +338,14 @@ describe("POST /api/agent/v1/talent-consent/grant (D-443 (2), D-1953)", () => {
       const h = makeApp({ grantError: new Error(message) });
       const res = await postGrant(h.app);
       expect(res.status, message).toBe(status);
-      expect(res.body, message).toEqual({ error: message });
+      expect(res.body, message).toEqual({ error: message, code: message === "Review the current talent-discovery consent before opting in" ? "talent_consent_policy_changed" : message === "Choose at least one field to share" ? "talent_consent_fields_required" : "talent_consent_profile_required" });
       expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_granted", outcome: "denied" }));
     }
 
     const unavailable = makeApp({ grantError: new Error("Database unavailable") });
     const res = await postGrant(unavailable.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable" });
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_granted", outcome: "failure" }));
 
     const unwired = makeApp({ talentConsentDep: false });
@@ -393,14 +393,14 @@ describe("POST /api/agent/v1/talent-consent/revoke (D-443 (2), D-1953)", () => {
     const readOnly = makeApp({ grant: grantFor({ canSend: false }) });
     const denied = await postRevoke(readOnly.app, { reason: "x" });
     expect(denied.status).toBe(403);
-    expect(denied.body).toEqual({ error: AGENT_ERROR.talentConsentScope });
+    expect(denied.body).toEqual({ error: AGENT_ERROR.talentConsentScope, code: "talent_consent_scope"});
     expect(readOnly.revoke).not.toHaveBeenCalled();
 
     for (const body of [[], "not-an-object", { reason: 5 }, { reason: "x".repeat(256) }, { reason: "x", extra: true }]) {
       const h = makeApp();
       const res = await postRevoke(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "invalid_talent_consent"});
       expect(h.revoke).not.toHaveBeenCalled();
     }
   });
@@ -409,7 +409,7 @@ describe("POST /api/agent/v1/talent-consent/revoke (D-443 (2), D-1953)", () => {
     const fails = makeApp({ revokeError: new Error("Database unavailable") });
     const res = await postRevoke(fails.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable"});
     expect(fails.events).toContainEqual(expect.objectContaining({ action: "agent.talent_consent_revoked", outcome: "failure" }));
 
     expect((await postRevoke(makeApp({ talentConsentDep: false }).app)).status).toBe(503);
@@ -434,14 +434,14 @@ describe("POST /api/agent/v1/talent-consent/revoke-employer (D-443 (2), D-1953)"
     const readOnly = makeApp({ grant: grantFor({ canSend: false }) });
     const denied = await postRevokeEmployer(readOnly.app);
     expect(denied.status).toBe(403);
-    expect(denied.body).toEqual({ error: AGENT_ERROR.talentConsentScope });
+    expect(denied.body).toEqual({ error: AGENT_ERROR.talentConsentScope, code: "talent_consent_scope"});
     expect(readOnly.revokeEmployer).not.toHaveBeenCalled();
 
     for (const body of [{}, [], "not-an-object", { employerUserId: 0 }, { employerUserId: -1 }, { employerUserId: 1.5 }, { employerUserId: "99" }, { employerUserId: 99, extra: true }]) {
       const h = makeApp();
       const res = await postRevokeEmployer(h.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: INVALID, code: "invalid_talent_consent"});
       expect(h.revokeEmployer).not.toHaveBeenCalled();
     }
   });
@@ -450,7 +450,7 @@ describe("POST /api/agent/v1/talent-consent/revoke-employer (D-443 (2), D-1953)"
     const fails = makeApp({ revokeEmployerError: new Error("Database unavailable") });
     const res = await postRevokeEmployer(fails.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "talent_consent_unavailable"});
     expect(fails.events).toContainEqual(expect.objectContaining({ action: "agent.talent_employer_revoked", outcome: "failure" }));
 
     expect((await postRevokeEmployer(makeApp({ talentConsentDep: false }).app)).status).toBe(503);

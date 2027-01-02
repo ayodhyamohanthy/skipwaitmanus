@@ -120,12 +120,12 @@ describe("request resume routes switch and missing dependency (D-443 (2), D-1321
     const app = makeApp({ grant: grantFor({ canSend: true }), requestResumesDep: false });
     const listed = await listRequest(app.app);
     expect(listed.status).toBe(503);
-    expect(listed.body).toEqual({ error: "temporarily_unavailable" });
+    expect(listed.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_resumes_list", outcome: "failure", detail: `request ${REQUEST_ID}` }));
 
     const removed = await removeRequest(app.app);
     expect(removed.status).toBe(503);
-    expect(removed.body).toEqual({ error: "temporarily_unavailable" });
+    expect(removed.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.request_resume_remove", outcome: "failure", detail: `request ${REQUEST_ID} attachment ${ATTACHMENT_ID}`,
     }));
@@ -168,7 +168,7 @@ describe("GET /api/agent/v1/requests/:requestId/resumes (D-443 (2), D-1321)", ()
     const app = makeApp({ listResult: null });
     const res = await listRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_resumes_list", outcome: "denied", detail: `request ${REQUEST_ID}` }));
   });
 
@@ -178,7 +178,7 @@ describe("GET /api/agent/v1/requests/:requestId/resumes (D-443 (2), D-1321)", ()
       const app = makeApp();
       const res = await listRequest(app.app, bad);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid referral reference" });
+      expect(res.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
       expect(app.list).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_resumes_list", outcome: "denied", detail: "invalid request id" }));
     }
@@ -188,7 +188,7 @@ describe("GET /api/agent/v1/requests/:requestId/resumes (D-443 (2), D-1321)", ()
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await listRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable" });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.request_resumes_list", outcome: "failure", detail: `request ${REQUEST_ID}` }));
     expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable/);
   });
@@ -220,7 +220,7 @@ describe("GET /api/agent/v1/requests/:requestId/resumes (D-443 (2), D-1321)", ()
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.list).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 });
@@ -232,7 +232,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
       const app = makeApp({ grant });
       const res = await removeRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.resumeRemoveScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.resumeRemoveScope, code: "resume_remove_scope"});
       expect(app.remove).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.request_resume_remove", outcome: "denied", detail: AGENT_ERROR.resumeRemoveScope,
@@ -260,7 +260,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
     const app = makeApp({ grant: grantFor({ canSend: true }), removeResult: undefined });
     const res = await removeRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "not_available" });
+    expect(res.body).toEqual({ error: "not_available", code: "not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.request_resume_remove", outcome: "denied", detail: `request ${REQUEST_ID} attachment ${ATTACHMENT_ID}`,
     }));
@@ -276,7 +276,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
     app.remove.mockResolvedValueOnce(undefined);
     const replay = await removeRequest(app.app);
     expect(replay.status).toBe(404);
-    expect(replay.body).toEqual({ error: "not_available" });
+    expect(replay.body).toEqual({ error: "not_available", code: "not_available"});
     expect(app.remove).toHaveBeenCalledTimes(2);
     expect(app.remove).toHaveBeenLastCalledWith(GRANT_USER, REQUEST_ID, ATTACHMENT_ID);
     expect(app.events.filter(event => event.action === "agent.request_resume_remove" && event.outcome === "success")).toHaveLength(1);
@@ -286,7 +286,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
     const badRequest = makeApp({ grant: grantFor({ canSend: true }) });
     const badRequestRes = await removeRequest(badRequest.app, "0", String(ATTACHMENT_ID));
     expect(badRequestRes.status).toBe(400);
-    expect(badRequestRes.body).toEqual({ error: "Invalid referral reference" });
+    expect(badRequestRes.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
     expect(badRequest.remove).not.toHaveBeenCalled();
     expect(badRequest.events).toContainEqual(expect.objectContaining({ action: "agent.request_resume_remove", outcome: "denied", detail: "invalid request id" }));
 
@@ -295,7 +295,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
       const badAttachment = makeApp({ grant: grantFor({ canSend: true }) });
       const res = await removeRequest(badAttachment.app, String(REQUEST_ID), bad);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid document reference" });
+      expect(res.body).toEqual({ error: "Invalid document reference", code: "invalid_document_reference"});
       expect(badAttachment.remove).not.toHaveBeenCalled();
       expect(badAttachment.events).toContainEqual(expect.objectContaining({
         action: "agent.request_resume_remove", outcome: "denied", detail: `request ${REQUEST_ID} invalid attachment id`,
@@ -307,7 +307,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
     const app = makeApp({ grant: grantFor({ canSend: true }), removeError: new Error("Database unavailable") });
     const res = await removeRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "temporarily_unavailable" });
+    expect(res.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.request_resume_remove", outcome: "failure", detail: `request ${REQUEST_ID} attachment ${ATTACHMENT_ID}`,
     }));
@@ -341,7 +341,7 @@ describe("DELETE /api/agent/v1/requests/:requestId/resumes/:attachmentId (D-443 
     }
     const over = await removeRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

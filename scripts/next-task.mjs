@@ -638,7 +638,26 @@ const scopeOfPick = pick => {
  * D-202 + decisions files (docs/decisions/README.md, 22 Dec 2026): the register is the table rows in
  * docs/DECISIONS.md plus the moved docs/decisions/D-<id>.md files, read from the same pinned commit and merged
  * in id order. A malformed row or file stops the picker; it never guesses which entry is real.
+ *
+ * PICKER-register-read-retry: a name taken from this commit's own `ls-tree` cannot be missing on it, so a
+ * `git show` that returns null (spawn error, non-zero exit or timeout) is a failed read and is retried a
+ * bounded number of times. A persistent failure is reported as a read failure, never as a missing entry.
  */
+export const DECISION_FILE_READ_ATTEMPTS = 3;
+const DECISION_FILE_READ_RETRY_DELAY_MS = 250;
+
+class DecisionReadFailure extends Error {}
+
+/** Reads one listed decision file at the pinned commit, retrying a failed read before giving up. */
+function readDecisionFileText(commit, name) {
+  for (let attempt = 1; attempt <= DECISION_FILE_READ_ATTEMPTS; attempt += 1) {
+    const text = tryGit("show", `${commit}:${name}`);
+    if (text !== null) return text;
+    if (attempt < DECISION_FILE_READ_ATTEMPTS) sleepSync(DECISION_FILE_READ_RETRY_DELAY_MS * attempt);
+  }
+  return null;
+}
+
 function readDecisionRegister(commit) {
   const tableRaw = tryGit("show", `${commit}:${REGISTER}`);
   if (tableRaw === null) return null;
@@ -648,8 +667,8 @@ function readDecisionRegister(commit) {
     for (const name of names.split("\n").map(line => line.trim()).filter(Boolean)) {
       // BUG-7994: D-<id>.md, or D-z<base36>.md once the decimal name passes 255 bytes.
       if (!name.startsWith("docs/decisions/") || name.slice("docs/decisions/".length).includes("/") || decisionIdFromFileName(name.slice("docs/decisions/".length)) === null) continue;
-      const text = tryGit("show", `${commit}:${name}`);
-      if (text === null) throw new Error(`${name} is missing on ${commit}; the picker cannot tell which decision is newest`);
+      const text = readDecisionFileText(commit, name);
+      if (text === null) throw new DecisionReadFailure(`${name} on ${commit} could not be read after ${DECISION_FILE_READ_ATTEMPTS} attempts; the picker cannot tell which decision is newest`);
       entries.push(parseDecisionFile(text));
     }
   }
@@ -1835,7 +1854,10 @@ async function state({ withRelease = false } = {}) {
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
   let register;
-  try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = readDecisionRegister(listCommit); } catch (e) {
+    // PICKER-register-read-retry: a read failure says so; only a malformed register tells anyone to fix it.
+    fail(e instanceof DecisionReadFailure ? e.message : `${e.message}; fix the register before any work is picked`);
+  }
   if (!register) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${ROWS} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);

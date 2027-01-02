@@ -128,7 +128,7 @@ describe("POST /api/agent/v1/ask-invites/claim switch, gate, scope and validatio
     const off = makeApp({ enabled: false });
     const res = await claimRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.claim).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe("POST /api/agent/v1/ask-invites/claim switch, gate, scope and validatio
     vi.stubEnv("BYOR_LINK_ENABLED", "false");
     const res = await claimRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This link is not available" });
+    expect(res.body).toEqual({ error: "This link is not available", code: "link_not_available"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.claim).not.toHaveBeenCalled();
@@ -151,7 +151,7 @@ describe("POST /api/agent/v1/ask-invites/claim switch, gate, scope and validatio
       const app = makeApp({ grant });
       const res = await claimRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimScope, code: "ask_invite_claim_scope"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.claim).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -167,7 +167,7 @@ describe("POST /api/agent/v1/ask-invites/claim switch, gate, scope and validatio
       const app = makeApp();
       const res = await claimRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimInvalid, code: "ask_invite_claim_invalid"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.claim).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -180,7 +180,7 @@ describe("POST /api/agent/v1/ask-invites/claim switch, gate, scope and validatio
     const app = makeApp({ askInviteClaimDep: false });
     const res = await claimRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimUnavailable, code: "ask_invite_claim_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.ask_invite_claimed", outcome: "failure", userId: 7, grantId: 1,
@@ -255,7 +255,7 @@ describe("POST /api/agent/v1/ask-invites/claim (D-443 (2), D-5200000)", () => {
       const app = makeApp({ claimError: new AskInviteClaimError(code) });
       const res = await claimRequest(app.app);
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error });
+      expect(res.body).toEqual({ error, code: code === "not_available" ? "link_not_available" : code });
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(res.text).not.toContain(TOKEN);
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -269,7 +269,7 @@ describe("POST /api/agent/v1/ask-invites/claim (D-443 (2), D-5200000)", () => {
     const app = makeApp({ claimError: new Error(`Database unavailable for ${TOKEN}`) });
     const res = await claimRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askInviteClaimUnavailable, code: "ask_invite_claim_unavailable"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.text).not.toContain(TOKEN);
     expect(res.text).not.toContain("Database unavailable");
@@ -325,7 +325,7 @@ describe("agent ask-invite claim auth refusals and limiter (D-443 (2), D-5200000
     }
     const over = await claimRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 at the route's 30/min limiter with the typed rateLimited body", async () => {
@@ -340,7 +340,7 @@ describe("agent ask-invite claim auth refusals and limiter (D-443 (2), D-5200000
     }
     const over = await claimRequest(app.app, { token: TOKEN }, KEY_B);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });

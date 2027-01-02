@@ -124,10 +124,10 @@ describe("agent account preferences switches (D-443 (2), D-911)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), preferencesDep: false });
     const read = await getRequest(app.app);
     expect(read.status).toBe(503);
-    expect(read.body).toEqual({ error: "Your settings are unavailable right now. Try again in a moment." });
+    expect(read.body).toEqual({ error: "Your settings are unavailable right now. Try again in a moment.", code: "settings_unavailable"});
     const write = await putRequest(app.app);
     expect(write.status).toBe(503);
-    expect(write.body).toEqual({ error: "We could not save your settings right now. Try again in a moment." });
+    expect(write.body).toEqual({ error: "We could not save your settings right now. Try again in a moment.", code: "settings_save_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.preferences_read", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.preferences_update", outcome: "failure" }));
   });
@@ -156,7 +156,7 @@ describe("GET /api/agent/v1/preferences (D-443 (2), D-911)", () => {
     const app = makeApp({ getError: new Error("Database unavailable") });
     const res = await getRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "Your settings are unavailable right now. Try again in a moment." });
+    expect(res.body).toEqual({ error: "Your settings are unavailable right now. Try again in a moment.", code: "settings_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.preferences_read", outcome: "failure" }));
   });
 });
@@ -197,7 +197,7 @@ describe("PUT /api/agent/v1/preferences (D-443 (2), D-911)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await putRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.preferencesScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.preferencesScope, code: "preferences_scope"});
     expect(app.get).not.toHaveBeenCalled();
     expect(app.save).not.toHaveBeenCalled();
     expect(app.saveLanguage).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe("PUT /api/agent/v1/preferences (D-443 (2), D-911)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }) });
     const res = await putRequest(app.app, body);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: "invalid_preferences"});
     expect(app.get).not.toHaveBeenCalled();
     expect(app.save).not.toHaveBeenCalled();
     expect(app.saveLanguage).not.toHaveBeenCalled();
@@ -226,7 +226,7 @@ describe("PUT /api/agent/v1/preferences (D-443 (2), D-911)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), saveError: new Error("boom") });
     const res = await putRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not save your settings right now. Try again in a moment." });
+    expect(res.body).toEqual({ error: "We could not save your settings right now. Try again in a moment.", code: "settings_save_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.preferences_update", outcome: "failure" }));
   });
 });
@@ -260,6 +260,6 @@ describe("agent account preferences auth refusals (D-443 (2), D-911)", () => {
     }
     const over = await getRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
