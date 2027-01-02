@@ -114,7 +114,7 @@ describe("GET /api/agent/v1/pitch-card (D-49000)", () => {
     const res = await readCard(h.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.pitchCardUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pitchCardUnavailable, code: "pitch_card_unavailable"});
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.pitch_card_read", outcome: "failure", userId: 7, grantId: 1 })]);
     expect(h.events[0].detail).toBeUndefined();
   });
@@ -141,7 +141,7 @@ describe("GET /api/agent/v1/pitch-card (D-49000)", () => {
     for (let i = 0; i < 60; i += 1) expect((await readCard(h.app)).status).toBe(200);
     const res = await readCard(h.app);
     expect(res.status).toBe(429);
-    expect(res.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(res.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.headers["retry-after"]).toBeDefined();
     expect(h.read).toHaveBeenCalledTimes(60);

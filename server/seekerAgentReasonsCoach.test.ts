@@ -104,7 +104,7 @@ describe("agent reasons-coach switch (D-443 (2), AGENT-ACT-reasons-coach)", () =
     const off = makeApp({ enabled: false });
     const res = await coach(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.admit).not.toHaveBeenCalled();
     expect(off.call).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     const h = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await coach(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.reasonsCoachScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.reasonsCoachScope, code: "reasons_coach_scope"});
     expect(h.ready).not.toHaveBeenCalled();
     expect(h.admit).not.toHaveBeenCalled();
     expect(h.call).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     ]) {
       const res = await coach(h.app, body);
       expect(res.status, JSON.stringify(body).slice(0, 60)).toBe(400);
-      expect(res.body).toEqual({ error: INVALID_INPUT });
+      expect(res.body).toEqual({ error: INVALID_INPUT, code: "invalid_reasons"});
     }
     expect(h.admit).not.toHaveBeenCalled();
     expect(coachEvents(h).every(e => e.outcome === "denied" && e.detail === "invalid input")).toBe(true);
@@ -166,7 +166,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     const h = makeApp();
     const res = await coach(h.app, { reasons: [...REASONS], padding: "p".repeat(5000) });
     expect(res.status).toBe(413);
-    expect(res.body).toEqual({ error: "Request body is too large" });
+    expect(res.body).toEqual({ error: "Request body is too large", code: "request_too_large"});
     expect(h.admit).not.toHaveBeenCalled();
     expect(coachEvents(h)).toEqual([expect.objectContaining({ outcome: "denied", detail: "body too large" })]);
   });
@@ -187,7 +187,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     for (const key of ["not-a-uuid", "11111111-1111-1111-8111-111111111111", "x".repeat(64)]) {
       const res = await coach(h.app, INPUT, key);
       expect(res.status, key).toBe(400);
-      expect(res.body).toEqual({ error: "Send a valid Idempotency-Key header." });
+      expect(res.body).toEqual({ error: "Send a valid Idempotency-Key header.", code: "idempotency_key_required"});
     }
     expect(h.admit).not.toHaveBeenCalled();
   });
@@ -205,7 +205,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     const h = makeApp({ admission: { state: "key_conflict" } as ReasonsCoachBudgetAdmission });
     const res = await coach(h.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: CONFLICT });
+    expect(res.body).toEqual({ error: CONFLICT, code: "coaching_conflict"});
     expect(h.call).not.toHaveBeenCalled();
     expect(coachEvents(h)).toEqual([expect.objectContaining({ outcome: "denied", detail: "key conflict" })]);
   });
@@ -215,7 +215,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
     const res = await coach(h.app);
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("3600");
-    expect(res.body).toEqual({ error: REASONS_COACH_LIMIT_MESSAGE });
+    expect(res.body).toEqual({ error: REASONS_COACH_LIMIT_MESSAGE, code: "reasons_coach_limit"});
     expect(h.call).not.toHaveBeenCalled();
     expect(coachEvents(h)).toEqual([expect.objectContaining({ outcome: "denied", detail: "daily limit" })]);
   });
@@ -236,7 +236,7 @@ describe("POST /api/agent/v1/reasons-coach (D-443 (2), AGENT-ACT-reasons-coach)"
       const h = makeApp(options);
       const res = await coach(h.app);
       expect(res.status, name).toBe(503);
-      expect(res.body, name).toEqual({ error: AGENT_ERROR.reasonsCoachUnavailable });
+      expect(res.body, name).toEqual({ error: AGENT_ERROR.reasonsCoachUnavailable, code: "reasons_coach_unavailable"});
       expect(JSON.stringify(res.body), name).not.toContain("SECRET_ERROR");
       expect(coachEvents(h), name).toEqual([expect.objectContaining({ outcome: "failure" })]);
     }
@@ -281,7 +281,7 @@ describe("agent reasons-coach auth refusals and limits (D-443 (2), AGENT-ACT-rea
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await coach(capped.app)).status).toBe(200);
     const over = await coach(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -291,7 +291,7 @@ describe("agent reasons-coach auth refusals and limits (D-443 (2), AGENT-ACT-rea
     for (let i = 0; i < 30; i += 1) expect((await coach(h.app)).status).toBe(200);
     const over = await coach(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

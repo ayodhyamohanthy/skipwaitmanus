@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENT_ERROR_CODE, AGENT_ROUTE_ERROR_CODES } from "../shared/seekerAgents";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
 // D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
@@ -21,6 +22,23 @@ describe("agent pitch-card documentation (D-49000)", () => {
     for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
       expect(rule).toContain(detail);
     }
+  });
+});
+
+// D-443 (2), AGENT-CODE: the agent API error envelope, its stable codes and Retry-After on 429.
+describe("agent error code documentation (D-443 (2), AGENT-CODE)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the { code, error } envelope, every stable code and Retry-After on 429 in %s", (_name, body) => {
+    const line = body.split("\n").find(entry => entry.startsWith("- Agent API errors (D-443 (2), AGENT-CODE):"));
+    expect(line).toBeDefined();
+    if (!line) return;
+    expect(line).toContain('{ "code": "bad_key", "error": "This agent key is not valid" }');
+    expect(line).toContain("Retry-After");
+    expect(line).toContain("never on the English sentence");
+    expect(line).toContain("`bad_key`");
+    expect(line).toContain("`unknown_key`");
+    expect(line).toContain("`rate_limited`");
+    const stable = new Set<string>([...Object.values(AGENT_ERROR_CODE), ...AGENT_ROUTE_ERROR_CODES]);
+    for (const code of stable) expect(line, code).toContain(`\`${code}\``);
   });
 });
 
@@ -86,6 +104,9 @@ describe("llms.txt (D-443)", () => {
       "/api/company-seo/worldwide/",
       "/api/discovered-companies/jobs$",
       "/api/drives$",
+      "/api/giving-card/link/",
+      "/api/giving-card/profile/",
+      "/api/giving-card/vanity/",
       "/api/jobs",
       "/api/landing/wordmarks$",
       "/api/locations$",
@@ -713,6 +734,34 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/company-seo/other")).toBe(false);
     expect(crawlerMayRead("/api/company-seo/directory")).toBe(false);
     expect(crawlerMayRead("/api/company-seo/worldwide")).toBe(false);
+  });
+
+  // AGENT-READ-card (D-443, D-153, D-557): the opt-in public giving card's three public reads are documented in both
+  // briefs with their live shape, no-store cache, 404/503 states and the private /me and /request boundary.
+  it("documents the public giving-card reads, their shape, no-store cache, states and private boundary in both briefs", () => {
+    for (const [name, body] of [["llms.txt", text], ["llms-full.txt", fullText]] as const) {
+      const line = body.split("\n").find(entry => entry.includes("GET /api/giving-card/link/:linkCode"));
+      expect(line, name).toBeDefined();
+      for (const detail of [
+        "GET /api/giving-card/link/:linkCode", "GET /api/giving-card/vanity/:companySlug/:vanityAlias", "GET /api/giving-card/profile/:handle",
+        "public, read-only", "signed-out", "no-store",
+        "\"card\"", "\"counts\"", "\"referred\"", "\"interviews\"", "\"hired\"", "\"total\"", "\"verified\"", "\"reported\"", "verified + reported = total", "\"asOf\"",
+        "off by default", "turned off at any time", "never carries a name, email", "user id", "rank", "sort key", "badge",
+        "404", "This giving card is not available.", "503", "The giving card is unavailable right now.", "no dedicated rate limiter",
+        "GET /api/giving-card/me", "GET /api/giving-card/request/:requestId", "signed-in and private",
+      ]) expect(line, `${name} missing ${detail}`).toContain(detail);
+      expect(line, name).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    }
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/link\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/vanity\/$/m);
+    expect(robots).toMatch(/^Allow: \/api\/giving-card\/profile\/$/m);
+    expect(crawlerMayRead("/api/giving-card/link/abc")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/vanity/acme/alias")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/profile/asha-r")).toBe(true);
+    expect(crawlerMayRead("/api/giving-card/me")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/request/1")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/link")).toBe(false);
+    expect(crawlerMayRead("/api/giving-card/profile")).toBe(false);
   });
 
   // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.

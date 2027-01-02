@@ -176,7 +176,7 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.blockedCalls).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     for (const app of [makeApp({ noDep: true }), makeApp({ noMethod: true }), makeApp({ noBlockDep: true })]) {
       const res = await readRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable, code: "request_detail_unavailable"});
       expect(app.load).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     }
@@ -198,7 +198,7 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     const app = makeApp({ accessError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable, code: "request_detail_unavailable"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.blockedCalls).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
@@ -209,7 +209,7 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     const app = makeApp({ blockError: new Error("blocks unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable, code: "request_detail_unavailable"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.blockedCalls).toHaveBeenCalledExactlyOnceWith(7, [42]);
     expect(app.load).not.toHaveBeenCalled();
@@ -220,14 +220,14 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     const failing = makeApp({ loadError: new Error("Database unavailable") });
     const failed = await readRequest(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable });
+    expect(failed.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable, code: "request_detail_unavailable"});
     expect(failing.load).toHaveBeenCalledExactlyOnceWith(7, 42);
     expect(failing.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
 
     const missing = makeApp({ detail: null });
     const notFound = await readRequest(missing.app);
     expect(notFound.status).toBe(404);
-    expect(notFound.body).toEqual({ error: NOT_AVAILABLE });
+    expect(notFound.body).toEqual({ error: NOT_AVAILABLE, code: "request_detail_not_available"});
     expect(notFound.headers["cache-control"]).toBe("private, no-store");
     expect(missing.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -236,7 +236,7 @@ describe("agent request-detail switches and unavailable store (D-443 (2), D-6900
     const app = makeApp({ access: null });
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnverified });
+    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnverified, code: "request_detail_unverified"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.blockedCalls).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe("GET /api/agent/v1/requests/:requestId (D-443 (2), D-690000)", () => {
     const blocked = makeApp({ blocked: [42], detail: ACCEPTED });
     const denied = await readRequest(blocked.app);
     expect(denied.status).toBe(404);
-    expect(denied.body).toEqual({ error: NOT_AVAILABLE });
+    expect(denied.body).toEqual({ error: NOT_AVAILABLE, code: "request_detail_not_available"});
     expect(denied.headers["cache-control"]).toBe("private, no-store");
     expect(blocked.blockedCalls).toHaveBeenCalledExactlyOnceWith(7, [42]);
     expect(blocked.load).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe("GET /api/agent/v1/requests/:requestId (D-443 (2), D-690000)", () => {
       const app = makeApp();
       const res = await readRequest(app.app, id);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: NOT_AVAILABLE });
+      expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "request_detail_not_available"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.access).not.toHaveBeenCalled();
       expect(app.blockedCalls).not.toHaveBeenCalled();
@@ -323,7 +323,7 @@ describe("GET /api/agent/v1/requests/:requestId (D-443 (2), D-690000)", () => {
     const app = makeApp({ detail: { ...PENDING, documentAccessActive: true } as unknown as typeof PENDING });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.requestDetailUnavailable, code: "request_detail_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -380,7 +380,7 @@ describe("agent request-detail auth refusals (D-443 (2), D-690000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 past the route's 30/minute limiter", async () => {
@@ -390,7 +390,7 @@ describe("agent request-detail auth refusals (D-443 (2), D-690000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

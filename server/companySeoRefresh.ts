@@ -10,7 +10,7 @@ import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
 import { runWithRefreshSignal } from "./companySeoAbort";
-import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore } from "./companySeoStore";
+import { COMPANY_SEO_REFRESH_EXPIRED_MAX, createMysqlCompanySeoStore, type CompanySeoRefreshExpiring } from "./companySeoStore";
 import { getJobDb } from "./db";
 import { targetOf, type CompanySeoRefreshResult, type CompanySeoService } from "./companySeoService";
 import type { CompanySeoStore } from "./companySeoStore";
@@ -37,8 +37,29 @@ export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
 /**
  * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how wide a window the queue is read at before it is ranked. Kept well
  * above the batch so the demand ranking still has a choice to make (SEO-company-capacity, 1 Jan 2027).
+ *
+ * SEO-refresh-capacity-guard (2 Jan 2027): 1,200, not 200. The guard below compares this window over the batch against
+ * the copy validity, and at 200 the widest cycle the run could observe was 200 / 180 = 1.1 h against a 6-hour validity -
+ * an alarm that could never sound however far behind the queue was. 1,200 / 180 = 6.7 h is wider than the validity it
+ * has to cover, so a full window is itself the alarm. The wider read costs one index scan a run and no upstream request.
  */
-export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
+export const COMPANY_SEO_REFRESH_CANDIDATES = 1_200;
+/**
+ * SEO-refresh-capacity-guard: capacity that is too small does not fail, it lapses quietly - a copy drops out of the
+ * sitemap between two runs and nothing says why. A cycle longer than a copy's own validity is a configuration that
+ * cannot keep the directory current, so the run reports it as a job-level failure instead of letting the sitemap
+ * shrink again.
+ */
+export const COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS = COMPANY_SEO_MAX_AGE_MS / 3_600_000;
+/**
+ * COMPANY-seo-expiring-soon: a copy is renewed while it is still current, not after it lapses. The
+ * lead is 90 minutes - longer than the hourly interval plus a run's own worst case (180 items x 12 s / 2 concurrent =
+ * 18 minutes) - so a copy that enters the horizon on one run is still inside it when the next run starts. Measured 2 Jan
+ * 2027: 58 of 899 copies lapsed together at 06:00:39Z and the sitemap fell 766 -> 708; every one of them had been
+ * derived from a source check at 00:00:39Z and crossed its expiry between two runs, and the queue had no expiry signal
+ * to see them coming. #7913 retried a copy only after it had already gone.
+ */
+export const COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS = 90 * 60_000;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
@@ -54,7 +75,7 @@ export const COMPANY_SEO_REFRESH_BUDGET_MS = 5 * 60_000;
 
 export type CompanySeoRefreshDeps = {
   enabled?: () => boolean;
-  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "listRefreshExpired" | "reserveRefresh">;
+  store: () => Pick<CompanySeoStore, "listRefreshDue" | "listRefreshCandidates" | "listRefreshExpired" | "listRefreshExpiring" | "reserveRefresh">;
   /**
    * JOBS-seo-refresh-demand (owner, 29 Dec 2026): how many people have a live referral request at each domain, for the
    * domains given. That is the only demand signal the product records - people asking for a referral, not page views or
@@ -117,9 +138,15 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     const startedAt = clock();
     const deadlineAt = startedAt + budgetMs;
     const store = deps.store();
-    // COMPANY-seo-expired-named (#7913): a publication that has already lapsed is invisible to the sitemap until a
-    // refresh makes it current; read those rows first so the run retries them ahead of due work every time.
-    const expired = store.listRefreshExpired ? await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs) : [];
+    // COMPANY-seo-expiring-soon: expiry first, demand second. A copy inside the horizon is the only
+    // thing that matters at that moment - the sitemap drops an expired row the moment it expires - so those rows lead
+    // the batch in expiry order and demand ranks what is left. The horizon read includes the already-lapsed rows, so
+    // #7913's guarantee is kept; a store without it falls back to the lapsed-only read, and then to nothing.
+    const expiring: CompanySeoRefreshExpiring[] = store.listRefreshExpiring
+      ? await store.listRefreshExpiring(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS)
+      : store.listRefreshExpired
+        ? (await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs)).map(domain => ({ domain, expiresAtMs: nowMs }))
+        : [];
     // JOBS-seo-refresh-demand (owner, 29 Dec 2026): read a window wide enough to rank, then spend the batch on the pages
     // people actually ask about. A store without the wider scan ranks what it does have the same way - the demanded
     // pages still lead, with the oldest-first order it returned as the tiebreak (SEO-company-capacity, 1 Jan 2027:
@@ -138,6 +165,14 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
         cycleHoursAtThisDepth: Number((candidates.length / COMPANY_SEO_REFRESH_BATCH).toFixed(1)),
       });
     }
+    // SEO-refresh-capacity-guard: a cycle longer than the validity is not a slow run, it is a configuration that cannot
+    // keep the directory current - every copy made before the queue's tail lapses first. The run still does its work; it
+    // reports a job-level failure so the alarm fires instead of the sitemap quietly shrinking again.
+    const cycleHours = candidates.length / COMPANY_SEO_REFRESH_BATCH;
+    const overCapacity = cycleHours > COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS;
+    const capacityError = overCapacity
+      ? new Error(`company SEO refresh queue implies a ${cycleHours.toFixed(1)}h cycle against a ${COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS}h validity: ${candidates.length} due in a ${COMPANY_SEO_REFRESH_CANDIDATES}-row window, batch ${COMPANY_SEO_REFRESH_BATCH}`)
+      : undefined;
     let due: string[];
     if (deps.demandOf && candidates.length > 0) {
       try {
@@ -149,14 +184,16 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     } else {
       due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
     }
-    // COMPANY-seo-expired-named (#7913): lapsed publications lead the batch, deduplicated against the demand-ranked
-    // candidates, which fill the remaining slots; uninventoried listed companies fill any last slots.
-    const expiredFirst = Array.from(new Set(expired)).slice(0, COMPANY_SEO_REFRESH_BATCH);
-    const expiredSet = new Set(expiredFirst);
-    const picked = [...expiredFirst];
+    // COMPANY-seo-expiring-soon: the rows inside the horizon lead the batch in expiry order, soonest
+    // first, deduplicated against the demand-ranked candidates, which fill the remaining slots; uninventoried listed
+    // companies fill any last slots. Expiry is not a tiebreak here: a copy about to lapse outranks a high-demand copy
+    // refreshed ten minutes ago, because only the first one is about to disappear from the sitemap.
+    const expiringFirst = Array.from(new Set(expiring.map(row => row.domain))).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const expiringSet = new Set(expiringFirst);
+    const picked = [...expiringFirst];
     for (const domain of due) {
       if (picked.length >= COMPANY_SEO_REFRESH_BATCH) break;
-      if (!expiredSet.has(domain)) picked.push(domain);
+      if (!expiringSet.has(domain)) picked.push(domain);
     }
     const missing = picked.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - picked.length) : [];
     const domains = Array.from(new Set([...picked, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
@@ -213,14 +250,25 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // end of the run and any domain that failed this run - bounded to 20 lines of 300 characters. A clean run says nothing.
     const notes: string[] = [];
     if (stoppedOnBudget) notes.push(`budget: stopped starting new identities after ${Math.round((clock() - startedAt) / 1_000)} s with ${queue.length} identities left for the next run`);
-    for (const domain of expiredFirst) {
+    if (overCapacity) notes.push(`capacity: ${candidates.length} due in the window implies a ${cycleHours.toFixed(1)}h cycle against a ${COMPANY_SEO_REFRESH_MAX_CYCLE_HOURS}h validity - copies will lapse before the queue reaches them`);
+    // A row that was already lapsed when the run read it is named as expired; one that was still current is named as
+    // expiring, so the line says which failure happened rather than leaving it to the reader.
+    const lapsedAtRead = new Set(expiring.filter(row => row.expiresAtMs <= nowMs).map(row => row.domain));
+    for (const domain of expiringFirst) {
       const result = results.get(domain);
       if (result !== undefined && SUCCESS.has(result)) continue;
-      notes.push(`expired: ${domain} publication still expired at the end of the run${result ? ` (last result: ${result})` : ""}`);
+      const state = lapsedAtRead.has(domain)
+        ? "publication still expired at the end of the run"
+        : "publication expired before this run renewed it";
+      notes.push(`${lapsedAtRead.has(domain) ? "expired" : "expiring"}: ${domain} ${state}${result ? ` (last result: ${result})` : ""}`);
     }
     for (const { domain, result } of failedDomains) notes.push(`failed: ${domain} (${result})`);
     const boundedNotes = notes.slice(0, 20).map(line => line.slice(0, 300));
-    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }), ...(boundedNotes.length ? { notes: boundedNotes } : {}) };
+    return {
+      processed, failed: overCapacity ? 1 : 0, itemFailures,
+      ...(capacityError !== undefined ? { firstError: capacityError } : firstError === undefined ? {} : { firstError }),
+      ...(boundedNotes.length ? { notes: boundedNotes } : {}),
+    };
   };
 }
 

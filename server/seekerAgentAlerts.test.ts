@@ -154,7 +154,7 @@ describe("GET /api/agent/v1/job-alerts (D-443 (2), D-640)", () => {
     const app = makeApp({ listError: new SeekerJobAlertsStoreError("unavailable", "We could not load your saved job searches.") });
     const res = await auth(request(app.app).get("/api/agent/v1/job-alerts"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your saved job searches." });
+    expect(res.body).toEqual({ error: "We could not load your saved job searches.", code: "job_alert_error"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.job_alerts_list", outcome: "failure" }));
   });
 });
@@ -180,7 +180,7 @@ describe("POST /api/agent/v1/job-alerts (D-443 (2), D-640)", () => {
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await auth(request(app.app).post("/api/agent/v1/job-alerts")).send(INPUT);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.alertsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.alertsScope, code: "alerts_scope"});
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.job_alert_create", outcome: "denied", detail: AGENT_ERROR.alertsScope }));
   });
@@ -191,7 +191,7 @@ describe("POST /api/agent/v1/job-alerts (D-443 (2), D-640)", () => {
       const app = makeApp();
       const res = await auth(request(app.app).post("/api/agent/v1/job-alerts")).send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: "Check the job search and try again." });
+      expect(res.body).toEqual({ error: "Check the job search and try again.", code: "invalid_job_search"});
       expect(app.create).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.job_alert_create", outcome: "denied" }));
     }
@@ -208,7 +208,7 @@ describe("POST /api/agent/v1/job-alerts (D-443 (2), D-640)", () => {
       const app = makeApp({ createError: error });
       const res = await auth(request(app.app).post("/api/agent/v1/job-alerts")).send(INPUT);
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error: error.message });
+      expect(res.body).toEqual({ error: error.message, code: "job_alert_error"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.job_alert_create", outcome }));
     }
   });
@@ -240,10 +240,10 @@ describe("PATCH and DELETE /api/agent/v1/job-alerts/:alertId (D-443 (2), D-640)"
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const patch = await auth(request(app.app).patch("/api/agent/v1/job-alerts/41")).send({ paused: true });
     expect(patch.status).toBe(403);
-    expect(patch.body).toEqual({ error: AGENT_ERROR.alertsScope });
+    expect(patch.body).toEqual({ error: AGENT_ERROR.alertsScope, code: "alerts_scope"});
     const del = await auth(request(app.app).delete("/api/agent/v1/job-alerts/41"));
     expect(del.status).toBe(403);
-    expect(del.body).toEqual({ error: AGENT_ERROR.alertsScope });
+    expect(del.body).toEqual({ error: AGENT_ERROR.alertsScope, code: "alerts_scope"});
     expect(app.setPaused).not.toHaveBeenCalled();
     expect(app.remove).not.toHaveBeenCalled();
   });
@@ -254,11 +254,11 @@ describe("PATCH and DELETE /api/agent/v1/job-alerts/:alertId (D-443 (2), D-640)"
       const app = makeApp();
       const res = await auth(request(app.app).patch(`/api/agent/v1/job-alerts/${id}`)).send({ paused: true });
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid saved search." });
+      expect(res.body).toEqual({ error: "Invalid saved search.", code: "invalid_saved_search"});
       expect(app.setPaused).not.toHaveBeenCalled();
       const del = await auth(request(app.app).delete(`/api/agent/v1/job-alerts/${id}`));
       expect(del.status, id).toBe(400);
-      expect(del.body).toEqual({ error: "Invalid saved search." });
+      expect(del.body).toEqual({ error: "Invalid saved search.", code: "invalid_saved_search"});
       expect(app.remove).not.toHaveBeenCalled();
     }
     for (const body of [{}, { paused: "yes" }, { paused: true, extra: 1 }]) {
@@ -266,7 +266,7 @@ describe("PATCH and DELETE /api/agent/v1/job-alerts/:alertId (D-443 (2), D-640)"
       const app = makeApp();
       const res = await auth(request(app.app).patch("/api/agent/v1/job-alerts/41")).send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body).toEqual({ error: "Choose pause or resume for this saved search." });
+      expect(res.body).toEqual({ error: "Choose pause or resume for this saved search.", code: "saved_search_action_required"});
       expect(app.setPaused).not.toHaveBeenCalled();
     }
   });
@@ -276,14 +276,14 @@ describe("PATCH and DELETE /api/agent/v1/job-alerts/:alertId (D-443 (2), D-640)"
     const patch = makeApp({ setPausedError: notFound });
     const patchRes = await auth(request(patch.app).patch("/api/agent/v1/job-alerts/41")).send({ paused: true });
     expect(patchRes.status).toBe(404);
-    expect(patchRes.body).toEqual({ error: notFound.message });
+    expect(patchRes.body).toEqual({ error: notFound.message, code: "job_alert_error"});
     expect(patch.events).toContainEqual(expect.objectContaining({ action: "agent.job_alert_update", outcome: "denied", detail: "alert 41" }));
 
     resetAgentCallWindowsForTest();
     const del = makeApp({ removeError: notFound });
     const delRes = await auth(request(del.app).delete("/api/agent/v1/job-alerts/41"));
     expect(delRes.status).toBe(404);
-    expect(delRes.body).toEqual({ error: notFound.message });
+    expect(delRes.body).toEqual({ error: notFound.message, code: "job_alert_error" });
     expect(del.events).toContainEqual(expect.objectContaining({ action: "agent.job_alert_delete", outcome: "denied", detail: "alert 41" }));
   });
 });
@@ -311,6 +311,6 @@ describe("agent job-alert auth refusals (D-443 (2), D-640)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/job-alerts"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

@@ -86,7 +86,14 @@ jobs:
     needs: device-slot-lease
     if: needs.device-slot-lease.outputs.acquired == 'true'
     # One session walks every route in the list, per device, and the long tail is sharded rather than lengthened.
-    timeout-minutes: 180
+    #
+    # MATRIX-BOUND (2 Jan 2027): this was 180, and on 2 Jan a matrix run hung and held the account's only parallel
+    # session for 45 minutes - which is every other device lane's iOS half, lost at connect with the provider's
+    # "HTTP 404 Invalid Command" rather than waiting. The plan allows one session (parallel_sessions_max_allowed=1)
+    # and refuses a second rather than queueing it, so a hung matrix is not a slow run, it is the whole device lane.
+    # A full matrix reads its route list in about fifteen minutes; 25 leaves room for a slow device and still ends
+    # long before the session's own tolerance, so a hang kills itself instead of owning the slot.
+    timeout-minutes: 25
     env:
       MATRIX_SCOPE: ${{ inputs.scope || 'routes' }}
       MATRIX_SHARD: ${{ inputs.shard || '1/1' }}

@@ -19,7 +19,10 @@
 // shape additively rather than changing it: `workdayTargetOf` accepts both and reports which it read.
 import { and, eq } from "drizzle-orm";
 import { catalogJobs } from "../../drizzle/schema";
-import { getDb } from "../db";
+// The pool is reached lazily, for the same reason server/_core/seekerEmailCode.ts reaches its lookup that way: a
+// module-level import of ../db puts the whole connection module into the graph of every test that imports this file,
+// and a test that only wants workdayTargetOf or the throttle state then has to mock an export list it never uses.
+import type { getDb } from "../db";
 import type { NormalizedCatalogJob, FetchJobBoardResult } from "./greenhouse";
 import { fetchGuardedJson, fetchGuardedText, fetchGuardedWorkdayJobs, type GuardedFetchOptions } from "./fetch";
 import { isSourceAdmitted, workdayTargetAdmitted } from "./sourceAdmission";
@@ -386,10 +389,20 @@ export function resetWorkdayDetailStateForTests(): void {
   detailInFlight.clear();
 }
 
-/** Persist a sourced Workday mode over an unknown stored mode only; a stated mode is never overwritten. */
-export async function persistWorkdayWorkMode(jobId: number, mode: "onsite" | "hybrid" | "remote"): Promise<boolean> {
+/**
+ * Persist a sourced Workday mode over an unknown stored mode only; a stated mode is never overwritten.
+ *
+ * INJECT-db (2 Jan 2027): the getter is a parameter, not an import reached through this module. fullReadForce.test.ts
+ * imports this file for resetWorkdayThrottleForTests and carried a ../db mock only because the import above was
+ * static; production passes nothing and gets getDb.
+ */
+export async function persistWorkdayWorkMode(
+  jobId: number,
+  mode: "onsite" | "hybrid" | "remote",
+  opts: { getDb?: typeof getDb } = {},
+): Promise<boolean> {
   if (!Number.isSafeInteger(jobId) || jobId <= 0) return false;
-  const db = await getDb();
+  const db = await (opts.getDb ?? (async () => (await import("../db")).getDb()))();
   if (!db) return false;
   const result = await db.update(catalogJobs).set({ workMode: mode }).where(and(eq(catalogJobs.id, jobId), eq(catalogJobs.workMode, "unknown")));
   const header = Array.isArray(result) ? result[0] : result;
