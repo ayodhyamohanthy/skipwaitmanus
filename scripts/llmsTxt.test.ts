@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { AGENT_ERROR_CODE, AGENT_ROUTE_ERROR_CODES } from "../shared/seekerAgents";
 
 const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
 // D-1367: /llms-full.txt is the long companion file served at the site root; it states the same live truth.
@@ -21,6 +22,23 @@ describe("agent pitch-card documentation (D-49000)", () => {
     for (const detail of ["GET /api/agent/v1/pitch-card", "any live grant", "read-only", "grant owner's own", "skills, current company, target roles and location", "same shaped prefill", "card stays on the device", "60 calls", "404", "503", "outcome only"]) {
       expect(rule).toContain(detail);
     }
+  });
+});
+
+// D-443 (2), AGENT-CODE: the agent API error envelope, its stable codes and Retry-After on 429.
+describe("agent error code documentation (D-443 (2), AGENT-CODE)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])("documents the { code, error } envelope, every stable code and Retry-After on 429 in %s", (_name, body) => {
+    const line = body.split("\n").find(entry => entry.startsWith("- Agent API errors (D-443 (2), AGENT-CODE):"));
+    expect(line).toBeDefined();
+    if (!line) return;
+    expect(line).toContain('{ "code": "bad_key", "error": "This agent key is not valid" }');
+    expect(line).toContain("Retry-After");
+    expect(line).toContain("never on the English sentence");
+    expect(line).toContain("`bad_key`");
+    expect(line).toContain("`unknown_key`");
+    expect(line).toContain("`rate_limited`");
+    const stable = new Set<string>([...Object.values(AGENT_ERROR_CODE), ...AGENT_ROUTE_ERROR_CODES]);
+    for (const code of stable) expect(line, code).toContain(`\`${code}\``);
   });
 });
 
@@ -1476,6 +1494,14 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the seeker's agent referrer-search interest decision scope in both files (D-443, AGENT-ACT-referrer-search-scope)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("answering a referrer-search interest through `POST /api/referrer-search/interests/<ref>/decision` with its grant bearer (the `send` scope is required and a legacy personal token cannot answer interests; any live grant reads the person's own interest inbox and quote through the same routes)");
+    }
+  });
+
   it("documents the agent referrer preferences routes and the truthful acting sentence in both files (D-443, D-200000)", () => {
     for (const body of [text, fullText]) {
       const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
@@ -2681,21 +2707,26 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("the audit log never records the company, job link, note or time");
   });
 
-  it("documents the agent Skippy routes and the truthful acting sentence (D-443, AGENT-ACT-skippy)", () => {
-    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
-    expect(acting).toBeDefined();
-    expect(acting).toContain("using that person's own Skippy assistant (reading the same Skippy session and sending its own turns) through the grant surface");
-    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/skippie"));
-    expect(line).toBeDefined();
-    expect(line).toContain("`/skippie`");
-    expect(line).toContain("`/skippie/turn`");
-    expect(line).toContain("`GET /api/agent/v1/skippie` returns the grant owner's own Skippy assistant state");
-    expect(line).toContain("`POST /api/agent/v1/skippie/turn` sends one of the same Skippy turns");
-    expect(line).toContain("Any live grant may call both, no scope is needed");
-    expect(line).toContain("the audit log records only the turn kind");
-    expect(line).toContain("Both answer 404 while Skippy is off or the account is not on its allow-list");
-    expect(line).toContain("An agent can never skip a consent or confirm-send step");
-    expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
+  it("documents the agent Skippy routes and the truthful acting sentence (D-443, AGENT-ACT-skippy, AGENT-ACT-skippy-send-scope)", () => {
+    for (const body of [text, fullText]) {
+      const acting = body.split("\n").find(entry => entry.includes("Acting for a person"));
+      expect(acting).toBeDefined();
+      expect(acting).toContain("using that person's own Skippy assistant (reading the same Skippy session and sending its own turns) through the grant surface");
+      const line = body.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/skippie"));
+      expect(line).toBeDefined();
+      expect(line).toContain("`/skippie`");
+      expect(line).toContain("`/skippie/turn`");
+      expect(line).toContain("`GET /api/agent/v1/skippie` returns the grant owner's own Skippy assistant state");
+      expect(line).toContain("`POST /api/agent/v1/skippie/turn` sends one of the same Skippy turns");
+      expect(line).toContain("Any live grant may read the state or take a non-sending turn");
+      expect(line).toContain("a sending turn (`confirm_send` with `send: true`) needs the grant's `send` scope, an auto-send grant and the grant's per-ask, day/week credit and daily request limits");
+      expect(line).toContain("a typed 403 or 429 when refused");
+      expect(line).toContain("one `agent.skippie_send_request` audit event with its outcome and the request id only — never the note, company, resume or quote");
+      expect(line).toContain("other turns record only the turn kind");
+      expect(line).toContain("Both answer 404 while Skippy is off or the account is not on its allow-list");
+      expect(line).toContain("An agent can never skip a consent or confirm-send step");
+      expect(line).toContain("money-card approval stays on the person's own route behind `SKIPPIE_PURCHASE_ENABLED`");
+    }
   });
 
   it("documents the agent Skippy access route and the truthful acting sentence in both files (D-443, D-740000)", () => {

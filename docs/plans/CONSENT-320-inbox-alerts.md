@@ -32,3 +32,9 @@ On origin/main `3a685352e5`, `GoalInbox.tsx` and `GoalAlerts.tsx` contain zero `
 ## Verification after the build
 
 Focused vitest, `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `pnpm build`, required CI on the exact head; live readback at 320x568 and 390x664 on `/inbox` and `/alerts` with `skipwait:cookie-consent` cleared: primary, work-email link and passkey all clear on first paint and after `scrollIntoView({ block: "nearest" })`, each centre returning the control.
+
+## Status
+
+- CONSENT-320-inbox-alerts: in progress — DeepSeek · afb3 — 2027-01-02 — branch agent/queue/consent-320-inbox-alerts
+- CONSENT-320-inbox-alerts: built — DeepSeek · afb3 — 2027-01-02 — branch agent/queue/consent-320-inbox-alerts — collapsed the signed-out gates on phones by `--sw-consent-height`: `GoalInbox` `PageHeading` + signed-out block (band top spacing, h1/body/h2/reason line-heights, block pt/pb and band bottom reserve, Sign in / work-email / passkey scroll margins); `GoalAlerts` `AlertsSignedOut` header + section (same band collapse, section band bottom reserve, three scroll margins); new `client/src/pages/goal/inboxAlerts.consentBand.test.tsx` (4 tests) fails 4/4 on origin/main and passes. Local 320x568 probe with the pinned card (band 198px, card top 370): `/inbox` Sign in 189-233, work-email 255-299, passkey 299-343; `/alerts` 173-217, 238-282, 282-326 — all 0% covered, each centre returns the control, also after `scrollIntoView({block:"nearest"})`; 390x664 and 1280x900 clear; zero-band layout classes unchanged. Focused 67/67 across six files, `pnpm check` 0, token audit OK, migration lint OK, deploy triggers OK, `pnpm build` OK on main `02fa90fee4` merged.
+- CONSENT-320-inbox-alerts: done — b8fa293d8c — DeepSeek · afb3 — 2027-01-02 — branch agent/queue/consent-320-inbox-alerts

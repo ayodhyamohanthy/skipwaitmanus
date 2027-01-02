@@ -5,7 +5,7 @@
   "packet": "docs/plans/DEVICE-MATRIX-dark-group-routes.md",
   "tier": 2,
   "lane": "device-matrix-dark-group-routes",
-  "branch": "agent/queue/device-matrix-dark-group-routes",
+  "branch": "agent/queue/device-matrix-dark-group-routes-20270102",
   "status": "todo",
   "syncedTo": "D-4005",
   "dependsOn": [],

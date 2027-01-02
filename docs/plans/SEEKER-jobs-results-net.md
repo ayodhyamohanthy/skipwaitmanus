@@ -31,3 +31,8 @@ The full evidence is in the decision, recorded on origin/main `b7abb83a20ac49412
 **Not in scope:** `client/src/pages/jobs/JobDescription.tsx`/`fetchJobById` (their static copy is already honest), the page's offline state, copy, layout, skeletons or contracts, `client/src/pages/goal/radar/GoalRadar.tsx` (the same unguarded pattern on `/radar`, a separate surface for its own row), the server or API.
 
 Any change to schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order is out of scope.
+
+## Status
+
+SEEKER-jobs-results-net: in progress — DeepSeek · 850c — 2027-01-02 — branch agent/queue/seeker-jobs-results-net
+- SEEKER-jobs-results-net: built — DeepSeek · 850c — 2027-01-02 — branch agent/queue/seeker-jobs-results-net. `fetchJobsResultsPage` (`jobsResultsClient.ts:34`) now catches a rejected fetch and throws `reviewReadFailureMessage(reason, JOBS_RESULTS_LOAD_ERROR)` (offline → "You are currently offline. Check your connection and try again."; dropped connection → "Unable to reach the server. Please check your connection and try again."); an `AbortError` is rethrown unchanged and the `readApiJson`/`serverFailureMessage` 503 path is untouched. Red-first: the two new `JobsResultsStates.test.tsx` tests failed on unmodified main with the raw "Failed to fetch" title and pass (15/15); `jobsResultsClient.test.ts` 36/36, all 19 `client/src/pages/jobs` suites 318/318; `pnpm check`, design-token-audit, lint-deploy-migrations, check-deploy-triggers and `pnpm build` pass on branch merged with origin/main `e986d2cd9a`. Unverified: PR CI, merge and live readback after deploy.

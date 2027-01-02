@@ -333,8 +333,8 @@ describe("REFER-home-reverify-context: /verify offers the signed-in account's ow
     expect(screen.getByRole("button", { name: /Continue/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("keeps no company selected and Continue disabled when the signed-in account has no work domain", async () => {
-    window.history.replaceState({}, "", "/verify?company=unlisted.example");
+  it("keeps no company selected and Continue disabled on bare /verify when the signed-in account has no work domain", async () => {
+    window.history.replaceState({}, "", "/verify");
     const calls = stubApi();
     renderVerify();
     const radios = await screen.findAllByRole("radio");
@@ -405,5 +405,68 @@ describe("REFER-verify-done-return: the done panel keeps the carried return link
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Set up referring" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+  });
+});
+
+describe("REFER-unlisted: /verify offers a carried unlisted company domain", () => {
+  it("offers an unlisted ?company= domain selected and redeems the coverage invite after verifying at it", async () => {
+    sessionStorage.setItem(INVITE_KEY, "cov-unlisted-1");
+    window.history.replaceState({}, "", "/verify?company=unlisted.example");
+    const calls = stubApi({
+      send: [ok({ sent: true })],
+      check: [ok({ verified: true, receipt: "receipt-unlisted" })],
+      enroll: [ok({ verified: true, workEmailDomain: "unlisted.example", reward: { rewarded: true, tokenCount: 1 } })],
+    });
+    renderVerify();
+    const option = await screen.findByRole("radio", { name: /unlisted\.example/ });
+    expect(option.getAttribute("aria-checked")).toBe("true");
+    const continueButton = screen.getByRole("button", { name: /Continue/ });
+    expect(continueButton.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(continueButton);
+    expect(screen.getByText("Your unlisted.example email")).toBeTruthy();
+    expect(screen.getByLabelText(/Work email/).getAttribute("placeholder")).toBe("you@unlisted.example");
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@other.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    expect(await screen.findByText("This doesn't match unlisted.example. unlisted.example emails end in @unlisted.example.")).toBeTruthy();
+    expect(calls.some(call => call.path === "/api/work-email/otp/send")).toBe(false);
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@unlisted.example" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await screen.findByText("Enter the code");
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at unlisted.example.")).toBeTruthy();
+    const enrolls = calls.filter(call => call.path === "/api/company-referrals/verify-work-email");
+    expect(enrolls).toHaveLength(1);
+    expect(enrolls[0]?.body).toEqual({ email: "name@unlisted.example", receipt: "receipt-unlisted", inviteCode: "cov-unlisted-1" });
+    await waitFor(() => expect(sessionStorage.getItem(INVITE_KEY)).toBeNull());
+  });
+
+  it("defaults to the carried unlisted company and keeps both it and the account's own listed company selectable", async () => {
+    window.history.replaceState({}, "", "/verify?company=unlisted.example");
+    const calls = stubApi({ access: [ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" })] });
+    renderVerify();
+    const carried = await screen.findByRole("radio", { name: /unlisted\.example/ });
+    await waitFor(() => expect(calls.some(call => call.path === "/api/company-referrals/access")).toBe(true));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(carried.getAttribute("aria-checked")).toBe("true");
+    const wipro = screen.getByRole("radio", { name: /Wipro/ });
+    expect(wipro.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(wipro);
+    expect(wipro.getAttribute("aria-checked")).toBe("true");
+    expect(carried.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(carried);
+    expect(carried.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("filters the carried option with the company search like the listed cards", async () => {
+    window.history.replaceState({}, "", "/verify?company=unlisted.example");
+    stubApi();
+    renderVerify();
+    await screen.findByRole("radio", { name: /unlisted\.example/ });
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "wipro" } });
+    expect(screen.queryByRole("radio", { name: /unlisted\.example/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: /Wipro/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "unlisted" } });
+    expect(screen.getByRole("radio", { name: /unlisted\.example/ })).toBeTruthy();
   });
 });

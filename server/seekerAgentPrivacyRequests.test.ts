@@ -109,7 +109,7 @@ async function expectUnavailable(h: ReturnType<typeof makeApp>) {
   const res = await listRequest(h.app);
   expect(res.status).toBe(503);
   expect(res.headers["cache-control"]).toBe("private, no-store");
-  expect(res.body).toEqual({ error: AGENT_ERROR.privacyRequestsUnavailable });
+  expect(res.body).toEqual({ error: AGENT_ERROR.privacyRequestsUnavailable, code: "privacy_requests_unavailable"});
   expect(h.events).toStrictEqual([{ ...AUDIT, outcome: "failure" }]);
   expect(h.resolveIdentity).not.toHaveBeenCalled();
 }
@@ -131,7 +131,7 @@ describe("agent privacy-requests switch and dependency (D-443 (2), D-774)", () =
     const off = makeApp({ enabled: false });
     const res = await listRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(off.resolveIdentity).not.toHaveBeenCalled();
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe("agent privacy-requests auth refusals (D-443 (2), D-774)", () => {
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.list).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 
@@ -253,7 +253,7 @@ describe("agent privacy-requests auth refusals (D-443 (2), D-774)", () => {
     }
     const over = await listRequest(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
 
