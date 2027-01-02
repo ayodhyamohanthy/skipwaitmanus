@@ -56,8 +56,12 @@ describe("company SEO directory cache and lookup deadline", () => {
     await cache.read();
     expect(loads).toBe(1);
     clock = T0 + 60_001;
-    expect(await cache.read()).toEqual({ records: 2 });
+    // COMPANY-seo-directory-swr: past the TTL the last good view answers immediately and the read runs behind it,
+    // so the next lookup sees the new view without anyone having waited for it.
+    expect(await cache.read()).toEqual({ records: 1 });
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(loads).toBe(2);
+    expect(await cache.read()).toEqual({ records: 2 });
   });
 
   it("serves the last good directory when a refresh fails, and throws only when it never had one", async () => {
@@ -70,6 +74,49 @@ describe("company SEO directory cache and lookup deadline", () => {
     expect(await cache.read()).toEqual({ records: 1 });
     const cold = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => clock });
     await expect(cold.read()).rejects.toThrow("db down");
+  });
+
+  // COMPANY-seo-directory-swr (2 Jan 2027): the four shapes that produced six live 503s. Past the TTL the cache used
+  // to hand back the pending read, so a hanging directory load held every lookup; the old fallback only covered a
+  // load that rejected. A warm process now answers from its last good view in every case, and only a process that
+  // has never loaded one waits.
+  it("serves the last good view immediately when a refresh hangs past the TTL", async () => {
+    let clock = T0;
+    let hang = false;
+    const cache = createCompanySeoDirectoryCache(async () => {
+      if (hang) return new Promise<{ records: number }>(() => { /* never settles */ });
+      return { records: 1 };
+    }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    hang = true;
+    clock = T0 + 2_000;
+    const started = Date.now();
+    expect(await cache.read()).toEqual({ records: 1 });
+    // The hang must not be waited on at all: the stale view is the answer, and the refresh runs behind it.
+    expect(Date.now() - started).toBeLessThan(200);
+  });
+
+  it("serves the last good view when a refresh rejects past the TTL, and still shares one read", async () => {
+    let clock = T0;
+    let fail = false;
+    let loads = 0;
+    const cache = createCompanySeoDirectoryCache(async () => { loads += 1; if (fail) throw new Error("db down"); return { records: 1 }; }, { ttlMs: 1_000, now: () => clock });
+    expect(await cache.read()).toEqual({ records: 1 });
+    fail = true;
+    clock = T0 + 2_000;
+    expect(await cache.read()).toEqual({ records: 1 });
+    expect(loads).toBe(2);
+  });
+
+  it("still waits when it has never loaded a view, and a hung first load is the one case with nothing to serve", async () => {
+    const cache = createCompanySeoDirectoryCache(async () => new Promise<{ records: number }>(() => { /* never settles */ }), { ttlMs: 1_000, now: () => T0 });
+    const settled = await Promise.race([cache.read().then(() => "resolved"), new Promise(resolve => setTimeout(() => resolve("pending"), 150))]);
+    expect(settled).toBe("pending");
+  });
+
+  it("rejects a first load that throws, because there is no view to fall back to", async () => {
+    const cache = createCompanySeoDirectoryCache(async () => { throw new Error("db down"); }, { ttlMs: 1_000, now: () => T0 });
+    await expect(cache.read()).rejects.toThrow("db down");
   });
 
   it("answers 503 when a lookup runs long and nothing has been served yet", async () => {

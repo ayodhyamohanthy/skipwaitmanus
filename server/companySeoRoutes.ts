@@ -91,25 +91,48 @@ export function createCompanySeoDirectoryCache<T>(load: () => Promise<T>, option
   const now = options.now ?? (() => Date.now());
   let cached: { at: number; view: T } | null = null;
   let inflight: Promise<T> | null = null;
+  const refresh = (): Promise<T> => {
+    if (!inflight) {
+      inflight = (async () => {
+        try {
+          const view = await load();
+          cached = { at: now(), view };
+          return view;
+        } catch (error) {
+          if (cached) return cached.view;
+          throw error;
+        } finally {
+          inflight = null;
+        }
+      })();
+    }
+    return inflight;
+  };
   return {
-    /** The cached view when it is fresh, otherwise one shared read. */
+    /**
+     * The cached view when it is fresh, otherwise one shared read.
+     *
+     * COMPANY-seo-directory-swr (2 Jan 2027): past the TTL this used to return the pending read, so a slow directory
+     * refresh was not a background problem - it was every lookup's problem, and a read that hung (rather than threw)
+     * held them all until the route's 2.5s deadline and 2s cold grace expired and answered 503. The catch below only
+     * helped a load that *rejected*; a hang was never a rejection. Three of six live 503s in one night arrived far
+     * from any deploy, which a cold container cannot explain.
+     *
+     * A process that has a view now serves it while the refresh runs. Only a process that has never loaded one waits,
+     * and that is the one case where there is genuinely nothing to serve.
+     */
     async read(): Promise<T> {
+      // A zero lifetime is not "very short", it is "no cache": the e2e journeys set it so a row they just seeded is
+      // visible to the very next request in the same process. Serving a stale view there would break that contract,
+      // so the journey path keeps waiting for the read exactly as it did before.
+      if (ttlMs <= 0) return refresh();
       if (cached && now() - cached.at < ttlMs) return cached.view;
-      if (!inflight) {
-        inflight = (async () => {
-          try {
-            const view = await load();
-            cached = { at: now(), view };
-            return view;
-          } catch (error) {
-            if (cached) return cached.view;
-            throw error;
-          } finally {
-            inflight = null;
-          }
-        })();
+      const running = refresh();
+      if (cached) {
+        void running.catch(() => undefined);
+        return cached.view;
       }
-      return inflight;
+      return running;
     },
   };
 }
