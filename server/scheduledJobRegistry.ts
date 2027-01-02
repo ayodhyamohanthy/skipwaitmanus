@@ -37,7 +37,7 @@ import { createDmNotificationDigest } from "./dmNotificationDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
-import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { COMPANY_SEO_REFRESH_SLICE_MS, createDefaultCompanySeoRefresh } from "./companySeoRefresh";
 import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
 import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import { createReferrerSearchExpiryJob, createReferrerSearchWeeklyNoteJob } from "./referrerSearchRoutes";
@@ -184,6 +184,9 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the four-minute lane budget the comment above names, plus the writes it makes after
+    // the last lane closes. Declared so the tick does not start this job with less room than it needs.
+    expectedMs: 5 * MINUTE,
     run: createJobCatalogSync(),
   },
   {
@@ -273,12 +276,17 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
     // COMPANY_SEO_ENABLED is false.
     name: "company-seo-refresh",
-    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 180 company SEO copies a cycle, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
-    // SEO-company-capacity (1 Jan 2027): the batch now covers the whole directory inside one validity window, so a run
-    // in which every item hits its 12 s deadline takes 180/2 x 12 s = 18 minutes. The lease has to outlast that or a
-    // slow run is declared abandoned and its work is thrown away.
-    leaseMs: 25 * MINUTE,
+    // JOBS-tick-budget (2 Jan 2027): the 25-minute lease this used to carry was raised on 1 Jan so a slow run would not be
+    // declared abandoned - but a run of 180/2 x 12 s = 18 minutes cannot finish inside the 15 minutes the Worker gives a
+    // cron invocation, so the run was killed before it could record anything, the job stayed overdue, and the fifteen
+    // jobs after it were starved every hour. The job now takes a four-minute slice and records its position, so the lease
+    // is sized to one slice (240 s of work, plus the last item and its two-second abandon grace) rather than to a pass it
+    // could never live to record.
+    leaseMs: 10 * MINUTE,
+    expectedMs: COMPANY_SEO_REFRESH_SLICE_MS + 20_000,
+    resumable: true,
     run: createDefaultCompanySeoRefresh(),
   },
   {

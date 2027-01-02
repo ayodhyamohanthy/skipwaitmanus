@@ -976,6 +976,9 @@ export const jobRuns = mysqlTable("jobRuns", {
   processedCount: int("processedCount").default(0).notNull(),
   failedCount: int("failedCount").default(0).notNull(),
   error: varchar("error", { length: 500 }),
+  // JOBS-tick-budget (2 Jan 2027, migration 0199): a resumable job's position at the end of this run, read by the next
+  // tick. Null on every run that finished its cycle, and on every job that is not resumable.
+  position: varchar("position", { length: 64 }),
 }, table => [uniqueIndex("job_runs_job_window_unique").on(table.jobName, table.windowKey), index("job_runs_job_started_idx").on(table.jobName, table.startedAt)]);
 
 export const seekerAlerts = mysqlTable("seekerAlerts", {

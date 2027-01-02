@@ -39,6 +39,40 @@ export const COMPANY_SEO_REFRESH_CONCURRENCY = 2;
  */
 export const COMPANY_SEO_REFRESH_CANDIDATES = 200;
 export const COMPANY_SEO_REFRESH_ITEM_MS = 12_000;
+/**
+ * JOBS-tick-budget (2 Jan 2027): how much wall clock one slice of this job may take inside the tick. A whole pass of
+ * COMPANY_SEO_REFRESH_BATCH at COMPANY_SEO_REFRESH_CONCURRENCY and 12 s an item is 180/2 x 12 s = 18 minutes worst case
+ * (the registry's own note), which is longer than the 15 minutes a Worker cron invocation gets: the run was killed with
+ * no outcome recorded, the job stayed overdue, and every job after it in the registry was starved. Four minutes leaves
+ * the other thirty-nine jobs the rest of the tick's budget, and a slice that stops early records where it got to.
+ */
+export const COMPANY_SEO_REFRESH_SLICE_MS = 240_000;
+/**
+ * A position older than this cannot describe live work: a copy's own validity is COMPANY_SEO_MAX_AGE_MS (six hours), so a
+ * cycle that began more than a validity window ago is abandoned rather than continued, and the batch starts again.
+ */
+export const COMPANY_SEO_CYCLE_MAX_MS = 6 * 60 * 60_000;
+
+/** Where a slice got to: the window that began the cycle, and how many copies that cycle has taken. */
+export type CompanySeoPosition = { cycle: string; done: number };
+
+/** `n=<done>|<cycle windowKey>`; strict, so a malformed position starts a fresh cycle rather than guessing. */
+export function parseCompanySeoPosition(position: string | undefined): CompanySeoPosition | undefined {
+  if (position === undefined) return undefined;
+  const match = /^n=(\d{1,6})\|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z)$/.exec(position);
+  if (!match) return undefined;
+  const done = Number(match[1]);
+  return Number.isSafeInteger(done) ? { done, cycle: match[2] } : undefined;
+}
+
+export function formatCompanySeoPosition(position: CompanySeoPosition): string {
+  return `n=${position.done}|${position.cycle}`;
+}
+
+/** A cycle key is a job window key, `YYYY-MM-DDTHH:MMZ`. */
+export function cycleStartMs(cycle: string): number {
+  return Date.parse(`${cycle.slice(0, 16)}:00Z`);
+}
 // How long an abandoned read is given to stop once its signal is aborted before its slot is freed anyway.
 export const COMPANY_SEO_ABANDON_GRACE_MS = 2_000;
 
@@ -56,6 +90,10 @@ export type CompanySeoRefreshDeps = {
   /** Listed primary directory domains with no inventory row, binary order. */
   listUninventoried: (limit: number) => Promise<string[]>;
   itemMs?: number;
+  /** The clock the slice deadline reads; Date.now by default, injected by tests. */
+  now?: () => number;
+  /** The slice deadline; COMPANY_SEO_REFRESH_SLICE_MS by default, shortened by tests. */
+  sliceMs?: number;
 };
 
 const SUCCESS = new Set<string>(["published", "replay"]);
@@ -96,9 +134,20 @@ export function orderRefreshQueue(
 
 export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: JobRunContext) => Promise<JobRunOutput> {
   const enabled = deps.enabled ?? (() => COMPANY_SEO_ENABLED);
-  return async ({ nowMs }) => {
+  const clock = deps.now ?? (() => Date.now());
+  return async ({ nowMs, windowKey, resumeFrom }) => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "company SEO off" };
     const store = deps.store();
+    // JOBS-tick-budget (2 Jan 2027): a slice, not a whole pass. The recorded position names the cycle it belongs to and
+    // how many copies that cycle has already taken, so a resumed slice finishes the cycle it started instead of spending
+    // another full batch; a cycle that is finished, missing or stale starts again from the top.
+    const prior = parseCompanySeoPosition(resumeFrom);
+    const priorStartMs = prior === undefined ? Number.NaN : cycleStartMs(prior.cycle);
+    const continuing = prior !== undefined && Number.isFinite(priorStartMs) && nowMs >= priorStartMs && nowMs - priorStartMs < COMPANY_SEO_CYCLE_MAX_MS;
+    const cycle = continuing ? prior.cycle : windowKey;
+    const alreadyDone = continuing ? prior.done : 0;
+    const cap = Math.max(0, COMPANY_SEO_REFRESH_BATCH - alreadyDone);
+    if (cap === 0) return { processed: 0, failed: 0, notes: [`cycle ${cycle} already took its ${COMPANY_SEO_REFRESH_BATCH} copies; this tick starts a new one`] };
     // COMPANY-seo-expired-named (#7913): a publication that has already lapsed is invisible to the sitemap until a
     // refresh makes it current; read those rows first so the run retries them ahead of due work every time.
     const expired = store.listRefreshExpired ? await store.listRefreshExpired(COMPANY_SEO_REFRESH_EXPIRED_MAX, nowMs) : [];
@@ -109,7 +158,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     // demanded page fell outside the 25-item batch, so neither the comment nor the test described the code).
     const candidates = store.listRefreshCandidates
       ? await store.listRefreshCandidates(COMPANY_SEO_REFRESH_CANDIDATES, nowMs)
-      : await store.listRefreshDue(COMPANY_SEO_REFRESH_BATCH, nowMs);
+      : await store.listRefreshDue(cap, nowMs);
     // The queue-depth line, in the shape that makes the mismatch visible without sampling: how deep the queue is, what
     // the batch is, what the document claims, and the cycle that implies. `atLeast` because the window is capped.
     if (candidates.length >= COMPANY_SEO_REFRESH_BATCH) {
@@ -123,32 +172,34 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     let due: string[];
     if (deps.demandOf && candidates.length > 0) {
       try {
-        due = orderRefreshQueue(candidates, await deps.demandOf(candidates, nowMs), COMPANY_SEO_REFRESH_BATCH);
+        due = orderRefreshQueue(candidates, await deps.demandOf(candidates, nowMs), cap);
       } catch {
         // A demand read that fails must not stop the refresh: the queue falls back to the order it arrived in.
-        due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+        due = candidates.slice(0, cap);
       }
     } else {
-      due = candidates.slice(0, COMPANY_SEO_REFRESH_BATCH);
+      due = candidates.slice(0, cap);
     }
     // COMPANY-seo-expired-named (#7913): lapsed publications lead the batch, deduplicated against the demand-ranked
     // candidates, which fill the remaining slots; uninventoried listed companies fill any last slots.
-    const expiredFirst = Array.from(new Set(expired)).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const expiredFirst = Array.from(new Set(expired)).slice(0, cap);
     const expiredSet = new Set(expiredFirst);
     const picked = [...expiredFirst];
     for (const domain of due) {
-      if (picked.length >= COMPANY_SEO_REFRESH_BATCH) break;
+      if (picked.length >= cap) break;
       if (!expiredSet.has(domain)) picked.push(domain);
     }
-    const missing = picked.length < COMPANY_SEO_REFRESH_BATCH ? await deps.listUninventoried(COMPANY_SEO_REFRESH_BATCH - picked.length) : [];
-    const domains = Array.from(new Set([...picked, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
+    const missing = picked.length < cap ? await deps.listUninventoried(cap - picked.length) : [];
+    const domains = Array.from(new Set([...picked, ...missing])).slice(0, cap);
     if (domains.length === 0) return { processed: 0, failed: 0 };
     const view = await deps.loadDirectory();
     const resolve = createCompanySeoResolver(view.records);
     const service = deps.service();
     let processed = 0;
     let itemFailures = 0;
+    let attempted = 0;
     let firstError: unknown;
+    const sliceMs = deps.sliceMs ?? COMPANY_SEO_REFRESH_SLICE_MS;
     const queue = [...domains];
     // COMPANY-seo-expired-named (#7913): record each domain's result so the run notes can name identity, not a count.
     const results = new Map<string, string>();
@@ -172,7 +223,14 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
       else { itemFailures += 1; failedDomains.push({ domain, result }); }
     };
     const worker = async () => {
-      for (let domain = queue.shift(); domain !== undefined; domain = queue.shift()) {
+      for (;;) {
+        // JOBS-tick-budget (2 Jan 2027): the slice deadline is checked before an item is taken, so a slice that stops
+        // early leaves the rest in the queue for the next tick instead of dropping them, and the item in flight is the
+        // only work a kill can lose.
+        if (clock() - nowMs >= sliceMs) return;
+        const domain = queue.shift();
+        if (domain === undefined) return;
+        attempted += 1;
         try { await one(domain); } catch (error) {
           itemFailures += 1;
           firstError ??= error;
@@ -183,9 +241,14 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
       }
     };
     await Promise.all(Array.from({ length: Math.min(COMPANY_SEO_REFRESH_CONCURRENCY, domains.length) }, worker));
+    // JOBS-tick-budget: what is left in the queue is work for a later tick. The position names the cycle and the copies
+    // it has taken so far; a slice that emptied the queue records no position, which clears the cycle.
+    const more = queue.length > 0;
+    const cursor = more ? formatCompanySeoPosition({ done: alreadyDone + attempted, cycle }) : undefined;
     // D-707: informational notes naming the identities behind a bare count - a lapsed publication still expired at the
     // end of the run and any domain that failed this run - bounded to 20 lines of 300 characters. A clean run says nothing.
     const notes: string[] = [];
+    if (more) notes.push(`slice: stopped at the ${Math.round(sliceMs / 1_000)} s deadline with ${queue.length} of ${domains.length} copies left for the next tick`);
     for (const domain of expiredFirst) {
       const result = results.get(domain);
       if (result !== undefined && SUCCESS.has(result)) continue;
@@ -193,7 +256,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     }
     for (const { domain, result } of failedDomains) notes.push(`failed: ${domain} (${result})`);
     const boundedNotes = notes.slice(0, 20).map(line => line.slice(0, 300));
-    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }), ...(boundedNotes.length ? { notes: boundedNotes } : {}) };
+    return { processed, failed: 0, itemFailures, ...(firstError === undefined ? {} : { firstError }), ...(cursor === undefined ? {} : { cursor, hasMore: true }), ...(boundedNotes.length ? { notes: boundedNotes } : {}) };
   };
 }
 
