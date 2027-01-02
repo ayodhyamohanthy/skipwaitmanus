@@ -49,11 +49,13 @@ describe("gated deploy product probe", () => {
   it("leaves the old version at 100% when the product probe fails", () => {
     // DEPLOY-container-image-needs-deploy: the rollback moved into one function that re-states the previous version
     // and then proves production answers the sha it answered before the run, so the assertion follows it there.
+    // DEPLOY-incident-8031: the image-change path no longer issues a versions-only rollout, so that re-state lives
+    // in rollback_to_current's versions-path branch (image_changes=0) rather than the first lines of the function.
     const failure = script.slice(indexOfMatch(/^\s*poll_product "https:\/\/skipwait\.me"/m));
     const firstLines = failure.split("\n").slice(0, 4).join("\n");
     expect(firstLines).toMatch(/rollback_to_current/);
     const rollback = script.slice(script.indexOf("rollback_to_current(){"));
-    expect(rollback.split("\n").slice(0, 6).join("\n")).toMatch(/versions deploy "\$\{current\}@100%" -y/);
+    expect(rollback).toMatch(/versions deploy "\$\{current\}@100%" -y/);
     expect(rollback).toMatch(/exit 1/);
   });
 });
