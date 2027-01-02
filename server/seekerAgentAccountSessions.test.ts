@@ -112,10 +112,10 @@ describe("agent account sessions switches (D-443 (2), AGENT-ACT-account-sessions
     const app = makeApp({ grant: grantFor({ canSend: true }), accountSessionsDep: false });
     const read = await listRequest(app.app);
     expect(read.status).toBe(503);
-    expect(read.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+    expect(read.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
     const write = await revokeRequest(app.app);
     expect(write.status).toBe(503);
-    expect(write.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+    expect(write.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.account_sessions_list", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.account_session_revoke", outcome: "failure" }));
   });
@@ -137,13 +137,13 @@ describe("GET /api/agent/v1/account/sessions (D-443 (2), AGENT-ACT-account-sessi
     const unavailable = makeApp({ available: false });
     const res = await listRequest(unavailable.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
     expect(unavailable.list).not.toHaveBeenCalled();
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.account_sessions_list", outcome: "failure" }));
 
     const failed = makeApp({ listError: new AccountSessionServiceError("unavailable") });
     expect((await listRequest(failed.app)).status).toBe(503);
-    expect((await listRequest(failed.app)).body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+    expect((await listRequest(failed.app)).body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
     const boom = makeApp({ listError: new Error("boom") });
     expect((await listRequest(boom.app)).status).toBe(503);
     expect(boom.events).toContainEqual(expect.objectContaining({ action: "agent.account_sessions_list", outcome: "failure" }));
@@ -167,7 +167,7 @@ describe("POST /api/agent/v1/account/sessions/:sessionId/revoke (D-443 (2), AGEN
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await revokeRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.sessionsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.sessionsScope, code: "sessions_scope"});
     expect(app.revoke).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionsScope }));
     expect((await listRequest(app.app)).status).toBe(200);
@@ -179,7 +179,7 @@ describe("POST /api/agent/v1/account/sessions/:sessionId/revoke (D-443 (2), AGEN
       const app = makeApp({ grant: grantFor({ canSend: true }), revokeError: new AccountSessionServiceError("not_found") });
       const res = await revokeRequest(app.app, sessionId);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: AGENT_ERROR.sessionNotAvailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.sessionNotAvailable, code: "session_not_available"});
       expect(app.revoke).toHaveBeenCalledWith(7, sessionId);
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.account_session_revoke", outcome: "denied", detail: AGENT_ERROR.sessionNotAvailable }));
       expect(JSON.stringify(app.events)).not.toContain(sessionId);
@@ -190,7 +190,7 @@ describe("POST /api/agent/v1/account/sessions/:sessionId/revoke (D-443 (2), AGEN
     const unavailable = makeApp({ grant: grantFor({ canSend: true }), available: false });
     const res = await revokeRequest(unavailable.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
     expect(unavailable.revoke).not.toHaveBeenCalled();
     expect(unavailable.events).toContainEqual(expect.objectContaining({ action: "agent.account_session_revoke", outcome: "failure" }));
 
@@ -199,7 +199,7 @@ describe("POST /api/agent/v1/account/sessions/:sessionId/revoke (D-443 (2), AGEN
       const failed = makeApp({ grant: grantFor({ canSend: true }), revokeError: error });
       const out = await revokeRequest(failed.app);
       expect(out.status).toBe(503);
-      expect(out.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable });
+      expect(out.body).toEqual({ error: AGENT_ERROR.sessionManagementUnavailable, code: "session_management_unavailable"});
       expect(failed.events).toContainEqual(expect.objectContaining({ action: "agent.account_session_revoke", outcome: "failure" }));
     }
   });
@@ -234,7 +234,7 @@ describe("agent account sessions auth refusals (D-443 (2), AGENT-ACT-account-ses
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

@@ -165,11 +165,11 @@ describe("agent credits switches and unavailable store (D-443 (2), D-904)", () =
     const app = makeApp({ creditsDep: false });
     const summary = await summaryRequest(app.app);
     expect(summary.status).toBe(503);
-    expect(summary.body).toEqual({ error: SUMMARY_UNAVAILABLE });
+    expect(summary.body).toEqual({ error: SUMMARY_UNAVAILABLE, code: "credits_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_summary", outcome: "failure" }));
     const ledger = await ledgerRequest(app.app);
     expect(ledger.status).toBe(503);
-    expect(ledger.body).toEqual({ error: LEDGER_UNAVAILABLE });
+    expect(ledger.body).toEqual({ error: LEDGER_UNAVAILABLE, code: "credit_history_unavailable" });
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_ledger", outcome: "failure" }));
   });
 });
@@ -200,7 +200,7 @@ describe("GET /api/agent/v1/credits (D-443 (2), D-904)", () => {
     const app = makeApp({ summaryError: new Error("Database unavailable") });
     const res = await summaryRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE, code: "credits_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_summary", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -228,7 +228,7 @@ describe("GET /api/agent/v1/credits/ledger (D-443 (2), D-904)", () => {
     for (const query of ["?limit=0", "?limit=101", "?limit=abc", "?limit=1.5", "?limit=01", "?limit=10&role=referrer", "?role=referrer", "?role=job_seeker", "?extra=1"]) {
       const res = await ledgerRequest(app.app, query);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: LEDGER_LIMIT_MESSAGE });
+      expect(res.body).toEqual({ error: LEDGER_LIMIT_MESSAGE, code: "invalid_credit_ledger_limit"});
     }
     expect(app.ledger).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_ledger", outcome: "denied" }));
@@ -238,7 +238,7 @@ describe("GET /api/agent/v1/credits/ledger (D-443 (2), D-904)", () => {
     const app = makeApp({ ledgerError: new Error("Database unavailable") });
     const res = await ledgerRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: LEDGER_UNAVAILABLE });
+    expect(res.body).toEqual({ error: LEDGER_UNAVAILABLE, code: "credit_history_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.credits_ledger", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -272,7 +272,7 @@ describe("agent credits auth refusals (D-443 (2), D-904)", () => {
     }
     const over = await summaryRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

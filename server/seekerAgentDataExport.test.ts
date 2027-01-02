@@ -121,13 +121,13 @@ describe("agent data-export switches and dependency (D-443 (2), D-774)", () => {
     const app = makeApp({ dataExportDep: false });
     const status = await auth(request(app.app).get("/api/agent/v1/data-export"));
     expect(status.status).toBe(503);
-    expect(status.body).toEqual({ error: "Data export is unavailable right now" });
+    expect(status.body).toEqual({ error: "Data export is unavailable right now", code: "data_export_unavailable"});
     const start = await auth(request(app.app).post("/api/agent/v1/data-export"));
     expect(start.status).toBe(503);
-    expect(start.body).toEqual({ error: "Data export is unavailable right now" });
+    expect(start.body).toEqual({ error: "Data export is unavailable right now", code: "data_export_unavailable"});
     const download = await auth(request(app.app).get("/api/agent/v1/data-export/41/download"));
     expect(download.status).toBe(503);
-    expect(download.body).toEqual({ error: "Data export is unavailable right now" });
+    expect(download.body).toEqual({ error: "Data export is unavailable right now", code: "data_export_unavailable"});
   });
 });
 
@@ -158,7 +158,7 @@ describe("GET /api/agent/v1/data-export (D-443 (2), D-774)", () => {
     const app = makeApp({ latestError: new Error("db gone") });
     const res = await auth(request(app.app).get("/api/agent/v1/data-export"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your data export" });
+    expect(res.body).toEqual({ error: "We could not load your data export", code: "data_export_load_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_status", outcome: "failure" }));
   });
 });
@@ -186,7 +186,7 @@ describe("POST /api/agent/v1/data-export (D-443 (2), D-774)", () => {
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("120");
     expect(res.body).toEqual({
-      error: "You can request one export every 24 hours. Your last one is below.",
+      error: "You can request one export every 24 hours. Your last one is below.", code: "data_export_rate_limited",
       retryAfterSeconds: 120,
       id: 41,
     });
@@ -197,7 +197,7 @@ describe("POST /api/agent/v1/data-export (D-443 (2), D-774)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await auth(request(app.app).post("/api/agent/v1/data-export"));
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.dataExportScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.dataExportScope, code: "data_export_scope"});
     expect(app.request).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_request", outcome: "denied", detail: AGENT_ERROR.dataExportScope }));
   });
@@ -206,7 +206,7 @@ describe("POST /api/agent/v1/data-export (D-443 (2), D-774)", () => {
     const app = makeApp({ requestError: new Error("db gone") });
     const res = await auth(request(app.app).post("/api/agent/v1/data-export"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not create your export request" });
+    expect(res.body).toEqual({ error: "We could not create your export request", code: "data_export_create_failed"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_request", outcome: "failure" }));
   });
 });
@@ -229,7 +229,7 @@ describe("GET /api/agent/v1/data-export/:exportId/download (D-443 (2), D-774)", 
     const app = makeApp({ fileResult: null });
     const res = await auth(request(app.app).get("/api/agent/v1/data-export/41/download"));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This export is not available. It may have expired, so request a new one." });
+    expect(res.body).toEqual({ error: "This export is not available. It may have expired, so request a new one.", code: "export_not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_download", outcome: "denied", detail: "export 41 unavailable" }));
   });
 
@@ -237,7 +237,7 @@ describe("GET /api/agent/v1/data-export/:exportId/download (D-443 (2), D-774)", 
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await auth(request(app.app).get("/api/agent/v1/data-export/41/download"));
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.dataExportScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.dataExportScope, code: "data_export_scope"});
     expect(app.file).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_download", outcome: "denied", detail: AGENT_ERROR.dataExportScope }));
   });
@@ -248,7 +248,7 @@ describe("GET /api/agent/v1/data-export/:exportId/download (D-443 (2), D-774)", 
       const app = makeApp();
       const res = await auth(request(app.app).get(`/api/agent/v1/data-export/${id}/download`));
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid export reference" });
+      expect(res.body).toEqual({ error: "Invalid export reference", code: "invalid_export_reference"});
       expect(app.file).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_download", outcome: "denied", detail: "invalid export" }));
     }
@@ -258,7 +258,7 @@ describe("GET /api/agent/v1/data-export/:exportId/download (D-443 (2), D-774)", 
     const app = makeApp({ fileError: new Error("db gone") });
     const res = await auth(request(app.app).get("/api/agent/v1/data-export/41/download"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not download your data export" });
+    expect(res.body).toEqual({ error: "We could not download your data export", code: "data_export_download_failed"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.data_export_download", outcome: "failure", detail: "export 41" }));
   });
 });
@@ -286,7 +286,7 @@ describe("agent data-export auth refusals (D-443 (2), D-774)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/data-export"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

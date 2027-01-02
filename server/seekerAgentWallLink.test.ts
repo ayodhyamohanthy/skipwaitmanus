@@ -264,7 +264,7 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     for (const body of bodies) {
       const res = await updateRequest(harness.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "wall_link_invalid"});
     }
     expect(harness.save).not.toHaveBeenCalled();
     expect(harness.events.every(entry => entry.outcome === "denied")).toBe(true);
@@ -274,7 +274,7 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     const harness = makeApp();
     const res = await revokeRequest(harness.app, { unexpected: true });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: INVALID });
+    expect(res.body).toEqual({ error: INVALID, code: "wall_link_invalid"});
     expect(harness.revoke).not.toHaveBeenCalled();
   });
 
@@ -283,10 +283,10 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     expect((await readRequest(harness.app)).status).toBe(200);
     const put = await updateRequest(harness.app, { enabled: true });
     expect(put.status).toBe(403);
-    expect(put.body).toEqual({ error: SCOPE });
+    expect(put.body).toEqual({ error: SCOPE, code: "wall_link_scope"});
     const revoke = await revokeRequest(harness.app);
     expect(revoke.status).toBe(403);
-    expect(revoke.body).toEqual({ error: SCOPE });
+    expect(revoke.body).toEqual({ error: SCOPE, code: "wall_link_scope"});
     expect(harness.read).toHaveBeenCalledTimes(1);
     expect(harness.save).not.toHaveBeenCalled();
     expect(harness.revoke).not.toHaveBeenCalled();
@@ -296,13 +296,13 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     const harness = makeApp({ readResult: null, saveResult: null, revokeResult: null, grant: grantFor({ canSend: true }) });
     const read = await readRequest(harness.app);
     expect(read.status).toBe(403);
-    expect(read.body).toEqual({ error: VERIFIED_ONLY });
+    expect(read.body).toEqual({ error: VERIFIED_ONLY, code: "wall_link_verified_only"});
     const put = await updateRequest(harness.app, { enabled: true });
     expect(put.status).toBe(403);
-    expect(put.body).toEqual({ error: VERIFIED_ONLY });
+    expect(put.body).toEqual({ error: VERIFIED_ONLY, code: "wall_link_verified_only"});
     const revoke = await revokeRequest(harness.app);
     expect(revoke.status).toBe(403);
-    expect(revoke.body).toEqual({ error: VERIFIED_ONLY });
+    expect(revoke.body).toEqual({ error: VERIFIED_ONLY, code: "wall_link_verified_only"});
   });
 
   it("answers 404 while the agent switch is off, before identity or store work", async () => {
@@ -352,14 +352,14 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(harness.app)).status).toBe(200);
     const over = await readRequest(harness.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 503 wallLinkUnavailable when the dep is missing and records a failure", async () => {
     const harness = makeApp({ noDep: true });
     for (const res of [await readRequest(harness.app), await updateRequest(harness.app, { enabled: true }), await revokeRequest(harness.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "wall_link_unavailable"});
     }
     expect(harness.events.filter(entry => entry.outcome === "failure")).toHaveLength(3);
   });
@@ -368,19 +368,19 @@ describe("agent wall-link routes (D-443 (2), D-5000)", () => {
     const readFail = makeApp({ readError: new Error("db down") });
     const read = await readRequest(readFail.app);
     expect(read.status).toBe(503);
-    expect(read.body).toEqual({ error: UNAVAILABLE });
+    expect(read.body).toEqual({ error: UNAVAILABLE, code: "wall_link_unavailable"});
     expect(readFail.events.at(-1)).toMatchObject({ outcome: "failure" });
 
     const saveFail = makeApp({ saveError: new Error("db down") });
     const save = await updateRequest(saveFail.app, { enabled: true });
     expect(save.status).toBe(503);
-    expect(save.body).toEqual({ error: UNAVAILABLE });
+    expect(save.body).toEqual({ error: UNAVAILABLE, code: "wall_link_unavailable"});
     expect(saveFail.events.at(-1)).toMatchObject({ outcome: "failure" });
 
     const revokeFail = makeApp({ revokeError: new Error("db down") });
     const revoke = await revokeRequest(revokeFail.app);
     expect(revoke.status).toBe(503);
-    expect(revoke.body).toEqual({ error: UNAVAILABLE });
+    expect(revoke.body).toEqual({ error: UNAVAILABLE, code: "wall_link_unavailable"});
     expect(revokeFail.events.at(-1)).toMatchObject({ outcome: "failure" });
   });
 

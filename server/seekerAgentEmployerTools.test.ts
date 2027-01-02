@@ -253,7 +253,7 @@ describe("agent employer tools switches and unavailable store (D-443 (2))", () =
     ] as const) {
       const res = await run(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+      expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
       expect(app.events).toContainEqual(expect.objectContaining({ action, outcome: "failure" }));
     }
   });
@@ -322,7 +322,7 @@ describe("GET /api/agent/v1/employer/account (D-443 (2))", () => {
     const app = makeApp({ accountError: new Error("Database unavailable") });
     const res = await accountRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_account_read", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable|Northwind/);
   });
@@ -355,7 +355,7 @@ describe("GET /api/agent/v1/employer/talent (D-443 (2))", () => {
     for (const query of ["?role=admin", "?query=a&query=b", "?query=a&extra=1", "?location=x&limit=10"]) {
       const res = await talentRequest(app.app, query);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: EMPLOYER_QUERY_MESSAGE });
+      expect(res.body).toEqual({ error: EMPLOYER_QUERY_MESSAGE, code: "employer_tools_query"});
     }
     expect(app.talent).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_talent_read", outcome: "denied" }));
@@ -365,7 +365,7 @@ describe("GET /api/agent/v1/employer/talent (D-443 (2))", () => {
     const app = makeApp({ isEmployer: false });
     const res = await talentRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledWith(7);
     expect(app.talent).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_talent_read", outcome: "denied", userId: 7, grantId: 1 }));
@@ -375,14 +375,14 @@ describe("GET /api/agent/v1/employer/talent (D-443 (2))", () => {
     const failingStore = makeApp({ talentError: new Error("Database unavailable") });
     const storeRes = await talentRequest(failingStore.app);
     expect(storeRes.status).toBe(503);
-    expect(storeRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(storeRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(failingStore.events).toContainEqual(expect.objectContaining({ action: "agent.employer_talent_read", outcome: "failure", userId: 7, grantId: 1 }));
 
     resetAgentCallWindowsForTest();
     const failingCheck = makeApp({ isEmployerError: new Error("Database unavailable") });
     const checkRes = await talentRequest(failingCheck.app);
     expect(checkRes.status).toBe(503);
-    expect(checkRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(checkRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(failingCheck.talent).not.toHaveBeenCalled();
     expect(failingCheck.events).toContainEqual(expect.objectContaining({ action: "agent.employer_talent_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -421,7 +421,7 @@ describe("GET /api/agent/v1/employer/opportunities and spend-history (D-443 (2))
     ] as const) {
       const res = await run(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+      expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
       expect(app.events).toContainEqual(expect.objectContaining({ action, outcome: "denied", userId: 7, grantId: 1 }));
     }
     expect(app.opportunities).not.toHaveBeenCalled();
@@ -432,14 +432,14 @@ describe("GET /api/agent/v1/employer/opportunities and spend-history (D-443 (2))
     const opps = makeApp({ opportunitiesError: new Error("Database unavailable") });
     const oppsRes = await opportunitiesRequest(opps.app);
     expect(oppsRes.status).toBe(503);
-    expect(oppsRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(oppsRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(opps.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunities_read", outcome: "failure" }));
 
     resetAgentCallWindowsForTest();
     const spend = makeApp({ spendError: new Error("Database unavailable") });
     const spendRes = await spendRequest(spend.app);
     expect(spendRes.status).toBe(503);
-    expect(spendRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(spendRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(spend.events).toContainEqual(expect.objectContaining({ action: "agent.employer_spend_read", outcome: "failure" }));
   });
 
@@ -461,7 +461,7 @@ describe("agent employer tools rate limit and person-only writes (D-443 (2))", (
     for (let i = 0; i < 30; i += 1) expect((await request(app.app).get("/api/agent/v1/employer/talent")).status).toBe(401);
     const over = await request(app.app).get("/api/agent/v1/employer/talent");
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.talent).not.toHaveBeenCalled();
   });
 

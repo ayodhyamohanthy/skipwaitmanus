@@ -125,7 +125,7 @@ describe("agent referrer-access switches and unavailable verdict (D-443 (2), D-6
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -136,7 +136,7 @@ describe("agent referrer-access switches and unavailable verdict (D-443 (2), D-6
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_access_unavailable"});
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -146,7 +146,7 @@ describe("agent referrer-access switches and unavailable verdict (D-443 (2), D-6
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_access_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -154,7 +154,7 @@ describe("agent referrer-access switches and unavailable verdict (D-443 (2), D-6
     const malformed = makeApp({ verdict: { ...VERIFIED, codeRequired: true } as unknown as AgentReferrerAccessResponse });
     const res = await readRequest(malformed.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_access_unavailable"});
     expect(malformed.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -247,7 +247,7 @@ describe("agent referrer-access auth refusals and no write route (D-443 (2), D-6
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the route's own 30-per-minute limiter is spent", async () => {
@@ -259,7 +259,7 @@ describe("agent referrer-access auth refusals and no write route (D-443 (2), D-6
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 

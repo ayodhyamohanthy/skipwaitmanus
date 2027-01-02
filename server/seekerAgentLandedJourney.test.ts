@@ -138,7 +138,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postLanded(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.landedJourneyScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.landedJourneyScope, code: "landed_journey_scope"});
     expect(app.record).not.toHaveBeenCalled();
     expect(app.blocked).not.toHaveBeenCalled();
     expect(agentEvents(app.events)).toEqual([expect.objectContaining({ outcome: "denied", detail: "request 31" })]);
@@ -148,20 +148,20 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const empty = makeApp();
     const emptyRes = await postLanded(empty.app, 31, {});
     expect(emptyRes.status).toBe(400);
-    expect(emptyRes.body).toEqual({ error: "Record a thank-you or a pay-it-forward choice" });
+    expect(emptyRes.body).toEqual({ error: "Record a thank-you or a pay-it-forward choice", code: "invalid_referral_reference"});
     expect(empty.record).not.toHaveBeenCalled();
 
     const tooLong = makeApp();
     const longRes = await postLanded(tooLong.app, 31, { message: "x".repeat(601) });
     expect(longRes.status).toBe(400);
     const parsedLong = landedJourneyRequestSchema.safeParse({ referralRequestId: 31, message: "x".repeat(601) });
-    expect(longRes.body).toEqual({ error: parsedLong.success ? "" : parsedLong.error.issues[0]?.message });
+    expect(longRes.body).toEqual({ error: parsedLong.success ? "" : parsedLong.error.issues[0]?.message, code: "invalid_referral_reference" });
     expect(tooLong.record).not.toHaveBeenCalled();
 
     const mismatch = makeApp();
     const mismatchRes = await postLanded(mismatch.app, 31, { referralRequestId: 32, message: MESSAGE });
     expect(mismatchRes.status).toBe(400);
-    expect(mismatchRes.body).toEqual({ error: "Invalid referral reference" });
+    expect(mismatchRes.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
     expect(mismatch.record).not.toHaveBeenCalled();
   });
 
@@ -169,7 +169,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const app = makeApp({ recordError: new Error(NOT_AVAILABLE) });
     const res = await postLanded(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "thank_you_not_available"});
     expect(agentEvents(app.events)).toEqual([expect.objectContaining({ outcome: "denied", detail: "request 31" })]);
   });
 
@@ -177,7 +177,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const app = makeApp({ recordError: new Error(NOT_HIRED) });
     const res = await postLanded(app.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: NOT_HIRED });
+    expect(res.body).toEqual({ error: NOT_HIRED, code: "thank_you_not_open"});
     expect(agentEvents(app.events)).toEqual([expect.objectContaining({ outcome: "denied", detail: "request 31" })]);
   });
 
@@ -217,7 +217,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const app = makeApp({ enabled: false });
     const res = await postLanded(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(app.resolveIdentity).not.toHaveBeenCalled();
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.record).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
       const app = makeApp();
       const res = await postLanded(app.app, id);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Invalid referral reference" });
+      expect(res.body).toEqual({ error: "Invalid referral reference", code: "invalid_referral_reference"});
       expect(app.record).not.toHaveBeenCalled();
       expect(app.blocked).not.toHaveBeenCalled();
     }
@@ -239,7 +239,7 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const app = makeApp({ blockedIds: [31] });
     const res = await postLanded(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This private request is not available" });
+    expect(res.body).toEqual({ error: "This private request is not available", code: "request_not_available"});
     expect(app.record).not.toHaveBeenCalled();
     expect(agentEvents(app.events)).toEqual([expect.objectContaining({ outcome: "denied", detail: "request 31" })]);
   });
@@ -248,30 +248,30 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const missing = makeApp({ landedJourneyDep: false });
     const missingRes = await postLanded(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: FALLBACK });
+    expect(missingRes.body).toEqual({ error: FALLBACK, code: "landed_journey_unavailable"});
     expect(agentEvents(missing.events)).toEqual([expect.objectContaining({ outcome: "failure", detail: "request 31" })]);
 
     const failed = makeApp({ recordError: new Error("Database unavailable") });
     const failedRes = await postLanded(failed.app);
     expect(failedRes.status).toBe(503);
-    expect(failedRes.body).toEqual({ error: FALLBACK });
+    expect(failedRes.body).toEqual({ error: FALLBACK, code: "landed_journey_unavailable" });
     expect(agentEvents(failed.events)).toEqual([expect.objectContaining({ outcome: "failure", detail: "request 31" })]);
 
     const noBlockCheck = makeApp({ blockDep: false });
     const noBlockRes = await postLanded(noBlockCheck.app);
     expect(noBlockRes.status).toBe(503);
-    expect(noBlockRes.body).toEqual({ error: FALLBACK });
+    expect(noBlockRes.body).toEqual({ error: FALLBACK, code: "landed_journey_unavailable" });
 
     const blockFailed = makeApp({ blockedError: new Error("Database unavailable") });
     const blockFailedRes = await postLanded(blockFailed.app);
     expect(blockFailedRes.status).toBe(503);
-    expect(blockFailedRes.body).toEqual({ error: FALLBACK });
+    expect(blockFailedRes.body).toEqual({ error: FALLBACK, code: "landed_journey_unavailable" });
   });
 
   it("refuses a bad key, revoked, expired and paused grants and a call over the per-grant cap", async () => {
     const badKey = makeApp({ grant: undefined });
     expect((await postLanded(badKey.app)).status).toBe(401);
-    expect((await postLanded(badKey.app)).body).toEqual({ error: AGENT_ERROR.badKey });
+    expect((await postLanded(badKey.app)).body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(badKey.record).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -296,6 +296,6 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     }
     const over = await postLanded(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

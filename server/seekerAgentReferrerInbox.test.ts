@@ -172,7 +172,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.load).not.toHaveBeenCalled();
@@ -184,7 +184,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_inbox_unavailable"});
     expect(app.access).not.toHaveBeenCalled();
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -197,7 +197,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
       const res = await auth(request(app.app).get(`${READ}${query}`));
       expect(res.status, query).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SCOPE_ERROR });
+      expect(res.body).toEqual({ error: SCOPE_ERROR, code: "referrer_inbox_scope"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.load).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -208,7 +208,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
     const app = makeApp({ accessError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_inbox_unavailable"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -220,7 +220,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
       const app = makeApp({ loadError: error });
       const res = await readRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_inbox_unavailable"});
       expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
       expect(app.load).toHaveBeenCalledExactlyOnceWith(7, "new");
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -232,7 +232,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_inbox_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -243,7 +243,7 @@ describe("agent referrer inbox switches, scope and unavailable store (D-443 (2),
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_inbox_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.load).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -355,7 +355,7 @@ describe("agent referrer inbox auth refusals (D-443 (2), D-680000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

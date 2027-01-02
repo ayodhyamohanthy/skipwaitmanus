@@ -168,7 +168,7 @@ describe("GET /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const unwired = makeApp({ visibilityDep: false });
     const unwiredRes = await auth(request(unwired.app).get("/api/agent/v1/referrer-search/visibility"));
     expect(unwiredRes.status).toBe(503);
-    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
     expect(unwired.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_read", outcome: "failure", detail: "storage_unavailable",
     }));
@@ -176,7 +176,7 @@ describe("GET /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const unavailable = makeApp({ getResult: { state: "unavailable" } });
     const unavailableRes = await auth(request(unavailable.app).get("/api/agent/v1/referrer-search/visibility"));
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_read", outcome: "failure", detail: "storage_unavailable",
     }));
@@ -184,7 +184,7 @@ describe("GET /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const failing = makeApp({ getError: new Error("db down") });
     const failingRes = await auth(request(failing.app).get("/api/agent/v1/referrer-search/visibility"));
     expect(failingRes.status).toBe(503);
-    expect(failingRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(failingRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_read", outcome: "failure", detail: "storage_unavailable",
     }));
@@ -197,7 +197,7 @@ describe("GET /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     for (let i = 0; i < 60; i += 1) expect((await auth(request(h.app).get("/api/agent/v1/referrer-search/visibility"))).status).toBe(200);
     const over = await auth(request(h.app).get("/api/agent/v1/referrer-search/visibility"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -208,7 +208,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
       const h = makeApp({ grant });
       const res = await auth(request(h.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityScope, code: "referrer_search_visibility_scope"});
       expect(h.set).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_search_visibility_update", outcome: "denied", detail: AGENT_ERROR.referrerSearchVisibilityScope,
@@ -269,7 +269,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
       ...ON_BODY, excludedCompanySlugs: ["acme"],
     }));
     expect(conflict.status).toBe(409);
-    expect(conflict.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityConflict });
+    expect(conflict.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityConflict, code: "referrer_search_visibility_conflict"});
     expect(rows).toHaveLength(1);
     expect(h.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_update", outcome: "denied", detail: "conflict",
@@ -301,7 +301,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const invalid = makeApp({ setResult: { state: "invalid", error: "Choose companies from the list" } });
     const invalidRes = await auth(request(invalid.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
     expect(invalidRes.status).toBe(400);
-    expect(invalidRes.body).toEqual({ error: "Choose companies from the list" });
+    expect(invalidRes.body).toEqual({ error: "Choose companies from the list", code: "invalid_referrer_search_visibility"});
     expect(invalid.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_update", outcome: "denied", detail: "invalid input",
     }));
@@ -309,7 +309,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const unavailable = makeApp({ setResult: { state: "unavailable" } });
     const unavailableRes = await auth(request(unavailable.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
     expect(unavailable.events).toContainEqual(expect.objectContaining({
       action: "agent.referrer_search_visibility_update", outcome: "failure", detail: "storage_unavailable",
     }));
@@ -323,7 +323,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const malformed = makeApp({ setResult: { state: "updated", response: { consent: true, effectiveAt: null } } as never });
     const malformedRes = await auth(request(malformed.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
     expect(malformedRes.status).toBe(503);
-    expect(malformedRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(malformedRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
   });
 
   it("answers 404 when either switch is off and 503 when the dep is unwired", async () => {
@@ -331,7 +331,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
       const h = makeApp(options);
       const res = await auth(request(h.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
       expect(h.set).not.toHaveBeenCalled();
       resetAgentCallWindowsForTest();
@@ -339,7 +339,7 @@ describe("PUT /api/agent/v1/referrer-search/visibility (D-443 (2), D-16000)", ()
     const unwired = makeApp({ visibilityDep: false });
     const unwiredRes = await auth(request(unwired.app).put("/api/agent/v1/referrer-search/visibility").send(ON_BODY));
     expect(unwiredRes.status).toBe(503);
-    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable });
+    expect(unwiredRes.body).toEqual({ error: AGENT_ERROR.referrerSearchVisibilityUnavailable, code: "referrer_search_visibility_unavailable"});
   });
 
   it("refuses revoked, expired and paused grants without calling the store", async () => {

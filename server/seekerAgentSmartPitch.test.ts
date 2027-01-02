@@ -128,7 +128,7 @@ describe("POST /api/agent/v1/smart-pitch (D-443 (2), AGENT-ACT-smart-pitch)", ()
     const h = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await pitch(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchScope, code: "smart_pitch_scope"});
     expect(h.smartPitch).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.smart_pitch", outcome: "denied", detail: AGENT_ERROR.smartPitchScope }));
   });
@@ -149,7 +149,7 @@ describe("POST /api/agent/v1/smart-pitch (D-443 (2), AGENT-ACT-smart-pitch)", ()
     }
     const badUrl = await pitch(h.app, { attachmentId: 31, targetRoleUrl: "not-a-url" });
     expect(badUrl.status).toBe(400);
-    expect(badUrl.body).toEqual({ error: "Add a valid Target Role URL and uploaded resume first" });
+    expect(badUrl.body).toEqual({ error: "Add a valid Target Role URL and uploaded resume first", code: "draft_target_and_resume_required"});
     expect(h.smartPitch).not.toHaveBeenCalled();
   });
 
@@ -157,7 +157,7 @@ describe("POST /api/agent/v1/smart-pitch (D-443 (2), AGENT-ACT-smart-pitch)", ()
     const h = makeApp({ smartPitchError: new Error("Your private resume is unavailable") });
     const res = await pitch(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: "Your private resume is unavailable" });
+    expect(res.body).toEqual({ error: "Your private resume is unavailable", code: "private_resume_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.smart_pitch", outcome: "denied", detail: "resume unavailable" }));
   });
 
@@ -165,7 +165,7 @@ describe("POST /api/agent/v1/smart-pitch (D-443 (2), AGENT-ACT-smart-pitch)", ()
     const h = makeApp({ smartPitchDep: false });
     const res = await pitch(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchUnavailable, code: "smart_pitch_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch unavailable" }));
   });
 
@@ -173,7 +173,7 @@ describe("POST /api/agent/v1/smart-pitch (D-443 (2), AGENT-ACT-smart-pitch)", ()
     const h = makeApp({ smartPitchError: new Error("Database unavailable") });
     const res = await pitch(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.smartPitchUnavailable, code: "smart_pitch_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.smart_pitch", outcome: "failure", detail: "smart pitch failed" }));
   });
 
@@ -216,7 +216,7 @@ describe("agent smart-pitch auth refusals (D-443 (2), AGENT-ACT-smart-pitch)", (
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await pitch(capped.app)).status).toBe(200);
     const over = await pitch(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -226,7 +226,7 @@ describe("agent smart-pitch auth refusals (D-443 (2), AGENT-ACT-smart-pitch)", (
     for (let i = 0; i < 30; i += 1) expect((await pitch(h.app)).status).toBe(200);
     const over = await pitch(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

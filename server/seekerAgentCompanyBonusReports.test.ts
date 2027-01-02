@@ -133,7 +133,7 @@ describe("agent company bonus report switch and unavailable store (D-443 (2), D-
     const off = makeApp({ bonusEnabled: false });
     const res = await reportRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.report).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -144,7 +144,7 @@ describe("agent company bonus report switch and unavailable store (D-443 (2), D-
     const app = makeApp({ grant: grantFor({ canSend: true }), companyBonusReportsDep: false });
     const res = await reportRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "company_bonus_report_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_bonus_report_create", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -180,7 +180,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
       const app = makeApp({ grant });
       const res = await reportRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.companyBonusReportScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.companyBonusReportScope, code: "company_bonus_report_scope"});
       expect(app.report).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.company_bonus_report_create", outcome: "denied", detail: AGENT_ERROR.companyBonusReportScope,
@@ -223,7 +223,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     for (const body of cases) {
       const res = await reportRequest(app.app, "acme", body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: BAD_BODY });
+      expect(res.body).toEqual({ error: BAD_BODY, code: "invalid_report"});
     }
     expect(app.report).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -237,7 +237,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     for (const slug of ["Acme", "acme_corp", "acme%20corp", "a".repeat(61)]) {
       const res = await reportRequest(app.app, slug);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID_SLUG });
+      expect(res.body).toEqual({ error: INVALID_SLUG, code: "invalid_company_link"});
     }
     expect(app.report).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -249,7 +249,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     const app = makeApp({ grant: grantFor({ canSend: true }), reportResult: "not_found" });
     const res = await reportRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: UNKNOWN_COMPANY });
+    expect(res.body).toEqual({ error: UNKNOWN_COMPANY, code: "door_not_found"});
     expect(app.report).toHaveBeenCalledTimes(1);
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_bonus_report_create", outcome: "denied", detail: "not_found",
@@ -260,7 +260,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     const app = makeApp({ grant: grantFor({ canSend: true }), reportResult: "limited" });
     const res = await reportRequest(app.app);
     expect(res.status).toBe(429);
-    expect(res.body).toEqual({ error: BONUS_REPORT_LIMIT_MESSAGE });
+    expect(res.body).toEqual({ error: BONUS_REPORT_LIMIT_MESSAGE, code: "bonus_report_limit"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_bonus_report_create", outcome: "denied", detail: "limited",
@@ -281,7 +281,7 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     const app = makeApp({ grant: grantFor({ canSend: true }), reportError: new Error("Database unavailable") });
     const res = await reportRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "company_bonus_report_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.company_bonus_report_create", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -300,6 +300,6 @@ describe("POST /api/agent/v1/company-bonuses/:slug/reports (D-443 (2), D-978)", 
     }
     const over = await reportRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

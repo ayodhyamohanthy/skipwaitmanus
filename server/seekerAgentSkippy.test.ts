@@ -1,7 +1,8 @@
 // AGENT-ACT-skippy (D-443 (2), D-1346): an agent acting for a seeker reads and advances the same
 // Skippy assistant session the person's /skippy page uses — same session map, daily caps, state
 // machine, consent/confirmation/purchase rules and audit events. Any live grant may read the
-// state and send a turn; the flag/allow-list gate and grant refusals match the sibling agent routes.
+// state and send a non-sending turn; a sending turn (`confirm_send` with `send: true`) needs the
+// grant's `send` scope, its auto-send opt-in and its per-ask/day/week limits (D-443, D-4003).
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -72,16 +73,21 @@ function setupPerson(options: { enabled?: boolean; allowed?: number[] | "all"; d
   return { app, surface, recorded, afterCreate, deps };
 }
 
+type AgentEvent = { action: string; outcome: string; detail?: string | null; userId?: number; grantId?: number | null; createdAt?: Date };
+
 type AgentHarness = {
   app: express.Express;
-  events: Array<{ action: string; outcome: string; detail?: string | null; userId?: number; grantId?: number | null }>;
+  events: AgentEvent[];
   findGrantByKeyHash: ReturnType<typeof vi.fn>;
   stateOf: ReturnType<typeof vi.fn>;
   turnOf: ReturnType<typeof vi.fn>;
+  countDraftsSince: (grantId: number, since: Date) => Promise<number>;
+  sumDraftCreditsSince: (grantId: number, since: Date) => Promise<number>;
 };
 
 function setupAgent(surface: SkippieSurface, options: {
   enabled?: boolean;
+  autoSendEnabled?: boolean;
   skippieEnabled?: boolean;
   skippieAllowed?: (userId: number) => boolean;
   skippieDep?: false;
@@ -92,16 +98,26 @@ function setupAgent(surface: SkippieSurface, options: {
   const findGrantByKeyHash = vi.fn(async () => ("grant" in options ? options.grant : grantFor()));
   const stateOf = vi.fn((userId: number) => surface.stateOf(userId));
   const turnOf = vi.fn((req: express.Request, userId: number, body: unknown) => surface.turnOf(req, userId, body));
+  // Mirrors createSeekerAgentStore's counters: successful accepted interests and successful
+  // Skippy sends both count as one request and one credit against the grant's day/week limits.
+  const countedSends = (grantId: number, since: Date) => events.filter(e =>
+    e.grantId === grantId && e.outcome === "success" && e.createdAt !== undefined && e.createdAt >= since
+    && (e.action === "agent.interest_accepted" || e.action === "agent.skippie_send_request")).length;
+  const countDraftsSince = vi.fn(async (grantId: number, since: Date) => countedSends(grantId, since));
+  const sumDraftCreditsSince = vi.fn(async (grantId: number, since: Date) => countedSends(grantId, since));
   const store = {
     findGrantByKeyHash,
     touchLastUsed: async () => undefined,
     isPaused: async () => options.paused ?? false,
-    recordEvent: async (input: AgentHarness["events"][number]) => { events.push(input); },
+    recordEvent: async (input: AgentHarness["events"][number]) => { events.push({ ...input, createdAt: new Date(NOW.getTime()) }); },
+    countDraftsSince,
+    sumDraftCreditsSince,
   } as unknown as SeekerAgentRouteDeps["store"];
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => options.enabled ?? true,
+    autoSendEnabled: () => options.autoSendEnabled ?? true,
     allowedUser: userId => userId === 7 || userId === 8,
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
@@ -122,7 +138,7 @@ function setupAgent(surface: SkippieSurface, options: {
       },
     }),
   });
-  return { app, events, findGrantByKeyHash, stateOf, turnOf };
+  return { app, events, findGrantByKeyHash, stateOf, turnOf, countDraftsSince, sumDraftCreditsSince };
 }
 
 afterEach(() => {
@@ -186,7 +202,7 @@ describe("GET /api/agent/v1/skippie (D-443 (2), AGENT-ACT-skippy)", () => {
     const off = setupAgent(person.surface, { skippieEnabled: false });
     const refused = await getState(off.app);
     expect(refused.status).toBe(404);
-    expect(refused.body).toEqual({ error: "Not found" });
+    expect(refused.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.stateOf).not.toHaveBeenCalled();
     expect(off.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_state", outcome: "denied", userId: 7 }));
 
@@ -209,7 +225,7 @@ describe("GET /api/agent/v1/skippie (D-443 (2), AGENT-ACT-skippy)", () => {
     const h = setupAgent(person.surface, { skippieDep: false });
     const res = await getState(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.skippieUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.skippieUnavailable, code: "skippie_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_state", outcome: "failure" }));
   });
 
@@ -240,7 +256,7 @@ describe("GET /api/agent/v1/skippie (D-443 (2), AGENT-ACT-skippy)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await getState(capped.app)).status).toBe(200);
     const over = await getState(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -251,7 +267,7 @@ describe("GET /api/agent/v1/skippie (D-443 (2), AGENT-ACT-skippy)", () => {
     for (let i = 0; i < 30; i += 1) expect((await getState(h.app)).status).toBe(200);
     const over = await getState(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -289,7 +305,7 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
   it("runs the full ask flow through the same state machine, caps and activity as the person's route", async () => {
     const deps = makeSkippyDeps();
     const person = setupPerson({ deps });
-    const h = setupAgent(person.surface);
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true }) });
     expect((await turn(h.app, { kind: "text", text: URL })).status).toBe(200);
     expect((await turn(h.app, { kind: "choose_resume", attachmentId: 11 })).status).toBe(200);
     expect((await turn(h.app, { kind: "consent", allow: true })).status).toBe(200);
@@ -308,14 +324,24 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
     expect(actions).toEqual(expect.arrayContaining(["skippie_seeker.turn", "skippie_seeker.ask_created", "company_referral.created"]));
     const created = person.recorded.find(row => row.action === "skippie_seeker.ask_created");
     expect(created).toMatchObject({ actorUserId: 7, resourceId: 42, metadata: { via: "skippy" } });
-    expect(h.events.filter(row => row.action === "agent.skippie_turn").every(row => row.detail === "text" || row.detail === "choose_resume" || row.detail === "consent" || row.detail === "submit_note" || row.detail === "confirm_send")).toBe(true);
+    expect(h.events.filter(row => row.action === "agent.skippie_turn").every(row => row.detail === "text" || row.detail === "choose_resume" || row.detail === "consent" || row.detail === "submit_note")).toBe(true);
+    expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_send_request", outcome: "success", detail: "request 42", userId: 7, grantId: 1 }));
+    expect(h.events.filter(row => row.action === "agent.skippie_send_request")).toHaveLength(1);
     expect(JSON.stringify(h.events)).not.toContain("Would you be open");
+    expect(JSON.stringify(h.events)).not.toContain("acme.com");
+    expect(await h.countDraftsSince(1, new Date(NOW.getTime() - HOUR))).toBe(1);
+    expect(await h.sumDraftCreditsSince(1, new Date(NOW.getTime() - HOUR))).toBe(1);
+    expect(await h.sumDraftCreditsSince(1, new Date(NOW.getTime() - 7 * HOUR))).toBe(1);
+    // A second confirm after the send cannot send or count a second time.
+    expect((await turn(h.app, { kind: "confirm_send", send: true })).status).toBe(200);
+    expect(deps.createAsk).toHaveBeenCalledOnce();
+    expect(h.events.filter(row => row.action === "agent.skippie_send_request")).toHaveLength(1);
   });
 
   it("cannot skip the consent or confirmation steps the state machine requires", async () => {
     const deps = makeSkippyDeps();
     const person = setupPerson({ deps });
-    const h = setupAgent(person.surface);
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true }) });
     await turn(h.app, { kind: "text", text: URL });
     await turn(h.app, { kind: "choose_resume", attachmentId: 11 });
     const skipConsent = await turn(h.app, { kind: "confirm_send", send: true });
@@ -349,7 +375,7 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
     ]) {
       const res = await turn(h.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.skippieTurnInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.skippieTurnInvalid, code: "skippie_turn_invalid"});
     }
     expect(deps.previewJob).not.toHaveBeenCalled();
     expect(h.events.some(row => row.action === "agent.skippie_turn" && row.outcome === "denied")).toBe(true);
@@ -363,7 +389,7 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
     for (let i = 0; i < SKIPPIE_SEEKER_DAILY_CAP; i += 1) expect((await turn(h.app, { kind: "restart" })).status).toBe(200);
     const over = await turn(h.app, { kind: "restart" });
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.skippieCapped });
+    expect(over.body).toEqual({ error: AGENT_ERROR.skippieCapped, code: "skippie_capped"});
     expect(over.body.error).toBe(`You've reached today's Skippy limit (${SKIPPIE_SEEKER_DAILY_CAP} messages). It resets tomorrow.`);
     expect(person.recorded).toContainEqual(expect.objectContaining({ action: "skippie_seeker.capped", outcome: "denied", actorUserId: 7, metadata: { kind: "restart" } }));
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", detail: "restart daily cap" }));
@@ -374,7 +400,7 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
     const off = setupAgent(person.surface, { skippieEnabled: false });
     const refused = await turn(off.app, { kind: "restart" });
     expect(refused.status).toBe(404);
-    expect(refused.body).toEqual({ error: "Not found" });
+    expect(refused.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.turnOf).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -408,6 +434,124 @@ describe("POST /api/agent/v1/skippie/turn (D-443 (2), AGENT-ACT-skippy)", () => 
     // No agent route approves a card, and the person's approve route answers 404 while the purchase switch is off.
     expect((await auth(request(h.app).post(`/api/agent/v1/skippie/cards/${cardId}/approve`)).send({})).status).toBe(404);
     expect((await request(person.app).post(`/api/skippie/cards/${cardId}/approve`).send({})).status).toBe(404);
+  });
+});
+
+describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-4003, AGENT-ACT-skippy-send-scope)", () => {
+  async function reachQuote(h: AgentHarness): Promise<void> {
+    expect((await turn(h.app, { kind: "text", text: URL })).status).toBe(200);
+    expect((await turn(h.app, { kind: "choose_resume", attachmentId: 11 })).status).toBe(200);
+    expect((await turn(h.app, { kind: "consent", allow: true })).status).toBe(200);
+    expect((await turn(h.app, { kind: "submit_note", text: "My own note for this role." })).status).toBe(200);
+  }
+
+  it("refuses a sending turn without the send scope, sends nothing, and leaves the person's route unchanged", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: false }) });
+    await reachQuote(h);
+    const callsBefore = h.turnOf.mock.calls.length;
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.skippieSendScope });
+    expect(h.turnOf.mock.calls.length).toBe(callsBefore);
+    expect(deps.createAsk).not.toHaveBeenCalled();
+    expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", detail: "confirm_send scope", userId: 7, grantId: 1 }));
+    expect(h.events.some(row => row.action === "agent.skippie_send_request")).toBe(false);
+    // The person's own signed-in route is not scoped by any grant and still sends.
+    const personSent = await personTurn(person.app, { kind: "confirm_send", send: true });
+    expect(personSent.status).toBe(200);
+    expect(personSent.body.session.createdRequestId).toBe(42);
+    expect(deps.createAsk).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a sending turn without the grant's auto-send opt-in", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: false }) });
+    await reachQuote(h);
+    const callsBefore = h.turnOf.mock.calls.length;
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(h.turnOf.mock.calls.length).toBe(callsBefore);
+    expect(deps.createAsk).not.toHaveBeenCalled();
+    expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", userId: 7, grantId: 1 }));
+  });
+
+  it("refuses a sending turn when the auto-send switch is off", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true }), autoSendEnabled: false });
+    await reachQuote(h);
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(deps.createAsk).not.toHaveBeenCalled();
+  });
+
+  it("refuses a sending turn over the grant's per-ask credit limit", async () => {
+    const deps = makeSkippyDeps({ getQuote: vi.fn(async () => ({ level: 5, cost: 5, totalAvailable: 3, shortfall: 0 })) });
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true, maxCreditsPerAsk: 2 }) });
+    await reachQuote(h);
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit, cost: 5, limit: 2 });
+    expect(deps.createAsk).not.toHaveBeenCalled();
+    expect(h.events.some(row => row.action === "agent.skippie_send_request")).toBe(false);
+  });
+
+  it("refuses a sending turn over maxAsksPerDay", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true, maxAsksPerDay: 1 }) });
+    h.events.push({ action: "agent.interest_accepted", outcome: "success", userId: 7, grantId: 1, createdAt: new Date(NOW.getTime() - HOUR) });
+    await reachQuote(h);
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.askLimit, limit: 1 });
+    expect(deps.createAsk).not.toHaveBeenCalled();
+  });
+
+  it("refuses a sending turn over maxCreditsPerDay", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true, maxCreditsPerDay: 1, maxCreditsPerWeek: 50, maxAsksPerDay: 5 }) });
+    h.events.push({ action: "agent.skippie_send_request", outcome: "success", detail: "request 9", userId: 7, grantId: 1, createdAt: new Date(NOW.getTime() - HOUR) });
+    await reachQuote(h);
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit });
+    expect(deps.createAsk).not.toHaveBeenCalled();
+  });
+
+  it("refuses a sending turn over maxCreditsPerWeek", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: true, autoSend: true, maxCreditsPerDay: 20, maxCreditsPerWeek: 2, maxAsksPerDay: 5 }) });
+    h.events.push(
+      { action: "agent.skippie_send_request", outcome: "success", detail: "request 8", userId: 7, grantId: 1, createdAt: new Date(NOW.getTime() - 2 * HOUR) },
+      { action: "agent.interest_accepted", outcome: "success", userId: 7, grantId: 1, createdAt: new Date(NOW.getTime() - 2 * HOUR) },
+    );
+    await reachQuote(h);
+    const refused = await turn(h.app, { kind: "confirm_send", send: true });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit });
+    expect(deps.createAsk).not.toHaveBeenCalled();
+  });
+
+  it("keeps the state read and non-sending turns open to any live grant", async () => {
+    const deps = makeSkippyDeps();
+    const person = setupPerson({ deps });
+    const h = setupAgent(person.surface, { grant: grantFor({ canSend: false, autoSend: false }) });
+    expect((await getState(h.app)).status).toBe(200);
+    expect((await turn(h.app, { kind: "restart" })).status).toBe(200);
+    await reachQuote(h);
+    const back = await turn(h.app, { kind: "confirm_send", send: false });
+    expect(back.status).toBe(200);
+    expect(back.body.session.step).toBe("fit");
+    expect(deps.createAsk).not.toHaveBeenCalled();
   });
 });
 

@@ -100,7 +100,7 @@ describe("DELETE /api/agent/v1/resumes switch and unavailable store (D-443 (2), 
     const app = makeApp({ grant: grantFor({ canSend: true }), clearResumesDep: false });
     const res = await clearRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearUnavailable, code: "resume_clear_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resumes_clear", outcome: "failure" }));
   });
 });
@@ -145,7 +145,7 @@ describe("DELETE /api/agent/v1/resumes (D-443 (2), D-995)", () => {
       const app = makeApp({ grant });
       const res = await clearRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearScope, code: "resume_clear_scope"});
       expect(app.clear).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.resumes_clear", outcome: "denied", detail: AGENT_ERROR.resumeClearScope,
@@ -157,7 +157,7 @@ describe("DELETE /api/agent/v1/resumes (D-443 (2), D-995)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), clearError: new Error("Database unavailable") });
     const res = await clearRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeClearUnavailable, code: "resume_clear_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resumes_clear", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(app.events)).not.toMatch(/Database unavailable/);
   });
@@ -196,6 +196,6 @@ describe("agent resume clear auth refusals (D-443 (2), D-995)", () => {
     }
     const over = await clearRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
