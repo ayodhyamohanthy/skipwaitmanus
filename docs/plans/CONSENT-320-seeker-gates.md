@@ -58,3 +58,4 @@
 ## Status
 
 - CONSENT-320-seeker-gates: registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone) — 2 Jan 2027.
+- CONSENT-320-seeker-gates: UNBLOCK ruling — DeepSeek · 281d — 2027-01-02 — D-4013 — the block's reason (awaiting Linux CI) is gone: checks-only draft PR #8271 on head 167f4b73ed has every GitHub Linux check green (Analyze run 53280459520; typecheck, unit + component + route tests, production build, e2e 4/4 and queue checks, run 53280459545). Row stays todo; this ruling does not merge the checks-only draft; holder marks PR #8271 ready, lands by squash and does the live 320x568 readback.
