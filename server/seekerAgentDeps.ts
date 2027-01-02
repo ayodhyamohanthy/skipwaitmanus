@@ -2,7 +2,7 @@
 // live sources as the public pages (company directory, plan catalog); drafts
 // price with the same helpers as /api/company-referrals/quote (D-137).
 import { randomBytes, randomInt } from "node:crypto";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { assistantApprovals, canonicalPeople, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { deleteDocumentBlob, deactivateReferrerFastTrackLink, getDb, getOrCreateReferralShareCard, getOrCreateReferrerFastTrackLink, getOwnedResumeAttachmentForPitch, getReferralShareCardState, getUserSubscription, listOwnedReferralRequestResumes, listWorkosSubjectsForUser, markSubscriptionNonRenewing, recordOperationalActivity, removeOwnedReferralRequestAttachment, resumeReferrerFastTrackLink, revokeReferralShareCard, saveReferrerSlackWebhook, getReferrerSlackWebhookStatus, deactivateReferrerSlackWebhook } from "./db";
 import { draftSmartReferralPitch } from "./ai";
@@ -265,18 +265,21 @@ export function createSeekerAgentStore(): SeekerAgentStore {
       // AGENT-ACT-interests (D-443 (2), D-629): an accepted agent interest is a referral
       // request made under this grant, so it counts against the same day/week credit
       // limits as a draft (its durable record is the audit event; no schema change).
-      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
-        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
-      return Number(row?.total ?? 0) + accepted.length;
+      // AGENT-ACT-skippy-send-scope (D-443 (2), D-4003): a successful Skippy send is a
+      // referral request made under this grant too, so the same durable event counts.
+      const counted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), or(eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.action, "agent.skippie_send_request")), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + counted.length;
     },
     async countDraftsSince(grantId, since) {
       const db = await requireDb();
       const [row] = await db.select({ total: sql<number>`COUNT(*)` }).from(seekerAgentDrafts)
         .where(and(eq(seekerAgentDrafts.grantId, grantId), gte(seekerAgentDrafts.createdAt, since), eq(seekerAgentDrafts.status, "draft")));
       // AGENT-ACT-interests (D-443 (2), D-629): accepted agent interests count as requests too.
-      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
-        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
-      return Number(row?.total ?? 0) + accepted.length;
+      // AGENT-ACT-skippy-send-scope (D-443 (2), D-4003): a successful Skippy send does as well.
+      const counted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), or(eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.action, "agent.skippie_send_request")), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + counted.length;
     },
     async listEvents(userId, grantId, limit) {
       const db = await requireDb();
