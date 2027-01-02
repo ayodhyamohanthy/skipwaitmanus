@@ -72,6 +72,8 @@ export function bucketOfLedgerRow(kind: string, source: string | null): CreditBu
   // MONEY-check-invite-rewards: an action-gated invite reward and an admin token-recovery grant add to
   // wallet.balance (the purchased bucket) under their own audit source, and spend from purchased.
   if ((kind === "invite_reward_granted" && source === "action_gated_reward") || (kind === "admin_adjustment" && source === "admin_recovery")) return "purchased";
+  // MONEY-check-refund-bucket: a provider full refund or an admin credit revocation debits wallet.balance too.
+  if (kind === "admin_adjustment" && (source === "payment_refund" || source === "payment_credit_revocation")) return "purchased";
   if (kind === "promo_grant" || kind === "promo_spend") return "promo";
   return null;
 }

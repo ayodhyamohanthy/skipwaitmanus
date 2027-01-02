@@ -410,3 +410,37 @@ describe("reverse trial credits", () => {
     expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
   });
 });
+
+describe("refund and revocation reversals in the ledger audit (MONEY-check-refund-bucket)", () => {
+  const freeWallet = () => wallet({ plan: "free", subscriptionId: null, subscriptionStatus: null, subscriptionCurrentTermStart: null, subscriptionCurrentTermEnd: null, monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: "2026-10", balance: 0 });
+  const purchaseTen = (): Row => ({ id: 1, userId: SEEKER, role: "job_seeker", tokenCount: 10, kind: "purchase", source: "purchased_balance", referenceType: "payment_fulfillment", referenceId: "41", idempotencyKey: "payment-credit-41", createdAt: at("2026-08-01T00:00:00Z") });
+  const reversal = (source: "payment_refund" | "payment_credit_revocation", tokenCount = -10): Row => ({ id: 2, userId: SEEKER, role: "job_seeker", tokenCount, kind: "admin_adjustment", source, referenceType: "payment_fulfillment", referenceId: "41", idempotencyKey: source === "payment_refund" ? "payment-refund-41" : "payment-revoke-41", createdAt: at("2026-08-02T00:00:00Z") });
+
+  it.each(["payment_refund", "payment_credit_revocation"] as const)("a full %s reversal of purchased credits reconciles and its ledger row reads bucket purchased", async source => {
+    db.wallets[0] = freeWallet();
+    db.txns = [purchaseTen(), reversal(source)];
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
+    expect(await listCreditLedger(SEEKER, "job_seeker", 50)).toEqual([
+      { id: 2, kind: "admin_adjustment", credits: -10, bucket: "purchased", reference: { type: "payment_fulfillment", id: "41" }, createdAt: "2026-08-02T00:00:00.000Z" },
+      { id: 1, kind: "purchase", credits: 10, bucket: "purchased", reference: { type: "payment_fulfillment", id: "41" }, createdAt: "2026-08-01T00:00:00.000Z" },
+    ]);
+  });
+
+  it("a partial refund reconciles to the remaining purchased balance", async () => {
+    db.wallets[0] = freeWallet();
+    Object.assign(db.wallets[0], { balance: 6 });
+    db.txns = [purchaseTen(), reversal("payment_refund", -4)];
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([]);
+    expect((await listCreditLedger(SEEKER, "job_seeker", 50))[0]).toMatchObject({ id: 2, credits: -4, bucket: "purchased" });
+  });
+
+  it("an unrelated admin_adjustment source stays outside the purchased bucket", async () => {
+    db.wallets[0] = freeWallet();
+    db.txns = [purchaseTen(), { ...reversal("payment_credit_revocation"), source: "unrelated_adjustment" }];
+    expect((await getCreditLedgerAudit()).mismatches).toEqual([expect.objectContaining({ userId: SEEKER, role: "job_seeker", bucket: "purchased_balance", expected: 10, actual: 0 })]);
+    expect(await listCreditLedger(SEEKER, "job_seeker", 50)).toEqual([
+      expect.objectContaining({ id: 2, kind: "admin_adjustment", credits: -10, bucket: null }),
+      expect.objectContaining({ id: 1, kind: "purchase", credits: 10, bucket: "purchased" }),
+    ]);
+  });
+});
