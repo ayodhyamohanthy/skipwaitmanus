@@ -271,13 +271,14 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
-    // COMPANY_SEO_ENABLED is false.
+    // COMPANY_SEO_ENABLED is false. BUG-8241 (2 Jan 2027): runs on the :30 sweeps tick inside a 5-minute wall-clock
+    // budget, so a slow run neither sits ahead of the remaining main-tick jobs nor gets cut at the Worker's limit.
     name: "company-seo-refresh",
-    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    description: "Refreshes up to 180 company SEO copies a run, 2 at a time and 12 s each inside a 5-minute budget: copies not refreshed for 50 minutes first, then listed companies with none",
     windowMs: 60 * MINUTE,
-    // SEO-company-capacity (1 Jan 2027): the batch now covers the whole directory inside one validity window, so a run
-    // in which every item hits its 12 s deadline takes 180/2 x 12 s = 18 minutes. The lease has to outlast that or a
-    // slow run is declared abandoned and its work is thrown away.
+    // SEO-company-capacity (1 Jan 2027): the batch covers the whole directory inside one validity window. The lease
+    // outlasts the run's own 5-minute budget plus in-flight items, so a slow-but-bounded run is never declared
+    // abandoned and its work is never thrown away.
     leaseMs: 25 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
   },
