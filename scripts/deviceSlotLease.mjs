@@ -27,9 +27,14 @@ export const DEVICE_SLOT_LEASE_REF = "tags/qa-browserstack-slot";
 export const DEVICE_SLOT_PRIORITY_JOURNEYS = "journeys";
 export const DEVICE_SLOT_PRIORITY_MATRIX = "matrix";
 export const DEVICE_SLOT_DEFERRED = "deferred (slot busy)";
-// The matrix job's own timeout is 180 minutes; the lease outlives that so a full matrix run never has its slot
-// taken over by a waiter while it still works.
+// The matrix job's own timeout is 60 minutes (device-matrix.yml, MATRIX-BOUND); the lease outlives that so a full
+// matrix run never has its slot taken over by a waiter while it still works.
 export const DEVICE_SLOT_LEASE_TTL_MS = 240 * 60_000;
+// MATRIX-WAITS (2 Jan 2027, owner): the matrix waits for the slot instead of deferring, and a wait that expires fails
+// the run. Thirty minutes is twice the measured hold - the post-deploy journeys lane held the slot from 14:42Z to
+// 14:57Z on 2 Jan 2027, about fifteen minutes - so a holder still live after thirty minutes is stuck, and a red run is
+// worth more than a green one that measured nothing.
+export const DEVICE_SLOT_MATRIX_WAIT_MS = 30 * 60_000;
 // Bounded wait inside the journeys' lease job (its job timeout is 75 minutes, so the waiter ends before the runner).
 export const DEVICE_SLOT_JOURNEY_WAIT_MS = 70 * 60_000;
 // How long the matrix waits for a journey run whose `decide` gate is still running before it defers: the decide job
@@ -233,6 +238,18 @@ function acquired(priority) {
   return 0;
 }
 
+/**
+ * A matrix that never got the slot fails its job. It deliberately does not print the deferred notice: that notice is
+ * the shape that reads as a success, and a skipped matrix is indistinguishable from a matrix that ran and passed.
+ */
+function matrixGaveUp(waitedMs, waitMs, reason) {
+  const minutes = ms => `${Math.round(ms / 60_000)}m`;
+  console.error(`::error::the device route matrix waited ${minutes(waitedMs)} of ${minutes(waitMs)} for the BrowserStack device slot and never got it (${reason}); failing the run instead of reporting a skipped matrix as a success`);
+  setOutput("acquired", "false");
+  setOutput("result", "wait-expired");
+  return 1;
+}
+
 async function createSlotLease(origin, token, runId, sha, priority, ttlMs) {
   const tag = await slotGitHubRequest(origin, token, "POST", "/git/tags", {
     tag: DEVICE_SLOT_LEASE_TAG,
@@ -256,29 +273,60 @@ async function releaseSlotLease(origin, token, runId) {
   }
 }
 
-/** The matrix asks once; it defers (never waits) when a live holder or a journey run needs the slot. */
-async function acquireMatrixSlot({ origin, token, runId, sha, ttlMs }) {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+/**
+ * The matrix's decision at one poll: take the slot, keep waiting, or fail. Pure so the shape is pinned by a test.
+ * `blocker` is matrixSlotBlocker's answer: a plain reason string while the slot is not the matrix's, or null when it is.
+ */
+export function matrixWaitDecision({ blocker, waitedMs, waitMs }) {
+  if (blocker === null) return { action: "acquire", reason: null };
+  if (waitedMs < waitMs) return { action: "wait", reason: blocker };
+  return { action: "fail", reason: blocker };
+}
+
+/**
+ * MATRIX-WAITS (2 Jan 2027, owner): the matrix waits (bounded) for the slot and takes it when it frees; a matrix that
+ * never gets it FAILS the job with the reason instead of ending as `deferred (slot busy)` and letting the workflow
+ * report a green run that measured nothing. On 2 Jan 2027 nine matrix runs in a row were skipped that way, each one
+ * indistinguishable from a matrix that ran and passed.
+ */
+async function acquireMatrixSlot({ origin, token, runId, sha, ttlMs, waitMs }) {
+  const started = Date.now();
+  let reason = "the slot is busy";
+  let waitedMs = 0;
+  for (;;) {
     const nowMs = Date.now();
+    waitedMs = nowMs - started;
+    let blocker = null;
     const held = await readDeviceSlotLease(origin, token, nowMs);
-    if (held.unreadable) return deferred("the slot lease could not be read");
-    if (held.exists) {
-      if (held.holder === null) return deferred("the slot lease holds no readable holder");
-      if (held.holder.runId === runId && !held.holder.expired) return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
-      const holderRun = await readRunState(origin, token, held.holder.runId);
-      if (held.holder.expired || slotHolderConcluded(holderRun)) {
-        await slotGitHubRequest(origin, token, "DELETE", `/git/refs/${DEVICE_SLOT_LEASE_REF}`);
-        continue;
+    if (held.unreadable) {
+      blocker = "the slot lease could not be read";
+    } else if (held.exists) {
+      if (held.holder === null) {
+        blocker = "the slot lease holds no readable holder";
+      } else if (held.holder.runId === runId && !held.holder.expired) {
+        return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
+      } else {
+        const holderRun = await readRunState(origin, token, held.holder.runId);
+        if (held.holder.expired || slotHolderConcluded(holderRun)) {
+          await slotGitHubRequest(origin, token, "DELETE", `/git/refs/${DEVICE_SLOT_LEASE_REF}`);
+          continue;
+        }
+        blocker = matrixSlotBlocker({ holderMessage: JSON.stringify(held.holder), runId, nowMs, journeyStates: [] }) ?? `slot held by run ${held.holder.runId}`;
       }
-      return deferred(matrixSlotBlocker({ holderMessage: JSON.stringify(held.holder), runId, nowMs, journeyStates: [] }) ?? "the slot is busy");
+    } else {
+      blocker = await journeysBlocking(origin, token);
+      if (blocker === null) {
+        const made = await createSlotLease(origin, token, runId, sha, DEVICE_SLOT_PRIORITY_MATRIX, ttlMs);
+        if (made.ok) return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
+        blocker = made.reason;
+      }
     }
-    const journeyBlocker = await journeysBlocking(origin, token);
-    if (journeyBlocker !== null) return deferred(journeyBlocker);
-    const made = await createSlotLease(origin, token, runId, sha, DEVICE_SLOT_PRIORITY_MATRIX, ttlMs);
-    if (made.ok) return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
-    if (!/another run took/.test(made.reason)) return deferred(made.reason);
+    const decision = matrixWaitDecision({ blocker, waitedMs, waitMs });
+    if (decision.action === "acquire") return acquired(DEVICE_SLOT_PRIORITY_MATRIX);
+    if (decision.action === "fail") return matrixGaveUp(waitedMs, waitMs, reason);
+    reason = decision.reason ?? reason;
+    await sleep(DEVICE_SLOT_POLL_MS + Math.floor(Math.random() * DEVICE_SLOT_POLL_JITTER_MS));
   }
-  return deferred("another run took the device slot first");
 }
 
 /** The journeys wait (bounded) for the slot, then take it; a run that never gets it defers, never fails. */
@@ -378,7 +426,10 @@ async function main() {
     return 1;
   }
   const ttlMs = DEVICE_SLOT_LEASE_TTL_MS;
-  if (priority === DEVICE_SLOT_PRIORITY_MATRIX) return acquireMatrixSlot({ origin, token, runId, sha, ttlMs });
+  if (priority === DEVICE_SLOT_PRIORITY_MATRIX) {
+    const matrixWaitMs = Number(process.env.DEVICE_SLOT_MATRIX_WAIT_MS) > 0 ? Number(process.env.DEVICE_SLOT_MATRIX_WAIT_MS) : DEVICE_SLOT_MATRIX_WAIT_MS;
+    return acquireMatrixSlot({ origin, token, runId, sha, ttlMs, waitMs: matrixWaitMs });
+  }
   const waitMs = Number(process.env.DEVICE_SLOT_WAIT_MS) > 0 ? Number(process.env.DEVICE_SLOT_WAIT_MS) : DEVICE_SLOT_JOURNEY_WAIT_MS;
   return acquireJourneysSlot({ origin, token, runId, sha, ttlMs, waitMs });
 }

@@ -8,7 +8,7 @@ import {
 } from "../drizzle/schema";
 import { listBandedMoneyCheckFindings } from "./dailyMoneyCheck";
 import { cycleIdentity } from "./bandedGrants";
-import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { createInMemoryDrizzle, type Row, type Seed } from "./inMemoryDrizzle.testkit";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
@@ -296,4 +296,113 @@ describe("listBandedMoneyCheckFindings (BANDED-grants D-367)", () => {
       expect(findings).toEqual([]);
     });
   });
+
+// MONEY-check-banded-snapshot: the banded balance/ledger reconciliation reads one committed state.
+// The purchase writer updates the balance row and its ledger row in one transaction
+// (server/bandedGrants.ts:294-316), so a commit landing between the balance page read and that
+// balance's ledger read must not report drift. The employer and supply slices already read their
+// related pages in one repeatable-read, read-only transaction for this reason.
+describe("listBandedMoneyCheckFindings banded snapshot (MONEY-check-banded-snapshot)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const balance = (over: Row = {}): Row => ({
+    id: 1, userId: 10, level: "mid", includedRemaining: 0, includedCycleKey: null,
+    includedExpiresAt: null, purchasedRemaining: 0, updatedAt: new Date(NOW), ...over,
+  });
+  const purchase = (over: Row = {}): Row => ({
+    id: 100, userId: 10, role: "job_seeker", tokenCount: 1, kind: "purchase", source: "banded:purchased:mid",
+    referenceType: "chargebee_invoice", referenceId: "inv_1:mid", creditGrantId: null, createdAt: new Date(NOW), ...over,
+  });
+
+  /**
+   * The commit the writers make atomically: balance row and ledger row in one transaction. It lands
+   * on the `afterRead`th select of the pool, i.e. between two logical reads of the check.
+   */
+  const interleave = (initial: Seed, afterRead: number, commit: () => void) => {
+    const select = store.db.select;
+    let reads = 0;
+    vi.spyOn(store.db, "select").mockImplementation(projection => {
+      if (++reads === afterRead) commit();
+      return select(projection);
+    });
+    // A repeatable-read transaction keeps the pre-commit snapshot on its own connection, as MySQL
+    // does; the commit is visible to the pool but never to the transaction that already started.
+    return vi.spyOn(store.db, "transaction").mockImplementation(async run => {
+      const snapshot = createInMemoryDrizzle(initial.map(([table, rows]) => [table, structuredClone([...rows])] as const)).db;
+      commit();
+      return run(snapshot);
+    });
+  };
+
+  it("reports no mismatch when a purchase commits between the balance read and its ledger read", async () => {
+    const initial: Seed = [[bandedReferralBalances, [balance()]]];
+    store.reset(initial);
+    const transaction = interleave(initial, 6, () => store.reset([
+      [bandedReferralBalances, [balance({ purchasedRemaining: 1 })]],
+      [tokenTransactions, [purchase()]],
+    ]));
+
+    expect(await listBandedMoneyCheckFindings(NOW, 50)).toEqual([]);
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "repeatable read", accessMode: "read only" });
+  });
+
+  it("reports no mismatch when a spend, a refund and an included-cycle grant commit between reads", async () => {
+    const initial: Seed = [
+      [bandedReferralBalances, [balance({ purchasedRemaining: 2, includedRemaining: 0, includedCycleKey: "cycle-2027-01" })]],
+      [tokenTransactions, [purchase({ tokenCount: 2 })]],
+    ];
+    store.reset(initial);
+    interleave(initial, 6, () => store.reset([
+      // The purchase lot is now one unit spent, and the plan's monthly grant has landed.
+      [bandedReferralBalances, [balance({ purchasedRemaining: 1, includedRemaining: 3, includedCycleKey: "cycle-2027-01" })]],
+      [tokenTransactions, [
+        purchase({ tokenCount: 2 }),
+        purchase({ id: 101, tokenCount: -1, kind: "credit_spend", creditGrantId: 100, source: "banded:purchased:mid" }),
+        purchase({ id: 102, tokenCount: 3, kind: "plan_grant", source: "banded:included:mid", sourceCycleKey: cycleIdentity("cycle-2027-01"), referenceType: "subscription_term", referenceId: "sub_1:mid:cycle-2027-01" }),
+      ]],
+    ]));
+
+    expect(await listBandedMoneyCheckFindings(NOW, 50)).toEqual([]);
+  });
+
+  it("keeps one snapshot across every balance page", async () => {
+    // Two pages: the first page is full, so the balance captured on it is reconciled after the
+    // second page is read. A commit in between must not make that captured balance look stale.
+    const balances: Row[] = Array.from({ length: 201 }, (_, i) => balance({ id: i + 1, userId: 100 + i }));
+    const initial: Seed = [[bandedReferralBalances, balances]];
+    store.reset(initial);
+    interleave(initial, 7, () => store.reset([
+      [bandedReferralBalances, balances.map((row, i) => (i === 0 ? { ...row, purchasedRemaining: 1 } : row))],
+      [tokenTransactions, [purchase({ userId: 100 })]],
+    ]));
+
+    expect(await listBandedMoneyCheckFindings(NOW, 50)).toEqual([]);
+  });
+
+  it("keeps a failed snapshot observable instead of reporting a clean read", async () => {
+    store.reset([[bandedReferralBalances, [balance()]]]);
+    vi.spyOn(store.db, "transaction").mockRejectedValue(new Error("banded snapshot connection lost"));
+
+    await expect(listBandedMoneyCheckFindings(NOW, 50)).rejects.toThrow("banded snapshot connection lost");
+  });
+
+  it("still reports a stored balance that disagrees with its ledger", async () => {
+    store.reset([
+      [bandedReferralBalances, [balance({ purchasedRemaining: 2 })]],
+      [tokenTransactions, [purchase()]],
+    ]);
+    expect(await listBandedMoneyCheckFindings(NOW, 50)).toEqual([
+      "banded_purchased_balance_mismatch: user #10 level mid has balance 2 but ledger expects 1",
+    ]);
+    store.reset([
+      [bandedReferralBalances, [balance({ includedRemaining: 2, includedCycleKey: "cycle-2027-01" })]],
+      [tokenTransactions, [purchase({ tokenCount: 1, kind: "plan_grant", source: "banded:included:mid", sourceCycleKey: cycleIdentity("cycle-2027-01") })]],
+    ]);
+    expect(await listBandedMoneyCheckFindings(NOW, 50)).toEqual([
+      "banded_included_balance_mismatch: user #10 level mid has included balance 2 but ledger expects 1",
+    ]);
+  });
+});
 });

@@ -23,9 +23,9 @@ describe("PlansV2 numbers follow the config", () => {
     }
   });
 
-  it("the free allowance line uses the config count", () => {
+  it("the free line states the free first request", () => {
     render(<PlansV2 book="INR" />);
-    expect(document.body.textContent).toContain(`${FREE_REFERRALS_PER_MONTH} free referrals every month`);
+    expect(document.body.textContent).toContain("First referral request free, no card.");
   });
 
   it("the page source has no price literal: fees and top-ups come from the config", () => {
