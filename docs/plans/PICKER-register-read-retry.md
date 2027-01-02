@@ -59,4 +59,4 @@
 
 ## Status
 
-- PICKER-register-read-retry: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 2ac0 — 2027-01-02 — branch agent/queue/picker-register-read-retry
+- PICKER-register-read-retry: done — 5b37ed5236 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 2ac0 — 2027-01-02 — branch agent/queue/picker-register-read-retry: readDecisionRegister now retries a failed `git show` for a listed decision file up to 3 attempts (250 ms/500 ms waits), reports a persistent failure as "could not be read" (never "is missing" / "fix the register"), and leaves a genuinely missing or malformed register stopping unchanged; red-first `scripts/nextTaskDecisionReadRetry.test.ts` 4/4 (failed on main with the exact `is missing on <commit>` abort), 62 picker/register test files 1086 passed / 1 skipped, `pnpm check` and `pnpm build` green, token audit / migration lint / deploy-trigger check OK; required CI pending.
