@@ -1,6 +1,6 @@
 # QA-close-fixed-8058: verify the merged device-lane served-build guard (PR #8094) on a real-device run and close issue #8058
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zslrz8b65iui4r4n9rgut1u0jeoe92t30ukgahoyslrkheoln7d0rz7ww3ftpsu08szaic2bcs9rit26esfsp5a4remwhinew319o8hjev2syxerrk1roa9vykvyj7h9k24ecs1oxfyzk5cabo568a101ucrzopqiermt71xqc09rknmw9a03iee6434jn85y0shmonffhatevv8zedyl29mxcn229ozt1y28vlewhotnrulp44tgnu1.md) · row `docs/plans/rows/202701020346-QA-close-fixed-8058.json` · branch `agent/queue/qa-close-fixed-8058`.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zslrz8b65iui4r4n9rgut1u0jeoe92t30ukgahoyslrkheoln7d0rz7ww3ftpsu08szaic2bcs9rit26esfsp5a4remwhinew319o8hjev2syxerrk1roa9vykvyj7h9k24ecs1oxfyzk5cabo568a101ucrzopqiermt71xqc09rknmw9a03iee6434jn85y0shmonffhatevv8zedyl29mxcn229ozt1y28vlewhotnrulp44tgnu2.md) · row `docs/plans/rows/202701020346-QA-close-fixed-8058.json` · branch `agent/queue/qa-close-fixed-8058`.
 
 Refs issue: #8058
 
@@ -10,7 +10,7 @@ Refs issue: #8058
 | Lane / branch | `qa-close-fixed-8058` / `agent/queue/qa-close-fixed-8058` |
 | Depends on | none (`dependsOn: []`) |
 | Tracked issue | #8058 (`bug,automated`, opened 2027-01-01T20:37:32Z, no `live-qa-key`: Live QA devices — the redeploy guard samples the served sha only at job start, and the 10:26 UTC run's iPhone conversation page hit the app error boundary mid-run during Deploy Web rolls, run 53125523024) |
-| Out of scope | #8057 and #8056 (open fix PRs #8078 and #8074), #8029 (`live-qa-key`, D-409 auto-close), #8113 (row `PROCESS-landing-squash-text`), the device workflow's provider/plan settings, credentials or spending, any code, test, schema, switch, environment key, price, money, login, identity, privacy, legal text or ranking change |
+| Out of scope | #8057 and #8056 (open fix PRs #8078 and #8074), #8029 (`live-qa-key`, D-409 auto-close), #8113 (open PR #8132 `PICKER-landing-squash-text`), the device workflow's provider/plan settings, credentials or spending, any code, test, schema, switch, environment key, price, money, login, identity, privacy, legal text or ranking change |
 | Checked | origin/main `61c62b9cc1be957ba190a6282581c6c421e9e6f0` (2 Jan 2027 03:43 UTC); issue #8058; merged PR #8094 (`2357abec3d`); `.github/workflows/live-qa-devices-live.yml`; `e2e/devices/journeys.ts`; `scripts/deviceErrorBoundaryEvidence.test.ts`; `scripts/liveQaDevicesBuildWindow.test.ts`; rows and open PRs |
 
 ## Why
