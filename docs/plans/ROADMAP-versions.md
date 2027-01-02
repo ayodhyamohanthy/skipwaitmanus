@@ -158,8 +158,8 @@ Packet first: follow a company or a title; one email a day at most when a verifi
 
 Released Dec 17 2026 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cb6f): `ALERTS_DIGEST_ENABLED = true` in `shared/seekerJobAlerts.ts`; `false` is the one-line rollback (every route answers 404 and the hourly sweep does nothing). The shipped routes, store and default-enabled sweep passed the composed MySQL 8 release e2e (CRUD, one combined daily email, List-Unsubscribe headers, signed one-click unsubscribe pausing only that canonical person, same-day silence, next-day marker advance), and `design/goal-ui/captures/alerts-digest/` holds 1280/390/320 captures of the saved-search list, empty and error states with 0 px overflow, 44 px phone targets and 0 axe WCAG 2.2 AA findings. Evidence: `docs/qa/alerts-digest.md`; canonical live check and the 24 h Sentry watch follow the deploy (D-497).
 
-### SEARCH-workday-boards (retired, D-469)
-**Retired Dec 5 2026 (D-469):** Workday's published terms prohibit automated extraction, so under D-452 (4) its boards are not read. Workday-only companies keep their careers-page link (D-452 (6)). The original text is kept below for the record.
+### SEARCH-workday-boards (reinstated 31 Dec 2026, D-7414000000)
+**Retired Dec 5 2026 (D-469), reinstated Dec 31 2026 (D-7414000000):** the owner was asked whether SkipWait reads Workday boards at all and answered "Read the boards we need jobs". Workday is a permitted source again, admitted per tenant and per host in `server/jobSources/sourceAdmission.ts`, with the ten tenants in `ADMITTED_WORKDAY_TARGETS` and the seed entries in `shared/jobSourceSeed.ts`. The retirement text is kept below for the record.
 
 Packet first: read a company's public Workday board only where a public JSON endpoint exists and the site's terms and robots allow it, under the D-424 ownership rule (the board must prove it is the company's). Record each covered company with its evidence page.
 
