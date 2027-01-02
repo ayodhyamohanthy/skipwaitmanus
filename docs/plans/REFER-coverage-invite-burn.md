@@ -56,4 +56,4 @@
 
 ## Status
 
-- REFER-coverage-invite-burn: registered by CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064) on `docs/ceo-review-refer-coverage-invite-burn-20270102`, 2 Jan 2027. `todo`, no claim or build yet.
+- REFER-coverage-invite-burn: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 429e — 2027-01-02 — branch agent/queue/refer-coverage-invite-burn
