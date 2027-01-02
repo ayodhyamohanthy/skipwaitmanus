@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
 import { buildCompanySeoDirectory } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
-import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
+import { COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
 import { COMPANY_SEO_REFRESH_EXPIRED_MAX } from "./companySeoStore";
 import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
 import { createCompanySeoStore } from "./companySeoStore";
@@ -21,9 +21,10 @@ const view = () => buildCompanySeoDirectory(
   [{ companyId: 1, domain: "cedar-labs.com", isPrimary: true }, { companyId: 1, domain: "cedarlabs.io", isPrimary: false }, { companyId: 2, domain: "hush.com", isPrimary: true }] satisfies CompanyDomainRecord[],
 );
 
-function harness(options: { due?: string[]; expired?: string[]; candidates?: string[]; demand?: Map<string, number>; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
+function harness(options: { due?: string[]; expired?: string[]; expiring?: Array<{ domain: string; expiresAtMs: number }>; candidates?: string[]; demand?: Map<string, number>; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
   const listRefreshDue = vi.fn(async () => options.due ?? []);
   const listRefreshExpired = vi.fn(async () => options.expired ?? []);
+  const listRefreshExpiring = vi.fn(async (limit: number) => (options.expiring ?? []).slice(0, limit));
   const listRefreshCandidates = vi.fn(async (limit: number) => (options.candidates ?? []).slice(0, limit));
   const reserveRefresh = vi.fn(async () => "1");
   const listUninventoried = vi.fn(async () => options.missing ?? []);
@@ -38,13 +39,14 @@ function harness(options: { due?: string[]; expired?: string[]; candidates?: str
     store: () => ({
       listRefreshDue, reserveRefresh,
       ...(options.expired === undefined ? {} : { listRefreshExpired }),
+      ...(options.expiring === undefined ? {} : { listRefreshExpiring }),
       ...(options.candidates === undefined ? {} : { listRefreshCandidates }),
     }),
     ...(options.demand ? { demandOf: async () => options.demand! } : {}),
     service: () => ({ refresh }) as never,
     loadDirectory, listUninventoried, itemMs: options.itemMs,
   };
-  return { run: createCompanySeoRefresh(deps), listRefreshDue, listRefreshExpired, listRefreshCandidates, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
+  return { run: createCompanySeoRefresh(deps), listRefreshDue, listRefreshExpired, listRefreshExpiring, listRefreshCandidates, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
 }
 const ctx = { nowMs: T0, windowKey: "2026-12-17T08:00Z" };
 
@@ -245,5 +247,65 @@ describe("expired publications first and named in notes", () => {
     const out = await h.run(ctx);
     expect(out.notes).toHaveLength(20);
     for (const line of out.notes!) expect(line.length).toBeLessThanOrEqual(300);
+  });
+});
+
+// COMPANY-seo-expiring-soon (owner, 2 Jan 2027): expiry first, demand second. A copy about to lapse is the only thing
+// that matters at that moment, because the sitemap drops an expired row the moment it expires and the page stays gone
+// until the queue reaches it again. The order is expiry, then demand, then the oldest-first arrival order.
+describe("expiry first, demand second", () => {
+  it("renews a copy inside the horizon before a high-demand copy refreshed recently, and asks for the horizon", async () => {
+    const h = harness({
+      candidates: ["demanded.com", "expiring.com", "old.com"],
+      expiring: [{ domain: "expiring.com", expiresAtMs: T0 + 30 * 60_000 }],
+      demand: new Map([["demanded.com", 9]]),
+    });
+    const out = await h.run(ctx);
+    expect(h.listRefreshExpiring).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_EXPIRED_MAX, T0, COMPANY_SEO_REFRESH_EXPIRING_HORIZON_MS);
+    expect(h.listRefreshExpired).not.toHaveBeenCalled();
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["expiring.com", "demanded.com", "old.com"]);
+    expect(out.processed).toBe(3);
+  });
+
+  it("keeps the store's expiry order inside the horizon instead of re-ranking it by demand", async () => {
+    const h = harness({
+      expiring: [
+        { domain: "soon.com", expiresAtMs: T0 + 10 * 60_000 },
+        { domain: "later.com", expiresAtMs: T0 + 80 * 60_000 },
+      ],
+      candidates: ["later.com", "demanded.com", "soon.com"],
+      demand: new Map([["later.com", 5], ["demanded.com", 9]]),
+    });
+    await h.run(ctx);
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["soon.com", "later.com", "demanded.com"]);
+  });
+
+  it("leads with an already-lapsed copy, names it expired, and names a still-current one as expiring", async () => {
+    const h = harness({
+      expiring: [
+        { domain: "lapsed.com", expiresAtMs: T0 - 60_000 },
+        { domain: "soon.com", expiresAtMs: T0 + 60_000 },
+      ],
+      candidates: ["demanded.com"],
+      demand: new Map([["demanded.com", 9]]),
+      result: async target => target.identity.domain === "demanded.com" ? "published" : "deferred",
+    });
+    const out = await h.run(ctx);
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["lapsed.com", "soon.com", "demanded.com"]);
+    expect(out.notes).toEqual([
+      "expired: lapsed.com publication still expired at the end of the run (last result: deferred)",
+      "expiring: soon.com publication expired before this run renewed it (last result: deferred)",
+    ]);
+  });
+
+  it("fills the batch with expiring rows first, then demand-ranked candidates, never more than the batch", async () => {
+    const expiring = Array.from({ length: COMPANY_SEO_REFRESH_EXPIRED_MAX }, (_, index) => ({ domain: `soon${index}.com`, expiresAtMs: T0 + index * 1_000 }));
+    const candidates = Array.from({ length: 300 }, (_, index) => `due${index}.com`);
+    const h = harness({ expiring, candidates });
+    await h.run(ctx);
+    const order = h.refresh.mock.calls.map(call => call[0].identity.domain);
+    expect(order).toHaveLength(COMPANY_SEO_REFRESH_BATCH);
+    expect(order.slice(0, COMPANY_SEO_REFRESH_EXPIRED_MAX)).toEqual(expiring.map(row => row.domain));
+    expect(new Set(order).size).toBe(COMPANY_SEO_REFRESH_BATCH);
   });
 });

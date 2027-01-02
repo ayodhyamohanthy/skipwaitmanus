@@ -43,6 +43,12 @@ export interface CompanySeoRowAdapter {
    * that retries them ahead of due work. Bounded by the caller so the read never becomes a table scan.
    */
   scanRefreshExpired?(now: Date, limit: number): Promise<CompanySeoStoreRow[]>;
+  /**
+   * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): publications whose expiry is at or before the bound, earliest expiry
+   * first. The bound is a horizon - now plus the refresher's lead - so a copy is renewed while it is still current.
+   * Bounded by the caller so the read never becomes a table scan.
+   */
+  scanRefreshExpiring?(before: Date, limit: number): Promise<CompanySeoStoreRow[]>;
 }
 export interface CompanySeoStoredSnapshot {
   domain: string; companyId: number | null; generation: string; refreshGeneration: string;
@@ -67,7 +73,13 @@ export interface CompanySeoStore {
   listRefreshCandidates?(limit: number, nowMs: number): Promise<string[]>;
   /** COMPANY-seo-expired-named (#7913): lapsed publications (expiresAt <= nowMs), earliest expiry first, bounded. */
   listRefreshExpired?(limit: number, nowMs: number): Promise<string[]>;
+  /**
+   * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): publications expiring at or before nowMs + horizonMs, soonest expiry
+   * first, with the expiry attached so the caller ranks by it. Includes already-lapsed rows, which come first.
+   */
+  listRefreshExpiring?(limit: number, nowMs: number, horizonMs: number): Promise<CompanySeoRefreshExpiring[]>;
 }
+export interface CompanySeoRefreshExpiring { domain: string; expiresAtMs: number }
 export class CompanySeoStoreUnavailableError extends Error {
   constructor() { super("Company SEO storage unavailable"); this.name = "CompanySeoStoreUnavailableError"; }
 }
@@ -219,6 +231,31 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
         return Array.from(domains);
       });
     },
+    /**
+     * COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the lapsed rows and the ones about to lapse, soonest expiry first.
+     * #7913 retried a publication only once it had already gone - too late for the sitemap, which drops an expired row
+     * the moment it expires - so the refresher could only restore a page, never keep it. This read gives it the row
+     * before the deadline. Corrupt rows are skipped, never repaired; the order is expiry, then domain.
+     */
+    async listRefreshExpiring(limit, nowMs, horizonMs) {
+      if (!timeSchema.safeParse(nowMs).success || !timeSchema.safeParse(horizonMs).success || horizonMs < 0
+        || !z.number().int().min(1).max(COMPANY_SEO_REFRESH_EXPIRED_MAX).safeParse(limit).success) throw new InvalidArguments();
+      return available(async () => {
+        if (!adapter.scanRefreshExpiring) throw new CompanySeoStoreUnavailableError();
+        const until = nowMs + horizonMs, rows = await adapter.scanRefreshExpiring(new Date(until), limit);
+        if (rows.length > limit) throw new CompanySeoStoreUnavailableError();
+        const seen = new Set<string>(), expiring: CompanySeoRefreshExpiring[] = [];
+        for (const row of rows) {
+          if (inspect(row, row.domain, nowMs).status !== "verified") continue;
+          const expiresAtMs = row.expiresAt === null ? null : time(row.expiresAt);
+          if (expiresAtMs === null || expiresAtMs > until || seen.has(row.domain)) continue;
+          seen.add(row.domain);
+          expiring.push({ domain: row.domain, expiresAtMs });
+        }
+        return expiring.sort((left, right) => left.expiresAtMs - right.expiresAtMs
+          || (left.domain < right.domain ? -1 : left.domain > right.domain ? 1 : 0));
+      });
+    },
     async listCurrent(afterDomain, limit, nowMs) {
       if ((afterDomain !== null && !domainSchema.safeParse(afterDomain).success) || !timeSchema.safeParse(nowMs).success
         || !z.number().int().min(1).max(100).safeParse(limit).success) throw new InvalidArguments();
@@ -309,6 +346,13 @@ export function createMysqlCompanySeoStore(getDatabase: typeof getDb): CompanySe
     // caller. Same selection; reserved rows have a NULL expiresAt and never match this predicate.
     async scanRefreshExpired(now, limit) {
       return (await database()).select(selection).from(table).where(lte(table.expiresAt, now))
+        .orderBy(sql`${table.expiresAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
+    },
+    // COMPANY-seo-expiring-soon (owner, 2 Jan 2027): the expired scan with a horizon bound instead of the clock, so the
+    // refresher can renew a copy before it lapses. Same selection, same index, same ordering; NULL expiresAt (a reserved
+    // row) never matches the predicate.
+    async scanRefreshExpiring(before, limit) {
+      return (await database()).select(selection).from(table).where(lte(table.expiresAt, before))
         .orderBy(sql`${table.expiresAt} ASC`, sql`${table.domain} COLLATE ascii_bin ASC`).limit(limit);
     },
     async scan(afterDomain, limit) {
