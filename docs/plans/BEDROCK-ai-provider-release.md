@@ -47,4 +47,4 @@
 
 ## Status
 
-- BEDROCK-ai-provider-release: in progress — DeepSeek · 27b6 — 2027-01-02 — branch agent/queue/bedrock-ai-provider-release
+- BEDROCK-ai-provider-release: in progress — DeepSeek · 27b6 — 2027-01-02 — branch agent/queue/bedrock-ai-provider-release · PR #8253: six Bedrock keys declared blank in .env.example, forwarded in src/worker.ts CONTAINER_ENV_KEYS, red-first pins in server/configContract.test.ts (2 failed / 58 passed before, 60/60 after; focused 4 files / 125 tests pass; pnpm check, token audit, migration lint, deploy triggers, build pass; full local suite 12 unrelated env/flaky files) · still unverified: owner sets the six Worker secrets, then one real Bedrock call returns text and a failed call carries AI_UNAVAILABLE_NOTICE; without them the fallback is unchanged
