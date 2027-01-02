@@ -56,6 +56,46 @@ const VARIANT_CLASSES: Readonly<Record<ClaimOfferButtonVariant, string>> = {
  * loading or when subscription state cannot be verified. Makes zero requests when
  * disabled, on a referrer surface, on /plans, or when signed out.
  */
+// PERF-claim-offer-one-read (owner, 28 Dec 2026): the shell mounts two slots of this button - desktop and mobile - so
+// two instances ask the same paid-plan question in the same millisecond, and the page pays for both reads of
+// /api/credits/summary and /api/chargebee/banded/offer. They now share one in-flight read: the second slot joins the
+// first's request instead of making its own. Sharing is in-flight only, so a later mount still asks afresh and nothing
+// outlives the answer it needed. The fetch cannot move up to the slot owner without pulling this module - and the plan
+// and subscription schemas it carries - into every route, which is the split ShellClaimOffer.tsx exists to keep.
+const paidPlanReads = new Map<string, Promise<boolean>>();
+function readPaidPlanBlockedOnce(token: string | null, read: () => Promise<boolean>): Promise<boolean> {
+  const key = token ?? "anonymous";
+  const existing = paidPlanReads.get(key);
+  if (existing) return existing;
+  const promise = read().finally(() => { if (paidPlanReads.get(key) === promise) paidPlanReads.delete(key); });
+  paidPlanReads.set(key, promise);
+  return promise;
+}
+
+/** The paid-plan question itself: true when the offer must not be shown. Shared by every slot that asks it. */
+async function readPaidPlanBlocked(token: string | null): Promise<boolean> {
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  // PERF-phone-budget-2500-next: a cookie-only session may take the early credit summary sw-prefetch.js started.
+  const earlySummary = token ? null : takePrefetchedCredits();
+  const [summaryRes, offerRes] = await Promise.all([
+    earlyOrRequest(earlySummary, () => fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers })),
+    // Both calls go through earlyOrRequest so a synchronous fetch throw rejects inside Promise.all, never
+    // leaving the other promise unhandled.
+    earlyOrRequest(null, () => fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers })),
+  ]);
+  if (!summaryRes.ok) return true;
+  const summaryJson = await readApiJson<Record<string, unknown>>(summaryRes, "Could not verify plan");
+  const parsedSummary = summaryPaidCheckSchema.safeParse(summaryJson);
+  if (!parsedSummary.success) return true;
+  const { plan, subscriptionStatus } = parsedSummary.data.summary;
+  const status = (subscriptionStatus ?? "").toLowerCase();
+  if (plan !== "free" && (status === "active" || status === "non_renewing")) return true;
+  if (!offerRes.ok) return true;
+  const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json());
+  if (!offerParsed.success || !offerParsed.data.onSale) return true;
+  return offerParsed.data.memberPlan !== null;
+}
+
 export function useClaimOfferPaidPlanBlocked({
   enabled = EARLY_BIRD_OFFER_ENABLED,
   isLoaded,
@@ -92,35 +132,9 @@ export function useClaimOfferPaidPlanBlocked({
     const resolvePaidPlan = async () => {
       try {
         const token = getToken ? await getToken() : null;
-        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        // PERF-phone-budget-2500-next: a cookie-only session may take the early credit summary sw-prefetch.js started.
-        const earlySummary = token ? null : takePrefetchedCredits();
-        const [summaryRes, offerRes] = await Promise.all([
-          earlyOrRequest(earlySummary, () => fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers })),
-          // Both calls go through earlyOrRequest so a synchronous fetch throw rejects inside Promise.all, never
-          // leaving the other promise unhandled.
-          earlyOrRequest(null, () => fetch(BANDED_OFFER_ENDPOINT, { credentials: "include", headers })),
-        ]);
-        if (!summaryRes.ok) {
-          if (!cancelled) setSignedInBlocked(true);
-          return;
-        }
-        const summaryJson = await readApiJson<Record<string, unknown>>(summaryRes, "Could not verify plan");
-        const parsedSummary = summaryPaidCheckSchema.safeParse(summaryJson);
-        if (!parsedSummary.success) {
-          if (!cancelled) setSignedInBlocked(true);
-          return;
-        }
-        const { plan, subscriptionStatus } = parsedSummary.data.summary;
-        const status = (subscriptionStatus ?? "").toLowerCase();
-        if (plan !== "free" && (status === "active" || status === "non_renewing")) {
-          if (!cancelled) setSignedInBlocked(true);
-          return;
-        }
-        if (!offerRes.ok) return;
-        const offerParsed = bandedOfferResponseSchema.safeParse(await offerRes.json());
-        if (!offerParsed.success || !offerParsed.data.onSale) return;
-        if (!cancelled) setSignedInBlocked(offerParsed.data.memberPlan !== null);
+        // Two slots ask this at once; the second joins the first's read instead of paying for it twice.
+        const blocked = await readPaidPlanBlockedOnce(token, () => readPaidPlanBlocked(token));
+        if (!cancelled) setSignedInBlocked(blocked);
       } catch {
         if (!cancelled) setSignedInBlocked(true);
       }

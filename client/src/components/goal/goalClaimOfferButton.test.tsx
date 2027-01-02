@@ -196,6 +196,22 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     expect(screen.getByTestId("blocked").textContent).toBe("true");
   });
 
+  it("asks the paid-plan question once when the shell's two slots mount together", async () => {
+    // The shell renders a desktop and a mobile slot at the same moment; before this they each read the summary and the
+    // offer, so one page load paid for both. One in-flight read now answers both.
+    const fetchSpy = vi.fn(async (url: RequestInfo | URL) => String(url).startsWith("/api/credits/summary")
+      ? Response.json({ summary: { plan: "free", subscriptionStatus: null } })
+      : Response.json({ onSale: true, memberPlan: null, plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: 5 })) }));
+    vi.stubGlobal("fetch", fetchSpy);
+    await act(async () => {
+      render(<><PaidPlanProbe enabled isLoaded isSignedIn /><PaidPlanProbe enabled isLoaded isSignedIn /></>);
+    });
+    await waitFor(() => expect(screen.getAllByTestId("blocked").map(node => node.textContent)).toEqual(["false", "false"]));
+    const calls = fetchSpy.mock.calls.map(([url]) => String(url));
+    expect(calls.filter(url => url.startsWith("/api/credits/summary"))).toHaveLength(1);
+    expect(calls.filter(url => url.startsWith("/api/chargebee/banded/offer"))).toHaveLength(1);
+  });
+
   it.each([
     { label: "failed offer read", response: () => new Response("unavailable", { status: 503 }), visible: false },
     { label: "invalid JSON", response: () => new Response("<html>unavailable</html>"), visible: false },
