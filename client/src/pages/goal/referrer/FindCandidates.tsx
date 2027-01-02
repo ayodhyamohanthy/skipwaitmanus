@@ -86,6 +86,20 @@ function filtersForApi(filters: Filters): ReferrerSearchFilters {
   return out as ReferrerSearchFilters;
 }
 
+// RSEARCH-viewer-freshness: the search reads answer three different 403s, and each has its own next step.
+// work_email_code_required is the stale-proof case and gets the in-place step-up below; work_email_unverified
+// has no code to send and gets its own sentence; viewer_not_eligible is a real refusal and keeps the server's.
+const WORK_EMAIL_UNVERIFIED_SENTENCE =
+  "Candidate search opens for employees whose work email is verified. Verify your work email on your account first; there is no code to enter here.";
+
+type SearchRefusal = "none" | "step_up" | "unverified";
+
+function searchRefusalOf(status: number, payload: Record<string, unknown>): SearchRefusal {
+  if (status !== 403) return "none";
+  if (isWorkEmailCodeRequired(status, payload)) return "step_up";
+  return payload.code === "work_email_unverified" ? "unverified" : "none";
+}
+
 function aggregateLine(aggregate: ReferrerSearchAggregate | null): string | null {
   if (!aggregate) return null;
   if (aggregate.state === "count") return `${aggregate.count} people want to work at your company`;
@@ -225,6 +239,8 @@ function SignedInFindCandidates() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  // RSEARCH-viewer-freshness: a stale-proof refusal mounts the step-up in place instead of a dead error.
+  const [stepUpRequired, setStepUpRequired] = useState(false);
   const [interestsError, setInterestsError] = useState("");
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -258,7 +274,9 @@ function SignedInFindCandidates() {
         const response = await fetch(AGGREGATE_PATH, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
-        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+        const refusal = searchRefusalOf(response.status, payload);
+        if (refusal === "step_up") { notifyWorkEmailCodeRequired(); setStepUpRequired(true); return; }
+        if (refusal === "unverified") { setStepUpRequired(false); setError(WORK_EMAIL_UNVERIFIED_SENTENCE); return; }
         if (!response.ok) return;
         const parsed = referrerSearchAggregateSchema.safeParse(payload.aggregate);
         if (parsed.success) setAggregate(parsed.data);
@@ -272,7 +290,9 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(INTERESTS_PATH, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
-      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+      const refusal = searchRefusalOf(response.status, payload);
+      if (refusal === "step_up") { notifyWorkEmailCodeRequired(); setStepUpRequired(true); return; }
+      if (refusal === "unverified") { setStepUpRequired(false); setError(WORK_EMAIL_UNVERIFIED_SENTENCE); return; }
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = Array.isArray(payload.interests) ? payload.interests.map(entry => referrerSearchSenderInterestSchema.safeParse(entry)) : [];
       setInterests(parsed.flatMap(result => result.success ? [result.data] : []));
@@ -285,13 +305,15 @@ function SignedInFindCandidates() {
   useEffect(() => {
     if (!signedIn || !verified || searchVerdict !== "available") return;
     let active = true;
-    setLoading(true); setError(""); setCards([]); setNextCursor(null);
+    setLoading(true); setError(""); setStepUpRequired(false); setCards([]); setNextCursor(null);
     void (async () => {
       try {
         const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, null)}`, { credentials: "include", headers: await authHeaders() });
         const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
         if (!active) return;
-        if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+        const refusal = searchRefusalOf(response.status, payload);
+        if (refusal === "step_up") { notifyWorkEmailCodeRequired(); setStepUpRequired(true); return; }
+        if (refusal === "unverified") { setStepUpRequired(false); setError(WORK_EMAIL_UNVERIFIED_SENTENCE); return; }
         if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
         const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
         if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -311,7 +333,9 @@ function SignedInFindCandidates() {
     try {
       const response = await fetch(`${SEARCH_PATH}?${queryOf(applied, nextCursor)}`, { credentials: "include", headers: await authHeaders() });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
-      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+      const refusal = searchRefusalOf(response.status, payload);
+      if (refusal === "step_up") { notifyWorkEmailCodeRequired(); setStepUpRequired(true); return; }
+      if (refusal === "unverified") { setStepUpRequired(false); setError(WORK_EMAIL_UNVERIFIED_SENTENCE); return; }
       if (!response.ok) { setError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       const parsed = referrerSearchResultsSchema.safeParse({ cards: payload.cards, nextCursor: payload.nextCursor ?? null });
       if (!parsed.success) { setError(UNAVAILABLE); return; }
@@ -331,7 +355,9 @@ function SignedInFindCandidates() {
         body: JSON.stringify({ idempotencyKey: newOperationId() }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, UNAVAILABLE);
-      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+      const refusal = searchRefusalOf(response.status, payload);
+      if (refusal === "step_up") { notifyWorkEmailCodeRequired(); setStepUpRequired(true); return; }
+      if (refusal === "unverified") { setStepUpRequired(false); setError(WORK_EMAIL_UNVERIFIED_SENTENCE); return; }
       if (!response.ok) { setInterestsError(typeof payload.error === "string" && payload.error ? payload.error : UNAVAILABLE); return; }
       await loadInterests();
     } catch { setInterestsError(online ? UNAVAILABLE : "You're offline. Connect to withdraw."); }
@@ -404,6 +430,18 @@ function SignedInFindCandidates() {
       <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
         <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalErrorState title="We couldn’t load candidates" body={online ? UNAVAILABLE : "You're offline. Connect to find candidates."} retry={{ label: "Try again", onClick: () => setReloadKey(key => key + 1) }} /></div>
+      </div>
+    );
+  }
+
+  // RSEARCH-viewer-freshness: the person is eligible and their proof is stale. The search opens on this page
+  // once the code lands, so the step-up replaces the surface rather than sitting beside a dead error.
+  if (stepUpRequired) {
+    return (
+      <div data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
+        <p className="mt-2 text-g-body text-g-ink-2">Confirm your work email with a code and the candidate search opens here.</p>
+        <div className="mt-6"><GoalWorkEmailStepUp access={access.access} /></div>
       </div>
     );
   }
