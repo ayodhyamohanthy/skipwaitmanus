@@ -7,7 +7,7 @@
   "lane": "consent-320-band",
   "branch": "agent/queue/consent-320-band",
   "status": "todo",
-  "syncedTo": "D-PENDING",
+  "syncedTo": "D-2027010290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731561",
   "dependsOn": [],
   "epic": "ROADMAP",
   "owns": [
@@ -20,7 +20,7 @@
     "client/src/pages/goal/howItWorksConsentBand.test.tsx",
     "client/src/pages/ask.consentBand.test.tsx",
     "docs/plans/CONSENT-320-band.md",
-    "docs/plans/rows/202701020500-CONSENT-320-band.json"
+    "docs/plans/rows/202701020600-CONSENT-320-band.json"
   ],
   "note": "CEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main 291263d7ac; live web and API 9e48ba8ca3; Chromium probe ~23:45-03:40 UTC; code, tests, rows and open pull requests read. Live (signed out, fresh Chromium context, 320x568, isMobile, no skipwait:cookie-consent, document.fonts.ready + 1.5 s; run twice with identical readings): `/` consent 0,435-320,568 (band 133px), Search BUTTON[data-g-primary] x 250-294 y 413-457 covered 968/1936 px (50%, centre elementFromPoint is the card), input Job title or job link x 50-246 y 413-457 covered 4312/8624 px (50%, centre is the card); `/explore` (/explore?location=India) consent 0,371-320,504 (band 197px; bottom tab bar 0,512-320,568), Search x 42-278 y 384-432 covered 11328/11328 px (100%, centre is the card), City input 580/6960 px (8%); `/how-it-works` consent 0,435-320,568, Find your company x 37-283 y 418-466 covered 7626/11808 px (65%, centre is the card); `/ask` consent 0,371-320,504, job-link input [data-ask-send-field=link] x 33-287 y 425-473 covered 12192/12192 px (100%, centre is the card). Clear in the same run at 320x568: /start Continue x 16-304 y 379-423 vs card 435-568 (0%); /pricing See plans and prices below fold (y 772-820, 0% first paint); at 390x844 the same four routes 0%. Cause: index.css:374 floor max(120px, calc(190px - band), calc(100svh - 416px - band)) = max(120, 57, 19) = 120 at 568 tall with a 133px band; Explore.tsx:518,529,566 collapse top spacing and pay the band but Search still lands at y 384-432 vs card top 371; GoalHowItWorks.tsx:21-33 (pt-10, mt-6, GoalButton mt-3) and Ask.tsx:126,253-269-276 (max-gdesk:pt-6, AskFields job-link GoalTextInput) read --sw-consent-height nowhere (0 matches). Rule: DESIGN.md:130 (check 390x664 and 320x568), DESIGN.md:133 (the cookie notice never covers the primary action), XP-first-experience.md:24, D-430, D-10002. Not covered: no row, packet, decision or open PR names the 320x568 band on these four routes; CONSENT-first-step-band names 320x640/360x640/375x667/390x844 only; PLANS-claim-band (merged PR #8099) covers /plans; open PR #8052 covers /for-companies; START-consent-band and EXPLORE-company-hero-consent-band cover /start and /explore/<slug>."
 }
