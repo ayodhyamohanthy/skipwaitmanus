@@ -31,6 +31,21 @@ import { noShowWarningVerdict, parseNoShowExpectation, verifyNoShowIdentity, typ
 import { ACCEPT_VOUCH_RADIO_SELECTOR, waitForStillBox } from "./acceptStability";
 
 const CAPTURES = path.join("e2e", "devices", ".results");
+
+/**
+ * ARTIFACT-STEP (2 Jan 2027): the measurements used to be written once, at the end of a journey, so a run that was
+ * killed partway - the Android leg is bounded by a 900s budget - left an artifact with screenshots and no numbers, and
+ * the numbers then existed only in the job log, which expires. Every reading a lane reports has to survive the run that
+ * took it, so the current journey's set is written after every step, and a step's first error line is added to it
+ * before the step throws.
+ */
+let currentMeasurements: MeasurementSet | null = null;
+
+async function flushMeasurements(): Promise<void> {
+  if (!currentMeasurements) return;
+  await mkdir(CAPTURES, { recursive: true }).catch(() => {});
+  await writeFile(path.join(CAPTURES, `measurements-${currentMeasurements.device}.json`), JSON.stringify(currentMeasurements, null, 2)).catch(() => {});
+}
 const STEP_TIMEOUT = 45_000;
 
 /**
@@ -157,6 +172,7 @@ export function errorBoundaryNote(diagnostic: string | null | undefined): string
 async function step(page: Page, info: TestInfo, name: string, run: () => Promise<void>): Promise<void> {
   try {
     await run();
+    await flushMeasurements();
   } catch (error) {
     await capture(page, info, name);
     // What the browser saw fail during this step, read before anything else: a request that never answered and a
@@ -177,6 +193,12 @@ async function step(page: Page, info: TestInfo, name: string, run: () => Promise
       .slice(0, 4).join(" | ")).catch(() => "");
     // What the error boundary caught, when the device is looking at the error screen (BUG-8058).
     const boundary = await page.evaluate(() => document.querySelector("[data-goal-wrapper='error']")?.getAttribute("data-error") ?? "").catch(() => "");
+    // ARTIFACT-STEP: the first line of the step's error goes into the artifact before it throws, so a later reader does
+    // not need the job log (which expires) to know what broke and where.
+    const firstLine = String((error as Error)?.message ?? error).split("\n")[0].slice(0, 400);
+    currentMeasurements?.taken.push({ name: `${name}.error`, value: firstLine });
+    currentMeasurements?.taken.push({ name: `${name}.error_url`, value: page.url() });
+    await flushMeasurements();
     throw new Error(`${info.project.name} ${name}: ${(error as Error)?.message ?? error} [device showed: ${seen}]`
       + ` [page build: ${build || "no commit meta on the page"}]`
       + errorBoundaryNote(boundary)
@@ -693,6 +715,7 @@ export async function runAskAndAccept(page: Page, info: TestInfo): Promise<Journ
   // The numbers the benchmarks lane asked for, per device. A measurement that cannot be taken is recorded as
   // unverified and never fails the journey.
   const measured: MeasurementSet = { device: info.project.name, taken: [], unverified: [] };
+  currentMeasurements = measured;
   const collect = async (label: string, take: () => Promise<Measurement[]>) => {
     try {
       for (const entry of await take()) measured.taken.push({ ...entry, name: `${label}.${entry.name}` });
