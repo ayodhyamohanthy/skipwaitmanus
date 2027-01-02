@@ -50,6 +50,8 @@ describe("LANDING_ES (I18N-es-pt-landing wave B)", () => {
     );
     expect(LANDING_ES.global.wordmarks).toEqual(LANDING_EN.global.wordmarks);
     expect(LANDING_ES.global.createAccountLink).toBe("¿Primera vez aquí? Crea una cuenta gratis.");
+    expect(LANDING_ES.global.barLead).toContain("empleado verificado");
+    expect(LANDING_ES.global.createAccountNote).toContain("Inicias sesión para enviar");
     expect(LANDING_ES.steps(LANDING_ES.costCopy)).toHaveLength(3);
     expect(LANDING_ES.trust(LANDING_ES.costCopy)).toHaveLength(3);
     expect(LANDING_ES.fairRules(LANDING_ES.costCopy)).toHaveLength(6);
