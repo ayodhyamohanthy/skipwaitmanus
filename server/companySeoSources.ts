@@ -403,11 +403,18 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
       const source = await deps.catalog.getSource(company.id);
       // No proven board for this company: the check succeeded and there is nothing to list.
       if (!source || source.status === "unverified") return noBoard(company.primaryDomain, company.name, nowMs);
+      const provider = jobCatalogProviderSchema.safeParse(source.provider);
       // JOBS-refused-beats-allowlist (owner, 27 Dec 2026): a board whose host is refused on its own terms is not
       // published here either. The company page states its jobs in plain HTML, so a refusal that only stopped the
       // catalog route would leave the same rows readable to anyone who opened the company page or a crawler.
-      if (refusedSourceHost(source.boardToken)) return noBoard(company.primaryDomain, company.name, nowMs);
-      const provider = jobCatalogProviderSchema.safeParse(source.provider);
+      // COMPANY-seo-refused-reason (owner, 30 Dec 2026): the refusal carries its own reason. "We can't read this job
+      // list yet" was untrue of it - the board is readable and we declined - and it left the page offering a retry
+      // that could only repeat a decision already made.
+      if (refusedSourceHost(source.boardToken)) {
+        return provider.success
+          ? { status: "unavailable", reason: "source_refused", provider: provider.data }
+          : { status: "unavailable", reason: "source_refused" };
+      }
       if (!provider.success) return { status: "unavailable", reason: "unsupported_source" };
       const boardUrls = boardUrlsFor(provider.data, source.boardToken, source.evidenceUrl);
       if (boardUrls.length === 0) return { status: "unavailable", reason: "unsupported_source", provider: provider.data };
@@ -419,6 +426,16 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
           return null;
         }
       };
+      // COMPANY-seo-dead-source (owner, 30 Dec 2026): a dead row is a catalogue judgement, not a fact about the board.
+      // The page's own read decides what it says: a board that answers is listed, and a board that does not says it is
+      // gone rather than "no listed jobs were found in the latest careers-source check", a sentence that claimed a
+      // check a 404 had refused. No retry: the catalogue does not sweep a dead row, so pressing it changes nothing.
+      if (source.status === "dead") {
+        const fresh = await readFreshOnce();
+        if (!fresh) return { status: "unavailable", reason: "source_dead", provider: provider.data };
+        const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
+        return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "source_dead", provider: provider.data };
+      }
       if (source.status === "failing") {
         // Issue #2912: the sync marked this board failing and only retries it hours later, so a page open
         // heals it with the same single guarded read the stale-copy path uses. A failed read stays unavailable.
