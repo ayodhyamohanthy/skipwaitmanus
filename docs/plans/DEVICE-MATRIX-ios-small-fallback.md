@@ -93,4 +93,10 @@ The existing test only covers `resolveDevices([pool[0]])` (`scripts/browserstack
 
 ## Status
 
-- DEVICE-MATRIX-ios-small-fallback: todo — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `2357abec3d`, 1 Jan 2027; packet and row only, no runtime change.
+- DEVICE-MATRIX-ios-small-fallback: in progress — deepseek-v4.1-flash · d97a — 2027-01-02 — branch agent/queue/device-matrix-ios-small-fallback. Registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `2357abec3d`, 1 Jan 2027; packet and row only, no runtime change.
+- Evidence — DEVICE-MATRIX-ios-small-fallback — deepseek-v4.1-flash · d97a — 2027-01-02
+  - Branch agent/queue/device-matrix-ios-small-fallback @ 361e214278, merged with origin/main df10077791
+  - Red first: 3 failing before the fix in scripts/browserstackDevices.test.ts (mixed account-shaped pool returned missing ["ios-small"]; a modern base iPhone was not chosen for ios-small; a no-iPad pool reported ios-small missing as well)
+  - Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest scripts/browserstackDevices.test.ts 17 passed / 0 failed / 0 skipped · build 0
+  - Live: pending — after merge, read the next full-tier device-matrix run on a commit containing the merge (resolved class lines, devices started, ios-small measured or UNAVAILABLE with the provider's words); #8067 stays open unless every class is measured
+  - Left out / follow-ups: none
