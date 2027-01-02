@@ -4,7 +4,7 @@
 // the wallet row already locked (see server/creditLedger.ts); dates come from
 // the JS clock the caller passes in.
 import { and, eq } from "drizzle-orm";
-import { planCreditGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { planCreditGrants, referralRequests, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { BUCKET_SOURCES } from "../shared/creditLedger";
 import { isSandboxSeeker } from "../shared/sandboxRequests";
 import { grantShouldExpire, paidPlanLapsed, planCreditsExpireAt, planCycleAt, planCycleByIndex, planCycleIndexOfKey, walletCycleStart } from "../shared/creditCycles";
@@ -77,6 +77,16 @@ async function isSandboxSeekerTx(tx: LedgerTx, userId: number): Promise<boolean>
 }
 
 /**
+ * FIRST-REQUEST-FREE (owner, 2 Jan 2027): the first referral request on an account needs no card, and from the second
+ * onward a verified card is required exactly as D-1259 says. This is the "never asked" signal, read off the requests
+ * themselves rather than off a flag, so a request created by any path counts and nothing has to remember to set it.
+ */
+async function firstAskNeverMadeTx(tx: LedgerTx, userId: number): Promise<boolean> {
+  const rows = await tx.select({ id: referralRequests.id }).from(referralRequests).where(eq(referralRequests.jobSeekerId, userId)).limit(1);
+  return rows.length === 0;
+}
+
+/**
  * Opens a cycle: grants the plan's credits for it with one plan_grant row. A
  * paid cycle is keyed (subscription, cycle start), so a second grant for the
  * same cycle fails on the unique index instead of paying twice. A Free cycle is
@@ -94,7 +104,21 @@ export async function openCycleTx(tx: LedgerTx, input: { userId: number; role: W
   // never gated here. D-393 (a): the sandbox demo seeker is never gated — it
   // holds no real card by design and has no monthly limit.
   const cardLocked = freeCreditsRequireCardValidation() && !input.subscriptionId && role === "job_seeker" && input.plan === "free" && input.cardValidatedAt == null && !(await isSandboxSeekerTx(tx, userId));
-  if (cardLocked) return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
+  if (cardLocked) {
+    // FIRST-REQUEST-FREE (owner, 2 Jan 2027, reversing the October card check): an account that has never asked opens its
+    // Free cycle with one credit, so the first request needs no card. Everything downstream is untouched - it is an
+    // ordinary plan_grant row, so the spend, the debit row on the request, the withdraw refund and the money audit all run
+    // exactly as they do for a validated account. Nobody gets a second free ask: once a request exists this branch is not
+    // taken again, and the key is per cycle so an unused first ask is re-granted only while the account has still never
+    // asked. The row's referenceType says which grant it is, so the audit can tell it from an ordinary month.
+    if (await firstAskNeverMadeTx(tx, userId)) {
+      const firstAskKey = `first-ask:${userId}:${next.key}`;
+      if (await planGrantRecordedTx(tx, userId, role, firstAskKey)) return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
+      await writeLedgerRow(tx, { userId, role, tokenCount: 1, kind: "plan_grant", source: BUCKET_SOURCES.cycle, sourceCycleKey: next.key, referenceType: "first_request_grant", referenceId: String(userId), idempotencyKey: firstAskKey, monthlyCreditsAfter: 1 });
+      return { monthlyAllowance: 1, monthlyCreditsRemaining: 1, monthlyCycleKey: next.key };
+    }
+    return { monthlyAllowance: 0, monthlyCreditsRemaining: 0, monthlyCycleKey: next.key };
+  }
   if (allowance > 0) {
     const cycleId = input.subscriptionId ? digest(input.subscriptionId, next.startsAt.toISOString()) : digest("free", next.key);
     const idempotencyKey = `plan-cycle:${cycleId}`;

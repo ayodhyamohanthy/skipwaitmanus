@@ -1,16 +1,11 @@
-import {
-  FOUNDING_TERMS,
-  FREE_ALLOWANCE_NO_CARRY_FORWARD,
-  FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
-  FREE_REFERRALS_PER_MONTH,
-  PLAN_FAMILY,
-} from "./planFamily";
+import { FOUNDING_TERMS, PLAN_FAMILY } from "./planFamily";
+import { FREE_ALLOWANCE_LINE } from "./moneyCopy";
 
 /** Presentation only; on: shared/earlyBirdOffer.ts:10, EARLY_BIRD_OFFER_ENABLED = true (OFFER-early-bird-release, D-474), never checkout eligibility. Rollback: set false. */
 export const EARLY_BIRD_OFFER_ENABLED = true;
 export const CLAIM_OFFER_HREF = "/plans?offer=early-bird";
 
-const freeAllowance = `${FREE_REFERRALS_PER_MONTH} free referrals every month at any level${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ", with a verified card" : ""}${FREE_ALLOWANCE_NO_CARRY_FORWARD ? "; no carry-forward" : ""}.`;
+const freeAllowance = FREE_ALLOWANCE_LINE;
 const foundingCaps = PLAN_FAMILY.map(entry =>
   `${entry.label}: ${entry.foundingCap} founding memberships${entry.byApplication ? " (by application)" : ""}`,
 ).join("; ");

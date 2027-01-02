@@ -1,5 +1,5 @@
 {
-  "_source": "measured from CI run 50513603764 (main 26c4178b, 19 Dec 2026): 864 journeys, 598.3 s of test time The six journeys that were in no shard were measured on 29 Dec 2026: agent-ask-draft 4.78s, job-source-dead-status-schema 0.31s and front-door 1.17s from dispatch runs 52525550703 and 52529070085 (shard 1 job, same runner, database and config); device-next-step-reading 5.4s, device-send-clearance 0.9s and typed-field-pending-work 1.2s locally, because those three need no server.",
+  "_source": "measured from CI run 50513603764 (main 26c4178b, 19 Dec 2026): 864 journeys, 598.3 s of test time The six journeys that were in no shard were measured on 29 Dec 2026: agent-ask-draft 4.78s, job-source-dead-status-schema 0.31s and front-door 1.17s from dispatch runs 52525550703 and 52529070085 (shard 1 job, same runner, database and config); device-next-step-reading 5.4s, device-send-clearance 0.9s and typed-field-pending-work 1.2s locally, because those three need no server.. e2e/first-request-free.e2e.ts is an ESTIMATE, not a measurement: three devSignIn + writeAsk + Send journeys, set at 4.0s from agent-ask-draft 4.78s and device-auto-prompt 5.27s because it has not run anywhere yet. Replace it with the first real CI reading.",
   "secondsByFile": {
     "e2e/admin-ops-width.e2e.ts": 6.9,
     "e2e/agent-payment-grants-migration.e2e.ts": 2.56,
@@ -132,10 +132,11 @@
     "e2e/typed-field-pending-work.e2e.ts": 1.2,
     "e2e/front-door.e2e.ts": 1.17,
     "e2e/outcome-capture-wire.e2e.ts": 13,
-    "e2e/refer-inbox-home-stepup.e2e.ts": 6
+    "e2e/refer-inbox-home-stepup.e2e.ts": 6,
+    "e2e/first-request-free.e2e.ts": 4.0
   },
   "_unmeasured": [
-    "e2e/release-captures.e2e.ts \u2014 not exercised in the measured run (skipped there); given the median so it still lands in a shard",
+    "e2e/release-captures.e2e.ts — not exercised in the measured run (skipped there); given the median so it still lands in a shard",
     "e2e/breakage-watch.e2e.ts - added 29 Dec 2026 with the APIRequestContext guard fix; 2 s is an estimate until the next measured run",
     "e2e/refer-inbox-home-stepup.e2e.ts - added 1 Jan 2027 for REFER-inbox-home-stepup; 6 s is an estimate until the next measured run"
   ]
