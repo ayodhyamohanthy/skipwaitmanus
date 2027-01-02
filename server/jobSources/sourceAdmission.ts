@@ -376,6 +376,19 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
+  // JOBS-crawl-delay: api.recruitee.com answers `Disallow: /` to every agent - measured 2 Jan 2027,
+  // HTTP 200, 26 bytes, "User-agent: *" then "Disallow: /". Nothing reads it today: the recruitee reader builds its feed
+  // from the tenant's own host, `https://<token>.recruitee.com/api/offers/` (careerBoards.ts:34 and :117-120), and three
+  // tenants checked the same day (aedifion, axi, all4running) answer with `Disallow: /v/` only, so /api/offers/ is
+  // allowed there. The entry is not dead code and must not be removed as such: it is here so that a future change to the
+  // reader cannot start calling a host that disallows us without anyone noticing.
+  {
+    host: "api.recruitee.com",
+    kind: "terms",
+    reason: "api.recruitee.com answers robots.txt `User-agent: * / Disallow: /`; the recruitee reader uses the per-tenant host <token>.recruitee.com instead, so this guards a host we do not call today",
+    evidenceUrl: "https://api.recruitee.com/robots.txt",
+    measured: "2027-01-02",
+  },
   // JOBS-terms-withdrawal (owner, 29 Dec 2026): myworkdaysite.com is the same vendor under a second hostname, and the
   // reasoning that withdrew the class - Workday's terms on extraction, copying and public display - reads identically
   // here. Found on Snap's posting record, whose apply target is wd1.myworkdaysite.com: nothing reads it today, but a

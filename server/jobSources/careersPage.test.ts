@@ -171,12 +171,22 @@ describe("hosts whose own terms or bot protection rule out reading them", () => 
   it("names the evidence for every entry, so the refusal can be checked and withdrawn when it changes", () => {
     for (const entry of REFUSED_CAREER_HOSTS) {
       expect(entry.evidenceUrl).toMatch(/^https:\/\//);
-      expect(entry.measured).toMatch(/^2026-\d{2}-\d{2}$/);
+      // Repaired, not loosened (2 Jan 2027): this pinned the year 2026, which was the year the assertion was written
+      // rather than the invariant it meant - every refusal carries the date it was really measured on. It now requires
+      // an ISO date, one that exists in the calendar, and one that is not in the future, which is stricter than before
+      // and cannot be satisfied by inventing a date.
+      expect(entry.measured).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const measuredAt = Date.parse(`${entry.measured}T00:00:00.000Z`);
+      expect(Number.isNaN(measuredAt)).toBe(false);
+      expect(new Date(measuredAt).toISOString().slice(0, 10)).toBe(entry.measured);
+      expect(measuredAt).toBeLessThanOrEqual(Date.now());
       expect(entry.reason.length).toBeGreaterThan(40);
     }
     // The set is asserted exactly on purpose: a refusal list that grows should fail here loudly rather than drift.
     // myworkdaysite.com joined it on 29 Dec 2026 - Workday's site-builder hostname, the same vendor under a second
-    // domain, found on Snap's posting record while nothing reads it. See JOBS-terms-withdrawal in sourceAdmission.ts.
-    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["hcltech.com", "jobs.sap.com", "myworkdaysite.com", "wipro.com"]);
+    // domain, found on Snap's posting record while nothing reads it. api.recruitee.com joined it on 2 Jan 2027 - it
+    // answers Disallow: / to every agent, and the recruitee reader uses the per-tenant host instead. See
+    // JOBS-terms-withdrawal and JOBS-crawl-delay in sourceAdmission.ts.
+    expect(REFUSED_CAREER_HOSTS.map(entry => entry.host).sort()).toEqual(["api.recruitee.com", "hcltech.com", "jobs.sap.com", "myworkdaysite.com", "wipro.com"]);
   });
 });
