@@ -1,6 +1,6 @@
 # MONEY-check-banded-snapshot
 
-Registration only, 2 January 2027. Tier 2, ROADMAP. The matching decision is registered alongside this packet; its id is assigned at landing. Branch `agent/queue/money-check-banded-snapshot`. Depends on `MONEY-check-invite-rewards` (#8221), which currently owns the same module.
+Registration only, 2 January 2027. Tier 2, ROADMAP. The matching decision is registered alongside this packet; its id is assigned at landing. Branch `agent/queue/money-check-banded-snapshot`. No output dependency. Coordinate and integrate the shared module with `MONEY-check-invite-rewards` (#8221); D-314/D-315 permits separate worktrees in parallel.
 
 The daily money check must compare one committed state. An atomic purchase between its balance and ledger reads must not look like lost referrals.
 
@@ -16,7 +16,7 @@ The temporary probe transpiles the actual function in memory, substitutes SELECT
 | Atomic purchase after balance capture | 1 / 1 | 1 false mismatch | 0 |
 | After purchase | 1 / 1 | 0 | 0 |
 
-The interleaved finding reads captured balance 0 against ledger expectation 1. A regression assertion expecting zero fails on the pinned source. Reproduce this with the normal module test harness; the scratch transpilation probe is evidence, not the final test design. Production frequency and financial impact are unmeasured.
+The interleaved finding reads captured balance 0 against ledger expectation 1. A regression assertion expecting zero fails on the pinned source. Three consecutive runs returned identical results for all three schedules. Reproduce this with the normal module test harness; the scratch transpilation probe is evidence, not the final test design. Production frequency and financial impact are unmeasured.
 
 Coverage set: 2,168 row JSON files, 922 decision files, 1,504 root packet Markdown files and all 189 open PRs with complete changed-file lists. #8221 adds the invite-reward slice; #3588 changes housekeeping; neither changes banded snapshot consistency. #8284's refund-bucket accounting repair is separate and must remain compatible. Existing `dailyMoneyCheck.banded.test.ts` has 17 static cases with no concurrent-read assertion.
 
