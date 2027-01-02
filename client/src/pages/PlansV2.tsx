@@ -121,7 +121,7 @@ function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSale
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">Free</h2>
       <p className="mt-1 text-g-badge text-g-ink-2 gdesk:text-g-small">
-        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · "no card for your first request"
+        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · no card for your first request
       </p>
       <p className="mt-1.5 border-t border-g-hairline pt-1.5 text-g-badge text-g-ink-2">
         Your first referral request is free.

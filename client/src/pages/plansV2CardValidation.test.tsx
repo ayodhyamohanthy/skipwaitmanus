@@ -32,7 +32,7 @@ const summaryPath = "/api/credits/summary?role=job_seeker";
 const validationPath = "/api/chargebee/card-validation";
 const freeCard = () => within(screen.getByRole("region", { name: "Free" }));
 const validate = { name: "Validate your card" };
-const start = { name: "Start with 3 free" };
+const start = { name: "Start with your first request free" };
 
 function renderPlans(sales?: BandedSales, client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })) {
   return render(<PlansV2 book="INR" sales={sales} />, {
