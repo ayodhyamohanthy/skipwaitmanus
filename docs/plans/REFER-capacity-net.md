@@ -48,4 +48,4 @@ The full evidence is in the decision, recorded on origin/main `291263d7ac` (2 Ja
 
 ## Status
 
-- REFER-capacity-net: registered by CEO review (D-085, D-515 stand-in, the referrer journey sign-in/review/accept focus) on `docs/ceo-review-refer-capacity-net-20270102`. `todo`, no claim or build yet.
+- REFER-capacity-net: done — 2e5e0880a6 — DeepSeek · de6b — 2027-01-02 — branch agent/queue/refer-capacity-net — dropped connections in the Setup & capacity read/save (capacitySettingsData.ts authedJson) now say "Unable to reach the server. Please check your connection and try again." (or "You are currently offline. Check your connection and try again." when offline) instead of the browser's raw "Failed to fetch" / "Load failed"; server-sent refusals and the 403 work-email step-up are unchanged. Red-first client/src/components/referrer/capacitySettings.network.test.tsx 5/5 and existing capacitySettings.test.tsx 10/10 pass; referrer component suites 7 files / 84 tests; pnpm check, pnpm build, design-token audit, migration lint and deploy-trigger checks green.
