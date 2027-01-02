@@ -7676,7 +7676,7 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 
 export async function getRevenueSummary() {
   const db = await getDb();
-  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
+  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), employer: summarizeEmployerRevenue([]), recordedAt: new Date() };
   // ADMIN-revenue-legacy-site (D-1550): the legacy credited and refunded totals follow the same billing-site rule
   // as the banded block below; an unstamped older row (billingSite IS NULL) still counts in either site.
   const onBillingSite = or(isNull(paymentFulfillments.billingSite), eq(paymentFulfillments.billingSite, resolveBillingEnvironment()));
@@ -7688,12 +7688,52 @@ export async function getRevenueSummary() {
   // D-393 (4): only intents on this process's billing site count as real revenue; a TEST-site purchase
   // (the reviewer demo account's) never reaches the live totals.
   const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.status, "fulfilled"), eq(bandedCheckoutIntents.site, resolveBillingEnvironment()))).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
+  // ADMIN-revenue-employer: the live Razorpay employer unlock-credit slice settles into employerPaymentFulfillments
+  // (fulfillUnlockCreditPurchase). Credited rows are settled revenue and refundedAmount is the cumulative recorded
+  // refund; rows in creating, pending, processing, requires_review, expired or canceled are not revenue and never count.
+  // Aggregate only: pack, currency, total and count.
+  const employerRows = await db.select({ pack: employerPaymentFulfillments.pack, currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.amount})`, count: count() }).from(employerPaymentFulfillments).where(eq(employerPaymentFulfillments.status, "credited")).groupBy(employerPaymentFulfillments.pack, employerPaymentFulfillments.currency);
+  const employerRefundRows = await db.select({ currency: employerPaymentFulfillments.currency, totalAmount: sql<number>`sum(${employerPaymentFulfillments.refundedAmount})`, count: count() }).from(employerPaymentFulfillments).where(and(eq(employerPaymentFulfillments.status, "credited"), gt(employerPaymentFulfillments.refundedAmount, 0))).groupBy(employerPaymentFulfillments.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
     agg.totalAmount += Number(row.totalAmount ?? 0); agg.count += Number(row.count ?? 0); byCurrency.set(row.currency, agg);
   }
-  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), recordedAt: new Date() };
+  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), employer: summarizeEmployerRevenue(employerRows, employerRefundRows), recordedAt: new Date() };
+}
+
+export type EmployerRevenueSummary = {
+  totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+  byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }>;
+  refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>;
+};
+
+/**
+ * ADMIN-revenue-employer: aggregate the live Razorpay employer unlock-credit payments. `rows` are the
+ * credited employerPaymentFulfillments grouped by pack and currency (sum(amount), count); `refundRows`
+ * are the credited rows with refundedAmount > 0 grouped by currency (sum(refundedAmount), count).
+ * Totals only, no person, order, receipt or payment id. Sorted for a stable answer: currency, then
+ * pack (starter, growth, scale, then any other by name).
+ */
+export function summarizeEmployerRevenue(
+  rows: ReadonlyArray<{ pack: string; currency: string; totalAmount: number | string | null; count: number | string | null }>,
+  refundRows: ReadonlyArray<{ currency: string; totalAmount: number | string | null; count: number | string | null }> = [],
+): EmployerRevenueSummary {
+  const totalsByCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
+  const byPack: Array<{ pack: string; currency: string; totalAmount: number; count: number }> = [];
+  for (const row of rows) {
+    const totalAmount = Number(row.totalAmount ?? 0);
+    const count = Number(row.count ?? 0);
+    const currency = totalsByCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
+    currency.totalAmount += totalAmount; currency.count += count; totalsByCurrency.set(row.currency, currency);
+    byPack.push({ pack: row.pack, currency: row.currency, totalAmount, count });
+  }
+  const packOrder = (pack: string) => (pack === "starter" ? 0 : pack === "growth" ? 1 : pack === "scale" ? 2 : 3);
+  return {
+    totalsByCurrency: Array.from(totalsByCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency)),
+    byPack: byPack.sort((a, b) => a.currency.localeCompare(b.currency) || packOrder(a.pack) - packOrder(b.pack) || a.pack.localeCompare(b.pack)),
+    refundedTotalByCurrency: refundRows.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })).sort((a, b) => a.currency.localeCompare(b.currency)),
+  };
 }
 
 /**
