@@ -5196,8 +5196,10 @@ export async function getReferralFlowHealth() {
     // D-40000000000: the seeker's account email joins the same scope for the operator-domain check.
     db.select({ id: referralRequests.id, jobSeekerId: referralRequests.jobSeekerId, status: referralRequests.status, coverageVisibleAt: referralRequests.coverageVisibleAt, createdAt: referralRequests.createdAt, companyDomain: jobs.company, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
       .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(gte(referralRequests.createdAt, activationSince), ...notSandbox)),
-    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt })
-      .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, activationSince)),
+    // FUNNEL-ref-scope: the actor's joined account scope, so an admin-role, suspended or
+    // operator-domain actor's transition adds nothing to Seen, Accepted or Referred.
+    db.select({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, createdAt: referralTransitionEvents.createdAt, actorUserId: referralTransitionEvents.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(referralTransitionEvents).leftJoin(users, eq(users.id, referralTransitionEvents.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(gte(referralTransitionEvents.createdAt, activationSince)),
     // D-1483: every successful sign-in event and draft save in the 30-day window, paged by keyset
     // instead of the newest 5,000 rows.
     readActivationAuthEventsSince(db, activationSince),
@@ -5205,8 +5207,9 @@ export async function getReferralFlowHealth() {
     readActivationDraftSavesSince(db, activationSince),
     // D-1405: verified-employee-guarded referrer views of requests in the funnel window, so "Seen by a
     // verified referrer" counts an actual referrer view rather than visibility (`coverageVisibleAt`).
-    db.selectDistinct({ resourceId: operationalActivityLogs.resourceId })
-      .from(operationalActivityLogs)
+    // FUNNEL-ref-scope: joined to the viewer's account scope, so an excluded viewer adds nothing.
+    db.select({ resourceId: operationalActivityLogs.resourceId, actorUserId: operationalActivityLogs.actorUserId, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended, email: users.email })
+      .from(operationalActivityLogs).leftJoin(users, eq(users.id, operationalActivityLogs.actorUserId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
       .where(and(inArray(operationalActivityLogs.action, ["company_referral.preview_viewed", "company_referral.claimed_detail_viewed"]), eq(operationalActivityLogs.outcome, "success"), eq(operationalActivityLogs.resourceType, "referral_request"), gte(operationalActivityLogs.createdAt, activationSince))),
     // D-712 (D-393 (a)): the two fixed sandbox accounts' ids, so their auth events never count in either funnel.
     db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.email, [SANDBOX_SEEKER_EMAIL, SANDBOX_REFERRER_EMAIL])),
@@ -5231,9 +5234,18 @@ export async function getReferralFlowHealth() {
     .catch(() => null);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-1405: only positive safe integers are request ids; anything else in resourceId is ignored.
-  const viewedRequestIds = activationRequestViews
-    .map(row => (row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN))
-    .filter(id => Number.isSafeInteger(id) && id > 0);
+  // FUNNEL-ref-scope (D-054, D-1405, D-807, D-1000000000, D-40000000000): each view row carries its
+  // viewer's account scope so the builder drops admin-role, suspended and operator-domain actors.
+  const requestViews = activationRequestViews
+    .map(row => ({
+      requestId: row.resourceId !== null && /^\d+$/.test(row.resourceId) ? Number(row.resourceId) : NaN,
+      actorUserId: row.actorUserId,
+      role: row.role,
+      userSuspended: row.userSuspended,
+      personSuspended: row.personSuspended,
+      email: row.email,
+    }))
+    .filter(row => Number.isSafeInteger(row.requestId) && row.requestId > 0);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
   // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
   // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
@@ -5253,7 +5265,7 @@ export async function getReferralFlowHealth() {
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(withoutSandboxAuthEvents(codeEvents, sandboxFunnelFilter), nowMs),
-    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, viewedRequestIds }),
+    activationFunnel: buildActivationFunnel({ windowDays: DEFAULT_ACTIVATION_FUNNEL_DAYS, nowMs, sandboxSeekerId, operatorDomains: operatorDomains(), requests: activationRequests, transitions: activationTransitions, authEvents: withoutSandboxAuthEvents(activationAuthEvents, sandboxFunnelFilter), visitCounts: funnelVisitRows, draftSaves: activationDraftSaves, requestViews }),
     supplyRewardShare,
   };
 }
@@ -6698,7 +6710,8 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     // D-956: match the joiner's work-email domain against the invitation company's listed domain family.
     const invitationFamily = invitation.inviterUserId === joinerUserId ? undefined : await resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain);
     if (!invitationFamily?.domains.includes(workEmailDomain)) {
-      await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
+      // REFER-coverage-invite-burn: a self or wrong-domain attempt is refused without burning the invitation,
+      // so a forwarded link opened at another company leaves it active for the rightful colleague.
       return { rewarded: false as const, reason: "ineligible" as const };
     }
     if (SUPPLY_REWARD_V2_ENABLED) {

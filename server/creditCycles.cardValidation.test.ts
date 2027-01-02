@@ -119,3 +119,68 @@ describe("Free cycle open requires a validated card under FREE_CREDITS_REQUIRE_C
     expect(planGrants()).toHaveLength(0);
   });
 });
+
+// BUG-7875: on 1 Jan 2027 the calendar month rolled while the D-1259 gate was on and the fixed D-393 sandbox seeker
+// (seeker@reviewer.skipwait.me) has no validated card, so its free cycle opened locked (allowance 0, remaining 0).
+// The live QA wallet preflight refused it ("Offline journey could not complete", "free-only wallet"). The sandbox
+// seeker has no monthly limit and no real card by design (D-393 (a), D-065), so the gate never locks its cycle.
+describe("the D-393 sandbox seeker is never card-locked (BUG-7875)", () => {
+  const SANDBOX_EMAIL = "seeker@reviewer.skipwait.me";
+  const sandboxUser = [{ id: SEEKER, email: SANDBOX_EMAIL }];
+
+  it("opens its free cycle with the 3-credit allowance and one plan_grant row while the switch is on and it has no validated card", async () => {
+    fixture.reset({ wallets: [], txns: [], users: sandboxUser });
+    await ensureTokenWallet(SEEKER, "job_seeker");
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-10", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(1);
+    expect(planGrants()[0]).toMatchObject({ tokenCount: 3, sourceCycleKey: "2026-10" });
+  });
+
+  it("a monthly roll for the sandbox seeker's demo-test banded wallet grants the new free month once", async () => {
+    fixture.reset({
+      wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-10", monthlyAllowance: 3, monthlyCreditsRemaining: 3 })],
+      txns: [{ id: 1, userId: SEEKER, kind: "plan_grant", tokenCount: 3, sourceCycleKey: "2026-10" }],
+      users: sandboxUser,
+    });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-11-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-11", monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants().map(row => row.sourceCycleKey)).toEqual(["2026-10", "2026-11"]);
+  });
+
+  it("heals the sandbox seeker's current locked calendar month once with the ordinary plan_grant row", async () => {
+    fixture.reset({
+      wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })],
+      txns: [],
+      users: sandboxUser,
+    });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(1);
+    expect(planGrants()[0].idempotencyKey).toMatch(/^plan-cycle:/);
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:06:00Z"))).toEqual({ changed: false });
+    expect(planGrants()).toHaveLength(1);
+    expect(db.wallets[0]).toMatchObject({ monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+  });
+
+  it("heals a Free-plan sandbox seeker's locked current month too", async () => {
+    fixture.reset({
+      wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })],
+      txns: [],
+      users: sandboxUser,
+    });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: true });
+    expect(db.wallets[0]).toMatchObject({ monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
+    expect(planGrants()).toHaveLength(1);
+  });
+
+  it("leaves a real seeker locked on the same cycle and banded plan", async () => {
+    fixture.reset({
+      wallets: [freeWallet({ plan: "early_to_mid", monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })],
+      txns: [],
+      users: [{ id: SEEKER, email: "person@example.test" }],
+    });
+    expect(await reconcileSeekerCredits(SEEKER, at("2026-10-06T00:05:00Z"))).toEqual({ changed: false });
+    expect(db.wallets[0]).toMatchObject({ monthlyAllowance: 0, monthlyCreditsRemaining: 0 });
+    expect(planGrants()).toHaveLength(0);
+  });
+});

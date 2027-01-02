@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { referralStatuses } from "@shared/referral";
-import { askingListSchema, askingThread, buildInboxThreads, companyIdentity, fetchReferringRows, fetchReferringRowsWithVerdict, filterInboxThreads, kitStatusFor, referringListSchema, referringThread, timeAgo, type AskingRow, type ReferringRow } from "./inboxThreads";
+import { askingListSchema, askingThread, buildInboxThreads, companyIdentity, fetchAskingRows, fetchReferringRows, fetchReferringRowsWithVerdict, filterInboxThreads, kitStatusFor, referringListSchema, referringThread, timeAgo, type AskingRow, type ReferringRow } from "./inboxThreads";
 
 const NOW = Date.parse("2026-10-08T04:30:00.000Z");
 // Rows carry the server company directory's name and initials (GET /mine, /inbox).
@@ -151,5 +151,42 @@ describe("referring rows with saved pending asks", () => {
       "/api/company-referrals/inbox?scope=completed",
       "/api/company-referrals/inbox?scope=saved",
     ].sort());
+  });
+});
+
+// REFER-inbox-impact-net (red first): every inbox list read names a dropped connection in plain words, never the
+// browser's raw "Failed to fetch" / "Load failed"; a server refusal keeps its own message and an abort stays an abort.
+describe("inbox list reads on a dropped connection", () => {
+  const OFFLINE = "You are currently offline. Check your connection and try again.";
+  const NETWORK = "Unable to reach the server. Please check your connection and try again.";
+  const token = async () => "t";
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("names Chrome's and Safari's dropped connection in plain words on the asking list", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(fetchAskingRows(token)).rejects.toThrow(NETWORK);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Load failed"); }));
+    await expect(fetchAskingRows(token)).rejects.toThrow(NETWORK);
+  });
+
+  it("says offline when the browser reports no connection", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(fetchAskingRows(token)).rejects.toThrow(OFFLINE);
+  });
+
+  it("names a dropped connection on the referring lists too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(fetchReferringRows(token)).rejects.toThrow(NETWORK);
+  });
+
+  it("keeps a server refusal's own message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Requests unavailable" }), { status: 503, headers: { "content-type": "application/json" } })));
+    await expect(fetchAskingRows(token)).rejects.toThrow("Requests unavailable");
+  });
+
+  it("leaves an abort as an abort", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("The operation was aborted.", "AbortError"); }));
+    await expect(fetchAskingRows(token)).rejects.toMatchObject({ name: "AbortError" });
   });
 });

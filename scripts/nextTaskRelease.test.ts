@@ -7,8 +7,12 @@ import { releaseLights } from "./nextTaskReleaseCore.mjs";
 const SHA = "a".repeat(40), API = "b".repeat(40), OLD = "c".repeat(40);
 const NOW = Date.parse("2026-11-20T08:00:00Z");
 const run = (conclusion = "success") => ({ head_sha: SHA, status: "completed", conclusion });
+const requiredChecks = (overrides: Record<string, string> = {}) => [
+  "typecheck", "unit + component + route tests", "production build", "Analyze (javascript-typescript)",
+].map(name => ({ name, status: "completed", conclusion: overrides[name] ?? "success" }));
 const evidence = () => ({
   mainCi: { state: "green", sha: SHA }, checks: run(), landed: "green",
+  requiredChecks: requiredChecks(), failedNonRequired: [],
   deployApi: run(), deployWeb: run(), expectedApi: API, expectedWeb: SHA,
   liveApi: API, liveWeb: SHA, verified: { state: "success", sha: SHA },
   downIssues: [], incidents: [], jobs: { ok: true },
@@ -38,12 +42,33 @@ describe("D-212 release lights are evidence, never guesses", () => {
   });
 
   it.each([
-    [1, { mainCi: { state: "red", sha: SHA } }], [2, { checks: run("failure") }], [3, { landed: "red" }],
+    [1, { mainCi: { state: "red", sha: SHA } }], [2, { requiredChecks: requiredChecks({ typecheck: "failure" }) }], [3, { landed: "red" }],
     [4, { deployApi: run("failure") }], [4, { deployWeb: run("failure") }],
     [5, { verified: { state: "failure", sha: SHA } }], [5, { liveApi: OLD, liveApiIsAncestor: false }], [5, { liveWeb: OLD }],
     [6, { downIssues: [{ number: 7 }] }], [6, { jobs: { ok: false } }], [7, { incidents: [{ number: 8 }] }],
   ])("classifies light %s red from its own failed evidence", (number, extra) => {
     expect(lights(extra).lights.find(l => l.number === number)?.state).toBe("red");
+  });
+
+  it("REL-light2: light 2 is green with a note when the required checks passed and a non-required job failed", () => {
+    const failed = "queue checks (no two pull requests claim the same decision id)";
+    const result = lights({ requiredChecks: requiredChecks(), failedNonRequired: [failed] });
+    expect(result.lights[1]).toMatchObject({ label: "Required CI", state: "green" });
+    expect(result.lights[1].detail).toContain(`required checks green; non-required failed: ${failed}`);
+  });
+
+  it.each([
+    ["a failed required check", requiredChecks({ typecheck: "failure" }), "red"],
+    ["a timed-out required check", [{ name: "production build", status: "completed", conclusion: "timed_out" }], "red"],
+    ["a pending required check", [{ name: "typecheck", status: "in_progress", conclusion: null }], "unknown"],
+    ["a missing required check", [], "unknown"],
+  ])("REL-light2: %s sets light 2 %s", (_why, requiredChecks, expected) => {
+    expect(lights({ requiredChecks }).lights[1].state).toBe(expected);
+  });
+
+  it("REL-light2: an unreadable required-check read is unknown, not red from the workflow conclusion", () => {
+    const result = lights({ checks: run("failure"), requiredChecks: null, failedNonRequired: null });
+    expect(result.lights[1].state).toBe("unknown");
   });
 
   const rollout = { liveApi: OLD, liveApiIsAncestor: true, now: NOW };

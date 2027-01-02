@@ -18,6 +18,7 @@ import {
   type ActivationFunnelDraftSaveRow,
   type ActivationFunnelRequestRow,
   type ActivationFunnelTransitionRow,
+  type ActivationFunnelViewRow,
   type ActivationFunnelVisitRow,
 } from "./activationFunnel";
 import { registerPrivateReferralRoutes } from "../server/privateReferralRoutes";
@@ -984,5 +985,82 @@ describe("activation funnel drawer counter steps (ADMIN-funnel-drawer-counters, 
       ...measured,
       drawerCounts: { measured: true, steps: [{ key: "landing_link_valid", count: 1, bySource: [], byDevice: [] }] },
     }).success).toBe(false);
+  });
+});
+
+// FUNNEL-ref-scope (D-054, D-1405, D-807, D-1000000000, D-40000000000): Seen, Accepted and
+// Referred count the same market-only actor population as the request, sign-in and draft cohorts:
+// a view activity row or transition event taken by an admin-role, suspended or operator-domain
+// account adds nothing; a normal actor or an actor-less row counts as today.
+describe("activation funnel referrer actor scope (FUNNEL-ref-scope)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const scopedTransition = (overrides: Partial<ActivationFunnelTransitionRow> = {}): ActivationFunnelTransitionRow => ({
+    ...transition({ referralRequestId: 1, action: "claim", resultingStatus: "pending" }),
+    actorUserId: 11, role: "job_seeker", userSuspended: false, personSuspended: false, email: "referrer@acme.com",
+    ...overrides,
+  });
+  const view = (overrides: Partial<ActivationFunnelViewRow> = {}): ActivationFunnelViewRow => ({
+    requestId: 1, actorUserId: 11, role: "job_seeker", userSuspended: false, personSuspended: false, email: "referrer@acme.com",
+    ...overrides,
+  });
+  const counts = (input: Partial<Parameters<typeof buildActivationFunnel>[0]>) => {
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [], transitions: [], authEvents: [], ...input });
+    return Object.fromEntries(funnel.steps.map(step => [step.key, step.count]));
+  };
+
+  it("excludes admin-role, suspended-user, suspended-person and operator-domain actors from Seen, Accepted and Referred", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) }), requestRow({ id: 2, coverageVisibleAt: at(1) }), requestRow({ id: 3, coverageVisibleAt: at(1) })];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      scopedTransition({ referralRequestId: 1, action: "claim", role: "admin" }),
+      scopedTransition({ referralRequestId: 1, action: "approve", resultingStatus: "approved", userSuspended: true }),
+      scopedTransition({ referralRequestId: 2, action: "approve", resultingStatus: "approved", personSuspended: true }),
+      scopedTransition({ referralRequestId: 2, action: "approve", resultingStatus: "approved", email: "ops@skipwait.me" }),
+      scopedTransition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made", role: "admin" }),
+      scopedTransition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made", email: "qa@reviewer.skipwait.me" }),
+      scopedTransition({ referralRequestId: 3, action: "seeker_confirmed_referred", resultingStatus: "intro_made", userSuspended: true }),
+    ];
+    const c = counts({ operatorDomains: operator, requests, transitions });
+    expect(c.seen_by_referrer).toBe(0);
+    expect(c.accepted).toBe(0);
+    expect(c.referred).toBe(0);
+  });
+
+  it("counts the same transitions by a normal actor or with no actor as today", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) }), requestRow({ id: 2, coverageVisibleAt: at(1) })];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      scopedTransition({ referralRequestId: 1, action: "claim" }),
+      scopedTransition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
+      scopedTransition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      { ...transition({ referralRequestId: 2, action: "claim", resultingStatus: "pending" }), actorUserId: null },
+      { ...transition({ referralRequestId: 2, action: "approve", resultingStatus: "approved" }), actorUserId: null },
+      { ...transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }), actorUserId: null },
+    ];
+    const c = counts({ operatorDomains: operator, requests, transitions });
+    expect(c.seen_by_referrer).toBe(2);
+    expect(c.accepted).toBe(2);
+    expect(c.referred).toBe(2);
+  });
+
+  it("adds a view row to Seen only when its actor is market or absent", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) }), requestRow({ id: 2, coverageVisibleAt: at(1) }), requestRow({ id: 3, coverageVisibleAt: at(1) })];
+    const requestViews: ActivationFunnelViewRow[] = [
+      view({ requestId: 1, role: "admin" }),
+      view({ requestId: 1, userSuspended: true }),
+      view({ requestId: 1, personSuspended: true }),
+      view({ requestId: 1, email: "ops@skipwait.me" }),
+      view({ requestId: 2 }),
+      view({ requestId: 3, actorUserId: null, role: null, userSuspended: null, personSuspended: null, email: null }),
+    ];
+    expect(counts({ operatorDomains: operator, requests, requestViews }).seen_by_referrer).toBe(2);
+  });
+
+  it("keeps viewedRequestIds counting as today and ignores invalid view request ids", () => {
+    const requests = [requestRow({ id: 1, coverageVisibleAt: at(1) })];
+    const requestViews: ActivationFunnelViewRow[] = [
+      view({ requestId: 0 }), view({ requestId: -1 }), view({ requestId: 1.5 }), view({ requestId: Number.MAX_SAFE_INTEGER + 1 }),
+      view({ requestId: 99 }),
+    ];
+    expect(counts({ operatorDomains: operator, requests, requestViews }).seen_by_referrer).toBe(0);
+    expect(counts({ operatorDomains: operator, requests, viewedRequestIds: [1] }).seen_by_referrer).toBe(1);
   });
 });

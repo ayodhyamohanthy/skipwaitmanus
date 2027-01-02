@@ -171,6 +171,23 @@ export type ActivationFunnelTransitionRow = {
   action: string;
   resultingStatus: string;
   createdAt: Date | string;
+  /** FUNNEL-ref-scope: the actor's joined account scope, as on sign-in and draft rows. */
+  actorUserId?: number | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  /** Read only for the operator-domain check. */
+  email?: string | null;
+};
+/** FUNNEL-ref-scope: one referrer view activity row joined to the viewer account's scope. */
+export type ActivationFunnelViewRow = {
+  requestId: number;
+  actorUserId?: number | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  /** Read only for the operator-domain check. */
+  email?: string | null;
 };
 export type ActivationFunnelAuthEventRow = {
   action: string;
@@ -218,6 +235,8 @@ export type ActivationFunnelInput = {
   draftSaves?: readonly ActivationFunnelDraftSaveRow[] | null;
   /** D-1405: distinct cohort request ids a referrer opened (view activity rows), counts only. */
   viewedRequestIds?: readonly number[];
+  /** FUNNEL-ref-scope: the same view activity rows with the viewer's joined account scope. */
+  requestViews?: readonly ActivationFunnelViewRow[];
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
@@ -289,6 +308,22 @@ export function isOperatorAccountEmail(email: string | null | undefined, operato
     const operator = entry.trim().toLowerCase();
     return operator.length > 0 && (domain === operator || domain.endsWith(`.${operator}`));
   });
+}
+
+type FunnelActorScopeRow = {
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+  email?: string | null;
+};
+
+/**
+ * FUNNEL-ref-scope (D-807, D-1000000000, D-40000000000): the same real-seeker account scope as
+ * the request, sign-in and draft cohorts — an admin-role account, a suspended user or canonical
+ * person, or an operator-domain address is never a market referrer either.
+ */
+export function isExcludedFunnelActor(row: FunnelActorScopeRow, operatorDomains: readonly string[]): boolean {
+  return !isDemandEligibleSeeker(row) || isOperatorAccountEmail(row.email, operatorDomains);
 }
 
 /**
@@ -368,8 +403,18 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   for (const id of input.viewedRequestIds ?? []) {
     if (Number.isSafeInteger(id) && id > 0 && requestIds.has(id)) seenIds.add(id);
   }
+  // FUNNEL-ref-scope: a view by an admin-role, suspended or operator-domain account never counts
+  // as a market referrer seeing the ask; an actor-less view row counts as today.
+  for (const view of input.requestViews ?? []) {
+    if (!Number.isSafeInteger(view.requestId) || view.requestId <= 0 || !requestIds.has(view.requestId)) continue;
+    if (view.actorUserId != null && isExcludedFunnelActor(view, operatorDomainList)) continue;
+    seenIds.add(view.requestId);
+  }
   for (const transition of input.transitions) {
     if (!requestIds.has(transition.referralRequestId) || !inWindow(transition.createdAt)) continue;
+    // FUNNEL-ref-scope: a transition taken by an excluded account adds nothing to Seen, Accepted or
+    // Referred; a transition with no actor account counts as today.
+    if (transition.actorUserId != null && isExcludedFunnelActor(transition, operatorDomainList)) continue;
     if (SEEN_REFERRER_ACTION_SET.has(transition.action)) seenIds.add(transition.referralRequestId);
     if ((transition.action === "approve" || transition.action === "review") && transition.resultingStatus === "approved") acceptedIds.add(transition.referralRequestId);
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);

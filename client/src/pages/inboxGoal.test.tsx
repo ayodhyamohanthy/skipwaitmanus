@@ -252,6 +252,20 @@ describe("goal inbox", () => {
     expect(screen.queryByText(/We couldn't load your inbox/)).toBeNull();
   });
 
+  it("names a dropped connection on one source in plain words and keeps the loaded rows", async () => {
+    // REFER-inbox-impact-net (red first): the partial alert never shows the browser's raw "Failed to fetch".
+    accessState.status = "verified";
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/api/company-referrals/mine")) return { ok: true, status: 200, json: async () => ({ requests: [askingRow(5)] }) };
+      throw new TypeError("Failed to fetch");
+    }));
+    render(<Page />);
+    expect(await screen.findByText("Some conversations could not load.")).toBeTruthy();
+    expect(screen.getByText("Unable to reach the server. Please check your connection and try again.")).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    expect(screen.getByText(/Quillmint/)).toBeTruthy();
+  });
+
   it("does not retry an old referrer failure after verified access is lost", async () => {
     accessState.status = "verified";
     let mineReady = false;

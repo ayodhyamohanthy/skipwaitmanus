@@ -8,6 +8,7 @@ import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatus
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
 import { earlyOrRequest } from "@/lib/requestsPrefetch";
+import { referrerFetch } from "@/lib/referrerNetworkCopy";
 import { takePrefetchedQueue } from "@/lib/queuePrefetch";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { setPrefetchHint } from "@/components/referrer-home/referrerApi";
@@ -192,7 +193,8 @@ function takePrefetchedInboxMine(): Promise<Response | null> | null {
 
 async function getList<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string, early?: Promise<Response | null> | null): Promise<T> {
   const token = await getToken();
-  const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+  // REFER-inbox-impact-net: a dropped connection (the early read or this one) reads in plain words, never the browser's raw text.
+  const response = await referrerFetch(() => earlyOrRequest(token ? null : early ?? null, () => fetch(path, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} })), fallback);
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : fallback);
   const parsed = schema.safeParse(payload);
