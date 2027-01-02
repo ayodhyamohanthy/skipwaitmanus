@@ -33,6 +33,9 @@ export function LandingAfterAsk() {
           ))}
         </ol>
         <p className="sw-after-branch" data-testid="landing-after-waiting">{copy.afterWaiting}</p>
+        {/* Right after the waiting line, where a reader decides whether this is worth an account: what they can see
+            before one exists. /explore, /explore/:slug, /jobs and /wall are public routes with no auth gate. */}
+        <p className="sw-after-browse" data-testid="landing-after-browse">{copy.afterBrowse}</p>
         {/*
           LANDING-after-you-ask, the example: deliberately empty. The first real accepted referral goes here, and it
           needs four things that do not exist yet - the seeker's consent to publish it, the company and role, the two

@@ -37,6 +37,7 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       GLOBAL_LANDING.afterH2,
       ...GLOBAL_LANDING.afterSteps,
       GLOBAL_LANDING.afterWaiting,
+      GLOBAL_LANDING.afterBrowse,
       GLOBAL_LANDING.afterVerify,
       GLOBAL_LANDING.afterTiming,
       GLOBAL_LANDING.afterWhere,

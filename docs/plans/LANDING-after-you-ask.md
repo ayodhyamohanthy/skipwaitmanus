@@ -48,13 +48,28 @@ render the same words in all three locales. The desktop snapshot composes its se
   oversight.
 - **An example of a referral.** There is no accepted referral to show, and a mocked-up one on a trust block is what
   makes the rest of the block unbelievable. The marked place in the component is where a real one goes. It needs four
-  things that do not exist yet: the seeker's consent to publish it, the company and role, the two dates (sent,
-  accepted) and one sentence from the referrer in their own words. The consented-outcome rows
+  things that do not exist yet, in this order: **the seeker's consent to publish it** (a person who agreed to be
+  referred did not agree to appear on a landing page, and this is the one that will be forgotten), the company and
+  role, the two dates (sent, accepted), and one sentence from the referrer in their own words. The consented-outcome rows
   (`shared/referralOutcomes.ts`, `/api/public-proof`) already carry the first two; the copy for the rest is the
   owner's decision.
 - **Any average, median or reply time**, and the words "usually" or "typically".
 - **Anything about a job title, seniority or employment check being verified**, because the code proves the inbox.
 - **A restatement of the privacy policy.** The section links `/privacy`.
+
+## Open question: the verified-card condition in front of the free allowance
+
+The cost line is `ASK_COST_SENTENCE`, which carries "with a verified card": a card goes in before the first free
+request. Four reviewers on 2 Jan 2027 said they would not commit before seeing value, and a card is the largest
+commitment the page asks for, so the sentence is doing real work at the top of the funnel.
+
+It is stated here exactly as it is, and not softened: the wording is frozen pricing copy shared by every surface
+(`FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD`, `shared/planFamily.ts`; D-400000 / D-219 (3)), and changing it on the landing
+alone would desynchronise the product from its own money copy.
+
+Recorded for the owner as an open question rather than a copy change: the conversion risk is a card wall in front of
+the first free request. The options - a first request with no card, the card at the second, or keeping the card and
+saying plainly why it is there - are pricing decisions, not landing decisions.
 
 ## Proof
 

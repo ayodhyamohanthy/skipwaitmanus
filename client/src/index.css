@@ -279,6 +279,7 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-after-number { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--sw-control-line); border-radius: 999px; font-family: var(--g-font-mono); font-size: 12px; line-height: 1; color: var(--sw-body); }
 .sw-landing .sw-after-step p { margin: 0; font-size: 17px; line-height: 25px; color: var(--sw-body); text-wrap: pretty; }
 .sw-landing .sw-after-branch { margin: 30px 0 0; padding: 18px 20px; border: 1px solid var(--sw-line); border-radius: 10px; max-width: 760px; font-size: 16px; line-height: 24px; color: var(--sw-body); text-wrap: pretty; }
+.sw-landing .sw-after-browse { margin: 18px 0 0; font-size: 16px; line-height: 24px; color: var(--sw-ink); text-wrap: pretty; }
 .sw-landing .sw-after-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 56px; margin-top: 34px; padding-top: 28px; border-top: 1px solid var(--sw-line); }
 .sw-landing .sw-after-fact { margin: 0; font-size: 15px; line-height: 23px; color: var(--sw-body); text-wrap: pretty; }
 .sw-landing .sw-after-fact b { display: block; margin-bottom: 5px; font-size: 12px; line-height: 18px; letter-spacing: .06em; text-transform: uppercase; color: var(--sw-ink); font-weight: 600; }

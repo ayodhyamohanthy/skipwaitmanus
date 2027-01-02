@@ -365,6 +365,9 @@ export const GLOBAL_LANDING = {
     "An accept opens a private conversation, and they refer you through their company's own process.",
   ],
   afterWaiting: "If nobody at that company has verified yet, the request waits without spending anything, and it goes to one when they join. You can withdraw it any time.",
+  /** Owner, 2 Jan 2027: "Explore before signing in" is not the same as telling someone here that they can look at
+   * real openings without an account - the sentence that answers "I would not register before seeing value". */
+  afterBrowse: "Look before you commit: company pages and their open roles are open to anyone, no account needed.",
   afterVerifyLabel: "How we verify a referrer",
   afterVerify: "A referrer signs in with a six-digit code sent to a work address at that company's domain; personal inboxes are refused. That proves the work address, not a job title, a team or seniority.",
   afterTimingLabel: "How long it takes",
@@ -480,6 +483,7 @@ export type LandingGlobalContent = {
   afterH2: string;
   afterSteps: readonly string[];
   afterWaiting: string;
+  afterBrowse: string;
   afterVerifyLabel: string;
   afterVerify: string;
   afterTimingLabel: string;

@@ -100,6 +100,9 @@ describe("global landing hero", () => {
     expect(section?.querySelectorAll("li")).toHaveLength(GLOBAL_LANDING.afterSteps.length);
     for (const step of GLOBAL_LANDING.afterSteps) expect(section?.textContent).toContain(step);
     expect(section?.textContent).toContain(GLOBAL_LANDING.afterWaiting);
+    // Owner, 2 Jan 2027: the section says what a visitor can see before an account exists, not only the landing's
+    // own "Explore before signing in".
+    expect(section?.textContent).toContain(GLOBAL_LANDING.afterBrowse);
     for (const fact of [GLOBAL_LANDING.afterVerify, GLOBAL_LANDING.afterTiming, GLOBAL_LANDING.afterWhere, GLOBAL_LANDING.afterCost]) {
       expect(section?.textContent).toContain(fact);
     }

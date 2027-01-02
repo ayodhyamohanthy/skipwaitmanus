@@ -201,6 +201,7 @@ export const LANDING_ES: LandingContent = {
       "Si acepta, se abre una conversación privada y te refiere por el proceso interno de su empresa.",
     ],
     afterWaiting: "Si todavía nadie de esa empresa se ha verificado, la solicitud espera sin gastar nada y llega a uno cuando se une. Puedes retirarla cuando quieras.",
+    afterBrowse: "Mira antes de decidir: las páginas de las empresas y sus puestos abiertos están abiertas para cualquiera, sin cuenta.",
     afterVerifyLabel: "Cómo verificamos a quien refiere",
     afterVerify: "Quien refiere inicia sesión con un código de seis dígitos enviado a un correo de trabajo del dominio de esa empresa; los correos personales se rechazan. Eso prueba la dirección de trabajo, no un puesto, un equipo ni la antigüedad.",
     afterTimingLabel: "Cuánto tarda",

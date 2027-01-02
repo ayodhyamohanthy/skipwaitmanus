@@ -201,6 +201,7 @@ export const LANDING_PT_BR: LandingContent = {
       "Se aceitar, abre-se uma conversa privada e ele indica você pelo processo da própria empresa.",
     ],
     afterWaiting: "Se ninguém daquela empresa se verificou ainda, o pedido espera sem gastar nada e chega a um quando ele entrar. Você pode retirá-lo quando quiser.",
+    afterBrowse: "Olhe antes de decidir: as páginas das empresas e as vagas abertas estão abertas para qualquer pessoa, sem conta.",
     afterVerifyLabel: "Como verificamos quem indica",
     afterVerify: "Quem indica entra com um código de seis dígitos enviado a um e-mail de trabalho do domínio daquela empresa; e-mails pessoais são recusados. Isso prova o endereço de trabalho, não um cargo, um time ou a senioridade.",
     afterTimingLabel: "Quanto tempo leva",
