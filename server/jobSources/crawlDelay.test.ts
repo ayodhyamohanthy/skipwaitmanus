@@ -1,4 +1,4 @@
-// JOBS-crawl-delay (owner, 2 Jan 2027): a host that states a crawl-delay is asked at that pace, not at our own floor.
+// JOBS-crawl-delay: a host that states a crawl-delay is asked at that pace, not at our own floor.
 // api.lever.co states Crawl-delay: 1 and the catalog sync was sending it four requests a second; the sync reads the
 // lane host's robots once per run and paces the lane at the slower of the two numbers.
 import { describe, expect, it } from "vitest";

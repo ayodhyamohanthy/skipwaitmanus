@@ -376,7 +376,7 @@ export type RefusedCareerHost = {
   measured: string;
 };
 export const REFUSED_CAREER_HOSTS: readonly RefusedCareerHost[] = [
-  // JOBS-crawl-delay (owner, 2 Jan 2027): api.recruitee.com answers `Disallow: /` to every agent - measured 2 Jan 2027,
+  // JOBS-crawl-delay: api.recruitee.com answers `Disallow: /` to every agent - measured 2 Jan 2027,
   // HTTP 200, 26 bytes, "User-agent: *" then "Disallow: /". Nothing reads it today: the recruitee reader builds its feed
   // from the tenant's own host, `https://<token>.recruitee.com/api/offers/` (careerBoards.ts:34 and :117-120), and three
   // tenants checked the same day (aedifion, axi, all4running) answer with `Disallow: /v/` only, so /api/offers/ is

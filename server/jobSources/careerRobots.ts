@@ -63,7 +63,7 @@ export function robotsAllows(text: string, path: string): boolean {
   return allowed;
 }
 /**
- * JOBS-crawl-delay (owner, 2 Jan 2027): the crawl-delay this host states for us, in milliseconds, or null when it states
+ * JOBS-crawl-delay: the crawl-delay this host states for us, in milliseconds, or null when it states
  * none. `robotsAllows` already refuses a delay its shared one-second pacer cannot meet, but a caller that runs its own
  * per-host pacer needs the number rather than a yes/no - the job catalog sync paces one provider per lane, and
  * api.lever.co states `Crawl-delay: 1` while that pacer was sending four requests a second. Null covers both "no rule"

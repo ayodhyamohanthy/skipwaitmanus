@@ -49,7 +49,7 @@ export const JOB_CATALOG_FAILING_GRACE_MS = 24 * 60 * 60_000;
 /** The least time between two requests one run sends to the same provider. */
 export const JOB_CATALOG_HOST_GAP_MS = 250;
 /**
- * JOBS-crawl-delay (owner, 2 Jan 2027): the floor above is our own number, and it is not the only one that applies. A
+ * JOBS-crawl-delay: the floor above is our own number, and it is not the only one that applies. A
  * host that states a crawl-delay in robots.txt has said how often it is willing to be asked, and one lane is one
  * provider, so the lane is paced at the slower of the two. Measured 2 Jan 2027: api.lever.co answers
  * `User-agent: * / Allow: / / Crawl-delay: 1` (38 bytes) and this sync was sending it four requests a second, because

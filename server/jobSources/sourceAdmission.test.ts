@@ -91,7 +91,7 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
     expect(await fetchJobBoard({ provider: "workday", boardToken: "vendor" })).toEqual({ ok: false, reason: "invalid_input" });
   });
 
-  // JOBS-crawl-delay (owner, 2 Jan 2027): the recruitee api host states Disallow: / for every agent; the tenant host the
+  // JOBS-crawl-delay: the recruitee api host states Disallow: / for every agent; the tenant host the
   // reader actually calls does not. The refusal must catch the first and leave the second alone, and it must deny before
   // any request rather than after a robots read.
   it("refuses the recruitee api host before any I/O and leaves the tenant host it calls unrefused", async () => {
