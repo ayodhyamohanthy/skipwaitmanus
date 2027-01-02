@@ -6,7 +6,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP, agentSkippieStateResponseSchema, agentSkippieTurnResponseSchema } from "../shared/seekerAgents";
+import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP, agentErrorCodeOf, agentSkippieStateResponseSchema, agentSkippieTurnResponseSchema } from "../shared/seekerAgents";
 import { SKIPPIE_SEEKER_DAILY_CAP, SKIPPIE_SEEKER_TEXT_MAX, rulesAnalyzeFit, type SkippieSeekerDeps } from "./skippieSeeker";
 import { createSkippieCardStore } from "./skippieMoneyCards";
 import { registerSkippieSeekerRoutes, type SkippieSurface } from "./skippieSeekerRoutes";
@@ -453,7 +453,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     const callsBefore = h.turnOf.mock.calls.length;
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(403);
-    expect(refused.body).toEqual({ code: "skippie_send_scope", error: AGENT_ERROR.skippieSendScope });
+    expect(refused.body).toEqual({ error: AGENT_ERROR.skippieSendScope, code: "skippie_send_scope" });
     expect(h.turnOf.mock.calls.length).toBe(callsBefore);
     expect(deps.createAsk).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", detail: "confirm_send scope", userId: 7, grantId: 1 }));
@@ -474,6 +474,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(403);
     expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(agentErrorCodeOf(refused.body.error)).toBe(refused.body.code);
     expect(h.turnOf.mock.calls.length).toBe(callsBefore);
     expect(deps.createAsk).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", userId: 7, grantId: 1 }));
@@ -487,6 +488,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(403);
     expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(agentErrorCodeOf(refused.body.error)).toBe(refused.body.code);
     expect(deps.createAsk).not.toHaveBeenCalled();
   });
 
@@ -497,7 +499,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     await reachQuote(h);
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(400);
-    expect(refused.body).toEqual({ code: "credit_limit", error: AGENT_ERROR.creditLimit, cost: 5, limit: 2 });
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit, code: "credit_limit", cost: 5, limit: 2 });
     expect(deps.createAsk).not.toHaveBeenCalled();
     expect(h.events.some(row => row.action === "agent.skippie_send_request")).toBe(false);
   });
@@ -510,7 +512,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     await reachQuote(h);
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(429);
-    expect(refused.body).toEqual({ code: "agent_request_limit", error: AGENT_ERROR.askLimit, limit: 1 });
+    expect(refused.body).toEqual({ error: AGENT_ERROR.askLimit, code: "agent_request_limit", limit: 1 });
     expect(deps.createAsk).not.toHaveBeenCalled();
   });
 
@@ -522,7 +524,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     await reachQuote(h);
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(429);
-    expect(refused.body).toEqual({ code: "credit_limit", error: AGENT_ERROR.creditLimit });
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit, code: "credit_limit" });
     expect(deps.createAsk).not.toHaveBeenCalled();
   });
 
@@ -537,7 +539,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     await reachQuote(h);
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(429);
-    expect(refused.body).toEqual({ code: "credit_limit", error: AGENT_ERROR.creditLimit });
+    expect(refused.body).toEqual({ error: AGENT_ERROR.creditLimit, code: "credit_limit" });
     expect(deps.createAsk).not.toHaveBeenCalled();
   });
 

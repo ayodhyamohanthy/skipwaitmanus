@@ -2457,9 +2457,9 @@ export const AGENT_ERROR = {
 
 /**
  * D-443 (2), AGENT-CODE: one stable machine-readable code for every AGENT_ERROR sentence.
- * Callers branch on `code`; `error` stays the human sentence for logs and people. The first
- * seven are the agreed entrance codes; every later key derives one lower-snake code from its
- * AGENT_ERROR key (unique across the table).
+ * Callers branch on `code`; `error` stays the human sentence for logs and people. Codes are
+ * unique across the table. Keep existing wire codes (e.g. auto_send_required for Skippy)
+ * even when they differ from the lower-snake form of the AGENT_ERROR key.
  */
 export const AGENT_ERROR_CODE = {
   badKey: "bad_key",
