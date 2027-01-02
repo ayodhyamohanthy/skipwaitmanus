@@ -18,7 +18,7 @@
  */
 import { describeGitHubFailure } from "./require-green-release.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
-import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
+import { DEPLOY_PENDING_BLOCK_MS, deployQueueBlocked } from "./deployDispatchGuard.mjs";
 import { liveShaOf, matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
 
 const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
@@ -166,7 +166,7 @@ async function deployAlreadyHandled(sha, now) {
   const everyRun = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
   const all = everyRun.workflow_runs ?? [];
   // The queue question belongs to the shared guard, so this path and the catch-up cannot drift apart.
-  const queue = deployQueueBlocked(all, now);
+  const queue = deployQueueBlocked(all, now, DEPLOY_PENDING_BLOCK_MS, { qualifiedHeads: [sha] });
   if (queue.blocked) return queue.reason;
   const failedRecently = forThisHead.some(run => {
     if (run.conclusion !== "failure") return false;
@@ -187,7 +187,7 @@ async function deployAlreadyHandled(sha, now) {
 async function webDeployAlreadyHandled(sha, now) {
   const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?per_page=20`);
   const all = runs.workflow_runs ?? [];
-  const queue = deployQueueBlocked(all, now);
+  const queue = deployQueueBlocked(all, now, DEPLOY_PENDING_BLOCK_MS, { qualifiedHeads: [sha] });
   if (queue.blocked) return queue.reason;
   // DEPLOY-web-reconcile-bounded (29 Dec 2026): the half-hour guard below bounds one target; this bounds the chain.
   // Same shape as the deploy re-arm (scripts/rearmFailedWebDeploy.mjs): a streak of consecutive failed Deploy Web

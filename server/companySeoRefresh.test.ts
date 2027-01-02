@@ -3,9 +3,9 @@
 // keeps failures per item, rotates hidden/unknown rows behind older work and does nothing while off.
 import { describe, expect, it, vi } from "vitest";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
-import { buildCompanySeoDirectory } from "./companySeoDirectory";
+import { buildCompanySeoDirectory, COMPANY_SEO_UNINVENTORIED_LIMIT_MAX, createMysqlUninventoriedDirectoryDomains } from "./companySeoDirectory";
 import { currentRefreshSignal } from "./companySeoAbort";
-import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
+import { COMPANY_SEO_ABANDON_GRACE_MS, COMPANY_SEO_REFRESH_BATCH, COMPANY_SEO_REFRESH_BUDGET_MS, COMPANY_SEO_REFRESH_ITEM_MS, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
 import { COMPANY_SEO_REFRESH_EXPIRED_MAX } from "./companySeoStore";
 import { COMPANY_SEO_MAX_AGE_MS } from "../shared/companySeo";
 import { createCompanySeoStore } from "./companySeoStore";
@@ -21,7 +21,7 @@ const view = () => buildCompanySeoDirectory(
   [{ companyId: 1, domain: "cedar-labs.com", isPrimary: true }, { companyId: 1, domain: "cedarlabs.io", isPrimary: false }, { companyId: 2, domain: "hush.com", isPrimary: true }] satisfies CompanyDomainRecord[],
 );
 
-function harness(options: { due?: string[]; expired?: string[]; candidates?: string[]; demand?: Map<string, number>; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
+function harness(options: { due?: string[]; expired?: string[]; candidates?: string[]; demand?: Map<string, number>; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number; budgetMs?: number; clock?: () => number } = {}) {
   const listRefreshDue = vi.fn(async () => options.due ?? []);
   const listRefreshExpired = vi.fn(async () => options.expired ?? []);
   const listRefreshCandidates = vi.fn(async (limit: number) => (options.candidates ?? []).slice(0, limit));
@@ -43,6 +43,8 @@ function harness(options: { due?: string[]; expired?: string[]; candidates?: str
     ...(options.demand ? { demandOf: async () => options.demand! } : {}),
     service: () => ({ refresh }) as never,
     loadDirectory, listUninventoried, itemMs: options.itemMs,
+    ...(options.budgetMs === undefined ? {} : { budgetMs: options.budgetMs }),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
   };
   return { run: createCompanySeoRefresh(deps), listRefreshDue, listRefreshExpired, listRefreshCandidates, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
 }
@@ -68,6 +70,43 @@ describe("company-seo-refresh", () => {
     await full.run(ctx);
     expect(full.listUninventoried).not.toHaveBeenCalled();
     expect(full.refresh).toHaveBeenCalledTimes(COMPANY_SEO_REFRESH_BATCH);
+  });
+
+  it("BUG-8241: asks the uninventoried read with a limit the real directory reader accepts when the due queue is short", async () => {
+    // 08:06 and 01:04 UTC on 2 Jan: the due queue was short, the fill asked for 180 - picked (up to 179), and the
+    // directory reader's old 1..25 bound threw before it reached the database. The remainder of the batch must be
+    // accepted by the same reader the production job wires.
+    const h = harness({ candidates: ["firm0.com"] });
+    const out = await h.run(ctx);
+    expect(h.listUninventoried).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_BATCH - 1);
+    expect(out.failed).toBe(0);
+    const read = createMysqlUninventoriedDirectoryDomains(async () => null);
+    expect(COMPANY_SEO_UNINVENTORIED_LIMIT_MAX).toBeGreaterThanOrEqual(COMPANY_SEO_REFRESH_BATCH);
+    // Past validation the missing database is the only thing left; the old bound threw "limit must be 1..25".
+    await expect(read(COMPANY_SEO_REFRESH_BATCH - 1)).rejects.toThrow("Company SEO directory unavailable");
+    await expect(read(COMPANY_SEO_UNINVENTORIED_LIMIT_MAX + 1)).rejects.toThrow(`limit must be 1..${COMPANY_SEO_UNINVENTORIED_LIMIT_MAX}`);
+  });
+
+  it("BUG-8241: stops starting new identities when the wall-clock budget is spent and leaves the rest due for the next hour", async () => {
+    const due = Array.from({ length: 6 }, (_, index) => `firm${index}.com`);
+    let now = 1_000_000;
+    const h = harness({
+      due, budgetMs: 100, clock: () => now,
+      result: async () => { now += 60; return "published"; },
+    });
+    const out = await h.run(ctx);
+    expect(h.refresh).toHaveBeenCalledTimes(2);
+    expect(h.refresh.mock.calls.map(call => call[0].identity.domain)).toEqual(["firm0.com", "firm1.com"]);
+    expect(out.processed).toBe(2);
+    expect(out.failed).toBe(0);
+    expect(out.itemFailures).toBe(0);
+    expect(out.notes).toEqual([expect.stringMatching(/^budget: stopped starting new identities after \d+ s with 4 identities left for the next run$/)]);
+  });
+
+  it("BUG-8241: the default budget plus one in-flight item stays well inside the Worker cron's 15-minute limit", () => {
+    // Cloudflare Workers cron triggers have a 15-minute wall-clock limit; a run ends within budget + one item deadline
+    // + abandon grace, and runs on the :30 sweeps tick beside two sweeps that took ~7 s on 2 Jan.
+    expect(COMPANY_SEO_REFRESH_BUDGET_MS + COMPANY_SEO_REFRESH_ITEM_MS + COMPANY_SEO_ABANDON_GRACE_MS).toBeLessThan(8 * 60_000);
   });
 
   it("refreshes a directory primary as its directory identity and a candidate as worldwide, reading boards afresh", async () => {
@@ -158,10 +197,13 @@ describe("company-seo-refresh", () => {
 });
 
 describe("company-seo-refresh registration", () => {
-  it("runs hourly after careers-site-refresh", async () => {
+  it("runs hourly after careers-site-refresh and on the :30 sweeps tick (BUG-8241)", async () => {
     const { SCHEDULED_JOBS } = await import("./scheduledJobRegistry");
+    const { jobInTickScope } = await import("../shared/scheduledJobs");
     const names = SCHEDULED_JOBS.map(job => job.name);
     expect(names.indexOf("company-seo-refresh")).toBe(names.indexOf("careers-site-refresh") + 1);
+    expect(jobInTickScope("company-seo-refresh", "sweeps")).toBe(true);
+    expect(jobInTickScope("company-seo-refresh", "main")).toBe(false);
     const job = SCHEDULED_JOBS.find(entry => entry.name === "company-seo-refresh");
     expect(job).toMatchObject({ windowMs: 60 * 60_000, leaseMs: 25 * 60_000 });
     expect(job?.description.length).toBeLessThanOrEqual(200);

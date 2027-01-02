@@ -17,7 +17,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
-import { deployQueueBlocked, deployWouldShipNothing } from "./deployDispatchGuard.mjs";
+import { DEPLOY_PENDING_BLOCK_MS, deployQueueBlocked, deployWouldShipNothing } from "./deployDispatchGuard.mjs";
 
 /**
  * The API paths whose change means the live API is owed a deploy.
@@ -177,9 +177,10 @@ function github(env) {
 const jobsOf = async (get, runId) => (await get(`/actions/runs/${runId}/jobs?filter=latest&per_page=100`)).jobs ?? [];
 
 /** Steps 8-10 of the decision: the GitHub reads, made only once steps 1-7 owe a deploy. */
-async function readRunState(get, liveSha) {
+async function readRunState(get, liveSha, newestGreen = null) {
   const deploys = (await get(`/actions/workflows/deploy-api.yml/runs?per_page=20`)).workflow_runs ?? [];
-  const queue = deployQueueBlocked(deploys, Date.now());
+  // The commit a dispatch would build is the one head whose queued run must not be replaced (DEPLOY-stale-escape-keeps-the-queue).
+  const queue = deployQueueBlocked(deploys, Date.now(), DEPLOY_PENDING_BLOCK_MS, { qualifiedHeads: [newestGreen].filter(Boolean) });
   const activeDeploy = queue.blocked;
   const finished = deploys.find(r => r.status === "completed");
   const finishedJobs = finished ? await jobsOf(get, finished.id) : [];
@@ -261,7 +262,7 @@ async function main(env = process.env) {
   };
   // Steps 1-7 need no GitHub read; only a deploy they owe pays for steps 8-10. A read error throws (red run, no dispatch).
   let decision = decideApiCatchUp(facts);
-  if (decision.deploy) decision = decideApiCatchUp({ ...facts, ...(await readRunState(github(env), liveSha)) });
+  if (decision.deploy) decision = decideApiCatchUp({ ...facts, ...(await readRunState(github(env), liveSha, newestGreen)) });
   const reason = decision.reason.replace(/[\r\n]+/g, " ");
   // RELEASE-gate-api-budget: the cost of this decision, in GitHub reads, on the same line the decision prints.
   console.error(`Deploy API catch-up: GitHub reads: ${reads.total}`);
