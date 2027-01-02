@@ -292,6 +292,10 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 let _db: ReturnType<typeof drizzle> | null = null;
 /** The background jobs' own pool (POOL-split, 1 Jan 2027). Never shared with the request path. */
 let _jobDb: ReturnType<typeof drizzle> | null = null;
+// POOL-READY-GATE (2 Jan 2027): the opened pools themselves, kept so the jobs tick can read the pool's own counters
+// before it starts a bulk sweep on a pool that has never served a request. Nothing on the request path reads these.
+let _requestPool: unknown = null;
+let _jobPool: unknown = null;
 
 /**
  * POOL-split (1 Jan 2027): the request path and the scheduled jobs had one pool of ten connections between them, with
@@ -385,18 +389,49 @@ export async function warmPool(connection: { query(sql: string): unknown }, coun
 /** A pool wait long enough to be the whole cost of a request (PERF-company-access-2s: a flat per-request time). */
 export const SLOW_POOL_ACQUIRE_MS = Number(process.env.SLOW_POOL_ACQUIRE_MS ?? 250);
 
+/**
+ * POOL-counters-mysql2-3.23 (2 Jan 2027): the internals are Queue instances in mysql2 3.23.1, not Arrays, so an
+ * Array.isArray test printed "unknown" in every process and the counters were never readable. Read a numeric length
+ * off whatever the value is and use it when it is a finite number; anything else stays unknown rather than guessed.
+ */
+function poolCount(value: unknown): number | null {
+  const length = (value as { length?: unknown } | null)?.length;
+  return typeof length === "number" && Number.isFinite(length) ? length : null;
+}
+
+/** The pool's own counters as numbers, or null when this pool does not expose them. No round trip, no DB. */
+function localPoolNumbers(pool: unknown): { total: number | null; free: number | null; queued: number | null } | null {
+  const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
+  if (!inner || typeof inner !== "object") return null;
+  return { total: poolCount(inner._allConnections), free: poolCount(inner._freeConnections), queued: poolCount(inner._connectionQueue) };
+}
+
 /** The pool's own counters: connections open, connections free and requests queued for one. No round trip, no DB. */
 function localPoolCounts(pool: unknown): string {
-  const inner = (pool as { pool?: { _allConnections?: unknown; _freeConnections?: unknown; _connectionQueue?: unknown } } | null)?.pool;
-  // POOL-counters-mysql2-3.23 (2 Jan 2027): the internals are Queue instances in mysql2 3.23.1, not Arrays, so an
-  // Array.isArray test printed "unknown" in every process and the counters were never readable. Read a numeric length
-  // off whatever the value is and use it when it is a finite number; anything else stays unknown rather than guessed.
-  const count = (value: unknown) => {
-    const length = (value as { length?: unknown } | null)?.length;
-    return typeof length === "number" && Number.isFinite(length) ? String(length) : "unknown";
-  };
-  if (!inner || typeof inner !== "object") return "local_total=unknown local_free=unknown local_queued=unknown";
-  return `local_total=${count(inner._allConnections)} local_free=${count(inner._freeConnections)} local_queued=${count(inner._connectionQueue)}`;
+  const counts = localPoolNumbers(pool);
+  if (!counts) return "local_total=unknown local_free=unknown local_queued=unknown";
+  const show = (value: number | null) => (value === null ? "unknown" : String(value));
+  return `local_total=${show(counts.total)} local_free=${show(counts.free)} local_queued=${show(counts.queued)}`;
+}
+
+/**
+ * POOL-READY-GATE (2 Jan 2027): opens the pools this process serves from (idempotent, and each fires its own
+ * background warm-up) and reports how many connections they hold and how many are free. Null when no pool can be read
+ * - no DATABASE_URL, or a runtime that does not expose the counters - and the gate then does not wait at all.
+ */
+export async function readPoolHeadroom(): Promise<{ free: number; total: number; queued: number; pools: number } | null> {
+  await Promise.all([getDb(), getJobDb()]);
+  let free = 0, total = 0, queued = 0, pools = 0;
+  for (const pool of [_requestPool, _jobPool]) {
+    if (!pool) continue;
+    const counts = localPoolNumbers(pool);
+    if (!counts || counts.free === null || counts.total === null) continue;
+    pools += 1;
+    free += counts.free;
+    total += counts.total;
+    queued += counts.queued ?? 0;
+  }
+  return pools === 0 ? null : { free, total, queued, pools };
 }
 
 /**
@@ -494,6 +529,7 @@ export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
       const connection = await openPool({ connectionLimit: REQUEST_POOL_CONNECTION_LIMIT, queueLimit: REQUEST_POOL_QUEUE_LIMIT });
+      _requestPool = connection;
       watchPoolAcquire(connection);
       // POOL-sizing: the plan is printed once, when the request pool opens, so the numbers a refusal is measured
       // against are in the process's own log and not only in this file.
@@ -516,6 +552,7 @@ export async function getJobDb() {
   if (!_jobDb && process.env.DATABASE_URL) {
     try {
       const connection = await openPool({ connectionLimit: JOB_POOL_CONNECTION_LIMIT, queueLimit: JOB_POOL_QUEUE_LIMIT });
+      _jobPool = connection;
       watchPoolAcquire(connection);
       void warmPool(connection, JOB_POOL_CONNECTION_LIMIT);
       _jobDb = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
