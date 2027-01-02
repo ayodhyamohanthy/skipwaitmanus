@@ -469,7 +469,12 @@ export function createJobCatalogSync(
   const gapMs = deps.gapMs ?? JOB_CATALOG_HOST_GAP_MS;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
   const read = deps.read ?? ((source: CatalogSourceRow) => readOneSource(source));
-  const crawlDelayMs = deps.crawlDelayMs ?? (async (host: string) => {
+  // JOBS-crawl-delay: a caller that supplies its own reader is not reading a live host, so the default robots read
+  // (a live https://<host>/robots.txt fetch) is skipped and the lane keeps the floor. Without this, every injected
+  // reader (tests, fixtures, offline reads) leaked live network calls into each lane before its first board and
+  // staggered lanes meant to run side by side. A caller that reaches the real hosts uses the default reader or
+  // passes crawlDelayMs (the seam e2e/catalog-sync-scale.e2e.ts uses).
+  const crawlDelayMs = deps.crawlDelayMs ?? (deps.read ? async () => null : async (host: string) => {
     const result = await fetchGuardedText(`https://${host}/robots.txt`, { allowedHost: host, maxBytes: CATALOG_ROBOTS_MAX_BYTES });
     return result.ok ? robotsCrawlDelayMs(result.text) : null;
   });
