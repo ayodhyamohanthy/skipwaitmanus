@@ -27,7 +27,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { decisionFileName, decisionFilesIn, decisionIdFromFileName, decisionIdMagnitude, mergeDecisionRegister, nextDecisionId, parseDecisionRegister } from "./nextTaskCore.mjs";
+import { decisionFileName, decisionFilesIn, decisionIdFromFileName, decisionIdMagnitude, mergeDecisionRegister, nextDecisionId, parseDecisionRegister, unassignableDecisionIds } from "./nextTaskCore.mjs";
 import { pathToFileURL } from "node:url";
 
 const DECISIONS = "docs/DECISIONS.md";
@@ -153,6 +153,19 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         console.error(`decision-id-assign: cannot read ${baseRef}'s register: ${error?.message ?? String(error)}`);
         process.exit(2);
       }
+    }
+    // PROCESS-decision-id-assign-refuses (owner, 2 Jan 2027): refuse rather than invent. `nextDecisionId` adds one to
+    // whatever it reads as the register's highest id, so a register holding base36 names or D-1000...000 produces an
+    // id that is nonsense - and the run then renames other lanes' pending files on the way. Checked here, before any
+    // file is touched, so a register that cannot be read stops the land path instead of being rewritten by it.
+    const baseIds = base ? registerIds(base.table, base.files).ids : [];
+    const currentIds = [...registerIds(before, decisionFilesIn()).ids, ...baseIds];
+    const unassignable = unassignableDecisionIds(currentIds);
+    if (unassignable.length > 0) {
+      const sample = unassignable.slice(0, 5).map(id => (id.length > 60 ? `${id.slice(0, 57)}...` : id));
+      console.error(`decision-id-assign: refusing to assign an id. ${unassignable.length} id(s) in the register are not of the form D-<digits>, so the highest id cannot be compared as a number and the next one cannot be derived. Examples: ${sample.join(", ")}.`);
+      console.error("decision-id-assign: nothing was written. A person decides what those ids are; the assigner will not renumber them and will not guess past them.");
+      process.exit(3);
     }
     const { text, assigned, ids } = assignPendingIds(before, decisionFilesIn(), { nextAtLeast: base?.next ?? 0 });
     if (assigned > 0) writeFileSync(DECISIONS, text);

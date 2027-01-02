@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { assignPendingFiles, assignPendingIds, pendingDecisionFiles, pendingRows, registerAt, registerIds } from "./decision-id-assign.mjs";
 import { decisionIdViolations } from "./decision-id-check.mjs";
-import { parseDecisionFile } from "./nextTaskCore.mjs";
+import { parseDecisionFile, unassignableDecisionIds } from "./nextTaskCore.mjs";
 
 const HEADER = "| ID | Date | Decision |\n|---|---|---|\n";
 const row = (id: string, text: string) => `| ${id} | 2026-12-22 | ${text} |`;
@@ -153,5 +153,22 @@ describe("decision id assignment for decision files", () => {
       return; // no origin/main in this checkout; the gate above still refuses one when it is read
     }
     expect(names.filter(name => /^docs\/decisions\/D-PENDING(?:-[a-z0-9-]+)?\.md$/.test(name))).toEqual([]);
+  });
+});
+
+// PROCESS-decision-id-assign-refuses (owner, 2 Jan 2027): the assigner invented ids - D-1000...000 with hundreds
+// of zeros - and renamed other lanes' pending decision files, because "highest id" is meaningless over a register
+// holding base36 names. It now refuses before touching anything, and this is the predicate that decides.
+describe("unassignableDecisionIds", () => {
+  it("accepts a numeric id and refuses everything the assigner cannot compare", () => {
+    expect(unassignableDecisionIds(["D-001", "D-7663", "D-999999"])).toEqual([]);
+    expect(unassignableDecisionIds(["D-1000", "D-zavzvlsy0bshq", "D-1000000", "not-an-id", "D-"])).toEqual([
+      "D-zavzvlsy0bshq", "D-1000000", "not-an-id", "D-",
+    ]);
+  });
+
+  it("names the absurd id that was actually produced, so the refusal is recognisable", () => {
+    const invented = `D-1${"0".repeat(300)}`;
+    expect(unassignableDecisionIds([invented])).toEqual([invented]);
   });
 });
