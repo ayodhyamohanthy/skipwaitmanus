@@ -85,7 +85,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const account = useMemo(() => {
     if (!isLoaded || !isSignedIn) {
       return {
-        initials: "·",
+        // BUG-7881: no account control until auth has answered. Initials here made GoalShell draw its fallback
+        // <button aria-label="Account menu"> with no menu behind it, so the live QA (and a person) clicked a dead
+        // Account menu while the session read was slow and never reached Sign out; GoalAppShell passes "" too.
+        initials: "",
         // AUTH-session-read-transient-503 (#7693): no Sign in until auth has answered, the rule GoalAppShell carries;
         // a session the API could not check (a retryable 503 the provider keeps retrying) is not "signed out".
         menu: isLoaded ? (
