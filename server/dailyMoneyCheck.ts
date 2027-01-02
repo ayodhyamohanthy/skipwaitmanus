@@ -26,7 +26,10 @@ import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/
 // whose banded intent is fulfilled or requires_review, MONEY-check-agent-checkout-proposals), the supply-reward
 // slice (each grant against its unlock and spend ledger rows, its state, the joiner decision that
 // unlocked it and the 3-a-month cap, every supply-reward spend against an unlocked grant of the
-// spending person, and the D-457 (3)(c) 10% monthly share, MONEY-check-supply-reward), and any
+// spending person, and the D-457 (3)(c) 10% monthly share, MONEY-check-supply-reward), the invite-reward
+// slice (each personal referral reward and legacy company coverage reward against the invite_reward_pending
+// rows it promises, every granted pending row against its action-gated invite_reward_granted row, and
+// every action-gated grant row against its granted pending row, MONEY-check-invite-rewards), and any
 // Chargebee webhook refused for its secret in the last day (D-212) - reported as a
 // finding only when Chargebee's own delivery log shows a failed delivery in the same
 // window, so an internet scanner probing the webhook path cannot raise it. It never
@@ -37,10 +40,10 @@ import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { agentCheckoutProposals, agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { agentCheckoutProposals, agentReferralSpends, askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, companyCoverageRewards, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, giftSubscriptionFulfillments, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, operationalActivityLogs, opportunitySponsorshipPurchases, paymentFulfillments, personalReferralRewards, profileUnlocks, referralAvailabilitySlots, referralRequests, referralTransitionEvents, seekerAgentGrants, subscriptionEvents, supplyRewardGrants, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
-import { EMPLOYER_UNLOCK_CREDIT_COST, SPONSOR_TIERS, UNLOCK_CREDIT_PACKS, getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
+import { COMPANY_COVERAGE_REWARD_TOKENS, PERSONAL_REFERRAL_REWARD_TOKENS, EMPLOYER_UNLOCK_CREDIT_COST, SPONSOR_TIERS, UNLOCK_CREDIT_PACKS, getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
 import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER } from "./demoTestBilling";
 import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
 import { listFailedWebhookDeliveries, listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
@@ -186,6 +189,8 @@ export type DailyMoneyCheckDeps = {
   listEmployerCreditSpendFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** MONEY-check-supply-reward (D-457, D-473): reconcile supply-reward grants, their ledger rows, unlocks, cap, spends and the 10% share. */
   listSupplyRewardFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** MONEY-check-invite-rewards: reconcile personal referral rewards and legacy company coverage rewards against their invite_reward_pending rows and action-gated grants. */
+  listInviteRewardFindings?: (nowMs: number, limit: number) => Promise<string[]>;
   /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
   listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
@@ -1965,6 +1970,169 @@ export async function listSupplyRewardFindings(nowMs: number, limit: number): Pr
   return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
 }
 
+/**
+ * MONEY-check-invite-rewards (D-065): read-only reconciliation of the live action-gated invite
+ * rewards. A personal referral reward promises one `invite_reward_pending` row for its inviter and
+ * one for its joiner (both job seeker wallets); a legacy company coverage reward promises one for
+ * its inviter (the joiner referrer side is off under D-055, and pending rows written before D-055
+ * are left untouched, never reported). Every pending row with `rewardStatus: "granted"` must carry
+ * exactly one `invite_reward_granted` ledger row (`source: "action_gated_reward"`,
+ * `referenceType: "pending_reward"`, `referenceId: String(pendingId)`, `idempotencyKey:
+ * "reward-<pendingId>"`), and every such grant row must name a granted pending row with the same
+ * user, role and token count. Supply-reward `invite_reward_granted` rows (source
+ * `banded:supply_reward`) belong to MONEY-check-supply-reward and are never read here. Never
+ * writes and never calls a provider.
+ */
+export async function listInviteRewardFindings(_nowMs: number, limit: number): Promise<string[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const items: Array<{ at: number; text: string }> = [];
+
+  const paginate = async <T extends { id: number }>(read: (afterId: number) => Promise<T[]>, what: string): Promise<T[]> => {
+    const rows: T[] = [];
+    let afterId = 0;
+    for (;;) {
+      const page = await read(afterId);
+      if (page.length === 0) break;
+      rows.push(...page);
+      const last = page[page.length - 1];
+      if (!last) break;
+      if (page.length < MONEY_CHECK_BATCH) break;
+      if (last.id <= afterId) throw new Error(`${what}: the page after #${afterId} did not move past it (last #${last.id})`);
+      afterId = last.id;
+    }
+    return rows;
+  };
+
+  const ledgerColumns = {
+    id: tokenTransactions.id, userId: tokenTransactions.userId, role: tokenTransactions.role, tokenCount: tokenTransactions.tokenCount,
+    kind: tokenTransactions.kind, source: tokenTransactions.source, referenceType: tokenTransactions.referenceType,
+    referenceId: tokenTransactions.referenceId, idempotencyKey: tokenTransactions.idempotencyKey, rewardStatus: tokenTransactions.rewardStatus,
+    qualifiedAt: tokenTransactions.qualifiedAt, createdAt: tokenTransactions.createdAt,
+  };
+
+  // The reward writes and the grant transition change their rows atomically. Read every page on
+  // one repeatable-read, read-only snapshot so a concurrent commit cannot look like drift.
+  const { pending, grants, personalRewards, coverageRewards } = await db.transaction(async tx => {
+    const pending = await paginate(
+      afterId => tx.select(ledgerColumns).from(tokenTransactions)
+        .where(and(gt(tokenTransactions.id, afterId), eq(tokenTransactions.kind, "invite_reward_pending")))
+        .orderBy(asc(tokenTransactions.id)).limit(MONEY_CHECK_BATCH),
+      "invite_reward_pending",
+    );
+    const grants = await paginate(
+      afterId => tx.select(ledgerColumns).from(tokenTransactions)
+        .where(and(gt(tokenTransactions.id, afterId), eq(tokenTransactions.kind, "invite_reward_granted"), eq(tokenTransactions.source, "action_gated_reward")))
+        .orderBy(asc(tokenTransactions.id)).limit(MONEY_CHECK_BATCH),
+      "invite_reward_grants",
+    );
+    const personalRewards = await paginate(
+      afterId => tx.select().from(personalReferralRewards).where(gt(personalReferralRewards.id, afterId)).orderBy(asc(personalReferralRewards.id)).limit(MONEY_CHECK_BATCH),
+      "personal_referral_rewards",
+    );
+    const coverageRewards = await paginate(
+      afterId => tx.select().from(companyCoverageRewards).where(gt(companyCoverageRewards.id, afterId)).orderBy(asc(companyCoverageRewards.id)).limit(MONEY_CHECK_BATCH),
+      "company_coverage_rewards",
+    );
+    return { pending, grants, personalRewards, coverageRewards };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+
+  const atOf = (value: Date | null | undefined) => (value instanceof Date ? value.getTime() : 0);
+  const pendingById = new Map(pending.map(row => [row.id, row]));
+  const grantsByPending = new Map<number, typeof grants>();
+  for (const grant of grants) {
+    const ref = grant.referenceId ?? "";
+    if (!/^\d+$/.test(ref)) continue;
+    const id = Number(ref);
+    grantsByPending.set(id, [...(grantsByPending.get(id) ?? []), grant]);
+  }
+  const pendingKey = (userId: number, role: string, tokenCount: number) => `${userId}|${role}|${tokenCount}`;
+  const pendingKeys = new Set(pending.map(row => pendingKey(row.userId, row.role, row.tokenCount)));
+
+  const duplicated = new Set<number>();
+  for (const grant of grants) {
+    const at = atOf(grant.createdAt);
+    const head = `invite_reward_grant_unbacked: grant ledger row #${grant.id} (user #${grant.userId}, ${grant.role}, ${grant.tokenCount} credit(s))`;
+    if (grant.referenceType !== "pending_reward") {
+      items.push({ at, text: `${head} referenceType ${grant.referenceType ?? "null"} is not pending_reward` });
+      continue;
+    }
+    const ref = grant.referenceId ?? "";
+    if (!/^\d+$/.test(ref)) {
+      items.push({ at, text: `${head} referenceId ${grant.referenceId ?? "null"} is not a pending invite reward id` });
+      continue;
+    }
+    const pendingId = Number(ref);
+    const row = pendingById.get(pendingId);
+    if (!row) {
+      items.push({ at, text: `${head} names pending row #${pendingId}, which does not exist` });
+      continue;
+    }
+    if (row.userId !== grant.userId || row.role !== grant.role || row.tokenCount !== grant.tokenCount) {
+      items.push({ at, text: `${head} disagrees with pending row #${pendingId}: user #${row.userId}, role ${row.role}, ${row.tokenCount} credit(s)` });
+      continue;
+    }
+    if (row.rewardStatus !== "granted") {
+      items.push({ at, text: `${head} names pending row #${pendingId}, which is not marked granted (${row.rewardStatus ?? "null"})` });
+      continue;
+    }
+    if (grant.idempotencyKey !== `reward-${pendingId}`) {
+      items.push({ at, text: `${head} has idempotencyKey ${grant.idempotencyKey ?? "null"}, expected reward-${pendingId}` });
+    }
+    const same = grantsByPending.get(pendingId) ?? [];
+    if (same.length > 1 && !duplicated.has(pendingId)) {
+      duplicated.add(pendingId);
+      items.push({ at: Math.max(...same.map(entry => atOf(entry.createdAt))), text: `invite_reward_grant_unbacked: pending row #${pendingId} has ${same.length} action-gated grant ledger rows, expected 1` });
+    }
+  }
+
+  for (const row of pending) {
+    if (row.rewardStatus !== "granted") continue;
+    const valid = (grantsByPending.get(row.id) ?? []).filter(grant =>
+      grant.referenceType === "pending_reward"
+      && grant.userId === row.userId && grant.role === row.role && grant.tokenCount === row.tokenCount
+      && grant.idempotencyKey === `reward-${row.id}`,
+    );
+    if (valid.length === 1) continue;
+    const at = atOf(row.qualifiedAt ?? row.createdAt);
+    items.push({ at, text: `invite_reward_pending_granted_unbacked: pending row #${row.id} (user #${row.userId}, ${row.role}, ${row.tokenCount} credit(s)) is marked granted but has ${valid.length} unique invite_reward_granted row(s) (source action_gated_reward, referenceType pending_reward, referenceId ${row.id}, idempotencyKey reward-${row.id}), expected 1` });
+  }
+
+  for (const reward of personalRewards) {
+    const at = atOf(reward.createdAt);
+    if (reward.tokenCount !== PERSONAL_REFERRAL_REWARD_TOKENS) {
+      items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (inviter user #${reward.inviterUserId}, joiner user #${reward.joinerUserId}) has tokenCount ${reward.tokenCount}, expected ${PERSONAL_REFERRAL_REWARD_TOKENS}` });
+    }
+    if (!pendingKeys.has(pendingKey(reward.inviterUserId, "job_seeker", reward.tokenCount))) {
+      items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (inviter user #${reward.inviterUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
+    }
+    if (!pendingKeys.has(pendingKey(reward.joinerUserId, "job_seeker", reward.tokenCount))) {
+      items.push({ at, text: `invite_reward_reward_unbacked: personal referral reward #${reward.id} (joiner user #${reward.joinerUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
+    }
+  }
+  for (const reward of coverageRewards) {
+    const at = atOf(reward.createdAt);
+    if (reward.tokenCount !== COMPANY_COVERAGE_REWARD_TOKENS) {
+      items.push({ at, text: `invite_reward_reward_unbacked: company coverage reward #${reward.id} (inviter user #${reward.inviterUserId}, joiner user #${reward.joinerUserId}) has tokenCount ${reward.tokenCount}, expected ${COMPANY_COVERAGE_REWARD_TOKENS}` });
+    }
+    if (!pendingKeys.has(pendingKey(reward.inviterUserId, "job_seeker", reward.tokenCount))) {
+      items.push({ at, text: `invite_reward_reward_unbacked: company coverage reward #${reward.id} (inviter user #${reward.inviterUserId}) has no matching invite_reward_pending row (role job_seeker, ${reward.tokenCount} credit(s))` });
+    }
+  }
+  for (const row of pending) {
+    const matched = personalRewards.some(reward => reward.tokenCount === row.tokenCount
+      && row.role === "job_seeker" && (reward.inviterUserId === row.userId || reward.joinerUserId === row.userId))
+      || coverageRewards.some(reward => reward.tokenCount === row.tokenCount
+        && ((row.role === "job_seeker" && reward.inviterUserId === row.userId) || (row.role === "referrer" && reward.joinerUserId === row.userId)));
+    if (!matched) {
+      items.push({ at: atOf(row.createdAt), text: `invite_reward_reward_unbacked: pending row #${row.id} (user #${row.userId}, ${row.role}, ${row.tokenCount} credit(s)) matches no reward row` });
+    }
+  }
+
+  items.sort((a, b) => a.at - b.at || a.text.localeCompare(b.text));
+  return (limit > 0 ? items.slice(-limit) : []).map(item => item.text);
+}
+
 /** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
 export async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
   const db = await getDb();
@@ -2019,6 +2187,7 @@ export const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listEmployerUnlockFindings: listEmployerUnlockPaymentFindings,
   listEmployerCreditSpendFindings,
   listSupplyRewardFindings,
+  listInviteRewardFindings,
   listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
@@ -2207,6 +2376,13 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     if (deps.listSupplyRewardFindings) {
       const supplyReward = await deps.listSupplyRewardFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
       findings.push(...supplyReward);
+    }
+
+    // MONEY-check-invite-rewards: reconcile personal referral rewards and legacy company coverage
+    // rewards against their invite_reward_pending rows and action-gated invite_reward_granted rows.
+    if (deps.listInviteRewardFindings) {
+      const inviteRewards = await deps.listInviteRewardFindings(nowMs, FINDINGS_PREVIEW_LIMIT);
+      findings.push(...inviteRewards);
     }
 
     // D-100.provider-recon: read Chargebee's recent payments and compare them with our
