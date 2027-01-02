@@ -4,7 +4,7 @@
 // With the switch off, D-127's old behaviour (3 credits at sign-up) is unchanged.
 // The grant-on-validation heal stays as an idempotent current-month repair.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ensureTokenWallet, grantFreeCreditsOnValidation, reconcileSeekerCredits } from "./db";
+import { ensureTokenWallet, getTokenWallet, grantFreeCreditsOnValidation, reconcileSeekerCredits } from "./db";
 import { openCycleTx } from "./creditCycles";
 import { cycleRulesFor } from "./creditLedger";
 import { createLedgerFixture, type Row } from "./ledgerFixtureDb";
@@ -71,6 +71,31 @@ describe("Free cycle open requires a validated card under FREE_CREDITS_REQUIRE_C
     expect(await reconcileSeekerCredits(SEEKER, at("2026-11-06T00:05:00Z"))).toEqual({ changed: true });
     expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-11", monthlyAllowance: 0, monthlyCreditsRemaining: 0 });
     expect(planGrants()).toHaveLength(1);
+  });
+
+  it("a current locked cycle on an account that has never asked shows the free ask on read (FIRST-REQUEST-FREE)", async () => {
+    // The live defect: the wallet is already on this month and its cycle opened locked, so no cycle ever opens again and
+    // nothing was granted. The account read "0 referrals left" on /requests and again on /ask, while the promise says the
+    // first request is free. The read heals it with the same plan_grant row and key the open-cycle path uses.
+    fixture.reset({ wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })], txns: [], users: seekerUser });
+    const summary = await getTokenWallet(SEEKER, "job_seeker");
+    expect(summary.totalAvailable).toBe(1);
+    expect(db.wallets[0]).toMatchObject({ monthlyCycleKey: "2026-10", monthlyAllowance: 1, monthlyCreditsRemaining: 1 });
+    expect(planGrants()).toHaveLength(1);
+    expect(planGrants()[0]).toMatchObject({ tokenCount: 1, sourceCycleKey: "2026-10", referenceType: "first_request_grant" });
+    expect(planGrants()[0].idempotencyKey).toBe(`first-ask:${SEEKER}:2026-10`);
+
+    // Granted once: a second read adds no row.
+    await getTokenWallet(SEEKER, "job_seeker");
+    expect(planGrants()).toHaveLength(1);
+  });
+
+  it("a current locked cycle on an account that has already asked still reads 0, and grants nothing", async () => {
+    fixture.reset({ wallets: [freeWallet({ monthlyCycleKey: "2026-10", monthlyAllowance: 0, monthlyCreditsRemaining: 0, cardValidatedAt: null })], txns: [], users: seekerUser, requests: [{ id: 1, jobSeekerId: SEEKER, status: "pending" }] });
+    const summary = await getTokenWallet(SEEKER, "job_seeker");
+    expect(summary.totalAvailable).toBe(0);
+    expect(db.wallets[0]).toMatchObject({ monthlyAllowance: 0, monthlyCreditsRemaining: 0 });
+    expect(planGrants()).toHaveLength(0);
   });
 
   it("with the switch off, D-127's behaviour is unchanged: 3 credits and one plan_grant row without a card", async () => {
