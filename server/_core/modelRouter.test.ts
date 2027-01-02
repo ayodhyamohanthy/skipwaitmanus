@@ -81,7 +81,10 @@ describe("model router", () => {
     expect(calls).toHaveLength(1);
     const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
     expect(calls[0].url).toBe("https://api.example.test/v1/chat/completions");
-    expect(body).toMatchObject({ model: "model-from-config", max_completion_tokens: 64, reasoning_effort: "none", messages: [{ role: "system", content: "be brief" }, { role: "user", content: "draft my pitch" }] });
+    expect(body).toMatchObject({ model: "model-from-config", max_completion_tokens: 64, messages: [{ role: "system", content: "be brief" }, { role: "user", content: "draft my pitch" }] });
+    // AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): a model id the router cannot place in a reasoning family gets no
+    // reasoning_effort field at all. Before this change the body carried reasoning_effort: "none" for every id.
+    expect(body).not.toHaveProperty("reasoning_effort");
     expect(body).not.toHaveProperty("max_tokens");
     expect(body).not.toHaveProperty("temperature");
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer sk_router_test_key");
@@ -97,8 +100,28 @@ describe("model router", () => {
     expect(body).not.toHaveProperty("temperature");
   });
 
-  it("passes a deadline to the provider so a hung model cannot hang a request", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
+  it("AI-REASONING-EFFORT-PER-FAMILY: sends reasoning_effort only where the model family takes it", async () => {
+    // Groq rejects a value outside a model's supported set with a 400 and a plain open-weight model rejects the field
+    // itself, so the body must carry the family's value where one exists and no field at all where none does.
+    const cases: Array<[string, string | null]> = [
+      ["gpt-5.4-mini", "none"],
+      ["gpt-5", "minimal"],
+      ["openai/gpt-oss-20b", "low"],
+      ["qwen/qwen3.8-27b", "none"],
+      ["llama-3.1-8b-instant", null],
+      ["model-from-config", null],
+    ];
+    for (const [model, expected] of cases) {
+      process.env.AI_MODEL = model;
+      const calls = stubFetch(async () => completion("ok"));
+      await routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK });
+      const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
+      if (expected === null) expect(body, model).not.toHaveProperty("reasoning_effort");
+      else expect(body.reasoning_effort, model).toBe(expected);
+    }
+  });
+
+  it("passes a deadline to the provider so a hung model cannot hang a request", async () => {    const timeout = vi.spyOn(AbortSignal, "timeout");
     const calls = stubFetch(async () => completion("ok"));
     await routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK });
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);

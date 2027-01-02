@@ -102,6 +102,10 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.costCopy).toBe(LANDING_REFERRAL_COST);
     expect(LANDING_EN.global).toBe(GLOBAL_LANDING);
     expect(GLOBAL_LANDING.createAccountLink).toBe("New here? Create a free account");
+    // Owner review, 2 Jan 2027 (phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): his words above the field, and the account
+    // sentence that says which step needs one.
+    expect(GLOBAL_LANDING.barLead).toBe("Find a job and ask a verified employee for a referral");
+    expect(GLOBAL_LANDING.createAccountNote).toBe("No account needed to search. You sign in to send: the request opens with your job link, you add your résumé and a short note, and you follow it from your account.");
     expect(LANDING_EN.goalH1).toBe(GOAL_LANDING_H1);
   });
 
