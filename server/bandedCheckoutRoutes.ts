@@ -14,12 +14,12 @@ import type { Express, Request } from "express";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import { PLAN_FAMILY, type PlanFamilyId } from "../shared/planFamily";
 import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isReferrerPurchaseRefused } from "../shared/referrerPurchases";
-import { BANDED_REFUSALS, bandedOfferResponseSchema, bandedPlanCheckoutRequestSchema, bandedReferralCheckoutRequestSchema, type BandedReferralCheckoutRequest } from "../shared/subscriptionManagement";
+import { BANDED_REFUSALS, bandedOfferResponseSchema, bandedPlanCheckoutRequestSchema, bandedReferralCheckoutRequestSchema, type BandedOfferResponse, type BandedReferralCheckoutRequest } from "../shared/subscriptionManagement";
 import { BANDED_NOT_ON_SALE, bandedRuntime, bandedSalesEnabled, startBandedPlanCheckout, startBandedReferralCheckout, type BandedCheckoutDeps, type BandedRefusal, type BandedRuntime } from "./bandedCheckout";
 import { demoTestBillingEnabled, isDemoTestBillingAccount, resolveBillingRuntimeForAccount } from "./demoTestBilling";
 import type { ChargebeeIdentity } from "./chargebeeRoutes";
 
-type Activity = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> };
+export type Activity = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> };
 
 export type BandedSubscriptionIntentInput = { hostedPageId: string; checkoutIntentId: string; userId: number; role: "job_seeker"; plan: PlanFamilyId; itemPriceId: string; amount: number; currency: "INR" | "USD" };
 
@@ -154,6 +154,79 @@ export async function beginBandedReferralCheckout(input: {
   return started.ok ? { ok: true, started } : { ok: false, status: started.status, code: started.code, error: started.error };
 }
 
+/** The offer read's answer: the parsed response body, or the 503 branch that fired. */
+export type BandedOfferRead =
+  | { ok: true; body: BandedOfferResponse }
+  | { ok: false; status: 503; error: string; code: typeof BANDED_OFFER_UNWIRED | typeof BANDED_OFFER_UNAVAILABLE };
+
+export type BandedOfferReadInput = {
+  /** The caller's resolved identity, or none for a signed-out read. */
+  identity: Pick<ChargebeeIdentity, "account"> | undefined;
+  /** True only for the reviewer demo account while QA-demo-test-billing is on (D-393). */
+  demo: boolean;
+  /** The same sale gate the person route reads (`onSale()`). */
+  onSale: boolean;
+  /** The wired banded checkout deps, or undefined when this process has none. */
+  checkout: BandedCheckoutDeps | undefined;
+  /** The durable activity recorder (the person route passes its own `record`). */
+  record: (input: Activity) => void;
+  /** Optional slow-read tracker; the person route passes its own so the 8 s line keeps both legs. */
+  slowRead?: ReturnType<typeof slowOfferRead>;
+};
+
+/**
+ * AGENT-ACT-banded-offer (D-443 (2), D-4012): the one banded offer read both the person's
+ * `GET /api/chargebee/banded/offer` and the agent's `GET /api/agent/v1/offer` (wired in
+ * server/seekerAgentDeps.ts) call. It keeps the person route's exact sale gate, demo
+ * handling, founding-places and membership reads, `bandedOfferResponseSchema` parse, console
+ * log lines and activity records; a sale that is off and no demo answers `{ onSale: false }`
+ * before any provider read, and the two 503 branches keep their codes and words.
+ */
+export async function readBandedOffer(input: BandedOfferReadInput): Promise<BandedOfferRead> {
+  const slowRead = input.slowRead ?? slowOfferRead();
+  if (!input.onSale && !input.demo) return { ok: true, body: bandedOfferResponseSchema.parse({ onSale: false }) };
+  const identity = input.identity;
+  const checkout = input.checkout;
+  let runtime: BandedRuntime | null = null;
+  try {
+    runtime = input.demo ? resolveBillingRuntimeForAccount(identity?.account) : checkout ? bandedRuntime(checkout) : null;
+  } catch {
+    // The demo TEST-site runtime is unavailable (TEST keys not configured). The offer read must not fail
+    // the page: fall back to the normal runtime so the demo seeker still gets a truthful offer.
+    runtime = input.demo && checkout ? bandedRuntime(checkout) : null;
+  }
+  if (!checkout || !runtime) {
+    slowRead.done();
+    console.error("[Chargebee] banded offer 503", { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) });
+    // RECORD-the-branch (owner, 2 Jan 2027): the branch that answered used to exist only in a console line the
+    // observability dataset does not keep, so neither the alert mail nor the log could say which of the route's two
+    // 503s fired. The activity record is the durable copy: it names the code and, for this branch, whether the
+    // wiring or the config was missing - two different fixes that looked identical from outside.
+    input.record({ actorUserId: identity?.account.id, action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime), actor: identity ? "known" : "unresolved" } });
+    return { ok: false, status: 503, code: BANDED_OFFER_UNWIRED, error: notConfigured.error };
+  }
+  try {
+    const now = (checkout.now ?? (() => new Date()))();
+    const [left, membership] = await Promise.all([
+      slowRead.track("founding_places", () => checkout.foundingPlacesLeft(runtime.environment, now)),
+      identity ? slowRead.track("membership", () => checkout.membership(identity.account.id)) : Promise.resolve(null),
+    ]);
+    return { ok: true, body: bandedOfferResponseSchema.parse({
+      onSale: true,
+      memberPlan: membership?.bandedPlan ?? null,
+      plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: Math.max(0, left[plan.id] ?? 0) })),
+    }) };
+  } catch (error) {
+    console.error("[Chargebee] banded offer error", { code: BANDED_OFFER_UNAVAILABLE }, error);
+    // RECORD-the-branch (owner, 2 Jan 2027): same reason as the unwired branch above - the code and the error's
+    // name go into the activity record, so a 503 can be named after the fact without a caller's response body.
+    input.record({ actorUserId: identity?.account.id, action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNAVAILABLE, error: error instanceof Error ? error.name : "unknown", message: (error instanceof Error ? error.message : String(error)).replace(/[\r\n\t]+/g, " ").slice(0, 200), actor: identity ? "known" : "unresolved" } });
+    return { ok: false, status: 503, code: BANDED_OFFER_UNAVAILABLE, error: notConfigured.error };
+  } finally {
+    slowRead.done();
+  }
+}
+
 export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps) {
   const record = (input: Activity) => { void deps.recordActivity?.(input).catch(() => undefined); };
   const onSale = () => (deps.checkout?.salesEnabled ?? bandedSalesEnabled)();
@@ -177,47 +250,14 @@ export function registerBandedCheckoutRoutes(app: Express, deps: BandedRouteDeps
     // even while BANDED_SALES_ENABLED is off for everyone else.
     const probe = await slowRead.track("demo_probe", () => demoIdentity(req));
     const demo = probe ? isDemoTestBillingAccount(probe.account) : false;
-    if (!onSale() && !demo) return res.json(bandedOfferResponseSchema.parse({ onSale: false }));
-    const identity = probe ?? await slowRead.track("identity", () => deps.resolveIdentity(req).catch(() => undefined));
-    const checkout = deps.checkout;
-    let runtime: BandedRuntime | null = null;
-    try {
-      runtime = demo ? resolveBillingRuntimeForAccount(identity?.account) : checkout ? bandedRuntime(checkout) : null;
-    } catch {
-      // The demo TEST-site runtime is unavailable (TEST keys not configured). The offer read must not fail
-      // the page: fall back to the normal runtime so the demo seeker still gets a truthful offer.
-      runtime = demo && checkout ? bandedRuntime(checkout) : null;
-    }
-    if (!checkout || !runtime) {
-      slowRead.done();
-      console.error("[Chargebee] banded offer 503", { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime) });
-      // RECORD-the-branch (owner, 2 Jan 2027): the branch that answered used to exist only in a console line the
-      // observability dataset does not keep, so neither the alert mail nor the log could say which of the route's two
-      // 503s fired. The activity record is the durable copy: it names the code and, for this branch, whether the
-      // wiring or the config was missing - two different fixes that looked identical from outside.
-      record({ actorUserId: identity?.account.id, action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNWIRED, wired: Boolean(checkout), runtime: Boolean(runtime), actor: identity ? "known" : "unresolved" } });
-      return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNWIRED });
-    }
-    try {
-      const now = (checkout.now ?? (() => new Date()))();
-      const [left, membership] = await Promise.all([
-        slowRead.track("founding_places", () => checkout.foundingPlacesLeft(runtime.environment, now)),
-        identity ? slowRead.track("membership", () => checkout.membership(identity.account.id)) : Promise.resolve(null),
-      ]);
-      return res.json(bandedOfferResponseSchema.parse({
-        onSale: true,
-        memberPlan: membership?.bandedPlan ?? null,
-        plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: Math.max(0, left[plan.id] ?? 0) })),
-      }));
-    } catch (error) {
-      console.error("[Chargebee] banded offer error", { code: BANDED_OFFER_UNAVAILABLE }, error);
-      // RECORD-the-branch (owner, 2 Jan 2027): same reason as the unwired branch above - the code and the error's
-      // name go into the activity record, so a 503 can be named after the fact without a caller's response body.
-      record({ actorUserId: identity?.account.id, action: "billing.banded_offer_refused", outcome: "failure", resourceType: "banded_offer", metadata: { code: BANDED_OFFER_UNAVAILABLE, error: error instanceof Error ? error.name : "unknown", message: (error instanceof Error ? error.message : String(error)).replace(/[\r\n\t]+/g, " ").slice(0, 200), actor: identity ? "known" : "unresolved" } });
-      return res.status(503).json({ ...notConfigured, code: BANDED_OFFER_UNAVAILABLE });
-    } finally {
-      slowRead.done();
-    }
+    const onSaleNow = onSale();
+    // A sale that is off and no demo answers { onSale: false } before any identity read.
+    const identity = onSaleNow || demo ? probe ?? await slowRead.track("identity", () => deps.resolveIdentity(req).catch(() => undefined)) : probe;
+    // AGENT-ACT-banded-offer (D-443 (2), D-4012): the same shared read the agent's
+    // GET /api/agent/v1/offer calls, so both routes answer one body for the same offer deps.
+    const outcome = await readBandedOffer({ identity, demo, onSale: onSaleNow, checkout: deps.checkout, record, slowRead });
+    if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error, code: outcome.code });
+    return res.json(outcome.body);
   });
 
   app.post("/api/chargebee/banded/plan-checkout", async (req, res) => {

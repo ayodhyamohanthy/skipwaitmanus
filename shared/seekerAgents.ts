@@ -2455,6 +2455,8 @@ export const AGENT_ERROR = {
   clarifyAskUnverified: "Verify your work email to ask a pre-accept question",
   /** D-443 (2), AGENT-ACT-pre-accept-question-ask: the clarification store or work-email check is unavailable right now. */
   clarifyAskUnavailable: "Asking a pre-accept question is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-banded-offer: the live banded offer read failed or is unwired (never a false "not on sale"). */
+  offerUnavailable: "Offer details are unavailable right now. Try again in a moment.",
 } as const;
 
 /**
@@ -2764,6 +2766,7 @@ export const AGENT_ERROR_CODE = {
   clarifyAskScope: "clarify_ask_scope",
   clarifyAskUnverified: "clarify_ask_unverified",
   clarifyAskUnavailable: "clarify_ask_unavailable",
+  offerUnavailable: "offer_unavailable",
 } as const satisfies Record<keyof typeof AGENT_ERROR, string>;
 export type AgentErrorKey = keyof typeof AGENT_ERROR;
 export type AgentErrorCode = (typeof AGENT_ERROR_CODE)[AgentErrorKey];
