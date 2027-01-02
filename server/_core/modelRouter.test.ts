@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { admitAiProviderAttempt, aiCapFallback, aiProviderStatus, aiUnavailableFallback, modelRouterConfigured, routeChat } from "./modelRouter";
+import { admitAiProviderAttempt, aiCapFallback, aiProviderStatus, aiUnavailableFallback, modelRouterConfigured, routeChat, aiFailureCodeForStatus, clearAiFailureRecord, lastAiFailureRecord } from "./modelRouter";
 import type { DurableLimitStore } from "./durableRateLimit";
 import { createMemoryDurableLimitStore, type MemoryDurableLimitStore } from "./memoryDurableLimitStore";
 
@@ -398,5 +398,43 @@ describe("durable AI admission", () => {
     const result = z.object({ fallback: z.string(), notice: z.string() }).parse(JSON.parse(aiCapFallback(fallback, "json")));
     expect(result.fallback).toBe(fallback);
     expect(result.notice).toMatch(/midnight UTC/i);
+  });
+});
+
+// AI-FAILURE-LEGIBLE (owner, 2 Jan 2027): the last failed completion is served on /api/health, because no lane can read
+// the Worker console. The code is a closed vocabulary derived from the status; the provider's own words never reach it.
+describe("the last AI failure a public probe can read", () => {
+  it("maps a status onto the closed vocabulary", () => {
+    expect(aiFailureCodeForStatus(401)).toBe("unauthorized");
+    expect(aiFailureCodeForStatus(403)).toBe("unauthorized");
+    expect(aiFailureCodeForStatus(404)).toBe("model_or_path_not_found");
+    expect(aiFailureCodeForStatus(400)).toBe("bad_request");
+    expect(aiFailureCodeForStatus(422)).toBe("bad_request");
+    expect(aiFailureCodeForStatus(429)).toBe("rate_limited");
+    expect(aiFailureCodeForStatus(500)).toBe("provider_error");
+    expect(aiFailureCodeForStatus(503)).toBe("provider_error");
+    expect(aiFailureCodeForStatus(null)).toBe("transport_error");
+  });
+
+  it("records the transport, the status and the code, and never the body, the key or the request text", async () => {
+    clearAiFailureRecord();
+    expect(lastAiFailureRecord()).toBeNull();
+    stubFetch(async () => ({ ok: false, status: 401, text: async () => '{"error":{"message":"Invalid API Key","key":"sk_router_test_key"}}' }));
+    await expect(routeChat(usageInput())).resolves.toBe(aiUnavailableFallback(FALLBACK));
+    const record = lastAiFailureRecord();
+    expect(record).toMatchObject({ transport: "ai-env", status: 401, code: "unauthorized" });
+    expect(typeof record?.at).toBe("number");
+    expect(JSON.stringify(record)).not.toMatch(/Invalid API Key|sk_router_test_key|candidate|Draft only facts/i);
+  });
+
+  it("records a thrown call as a transport error, and a missing provider as not attempted", async () => {
+    clearAiFailureRecord();
+    stubFetch(async () => { throw new Error("ECONNREFUSED"); });
+    await routeChat(usageInput());
+    expect(lastAiFailureRecord()).toMatchObject({ transport: "ai-env", status: null, code: "transport_error" });
+    clearAiFailureRecord();
+    for (const key of AI_KEYS) delete process.env[key];
+    await routeChat(usageInput());
+    expect(lastAiFailureRecord()).toMatchObject({ transport: "none", status: null, code: "not_attempted" });
   });
 });
