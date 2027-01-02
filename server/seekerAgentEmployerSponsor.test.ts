@@ -162,7 +162,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
     const app = makeApp({ enabled: false });
     const res = await sponsorFor(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.isEmployer).not.toHaveBeenCalled();
@@ -187,7 +187,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
     const expiredRes = await sponsorFor(expired.app);
     expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
     expect(expired.isEmployer).not.toHaveBeenCalled();
     expect(expired.sponsorOpportunity).not.toHaveBeenCalled();
   });
@@ -196,7 +196,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
     const app = makeApp({ paused: true });
     const res = await sponsorFor(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(res.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     expect(app.isEmployer).not.toHaveBeenCalled();
     expect(app.sponsorOpportunity).not.toHaveBeenCalled();
   });
@@ -206,7 +206,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await sponsorFor(app.app)).status).toBe(201);
     const over = await sponsorFor(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.sponsorOpportunity).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 
@@ -220,7 +220,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
       const app = makeApp({ grant: grantFor(scopes) });
       const res = await sponsorFor(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_SCOPE });
+      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_SCOPE, code: "employer_sponsor_scope"});
       expect(EMPLOYER_SPONSOR_SCOPE).toBe(AGENT_ERROR.employerSponsorScope);
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.sponsorOpportunity).not.toHaveBeenCalled();
@@ -236,7 +236,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor switc
       const app = makeApp(options);
       const res = await sponsorFor(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE });
+      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE, code: "employer_sponsor_unavailable"});
       expect(app.sponsorOpportunity).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_opportunity_sponsored", outcome: "failure", userId: 7, grantId: 1,
@@ -250,7 +250,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor valid
     const app = makeApp({ sponsorEnabled: false });
     const res = await sponsorFor(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_PAUSED });
+    expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_PAUSED, code: "employer_sponsor_paused"});
     expect(EMPLOYER_SPONSOR_PAUSED).toBe(AGENT_ERROR.employerSponsorPaused);
     expect(app.isEmployer).not.toHaveBeenCalled();
     expect(app.sponsorOpportunity).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor valid
       const app = makeApp();
       const res = await sponsorFor(app.app, { opportunityId });
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID_REFERENCE });
+      expect(res.body).toEqual({ error: INVALID_REFERENCE, code: "employer_sponsor_invalid_reference"});
       expect(INVALID_REFERENCE).toBe(AGENT_ERROR.employerSponsorInvalidReference);
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.sponsorOpportunity).not.toHaveBeenCalled();
@@ -278,7 +278,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor valid
       const app = makeApp();
       const res = await sponsorFor(app.app, { body });
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: INVALID_TIER });
+      expect(res.body).toEqual({ error: INVALID_TIER, code: "employer_sponsor_invalid"});
       expect(INVALID_TIER).toBe(AGENT_ERROR.employerSponsorInvalid);
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.sponsorOpportunity).not.toHaveBeenCalled();
@@ -294,7 +294,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor valid
       const app = makeApp();
       const res = await sponsorFor(app.app, { key });
       expect(res.status).toBe(428);
-      expect(res.body).toEqual({ error: INVALID_KEY });
+      expect(res.body).toEqual({ error: INVALID_KEY, code: "idempotency_key_required"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.sponsorOpportunity).not.toHaveBeenCalled();
     }
@@ -351,7 +351,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
     const app = makeApp({ isEmployer: false });
     const res = await sponsorFor(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledWith(7);
     expect(app.sponsorOpportunity).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -369,7 +369,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
       const app = makeApp({ sponsorError: new Error(refusal) });
       const res = await sponsorFor(app.app);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: refusal });
+      expect(res.body).toEqual({ error: refusal, code: "invalid_employer_sponsor"});
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_opportunity_sponsored", outcome: "denied", userId: 7, grantId: 1,
       }));
@@ -390,7 +390,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
       const app = makeApp({ sponsorError: new Error(refusal) });
       const res = await sponsorFor(app.app);
       expect(res.status).toBe(402);
-      expect(res.body).toEqual({ error: refusal });
+      expect(res.body).toEqual({ error: refusal, code: "employer_sponsor_payment_required"});
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_opportunity_sponsored", outcome: "denied", userId: 7, grantId: 1,
       }));
@@ -403,7 +403,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
       const app = makeApp({ sponsorError: failure });
       const res = await sponsorFor(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE });
+      expect(res.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE, code: "employer_sponsor_unavailable"});
       expect(EMPLOYER_SPONSOR_UNAVAILABLE).toBe(AGENT_ERROR.employerSponsorUnavailable);
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_opportunity_sponsored", outcome: "failure", userId: 7, grantId: 1,
@@ -415,7 +415,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
     const checkApp = makeApp({ isEmployerError: new Error("connection ETIMEDOUT") });
     const checkRes = await sponsorFor(checkApp.app);
     expect(checkRes.status).toBe(503);
-    expect(checkRes.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE });
+    expect(checkRes.body).toEqual({ error: EMPLOYER_SPONSOR_UNAVAILABLE, code: "employer_sponsor_unavailable"});
     expect(checkApp.sponsorOpportunity).not.toHaveBeenCalled();
     expect(JSON.stringify(checkApp.events)).not.toMatch(/ETIMEDOUT/);
   });
@@ -427,7 +427,7 @@ describe("POST /api/agent/v1/employer/opportunities/:opportunityId/sponsor spons
     }
     const over = await request(app.app).post("/api/agent/v1/employer/opportunities/5/sponsor").send(BODY);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(app.sponsorOpportunity).not.toHaveBeenCalled();
   });

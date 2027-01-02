@@ -164,7 +164,7 @@ describe("referrer candidate search switches (D-443 (2), D-850000)", () => {
   it("answers 404 on all five routes while the agent switch is off, before identity or store work", async () => {
     const h = makeApp({ enabled: false });
     for (const call of await Promise.all(allCalls(h.app))) expect(call.status).toBe(404);
-    for (const call of await Promise.all(allCalls(h.app))) expect(call.body).toEqual({ error: "Not found" });
+    for (const call of await Promise.all(allCalls(h.app))) expect(call.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.access).not.toHaveBeenCalled();
     expect(h.search).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("referrer candidate search switches (D-443 (2), D-850000)", () => {
     const h = makeApp({ dep: false });
     for (const call of await Promise.all(allCalls(h.app))) {
       expect(call.status).toBe(503);
-      expect(call.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable });
+      expect(call.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable, code: "referrer_search_unavailable"});
       expect(call.headers["cache-control"]).toBe("private, no-store");
     }
     expect(h.events.filter(item => item.outcome === "failure").length).toBe(5);
@@ -219,13 +219,13 @@ describe("referrer candidate search reads (D-443 (2), D-850000)", () => {
     const h = makeApp({ unverified: true });
     const candidates = await getCandidates(h.app);
     expect(candidates.status).toBe(403);
-    expect(candidates.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified });
+    expect(candidates.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified, code: "referrer_search_unverified"});
     const aggregate = await getAggregate(h.app);
     expect(aggregate.status).toBe(403);
-    expect(aggregate.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified });
+    expect(aggregate.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified, code: "referrer_search_unverified"});
     const send = await sendInterest(h.app);
     expect(send.status).toBe(403);
-    expect(send.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified });
+    expect(send.body).toEqual({ error: AGENT_ERROR.referrerSearchUnverified, code: "referrer_search_unverified"});
     expect(h.access).toHaveBeenCalledWith(7);
     expect(h.search).not.toHaveBeenCalled();
     expect(h.aggregate).not.toHaveBeenCalled();
@@ -254,28 +254,28 @@ describe("referrer candidate search reads (D-443 (2), D-850000)", () => {
       const h = makeApp();
       const res = await getCandidates(h.app, query);
       expect(res.status, query).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchInvalid, code: "referrer_search_invalid"});
       expect(h.search).not.toHaveBeenCalled();
     }
   });
 
   it("maps the service's denied, invalid-cursor, unavailable and thrown outcomes to typed refusals", async () => {
-    for (const [searchResult, status, error] of [
-      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible],
-      [{ state: "invalid_cursor" }, 400, AGENT_ERROR.referrerSearchInvalid],
-      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable],
+    for (const [searchResult, status, error, code] of [
+      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible, "referrer_search_not_eligible"],
+      [{ state: "invalid_cursor" }, 400, AGENT_ERROR.referrerSearchInvalid, "referrer_search_invalid"],
+      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable, "referrer_search_unavailable"],
     ] as const) {
       resetAgentCallWindowsForTest();
       const h = makeApp({ searchResult: searchResult as SearchResult });
       const res = await getCandidates(h.app);
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error });
+      expect(res.body).toEqual({ error, code });
     }
     resetAgentCallWindowsForTest();
     const failing = makeApp({ searchError: new Error("db down") });
     const failed = await getCandidates(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable });
+    expect(failed.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable, code: "referrer_search_unavailable"});
   });
 
   it("answers the strict aggregate envelope and maps its refusals", async () => {
@@ -290,11 +290,11 @@ describe("referrer candidate search reads (D-443 (2), D-850000)", () => {
     resetAgentCallWindowsForTest();
     const denied = makeApp({ aggregateResult: { state: "denied" } });
     expect((await getAggregate(denied.app)).status).toBe(403);
-    expect((await getAggregate(denied.app)).body).toEqual({ error: AGENT_ERROR.referrerSearchNotEligible });
+    expect((await getAggregate(denied.app)).body).toEqual({ error: AGENT_ERROR.referrerSearchNotEligible, code: "referrer_search_not_eligible"});
     resetAgentCallWindowsForTest();
     const unavailable = makeApp({ aggregateResult: { state: "unavailable" } });
     expect((await getAggregate(unavailable.app)).status).toBe(503);
-    expect((await getAggregate(unavailable.app)).body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable });
+    expect((await getAggregate(unavailable.app)).body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable, code: "referrer_search_unavailable"});
   });
 
   it("lists the grant owner's own sent interests with the strict envelope", async () => {
@@ -320,7 +320,7 @@ describe("referrer candidate search reads (D-443 (2), D-850000)", () => {
     for (let i = 0; i < 60; i += 1) expect((await getCandidates(h.app)).status).toBe(200);
     const over = await getCandidates(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -332,7 +332,7 @@ describe("referrer candidate interest send (D-443 (2), D-850000)", () => {
       const h = makeApp({ grant });
       const res = await sendInterest(h.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchScope, code: "referrer_search_scope"});
       expect(h.access).not.toHaveBeenCalled();
       expect(h.sendInterest).not.toHaveBeenCalled();
     }
@@ -377,33 +377,33 @@ describe("referrer candidate interest send (D-443 (2), D-850000)", () => {
   });
 
   it("maps the service's conflict, denied and quota outcomes to typed answers", async () => {
-    for (const [sendResult, status, error] of [
-      [{ state: "conflict" }, 409, "This action conflicts with an earlier one. Refresh and try again."],
-      [{ state: "pair_exists" }, 409, "You already have a live interest with this candidate."],
-      [{ state: "declined_recently" }, 409, "This candidate declined your interest before. Try someone else."],
-      [{ state: "job_unavailable" }, 409, "That job is not open at your company. Pick another role."],
-      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible],
-      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable],
+    for (const [sendResult, status, error, code] of [
+      [{ state: "conflict" }, 409, "This action conflicts with an earlier one. Refresh and try again.", "action_conflict"],
+      [{ state: "pair_exists" }, 409, "You already have a live interest with this candidate.", "interest_already_live"],
+      [{ state: "declined_recently" }, 409, "This candidate declined your interest before. Try someone else.", "candidate_previously_declined"],
+      [{ state: "job_unavailable" }, 409, "That job is not open at your company. Pick another role.", "job_not_open"],
+      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible, "referrer_search_not_eligible"],
+      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable, "referrer_search_unavailable"],
     ] as const) {
       resetAgentCallWindowsForTest();
       const h = makeApp({ sendResult: sendResult as SendResult });
       const res = await sendInterest(h.app);
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error });
+      expect(res.body).toEqual({ error, code });
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     resetAgentCallWindowsForTest();
     const quota = makeApp({ sendResult: { state: "quota_exhausted" } });
     const limited = await sendInterest(quota.app);
     expect(limited.status).toBe(429);
-    expect(limited.body).toEqual({ error: AGENT_ERROR.referrerSearchRateLimited });
+    expect(limited.body).toEqual({ error: AGENT_ERROR.referrerSearchRateLimited, code: "referrer_search_rate_limited"});
     expect(limited.headers["retry-after"]).toBeDefined();
 
     resetAgentCallWindowsForTest();
     const failing = makeApp({ sendError: new Error("db down") });
     const failed = await sendInterest(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable });
+    expect(failed.body).toEqual({ error: AGENT_ERROR.referrerSearchUnavailable, code: "referrer_search_unavailable"});
   });
 
   it("enforces the 30-per-minute write limiter with Retry-After", async () => {
@@ -413,7 +413,7 @@ describe("referrer candidate interest send (D-443 (2), D-850000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await sendInterest(h.app)).status).toBe(201);
     const over = await sendInterest(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -423,7 +423,7 @@ describe("referrer candidate interest withdraw (D-443 (2), D-850000)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await withdrawInterest(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerSearchScope, code: "referrer_search_scope"});
     expect(h.access).not.toHaveBeenCalled();
     expect(h.withdrawInterest).not.toHaveBeenCalled();
   });
@@ -453,20 +453,20 @@ describe("referrer candidate interest withdraw (D-443 (2), D-850000)", () => {
     const badRef = makeApp();
     const malformed = await withdrawInterest(badRef.app, "not-a-uuid");
     expect(malformed.status).toBe(404);
-    expect(malformed.body).toEqual({ error: "This interest was not found." });
+    expect(malformed.body).toEqual({ error: "This interest was not found.", code: "interest_not_found"});
     expect(badRef.withdrawInterest).not.toHaveBeenCalled();
 
-    for (const [withdrawResult, status, error] of [
-      [{ state: "conflict" }, 409, "This interest cannot be withdrawn now."],
-      [{ state: "not_found" }, 404, "This interest was not found."],
-      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible],
-      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable],
+    for (const [withdrawResult, status, error, code] of [
+      [{ state: "conflict" }, 409, "This interest cannot be withdrawn now.", "interest_not_withdrawable"],
+      [{ state: "not_found" }, 404, "This interest was not found.", "interest_not_found"],
+      [{ state: "denied" }, 403, AGENT_ERROR.referrerSearchNotEligible, "referrer_search_not_eligible"],
+      [{ state: "unavailable" }, 503, AGENT_ERROR.referrerSearchUnavailable, "referrer_search_unavailable"],
     ] as const) {
       resetAgentCallWindowsForTest();
       const h = makeApp({ withdrawResult: withdrawResult as WithdrawResult });
       const res = await withdrawInterest(h.app);
       expect(res.status).toBe(status);
-      expect(res.body).toEqual({ error });
+      expect(res.body).toEqual({ error, code });
     }
   });
 

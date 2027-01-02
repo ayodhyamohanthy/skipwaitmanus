@@ -97,7 +97,7 @@ describe("agent resume-autofill switches (D-443 (2), AGENT-ACT-resume-autofill)"
     const h = makeApp({ enabled: false });
     const res = await postAutofill(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.autofill).not.toHaveBeenCalled();
     expect(h.events).toEqual([]);
@@ -107,7 +107,7 @@ describe("agent resume-autofill switches (D-443 (2), AGENT-ACT-resume-autofill)"
     const h = makeApp({ autofillEnabled: () => false });
     const res = await postAutofill(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(h.autofill).not.toHaveBeenCalled();
     expect(h.events).toEqual([]);
@@ -126,27 +126,27 @@ describe("POST /api/agent/v1/resume-autofill auth and scope (D-443 (2), AGENT-AC
     const missing = makeApp();
     const noKey = await request(missing.app).post(AGENT_ROUTE).send({ attachmentId: 31 });
     expect(noKey.status).toBe(401);
-    expect(noKey.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(noKey.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(missing.autofill).not.toHaveBeenCalled();
 
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
     const revokedRes = await postAutofill(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.autofill).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1) }) });
     const expiredRes = await postAutofill(expired.app);
     expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
     expect(expired.autofill).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const paused = makeApp({ paused: true });
     const pausedRes = await postAutofill(paused.app);
     expect(pausedRes.status).toBe(403);
-    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     expect(paused.autofill).not.toHaveBeenCalled();
   });
 
@@ -155,7 +155,7 @@ describe("POST /api/agent/v1/resume-autofill auth and scope (D-443 (2), AGENT-AC
     const res = await postAutofill(h.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillScope, code: "resume_autofill_scope"});
     expect(h.autofill).not.toHaveBeenCalled();
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome: "denied", userId: 7, grantId: 1 })]);
   });
@@ -174,7 +174,7 @@ describe("POST /api/agent/v1/resume-autofill auth and scope (D-443 (2), AGENT-AC
       : await postAutofill(h.app, body);
     expect(res.status).toBe(400);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillInvalidInput });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillInvalidInput, code: "resume_autofill_invalid_input"});
     expect(h.autofill).not.toHaveBeenCalled();
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome: "denied", userId: 7, grantId: 1 })]);
   });
@@ -205,7 +205,14 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     const res = await postAutofill(h.app, { attachmentId: 31 });
     expect(res.status).toBe(status);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error });
+    expect(res.body).toEqual({
+      error,
+      code: code === "attachment_not_found" ? "resume_autofill_not_found"
+        : code === "pdf_required" ? "resume_autofill_pdf_required"
+        : code === "pdf_limit" ? "resume_autofill_pdf_limit"
+        : code === "invalid_pdf" ? "resume_autofill_invalid_pdf"
+        : "resume_autofill_unavailable",
+    });
     expect(JSON.stringify(res.body)).not.toContain("private/secret-resume.pdf");
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome, detail: "attachment 31" })]);
     expect(JSON.stringify(h.events)).not.toContain("private/secret-resume.pdf");
@@ -217,7 +224,7 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("120");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillRateLimited });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillRateLimited, code: "resume_autofill_rate_limited"});
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome: "denied", detail: "attachment 31" })]);
   });
 
@@ -226,7 +233,7 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     const res = await postAutofill(h.app, { attachmentId: 31 });
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable, code: "resume_autofill_unavailable"});
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome: "failure", detail: "attachment 31" })]);
   });
 
@@ -235,7 +242,7 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     const res = await postAutofill(h.app, { attachmentId: 31 });
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.resumeAutofillUnavailable, code: "resume_autofill_unavailable"});
     expect(JSON.stringify(res.body)).not.toContain("private/secret-resume.pdf");
     expect(h.events).toEqual([expect.objectContaining({ action: "agent.resume_autofill", outcome: "failure", detail: "attachment 31" })]);
     expect(JSON.stringify(h.events)).not.toContain("private/secret-resume.pdf");
@@ -246,7 +253,7 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postAutofill(h.app)).status).toBe(200);
     const over = await postAutofill(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -256,7 +263,7 @@ describe("POST /api/agent/v1/resume-autofill results (D-443 (2), AGENT-ACT-resum
     for (let i = 0; i < 30; i += 1) expect((await postAutofill(h.app)).status).toBe(200);
     const over = await postAutofill(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -299,6 +306,6 @@ describe("shared per-person resume-check budget (D-443 (2), AGENT-ACT-resume-aut
     const agentOver = await postAutofill(agent.app);
     expect(agentOver.status).toBe(429);
     expect(agentOver.headers["retry-after"]).toBeDefined();
-    expect(agentOver.body).toEqual({ error: AGENT_ERROR.resumeAutofillRateLimited });
+    expect(agentOver.body).toEqual({ error: AGENT_ERROR.resumeAutofillRateLimited, code: "resume_autofill_rate_limited"});
   });
 });

@@ -187,7 +187,7 @@ describe("POST /api/agent/v1/job-link/preview: switch and dep failures (D-443 (2
     const res = await previewRequest(off.app, { url: URL_RAZORPAY });
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.previewDep).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -198,7 +198,7 @@ describe("POST /api/agent/v1/job-link/preview: switch and dep failures (D-443 (2
     const res = await previewRequest(app.app, { url: URL_RAZORPAY });
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE_ERROR });
+    expect(res.body).toEqual({ error: UNAVAILABLE_ERROR, code: "job_link_preview_unavailable"});
     const audit = app.events.filter(entry => entry.action === "agent.job_link_previewed");
     expect(audit).toHaveLength(1);
     expect(audit[0]).toEqual(expect.objectContaining({ outcome: "failure", userId: 7, grantId: 1 }));
@@ -210,7 +210,7 @@ describe("POST /api/agent/v1/job-link/preview: switch and dep failures (D-443 (2
     const thrownRes = await previewRequest(thrown.app, { url: URL_RAZORPAY });
     expect(thrownRes.status).toBe(503);
     expect(thrownRes.headers["cache-control"]).toBe("private, no-store");
-    expect(thrownRes.body).toEqual({ error: UNAVAILABLE_ERROR });
+    expect(thrownRes.body).toEqual({ error: UNAVAILABLE_ERROR, code: "job_link_preview_unavailable"});
     expect(thrown.events.find(entry => entry.action === "agent.job_link_previewed")?.outcome).toBe("failure");
     expect(JSON.stringify(thrown.events)).not.toContain("preview dep boom");
 
@@ -219,7 +219,7 @@ describe("POST /api/agent/v1/job-link/preview: switch and dep failures (D-443 (2
     const failedRes = await previewRequest(failed.app, { url: URL_RAZORPAY });
     expect(failedRes.status).toBe(503);
     expect(failedRes.headers["cache-control"]).toBe("private, no-store");
-    expect(failedRes.body).toEqual({ error: UNAVAILABLE_ERROR });
+    expect(failedRes.body).toEqual({ error: UNAVAILABLE_ERROR, code: "job_link_preview_unavailable"});
     const audit = failed.events.filter(entry => entry.action === "agent.job_link_previewed");
     expect(audit).toHaveLength(1);
     expect(audit[0]?.outcome).toBe("failure");
@@ -233,7 +233,7 @@ describe("agent job-link preview auth refusals (D-443 (2), D-110000000000)", () 
     const missing = makeApp({ grant: null });
     const missingRes = await previewRequest(missing.app, { url: URL_RAZORPAY });
     expect(missingRes.status).toBe(401);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(missing.previewDep).not.toHaveBeenCalled();
 
     const bad = makeApp();
@@ -243,7 +243,7 @@ describe("agent job-link preview auth refusals (D-443 (2), D-110000000000)", () 
     const blocked = makeApp({ allowed: false });
     const blockedRes = await previewRequest(blocked.app, { url: URL_RAZORPAY });
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: "Not found" });
+    expect(blockedRes.body).toEqual({ error: "Not found", code: "not_found"});
     expect(blocked.previewDep).not.toHaveBeenCalled();
 
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
@@ -267,7 +267,7 @@ describe("agent job-link preview auth refusals (D-443 (2), D-110000000000)", () 
     }
     const over = await previewRequest(capped.app, { url: URL_RAZORPAY });
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.previewDep).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 });
@@ -311,7 +311,7 @@ describe("POST /api/agent/v1/job-link/preview: strict body and invalid links (D-
       const res = await previewRequest(app.app, body);
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: INVALID_URL_ERROR });
+      expect(res.body).toEqual({ error: INVALID_URL_ERROR, code: "job_link_preview_invalid"});
       expect(app.previewDep).not.toHaveBeenCalled();
       const audit = app.events.filter(entry => entry.action === "agent.job_link_previewed");
       expect(audit).toHaveLength(1);
@@ -328,7 +328,7 @@ describe("POST /api/agent/v1/job-link/preview: strict body and invalid links (D-
       const res = await previewRequest(app.app, { url });
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: INVALID_URL_ERROR });
+      expect(res.body).toEqual({ error: INVALID_URL_ERROR, code: "job_link_preview_invalid"});
       expect(app.previewDep).toHaveBeenCalledExactlyOnceWith(url);
       expect(app.events.find(entry => entry.action === "agent.job_link_previewed")?.outcome).toBe("denied");
     }
@@ -394,7 +394,7 @@ describe("POST /api/agent/v1/job-link/preview: route limiter (D-443 (2), D-11000
     resetAgentCallWindowsForTest();
     const over = await previewRequest(app.app, { url: URL_RAZORPAY });
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });

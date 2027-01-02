@@ -167,7 +167,7 @@ describe("agent feedback switches and unavailable store (D-443 (2), D-981)", () 
     const off = makeApp({ feedbackEnabled: false });
     const submit = await submitRequest(off.app, {});
     expect(submit.status).toBe(404);
-    expect(submit.body).toEqual({ error: "Not found" });
+    expect(submit.body).toEqual({ error: "Not found", code: "not_found"});
     const shot = await screenshotRequest(off.app, Buffer.from("not an image"));
     expect(shot.status).toBe(404);
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe("agent feedback switches and unavailable store (D-443 (2), D-981)", () 
     const app = makeApp({ feedbackDep: false });
     const res = await submitRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "feedback_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -190,7 +190,7 @@ describe("agent feedback switches and unavailable store (D-443 (2), D-981)", () 
     const app = makeApp({ screenshots: false });
     const res = await screenshotRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: SCREENSHOT_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SCREENSHOT_UNAVAILABLE, code: "feedback_screenshot_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_screenshot", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -230,7 +230,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await submitRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.feedbackScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.feedbackScope, code: "feedback_scope"});
     expect(app.submit).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "denied", detail: AGENT_ERROR.feedbackScope,
@@ -271,7 +271,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     }
     const over = await submitRequest(capped.app, { ...BODY, clientRequestId: "f8f790fe-3cb5-4e53-9b8a-999999999999" });
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 400 with the schema's first plain issue message for invalid bodies and never calls the store", async () => {
@@ -301,7 +301,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     const app = makeApp({ account: { userId: 7, canonicalPersonId: 17, verifiedEmail: null } });
     const res = await submitRequest(app.app);
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ error: "Sign in with a verified email to send feedback as your account, or untick that option." });
+    expect(res.body).toEqual({ error: "Sign in with a verified email to send feedback as your account, or untick that option.", code: "identity_required"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "denied", detail: "identity_required",
     }));
@@ -316,7 +316,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     expect(second.body.publicRef).toBe(first.body.publicRef);
     const changed = await submitRequest(app.app, { ...BODY, description: "A different description." });
     expect(changed.status).toBe(409);
-    expect(changed.body).toEqual({ error: "That feedback request was already used for different content. Start a new submission." });
+    expect(changed.body).toEqual({ error: "That feedback request was already used for different content. Start a new submission.", code: "conflict"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "denied", detail: "conflict",
     }));
@@ -327,7 +327,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     const res = await submitRequest(app.app);
     expect(res.status).toBe(429);
     expect(res.headers["retry-after"]).toBe("60");
-    expect(res.body).toEqual({ error: "You have sent a lot of feedback today. Try again later." });
+    expect(res.body).toEqual({ error: "You have sent a lot of feedback today. Try again later.", code: "rate_limited"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "denied", detail: "rate_limited",
     }));
@@ -337,7 +337,7 @@ describe("POST /api/agent/v1/feedback (D-443 (2), D-981)", () => {
     const app = makeApp({ submitError: new Error("Database unavailable") });
     const res = await submitRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "feedback_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_submit", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -370,7 +370,7 @@ describe("POST /api/agent/v1/feedback/screenshot (D-443 (2), D-981)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await screenshotRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.feedbackScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.feedbackScope, code: "feedback_scope"});
     expect(app.upload).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_screenshot", outcome: "denied", detail: AGENT_ERROR.feedbackScope,
@@ -381,10 +381,10 @@ describe("POST /api/agent/v1/feedback/screenshot (D-443 (2), D-981)", () => {
     const app = makeApp();
     const missing = await screenshotRequest(app.app, PNG, { "Content-Type": "image/png", "X-Feedback-Send-As-User": "true" });
     expect(missing.status).toBe(400);
-    expect(missing.body).toEqual({ error: NO_REQUEST });
+    expect(missing.body).toEqual({ error: NO_REQUEST, code: "feedback_screenshot_request_required"});
     const invalid = await screenshotRequest(app.app, PNG, { "Content-Type": "image/png", "X-Feedback-Request-Id": "not-a-uuid" });
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: NO_REQUEST });
+    expect(invalid.body).toEqual({ error: NO_REQUEST, code: "feedback_screenshot_request_required" });
     expect(app.upload).not.toHaveBeenCalled();
   });
 
@@ -392,13 +392,13 @@ describe("POST /api/agent/v1/feedback/screenshot (D-443 (2), D-981)", () => {
     const app = makeApp();
     const text = await screenshotRequest(app.app, Buffer.from("hello"), { "Content-Type": "text/plain", "X-Feedback-Request-Id": REQUEST_ID });
     expect(text.status).toBe(413);
-    expect(text.body).toEqual({ error: BAD_UPLOAD });
+    expect(text.body).toEqual({ error: BAD_UPLOAD, code: "feedback_screenshot_size"});
     const empty = await screenshotRequest(app.app, Buffer.alloc(0), { "Content-Type": "image/png", "X-Feedback-Request-Id": REQUEST_ID });
     expect(empty.status).toBe(413);
-    expect(empty.body).toEqual({ error: BAD_UPLOAD });
+    expect(empty.body).toEqual({ error: BAD_UPLOAD, code: "feedback_screenshot_size" });
     const bad = await screenshotRequest(app.app, Buffer.from("not a png at all"), { "Content-Type": "image/png", "X-Feedback-Request-Id": REQUEST_ID });
     expect(bad.status).toBe(400);
-    expect(bad.body).toEqual({ error: BAD_SCREENSHOT });
+    expect(bad.body).toEqual({ error: BAD_SCREENSHOT, code: "feedback_screenshot_invalid" });
     expect(app.upload).not.toHaveBeenCalled();
   });
 
@@ -406,7 +406,7 @@ describe("POST /api/agent/v1/feedback/screenshot (D-443 (2), D-981)", () => {
     const app = makeApp();
     const res = await screenshotRequest(app.app, PNG, { "Content-Type": "image/jpeg", "X-Feedback-Request-Id": REQUEST_ID });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: BAD_SCREENSHOT });
+    expect(res.body).toEqual({ error: BAD_SCREENSHOT, code: "feedback_screenshot_invalid"});
     expect(app.upload).not.toHaveBeenCalled();
   });
 
@@ -414,7 +414,7 @@ describe("POST /api/agent/v1/feedback/screenshot (D-443 (2), D-981)", () => {
     const app = makeApp({ uploadResult: { ok: false, status: 503, error: SCREENSHOT_UNAVAILABLE } });
     const res = await screenshotRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: SCREENSHOT_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SCREENSHOT_UNAVAILABLE, code: "feedback_screenshot_upload_failed"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.feedback_screenshot", outcome: "failure", userId: 7, grantId: 1,
     }));

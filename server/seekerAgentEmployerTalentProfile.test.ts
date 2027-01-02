@@ -171,7 +171,7 @@ describe("agent employer talent profile switch, auth and unavailable store (D-44
     const off = makeApp({ enabled: false });
     const res = await detailRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.talentProfile).not.toHaveBeenCalled();
     expect(off.isEmployer).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe("agent employer talent profile switch, auth and unavailable store (D-44
       const app = makeApp(options);
       const res = await detailRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+      expect(res.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.employer_talent_profile_read", outcome: "failure", userId: 7, grantId: 1,
       }));
@@ -258,7 +258,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
     const app = makeApp({ isEmployer: false });
     const res = await detailRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledWith(7);
     expect(app.talentProfile).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -272,7 +272,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
       const app = makeApp({ profileResult: undefined });
       const res = await detailRequest(app.app, ref);
       expect(res.status, ref).toBe(404);
-      expect(res.body).toEqual({ error: TALENT_PROFILE_NOT_FOUND });
+      expect(res.body).toEqual({ error: TALENT_PROFILE_NOT_FOUND, code: "talent_profile_not_found"});
       expect(res.body).not.toHaveProperty("profile");
       expect(app.talentProfile).toHaveBeenCalledWith(7, ref);
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -285,7 +285,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
     const app = makeApp({ profileResult: { locked: true } });
     const res = await detailRequest(app.app);
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({ error: TALENT_PROFILE_LOCKED });
+    expect(res.body).toEqual({ error: TALENT_PROFILE_LOCKED, code: "talent_profile_locked"});
     expect(res.body).not.toHaveProperty("profile");
     expect(app.talentProfile).toHaveBeenCalledWith(7, DISPLAY_REF);
     expect(app.events).toContainEqual(expect.objectContaining({
@@ -297,7 +297,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
     const failingStore = makeApp({ profileError: new Error("Database unavailable") });
     const storeRes = await detailRequest(failingStore.app);
     expect(storeRes.status).toBe(503);
-    expect(storeRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(storeRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(failingStore.events).toContainEqual(expect.objectContaining({
       action: "agent.employer_talent_profile_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -307,7 +307,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
     const failingCheck = makeApp({ isEmployerError: new Error("connection ETIMEDOUT") });
     const checkRes = await detailRequest(failingCheck.app);
     expect(checkRes.status).toBe(503);
-    expect(checkRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE });
+    expect(checkRes.body).toEqual({ error: EMPLOYER_UNAVAILABLE, code: "employer_tools_unavailable"});
     expect(failingCheck.talentProfile).not.toHaveBeenCalled();
     expect(JSON.stringify(failingCheck.events)).not.toMatch(/ETIMEDOUT/);
   });
@@ -358,7 +358,7 @@ describe("GET /api/agent/v1/employer/talent/:displayRef (D-443 (2), D-85000)", (
     for (let i = 0; i < 30; i += 1) expect((await request(app.app).get(detailPath())).status).toBe(401);
     const over = await request(app.app).get(detailPath());
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.talentProfile).not.toHaveBeenCalled();
   });
 });

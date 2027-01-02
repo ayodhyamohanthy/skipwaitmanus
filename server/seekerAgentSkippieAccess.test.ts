@@ -134,7 +134,7 @@ describe("GET /api/agent/v1/skippie/access: switch and failures (D-443 (2), D-74
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.enabled).not.toHaveBeenCalled();
     expect(off.allowed).not.toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe("GET /api/agent/v1/skippie/access: switch and failures (D-443 (2), D-74
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "skippie_access_unavailable"});
     expect(app.enabled).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -156,7 +156,7 @@ describe("GET /api/agent/v1/skippie/access: switch and failures (D-443 (2), D-74
     const first = await readRequest(enabledThrows.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "skippie_access_unavailable"});
     expect(enabledThrows.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_access_read", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(enabledThrows.events)).not.toContain("flag store down");
 
@@ -165,7 +165,7 @@ describe("GET /api/agent/v1/skippie/access: switch and failures (D-443 (2), D-74
     const second = await readRequest(allowedThrows.app);
     expect(second.status).toBe(503);
     expect(second.headers["cache-control"]).toBe("private, no-store");
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "skippie_access_unavailable"});
     expect(allowedThrows.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_access_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -256,7 +256,7 @@ describe("agent Skippy access auth refusals (D-443 (2), D-740000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with Retry-After once the route's own 30-per-minute limiter is spent", async () => {
@@ -268,7 +268,7 @@ describe("agent Skippy access auth refusals (D-443 (2), D-740000)", () => {
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
     expect(over.headers["retry-after"]).toBeDefined();
   });

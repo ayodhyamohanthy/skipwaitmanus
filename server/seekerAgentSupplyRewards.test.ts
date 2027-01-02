@@ -120,7 +120,7 @@ describe("agent supply rewards switches and unavailable store (D-443 (2))", () =
     const off = makeApp({ enabled: false });
     const res = await supplyRewardsRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.summary).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe("agent supply rewards switches and unavailable store (D-443 (2))", () =
     const off = makeApp({ supplyRewardsOn: false });
     const res = await supplyRewardsRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Supply rewards are not available yet" });
+    expect(res.body).toEqual({ error: "Supply rewards are not available yet", code: "supply_rewards_unavailable"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.summary).not.toHaveBeenCalled();
     const anonymous = await request(off.app).get("/api/agent/v1/supply-rewards");
@@ -142,7 +142,7 @@ describe("agent supply rewards switches and unavailable store (D-443 (2))", () =
     const res = await supplyRewardsRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE, code: "supply_rewards_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.supply_rewards_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -183,7 +183,7 @@ describe("GET /api/agent/v1/supply-rewards (D-443 (2))", () => {
     const res = await supplyRewardsRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE });
+    expect(res.body).toEqual({ error: SUMMARY_UNAVAILABLE, code: "supply_rewards_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.supply_rewards_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -196,13 +196,13 @@ describe("agent supply rewards auth refusals (D-443 (2))", () => {
     const app = makeApp();
     const missing = await request(app.app).get("/api/agent/v1/supply-rewards");
     expect(missing.status).toBe(401);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(app.summary).not.toHaveBeenCalled();
 
     const invalid = makeApp({ grant: undefined });
     const invalidRes = await supplyRewardsRequest(invalid.app);
     expect(invalidRes.status).toBe(401);
-    expect(invalidRes.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(invalidRes.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(invalid.summary).not.toHaveBeenCalled();
 
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
@@ -224,7 +224,7 @@ describe("agent supply rewards auth refusals (D-443 (2))", () => {
     }
     const over = await supplyRewardsRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies a route-level 60-per-minute limiter with the typed 429", async () => {
@@ -235,6 +235,6 @@ describe("agent supply rewards auth refusals (D-443 (2))", () => {
     const limited = await request(app.app).get("/api/agent/v1/supply-rewards");
     expect(limited.status).toBe(429);
     expect(limited.headers["cache-control"]).toBe("private, no-store");
-    expect(limited.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(limited.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

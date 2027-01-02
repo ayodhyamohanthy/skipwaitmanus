@@ -200,17 +200,17 @@ describe("AGENT-ACT-referral-drives switches and keys (D-443 (2), D-87000)", () 
     const missing = makeApp({ readResult: null });
     const notFound = await readRequest(missing.app);
     expect(notFound.status).toBe(404);
-    expect(notFound.body).toEqual({ error: NOT_FOUND });
+    expect(notFound.body).toEqual({ error: NOT_FOUND, code: "referral_drive_not_found"});
     const short = makeApp();
     const malformed = await auth(request(short.app).get("/api/agent/v1/drives/short"));
     expect(malformed.status).toBe(404);
-    expect(malformed.body).toEqual({ error: NOT_FOUND });
+    expect(malformed.body).toEqual({ error: NOT_FOUND, code: "referral_drive_not_found"});
     expect(short.readPublic).not.toHaveBeenCalled();
     const failing = makeApp({ listError: new Error("db down"), readError: new Error("db down") });
     expect((await listRequest(failing.app)).status).toBe(503);
-    expect((await listRequest(failing.app)).body).toEqual({ error: UNAVAILABLE });
+    expect((await listRequest(failing.app)).body).toEqual({ error: UNAVAILABLE, code: "referral_drive_unavailable"});
     expect((await readRequest(failing.app)).status).toBe(503);
-    expect((await readRequest(failing.app)).body).toEqual({ error: UNAVAILABLE });
+    expect((await readRequest(failing.app)).body).toEqual({ error: UNAVAILABLE, code: "referral_drive_unavailable"});
   });
 });
 
@@ -219,7 +219,7 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     for (const res of [await publishRequest(h.app), await coHostRequest(h.app), await closeRequest(h.app)]) {
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "referral_drive_scope"});
     }
     expect(h.publish).not.toHaveBeenCalled();
     expect(h.joinCoHost).not.toHaveBeenCalled();
@@ -241,27 +241,27 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     const conflict = makeApp({ publishResult: { ok: false, error: "operation_conflict" } });
     const conflictRes = await publishRequest(conflict.app);
     expect(conflictRes.status).toBe(409);
-    expect(conflictRes.body).toEqual({ error: CONFLICT });
+    expect(conflictRes.body).toEqual({ error: CONFLICT, code: "referral_drive_conflict"});
   });
 
   it("maps publish refusals and invalid bodies to typed errors without calling the store", async () => {
     const unverified = makeApp({ publishResult: { ok: false, error: "not_verified_employee" } });
     const refused = await publishRequest(unverified.app);
     expect(refused.status).toBe(403);
-    expect(refused.body).toEqual({ error: VERIFIED_ONLY });
+    expect(refused.body).toEqual({ error: VERIFIED_ONLY, code: "referral_drive_verified_only"});
 
     const invalid = makeApp();
     const bad = await publishRequest(invalid.app, { ...CREATE, roles: [], publishAttestation: false });
     expect(bad.status).toBe(400);
-    expect(bad.body).toEqual({ error: INVALID });
+    expect(bad.body).toEqual({ error: INVALID, code: "referral_drive_invalid"});
     expect(invalid.publish).not.toHaveBeenCalled();
 
     const storeInvalid = makeApp({ publishResult: { ok: false, error: "invalid_input" } });
-    expect((await publishRequest(storeInvalid.app)).body).toEqual({ error: INVALID });
+    expect((await publishRequest(storeInvalid.app)).body).toEqual({ error: INVALID, code: "referral_drive_invalid"});
 
     const unavailable = makeApp({ publishResult: { ok: false, error: "temporarily_unavailable" } });
     expect((await publishRequest(unavailable.app)).status).toBe(503);
-    expect((await publishRequest(unavailable.app)).body).toEqual({ error: UNAVAILABLE });
+    expect((await publishRequest(unavailable.app)).body).toEqual({ error: UNAVAILABLE, code: "referral_drive_unavailable"});
   });
 
   it("co-hosts and closes with a send grant through the same store", async () => {
@@ -277,12 +277,12 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     const notColleague = makeApp({ joinResult: { ok: false, error: "not_verified_employee" } });
     const refused = await coHostRequest(notColleague.app);
     expect(refused.status).toBe(403);
-    expect(refused.body).toEqual({ error: VERIFIED_ONLY });
+    expect(refused.body).toEqual({ error: VERIFIED_ONLY, code: "referral_drive_verified_only"});
 
     const unknown = makeApp({ joinResult: { ok: false, error: "not_available" } });
     const missing = await coHostRequest(unknown.app);
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: NOT_FOUND });
+    expect(missing.body).toEqual({ error: NOT_FOUND, code: "referral_drive_not_found"});
 
     const closed = await closeRequest(h.app);
     expect(closed.status).toBe(200);
@@ -295,12 +295,12 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     const gone = makeApp({ closeResult: { ok: false, error: "not_available" } });
     const goneRes = await closeRequest(gone.app);
     expect(goneRes.status).toBe(404);
-    expect(goneRes.body).toEqual({ error: NOT_FOUND });
+    expect(goneRes.body).toEqual({ error: NOT_FOUND, code: "referral_drive_not_found"});
 
     const malformed = makeApp();
     const badSlug = await closeRequest(malformed.app, "/api/agent/v1/drives/short/close");
     expect(badSlug.status).toBe(404);
-    expect(badSlug.body).toEqual({ error: NOT_FOUND });
+    expect(badSlug.body).toEqual({ error: NOT_FOUND, code: "referral_drive_not_found"});
     expect(malformed.close).not.toHaveBeenCalled();
   });
 
@@ -308,7 +308,7 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     const noDep = makeApp({ noDep: true });
     for (const res of [await listRequest(noDep.app), await readRequest(noDep.app), await publishRequest(noDep.app), await coHostRequest(noDep.app), await closeRequest(noDep.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referral_drive_unavailable"});
     }
     const failing = makeApp({
       publishError: new Error("db down"), joinError: new Error("db down"),
@@ -343,6 +343,6 @@ describe("AGENT-ACT-referral-drives writes (D-443 (2), D-87000)", () => {
     for (let i = 0; i < 60; i += 1) expect((await request(h.app).get(LIST)).status).toBe(401);
     const over = await request(h.app).get(LIST);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
