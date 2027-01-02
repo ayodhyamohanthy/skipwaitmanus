@@ -439,7 +439,7 @@ describe("D-510 device prompt orchestration", () => {
     // A phone turned sideways is wide but short; the 240px prompt would cover the field just the same.
     expect(await maybeRunDeviceAutoPrompt({
       ...base, storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
-      viewportWidth: 844, viewportHeight: 390,
+      viewportWidth: 844, viewportHeight: 390, coarsePointer: true,
     })).toBe("skipped");
     // 320 and 360 stay without a prompt even once the visitor asked to sign in (ONE-TAP-narrow-phone).
     expect(await maybeRunDeviceAutoPrompt({
