@@ -175,7 +175,7 @@ describe("GET /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await listRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load your apps" });
+    expect(res.body).toEqual({ error: "We could not load your apps", code: "developer_apps_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_list", outcome: "failure" }));
   });
 });
@@ -199,7 +199,7 @@ describe("POST /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const { agreeToTerms: _omitted, ...withoutTerms } = CREATE_BODY;
     const res = await createRequest(app.app, withoutTerms);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Agree to the developer terms to register an app" });
+    expect(res.body).toEqual({ error: "Agree to the developer terms to register an app", code: "developer_app_create_refused"});
     expect(app.create).toHaveBeenCalledWith(7, expect.objectContaining({ agreeToTerms: false }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_create", outcome: "denied", detail: "invalid input" }));
   });
@@ -208,7 +208,7 @@ describe("POST /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await createRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope, code: "developer_apps_scope"});
     expect(app.create).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_create", outcome: "denied", detail: AGENT_ERROR.developerAppsScope }));
   });
@@ -225,7 +225,7 @@ describe("POST /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new Error(message) });
     const res = await createRequest(app.app);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: message });
+    expect(res.body).toEqual({ error: message, code: "developer_app_create_refused"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_create", outcome: "denied", detail: "invalid input" }));
   });
 
@@ -233,7 +233,7 @@ describe("POST /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new AssistantPlanRequiredError() });
     const res = await createRequest(app.app);
     expect(res.status).toBe(402);
-    expect(res.body).toEqual({ error: ASSISTANT_PLAN_REQUIRED_MESSAGE });
+    expect(res.body).toEqual({ error: ASSISTANT_PLAN_REQUIRED_MESSAGE, code: "developer_app_create_refused"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_create", outcome: "denied" }));
   });
 
@@ -241,7 +241,7 @@ describe("POST /api/agent/v1/developer-apps (D-443 (2), D-929)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), createError: new Error("Database unavailable") });
     const res = await createRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not register this app" });
+    expect(res.body).toEqual({ error: "We could not register this app", code: "developer_app_create_refused"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_create", outcome: "failure" }));
   });
 });
@@ -261,7 +261,7 @@ describe("GET /api/agent/v1/developer-apps/:appId (D-443 (2), D-929)", () => {
     const app = makeApp({ getResult: null });
     const res = await readRequest(app.app, 12);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This app is not in your console" });
+    expect(res.body).toEqual({ error: "This app is not in your console", code: "app_not_in_console"});
     expect(app.get).toHaveBeenCalledWith(7, 12);
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_read", outcome: "denied", detail: "app 12" }));
   });
@@ -270,7 +270,7 @@ describe("GET /api/agent/v1/developer-apps/:appId (D-443 (2), D-929)", () => {
     const app = makeApp();
     const res = await readRequest(app.app, id);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This app is not in your console" });
+    expect(res.body).toEqual({ error: "This app is not in your console", code: "app_not_in_console"});
     expect(app.get).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_read", outcome: "denied", detail: "invalid app id" }));
   });
@@ -279,7 +279,7 @@ describe("GET /api/agent/v1/developer-apps/:appId (D-443 (2), D-929)", () => {
     const app = makeApp({ getError: new Error("Database unavailable") });
     const res = await readRequest(app.app, 11);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: "We could not load this app" });
+    expect(res.body).toEqual({ error: "We could not load this app", code: "developer_app_refused"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_read", outcome: "failure", detail: "app 11" }));
   });
 });
@@ -299,7 +299,7 @@ describe("PUT /api/agent/v1/developer-apps/:appId/webhook (D-443 (2), D-929)", (
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await webhookRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope, code: "developer_apps_scope"});
     expect(app.updateWebhook).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_webhook", outcome: "denied", detail: AGENT_ERROR.developerAppsScope }));
   });
@@ -308,13 +308,13 @@ describe("PUT /api/agent/v1/developer-apps/:appId/webhook (D-443 (2), D-929)", (
     const badUrl = makeApp({ grant: grantFor({ canSend: true }), webhookError: new Error("Enter a valid webhook URL") });
     const invalid = await webhookRequest(badUrl.app, 11, { webhookUrl: "not-a-url" });
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: "Enter a valid webhook URL" });
+    expect(invalid.body).toEqual({ error: "Enter a valid webhook URL", code: "developer_app_webhook_refused"});
     expect(badUrl.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_webhook", outcome: "denied", detail: "app 11" }));
 
     const foreign = makeApp({ grant: grantFor({ canSend: true }), webhookError: new Error("This app is not in your console") });
     const missing = await webhookRequest(foreign.app, 12);
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: "This app is not in your console" });
+    expect(missing.body).toEqual({ error: "This app is not in your console", code: "developer_app_webhook_refused" });
     expect(foreign.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_webhook", outcome: "denied", detail: "app 12" }));
   });
 
@@ -322,13 +322,13 @@ describe("PUT /api/agent/v1/developer-apps/:appId/webhook (D-443 (2), D-929)", (
     const badId = makeApp({ grant: grantFor({ canSend: true }) });
     const invalid = await webhookRequest(badId.app, "abc");
     expect(invalid.status).toBe(404);
-    expect(invalid.body).toEqual({ error: "This app is not in your console" });
+    expect(invalid.body).toEqual({ error: "This app is not in your console", code: "app_not_in_console"});
     expect(badId.updateWebhook).not.toHaveBeenCalled();
 
     const down = makeApp({ grant: grantFor({ canSend: true }), webhookError: new Error("Database unavailable") });
     const unavailable = await webhookRequest(down.app);
     expect(unavailable.status).toBe(503);
-    expect(unavailable.body).toEqual({ error: "We could not save that webhook" });
+    expect(unavailable.body).toEqual({ error: "We could not save that webhook", code: "developer_app_webhook_refused"});
     expect(down.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_webhook", outcome: "failure", detail: "app 11" }));
   });
 });
@@ -348,7 +348,7 @@ describe("POST /api/agent/v1/developer-apps/:appId/submit (D-443 (2), D-929)", (
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await submitRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.developerAppsScope, code: "developer_apps_scope"});
     expect(app.submit).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_submit", outcome: "denied", detail: AGENT_ERROR.developerAppsScope }));
   });
@@ -357,13 +357,13 @@ describe("POST /api/agent/v1/developer-apps/:appId/submit (D-443 (2), D-929)", (
     const wrongStatus = makeApp({ grant: grantFor({ canSend: true }), submitError: new Error("Only test apps can be submitted for review") });
     const refused = await submitRequest(wrongStatus.app, 11);
     expect(refused.status).toBe(400);
-    expect(refused.body).toEqual({ error: "Only test apps can be submitted for review" });
+    expect(refused.body).toEqual({ error: "Only test apps can be submitted for review", code: "developer_app_submit_refused"});
     expect(wrongStatus.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_submit", outcome: "denied", detail: "app 11" }));
 
     const foreign = makeApp({ grant: grantFor({ canSend: true }), submitError: new Error("This app is not in your console") });
     const missing = await submitRequest(foreign.app, 12);
     expect(missing.status).toBe(404);
-    expect(missing.body).toEqual({ error: "This app is not in your console" });
+    expect(missing.body).toEqual({ error: "This app is not in your console", code: "developer_app_submit_refused" });
     expect(foreign.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_submit", outcome: "denied", detail: "app 12" }));
   });
 
@@ -371,13 +371,13 @@ describe("POST /api/agent/v1/developer-apps/:appId/submit (D-443 (2), D-929)", (
     const badId = makeApp({ grant: grantFor({ canSend: true }) });
     const invalid = await submitRequest(badId.app, "abc");
     expect(invalid.status).toBe(404);
-    expect(invalid.body).toEqual({ error: "This app is not in your console" });
+    expect(invalid.body).toEqual({ error: "This app is not in your console", code: "app_not_in_console"});
     expect(badId.submit).not.toHaveBeenCalled();
 
     const down = makeApp({ grant: grantFor({ canSend: true }), submitError: new Error("Database unavailable") });
     const unavailable = await submitRequest(down.app);
     expect(unavailable.status).toBe(503);
-    expect(unavailable.body).toEqual({ error: "We could not submit this app" });
+    expect(unavailable.body).toEqual({ error: "We could not submit this app", code: "developer_app_submit_refused"});
     expect(down.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_submit", outcome: "failure", detail: "app 11" }));
   });
 });
@@ -417,6 +417,6 @@ describe("agent developer-apps auth refusals (D-443 (2), D-929)", () => {
     }
     const over = await listRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

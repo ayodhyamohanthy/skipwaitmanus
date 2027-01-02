@@ -247,7 +247,7 @@ describe("PUT /api/agent/v1/requests/:requestId/outcomes (D-443, AGENT-ACT-outco
       const { app, deps } = makeApp({ writeOutcome });
       const res = await putOutcomes(app, 31, writeBody(flag));
       expect(res.status, JSON.stringify(flag)).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.outcomeSharing });
+      expect(res.body).toEqual({ error: AGENT_ERROR.outcomeSharing, code: "outcome_sharing"});
       expect(writeOutcome).not.toHaveBeenCalled();
       expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.outcome", outcome: "denied" }));
     }
@@ -288,7 +288,7 @@ describe("PUT /api/agent/v1/requests/:requestId/outcomes (D-443, AGENT-ACT-outco
     const { app, deps } = makeApp({ grant: grantFor({ canSend: false }), writeOutcome });
     const res = await putOutcomes(app, 31);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.outcomeScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.outcomeScope, code: "outcome_scope"});
     expect(writeOutcome).not.toHaveBeenCalled();
     expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.outcome", outcome: "denied", detail: AGENT_ERROR.outcomeScope }));
   });

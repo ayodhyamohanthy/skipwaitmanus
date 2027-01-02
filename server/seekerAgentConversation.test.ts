@@ -153,7 +153,7 @@ describe("GET /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", ()
     const blocked = makeApp({ blockedIds: [31] });
     const blockedRes = await getConversation(blocked.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.conversationBlocked });
+    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.conversationBlocked, code: "conversation_blocked"});
     expect(blocked.deps.listReferralConversation).not.toHaveBeenCalled();
     const blockedEvents = blocked.recordEvent.mock.calls.map(([event]) => event as { action: string; outcome: string });
     expect(blockedEvents).toContainEqual(expect.objectContaining({ action: "agent.conversation_read", outcome: "denied" }));
@@ -161,7 +161,7 @@ describe("GET /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", ()
     const unavailable = makeApp({ blockedThrows: true });
     const unavailableRes = await getConversation(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: "This private request is unavailable right now" });
+    expect(unavailableRes.body).toEqual({ error: "This private request is unavailable right now", code: "conversation_block_check_unavailable"});
     expect(unavailableRes.headers["cache-control"]).toBe("private, no-store");
     expect(unavailable.deps.listReferralConversation).not.toHaveBeenCalled();
   });
@@ -181,7 +181,7 @@ describe("GET /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", ()
     const unavailable = makeApp({ listError: new Error("Database unavailable") });
     const unavailableRes = await getConversation(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.conversationUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.conversationUnavailable, code: "conversation_unavailable"});
 
     const missing = makeApp({ omit: ["list"] });
     expect((await getConversation(missing.app)).status).toBe(503);
@@ -200,7 +200,7 @@ describe("GET /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", ()
     const revoked = makeApp({ grant: grantFor({ revokedAt: new Date(NOW.getTime() - 1000) }) });
     const revokedRes = await getConversation(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.deps.listReferralConversation).not.toHaveBeenCalled();
 
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1000) }) });
@@ -221,7 +221,7 @@ describe("GET /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", ()
     }
     const over = await getConversation(app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -239,7 +239,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const { app, deps, recordEvent } = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postConversation(app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.conversationScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.conversationScope, code: "conversation_scope"});
     expect(deps.sendReferralConversationMessage).not.toHaveBeenCalled();
     expect(deps.countRecentMessagesBySender).not.toHaveBeenCalled();
     expect(deps.getBlockedReferralRequestIds).not.toHaveBeenCalled();
@@ -251,7 +251,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     for (const key of ["", "short-key", "has spaces in the key", "x".repeat(65)]) {
       const res = await request(app).post("/api/agent/v1/requests/31/conversation").set("Authorization", `Bearer ${KEY}`).set("Idempotency-Key", key).send({ body: "Hello referrer" });
       expect(res.status, JSON.stringify(key)).toBe(428);
-      expect(res.body).toEqual({ error: AGENT_ERROR.conversationKey });
+      expect(res.body).toEqual({ error: AGENT_ERROR.conversationKey, code: "conversation_key"});
     }
     const missing = await request(app).post("/api/agent/v1/requests/31/conversation").set("Authorization", `Bearer ${KEY}`).send({ body: "Hello referrer" });
     expect(missing.status).toBe(428);
@@ -265,11 +265,11 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     for (const bad of [{}, { body: "   " }, { body: 42 }, { body: null }]) {
       const res = await postConversation(app, bad);
       expect(res.status, JSON.stringify(bad)).toBe(400);
-      expect(res.body).toEqual({ error: "Write a message before sending" });
+      expect(res.body).toEqual({ error: "Write a message before sending", code: "message_required"});
     }
     const tooLong = await postConversation(app, { body: "x".repeat(3001) });
     expect(tooLong.status).toBe(400);
-    expect(tooLong.body).toEqual({ error: "Messages can be up to 3,000 characters" });
+    expect(tooLong.body).toEqual({ error: "Messages can be up to 3,000 characters", code: "message_too_long"});
     expect(deps.sendReferralConversationMessage).not.toHaveBeenCalled();
     expect(deps.countRecentMessagesBySender).not.toHaveBeenCalled();
   });
@@ -278,14 +278,14 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const blocked = makeApp({ blockedIds: [31] });
     const blockedRes = await postConversation(blocked.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.conversationBlocked });
+    expect(blockedRes.body).toEqual({ error: AGENT_ERROR.conversationBlocked, code: "conversation_blocked"});
     expect(blocked.deps.sendReferralConversationMessage).not.toHaveBeenCalled();
     expect(blocked.deps.countRecentMessagesBySender).not.toHaveBeenCalled();
 
     const unavailable = makeApp({ blockedThrows: true });
     const unavailableRes = await postConversation(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: "This private request is unavailable right now" });
+    expect(unavailableRes.body).toEqual({ error: "This private request is unavailable right now", code: "conversation_block_check_unavailable"});
     expect(unavailableRes.headers["cache-control"]).toBe("private, no-store");
     expect(unavailable.deps.sendReferralConversationMessage).not.toHaveBeenCalled();
   });
@@ -294,7 +294,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const { app, deps, recordEvent } = makeApp({ recentCount: 30 });
     const res = await postConversation(app);
     expect(res.status).toBe(429);
-    expect(res.body).toEqual({ error: AGENT_ERROR.conversationRateLimited });
+    expect(res.body).toEqual({ error: AGENT_ERROR.conversationRateLimited, code: "conversation_rate_limited"});
     expect(res.headers["retry-after"]).toBe("60");
     expect(deps.countRecentMessagesBySender).toHaveBeenCalledWith(7, new Date(NOW.getTime() - HOUR));
     expect(deps.sendReferralConversationMessage).not.toHaveBeenCalled();
@@ -354,7 +354,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const conflict = makeApp({ sendError: new ReferralConversationConflictError() });
     const conflictRes = await postConversation(conflict.app);
     expect(conflictRes.status).toBe(409);
-    expect(conflictRes.body).toEqual({ error: AGENT_ERROR.conversationConflict });
+    expect(conflictRes.body).toEqual({ error: AGENT_ERROR.conversationConflict, code: "conversation_conflict"});
 
     const foreign = makeApp({ sendError: new Error("This conversation is not available to you") });
     const foreignRes = await postConversation(foreign.app);
@@ -369,7 +369,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const unavailable = makeApp({ sendError: new Error("Database unavailable") });
     const unavailableRes = await postConversation(unavailable.app);
     expect(unavailableRes.status).toBe(503);
-    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.conversationUnavailable });
+    expect(unavailableRes.body).toEqual({ error: AGENT_ERROR.conversationUnavailable, code: "conversation_unavailable"});
 
     const missing = makeApp({ omit: ["send"] });
     expect((await postConversation(missing.app)).status).toBe(503);

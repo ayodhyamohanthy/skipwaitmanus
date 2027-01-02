@@ -162,14 +162,14 @@ describe("GET /api/agent/v1/quote switches and auth (D-443 (2), AGENT-ACT-quote)
     const draftOnly = makeApp({ grant: grantFor({ canLookup: false, canDraft: true, canSend: false }) });
     const draftRes = await quoteRequest(draftOnly.app);
     expect(draftRes.status).toBe(403);
-    expect(draftRes.body).toEqual({ error: AGENT_ERROR.scope });
+    expect(draftRes.body).toEqual({ error: AGENT_ERROR.scope, code: "scope"});
     expect(draftOnly.askQuote).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const sendOnly = makeApp({ grant: grantFor({ canLookup: false, canDraft: false, canSend: true }) });
     const sendRes = await quoteRequest(sendOnly.app);
     expect(sendRes.status).toBe(403);
-    expect(sendRes.body).toEqual({ error: AGENT_ERROR.scope });
+    expect(sendRes.body).toEqual({ error: AGENT_ERROR.scope, code: "scope"});
     expect(sendOnly.askQuote).not.toHaveBeenCalled();
   });
 });
@@ -191,7 +191,7 @@ describe("GET /api/agent/v1/quote target validation (D-443 (2), AGENT-ACT-quote)
     ]) {
       const res = await quoteRequest(h.app, query);
       expect(res.status, query).toBe(400);
-      expect(res.body, query).toEqual({ error: AGENT_ERROR.quoteTarget });
+      expect(res.body, query).toEqual({ error: AGENT_ERROR.quoteTarget, code: "quote_target"});
     }
     expect(h.askQuote).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.quote", outcome: "denied" }));
@@ -237,7 +237,7 @@ describe("GET /api/agent/v1/quote answers (D-443 (2), AGENT-ACT-quote)", () => {
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBe("30");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable, code: "quote_unavailable"});
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.quote", outcome: "failure", userId: 7, grantId: 1 }));
   });
 
@@ -245,14 +245,14 @@ describe("GET /api/agent/v1/quote answers (D-443 (2), AGENT-ACT-quote)", () => {
     const unwired = makeApp({ askQuoteDep: false });
     const missing = await quoteRequest(unwired.app);
     expect(missing.status).toBe(503);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.quoteUnavailable });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.quoteUnavailable, code: "quote_unavailable"});
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: "agent.quote", outcome: "failure" }));
 
     const failing = makeApp({ quoteError: new Error("Database unavailable") });
     const res = await quoteRequest(failing.app);
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBeUndefined();
-    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable, code: "quote_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.quote", outcome: "failure" }));
   });
 
@@ -260,7 +260,7 @@ describe("GET /api/agent/v1/quote answers (D-443 (2), AGENT-ACT-quote)", () => {
     const h = makeApp({ quoteResult: { ...BANDED_QUOTE, extra: true } });
     const res = await quoteRequest(h.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.quoteUnavailable, code: "quote_unavailable"});
   });
 });
 
@@ -285,7 +285,7 @@ describe("GET /api/agent/v1/quote limits (D-443 (2), AGENT-ACT-quote)", () => {
     }
     const over = await quoteRequest(h.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(h.askQuote).toHaveBeenCalledTimes(60);
   });
 });

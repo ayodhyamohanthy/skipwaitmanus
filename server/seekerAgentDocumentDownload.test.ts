@@ -126,7 +126,7 @@ describe("agent document route switch and missing dependency (D-443 (2), D-13000
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.getAccessible).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -136,7 +136,7 @@ describe("agent document route switch and missing dependency (D-443 (2), D-13000
     const app = makeApp({ noDep: true });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable, code: "document_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.document_read", outcome: "failure", detail: "attachment 9", userId: 7, grantId: 1 }));
   });
 
@@ -144,7 +144,7 @@ describe("agent document route switch and missing dependency (D-443 (2), D-13000
     const app = makeApp({ accessError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable, code: "document_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.document_read", outcome: "failure", detail: "attachment 9", userId: 7, grantId: 1 }));
   });
 
@@ -153,7 +153,7 @@ describe("agent document route switch and missing dependency (D-443 (2), D-13000
     for (const bad of ["abc", "0", "-1", "1.5", "01", "99999999999"]) {
       const res = await readRequest(app.app, bad);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid document reference" });
+      expect(res.body).toEqual({ error: "Invalid document reference", code: "invalid_document_reference"});
     }
     expect(app.getAccessible).not.toHaveBeenCalled();
   });
@@ -189,7 +189,7 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     const missing = makeApp({ document: undefined });
     const res = await readRequest(missing.app, 77);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Document not found" });
+    expect(res.body).toEqual({ error: "Document not found", code: "document_not_available"});
     expect(missing.storageGetBytes).not.toHaveBeenCalled();
     expect(missing.events).toContainEqual(expect.objectContaining({ action: "agent.document_read", outcome: "denied", detail: "attachment 77" }));
   });
@@ -198,7 +198,7 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     const app = makeApp({ grant: grantFor({ userId: 33 }), document: referrerDocument(), blocked: [51] });
     const res = await readRequest(app.app, 12);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Document not found" });
+    expect(res.body).toEqual({ error: "Document not found", code: "document_not_available"});
     expect(app.storageGetBytes).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.document_read", outcome: "denied", detail: "attachment 12" }));
   });
@@ -207,7 +207,7 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     const app = makeApp({ grant: grantFor({ userId: 33 }), document: referrerDocument(), blockedError: new Error("blocks unavailable") });
     const res = await readRequest(app.app, 12);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.documentUnavailable, code: "document_unavailable"});
     expect(app.storageGetBytes).not.toHaveBeenCalled();
   });
 
@@ -215,7 +215,7 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     const app = makeApp({ bytes: undefined });
     const res = await readRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Document not found" });
+    expect(res.body).toEqual({ error: "Document not found", code: "document_not_available"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.document_read", outcome: "denied", detail: "attachment 9" }));
   });
 
@@ -232,14 +232,14 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     const image = makeApp({ document: ownedDocument({ fileName: "photo.png", mimeType: "image/png" }) });
     const notPdf = await auth(request(image.app).get(`${READ}9?view=inline`));
     expect(notPdf.status).toBe(415);
-    expect(notPdf.body).toEqual({ error: "Only PDFs can be opened here. Use Download for this file." });
+    expect(notPdf.body).toEqual({ error: "Only PDFs can be opened here. Use Download for this file.", code: "pdf_only"});
     expect(image.storageGetBytes).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const corrupt = makeApp({ bytes: NOT_A_PDF });
     const failed = await auth(request(corrupt.app).get(`${READ}9?view=inline`));
     expect(failed.status).toBe(415);
-    expect(failed.body).toEqual({ error: "We could not open this PDF. Use Download for this file." });
+    expect(failed.body).toEqual({ error: "We could not open this PDF. Use Download for this file.", code: "pdf_open_failed"});
   });
 
   it("falls back to a 307 signed URL when no byte reader is wired, and answers 503 typed for inline without one", async () => {
@@ -253,7 +253,7 @@ describe("GET /api/agent/v1/documents/:attachmentId (D-443 (2), D-13000000000000
     resetAgentCallWindowsForTest();
     const inline = await auth(request(app.app).get(`${READ}9?view=inline`));
     expect(inline.status).toBe(503);
-    expect(inline.body).toEqual({ error: AGENT_ERROR.documentUnavailable });
+    expect(inline.body).toEqual({ error: AGENT_ERROR.documentUnavailable, code: "document_unavailable"});
   });
 });
 
@@ -286,12 +286,12 @@ describe("agent document auth refusals and limiter (D-443 (2), D-130000000000000
     const app = makeApp();
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) {
       const res = await readRequest(app.app);
-      if (res.status === 429) { expect(res.body).toEqual({ error: AGENT_ERROR.rateLimited }); return; }
+      if (res.status === 429) { expect(res.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"}); return; }
       expect(res.status).toBe(200);
     }
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("a GET mutates nothing: one access read, one block read for a referrer, and one audit event", async () => {
