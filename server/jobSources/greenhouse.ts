@@ -197,7 +197,7 @@ export async function fetchGreenhouseJobBoard(
 
 export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
-  opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
+  opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean; probeAdmission?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   // D-524: an unadmitted provider is denied before any provider I/O. D-1033: successfactors is admitted per tenant,
   // so its token - the tenant host - is what the admission is asked about. SEARCH-jobs-workday: the same for Workday,
@@ -208,7 +208,7 @@ export async function fetchJobBoard(
   // an admitted phenom board could not be created or read at all - the same failure that kept Expedia dark.
   // JOBS-radancy (owner, 22 Dec 2026): radancy is admitted per host too, so its token is the host that is asked about.
   const tenantKey = ["successfactors", "workday", "phenom", "sitemap", "radancy"].includes(source.provider) ? source.boardToken : undefined;
-  if (!isSourceAdmitted(source.provider, tenantKey)) {
+  if (!isSourceAdmitted(source.provider, tenantKey, opts.probeAdmission === true ? { probe: true } : {})) {
     return { ok: false, reason: "invalid_input" };
   }
   if (source.provider === "successfactors") {
