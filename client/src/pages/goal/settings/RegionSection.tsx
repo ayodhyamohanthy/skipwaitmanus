@@ -12,6 +12,16 @@ import { Link } from "wouter";
 import { InlineError, InlineLink, Section } from "./settingsParts";
 import { GoalLanguagePicker, regionFootnote } from "@/components/goal/GoalLanguagePicker";
 import { selectableLanguages } from "@/lib/i18nStore";
+import { CONSENT_BAND_RESERVE, CONSENT_BAND_SCROLL } from "../useConsentBand";
+
+// The header, tab row and panel gap belong to GoalSettings. Only tighten them
+// while this signed-out Region panel is present, not on the other four tabs.
+const GUEST_SPACING = `${CONSENT_BAND_RESERVE}
+  max-gdesk:[@media(max-height:640px)]:[[data-goal-page=settings]:has(&)]:pt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]
+  max-gdesk:[@media(max-height:640px)]:[[data-goal-page=settings]:has(&)>header>p]:mt-[max(0.25rem,calc(0.75rem-var(--sw-consent-height,0px)))]
+  max-gdesk:[@media(max-height:640px)]:[[data-goal-page=settings]:has(&)>:is(nav,nav+div)]:mt-[max(0.25rem,calc(1.5rem-var(--sw-consent-height,0px)))]
+  max-gdesk:[@media(max-height:640px)]:[&>section:first-child]:pt-[max(0.5rem,calc(1rem-var(--sw-consent-height,0px)))]`;
+const GUEST_ACTION = `mt-4 ${CONSENT_BAND_SCROLL} max-gdesk:[@media(max-height:640px)]:mt-[max(0.5rem,calc(1rem-var(--sw-consent-height,0px)))]`;
 
 const DATE_FORMAT_LABELS: Record<DateFormat, string> = { dmy: "8 Oct 2026", mdy: "Oct 8, 2026", iso: "2026-10-08" };
 
@@ -62,10 +72,10 @@ export default function RegionSection() {
     }
   };
 
-  return (
+  const region = (
     <>
       <GoalNextStep reason="Plans are priced in the currency this device resolves to. Review the plans priced for you.">
-        <GoalButton className="mt-4" variant="primary" touch="large" asChild>
+        <GoalButton className={isSignedIn ? "mt-4" : GUEST_ACTION} variant="primary" touch="large" asChild>
           <Link href="/plans">See plans in {currency}</Link>
         </GoalButton>
       </GoalNextStep>
@@ -111,4 +121,5 @@ export default function RegionSection() {
       </Section>
     </>
   );
+  return isSignedIn ? region : <div className={GUEST_SPACING}>{region}</div>;
 }
