@@ -115,12 +115,25 @@ export function reportAiUnconfigured(status: AiProviderStatus = aiProviderStatus
 }
 
 /**
- * D-485 (3): the lowest reasoning_effort the GPT-5 family takes. The original GPT-5 models take
- * "minimal"; gpt-5.1 and later (including the deployed gpt-5.4-mini) take "none". Unknown ids use "none".
+ * D-485 (3) / AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): the reasoning_effort a model family accepts, or
+ * undefined when it takes no such field at all.
+ *
+ * The field is not universal. Groq rejects a value outside a model's supported set with a 400, and a plain
+ * open-weight model such as llama-3.1-8b-instant rejects the field itself, so the router omits it there instead
+ * of defaulting to a value the model will refuse. That is why this returns undefined rather than a value: the
+ * body is built from what the family takes, not from one global default.
+ *
+ *   gpt-5 family  -> "minimal" for the original GPT-5 ids, "none" for gpt-5.1 and later (gpt-5.4-mini)
+ *   gpt-oss       -> "low" (medium is the provider's default; ask for the least reasoning it allows)
+ *   qwen3         -> "none" (documented to disable reasoning)
+ *   anything else -> no field at all
  */
-export function lowestReasoningEffort(model: string | undefined): "none" | "minimal" {
+export function reasoningEffortFor(model: string | undefined): "minimal" | "low" | "none" | undefined {
   const id = (model ?? "").trim().toLowerCase();
-  return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
+  if (/^gpt-5/.test(id)) return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
+  if (/(^|\/)gpt-oss/.test(id)) return "low";
+  if (/(^|\/)qwen3/.test(id)) return "none";
+  return undefined;
 }
 
 const DEFAULT_CHAT_TIMEOUT_MS = 30_000;
@@ -150,15 +163,18 @@ export async function routeChat(input: {
     const signal = AbortSignal.timeout(chatTimeoutMs(input.timeoutMs));
     if (customProvider) {
       const base = (process.env.AI_PROVIDER_BASE_URL ?? "").replace(/\/$/, "");
+      const effort = reasoningEffortFor(process.env.AI_MODEL);
       const response = await fetch(`${base}/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.AI_PROVIDER_API_KEY}` },
         body: JSON.stringify({
           model: process.env.AI_MODEL,
           messages: [{ role: "system", content: input.system }, { role: "user", content: input.user }],
-          // D-485 (3): GPT-5-family request shape — max_completion_tokens, no temperature, lowest reasoning effort.
+          // D-485 (3): the provider request shape — max_completion_tokens, no temperature, and the family's own
+          // reasoning effort. AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): the field is sent only where the model
+          // takes it; a plain model gets no field rather than one it rejects.
           max_completion_tokens: input.maxTokens ?? 700,
-          reasoning_effort: lowestReasoningEffort(process.env.AI_MODEL),
+          ...(effort === undefined ? {} : { reasoning_effort: effort }),
         }),
         signal,
       });
