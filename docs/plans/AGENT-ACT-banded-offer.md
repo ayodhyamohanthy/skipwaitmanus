@@ -48,4 +48,4 @@
 
 ## Status
 
-- AGENT-ACT-banded-offer: todo — registered by CEO review (D-085, D-515 stand-in — agent readiness (D-443): a person's action with no agent path) on origin/main `2cd45e47db`, 2 Jan 2027; packet and row only, no runtime change.
+- AGENT-ACT-banded-offer: in progress — DeepSeek V4.1 Flash · daff — 2027-01-03 — branch agent/queue/agent-act-banded-offer.
