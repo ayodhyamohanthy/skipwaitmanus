@@ -14,7 +14,7 @@
 // Every step asserts the page rendered and the journey reached its end state. The first break takes a screenshot,
 // attaches it to the test and fails - the run never carries on to a later step that would only report noise.
 import { expect } from "playwright/test";
-import type { Frame, Page, Request, TestInfo } from "playwright/test";
+import type { Frame, Locator, Page, Request, TestInfo } from "playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -1853,6 +1853,63 @@ export function suspendedPreconditionFailure(path: string, refusalShown: boolean
   return `suspended test account not provisioned: ${SUSPENDED_ACCOUNT} signed in as an ordinary account (the device landed on ${path}), so the suspension notice cannot render. Seed the fixture with scripts/seed-suspended-reviewer.ts --apply, or take this journey out of the suite.`;
 }
 
+/**
+ * NO-SHOW-precondition (2 Jan 2027): after the sign-in form is submitted, the device settles into one of three
+ * visible states - the suspension refusal on the form, an error alert on the form, or a page other than
+ * /reviewer-sign-in (the identity signed in as an ordinary account). Run 53255820079 showed why one instant's
+ * sample of the URL is not enough: on ios-large and the tablet the check ran while the sign-in was still in flight,
+ * so the journey spent 45 s at the refusal locator after the app had already signed them in, and on ios-small the
+ * form showed its own "could not reach SkipWait" error the whole time and was never named. A probe is what those
+ * three things read as at one moment; this classifies the settled probe (null = refusal on screen, or not settled
+ * yet) and names the failure in the form's own words.
+ */
+export type SuspendedSignInProbe = {
+  /** The pathname the device is on. */
+  path: string;
+  /** The suspension refusal text is on screen. */
+  refusalShown: boolean;
+  /** The form's own error alert text, when it shows one. */
+  formError: string;
+};
+
+export function suspendedSignInFailure(probe: SuspendedSignInProbe): string | null {
+  if (probe.refusalShown) return null;
+  if (probe.path !== "/reviewer-sign-in") return suspendedPreconditionFailure(probe.path, probe.refusalShown);
+  const error = probe.formError.replace(/\s+/g, " ").trim();
+  if (error) {
+    return `the reviewer sign-in form showed an error instead of the suspension notice: "${error.slice(0, 240)}" (the device stayed on ${probe.path})`;
+  }
+  return null;
+}
+
+async function probeSuspendedSignIn(page: Page, refusal: Locator): Promise<SuspendedSignInProbe> {
+  const path = pathOf(page);
+  const refusalShown = await refusal.first().isVisible().catch(() => false);
+  const alert = page.locator('[role="alert"]').first();
+  const alertShown = await alert.isVisible().catch(() => false);
+  const formError = alertShown ? await alert.innerText({ timeout: 1_000 }).catch(() => "") : "";
+  return { path, refusalShown, formError };
+}
+
+/**
+ * Waits until the submitted sign-in form settles on a visible outcome - the refusal, a form error, or the page
+ * leaving /reviewer-sign-in - or the timeout passes; returns the last probe either way. The poll is coarse (half a
+ * second) on purpose: the outcome is a screen state a person can see, not a frame-accurate event.
+ */
+export async function settleSuspendedSignIn(
+  page: Page,
+  refusal: Locator,
+  timeoutMs: number,
+  pollMs: number = 500,
+): Promise<SuspendedSignInProbe> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const probe = await probeSuspendedSignIn(page, refusal);
+    if (probe.refusalShown || suspendedSignInFailure(probe) || Date.now() >= deadline) return probe;
+    await page.waitForTimeout(pollMs);
+  }
+}
+
 export type SuspendedJourneyResult = { failure: Error | null };
 
 /**
@@ -1870,6 +1927,10 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   const expectation = parseNoShowExpectation(process.env.NO_SHOW_EXPECTED);
   if (expectation !== "on") throw new Error("the suspended-account journey runs only when NO_SHOW_EXPECTED=on");
   let failure: Error | null = null;
+  // Each journey runs on its own device session, and the recorder is module-level: left attached to the previous
+  // journey's page, it listed that page's failed requests in this journey's break line (run 53255820079).
+  failedRequests?.stop();
+  failedRequests = recordFailures(page);
   try {
     await step(page, info, "suspended-sign-in", async () => {
       await signOut(page);
@@ -1882,19 +1943,26 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
       // hit "For website and payment review..." for 30 s). Enter submits through the form's own onSubmit; the click
       // stays as the fallback after the keyboard is put away.
       await page.getByLabel("Password", { exact: true }).press("Enter");
-      const refusalShown = await refusal.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
       // NO-SHOW-precondition (30 Dec 2026): when this identity is not actually suspended it signs in as an ordinary
-      // demo account, the device leaves the sign-in form, and the notice can never render. Both devices then spent 45 s
-      // on a locator that was never going to appear (run 52748083104: the iPhone failed at toBeVisible, the S23 Ultra at
-      // a click timeout), which reads as a flaky suite rather than as a missing fixture. Name the precondition at once
-      // instead: the journey still fails, it just says what is missing.
-      const beforeClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
-      if (beforeClick) throw new Error(beforeClick);
-      if (!refusalShown) {
+      // demo account, the device leaves the sign-in form, and the notice can never render. Sampling the path at one
+      // instant missed that on a slow device (run 53255820079: ios-large and the tablet were still on the form for the
+      // check and only landed on / afterwards), which reads as a flaky suite rather than as a missing fixture. Wait for
+      // the form to settle on its outcome - refusal, form error, or another page - and name it at once.
+      let settled = await settleSuspendedSignIn(page, refusal, 10_000);
+      const afterEnter = suspendedSignInFailure(settled);
+      if (afterEnter) throw new Error(afterEnter);
+      if (!settled.refusalShown) {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()).catch(() => {});
-        await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
-        const afterClick = suspendedPreconditionFailure(pathOf(page), refusalShown);
+        // Enter may already have started the request: the button then reads "Signing in…" and is inert, so pressing
+        // it would only wait for a name that no longer exists. Wait out the settle instead.
+        const submitting = await page.locator('[aria-busy="true"]').first().isVisible().catch(() => false);
+        if (!submitting) await page.getByRole("button", { name: "Sign in to review", exact: true }).click({ timeout: STEP_TIMEOUT });
+        settled = await settleSuspendedSignIn(page, refusal, STEP_TIMEOUT);
+        const afterClick = suspendedSignInFailure(settled);
         if (afterClick) throw new Error(afterClick);
+      }
+      if (!settled.refusalShown) {
+        throw new Error(`the reviewer sign-in form neither showed the suspension notice nor left ${settled.path} within ${Math.round(STEP_TIMEOUT / 1_000)} s (no error shown on the form)`);
       }
 
       // The refusal is shown on the form, and it names the rule, the call and the appeal date.
@@ -1911,5 +1979,7 @@ export async function runSuspendedSignIn(page: Page, info: TestInfo): Promise<Su
   } catch (error) {
     failure = error as Error;
   }
+  failedRequests?.stop();
+  failedRequests = null;
   return { failure };
 }
