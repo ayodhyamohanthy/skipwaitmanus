@@ -1,0 +1,20 @@
+{
+  "id": "COV-family",
+  "title": "The /start company-coverage answer checks only the job-link domain's exact verified presence, not the listed company's registered domain family: a referrer verified on one listed domain answers waiting ('No one at X can review your request yet, but you can still send it.') for a job link on another listed domain of the same company while the company page says 'Verified referrers have joined' and the request is created covered - resolve the listed domain family in presenceForDomain, red-first",
+  "row": "ROADMAP",
+  "packet": "docs/plans/COV-family.md",
+  "tier": 2,
+  "lane": "cov-family",
+  "branch": "agent/queue/cov-family",
+  "status": "todo",
+  "syncedTo": "D-20270103000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/companyDirectory.ts",
+    "server/companyDirectory.test.ts",
+    "docs/plans/COV-family.md",
+    "docs/plans/rows/20270102900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731560-COV-family.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — referrer supply at the companies seekers ask for most, D-064), 2 Jan 2027, origin/main f5f511963b; code, tests, rows, decisions and open PR files read; live read-only probes. registerCompanyCoverageRoutes defaults presence to getDomainReferrerPresence (server/companyCoverageRoutes.ts:22; server/_core/index.ts:272 passes no deps) and readCompanyCoverage maps present to covered (:21-40,36); presenceForDomain (server/companyDirectory.ts:273-278) loads candidates for [normalized] only (:276) and tests isJoinedReferrer against that exact domain (:277; server/referrerAvailability.ts:69-79), while the public company page's computePresentCompanyIds (server/companyDirectory.ts:47-56) and createCompanyReferralRequest (resolveListedCompanyDomainFamily server/db.ts:3522; eligibility :3564; available isOpenReferrer :3578-3583; coverageStatus :3586) treat every registered domain of a listed company as one company (D-956, D-363, D-828). With a fresh referrer verified at acme.co.uk (acme owns acme.com and acme.co.uk), /api/company-coverage/acme.com answers waiting and /start shows 'No one at Acme can review your request yet, but you can still send it.' + MeanwhileCompanies while /api/companies/acme says referrerPresence present and a request at acme.com is created covered (charged). Live: /api/companies returns 899 listed companies, one multi-domain (go-neutrinos: neutrinos.com, goneutrinos.com), both coverage reads waiting and presence none today. Tests pin presenceForDomain on acme.com only (server/companyDirectory.test.ts:214-220). Fix per packet docs/plans/COV-family.md: resolve the listed company's registered domain family in presenceForDomain, keep unlisted/hidden/unknown singleton and every other behavior unchanged; red-first pins in server/companyDirectory.test.ts. No row, packet, decision or open PR names this (REFER-coverage-invite-domain-family D-956 fixed invite fulfillment only; ADMIN-supply-domain-family fixed the admin list; REFER-unlisted PR #7936 covers /verify for unlisted domains)."
+}
