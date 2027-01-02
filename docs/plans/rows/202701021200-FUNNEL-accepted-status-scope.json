@@ -1,0 +1,20 @@
+{
+  "id": "FUNNEL-accepted-status-scope",
+  "title": "Accepted current-status fallback bypasses the market-actor filter: exclude approvals evidenced only by admin, suspended or operator actors while preserving eligible, actor-less and history-free acceptance",
+  "row": "ROADMAP",
+  "packet": "docs/plans/FUNNEL-accepted-status-scope.md",
+  "tier": 2,
+  "lane": "funnel-accepted-status-scope",
+  "branch": "agent/queue/funnel-accepted-status-scope",
+  "status": "todo",
+  "syncedTo": "D-3305000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "shared/activationFunnel.ts",
+    "shared/activationFunnel.test.ts",
+    "docs/plans/FUNNEL-accepted-status-scope.md",
+    "docs/plans/rows/202701021200-FUNNEL-accepted-status-scope.json"
+  ],
+  "note": "CEO review D-085/D-515, money and funnel focus, GPT-6 · 0fb8, 2 Jan 2027, source 2cd45e47db5bce0e17fdcc94a96e6d9a82025340. Temporary source probe outside repo: 16/16 excluded actor x current accepted status cases returned Accepted 1/Seen 0; eight eligible or actor-less approvals and two history-free controls retain intended counts. Parent FUNNEL-ref-scope PR #8146 is done; current-status fallback at shared/activationFunnel.ts:513 revives excluded-only approvals skipped at :417. Complete coverage check: 2168 row JSON files, decision files, packets and all 189 open PRs with complete changed-file lists; zero open PRs touch the builder or tests. Red-first repair per packet, target zero false counts in 16 cases and ten controls preserved. Record approval evidence before exclusion; current accepted status is fallback only without approval evidence. Mixed valid/excluded evidence remains accepted once, irrespective of order. No DB query, schema, UI, price, money, login, identity, privacy, switch or legal change. Implementation needs picker assignment; no runtime change in registration."
+}
