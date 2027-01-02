@@ -68,6 +68,35 @@ describe("global landing hero", () => {
     expect(link?.textContent).toContain(GLOBAL_LANDING.createAccountLink);
   });
 
+  // Owner review of the public landing, 2 Jan 2027 (phonemsg-01MBAAK1E1KAM67JGV1RWW2AM5): "I had to read below the
+  // search box to understand what skipwait actually does", and "Beside 'Create a free account,' explain which step
+  // needs an account and what I'll see after signing up". One line above the field, one under the door row.
+  it("says what the product does above the field, and what the account is for under the door row", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const bar = container.querySelector('[data-testid="landing-bar"]') as HTMLElement;
+    const lead = container.querySelector('[data-testid="landing-bar-lead"]') as HTMLElement;
+    expect(lead.textContent).toBe(GLOBAL_LANDING.barLead);
+    // Above the field: the lead is the bar's first element, and it precedes the input in document order.
+    expect(bar.firstElementChild).toBe(lead);
+    const input = bar.querySelector("input[data-sw-bar-input]") as HTMLElement;
+    expect(lead.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Beside the door: the note follows the create-account link, inside the same bar.
+    const door = container.querySelector('[data-testid="landing-create-account"]') as HTMLElement;
+    const note = container.querySelector('[data-testid="landing-account-note"]') as HTMLElement;
+    expect(note.textContent).toBe(GLOBAL_LANDING.createAccountNote);
+    expect(door.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.closest('[data-testid="landing-bar"]')).toBe(bar);
+    // It names the step the account is for, and what comes after it.
+    expect(GLOBAL_LANDING.createAccountNote).toMatch(/no account needed to search/i);
+    expect(GLOBAL_LANDING.createAccountNote).toMatch(/sign in to send/i);
+  });
+
+  it("serves the lead and the account note in the initial HTML, not only after the bundle runs", () => {
+    const doc = servedLanding();
+    expect(doc.querySelector('[data-testid="landing-bar-lead"]')?.textContent).toBe(GLOBAL_LANDING.barLead);
+    expect(doc.querySelector('[data-testid="landing-account-note"]')?.textContent).toBe(GLOBAL_LANDING.createAccountNote);
+  });
+
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
     const doc = servedLanding();
     expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
