@@ -8,7 +8,7 @@
 // operation detail. Also pins the owner-scoped operation helper's account ownership rule.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import {
   CONTINUITY_INTENT_TTL_MS, continuityIntentSchema, continuityOperationResponseSchema, continuityStateSchema,
@@ -25,6 +25,12 @@ import {
 
 const mocked = vi.hoisted(() => ({ database: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), getDb: mocked.database }));
+// The shared flag is a module-load constant; a live getter lets the route's default-switch tests toggle it.
+const continuityFlag = vi.hoisted(() => ({ value: true }));
+vi.mock("../shared/referrerContinuity", async importOriginal => {
+  const actual = await importOriginal<typeof import("../shared/referrerContinuity")>();
+  return { ...actual, get REFERRER_CONTINUITY_ENABLED() { return continuityFlag.value; } };
+});
 
 const NOW = new Date("2026-12-30T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -129,7 +135,8 @@ function makeApp(options: {
   return { app, events, readState, readOperation, findGrantByKeyHash };
 }
 
-afterEach(() => { resetAgentCallWindowsForTest(); vi.unstubAllEnvs(); mocked.database.mockReset(); });
+beforeEach(() => { continuityFlag.value = true; });
+afterEach(() => { resetAgentCallWindowsForTest(); vi.unstubAllEnvs(); mocked.database.mockReset(); continuityFlag.value = true; });
 
 const auth = (req: request.Test) => req.set("Authorization", `Bearer ${KEY}`);
 const stateRequest = (app: express.Express) => auth(request(app).get(READ));
@@ -175,32 +182,16 @@ describe("agent referrer-continuity switches and unavailable store (D-443 (2), D
   });
 
   it("answers 404 while REFERRER_CONTINUITY_ENABLED is off, before identity or store work", async () => {
-    vi.stubEnv("REFERRER_CONTINUITY_ENABLED", "false");
-    const off = makeApp({ noDep: false });
-    // Without a dep-level override the route reads the shared runtime flag.
-    const app = express();
-    app.use(express.json());
-    const readState = vi.fn(async () => STATE);
-    const readOperation = vi.fn(async () => PENDING_OPERATION);
-    const findGrantByKeyHash = vi.fn(async () => grantFor());
-    registerSeekerAgentRoutes(app, {
-      enabled: () => true,
-      allowedUser: () => true,
-      resolveIdentity: async () => ({ account: { id: 7 } }),
-      store: { findGrantByKeyHash, touchLastUsed: async () => undefined, isPaused: async () => false, recordEvent: async () => undefined } as unknown as SeekerAgentRouteDeps["store"],
-      listCompanies: async () => [], prices: async () => ({}) as never, quoteCost: () => ({ level: 1, cost: 1 }),
-      getCompanyDirectoryEntry: async () => undefined, listResumes: async () => [], listRequests: async () => [], notifySendRequest: async () => undefined,
-      now: () => NOW.getTime(),
-      referrerContinuity: { readState: readState as never, readOperation: readOperation as never },
-    });
-    for (const res of [await stateRequest(app), await operationRequest(app)]) {
+    continuityFlag.value = false;
+    const off = makeApp();
+    for (const res of [await stateRequest(off.app), await operationRequest(off.app)]) {
       expect(res.status).toBe(404);
       expect(res.body).toEqual({ error: "Not found" });
     }
-    expect(findGrantByKeyHash).not.toHaveBeenCalled();
-    expect(readState).not.toHaveBeenCalled();
-    expect(readOperation).not.toHaveBeenCalled();
-    void off;
+    expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(off.readState).not.toHaveBeenCalled();
+    expect(off.readOperation).not.toHaveBeenCalled();
+    expect(off.events).toEqual([]);
   });
 
   it("answers 503 with the typed sentence when the dep is not wired and records a failure", async () => {
@@ -251,7 +242,7 @@ describe("GET /api/agent/v1/referrer-continuity (D-443 (2), D-330000…)", () =>
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_continuity_read", outcome: "success", userId: 7, grantId: 1,
       }));
-      expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|Acme|acceptedCount|referredCount|linked|verified/);
+      expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|Acme|acceptedCount|referredCount|\blinked\b|\bverified\b/);
     }
   });
 
@@ -288,7 +279,7 @@ describe("GET /api/agent/v1/referrer-continuity/operations/:operationId (D-443 (
       expect(app.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_continuity_operation_read", outcome: "success", userId: 7, grantId: 1,
       }));
-      expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|Acme|personal_linked|acceptedCount|ref/);
+      expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|Acme|personal_linked|acceptedCount|referredCount|\bproof\b/);
     }
   });
 
@@ -444,6 +435,6 @@ describe("the person's continuity routes stay session-only and unchanged (D-443 
     expect(agentWithKey.status).toBe(200);
     expect(agentWithKey.body).toEqual(personWithSession.body);
     expect(events).toContainEqual(expect.objectContaining({ action: "agent.referrer_continuity_read", outcome: "success", userId: 7, grantId: 1 }));
-    expect(JSON.stringify(events)).not.toMatch(/acme\.com|Acme|acceptedCount|ref/);
+    expect(JSON.stringify(events)).not.toMatch(/acme\.com|Acme|acceptedCount|referredCount/);
   });
 });

@@ -2191,6 +2191,8 @@ export const AGENT_ERROR = {
   referrerRecordUnverified: "Verify your work email to see your referral record",
   /** D-443 (2), AGENT-ACT-referrer-record (D-300000): the private referral record is unavailable right now. */
   referrerRecordUnavailable: "Your referral record is unavailable right now. Try again in a moment.",
+  /** D-443 (2), AGENT-ACT-referrer-continuity: the referral continuity record or owned operation is unavailable right now. */
+  continuityUnavailable: "Your referral continuity record is unavailable right now. Try again in a moment.",
   /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the person has no verified work email, so there is no thank-you wall to read. */
   referrerThankYousUnverified: "Verify your work email to see your thank-yous",
   /** D-443 (2), AGENT-ACT-referrer-thank-yous (D-410000): the private thank-you wall is unavailable right now. */
