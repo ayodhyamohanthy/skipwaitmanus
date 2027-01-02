@@ -118,6 +118,9 @@ describe("EXPLORE-company-drawer-back (D-19000): Back closes the company-page as
     opener.focus();
     fireEvent.click(opener);
     await screen.findByTestId("goal-drawer");
+    // ASK-assertion-method (31 Dec 2026): the harness focused the opener, so the focus-restore assertion after Back
+    // would pass on that focus alone. The drawer has to take focus for the return to be the app's doing.
+    await waitFor(() => expect(document.activeElement).not.toBe(opener));
     expect(openParam()).toBe("1");
     expect(window.history.length).toBe(before + 1);
     expect(window.location.pathname).toBe("/explore/wipro");
@@ -208,8 +211,14 @@ describe("EXPLORE-company-drawer-back (D-19000): Back closes the company-page as
     const row = (await screen.findByText("Frontend Lead")).closest("li");
     if (!row) throw new Error("post row missing");
     const before = window.history.length;
-    fireEvent.click(within(row).getByRole("button", { name: /Ask for a referral/ }));
+    // ASK-assertion-method (31 Dec 2026): the trigger this test clicks has to be named, so the assertion below can say
+    // focus left it. The sweep's patch used an `opener` that exists only in the sibling test above, and a
+    // ReferenceError thrown inside waitFor is retried until the timeout - which reads exactly like a focus assertion
+    // that never becomes true. The drawer does move focus in; this proves it with a variable in scope.
+    const opener = within(row).getByRole("button", { name: /Ask for a referral/ });
+    fireEvent.click(opener);
     await screen.findByTestId("goal-drawer");
+    await waitFor(() => expect(document.activeElement).not.toBe(opener));
     expect(openParam()).toBe("1");
     expect(search().get("post")).toBe("88");
     expect(window.history.length).toBe(before + 1);
