@@ -114,9 +114,12 @@ export function seedCompanySource(): CompanyDirectorySource {
   };
 }
 
-/** The live source for this process, or an explicit unavailable error in production. */
-export async function resolveCompanySource(): Promise<CompanyDirectorySource> {
-  const db = await getDb();
+/**
+ * The live source for this process, or an explicit unavailable error in production. The scheduled jobs pass
+ * `getJobDb` (POOL-split: job reads use their own pool, never the request pool a visitor is waiting on).
+ */
+export async function resolveCompanySource(getDatabase: typeof getDb = getDb): Promise<CompanyDirectorySource> {
+  const db = await getDatabase();
   if (db) return drizzleCompanySource(db);
   if (ENV.isProduction) throw new CompanyDirectoryUnavailableError();
   return seedCompanySource();

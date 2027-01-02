@@ -227,8 +227,8 @@ export default {
   // shared/jobsTick.ts. The container runs each due job once per window, so a
   // replay after a stopped-instance start is safe. A non-2xx answer throws so
   // the cron invocation is marked failed in Workers observability.
-  // P0-jobs-sweeps-overdue: the :30 trigger runs only the two heavy search sweeps; the hourly trigger
-  // runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
+  // P0-jobs-sweeps-overdue / BUG-8241: the :30 trigger runs the two heavy search sweeps and company-seo-refresh;
+  // the hourly trigger runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
   async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     const secret = typeof env.JWT_SECRET === "string" ? env.JWT_SECRET : "";
     if (!secret) throw new Error("Scheduled jobs tick skipped: JWT_SECRET is not set on the Worker");
