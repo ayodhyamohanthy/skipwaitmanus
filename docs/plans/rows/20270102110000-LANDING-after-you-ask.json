@@ -5,7 +5,9 @@
   "status": "in-review",
   "epic": "ROADMAP",
   "tier": 2,
-  "dependsOn": ["LANDING-explain-above-field"],
+  "dependsOn": [
+    "LANDING-explain-above-field"
+  ],
   "id": "LANDING-after-you-ask",
   "title": "The landing answers what happens after a request is sent, how a referrer is verified, how long it takes, where it works and what it costs",
   "lane": "landing-after-you-ask",
