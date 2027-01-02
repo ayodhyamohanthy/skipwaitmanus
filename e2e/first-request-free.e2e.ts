@@ -21,10 +21,14 @@ async function markCardValidated(email: string) {
     database: url.pathname.replace(/^\//, ""),
   });
   try {
-    await connection.execute(
+    const [result] = await connection.execute(
       "UPDATE tokenBalances b JOIN users u ON u.id = b.userId SET b.cardValidatedAt = NOW() WHERE u.email = ? AND b.role = 'job_seeker'",
       [email],
     );
+    // The wallet row is created by the first request, not by sign-in, so an update that matches no row would leave the
+    // account cardless and fail the second request for the wrong reason. It did exactly that; this refuses to pass silently.
+    const marked = Number((result as { affectedRows?: number }).affectedRows ?? 0);
+    if (marked !== 1) throw new Error(`markCardValidated matched ${marked} wallet rows for ${email}, so no card was set`);
   } finally {
     await connection.end();
   }
@@ -56,7 +60,10 @@ test("the second request is refused, and the refusal names the second request ra
   await compose(page);
   const second = await sendAsk(page);
   expect(second.status, "the second request is refused").toBeGreaterThanOrEqual(400);
-  await expect(page.getByText(REFUSAL)).toBeVisible({ timeout: 10_000 });
+  // The reason appears twice (beside Send and in a toast), so this reads the element the composer owns.
+  const refusal = page.getByTestId("ask-send-error");
+  await expect(refusal).toBeVisible({ timeout: 10_000 });
+  await expect(refusal).toHaveText(REFUSAL);
   // It never blames a balance: that would send someone to buy a pack that cannot help them.
   await expect(page.getByText(/no referral credits left/i)).toHaveCount(0);
   expect(email).toMatch(/@example\.com$/);
@@ -64,12 +71,14 @@ test("the second request is refused, and the refusal names the second request ra
 
 test("an account that already has a card is unaffected", async ({ context, page }) => {
   const { email } = await devSignIn(context);
+  await compose(page);
+  const first = await sendAsk(page);
+  expect(first.status, "the free request is accepted").toBeLessThan(300);
+  // Marked after the first request, because that is what creates the wallet row this update has to match.
   await markCardValidated(email);
-  for (const attempt of [1, 2]) {
-    await compose(page);
-    const sent = await sendAsk(page);
-    expect(sent.status, `request ${attempt} with a card is accepted`).toBeGreaterThanOrEqual(200);
-    expect(sent.status, `request ${attempt} with a card is accepted`).toBeLessThan(300);
-    await expect(page.getByText(REFUSAL)).toHaveCount(0);
-  }
+  await compose(page);
+  const second = await sendAsk(page);
+  expect(second.status, "request 2 with a card is accepted").toBeGreaterThanOrEqual(200);
+  expect(second.status, "request 2 with a card is accepted").toBeLessThan(300);
+  await expect(page.getByTestId("ask-send-error")).toHaveCount(0);
 });

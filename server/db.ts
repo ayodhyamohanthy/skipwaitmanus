@@ -3659,7 +3659,10 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // FIRST-REQUEST-FREE (2 Jan 2027, owner): the card gates the SECOND REQUEST, not the credit balance. A waiting request
     // costs nothing until a referrer can see it, so a refusal keyed on credits would let a cardless account send again for
     // free - the count of requests the account has made is the thing the rule is about, and this is where it is enforced.
-    if(!sandbox&&priorAsks>0&&lockedWallet.cardValidatedAt==null)throw new Error(SECOND_REQUEST_NEEDS_CARD);
+    // "Cardless" is the repo's own meaning of it (creditCycles.ts cardLocked): a Free wallet with no subscription and no
+    // validated card. A plan subscriber has a card on file by definition and their wallet says so, so the gate must not read
+    // a paid account as cardless - it did, and a subscriber's second request came back 500 (askFromJob).
+    if(!sandbox&&priorAsks>0&&lockedWallet.cardValidatedAt==null&&!lockedWallet.subscriptionId&&lockedWallet.plan==="free")throw new Error(SECOND_REQUEST_NEEDS_CARD);
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
