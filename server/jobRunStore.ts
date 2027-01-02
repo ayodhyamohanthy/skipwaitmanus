@@ -44,6 +44,8 @@ export type JobRunCompletion = {
   processedCount: number;
   failedCount: number;
   error: string | null;
+  /** JOBS-tick-budget (2 Jan 2027): a resumable job's position for the next slice; null means the cycle is finished. */
+  position: string | null;
 };
 
 export interface JobRunStore {
@@ -96,7 +98,7 @@ export function createMysqlJobRunStore(): JobRunStore {
     async insertRunning(claim) {
       const db = await requireDb();
       try {
-        await db.insert(jobRuns).values({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0 });
+        await db.insert(jobRuns).values({ ...claim, status: "running", attempt: 1, processedCount: 0, failedCount: 0, position: null });
         return "inserted";
       } catch (error) {
         if (isDuplicateEntryError(error)) return "duplicate";
@@ -123,7 +125,7 @@ export function createMysqlJobRunStore(): JobRunStore {
     async complete(completion) {
       const db = await requireDb();
       const [result] = await db.update(jobRuns)
-        .set({ status: completion.status, finishedAt: completion.finishedAt, processedCount: completion.processedCount, failedCount: completion.failedCount, error: completion.error })
+        .set({ status: completion.status, finishedAt: completion.finishedAt, processedCount: completion.processedCount, failedCount: completion.failedCount, error: completion.error, position: completion.position })
         .where(and(eq(jobRuns.jobName, completion.jobName), eq(jobRuns.windowKey, completion.windowKey), eq(jobRuns.leaseOwner, completion.leaseOwner), eq(jobRuns.status, "running")));
       return result.affectedRows === 1;
     },
