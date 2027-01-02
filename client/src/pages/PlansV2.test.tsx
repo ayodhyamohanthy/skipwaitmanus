@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { planCatalogResponse } from "@shared/billingCatalog";
 import { BAND_LEVELS, LEVEL_DISPLAY_NAME, PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
+import { FREE_ALLOWANCE_LINE } from "@shared/moneyCopy";
 import { money } from "@/components/plans/format";
 import PlansV2 from "./PlansV2";
 import PlansV2Connected from "./PlansV2Connected";

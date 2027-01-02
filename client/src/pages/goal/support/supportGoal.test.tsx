@@ -962,7 +962,11 @@ describe("HELP-plan-carryover-truth: the plans answer is true today, in referral
     render(<Help />);
     await screen.findByRole("heading", { level: 1, name: HELP_LINE });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search help" }), { target: { value: "carry" } });
-    expect(within(screen.getByRole("list", { name: "Answers" })).getAllByRole("button").map(button => button.textContent)).toEqual([QUESTION]);
+    // FIRST-REQUEST-FREE: the shared money sentence now states the no-carry-forward rule, so a search for "carry" also
+    // finds the cost answer. The carry-over answer must still be one of the matches; it is no longer the only one.
+    const found = within(screen.getByRole("list", { name: "Answers" })).getAllByRole("button").map(button => button.textContent);
+    expect(found).toContain(QUESTION);
+    expect(found.length).toBeGreaterThanOrEqual(1);
   });
 
   it("no visible text on /help says 'credit', with every answer opened in turn", async () => {
