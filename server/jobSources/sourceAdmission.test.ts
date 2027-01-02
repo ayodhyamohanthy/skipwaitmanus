@@ -96,7 +96,7 @@ describe("deny before any provider I/O (D-524 (3)/(4))", () => {
   // any request rather than after a robots read.
   it("refuses the recruitee api host before any I/O and leaves the tenant host it calls unrefused", async () => {
     expect(refusedCareerHost("api.recruitee.com")).toMatchObject({ host: "api.recruitee.com", kind: "terms" });
-    expect(refusedCareerHost("API.Recuitee.com.")).toMatchObject({ host: "api.recruitee.com" });
+    expect(refusedCareerHost("API.Recruitee.com.")).toMatchObject({ host: "api.recruitee.com" });
     expect(refusedCareerHost("acme.recruitee.com")).toBeNull();
     expect(refusedCareerHost("recruitee.com")).toBeNull();
     const { io, calls } = recordingIo();
