@@ -85,7 +85,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const account = useMemo(() => {
     if (!isLoaded || !isSignedIn) {
       return {
-        initials: "·",
+        // BUG-8038: GoalShell renders initials as an inert Account menu button when there is no menu, so the
+        // placeholder must wait for auth too; otherwise a retrying session check shows a dead menu control.
+        initials: isLoaded ? "·" : "",
         // AUTH-session-read-transient-503 (#7693): no Sign in until auth has answered, the rule GoalAppShell carries;
         // a session the API could not check (a retryable 503 the provider keeps retrying) is not "signed out".
         menu: isLoaded ? (
