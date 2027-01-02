@@ -132,4 +132,18 @@ describe("robots.txt welcomes search and AI crawlers", () => {
       expect(crawlerMayRead(path), path).toBe(false);
     }
   });
+
+  // AGENT-ACT-banded-offer (D-443, D-4012): the public banded-offer read the /plans page and the claim-offer
+  // pill use is open to readers at its exact path while every other /api/chargebee/ path stays closed.
+  it("opens the public banded-offer read at its exact path while keeping checkout and other api paths closed", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows).toContain("/api/chargebee/banded/offer$");
+    expect(robots).toMatch(/^Allow: \/api\/chargebee\/banded\/offer\$$/m);
+    for (const path of ["/api/chargebee/banded/offer"]) {
+      expect(crawlerMayRead(path), path).toBe(true);
+    }
+    for (const path of ["/api/chargebee/banded/offer/extra", "/api/chargebee/banded/plan-checkout", "/api/chargebee/banded/referral-checkout", "/api/agent/v1/offer", "/api/chargebee/other"]) {
+      expect(crawlerMayRead(path), path).toBe(false);
+    }
+  });
 });

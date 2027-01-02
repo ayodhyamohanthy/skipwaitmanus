@@ -58,6 +58,8 @@ Allow: /api/referral-impact$
 Allow: /api/locations/default$
 Allow: /api/locations/near$
 Allow: /api/mcp/public$
+# Banded offer (D-443, AGENT-ACT-banded-offer): the one public offer read the /plans page and claim-offer pill use; every other /api/chargebee/ path stays private.
+Allow: /api/chargebee/banded/offer$
 # Exact location read and query strings; nested routes keep the /api/ restriction.
 Allow: /api/locations$
 Allow: /api/locations?

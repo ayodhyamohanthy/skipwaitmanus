@@ -95,6 +95,7 @@ describe("llms.txt (D-443)", () => {
     expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual([
       "/api/careers-site$",
       "/api/careers-site?",
+      "/api/chargebee/banded/offer$",
       "/api/companies",
       "/api/company-bonuses",
       "/api/company-demand",
@@ -2885,7 +2886,7 @@ describe("llms-full.txt (D-1367)", () => {
     for (const body of [text, fullText]) {
       const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` (") && entry.includes("/job-link/preview"));
       expect(line).toBeDefined();
-      expect(line).toContain("`/prices`, `/job-link/preview`, `/quote`");
+      expect(line).toContain("`/prices`, `/offer`, `/job-link/preview`, `/quote`");
       expect(line).toContain("The job-link preview route covers a pasted job link's read-only preview");
       expect(line).toContain("`POST /api/agent/v1/job-link/preview` runs the same preview pipeline as the person's `POST /api/job-link/preview` route");
       expect(line).toContain("`agentJobLinkPreviewResponseSchema`");
@@ -3081,6 +3082,52 @@ describe("agent card-validation route and rule in both agent briefs (D-443 (2), 
       expect(acting).toContain("An agent with the `send` scope can prepare the free-allowance card-validation hosted Chargebee page for the grant owner");
       expect(acting).toContain("the same `POST /api/chargebee/card-validation` step the person's `/plans` page offers");
       expect(acting).toContain("nothing is charged, card details stay on Chargebee's page, and the agent never sees card data");
+    },
+  );
+});
+
+// D-443 (2), AGENT-ACT-banded-offer (D-4012): the public banded-offer read and the agent offer route
+// must be stated truthfully in both briefs — the live founding-places count (never an estimate), the
+// signed-in caller's own memberPlan, { onSale:false } while sales are off, the typed 503 and the
+// outcome-only audit.
+describe("banded offer public read and agent route in both agent briefs (D-443 (2), AGENT-ACT-banded-offer)", () => {
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "documents GET /api/chargebee/banded/offer truthfully in %s",
+    (_name, body) => {
+      const rule = body.split("\n").find(entry => entry.startsWith("- Banded plans offer (D-443, AGENT-ACT-banded-offer):"));
+      expect(rule).toBeDefined();
+      for (const detail of [
+        "GET /api/chargebee/banded/offer",
+        "public, read-only and `private, no-store`",
+        '{ "onSale": false }',
+        '{ "onSale": true, "memberPlan": <plan id or null>, "plans": [ { "planId", "byApplication", "foundingPlacesLeft" } ] }',
+        "live count from the founding-places store, never an estimate",
+        "signed-in caller's own plan",
+        "`null` when signed out or when they hold none",
+        "The `/plans` page and the claim-offer pill read the same answer",
+      ]) expect(rule, detail).toContain(detail);
+    },
+  );
+
+  it.each([["llms.txt", text], ["llms-full.txt", fullText]])(
+    "names /offer on the agent REST surface, the offer sentence and the failure rule in %s",
+    (_name, body) => {
+      const line = body.split("\n").find(entry => entry.includes("authenticated REST surface `/api/agent/v1/*` ("));
+      expect(line).toBeDefined();
+      const at = line!.indexOf("authenticated REST surface `/api/agent/v1/*` (");
+      const end = line!.indexOf("). Each request", at);
+      expect(end).toBeGreaterThan(at);
+      const routes = line!.slice(at, end).split(", ").map(token => token.replace(/`/g, "").trim());
+      expect(routes).toContain("/offer");
+      expect(line).toContain("The banded-offer route (`GET /api/agent/v1/offer`) reads the grant owner's own offer: any live grant may call it (no scope)");
+      expect(line).toContain('the same `{ "onSale", "memberPlan", "plans" }` answer the `/plans` page reads');
+      expect(line).toContain("plans[].{ planId, byApplication, foundingPlacesLeft }");
+      expect(line).toContain("never an estimate");
+      expect(line).toContain('the owner\'s own `memberPlan` (`null` when none), or `{ "onSale": false }` while sales are off');
+      expect(line).toContain("Every answer is `private, no-store`");
+      expect(line).toContain("the route is 404 when the agent switch is off");
+      expect(line).toContain("a missing dependency or failure is 503 `offerUnavailable`");
+      expect(line).toContain("the audit log records only the outcome, never a plan id, amount or member");
     },
   );
 });
