@@ -31,3 +31,7 @@ The full evidence is in the decision, recorded on origin/main `b7abb83a20ac49412
 **Not in scope:** `client/src/pages/jobs/JobDescription.tsx`/`fetchJobById` (their static copy is already honest), the page's offline state, copy, layout, skeletons or contracts, `client/src/pages/goal/radar/GoalRadar.tsx` (the same unguarded pattern on `/radar`, a separate surface for its own row), the server or API.
 
 Any change to schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal text or ranking order is out of scope.
+
+## Status
+
+SEEKER-jobs-results-net: in progress — DeepSeek · 850c — 2027-01-02 — branch agent/queue/seeker-jobs-results-net
