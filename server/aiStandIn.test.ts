@@ -214,10 +214,13 @@ describe("server/ai.ts against the stand-in provider", () => {
     expect((await seenRequests()).count).toBe(7);
   });
 
-  it("sends the GPT-5 request shape through the configured provider and the legacy transport", async () => {
+  it("sends the configured provider's own request shape and the legacy GPT-5 shape", async () => {
     await expect(ai.runCareerCopilot({ ...ACTOR, message: "Next step?", context })).resolves.toBe(MOCK_CHAT_TEXT);
     const configured = (await seenRequests()).last;
-    expect(configured).toMatchObject({ model: "stand-in-mini", max_completion_tokens: 700, reasoning_effort: "none" });
+    expect(configured).toMatchObject({ model: "stand-in-mini", max_completion_tokens: 700 });
+    // AI-REASONING-EFFORT-PER-FAMILY (2 Jan 2027): stand-in-mini is not in a reasoning family, so the configured
+    // body carries no reasoning_effort field. Before this change it carried "none" for every configured model id.
+    expect(configured).not.toHaveProperty("reasoning_effort");
     expect(configured).not.toHaveProperty("max_tokens");
     expect(configured).not.toHaveProperty("temperature");
 
