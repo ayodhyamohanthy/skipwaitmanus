@@ -44,3 +44,7 @@
 - Code on origin/main `5819df7c2e`: `server/_core/bedrock.ts:41-50`; `server/_core/modelRouter.ts:87-102,138,176`; `src/worker.ts:5-63,68-70`; `.env.example:262-277`; `server/configContract.test.ts:297,300,309,371`.
 - PR #8010 (`f6b5800923`, "ai: run the AI features on Bedrock, and say so when it cannot answer"), merged 2027-01-02T05:28:42Z; body "Not yet proven".
 - Decisions: D-481, D-094, D-443, D-434, D-153, D-437, D-200, D-085, D-515, D-520 (4).
+
+## Status
+
+- BEDROCK-ai-provider-release: in progress — DeepSeek · 27b6 — 2027-01-02 — branch agent/queue/bedrock-ai-provider-release · PR #8253: six Bedrock keys declared blank in .env.example, forwarded in src/worker.ts CONTAINER_ENV_KEYS, red-first pins in server/configContract.test.ts (2 failed / 58 passed before, 60/60 after; focused 4 files / 125 tests pass; pnpm check, token audit, migration lint, deploy triggers, build pass; full local suite 12 unrelated env/flaky files) · still unverified: owner sets the six Worker secrets, then one real Bedrock call returns text and a failed call carries AI_UNAVAILABLE_NOTICE; without them the fallback is unchanged
