@@ -11,16 +11,18 @@
 # missing the API answers 401/403 (403/9109 for a token that has the zone but not the permission) and this script
 # says so in one line, because that is the fact a person needs.
 #
-# DEPLOY-purge-after-evidence (28 Dec 2026): on 28 Dec the production deploy of 47ba2763e published correctly and
-# then failed here on HTTP 401, which marked the deploy failed, skipped the live-commit verification and the target
-# record, and opened incident #6248 for a publish that had worked. A permission we cannot hold is not a deploy
-# failure, so every path below warns and exits 0 while the token lacks the permission. This is not a weakening of
-# the purge: the warning names the status, the missing permission and #6248, and the step goes back to fatal
-# (exit 4) the moment CLOUDFLARE_API_TOKEN carries Zone:Read + Zone Cache Purge.
+# DEPLOY-purge-fatal (28 Dec 2026): the token now carries Zone:Read + Zone Cache Purge scoped to skipwait.me, and run
+# #2813 printed the success notice - which only prints on HTTP 200 with success:true - so the 401 on #2812 was
+# propagation lag, not a failed permission change. Every failure path below is fatal again, and the workflow step no
+# longer carries continue-on-error, because the whole of incident #6248 was a warning nobody saw: a purge that cannot
+# run ships a stale 404 and the deploy reports success. A purge outage must fail the deploy.
+#
+# Exit 4 for every failure, and a missing token is one of them on purpose: an unset secret in a job that expects it is
+# a misconfiguration, not an exemption.
 set -euo pipefail
 if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
-  echo "::warning::Cannot purge skipwait.me: CLOUDFLARE_API_TOKEN is not set for this job. The edge keeps any cached 404 until someone purges (see #6248). The deploy itself is unaffected."
-  exit 0
+  echo "::error::Cannot purge skipwait.me: CLOUDFLARE_API_TOKEN is not set for this job, so any cached 404 stays cached. The deploy fails here on purpose (see #6248)."
+  exit 4
 fi
 ZONE_NAME=${ZONE_NAME:-skipwait.me}
 API=https://api.cloudflare.com/client/v4
@@ -31,9 +33,9 @@ if [[ -z "$zone_id" ]]; then
   body=$(printf '%s' "$lookup" | sed '$d'); code=$(printf '%s' "$lookup" | tail -1)
   zone_id=$(printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write(String((j.result||[])[0]?.id||""))}catch{process.stdout.write("")}})')
   if [[ -z "$zone_id" ]]; then
-    echo "::warning::Cannot resolve the zone for $ZONE_NAME (HTTP $code). Purge needs Zone:Read and Zone Cache Purge on the Cloudflare token; the Pages write permission alone does not include either. Nothing was purged and the deploy is unaffected (see #6248)."
+    echo "::error::Cannot resolve the zone for $ZONE_NAME (HTTP $code). Purge needs Zone:Read and Zone Cache Purge on the Cloudflare token; the Pages write permission alone does not include either. Nothing was purged, so a cached 404 can outlive this deploy (see #6248)."
     printf '%s\n' "$body" | head -c 600
-    exit 0
+    exit 4
   fi
 fi
 
@@ -45,6 +47,6 @@ if [[ "$code" == "200" ]] && printf '%s' "$body" | grep -q '"success":true'; the
   echo "::notice::Purged the whole cache for $ZONE_NAME after publishing, so a stale 404 cannot outlive the deploy"
   exit 0
 fi
-echo "::warning::Cache purge failed for $ZONE_NAME (HTTP $code). Zone Cache Purge is a separate permission from the Pages write; without it the token cannot clear a poisoned colo, so any 404 an edge cached for an asset stays cached until someone purges by hand. The deploy itself succeeded. Tracked in #6248; flip this step back to fatal once the token carries Zone:Read + Zone Cache Purge."
+echo "::error::Cache purge failed for $ZONE_NAME (HTTP $code). Without the purge a poisoned colo keeps any 404 it cached for an asset, so the deploy would report success while a visitor still sees the old page. Failing the deploy instead (see #6248)."
 printf '%s\n' "$body" | head -c 600
-exit 0
+exit 4

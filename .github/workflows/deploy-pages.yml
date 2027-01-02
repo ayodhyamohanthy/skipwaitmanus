@@ -451,7 +451,6 @@ jobs:
       # 6930 for three hashes while the origin served 200). The publish is when a new hash set exists, so the
       # purge belongs here. It purges everything, because the poisoned set is whatever each colo saw first.
       - name: Purge the edge cache so a stale 404 cannot outlive the publish
-        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         # DEPLOY-tooling-from-own-commit (28 Dec 2026): run the saved copy, not the target workspace's copy.
