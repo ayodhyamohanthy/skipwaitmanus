@@ -2914,7 +2914,7 @@ describe("llms-full.txt (D-1367)", () => {
     expect(wordmarks).toBeDefined();
     expect(wordmarks).toContain("public, read-only");
     expect(wordmarks).toContain("public, max-age=60");
-    for (const slug of ["stripe", "openai", "coinbase", "pinterest"]) expect(wordmarks).toContain(slug);
+    for (const slug of ["stripe", "openai", "coinbase", "pinterest", "mongodb", "ibm"]) expect(wordmarks).toContain(slug);
     expect(wordmarks).toContain("503");
 
     const suggestions = line("GET /api/locations?q=");
