@@ -1,0 +1,69 @@
+# JOBS-pagination-scroll-top: choosing a page on `/jobs` keeps the viewport at the bottom of the new page, thousands of pixels below its first result
+
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zzzza2eyg3eyt63rocs0bwqlwv59zy9if6c3tumel2fcgo0tj09e7g1ewmechqm464fyxpzzioj9134gpnsy6d1a4k94p8zycggvjgb8ww29c87s3vdn8zgrhuio14gatb7ua2jxf45531c6d2jhw6vmt3x51ropldyeohugnqrupveembg599esexxach1kawwi6l6spq8b83hmnts0vrkewd36gdjmmotymei8rr1a27gt93lk6drkkv.md) · `agent/queue/jobs-pagination-scroll-top` · no dependencies. Implementation needs a separate assignment.
+
+**Human:** a seeker on `/jobs` pages through the results with the numbered pager at the bottom (394 matches over 8 server pages of 50 on the live probe). They tap `Next` — the page loads, but the screen stays at the bottom: the viewport shows rows ~45-50 of the new page and the pager, with the new page's first result 6,264 px (desktop), 7,385 px (390x844) or 8,953 px (320x568) above the visible area. They must scroll thousands of pixels up on every page change to read the page they asked for, on desktop and phone.
+
+## Evidence (2 Jan 2027; origin/main `09bff72660`; live web and API `5b2cb6eabff9c4207d8f6b41eb8bf94524052576`; signed-out Chromium probes at 1280x900, 390x844 and 320x568; code and tests read)
+
+- **The pager and the address.** D-612 (`JOBS-numbered-pages`) renders 50 server roles per page with `page=<n>` in the address and real links in `client/src/pages/jobs/JobsResultsPagination.tsx`. The links `preventDefault()` before calling `onGo(page)` (`:45-48`), so the browser neither navigates nor scrolls.
+- **The page change writes the URL only.** `useJobsResultsNavigation.goToPage` (`client/src/pages/jobs/useJobsResultsNavigation.ts:113-116`) calls `writeUrl(buildJobsResultsSearch(state.filters, state.selectedId, page), replace)` and nothing else; `writeUrl` (`:46-53`) is `history.pushState` plus a URL event. `JobsResultsPage.tsx:555` passes `onGo={page => { setNotice(""); nav.goToPage(page); }}`. Neither file — nor `JobsResultsPagination.tsx` — has a scroll or focus call (0 matches for `scrollTo`, `scrollIntoView`, `scrollIntoViewIfNeeded`), so the viewport stays where the pager was clicked and the swapped rows fill in beneath it.
+- **`html { scroll-behavior: smooth }`** (`client/src/index.css:55`): a compensating scroll must pass `behavior: "instant"`, or it animates a ~7,000 px scroll; the sticky 56 px top bar (`GoalShell.tsx:356`, scroll padding at `index.css:568-573`) must be cleared by the target's scroll margin.
+- **Measured live, `/jobs?q=software%20engineer&location=India` (signed out, fresh Chromium context, consent stored `essential`):**
+  - **1280x900:** page 1 height 8060 px, pager y 7968-8012. At the pager `scrollY` 7160. Clicking `Next` -> `/jobs?q=software+engineer&location=India&page=2` (height 8084 px, pager y 7948-8036, current page 2); `scrollY` stayed **6988**. Page 2's first result `Engineer III, Software Development WiFi` is at y 724 (**6,264 px above the viewport top**); the visible rows are page 2's tail (`Software Development Engineer 2`, `Senior Software Engineer - Java Full Stack React/A`, `Software Engineer - Python, Angular/React, Docker, …`) and the pager.
+  - **390x844:** page 1 height 8766 px, pager y 8514-8562; `scrollY` 7922 at the pager; after `Next`, page 2 height 8882 px, pager y 8578-8678, `scrollY` stayed **7922**; first result y 537 (**7,385 px above the viewport**); visible rows are page 2's tail (`Software Engineer - Python, Angular/React, Docker,`, …). The same numbers repeated on a second run.
+  - **320x568:** page 1 height 10078 px, pager y 9826-9874; `scrollY` 9510 at the pager; after `Next`, page 2 height 10334 px, `scrollY` stayed **9510**; first result y 557 (**8,953 px above the viewport**). A second 320x568 run whose page-2 answer was slow showed the pending skeleton (`aria-label="Loading job results"`, document height 932 px) and `scrollY` clamped to 364 (the skeleton's max scroll); the landing point depends on response time because nothing names where the new page should start.
+- **Sibling — `/explore`'s full-list pager.** `client/src/pages/explore/SearchJobsPaged.tsx:141` is `onGo={next => { setPage(next); writeExplorePage(next); }}` with the same `JobsResultsPagination` in `linkMode="buttons"` (`JobsResultsPagination.tsx:27-36`). Live 1280x900 on `/explore?q=software%20engineer&location=India`: pager `1 2 3 … 97 Next`, height 8121 px, pager y 5329 when scrolled to; clicking `2` changed the address to `page=2` with `scrollY` 0 because the uncached answer's pending skeleton collapsed the height; an already-cached answer renders without that collapse and leaves the viewport at the pager. The same scroll/focus step belongs on both pagers.
+- **Tests today.** `JobsResultsPage.test.tsx:264-285` clicks `Page 2` and pins the URL, rows and selection — not scroll or focus; `JobsResultsPagination.test.tsx:27-80` pins links, hrefs, 44 px classes and `onGo`; `SearchJobsPaged.test.tsx:74-106` pins page pushes and Back. None stubs or asserts `scrollIntoView`.
+- **Not covered** (2 Jan 2027; `docs/plans/rows/`, `docs/decisions/` and every open pull request's files and titles checked): no row, packet, decision or open PR names the scroll/focus position after a paginated page change. `JOBS-numbered-pages` (0061) built the pages and URL; `EXPLORE-pager-url` (D-720/D-1138) put `page=` in the /explore address; `JOBS-missing-role-phone` measured the missing-role message's phone placement; `SEEKER-jobs-results-net` (PR #8278) fixed the raw network error; `EXPLORE-results-change-search` (D-14000) added `Change search`. Open PR #5092 touches `JobsResultsPage.tsx`/`.test.tsx` for the wall job-marker perf change only (shared-file overlap declared below).
+
+## What to build (`owns`)
+
+`client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/useJobsResultsNavigation.ts`, `client/src/pages/jobs/JobsResultsPage.test.tsx`, `client/src/pages/explore/SearchJobsPaged.tsx`, `client/src/pages/explore/SearchJobsPaged.test.tsx`, this packet and its row file `docs/plans/rows/202701021833-JOBS-pagination-scroll-top.json`.
+
+- **`/jobs`** — when the pager changes the page (`onGo` at `JobsResultsPage.tsx:555` -> `nav.goToPage(page)`: Next, Previous or a numbered page link), once the new page's results render (the `first` data for the current `nav.page`), bring the results start into view and move focus there:
+  - anchor the results start — the count paragraph at `JobsResultsPage.tsx:528` (`N jobs match this search.`) or a dedicated element just above the list — with a ref/id, `tabIndex={-1}`, and a scroll margin that clears the sticky top bar (56 px, 88 px when the tall balance-error bar shows);
+  - call `scrollIntoView({ block: "start", behavior: "instant" })` and `focus({ preventScroll: true })` — `behavior: "instant"` because `html { scroll-behavior: smooth }` would otherwise animate a ~7,000 px scroll;
+  - only a pager activation triggers it: track it with a ref set in `onGo` and an effect on `[nav.page, first]` that clears the ref once it has scrolled. Initial load, filter/sort changes, typing, selecting a role for the detail panel and closing the role sheet must not move the viewport; the `pastEnd` replace clamp is not a pager activation.
+- **`/explore`** — the same in `SearchJobsPaged.tsx`: on a page change through its `onGo` (`:141`), once the new page's `data` renders, scroll the results-start anchor (the count paragraph at `:126`) into view with `behavior: "instant"` and focus it. First render, a query/location change resetting to page 1 and Back/Forward keep today's position.
+- **Red-first tests** — `JobsResultsPage.test.tsx` (jsdom has no `scrollIntoView`; stub it with `vi.fn()` and restore it): extend the 50-row two-page harness (`:264-285`):
+  - (a) clicking `Page 2` scrolls the results-start element into view once with `{ block: "start", behavior: "instant" }` and moves `document.activeElement` to it after page 2's rows render;
+  - (b) the initial mount, a filter change and selecting a role call it zero times;
+  - (c) the existing pagination test and the `JobsResultsPagination`/`SearchJobsPaged` suites stay green.
+  - `SearchJobsPaged.test.tsx`: clicking the `Page 2` button scrolls/focuses the results-start anchor once page 2's answer renders; the first render and Back do not. The new assertions fail on origin/main `09bff72660` (no scroll call) and pass after.
+
+**Not in scope:** `shared/jobsResults.ts`, the results API or server pages, filters/sort, rows, pager markup or hrefs, URL semantics, Back/Forward restoration (popstate keeps today's position), search ranking, copy, the detail panel, the location default, SSR/prefetch, prices, money, login rule, identity, privacy, legal text, schema, migration, switches, environment keys or dependencies.
+
+**Shared-file overlap declared (D-314):** open PR #5092 touches `client/src/pages/jobs/JobsResultsPage.tsx` and `JobsResultsPage.test.tsx` for the wall job-marker perf change; whoever lands second merges current main and keeps both.
+
+## Red-first test (fails before the change)
+
+On origin/main `09bff72660`, `useJobsResultsNavigation.goToPage` (`:113-116`) only calls `writeUrl(...)`, `JobsResultsPage.tsx:555` only calls `nav.goToPage(page)`, and `SearchJobsPaged.tsx:141` only calls `setPage(next); writeExplorePage(next);` — none of the three files, nor `JobsResultsPagination.tsx`, contains a scroll or focus call (0 matches). A test that clicks `Page 2` (or `Next`) and expects the results-start element to be scrolled into view with `{ block: "start", behavior: "instant" }` and focused therefore fails before the change and passes after.
+
+## 10/10 precheck (D-437)
+
+- **Truth (D-153):** the seeker sees the page they chose from its first result and count; nothing is hidden or reordered; Back/Forward, filters and the URL behave as today.
+- **Any user, desktop and phone:** works at 1280, 390 and 320; a keyboard/screen-reader user lands on the new page's results start (focus moves once, `preventScroll` keeps the scroll where the step placed it); reduced-motion users get the same instant move; the sticky top bar never covers the target.
+- **Privacy:** nothing new is read or written; no data, identity or consent change.
+- **Empty, error, offline:** a page change that errors, is empty or is offline has no new rows to land on — the scroll step must be a no-op (the effect only runs when the new page's data rendered); nothing throws if the anchor is missing.
+- **Owner boundary:** no owner decision is required; no price, money, login, identity, privacy or legal change.
+
+## Acceptance
+
+- Red-first assertions in `JobsResultsPage.test.tsx` and `SearchJobsPaged.test.tsx` fail on origin/main `09bff72660` and pass after; the existing pagination, pager and explore suites stay green.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, focused vitest on `JobsResultsPage.test.tsx`, `JobsResultsPagination.test.tsx`, `useJobsResultsNavigation.test.ts`, `SearchJobsPaged.test.tsx` and `universalSearch.test.tsx`, `pnpm build` and required CI on the exact head pass (D-082).
+- After the web deploy, live readback at 1280x900, 390x844 and 320x568: from the bottom of `/jobs?q=software%20engineer&location=India`, activating `Next` puts page 2's count line and first result in the first screen under the sticky bar with the pager showing 2 current; the same on `/explore`'s full-list pager.
+- No change to the results API, page size, URL semantics, filters, rows, pager markup, copy, prices, money, login rule, identity, privacy, legal text, schema, migration, switch, environment key, dependency or ranking order.
+
+## Sources
+
+- Decision: [D-3306100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009711](../decisions/D-zzzza2eyg3eyt63rocs0bwqlwv59zy9if6c3tumel2fcgo0tj09e7g1ewmechqm464fyxpzzioj9134gpnsy6d1a4k94p8zycggvjgb8ww29c87s3vdn8zgrhuio14gatb7ua2jxf45531c6d2jhw6vmt3x51ropldyeohugnqrupveembg599esexxach1kawwi6l6spq8b83hmnts0vrkewd36gdjmmotymei8rr1a27gt93lk6drkkv.md) (CEO review, D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027.
+- Preflight read: `AGENTS.md`, `docs/BRIEF.md`, `docs/BUILD_CONTINUITY.md`, the newest decisions shown by the picker, open pull request titles and files; origin/main `09bff72660`.
+- Code on origin/main `09bff72660`: `client/src/pages/jobs/useJobsResultsNavigation.ts:46-53,113-116`; `client/src/pages/jobs/JobsResultsPage.tsx:528,555`; `client/src/pages/jobs/JobsResultsPagination.tsx:27-48`; `client/src/pages/explore/SearchJobsPaged.tsx:126,141`; `client/src/index.css:55,568-573`; `client/src/components/goal/GoalShell.tsx:354-356`.
+- Live probes (2 Jan 2027, ~17:20-17:50 UTC, https://skipwait.me `5b2cb6eabf`): `/jobs?q=software%20engineer&location=India` at 1280x900, 390x844 and 320x568 (next page -> scrollY stayed 6988/7922/9510); `/explore?q=software%20engineer&location=India` at 1280x900 (pager page 2).
+- Tests read: `client/src/pages/jobs/JobsResultsPage.test.tsx:264-285`; `client/src/pages/jobs/JobsResultsPagination.test.tsx:27-80`; `client/src/pages/explore/SearchJobsPaged.test.tsx:74-106`.
+- D-612, D-720, D-430, D-153, D-437, D-434, D-200, D-085, D-515.
+
+## Status
+
+- JOBS-pagination-scroll-top: todo — registered by CEO review (D-085, D-515 stand-in — the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main `09bff72660`; session `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 25ef`.
