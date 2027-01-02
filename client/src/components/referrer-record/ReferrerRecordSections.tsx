@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalEmptyState, GoalErrorState, GoalNum, GoalSkeletonRows, GoalStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerFetch } from "@/lib/referrerNetworkCopy";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { formatDay } from "@/lib/displayPrefs";
 import { formatBonus } from "@shared/referralBonus";
@@ -52,7 +53,8 @@ export function ReferrerRecordSections() {
     setLoading(true); setError("");
     try {
       const token = await getToken();
-      const response = await fetch(REFERRER_RECORD_PATH, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      // REFER-inbox-impact-net: a dropped connection reads in plain words; a server refusal keeps its own message below.
+      const response = await referrerFetch(() => fetch(REFERRER_RECORD_PATH, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }), "We could not load your referral record");
       const payload = await readApiJson<Record<string, unknown>>(response, "We could not load your referral record");
       if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
       if (!response.ok) {

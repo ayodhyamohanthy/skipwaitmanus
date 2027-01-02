@@ -30,10 +30,11 @@ describe("Worker cron trigger configuration", () => {
     for (const job of SCHEDULED_JOBS) expect(job.windowMs % period).toBe(0);
   });
 
-  it("splits the two heavy search sweeps onto their own tick so every job still runs once per window", () => {
-    // P0-jobs-sweeps-overdue: the tick runs every job in one HTTP request and the Worker cron has a 15-minute
-    // wall-clock limit; the two heaviest sweeps run on the :30 trigger instead of last in the hourly tick.
-    expect([...JOBS_SWEEP_JOB_NAMES]).toEqual(["board-discovery-sweep", "jobs-index-sweep"]);
+  it("splits the heavy sweeps and the company SEO refresh onto their own tick so every job still runs once per window", () => {
+    // P0-jobs-sweeps-overdue / BUG-8241: the tick runs every job in one HTTP request and the Worker cron has a
+    // 15-minute wall-clock limit; the two heaviest sweeps and company-seo-refresh (bounded to 5 min) run on the :30
+    // trigger instead of in the hourly tick.
+    expect([...JOBS_SWEEP_JOB_NAMES]).toEqual(["board-discovery-sweep", "jobs-index-sweep", "company-seo-refresh"]);
     for (const name of JOBS_SWEEP_JOB_NAMES) expect(SCHEDULED_JOB_NAMES).toContain(name);
     for (const job of SCHEDULED_JOBS) {
       const sweep = (JOBS_SWEEP_JOB_NAMES as readonly string[]).includes(job.name);

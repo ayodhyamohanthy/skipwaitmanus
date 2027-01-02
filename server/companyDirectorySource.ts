@@ -34,6 +34,16 @@ export type CompanyDirectorySource = {
    * than failing, and a test holds that fallback.
    */
   loadIdentities?(domains: readonly string[]): Promise<CompanyIdentityRow[]>;
+  /**
+   * COLD-company-seo-slug (owner, 2 Jan 2027): the targeted read for a caller that holds one slug and needs that
+   * company plus its domains. `loadCompanies` + `loadDomains` read every company and every domain to answer it -
+   * 875 companies and 2.3 s for the same question on /api/company-referrals/access before loadIdentities existed -
+   * and on a process that has just started there is no cached directory to answer from at all, which is the read
+   * that answers 503 on a page Google indexes. Both reads here are indexed: companies.slug is unique, and
+   * company_domains.companyId is indexed, so this is a lookup per table rather than a scan.
+   * Optional so a source that predates it keeps working: the caller falls back to the full reads.
+   */
+  loadSlug?(slug: string): Promise<{ company: CompanyRecord; domains: CompanyDomainRecord[] } | null>;
   loadReferrerCandidates(domains: readonly string[]): Promise<ReferrerCandidate[]>;
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
 };
@@ -51,6 +61,14 @@ export function drizzleCompanySource(db: Db): CompanyDirectorySource {
         .from(companyDomains)
         .innerJoin(companies, eq(companies.id, companyDomains.companyId))
         .where(inArray(companyDomains.domain, [...domains]));
+    },
+    async loadSlug(slug) {
+      const [company] = await db.select({ id: companies.id, slug: companies.slug, name: companies.name, initials: companies.initials, industry: companies.industry, location: companies.location, functions: companies.functions, blurb: companies.blurb, status: companies.status, sortOrder: companies.sortOrder, updatedAt: companies.updatedAt })
+        .from(companies).where(eq(companies.slug, slug)).limit(1);
+      if (!company) return null;
+      const domains = await db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+        .from(companyDomains).where(eq(companyDomains.companyId, company.id)).orderBy(asc(companyDomains.id));
+      return { company, domains };
     },
     async loadReferrerCandidates(domains) {
       if (domains.length === 0) return [];
@@ -86,14 +104,22 @@ export function seedCompanySource(): CompanyDirectorySource {
         return record ? [{ domain: row.domain, slug: record.slug, name: record.name, initials: record.initials }] : [];
       });
     },
+    loadSlug: async slug => {
+      const index = records.findIndex(record => record.slug === slug);
+      if (index === -1) return null;
+      return { company: { ...records[index] }, domains: domains.filter(row => row.companyId === records[index].id).map(row => ({ ...row })) };
+    },
     loadReferrerCandidates: async () => [],
     loadAllocatedSlotCounts: async () => new Map(),
   };
 }
 
-/** The live source for this process, or an explicit unavailable error in production. */
-export async function resolveCompanySource(): Promise<CompanyDirectorySource> {
-  const db = await getDb();
+/**
+ * The live source for this process, or an explicit unavailable error in production. The scheduled jobs pass
+ * `getJobDb` (POOL-split: job reads use their own pool, never the request pool a visitor is waiting on).
+ */
+export async function resolveCompanySource(getDatabase: typeof getDb = getDb): Promise<CompanyDirectorySource> {
+  const db = await getDatabase();
   if (db) return drizzleCompanySource(db);
   if (ENV.isProduction) throw new CompanyDirectoryUnavailableError();
   return seedCompanySource();

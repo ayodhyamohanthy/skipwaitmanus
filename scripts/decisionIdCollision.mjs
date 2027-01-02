@@ -15,12 +15,17 @@
 // rule then applies inside the group (two entries claiming one id) and against open pull requests outside it.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { decisionIdFromFileName } from "./nextTaskCore.mjs";
 
 /** Decision files a set of changed-file entries adds, as ids. */
 export function addedDecisionIds(files) {
-  return files
-    .filter(file => file.status === "added" && /^docs\/decisions\/D-\d+\.md$/.test(file.filename))
-    .map(file => file.filename.slice("docs/decisions/".length, -".md".length));
+  // BUG-7994: the id comes from the file name, which is D-<id>.md or, past 255 bytes, D-z<base36>.md.
+  return files.flatMap(file => {
+    if (file.status !== "added" || !String(file.filename).startsWith("docs/decisions/")) return [];
+    const name = file.filename.slice("docs/decisions/".length);
+    const id = name.includes("/") ? null : decisionIdFromFileName(name);
+    return id ? [id] : [];
+  });
 }
 
 /**

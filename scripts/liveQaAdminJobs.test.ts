@@ -720,7 +720,7 @@ describe("live QA workflow wiring", () => {
     expect(options).toContain("admin-jobs-readback");
     expect(workflow).toContain("admin demand ranking readback");
     expect(workflow).toContain("inputs.mode != 'admin-jobs-readback'");
-    expect(workflow).toContain("needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing]");
+    expect(workflow).toContain("needs: [demo-accounts-lease, live-qa, a11y, referrer-journey, referrer-prefs, seeker-journey, agent, inbox-signin, inbox, safety, meanwhile, push-qa, network, privacy, admin-ops, admin-flow-health, admin-jobs-readback, employer, ai, request-sharing, chat-money-guard]");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'admin-jobs-readback'");
     expect(job).toContain("needs: demo-accounts-lease");
     expect(job).toContain("runs-on: ubuntu-24.04");

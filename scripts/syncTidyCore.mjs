@@ -5,6 +5,11 @@
  * (reachable from an origin/* ref after a pruning fetch), not locked, not the clone's own folder, and idle for a while
  * so a live agent session is never cut off. Everything else is kept with its reason. Pure, so every rule is testable;
  * the git I/O lives in `scripts/sync-tidy.mjs`.
+ *
+ * WORKTREE-RECLAIM-MERGED-PR (owner, 2 Jan 2027): "already on GitHub" also counts when GitHub confirms the worktree's
+ * HEAD belongs to a MERGED pull request. A squash merge writes a different commit to main and the branch is deleted on
+ * origin afterwards, so reachability alone keeps the normal case here forever - and that is the case that fills the
+ * disk. The caller supplies the answer as `mergedPr`; this module never touches the network, so every rule stays pure.
  */
 
 /** Branches a tidy never deletes: main and the picker's own. */
@@ -20,9 +25,10 @@ const idleText = hours => (hours >= 48 ? `idle ${days(hours)} days` : `idle ${Ma
 
 /**
  * @param {{ path: string, branch: string|null, isMain: boolean, isCurrent: boolean, locked: boolean,
- *   files: number|null, unpushed: number|null, idleHours: number }} w
+ * files: number|null, unpushed: number|null, idleHours: number, mergedPr?: number|null }} w
  *   `files`: uncommitted and untracked files (`git status --porcelain`), null when unreadable. `unpushed`: commits
- *   reachable from HEAD that no origin/* ref has, null when unknown.
+ * reachable from HEAD that no origin/* ref has, null when unknown. `mergedPr`: the number of a MERGED pull request
+ * whose head is this worktree's HEAD, when GitHub confirmed one; it stands in for reachability, nothing else.
  * @param {{ minIdleHours?: number }} [opts]
  * @returns {{ action: "remove"|"keep", reason: string, abandoned?: boolean }}
  */
@@ -37,8 +43,11 @@ export function planWorktree(w, { minIdleHours = DEFAULT_IDLE_HOURS } = {}) {
     return { action: "keep", reason: `${w.files} unsaved file(s), ${idleText(w.idleHours)}${abandoned ? "; looks abandoned: commit and push it, or delete it yourself" : ""}`, abandoned };
   }
   if (w.unpushed === null) return { action: "keep", reason: "could not check whether its commits are on GitHub" };
-  if (w.unpushed > 0) return { action: "keep", reason: `${w.unpushed} commit(s) not on GitHub; push them first` };
+ if (w.unpushed > 0 && !w.mergedPr) return { action: "keep", reason: `${w.unpushed} commit(s) not on GitHub; push them first` };
   if (w.idleHours < minIdleHours) return { action: "keep", reason: `used in the last ${minIdleHours} h (${idleText(w.idleHours)})` };
+ // A merged pull request is the only proof that commits unreachable from origin/main landed: a squash merge writes a
+ // new commit to main, so the old head is never an ancestor of it. The receipt names the pull request it trusted.
+ if (w.mergedPr) return { action: "remove", mergedPr: w.mergedPr, reason: `clean, HEAD is merged pull request #${w.mergedPr}, ${idleText(w.idleHours)}` };
   return { action: "remove", reason: `clean, everything on GitHub, ${idleText(w.idleHours)}` };
 }
 

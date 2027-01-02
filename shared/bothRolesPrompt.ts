@@ -51,7 +51,8 @@ export const BOTH_ROLES_ERRORS = {
   locked: "Too many tries. Wait 15 minutes, then send a new code.",
 } as const;
 
-/** Consent-respecting Clarity events (no-ops until analytics consent). */
+/** Consent-respecting Clarity events (no-ops until analytics consent). `shown` is the exposure count: see the note on
+ * BOTH_ROLES_PROMPT_OFFERED_ACTION for why it is not the same denominator as the offered receipt. */
 export const BOTH_ROLES_EVENTS = {
   shown: "both_roles_prompt_shown",
   dismissed: "both_roles_prompt_dismissed",
@@ -123,7 +124,19 @@ export function shouldShowBothRolesPrompt(facts: BothRolesPromptFacts): boolean 
 export const BOTH_ROLES_PROMPT_TRIGGERS = ["first_request", "first_session"] as const;
 export type BothRolesPromptTrigger = (typeof BOTH_ROLES_PROMPT_TRIGGERS)[number];
 
-/** Cohort anchor: written once per person when the server decides to offer the sheet. */
+/**
+ * Cohort anchor: written once per person when the server decides to offer the sheet.
+ *
+ * OWNER DECISION (1 Jan 2027): this is the OFFER count, not the exposure count, and the two must never be used as the
+ * same denominator. The receipt is written on the decision (server/bothRolesPrompt.ts, bothRolesSessionPromptFor) before anything
+ * renders, so it is an upper bound on who saw the sheet: a closed tab, a failed chunk or a backgrounded page can
+ * consume the offer without painting it. Exposure is the client-side `BOTH_ROLES_EVENTS.shown` event below.
+ *
+ * Read conversion against the event and the offer count against this receipt. The gap between them is a rendering
+ * failure, which is a quantity worth knowing on its own. Moving this receipt to a client callback was considered and
+ * rejected: it would make the denominator depend on a browser write, and a lost beacon would shrink it silently, which
+ * is worse than a number that reads slightly high.
+ */
 export const BOTH_ROLES_PROMPT_OFFERED_ACTION = "both_roles_prompt.offered";
 
 /** The first-session offer asks the same question; the sheet's copy is unchanged. */
@@ -185,4 +198,20 @@ export type BothRolesSessionPromptFacts = {
 export function shouldShowSessionPrompt(facts: BothRolesSessionPromptFacts): boolean {
   if (facts.hasVerifiedWorkEmail || facts.hasAnyRequest || facts.dismissed) return false;
   return true;
+}
+
+/**
+ * BOTH-ROLES-OFFERED-UNIQUE (1 Jan 2027): the database key that makes "one offered receipt per person" a constraint
+ * instead of a convention. `operationalActivityLogs.activeKey` carries it on this action only and nothing else writes
+ * that column, so its unique index can never collide with another operational receipt - the same shape as
+ * `privacyRequests.activeKey` (drizzle/0018).
+ *
+ * The value is the canonical person when the person has one, the account otherwise, prefixed with the action so a
+ * future receipt can never reuse the same string for a different meaning. Null when there is no person and no
+ * account, which no caller can reach: a receipt with no owner would count nobody.
+ */
+export function bothRolesOfferedActiveKey(scope: { readonly personId: number | null; readonly userIds: readonly number[] }): string | null {
+  if (scope.personId !== null) return `${BOTH_ROLES_PROMPT_OFFERED_ACTION}:person:${scope.personId}`;
+  const userId = scope.userIds[0];
+  return typeof userId === "number" ? `${BOTH_ROLES_PROMPT_OFFERED_ACTION}:user:${userId}` : null;
 }

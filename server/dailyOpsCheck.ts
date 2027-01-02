@@ -8,11 +8,13 @@ import type { FlowBaseline } from "../shared/flowBaseline";
 import { formatJobsCoverageEmail } from "./jobsCoverageEmail";
 import { getReferralFlowBaseline, operatorDomains } from "./flowBaseline";
 import { formatSupplyReadingEmail } from "./flowBaselineEmail";
+import { formatWishDemandEmail, readWishDemandRanking, WISH_DEMAND_EMAIL_LIMIT } from "./wishDemandEmail";
 import { readJobsCoverage } from "./jobsCoverageStore";
 import { getDb } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
+import { FOUNDER_SUPER_ADMIN_EMAIL, administratorCopyRecipients } from "./_core/adminIdentity";
 
 const DAY_MS = 24 * 60 * 60_000;
 const REVIEW_EMAIL_STUCK_MS = 2 * 60 * 60_000;
@@ -20,9 +22,8 @@ const REQUEST_DROUGHT_AVERAGE = 3;
 const UNUSED_CODE_THRESHOLD = 5;
 const FINDINGS_ID_LIMIT = 50;
 const PURGE_BATCH = 200;
-const OWNER_EMAIL = "ayodhya@skipwait.me";
+const OWNER_EMAIL = FOUNDER_SUPER_ADMIN_EMAIL;
 const OWNER_COPY_EMAIL = "ayodhya@mail.instinct.com";
-const ADMIN_COPY_EMAIL = "admin@skipwait.me"; // D-400
 const ALL_CLEAR_EMAIL = { subject: "skipwait.me daily ops check · all clear", text: "All clear: no ops invariants failed." };
 
 const purgeMetadataSchema = z.strictObject({ consumed: z.number().int().nonnegative(), expiredUnused: z.number().int().nonnegative() });
@@ -39,6 +40,8 @@ export type DailyOpsCheckDeps = {
   jobsCoverage: (now: Date, weekAnchor: Date) => Promise<JobsCoverageReport>;
   /** D-064: the Monday supply reading, the same aggregate baseline /admin/flow-health shows. */
   flowBaseline: (now: Date) => Promise<FlowBaseline>;
+  /** D-064: the Monday wish-demand ranking, the same top-50 store /admin/flow-health shows. */
+  wishDemand: (limit: number) => Promise<unknown>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
 };
 
@@ -144,7 +147,7 @@ async function readPurgeCounts(since: Date, now: Date): Promise<PurgeCounts> {
 async function sendOpsEmail(input: { subject: string; text: string }): Promise<boolean> {
   try {
     const delivery = await sendTransactionalEmail({ to: OWNER_EMAIL, ...input });
-    for (const copy of [OWNER_COPY_EMAIL, ADMIN_COPY_EMAIL]) {
+    for (const copy of [OWNER_COPY_EMAIL, ...administratorCopyRecipients()]) {
       try { await sendTransactionalEmail({ to: copy, ...input }); } catch { /* the copies are best effort */ }
     }
     return delivery.sent;
@@ -160,6 +163,7 @@ const defaultDeps: DailyOpsCheckDeps = {
   purgeCounts: readPurgeCounts,
   jobsCoverage: readJobsCoverage,
   flowBaseline: now => getReferralFlowBaseline(now.getTime()),
+  wishDemand: limit => readWishDemandRanking(limit),
   sendEmail: sendOpsEmail,
 };
 
@@ -194,6 +198,9 @@ export function createDailyOpsCheck(overrides: Partial<DailyOpsCheckDeps> = {}) 
       let baseline: FlowBaseline | undefined;
       try { baseline = await deps.flowBaseline(now); } catch { /* The email reports unavailable, never the underlying records/error. */ }
       text += `\n\n${formatSupplyReadingEmail(baseline)}`;
+      let wish: unknown;
+      try { wish = await deps.wishDemand(WISH_DEMAND_EMAIL_LIMIT); } catch { /* The email reports unavailable, never the underlying records/error. */ }
+      text += `\n\n${formatWishDemandEmail(wish)}`;
     }
     try {
       if (await deps.sendEmail({ ...email, text })) return { processed: 4, failed: 0 };

@@ -47,6 +47,19 @@ export function buildCompanySeoDirectory(rows: readonly CompanyRecord[], domains
   return { records, bySlug };
 }
 
+/**
+ * COLD-company-seo-slug (owner, 2 Jan 2027): one company by slug, built by the same builder the warm path uses, so
+ * the primary-domain choice, normalization, listing status and "no valid primary domain means no page" rules cannot
+ * drift between the two paths. Returns null when the source cannot answer by slug or the slug is not a company: a
+ * caller that gets null keeps whatever it would have answered without this read, and never invents identity.
+ */
+export async function loadCompanySeoSlugCompany(source: Pick<CompanyDirectorySource, "loadSlug">, slug: string): Promise<CompanySeoDirectoryCompany | null> {
+  if (!source.loadSlug) return null;
+  const found = await source.loadSlug(slug);
+  if (!found) return null;
+  return buildCompanySeoDirectory([found.company], found.domains).bySlug.get(found.company.slug) ?? null;
+}
+
 export async function loadCompanySeoDirectory(source: Pick<CompanyDirectorySource, "loadCompanies" | "loadDomains">): Promise<CompanySeoDirectoryView> {
   const [rows, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
   return buildCompanySeoDirectory(rows, domains);
@@ -93,12 +106,20 @@ export function createCompanySeoDemand(
 }
 
 /**
+ * BUG-8241 (2 Jan 2027): the fill read's bound was 25 from the days when the refresh batch was 25. After
+ * SEO-company-capacity raised the batch to 180, a run whose due queue was short asked this read for up to 180 and
+ * it threw `limit must be 1..25`, failing the whole hourly job in a second (prod jobRuns 08:06 and 01:04 UTC).
+ * The bound covers the batch with the same ceiling as the candidate window, the largest fill a run can ask for.
+ */
+export const COMPANY_SEO_UNINVENTORIED_LIMIT_MAX = 200;
+
+/**
  * Listed companies' primary domains that have no inventory row yet, so the scheduled refresh reaches a directory
  * company before anyone opens its page. One bounded left join, binary domain order.
  */
 export function createMysqlUninventoriedDirectoryDomains(getDatabase: typeof getDb): (limit: number) => Promise<string[]> {
   return async limit => {
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 25) throw new RangeError("limit must be 1..25");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > COMPANY_SEO_UNINVENTORIED_LIMIT_MAX) throw new RangeError(`limit must be 1..${COMPANY_SEO_UNINVENTORIED_LIMIT_MAX}`);
     const db = await getDatabase();
     if (!db) throw new Error("Company SEO directory unavailable");
     const rows = await db.select({ domain: companyDomains.domain })

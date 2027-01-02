@@ -7,6 +7,8 @@
 // JobPosting markup read the jobs table and never see them.
 
 import type { Express, Request, Response as ExpressResponse } from "express";
+import { isPoolQueueFull, notePoolBusyRefusal } from "./db";
+import { POOL_BUSY_MESSAGE } from "../shared/poolBusy";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
@@ -471,6 +473,12 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       res.set("Cache-Control", "public, max-age=60");
       res.json(body);
     } catch (error) {
+      // POOL-queue-bound (1 Jan 2027): this is the endpoint a person lands on. A pool refusal means the query never ran,
+      // so it answers the retryable 503 the browser retries on rather than a 500 with a sentence nothing acts on.
+      if (isPoolQueueFull(error)) {
+        notePoolBusyRefusal();
+        return res.status(503).set("Cache-Control", "no-store").set("Retry-After", "1").json({ error: POOL_BUSY_MESSAGE });
+      }
       captureServerError(error, { route: "/api/companies/:slug/jobs" });
       res.status(500).json({ error: "We could not load the job catalog right now" });
     }

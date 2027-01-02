@@ -108,11 +108,12 @@ async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDe
     // This catch used to swallow the cause as well: nothing downstream could say why the guard was
     // unreadable, so the failure was blind as well as closed. One line, no behaviour change.
     const cause = error as { name?: unknown; message?: unknown } | null;
-    console.error("[referrer-gate] employment guard unreadable", {
+    const unreadable = {
       name: typeof cause?.name === "string" ? cause.name : "Error",
       code: guardErrorCode(error),
       message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null,
-    });
+    };
+    console.error(`[referrer-gate] employment guard unreadable ${fieldsText(unreadable)}`, unreadable);
     return { configured: true, employment: null, unreadable: true };
   }
 }
@@ -348,6 +349,11 @@ export async function referrerSessionVerdict(req: Request, identity: GateIdentit
   return verdict;
 }
 
+/** Renders a structured log line's fields into its message text, so a person reading the line sees the values. */
+function fieldsText(fields: Record<string, unknown>): string {
+  return Object.entries(fields).map(([key, value]) => `${key}=${value === null ? "null" : String(value)}`).join(" ");
+}
+
 /**
  * One structured line per decision. Log only: the verdict is already decided and nothing here can change it,
  * and every path is wrapped so a logger failure cannot fail a request. No secret is written: no cookie, no
@@ -365,13 +371,14 @@ async function noteReferrerSessionVerdict(
     employment: !employment.configured ? "no_guard" : employment.employment === null ? "unreadable" : employment.employment.managed ? "managed" : "legacy",
   };
   if (admitted) {
-    try { console.info("[referrer-gate] session admitted", fields); } catch { /* a logger failure never fails a request */ }
+    try { console.info(`[referrer-gate] session admitted ${fieldsText(fields)}`, fields); } catch { /* a logger failure never fails a request */ }
     return;
   }
   // An unreadable guard is already named by the verdict itself, and reading three more tables to say so again
   // would put that work on the path that answers 503. Name it and stop.
   if (verdict === "unavailable") {
-    try { console.warn("[referrer-gate] session unavailable", { ...fields, reason: "employment_unreadable" }); } catch { /* same */ }
+    const unavailable = { ...fields, reason: "employment_unreadable" };
+    try { console.warn(`[referrer-gate] session unavailable ${fieldsText(unavailable)}`, unavailable); } catch { /* same */ }
     return;
   }
   let reason: string;
@@ -380,9 +387,11 @@ async function noteReferrerSessionVerdict(
   } catch (error) {
     const cause = error as { message?: unknown } | null;
     reason = "diagnostic_failed";
-    try { console.error("[referrer-gate] refusal reason unreadable", { message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null }); } catch { /* same */ }
+    const unreadable = { message: typeof cause?.message === "string" ? cause.message.slice(0, 200) : null };
+    try { console.error(`[referrer-gate] refusal reason unreadable ${fieldsText(unreadable)}`, unreadable); } catch { /* same */ }
   }
-  try { console.warn("[referrer-gate] session refused", { ...fields, reason }); } catch { /* same */ }
+  const refused = { ...fields, reason };
+  try { console.warn(`[referrer-gate] session refused ${fieldsText(refused)}`, refused); } catch { /* same */ }
 }
 
 /** Why all four alternatives failed, read from the same inputs they read. A diagnostic, never a decision. */
@@ -432,7 +441,8 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
         return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }, { lock: false }) };
       });
       return retryGuardReadOnce(read, error => {
-        console.error("[referrer-gate] employment guard read retried once", { code: guardErrorCode(error) });
+        const retried = { code: guardErrorCode(error) };
+        console.error(`[referrer-gate] employment guard read retried once ${fieldsText(retried)}`, retried);
       });
     },
   };

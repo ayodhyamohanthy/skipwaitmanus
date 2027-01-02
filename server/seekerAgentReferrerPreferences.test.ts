@@ -138,7 +138,7 @@ describe("GET /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
     const off = makeApp({ enabled: false });
     const res = await auth(request(off.app).get("/api/agent/v1/referrer-preferences"));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.read).not.toHaveBeenCalled();
   });
@@ -193,7 +193,7 @@ describe("GET /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
       const h = makeApp(options as Parameters<typeof makeApp>[0]);
       const res = await auth(request(h.app).get("/api/agent/v1/referrer-preferences"));
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable, code: "referrer_preferences_unavailable"});
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_preferences_read", outcome: "failure",
       }));
@@ -204,7 +204,7 @@ describe("GET /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
     const h = makeApp({ readResult: { ...SAVED_PREFERENCES, referralCapacity: 99 } });
     const res = await auth(request(h.app).get("/api/agent/v1/referrer-preferences"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable, code: "referrer_preferences_unavailable"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -214,7 +214,7 @@ describe("GET /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await auth(request(h.app).get("/api/agent/v1/referrer-preferences"))).status).toBe(200);
     const over = await auth(request(h.app).get("/api/agent/v1/referrer-preferences"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });
@@ -224,7 +224,7 @@ describe("PUT /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
     const off = makeApp({ enabled: false });
     const res = await auth(request(off.app).put("/api/agent/v1/referrer-preferences").send(UPDATE_BODY));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.update).not.toHaveBeenCalled();
   });
@@ -237,7 +237,7 @@ describe("PUT /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
       const h = makeApp({ grant });
       const res = await auth(request(h.app).put("/api/agent/v1/referrer-preferences").send(UPDATE_BODY));
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesScope, code: "referrer_preferences_scope"});
       expect(h.update).not.toHaveBeenCalled();
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_preferences_update", outcome: "denied", detail: AGENT_ERROR.referrerPreferencesScope,
@@ -344,7 +344,7 @@ describe("PUT /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
       const h = makeApp(options as Parameters<typeof makeApp>[0]);
       const res = await auth(request(h.app).put("/api/agent/v1/referrer-preferences").send(UPDATE_BODY));
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerPreferencesUnavailable, code: "referrer_preferences_unavailable"});
       expect(h.events).toContainEqual(expect.objectContaining({
         action: "agent.referrer_preferences_update", outcome: "failure",
       }));
@@ -359,7 +359,7 @@ describe("PUT /api/agent/v1/referrer-preferences (D-443 (2), D-200000)", () => {
     for (let i = 0; i < 30; i += 1) expect((await auth(request(h.app).put("/api/agent/v1/referrer-preferences").send({ paused: i % 2 === 0 }))).status).toBe(200);
     const over = await auth(request(h.app).put("/api/agent/v1/referrer-preferences").send({ paused: false }));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

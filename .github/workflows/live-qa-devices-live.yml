@@ -25,9 +25,18 @@ name: Live QA (real devices, scheduled and on-demand)
 # median 13.5, max 30.1), while the signed-in lane held it 26% of 30 Dec, 96% of 31 Dec and 46% of 1 Jan. That is more
 # lease time than the day contains, and the cost lands on branch runs: two of them on 31 Dec waited the full 60-minute
 # limit and failed with no device allocated, 64 and 66 minutes of wall clock. So the deploy trigger is gone and the lane
-# runs on a cadence instead. The served-build guard below is what makes a schedule affordable: a run proceeds only when
-# the served build is not already recorded as device-tested, so a quiet deploy period costs nothing.
+# runs on a cadence instead. The schedule alone cannot deliver it: scheduled workflows in this repo fire about four times
+# a day whatever their cron says (measured across seven workflows over 4.4 to 15.4 days, and the same rate in the quiet
+# overnight window, so it is a cap rather than the day's queue). The deploy trigger is therefore back, as an event, with
+# the `decide` gate in front of it - untested build and last run older than the cadence, or nothing happens.
 on:
+  workflow_run:
+    # DEVICE-CADENCE-GATE (1 Jan 2027): event-driven, so not subject to the scheduled cap. The guard in the `decide`
+    # job is what stops this becoming the every-deploy trigger it replaced: most deploys republish a build a device run
+    # has already read, and those end in seconds without touching the demo-account lease.
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+    branches: [main]
   schedule:
     # Quick tier every two hours through the working day. GitHub cron is UTC, so "30 3-15/2 * * *" is 03:30, 05:30,
     # 07:30, 09:30, 11:30, 13:30 and 15:30 UTC, which is 09:00, 11:00, 13:00, 15:00, 17:00, 19:00 and 21:00 IST: on the
@@ -59,6 +68,12 @@ on:
         description: "Optional: '1' runs the same journeys on the same devices one at a time (--workers=1), so a full-tier run measures the journeys instead of five sessions competing for the same bandwidth. By hand only."
         required: false
         type: string
+      probe:
+        description: "Read-only provider probe: ask BrowserStack's own API for the plan's parallel-session allowance and whether the resolved iOS device is still offered to it. Starts no session and spends no minutes. Nothing else runs when this is set."
+        required: false
+        type: choice
+        options: ["", "true"]
+        default: ""
       stale:
         description: "Optional: '1' doctors /api/referrer/home-bundle to an empty inbox before /referrer-home loads, then reads the waiting-count card immediately and again after a 3s settle - the proof that an unconfirmed zero shows Checking, not 0. By hand only."
         required: false
@@ -83,11 +98,105 @@ concurrency:
 
 jobs:
 
+  # DEVICE-CADENCE-GATE (1 Jan 2027): seconds, and it touches nothing - no provider contact, no demo-account lease.
+  # It reads the served build and stops unless that build is untested on a device AND the last device run is older than
+  # the cadence. A deploy that republished an already-tested build, or one that arrives while a device run is recent,
+  # ends here. Nothing is dropped: the build stays untested, so the next evaluation or the schedule reads it.
+  # QA-device-cadence-count (BUG #8056): the "last device run" is the newest completed run that actually executed the
+  # `devices` job (scripts/liveQaDevicesLastRun.mjs), not the newest run - a deferral skips `devices` and concludes
+  # success, so counting it reset the cadence clock to now and starved the lane after one deferral.
+  decide:
+    # QA-device-provider-probe (2 Jan 2027): a probe run reads the provider's own answer and touches no device, so it
+    # must not take the demo-account lease or reset the cadence clock that the gate below maintains.
+    if: inputs.probe != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      served: ${{ steps.gate.outputs.served }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether this deploy needs a device run
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          ALWAYS: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '47 19 * * *' }}
+          CADENCE_MINUTES: "120"
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to decide what to test"
+            exit 1
+          fi
+          echo "served build: $served"
+          echo "served=$served" >> "$GITHUB_OUTPUT"
+          if [ "$ALWAYS" = "true" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$EVENT run: always proceeds"
+            exit 0
+          fi
+          tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$served/statuses?per_page=100" \
+            --jq '[.[]|select(.context=="device/served-build" and .state=="success")]|length' || echo 0)
+          if [ "${tested:-0}" != "0" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$served has already been tested on a device; this deploy republished it, so there is nothing new to read"
+            exit 0
+          fi
+          # QA-device-cadence-count (BUG #8056): only a run that actually executed the `devices` job counts as the
+          # last device run; a deferred run (devices skipped, conclusion success) must not reset the cadence clock.
+          last=$(node scripts/liveQaDevicesLastRun.mjs || true)
+          if [ -n "${last:-}" ]; then
+            age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 ))
+            echo "last device run: $last (${age} minutes ago), cadence ${CADENCE_MINUTES} minutes"
+            if [ "$age" -lt "$CADENCE_MINUTES" ]; then
+              echo "proceed=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::$served is untested, but the last device run was ${age} minutes ago, inside the ${CADENCE_MINUTES}-minute cadence; deferred, not dropped - the next evaluation or the schedule reads it"
+              exit 0
+            fi
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$served is untested on a device and the last device run is at least ${CADENCE_MINUTES} minutes old; proceeding"
+
+  # BUG-8179: the post-deploy journeys, the device matrix (device-matrix.yml) and the manual real-device lane
+  # (live-qa-devices.yml) open BrowserStack sessions on the account's one parallel session. This job takes the shared
+  # device-slot lease before any provider contact (a tag ref, the same contract as the demo-account lease), with the
+  # journeys priority so the matrix yields to this run. A run that cannot get the slot within the bounded wait ends as
+  # `deferred (slot busy)` (acquired=false, job success), never as a device failure, and the next evaluation retries
+  # the build. See scripts/deviceSlotLease.mjs.
+  device-slot-lease:
+    needs: decide
+    if: needs.decide.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 75
+    outputs:
+      acquired: ${{ steps.slot.outputs.acquired }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the shared BrowserStack device-slot lease
+        id: slot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority journeys
+
   # QA-live-account-exclusivity (D-150000000): the fixed D-393 demo seeker and referrer have one owner at a
   # time across the live-QA workflows. Creating the tag ref refs/tags/qa-demo-account-lease succeeds for one
   # run only; a waiting run polls while the holder's lease is live (bounded) and never cancels the holder,
   # so a long real-device session finishes before the next workflow signs in.
+  # BUG-8179: taken after the device slot, so a run waiting for the provider slot does not hold the demo accounts.
   demo-accounts-lease:
+    needs: [decide, device-slot-lease]
+    if: needs.decide.outputs.proceed == 'true' && needs.device-slot-lease.outputs.acquired == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -103,7 +212,9 @@ jobs:
 
   devices:
     runs-on: ubuntu-24.04
-    needs: demo-accounts-lease
+    needs: [decide, demo-accounts-lease, device-slot-lease]
+    # BUG-8179: never open a device session without the shared BrowserStack slot; a deferred slot skips this job.
+    if: ${{ needs.decide.outputs.proceed == 'true' && needs.demo-accounts-lease.result == 'success' && needs.device-slot-lease.outputs.acquired == 'true' }}
     # DEVICE-CONTENTION: a serial full-tier run works five devices one at a time, so the job needs room the parallel
     # version did not.
     timeout-minutes: ${{ inputs.serial == '1' && 150 || 60 }}
@@ -251,6 +362,31 @@ jobs:
           NO_SHOW_STATE_STATUS="$state_status" NO_SHOW_STATE_BODY="$(cat "$state_file")" NO_SHOW_CALLS_STATUS="$calls" \
             pnpm exec tsx e2e/devices/noShowExpectation.ts
 
+      # BUG-8058: the hold-still guard above cannot cover the device phase. Run 53125523024 passed it at 10:43:11Z,
+      # Playwright started at 10:43:15Z, Deploy Web run 53127250362 started at 10:43:22Z, and the served page build
+      # changed mid-run: ios-small read 1b2752361dd while ios-large and the tablet read 3fb41a73a58 in the same job,
+      # and ios-small's /conversation page hit the app error boundary while the shell changed under it. Record the
+      # served sha immediately before the device phase - the build the run actually reads, and the one its
+      # device/served-build status names - and compare it again after the device runners (below): a run whose build
+      # changed mid-run is not a reading of one build.
+      - name: Record the served build before the device phase
+        id: device_before
+        if: ${{ steps.served.outputs.changed == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          before=$(read_sha || true)
+          echo "served sha before the device phase: ${before:-unreadable}"
+          if [ -z "$before" ]; then
+            echo "::error::could not read the served sha before the device phase; refusing to measure a page nobody can identify"
+            exit 1
+          fi
+          echo "sha=$before" >> "$GITHUB_OUTPUT"
+
       - name: Run both journeys on the iPhone and iPad devices
         if: ${{ steps.served.outputs.changed == 'true' }}
         env:
@@ -304,13 +440,58 @@ jobs:
           # The package's own runner, by path: `pnpm exec` from a subdirectory does not find the root bin (run 51244759591).
           serial_args=()
           if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_args=(--workers=1); fi
-          serial_limit=900
-          if [ "${DEVICE_SERIAL:-}" = "1" ]; then serial_limit=2400; fi
-          timeout --signal=SIGINT --kill-after=30 "$serial_limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
-            playwright test "${serial_args[@]}" < /dev/null
-          code=$?
-          echo "android sdk step exit=$code (124 means the ${serial_limit}s limit killed it)"
-          exit $code
+          # QA-device-journey-split (2 Jan 2027): one budget for the whole suite meant the journey's tail could delete
+          # every step behind it. On 2 Jan the run was killed at exactly 900s after the catalogue steps and before the
+          # ask/accept steps, and a nightly reads that as a red journey rather than as a budget running out. Each
+          # journey now runs in its own invocation with its own limit: the catalogue's four readings get 8 minutes, the
+          # ask/accept journey keeps the 900s it had (2400 when a serial run works two devices), and the suspended
+          # notice gets 8. A limit that kills one journey no longer takes the others' readings with it.
+          status=0
+          run_journey() {
+            local title="$1" limit="$2"
+            echo "--- android journey: ${title} (limit ${limit}s)"
+            timeout --signal=SIGINT --kill-after=30 "$limit" node ../../node_modules/browserstack-node-sdk/src/bin/runner.js \
+              playwright test "${serial_args[@]}" -g "$title" < /dev/null
+            local code=$?
+            echo "android journey \"${title}\" exit=$code (124 means the ${limit}s limit killed it)"
+            if [ "$code" -ne 0 ]; then status=$code; fi
+          }
+          run_journey "catalogue's jobs screens" 480
+          run_journey "seeker asks for a referral" "$( [ "${DEVICE_SERIAL:-}" = "1" ] && echo 2400 || echo 900 )"
+          run_journey "suspended account" 480
+          exit $status
+
+      # BUG-8058: the device phase runs for minutes per runner, so a deploy that begins after the before-read is
+      # invisible to every guard above. Read the served sha again after both device runners - with always(), so a
+      # failed device step is told apart from a moving build instead of being read as a product defect - and fail
+      # loudly when it differs: no device/served-build success is recorded (that step is success()-only) and the
+      # next run reads the new build. The message names both builds and says the results are not a finding.
+      - name: Refuse a device reading whose served build changed mid-run
+        if: ${{ steps.served.outputs.changed == 'true' && always() }}
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ steps.device_before.outputs.sha }}
+        run: |
+          set -euo pipefail
+          read_sha() {
+            curl -fsS -H 'cache-control: no-cache' https://skipwait.me/ \
+              | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1
+          }
+          after=$(read_sha || true)
+          echo "served sha before the device phase: ${BEFORE_SHA:-unreadable}"
+          echo "served sha after the device phase: ${after:-unreadable}"
+          if [ -z "$BEFORE_SHA" ]; then
+            echo "::error::no served build was recorded before the device phase; refusing to record a reading of one build"
+            exit 1
+          fi
+          if [ -z "$after" ]; then
+            echo "::error::could not read the served sha after the device phase; refusing to record a reading of a page nobody can identify"
+            exit 1
+          fi
+          if [ "$after" != "$BEFORE_SHA" ]; then
+            echo "::error::production was redeployed during the device phase (${BEFORE_SHA} -> $after); this run is not a reading of one build, so its device results are not a product finding and no device/served-build status is recorded"
+            exit 1
+          fi
 
       # The screenshot of the first break, the JSON result and the device list survive a failed run.
       - name: Upload the device evidence
@@ -351,7 +532,8 @@ jobs:
 
       # QA-device-no-republish: the record the next post-deploy run reads. Written only when this run actually read the
       # build and every device step that was meant to run succeeded, so a failed run leaves the build untested and the
-      # next deploy retries it rather than skipping it.
+      # next deploy retries it rather than skipping it. BUG-8058: the status names the sha recorded before the device
+      # phase, which the check above has proved is also the sha served at the end.
       - name: Record the build this run tested
         if: ${{ steps.served.outputs.changed == 'true' && success() }}
         shell: bash
@@ -359,14 +541,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.served.outputs.sha }}" \
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/${{ steps.device_before.outputs.sha }}" \
             -f state=success -f context=device/served-build \
             -f description="device run ${{ github.run_id }} ($TIER)" > /dev/null
-          echo "recorded device/served-build on ${{ steps.served.outputs.sha }}"
+          echo "recorded device/served-build on ${{ steps.device_before.outputs.sha }}"
 
   demo-accounts-lease-release:
-    needs: [demo-accounts-lease, devices]
-    if: always()
+    needs: [decide, demo-accounts-lease, devices]
+    # Nothing to release when the gate stopped the run before the lease was ever taken.
+    if: always() && needs.demo-accounts-lease.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -379,3 +562,113 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/liveQaAccountLease.mjs --account-lease release
+
+  # BUG-8179: release the shared BrowserStack device-slot lease after the device job, including a failed one.
+  device-slot-lease-release:
+    needs: [decide, device-slot-lease, devices]
+    if: always() && needs.device-slot-lease.result == 'success' && needs.device-slot-lease.outputs.acquired == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Release the shared BrowserStack device-slot lease
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/deviceSlotLease.mjs --device-slot release
+
+  # QA-device-provider-probe (2 Jan 2027): iOS stopped opening. On 1 Jan the same device at the same OS version
+  # started and loaded 142 of 146 routes; on 2 Jan two runs in a row were refused at connect with the provider's
+  # "HTTP 404 Invalid Command", which is what its CDP endpoint answers when it will not start the session. The caps
+  # this lane sends are unchanged, and the two runs did not overlap, so the question is about the account or the
+  # device, and only the provider can answer it. This job asks, read-only: the plan's parallel allowance, whether the
+  # resolved device is still in the browsers list for this plan, and which build or session is holding the slot. It
+  # creates no session, spends no minutes, takes no lease.
+  provider-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.probe == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve the device the lane would use
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/browserstack-devices.mjs resolve --tier "${{ inputs.tier || 'quick' }}" --out e2e/devices/devices.json --android-yml browserstack.yml
+      - name: Ask the provider
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          : "${BROWSERSTACK_USERNAME:?missing BROWSERSTACK_USERNAME}"
+          : "${BROWSERSTACK_ACCESS_KEY:?missing BROWSERSTACK_ACCESS_KEY}"
+          auth=(-u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY")
+          echo "### What the lane resolved"
+          cat e2e/devices/devices.json
+          echo
+          echo "### Plan"
+          curl -sS --max-time 30 "${auth[@]}" https://api.browserstack.com/automate/plan.json -o plan.json
+          node -e '
+            const p = JSON.parse(require("fs").readFileSync("plan.json", "utf8"));
+            const pick = ["automate_plan","parallel_sessions_running","parallel_sessions_max_allowed",
+              "queued_sessions","queued_sessions_max_allowed","team_parallel_sessions_max_allowed","terminal_access"];
+            for (const key of pick) if (key in p) console.log(`${key}=${JSON.stringify(p[key])}`);
+            console.log("all plan keys: " + Object.keys(p).join(", "));
+          '
+          echo
+          echo "### Sessions running now (who is holding the single slot)"
+          curl -sS --max-time 30 "${auth[@]}" "https://api.browserstack.com/automate/builds.json?limit=15" -o builds.json
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            const rawBuilds = JSON.parse(fs.readFileSync("builds.json", "utf8"));
+            const list = Array.isArray(rawBuilds) ? rawBuilds : (rawBuilds.builds || []);
+            const builds = list.map(b => (b && (b.automation_build || b.automate_build || b))).filter(Boolean);
+            console.log(`builds listed: ${builds.length}`);
+            for (const b of builds) {
+              let sessions = [];
+              try {
+                const out = execFileSync("curl", ["-sS", "--max-time", "20",
+                  "-u", `${process.env.BROWSERSTACK_USERNAME}:${process.env.BROWSERSTACK_ACCESS_KEY}`,
+                  `https://api.browserstack.com/automate/builds/${b.hashed_id}/sessions.json?limit=20`], { encoding: "utf8" });
+                sessions = JSON.parse(out).map(s => (s && (s.automation_session || s.automate_session || s))).filter(Boolean);
+              } catch (error) { console.log(`  build ${b.name}: sessions unreadable`); continue; }
+              const running = sessions.filter(s => /running|queued/i.test(String(s.status)));
+              if (!running.length) continue;
+              console.log(`build ${b.name} (created ${b.created_at}):`);
+              for (const s of running) {
+                console.log(`  session ${s.status}: name="${s.name}" started=${s.started_at || "-"}`
+                  + ` os=${s.os} os_version=${s.os_version} device=${s.device} browser=${s.browser}`);
+              }
+            }
+            console.log("done");
+          '
+          echo
+          echo "### Is the resolved webkit device offered to this plan"
+          curl -sS --max-time 60 "${auth[@]}" https://api.browserstack.com/automate/browsers.json -o browsers.json
+          node -e '
+            const fs = require("fs");
+            const raw = JSON.parse(fs.readFileSync("browsers.json", "utf8"));
+            const all = Array.isArray(raw) ? raw : (raw.browsers || []);
+            const want = JSON.parse(fs.readFileSync("e2e/devices/devices.json", "utf8")).devices.filter(d => d.engine === "webkit");
+            console.log(`browsers listed: ${all.length}`);
+            for (const d of want) {
+              const rows = all.filter(b => String(b.device || "").toLowerCase() === String(d.device).toLowerCase());
+              const exact = rows.filter(b => String(b.os_version || "") === String(d.osVersion || ""));
+              console.log(`${d.id}: device="${d.device}" os=${d.os} os_version=${d.osVersion}`);
+              console.log(`  listed at all: ${rows.length ? "yes" : "NO"}`);
+              console.log(`  listed at that os_version: ${exact.length ? "yes" : "NO"}`);
+              console.log(`  os_versions offered for it: ${[...new Set(rows.map(r => r.os_version))].sort().join(", ") || "none"}`);
+              console.log(`  browsers offered: ${[...new Set(rows.map(r => r.browser))].join(", ") || "none"}`);
+            }
+          '

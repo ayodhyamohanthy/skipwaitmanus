@@ -132,7 +132,7 @@ describe("GET /api/agent/v1/payment-grant: switch and failures (D-443 (2), D-770
     const off = makeApp({ enabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.readGrantState).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -142,7 +142,7 @@ describe("GET /api/agent/v1/payment-grant: switch and failures (D-443 (2), D-770
     const off = makeApp({ paymentsEnabled: false });
     const res = await readRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.readGrantState).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -171,7 +171,7 @@ describe("GET /api/agent/v1/payment-grant: switch and failures (D-443 (2), D-770
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "payment_grant_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.payment_grant_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -183,7 +183,7 @@ describe("GET /api/agent/v1/payment-grant: switch and failures (D-443 (2), D-770
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "payment_grant_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.payment_grant_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -268,7 +268,7 @@ describe("agent payment-grant auth refusals (D-443 (2), D-770000)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 once the route's own 30-per-minute limiter is spent", async () => {
@@ -280,7 +280,7 @@ describe("agent payment-grant auth refusals (D-443 (2), D-770000)", () => {
     resetAgentCallWindowsForTest();
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });
 });
@@ -290,7 +290,7 @@ describe("the person's payment-grant route stays session-only and unchanged (D-4
     const shared = makeApp({ state: ON });
     const personWithAgentKey = await auth(request(shared.app).get(PERSON_READ));
     expect(personWithAgentKey.status).toBe(401);
-    expect(personWithAgentKey.body).toEqual({ error: "Sign in to continue" });
+    expect(personWithAgentKey.body).toEqual({ error: "Sign in to continue", code: "sign_in_required"});
     expect(shared.readGrantState).not.toHaveBeenCalled();
 
     const personWithSession = await request(shared.app).get(PERSON_READ).set("x-session", "member");

@@ -113,7 +113,7 @@ describe("agent pre-accept question ask switches and unavailable dep (D-443 (2),
     const off = makeApp({ enabled: false });
     const res = await postAsk(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.access).not.toHaveBeenCalled();
     expect(off.askClarification).not.toHaveBeenCalled();
     expect(off.events).toEqual([]);
@@ -124,7 +124,7 @@ describe("agent pre-accept question ask switches and unavailable dep (D-443 (2),
     const res = await postAsk(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "not_available_yet", message: PRE_ACCEPT_QUESTION_ERRORS.not_available_yet });
+    expect(res.body).toEqual({ error: "not_available_yet", code: "not_available_yet", message: PRE_ACCEPT_QUESTION_ERRORS.not_available_yet });
     expect(off.access).not.toHaveBeenCalled();
     expect(off.askClarification).not.toHaveBeenCalled();
   });
@@ -134,14 +134,14 @@ describe("agent pre-accept question ask switches and unavailable dep (D-443 (2),
     const first = await postAsk(noAsk.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "clarify_ask_unavailable"});
     expect(noAsk.access).not.toHaveBeenCalled();
     expect(noAsk.events).toContainEqual(expect.objectContaining({ action: "agent.clarify_ask", outcome: "failure", detail: "request 31" }));
 
     const noAccess = makeApp({ noAccessDep: true });
     const second = await postAsk(noAccess.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "clarify_ask_unavailable"});
     expect(noAccess.askClarification).not.toHaveBeenCalled();
   });
 
@@ -150,7 +150,7 @@ describe("agent pre-accept question ask switches and unavailable dep (D-443 (2),
     const res = await postAsk(failed.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "clarify_ask_unavailable"});
     expect(failed.askClarification).not.toHaveBeenCalled();
     expect(failed.events).toContainEqual(expect.objectContaining({ action: "agent.clarify_ask", outcome: "failure", detail: "request 31" }));
   });
@@ -183,7 +183,7 @@ describe("agent pre-accept question ask auth and scope (D-443 (2), AGENT-ACT-pre
     const res = await postAsk(app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.clarifyAskScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.clarifyAskScope, code: "clarify_ask_scope"});
     expect(access).not.toHaveBeenCalled();
     expect(askClarification).not.toHaveBeenCalled();
     expect(events).toContainEqual(expect.objectContaining({
@@ -197,7 +197,7 @@ describe("agent pre-accept question ask auth and scope (D-443 (2), AGENT-ACT-pre
       const res = await postAsk(app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.clarifyAskUnverified });
+      expect(res.body).toEqual({ error: AGENT_ERROR.clarifyAskUnverified, code: "clarify_ask_unverified"});
       expect(askClarification).not.toHaveBeenCalled();
       expect(events).toContainEqual(expect.objectContaining({ action: "agent.clarify_ask", outcome: "denied", detail: "request 31" }));
       expect(JSON.stringify(events)).not.toContain("relocating");
@@ -211,7 +211,7 @@ describe("agent pre-accept question ask validation (D-443 (2), AGENT-ACT-pre-acc
       const { app, access, askClarification } = makeApp();
       const res = await postAsk(app, id);
       expect(res.status, id).toBe(400);
-      expect(res.body, id).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
+      expect(res.body, id).toEqual({ error: "invalid_input", code: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(access).not.toHaveBeenCalled();
       expect(askClarification).not.toHaveBeenCalled();
     }
@@ -237,7 +237,7 @@ describe("agent pre-accept question ask validation (D-443 (2), AGENT-ACT-pre-acc
       const { app, access, askClarification, events } = makeApp();
       const res = await postAsk(app, 31, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body, JSON.stringify(body)).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
+      expect(res.body, JSON.stringify(body)).toEqual({ error: "invalid_input", code: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(access).not.toHaveBeenCalled();
       expect(askClarification).not.toHaveBeenCalled();
       for (const row of events) expect(row.detail ?? "").not.toContain("relocating");
@@ -284,13 +284,13 @@ describe("agent pre-accept question ask success (D-443 (2), AGENT-ACT-pre-accept
     const first = await postAsk(thrown.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(first.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
     expect(thrown.events).toContainEqual(expect.objectContaining({ action: "agent.clarify_ask", outcome: "failure", detail: "request 31" }));
 
     const malformed = makeApp({ askResult: { replayed: false, clarification: { ...awaitingExchange(), extra: "leak" } as never } });
     const second = await postAsk(malformed.app);
     expect(second.status).toBe(503);
-    expect(second.body).toEqual({ error: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
+    expect(second.body).toEqual({ error: "temporarily_unavailable", code: "temporarily_unavailable", message: PRE_ACCEPT_QUESTION_ERRORS.temporarily_unavailable });
     expect(malformed.events).toContainEqual(expect.objectContaining({ action: "agent.clarify_ask", outcome: "failure", detail: "request 31" }));
   });
 
@@ -304,7 +304,7 @@ describe("agent pre-accept question ask success (D-443 (2), AGENT-ACT-pre-accept
       const res = await postAsk(app);
       expect(res.status, code).toBe(status);
       expect(res.headers["cache-control"], code).toBe("private, no-store");
-      expect(res.body, code).toEqual({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code as keyof typeof PRE_ACCEPT_QUESTION_ERRORS] });
+      expect(res.body, code).toEqual({ error: code, code, message: PRE_ACCEPT_QUESTION_ERRORS[code as keyof typeof PRE_ACCEPT_QUESTION_ERRORS] });
       expect(events).toContainEqual(expect.objectContaining({
         action: "agent.clarify_ask", outcome: code === "temporarily_unavailable" ? "failure" : "denied", detail: "request 31",
       }));
@@ -315,6 +315,6 @@ describe("agent pre-accept question ask success (D-443 (2), AGENT-ACT-pre-accept
     const { app } = makeApp({ askFailure: { ok: false, error: "work_email_code_required" } });
     const res = await postAsk(app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "not_found", message: PRE_ACCEPT_QUESTION_ERRORS.not_found });
+    expect(res.body).toEqual({ error: "not_found", code: "not_found", message: PRE_ACCEPT_QUESTION_ERRORS.not_found });
   });
 });

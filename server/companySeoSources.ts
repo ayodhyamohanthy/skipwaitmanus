@@ -14,7 +14,7 @@ import { classifyJobFunction } from "../shared/jobFunctionClassifier";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { jobCatalogProviderSchema, jobLevelSchema, type JobCatalogProvider } from "../shared/jobCatalog";
 import { COMPANY_SEO_SOURCE_FAILURES, type CompanySeoSourceFailure } from "../shared/companySeo";
-import { COMPANY_SEO_MAX_AGE_MS, companySeoJobSchema, companySeoSourceSchema, type CompanySeoJob, type CompanySeoSource } from "../shared/companySeo";
+import { COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_STALE_MAX_AGE_MS, companySeoJobSchema, companySeoSourceSchema, type CompanySeoJob, type CompanySeoSource } from "../shared/companySeo";
 import type { DiscoveredCompany } from "../shared/companies";
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { HeldBoard } from "./discoveredCompanyJobs";
@@ -45,7 +45,12 @@ export type CompanySeoEvidence = {
 export { COMPANY_SEO_SOURCE_FAILURES };
 export type { CompanySeoSourceFailure };
 export type CompanySeoSourceOutcome =
-  | { status: "healthy"; evidence: CompanySeoEvidence }
+  /**
+   * COMPANY-seo-stale-listings (owner, 2 Jan 2027): `staleEvidence` marks evidence built from the catalog's stored jobs
+   * because the board could not be re-checked. The copy that comes from it is generated as of the check, so it is served
+   * as a marked stale copy - never indexable, never claiming to be current - rather than as fresh listings.
+   */
+  | { status: "healthy"; evidence: CompanySeoEvidence; staleEvidence?: true }
   // The provider travels on the failure so a captured error names the class that failed, as a closed enum value.
   | { status: "unavailable"; reason: CompanySeoSourceFailure; provider?: JobCatalogProvider }
   /** Worldwide only: discovery answered and no company has this exact official domain. */
@@ -436,7 +441,26 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         // rotation running behind the six-hour ceiling never turns a real company page into a 503. One guarded
         // read with no conditional validator; a failed read still fails closed.
         const fresh = await readFreshOnce();
-        if (!fresh) return { status: "unavailable", reason: "stale_source", provider: provider.data };
+        if (!fresh) {
+          // COMPANY-seo-stale-listings (owner, 2 Jan 2027): a board that cannot be reached right now does not erase the
+          // jobs we already hold. When the last successful check is still inside COMPANY_SEO_STALE_MAX_AGE_MS, serve
+          // those stored jobs and let the document carry the date they were checked; the copy is served as stale, so it
+          // is never indexable and never claims to be current. Only this branch does it: `failing` and `read_failed`
+          // above keep answering unavailable, because there the stored copy is not known to be good.
+          const withinStaleBound = fetchedAt !== undefined && Number.isFinite(fetchedAt)
+            && nowMs - fetchedAt <= COMPANY_SEO_STALE_MAX_AGE_MS;
+          const storedJobs = withinStaleBound
+            ? (await deps.catalog.listJobs(company.id)).filter(job => job.sourceId === source.id && job.companyId === company.id && !job.closedAt)
+            : [];
+          const storedEvidence = storedJobs.length > 0
+            ? evidenceFromBoard({
+              domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls,
+              checkedAtMs: fetchedAt ?? nowMs, jobs: storedJobs.map(fromCatalog),
+            })
+            : null;
+          if (storedEvidence) return { status: "healthy", evidence: storedEvidence, staleEvidence: true };
+          return { status: "unavailable", reason: "stale_source", provider: provider.data };
+        }
         const freshEvidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
         return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source", provider: provider.data };
       }

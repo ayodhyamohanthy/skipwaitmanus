@@ -14,7 +14,15 @@ import { JOB_CATALOG_FAILING_GRACE_MS, createDrizzleCatalogSyncStore, syncOneSou
 import { SOURCE_VISIBILITY_GRACE_MS, SOURCE_VISIBILITY_VERIFIED_STALE_MS, classifySourceVisibility, type SourceVisibilityRow } from "./sourceVisibility";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+
+// INJECT-db (2 Jan 2027): the store takes its pool as a parameter, so this file hands it the in-memory database and
+// mocks nothing about which pool served the read. Before this, each file carried its own ../db mock with an export list
+// that had to be widened every time the store reached for another one.
+const openStore = (options: { writeChunk?: number } = {}) =>
+  createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
+
+// INJECT-db (2 Jan 2027, follow-up): no ../db mock at all. sourceVisibility.ts takes its getter as a deps field now, so
+// importing classifySourceVisibility from it no longer pulls the connection module into this graph.
 afterEach(() => database.getDb.mockReset());
 
 const HOUR = 60 * 60_000;
@@ -53,7 +61,7 @@ describe("BUG-7814: a passing failure inside the grace day is recorded as an att
     async (_label, fetchImpl) => {
       const fixture = fixtureFor();
       database.getDb.mockResolvedValue(fixture.db);
-      const store = await createDrizzleCatalogSyncStore();
+      const store = await openStore();
 
       expect(await syncOneSource(source, store, NOW, fetchImpl)).toEqual({ ok: false, closed: 0, count: 0 });
 
@@ -82,7 +90,7 @@ describe("BUG-7814: a passing failure inside the grace day is recorded as an att
 
     const fixture = fixtureFor();
     database.getDb.mockResolvedValue(fixture.db);
-    await syncOneSource(source, await createDrizzleCatalogSyncStore(), NOW, answer(503));
+    await syncOneSource(source, await openStore(), NOW, answer(503));
     const report = classifySourceVisibility(visibilityRows(fixture.rows(companyJobSources)), checkAt);
     expect(report.overdue).toHaveLength(0);
     expect(report.byStatus.verified).toBe(1);
@@ -92,7 +100,7 @@ describe("BUG-7814: a passing failure inside the grace day is recorded as an att
     const stale = { ...source, lastFetchedAt: new Date(NOW.getTime() - JOB_CATALOG_FAILING_GRACE_MS) };
     const fixture = fixtureFor(stale);
     database.getDb.mockResolvedValue(fixture.db);
-    await syncOneSource(stale, await createDrizzleCatalogSyncStore(), NOW, answer(503));
+    await syncOneSource(stale, await openStore(), NOW, answer(503));
     const [row] = fixture.rows(companyJobSources);
     expect(row).toMatchObject({ status: "failing", lastFetchedAt: stale.lastFetchedAt, updatedAt: NOW });
   });
@@ -104,7 +112,7 @@ describe("BUG-7814: a passing failure inside the grace day is recorded as an att
   ])("a row that is %s under the lock is not written: the note never overrides a person or a newer read", async (_label, change) => {
     const fixture = fixtureFor({ ...source, ...change });
     database.getDb.mockResolvedValue(fixture.db);
-    const store = await createDrizzleCatalogSyncStore();
+    const store = await openStore();
     await store.notePassingFailure!(source, "passing: http_error (status 503)", NOW);
     expect(fixture.rows(companyJobSources)).toEqual(fixtureFor({ ...source, ...change }).rows(companyJobSources));
   });

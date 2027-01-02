@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { getDb } from "./db";
 import { canonicalPeople, operationalActivityLogs, profiles, referralRequests, users } from "../drizzle/schema";
 import {
@@ -6,6 +6,7 @@ import {
   BOTH_ROLES_PROMPT_OFFERED_ACTION,
   bothRolesPromptDismissMetadataSchema,
   bothRolesOfferCohort,
+  bothRolesOfferedActiveKey,
   bothRolesSessionDismissMetadataSchema,
   type BothRolesPromptDismissRequest,
   type BothRolesPromptTrigger,
@@ -256,13 +257,19 @@ export function drizzleBothRolesPromptStore(db: BothRolesPromptDb): BothRolesPro
       // same person row lock the dismissal below already uses, and the existing-receipt check is repeated under that
       // lock: a second writer waits for the first to commit, then finds its row and returns.
       //
-      // What this covers: concurrent offers for one person, from any number of tabs or app instances, because both take
-      // the canonicalPeople row lock (or the users row when the person has no canonical identity yet) before they read.
-      // What it does not cover: receipts already written before this guard, so any count that spans them still needs
-      // DISTINCT on the person key; and a schema-level guarantee, which needs the unique key recorded as its own row.
+      // BOTH-ROLES-OFFERED-UNIQUE (1 Jan 2027): the lock above is a lock, not a constraint - it covers the writers that
+      // take it and leaves the invariant invisible to every reader. `activeKey` is now the constraint: the row carries
+      // the person key and `operational_activity_active_key_unique` (drizzle/deploy/0198) refuses a second one, and the
+      // insert is ON DUPLICATE KEY UPDATE so the loser of a race is a no-op rather than an error. The pre-check below
+      // stays because it keeps a replay off the write path entirely; correctness no longer depends on it.
+      //
+      // What is still not covered: receipts written before the guard, which carry no key, so a count that spans them
+      // still needs DISTINCT on the person key.
       await db.transaction(async tx => {
         const scope = await lockedPerson(tx, input.userId);
         if (!scope || scope.userIds.length === 0) return;
+        const activeKey = bothRolesOfferedActiveKey(scope);
+        if (activeKey === null) return;
         const resourceIds = matchingResourceIds(scope);
         const existing = await tx.select({ id: operationalActivityLogs.id }).from(operationalActivityLogs).where(and(
           eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_OFFERED_ACTION),
@@ -281,8 +288,9 @@ export function drizzleBothRolesPromptStore(db: BothRolesPromptDb): BothRolesPro
           outcome: "success",
           resourceType: "both_roles_prompt",
           resourceId: resourceIds[0] ?? `user:${input.userId}`,
+          activeKey,
           metadata: JSON.stringify({ version: 2, trigger: input.trigger, cohort: bothRolesOfferCohort(created?.createdAt) }),
-        });
+        }).onDuplicateKeyUpdate({ set: { activeKey: sql`${operationalActivityLogs.activeKey}` } });
       }, { isolationLevel: "read committed" });
     },
   };

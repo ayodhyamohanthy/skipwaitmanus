@@ -104,7 +104,7 @@ describe("seeker agents (Skippy step 5)", () => {
     const { app } = makeApp({ enabled });
     const response = await request(app).get("/api/seeker/agents/access");
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Sign in to continue" });
+    expect(response.body).toEqual({ error: "Sign in to continue", code: "sign_in_required"});
     expect(response.headers["cache-control"]).toContain("no-store");
   });
 
@@ -168,7 +168,7 @@ describe("seeker agents (Skippy step 5)", () => {
     grants[0].expiresAt = new Date(0);
     const response = await request(app).get("/api/agent/v1/me").set("Authorization", `Bearer ${key}`);
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Not found" });
+    expect(response.body).toEqual({ error: "Not found", code: "not_found"});
   });
 
   it("an empty allowlist grants access to nobody", async () => {
@@ -193,6 +193,27 @@ describe("seeker agents (Skippy step 5)", () => {
     expect(list.status).toBe(200);
     expect(JSON.stringify(list.body)).not.toContain(key);
     expect(list.body.agents[0].keyPrefix).toBe(key.slice(0, 12));
+  });
+
+  it("BUG-7986: the list carries each agent's payment grant so /agents needs no per-agent payment-grant GET", async () => {
+    const { app, grants } = makeApp({ userId: 7 });
+    await grantKey(app);
+    const list = await request(app).get("/api/seeker/agents");
+    expect(list.status).toBe(200);
+    expect(list.body.agents[0].paymentGrant).toEqual({
+      settings: { scopes: [], allowPaidBalanceSpend: false, maxReferralsPerGrant: 0, allowedBands: [], allowedPlanIds: [] },
+      spentReferrals: 0,
+    });
+    Object.assign(grants[0], {
+      paymentScopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3,
+      paidReferralsSpent: 2, allowedBands: ["mid"], allowedPlanIds: [],
+    });
+    const saved = await request(app).get("/api/seeker/agents");
+    expect(saved.status).toBe(200);
+    expect(saved.body.agents[0].paymentGrant).toEqual({
+      settings: { scopes: ["spend:referrals"], allowPaidBalanceSpend: true, maxReferralsPerGrant: 3, allowedBands: ["mid"], allowedPlanIds: [] },
+      spentReferrals: 2,
+    });
   });
 
   it("requires sign-in for the seeker surface", async () => {

@@ -22,6 +22,20 @@ export function onWorkEmailCodeRequired(listener: () => void): () => void {
 export function notifyWorkEmailCodeRequired(): void {
   Array.from(listeners).forEach(listener => listener());
 }
+
+// D-057-continuity-after-stepup (owner, 1 Jan 2027): the other half of the same signal. A refusal means the session's
+// authority changed, so every referrer read re-reads with it - and completion means it changed again, in the other
+// direction, so the reads that refused must be re-read too. Without this the continuity state stays on the refusal for
+// the rest of the session and a surface that correctly declined to offer something never learns it may now offer it.
+const completedListeners = new Set<() => void>();
+/** Subscribe to a completed work-email step-up; returns the unsubscribe. */
+export function onWorkEmailStepUpCompleted(listener: () => void): () => void {
+  completedListeners.add(listener);
+  return () => { completedListeners.delete(listener); };
+}
+export function notifyWorkEmailStepUpCompleted(): void {
+  Array.from(completedListeners).forEach(listener => listener());
+}
 /** The server's refusal of a referrer action in a session without a code or a fresh step-up. */
 export function isWorkEmailCodeRequired(status: number, payload: Record<string, unknown>): boolean {
   return status === 403 && payload.code === WORK_EMAIL_CODE_REQUIRED;
@@ -63,5 +77,7 @@ export async function confirmStepUpCode(challengeId: string, code: string, getTo
   if ("ok" in reply) return reply;
   if (reply.status !== 200) return failureOf(reply.status, reply.payload, reply.retryAfter);
   const parsed = stepUpVerifyResponseSchema.safeParse(reply.payload);
-  return parsed.success ? { ok: true, expiresAt: parsed.data.expiresAt } : { ok: false, error: FALLBACK };
+  if (!parsed.success) return { ok: false, error: FALLBACK };
+  notifyWorkEmailStepUpCompleted();
+  return { ok: true, expiresAt: parsed.data.expiresAt };
 }

@@ -23,7 +23,7 @@
  */
 import mysql from "mysql2/promise";
 import { pathToFileURL } from "node:url";
-import { buildJobExplorerQueries } from "../server/jobExplorerStore";
+import { buildCombinedAggregateQuery, buildJobExplorerQueries } from "../server/jobExplorerStore";
 import { jobsResultsQuerySchema } from "../shared/jobsResults";
 
 /** The two shapes that matter: one that matches, one that cannot. */
@@ -32,8 +32,15 @@ export const CASES = [
   { label: "empty", q: "zzzzqqq nothingmatches" },
 ] as const;
 
-/** Statements to plan, in the order the route sends them. */
-export const STATEMENTS = ["summary", "locations", "companies", "industries", "facetUnion", "page"] as const;
+/**
+ * Statements to plan.
+ *
+ * `combined` is the statement the route actually sends: the five aggregate sets as one UNION ALL (the separate
+ * builders beside it stay authoritative and are what the e2e compares it against). It is planned first and on its own
+ * because a facet-cache miss pays that statement, not the five it replaced, and a plan of the parts cannot say what
+ * the whole costs.
+ */
+export const STATEMENTS = ["combined", "summary", "locations", "companies", "industries", "facetUnion", "page"] as const;
 
 export function connectionOptions(env = process.env) {
   if (env.DATABASE_URL) {
@@ -92,7 +99,8 @@ export async function main() {
 
     for (const testCase of CASES) {
       const parsed = jobsResultsQuerySchema.parse({ q: testCase.q });
-      const plan = buildJobExplorerQueries(parsed, new Date());
+      const now = new Date();
+      const plan = { ...buildJobExplorerQueries(parsed, now), combined: buildCombinedAggregateQuery(parsed, now) };
       console.log(`== case ${testCase.label}: q=${JSON.stringify(testCase.q)} ==`);
       for (const name of STATEMENTS) {
         const statement = plan[name];

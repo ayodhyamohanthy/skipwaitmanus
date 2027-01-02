@@ -7,6 +7,7 @@
 // the language the server declared for this document, and a language the person actually chose on this device.
 import { useEffect } from "react";
 import { publicRouteLang } from "@shared/publicRouteLang";
+import { LANGUAGES } from "@shared/languages";
 import { getLanguage, hasChosenLanguage, useLanguage } from "./i18nStore";
 
 /** The path the server rendered this document for, and the language it declared for it. */
@@ -20,15 +21,37 @@ export function serverLangFor(path: string): string | null {
 }
 
 /**
- * The language the document should declare: a person's choice, else the route's, else the route the browser is
- * actually on, else the language the server declared for this document, else the store's. The location is read
- * because a caller's own path can be a label rather than a route - the locale landings call applySeo with
- * "/landing-home" while the browser is on /es, and a path that resolves to nothing is not evidence of English.
+ * The language the document should declare. The order is the language of the words on the page, not the order of
+ * the mechanisms that happen to know it:
+ *
+ *  1. the route's own language, when the route publishes its own copy (/es renders Spanish words whatever the
+ *     store holds, so the document must say es - a screen reader reads the copy, not the setting);
+ *  2. a language the person actually chose on this device, for the routes that have no copy of their own;
+ *  3. the language the server declared for this document (prerendered routes the table above does not list);
+ *  4. the store's language.
+ *
+ * I18N-lang-copy (owner, 1 Jan 2027): step 1 comes before step 2 on purpose, and it inverts the 26 Dec order. That
+ * order let the store win on every route, which was written when a chosen language was expected to move the whole
+ * app; it does not move the locale landings, whose copy comes from landingContentFor(route) rather than from the
+ * store. Measured on the served build: with sw:language="en" stored, /es and /pt-br kept their Spanish and
+ * Portuguese title, h1 and skip link but declared lang="en", and an English account's language sync writes exactly
+ * that key. The person's choice still wins wherever the app's copy is the thing being translated, which is every
+ * route without a language of its own - that is the part of the 26 Dec rule that stands.
+ *
+ * The location is read as well because a caller's own path can be a label rather than a route - the locale landings
+ * once called applySeo with "/landing-home" while the browser was on /es, and a path that resolves to nothing is
+ * not evidence of English.
  */
 export function desiredDocumentLang(path: string = typeof location === "undefined" ? "" : location.pathname): string {
-  if (hasChosenLanguage()) return getLanguage();
   const here = typeof location === "undefined" ? path : location.pathname;
-  return publicRouteLang(path) ?? publicRouteLang(here) ?? serverLangFor(path) ?? getLanguage();
+  const routeLang = publicRouteLang(path) ?? publicRouteLang(here);
+  if (routeLang) return routeLang;
+  // The store's language is the app's own copy, so it beats a server declaration for this document: a person who
+  // chose Hindi must not be handed the English the server happened to send. The server's declaration is the answer
+  // only while nobody has moved the store off its default.
+  const store = getLanguage();
+  if (hasChosenLanguage() || store !== "en") return store;
+  return serverLangFor(path) ?? store;
 }
 
 /**
@@ -38,11 +61,14 @@ export function desiredDocumentLang(path: string = typeof location === "undefine
  * store changes, and only when that answer differs from what the document already says - so a page the server
  * declared keeps its language until someone actually chooses, and then the choice wins.
  */
-export function useDocumentLanguage(): void {
+export function useDocumentLanguage(path?: string): void {
   const code = useLanguage();
+  const routePath = path ?? (typeof location === "undefined" ? "" : location.pathname);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const want = desiredDocumentLang();
+    const want = desiredDocumentLang(routePath);
     if (document.documentElement.lang !== want) document.documentElement.lang = want;
-  }, [code]);
+    const wantDir = LANGUAGES.find(entry => entry.code === want)?.dir ?? "ltr";
+    if (document.documentElement.dir !== wantDir) document.documentElement.dir = wantDir;
+  }, [code, routePath]);
 }

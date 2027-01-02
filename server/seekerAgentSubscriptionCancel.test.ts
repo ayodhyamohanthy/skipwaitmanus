@@ -118,7 +118,7 @@ describe("agent subscription cancel switches and unavailable store (D-443 (2), D
     const off = makeApp({ enabled: false, grant: grantFor({ canSend: true }) });
     const res = await cancelRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.get).not.toHaveBeenCalled();
     expect(off.cancel).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("agent subscription cancel switches and unavailable store (D-443 (2), D
     const app = makeApp({ grant: grantFor({ canSend: true }), subscriptionDep: false });
     const res = await cancelRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "subscription_cancel_unavailable"});
     expect(app.get).not.toHaveBeenCalled();
     expect(app.cancel).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.subscription_cancel", outcome: "failure" }));
@@ -174,7 +174,7 @@ describe("POST /api/agent/v1/subscription-cancel (D-443 (2), D-1097)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }), subscription: undefined });
     const res = await cancelRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: NO_SUBSCRIPTION });
+    expect(res.body).toEqual({ error: NO_SUBSCRIPTION, code: "subscription_not_found"});
     expect(app.cancel).not.toHaveBeenCalled();
     expect(app.markNonRenewing).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.subscription_cancel", outcome: "denied" }));
@@ -190,7 +190,7 @@ describe("POST /api/agent/v1/subscription-cancel (D-443 (2), D-1097)", () => {
       const app = makeApp({ grant: grantFor({ canSend: true }), ...options });
       const res = await cancelRequest(app.app);
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "subscription_cancel_unavailable"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.subscription_cancel", outcome: "failure" }));
     }
   });
@@ -206,7 +206,7 @@ describe("agent subscription cancel scope refusals (D-443 (2), D-1097)", () => {
       const app = makeApp({ grant });
       const res = await cancelRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: AGENT_ERROR.subscriptionCancelScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.subscriptionCancelScope, code: "subscription_cancel_scope"});
       expect(app.get).not.toHaveBeenCalled();
       expect(app.cancel).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -221,11 +221,11 @@ describe("agent subscription cancel auth refusals (D-443 (2), D-1097)", () => {
     const app = makeApp({ grant: grantFor({ canSend: true }) });
     const missing = await request(app.app).post("/api/agent/v1/subscription-cancel");
     expect(missing.status).toBe(401);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     const unknown = makeApp({ grant: undefined });
     const invalid = await cancelRequest(unknown.app);
     expect(invalid.status).toBe(401);
-    expect(invalid.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(invalid.body).toEqual({ error: AGENT_ERROR.badKey, code: "unknown_key"});
     expect(app.get).not.toHaveBeenCalled();
     expect(app.cancel).not.toHaveBeenCalled();
     expect(unknown.get).not.toHaveBeenCalled();
@@ -254,6 +254,6 @@ describe("agent subscription cancel auth refusals (D-443 (2), D-1097)", () => {
     }
     const over = await cancelRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

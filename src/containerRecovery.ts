@@ -1,4 +1,11 @@
-const STOPPED_CONTAINER_PROXY_ERROR = "Error proxying request to container: The container is not running, consider calling start()";
+/**
+ * `Container.containerFetch` wraps every transport failure from the Cloudflare container proxy in this prefix and
+ * appends the runtime's own message. The tail varies: "The container is not running, consider calling start()" when
+ * the instance is stopped, "the container is not listening" while its process is restarting, and others (BUG-8142:
+ * referrer /settings got `Error proxying request to container: ...` on `auth.me` and `credits/summary` in the window
+ * where the exact stopped-instance text did not match, so the raw plain-text 500 reached the browser as invalid JSON).
+ */
+const CONTAINER_PROXY_ERROR_PREFIX = "Error proxying request to container:";
 /**
  * @cloudflare/containers answers this 500 when the connection to the container drops, typically because it just
  * restarted (BUG-3184: a referrer's `auth.me` read got it and the page lost its account menu).
@@ -20,6 +27,12 @@ function isSafeMethod(request: Request): boolean {
 
 async function isProxyDiagnostic(response: Response, diagnostic: string): Promise<boolean> {
   return response.status === 500 && (await response.clone().text()).trim() === diagnostic;
+}
+
+/** Any 500 the Cloudflare container proxy produced instead of an origin answer: same prefix, any runtime message. */
+async function isContainerProxyDiagnostic(response: Response): Promise<boolean> {
+  if (response.status !== 500) return false;
+  return (await response.clone().text()).trim().startsWith(CONTAINER_PROXY_ERROR_PREFIX);
 }
 
 /**
@@ -118,51 +131,84 @@ export async function fetchContainerWithStoppedRecovery(
   // A dropped connection may follow a restart: a safe request is sent once more, and that one attempt still gets
   // the stopped-instance recovery below. A mutation is passed on unchanged: the origin may already have applied it.
   if (isSafeMethod(request) && await isProxyDiagnostic(first, DISCONNECTED_CONTAINER_PROXY_ERROR)) {
-    return retryOnceWhenStarting(container, request, await recoverStoppedContainer(container, request, await container.fetch(request)));
+    return retryOnceWhenStarting(container, request, await recoverProxiedContainer(container, request, await container.fetch(request)));
   }
-  return retryOnceWhenStarting(container, request, await recoverStoppedContainer(container, request, first));
+  return retryOnceWhenStarting(container, request, await recoverProxiedContainer(container, request, first));
 }
 
-async function recoverStoppedContainer(
+/** Bounded attempts for a request whose container-proxy diagnostic survives the first start and replay. */
+export const CONTAINER_RECOVERY_ATTEMPTS = 3;
+const RECOVERY_RETRY_DELAY_MS = 300;
+
+async function startAndReplay(
+  container: ContainerRecoveryStub,
+  first: Response,
+  replay: () => Promise<Request>,
+  path: string,
+  signal?: AbortSignal
+): Promise<Response> {
+  // A restart that is still in progress can answer with the same diagnostic once more, so the start and replay are
+  // retried a bounded number of times with a short pause for the instance's monitor to catch the exit.
+  let last = first;
+  for (let attempt = 1; attempt <= CONTAINER_RECOVERY_ATTEMPTS; attempt += 1) {
+    try {
+      await container.start(undefined, {
+        portToCheck: 3000,
+        ...(signal ? { signal } : {}),
+        retries: 8,
+        waitInterval: 500,
+      });
+    } catch (error) {
+      // start() throws when the container does not become ready in its own window; the replay below still runs
+      // the library's own start-and-wait-for-ports path, which waits longer, and the failure stays logged.
+      console.warn("[container] start failed while recovering a proxied container; retrying the request", {
+        path,
+        attempt,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+    const retried = await container.fetch(await replay());
+    if (!await isContainerProxyDiagnostic(retried)) return retried;
+    last = retried;
+    if (attempt < CONTAINER_RECOVERY_ATTEMPTS) await new Promise(resolve => setTimeout(resolve, RECOVERY_RETRY_DELAY_MS));
+  }
+  console.warn("[container] container proxy still failing after recovery attempts", {
+    path,
+    attempts: CONTAINER_RECOVERY_ATTEMPTS,
+  });
+  return last;
+}
+
+async function recoverProxiedContainer(
   container: ContainerRecoveryStub,
   request: Request,
   first: Response
 ): Promise<Response> {
-  if (!await isProxyDiagnostic(first, STOPPED_CONTAINER_PROXY_ERROR)) return first;
+  if (!await isContainerProxyDiagnostic(first)) return first;
   if (!isSafeMethod(request)) {
     return new Response("Service temporarily unavailable. Retry the request safely.", {
       status: 503,
       headers: { "cache-control": "no-store", "retry-after": "1" },
     });
   }
-
-  // Safe methods may be replayed after the exact stopped-instance diagnostic.
-  // Mutations are never cloned or replayed: proxy wording cannot prove that the
-  // origin did not apply their effects.
-  await container.start(undefined, {
-    portToCheck: 3000,
-    signal: request.signal,
-    retries: 8,
-    waitInterval: 500,
-  });
-  return container.fetch(request);
+  // Safe methods may be replayed after a container-proxy diagnostic (the request never reached the origin).
+  // Mutations are never cloned or replayed: proxy wording cannot prove that the origin did not apply their effects.
+  return startAndReplay(container, first, async () => request, new URL(request.url).pathname, request.signal);
 }
 
 /**
  * For requests the origin treats as idempotent (the scheduled-jobs tick, whose
- * jobRuns leases make a repeat a no-op): after the exact stopped-instance
- * diagnostic, start the container and send a freshly built request once.
- * The factory rebuilds the request so a body or time-bound header is never
- * reused.
+ * jobRuns leases make a repeat a no-op): after a container-proxy diagnostic,
+ * start the container and send a freshly built request again, bounded like a
+ * safe read. The factory rebuilds the request so a body or time-bound header
+ * is never reused.
  */
 export async function fetchContainerReplayingIdempotent(
   container: ContainerRecoveryStub,
   makeRequest: () => Promise<Request>
 ): Promise<Response> {
-  const first = await container.fetch(await makeRequest());
-  if (first.status !== 500) return first;
-  const diagnostic = await first.clone().text();
-  if (diagnostic.trim() !== STOPPED_CONTAINER_PROXY_ERROR) return first;
-  await container.start(undefined, { portToCheck: 3000, retries: 8, waitInterval: 500 });
-  return container.fetch(await makeRequest());
+  const request = await makeRequest();
+  const first = await container.fetch(request);
+  if (!await isContainerProxyDiagnostic(first)) return first;
+  return startAndReplay(container, first, makeRequest, new URL(request.url).pathname);
 }

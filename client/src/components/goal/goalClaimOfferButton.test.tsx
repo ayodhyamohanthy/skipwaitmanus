@@ -45,6 +45,12 @@ function PaidPlanProbe({
   return <div data-testid="blocked">{String(blocked)}</div>;
 }
 
+
+/** OFFER-pill-clears-the-hero: jsdom has no scrolling, so the page offset is set directly. */
+function setScrollY(y: number): void {
+  Object.defineProperty(window, "scrollY", { value: y, writable: true, configurable: true });
+}
+
 describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
   it("shows on release behind EARLY_BIRD_OFFER_ENABLED and stays hidden when the switch is off", () => {
     expect(EARLY_BIRD_OFFER_ENABLED).toBe(true);
@@ -130,10 +136,51 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     view.unmount();
 
     window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    // OFFER-pill-clears-the-hero: the pill now waits for the first screen to scroll away, so the test scrolls first.
+    setScrollY(1200);
     render(<LandingClaimOfferPill enabled />);
     expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss early bird offer" }));
     expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
+  });
+
+  // OFFER-pill-clears-the-faq (2 Jan 2027): the pill must never render while the FAQ section is inside its own
+  // footprint, because a SUMMARY there is the control that opens the answer and the pill was taking the click.
+  // Two states only: clear of the section, or not rendered at all.
+  it("does not render while the FAQ section is inside the pill's footprint, and comes back once it has passed", () => {
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    setScrollY(1200);
+    Object.defineProperty(window, "innerHeight", { value: 768, writable: true, configurable: true });
+
+    const faq = document.createElement("section");
+    faq.setAttribute("data-testid", "landing-faq");
+    document.body.appendChild(faq);
+    // The pill sits bottom-left, 20px in: at 768 tall its band is roughly 706-748.
+    const at = (top: number, bottom: number) => {
+      faq.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 1024, width: 1024, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    };
+
+    at(700, 1200); // the section covers the pill's band
+    const overlapping = render(<LandingClaimOfferPill enabled />);
+    expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
+    overlapping.unmount();
+
+    at(1200, 1800); // the section has passed below the pill's band
+    render(<LandingClaimOfferPill enabled />);
+    expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
+    faq.remove();
+  });
+
+  it("removes the scroll and resize listeners it added for the FAQ gate", () => {
+    window.localStorage.setItem("skipwait:cookie-consent", "essential");
+    setScrollY(1200);
+    const remove = vi.spyOn(window, "removeEventListener");
+    const view = render(<LandingClaimOfferPill enabled />);
+    view.unmount();
+    const removed = remove.mock.calls.map(([type]) => type);
+    expect(removed).toContain("scroll");
+    expect(removed).toContain("resize");
+    remove.mockRestore();
   });
 
   it("fails closed when signed-in subscription check detects an active plan, and makes zero requests when off or signed out", async () => {
@@ -226,11 +273,31 @@ describe("Claim offer declares its own language", () => {
     expect(screen.getByTestId("goal-claim-offer-button").getAttribute("lang")).toBe("en");
   });
 
+  // OFFER-pill-clears-the-hero (2 Jan 2027, issue 8323): the pill is fixed bottom-left and the hero fills the first
+  // screen, so on desktop it covered the CTA row, a language link and body copy at four measured widths. It waits for
+  // the first screen to scroll away now, and comes back if the person scrolls back up to the hero.
+  it("stays off the hero on desktop and appears once the first screen has scrolled away", () => {
+    saveCookieConsent("essential");
+    setScrollY(0);
+    const view = render(<LandingClaimOfferPill enabled />);
+    expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
+
+    setScrollY(window.innerHeight + 1);
+    act(() => { window.dispatchEvent(new Event("scroll")); });
+    expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
+
+    setScrollY(0);
+    act(() => { window.dispatchEvent(new Event("scroll")); });
+    expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
+    view.unmount();
+  });
+
   it("marks the landing pill", () => {
     // The pill stays hidden while the cookie banner is undecided, so two fixed overlays never collide
     // (LandingClaimOfferPill). Without a recorded choice it renders nothing and this assertion would
     // never execute - which is what it did first time round.
     saveCookieConsent("essential");
+    setScrollY(1200);
     render(<LandingClaimOfferPill enabled />);
     const pill = screen.getByTestId("goal-claim-offer-button");
     expect(pill.getAttribute("lang")).toBe("en");

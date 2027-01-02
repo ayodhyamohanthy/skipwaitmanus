@@ -5,7 +5,13 @@ import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
-vi.mock("../db", () => ({ getDb: database.getDb }));
+
+// INJECT-db (2 Jan 2027): the store takes its pool as a parameter, so this file hands it the in-memory database and
+// mocks nothing about which pool served the read. Before this, each file carried its own ../db mock with an export list
+// that had to be widened every time the store reached for another one.
+const openStore = (options: { writeChunk?: number } = {}) =>
+  createDrizzleCatalogSyncStore({ ...options, getDb: async () => database.getDb() });
+
 afterEach(() => database.getDb.mockReset());
 
 const BEFORE = new Date("2026-12-06T10:00:00.000Z");
@@ -52,7 +58,7 @@ describe("catalog publication rollback through the production store", () => {
       fixture.db.transaction(tx => run({ ...tx, insert, update }));
     database.getDb.mockResolvedValue({ ...fixture.db, insert, update, transaction });
     // One job a statement here, so the injected failure lands between two real writes of one publication.
-    const store = await createDrizzleCatalogSyncStore({ writeChunk: 1 });
+    const store = await openStore({ writeChunk: 1 });
 
     await expect(syncOneSource(source, store, NOW, fetchBoard)).rejects.toThrow(`injected ${failure} failure`);
     expect(injected, "the failure occurs after at least one real job upsert").toBe(true);

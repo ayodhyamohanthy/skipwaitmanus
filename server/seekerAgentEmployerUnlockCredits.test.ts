@@ -287,7 +287,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
     const res = await postPurchase(off.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.isEmployer).not.toHaveBeenCalled();
     expect(off.purchaseUnlockCredits).not.toHaveBeenCalled();
@@ -304,7 +304,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
       const res = await postPurchase(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "employer_unlock_credits_scope"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -316,7 +316,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
     const res = await auth(request(app.app).post(URL).set("Idempotency-Key", IDEMPOTENCY).send({ pack: "mega" }));
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
   });
@@ -328,7 +328,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
       const res = await postPurchase(app.app, raw === undefined ? { pack: undefined } : { pack: raw });
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: PACK_ERROR });
+      expect(res.body).toEqual({ error: PACK_ERROR, code: "credit_pack_required"});
       expect(app.isEmployer).toHaveBeenCalledExactlyOnceWith(7);
       expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
     }
@@ -341,7 +341,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
       const res = await postPurchase(app.app, { pack: "starter" }, key);
       expect(res.status).toBe(428);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: IDEMPOTENCY_ERROR });
+      expect(res.body).toEqual({ error: IDEMPOTENCY_ERROR, code: "idempotency_key_required"});
       expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
     }
   });
@@ -353,7 +353,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
       const res = await postPurchase(app.app);
       expect(res.status).toBe(503);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_unlock_credits_unavailable"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -365,7 +365,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
     const first = await postPurchase(check.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "employer_unlock_credits_unavailable"});
     expect(check.purchaseUnlockCredits).not.toHaveBeenCalled();
     expect(JSON.stringify(check.events)).not.toContain("Database unavailable");
 
@@ -375,7 +375,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: switch and refusa
       const second = await postPurchase(store.app);
       expect(second.status).toBe(503);
       expect(second.headers["cache-control"]).toBe("private, no-store");
-      expect(second.body).toEqual({ error: UNAVAILABLE });
+      expect(second.body).toEqual({ error: UNAVAILABLE, code: "employer_unlock_credits_unavailable"});
       expect(JSON.stringify(store.events)).not.toContain(failure);
       expect(store.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     }
@@ -418,11 +418,11 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: answers (D-443 (2
     const cases: Array<{ result: CheckoutAnswer; status: number; body: Record<string, unknown>; outcome: string }> = [
       { result: { status: 200, body: { orderId: "order_existing", amount: 2900, currency: "INR", keyId: "rzp_test_key", pack: "starter", credits: 10, replayed: true } }, status: 200, body: { orderId: "order_existing", amount: 2900, currency: "INR", keyId: "rzp_test_key", pack: "starter", credits: 10, replayed: true }, outcome: "success" },
       { result: { status: 202, body: { status: "creating", retryAfterSeconds: 5 } }, status: 202, body: { status: "creating", retryAfterSeconds: 5 }, outcome: "denied" },
-      { result: { status: 409, body: { error: REVIEW } }, status: 409, body: { error: REVIEW }, outcome: "denied" },
-      { result: { status: 409, body: { error: RECONCILE } }, status: 409, body: { error: RECONCILE }, outcome: "denied" },
+      { result: { status: 409, body: { error: REVIEW } }, status: 409, body: { error: REVIEW, code: "checkout_review_required" }, outcome: "denied" },
+      { result: { status: 409, body: { error: RECONCILE } }, status: 409, body: { error: RECONCILE, code: "checkout_reconciliation_required" }, outcome: "denied" },
       { result: { status: 200, body: { orderId: "order_found", amount: 2900, currency: "INR", keyId: "rzp_test_key", pack: "starter", credits: 10, reconciled: true } }, status: 200, body: { orderId: "order_found", amount: 2900, currency: "INR", keyId: "rzp_test_key", pack: "starter", credits: 10, reconciled: true }, outcome: "success" },
-      { result: { status: 503, body: { error: NOT_CONFIGURED } }, status: 503, body: { error: NOT_CONFIGURED }, outcome: "failure" },
-      { result: { status: 502, body: { error: CHECKOUT_FAILED } }, status: 502, body: { error: CHECKOUT_FAILED }, outcome: "failure" },
+      { result: { status: 503, body: { error: NOT_CONFIGURED } }, status: 503, body: { error: NOT_CONFIGURED, code: "checkout_unavailable" }, outcome: "failure" },
+      { result: { status: 502, body: { error: CHECKOUT_FAILED } }, status: 502, body: { error: CHECKOUT_FAILED, code: "checkout_start_failed" }, outcome: "failure" },
     ];
     for (const entry of cases) {
       resetAgentCallWindowsForTest();
@@ -443,7 +443,7 @@ describe("POST /api/agent/v1/employer/unlock-credits/purchase: answers (D-443 (2
     const res = await postPurchase(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "employer_unlock_credits_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -478,7 +478,7 @@ describe("agent employer unlock-credit purchase auth refusals (D-443 (2), D-2000
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await postPurchase(app.app)).status).toBe(200);
     const over = await postPurchase(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("shares the employer tools 30-a-minute limiter and answers 429 with Retry-After", async () => {
@@ -487,7 +487,7 @@ describe("agent employer unlock-credit purchase auth refusals (D-443 (2), D-2000
     expect(responses.filter(res => res.status === 401)).toHaveLength(30);
     const limited = responses.filter(res => res.status === 429);
     expect(limited).toHaveLength(1);
-    expect(limited[0]!.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(limited[0]!.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(limited[0]!.headers["retry-after"]).toBeDefined();
     expect(app.purchaseUnlockCredits).not.toHaveBeenCalled();
   });

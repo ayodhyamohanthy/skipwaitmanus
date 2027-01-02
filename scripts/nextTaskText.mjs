@@ -30,8 +30,8 @@ const PENDING_DECISION = "If the pull request adds a `docs/decisions/D-PENDING-*
 const land = [
   "Run `node scripts/scope-check.mjs <id>` before you push: it reads the task's declared `owns` from origin/main and fails on any change outside them (PICKER-owns-scope).",
   "Probe every other open branch of the same goal for conflicts: `git merge-tree $(git merge-base origin/main origin/<a>) origin/<a> origin/<b> | grep -c '^+<<<<<<<'` must print 0.",
-  "Land under D-082: push the branch, open the pull request, mark it ready and turn on auto-merge (merge commit), and wait until every check on that exact commit is green and main's own CI is green.",
-  "Then land it with GitHub's merge-commit button (`gh pr merge <number> --merge`; never `--admin`, `--squash` or `--rebase`, D-134 (6), D-200). If that push is refused because main moved, merge the latest origin/main into your branch, re-run the full gate, push, wait until every check on the new commit is green and merge again; never force-push.",
+  "Land under D-082: push the branch, open the pull request, mark it ready and turn on auto-merge (squash), and wait until every check on that exact commit is green and main's own CI is green.",
+  "Then land it with GitHub's squash-merge button (`gh pr merge <number> --squash`; never `--admin`, `--merge` or `--rebase`, DEPLOY-squash-only, D-200). If that push is refused because main moved, merge the latest origin/main into your branch, re-run the full gate, push, wait until every check on the new commit is green and merge again; never force-push.",
   "Watch main's CI and both deploys to the end and run the live check from docs/BRIEF.md \"How to ship\".",
   "The merged pull request is already done for the picker: never open a follow-up pull request only to mark this row done or to record landing or live evidence; send that evidence in your `--report` note (D-520 (4)).",
   "If anything goes red, revert or fix your commit before anything else.",
@@ -118,7 +118,7 @@ const bugLandSteps = (pick, who) => steps([
   `Take the landing slot first: agent/queue/landing (first push wins; a quiet slot is free after 30 minutes). Keep it alive during deploys with \`${CMD} --heartbeat --as "${who}"\`.`,
   worktree(pick.work, who),
   `Merge the latest origin/main into ${pick.work}, rerun the applicable full gate and inspect the final pull-request body and commit messages: they must retain only the non-closing \`${bugRef(pick.task)}\` association.`,
-  `Wait for every required check on the exact head and main's CI, then merge with GitHub's merge-commit button. The issue remains open and awaiting a later matching QA run; do not close it or mark it fixed from the merge alone.`,
+  `Wait for every required check on the exact head and main's CI, then squash-merge it with GitHub's squash-merge button (\`gh pr merge <number> --squash\`). The issue remains open and awaiting a later matching QA run; do not close it or mark it fixed from the merge alone.`,
   keepAlive(who),
   `After the later QA run proves this exact check on a release containing the merged fix, the QA closure path may close ${bugRef(pick.task)} with its run, check and release evidence. If matching QA fails, the same issue returns as corrective fix work; unrelated or unreadable QA proves nothing.`,
   `After main's CI and any deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
@@ -207,7 +207,7 @@ const packetLandSteps = (pick, who) => steps([
   `Read docs/BRIEF.md and the §3b row "${pick.task.row}". Merge the latest origin/main into ${pick.work} (never rebase). In docs/plans/rows/ keep every row main has unchanged and add only the packet's rows (D-183); never push to the lock branch except that merge and its conflict resolution.`,
   "Run `node -e \"import('./scripts/nextTaskCore.mjs').then(async c => { const fs = await import('node:fs'); console.log(JSON.stringify(c.validateAssignments(c.readRowRegister(), p => fs.existsSync(p), c.parseDecisionRegister(fs.readFileSync('docs/DECISIONS.md', 'utf8'))))) })\"` (validateAssignments must print []) and `pnpm vitest run scripts/`; both must pass before you land.",
   PENDING_DECISION,
-  `Land under D-082: wait until every check on that exact head of ${pick.pr} is green and main's own CI is green, then merge with GitHub's "Create a merge commit" button pinned to that head (never squash or rebase-merge, D-134 (6)). If main moved, merge it again, re-run the two checks above and wait for the new head's checks; never force-push. If anything goes red, revert your merge before anything else.`,
+  `Land under D-082: wait until every check on that exact head of ${pick.pr} is green and main's own CI is green, then squash-merge it pinned to that head (\`gh pr merge <number> --squash\`; never a merge commit or a rebase-merge, DEPLOY-squash-only). If main moved, merge it again, re-run the two checks above and wait for the new head's checks; never force-push. If anything goes red, revert your merge before anything else.`,
   keepAlive(who),
   `After main's CI and any deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
   report(pick.task, who),
@@ -247,7 +247,7 @@ const fixMainSteps = (pick, who) => steps([
   "Find the commit that turned main red (the run above and `gh run list --branch main --workflow CI`).",
   `Fix it red-first on ${pick.lock}, or revert that commit if the fix is not obvious. Nothing else: no other change rides along.`,
   keepAlive(who),
-  `Open a pull request from ${pick.lock} and wait until every check on that exact commit is green: main is red, so this fix is the one push D-082 allows. Then land it with GitHub's merge-commit button (\`gh pr merge <number> --merge\`; never \`--admin\`, \`--squash\` or \`--rebase\`, D-134 (6), D-200); if main moved, merge the latest origin/main into the lock branch, re-run the full gate, push, wait until every check on the new commit is green and merge again, never force-push. Watch main's CI and both deploys to the end, and run the live check from docs/BRIEF.md "How to ship".`,
+  `Open a pull request from ${pick.lock} and wait until every check on that exact commit is green: main is red, so this fix is the one push D-082 allows. Then land it with GitHub's squash-merge button (\`gh pr merge <number> --squash\`; never \`--admin\`, \`--merge\` or \`--rebase\`, DEPLOY-squash-only, D-200); if main moved, merge the latest origin/main into the lock branch, re-run the full gate, push, wait until every check on the new commit is green and merge again, never force-push. Watch main's CI and both deploys to the end, and run the live check from docs/BRIEF.md "How to ship".`,
   "Tell the owner what broke, which commit, and how you fixed it.",
   `After the live check: delete the task branch and its marker branches on origin and locally with \`node scripts/branch-cleanup.mjs --apply --only <task id>\`.`,
 ]);
@@ -275,6 +275,7 @@ const ceoSteps = () => steps([
   "Session-start sync (AGENTS.md §0): fetch main, read the newest entries in docs/DECISIONS.md, the queue (docs/plans/rows/, plan §3b) and plan §6; show the owner every decision since your last session.",
   "Re-analyse the business against the goal (the go-to global site for referrals, getting people referred faster, D-010/D-026): what is live, what the money and funnel numbers say (D-018 panel, D-054 analytics, D-065 money check), supply (D-064), and what users hit that we have not fixed. Find the highest-leverage gap.",
   "Turn it into decisions for the owner (rate each 1-10, give the strongest counter-argument, D-023), packets (docs/plans/, D-074) and the queue order in docs/plans/rows/ (any session may add or reorder rows through a docs pull request that says why, D-200).",
+  "If the review found nothing to register, unblock, re-sync or change, land nothing (no decision file, no packet line, no pull request): say what you checked, with its base commit, in your handoff and run the picker again (D-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020270101084).",
   "Land those docs through a pull request with every check green (D-082). Then run the picker again: Claude Code sessions take builds like any other session once rows are open (D-200).",
 ]);
 

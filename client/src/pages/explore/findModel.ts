@@ -10,7 +10,7 @@ import type { PublicCompany } from "@shared/companies";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { isForbiddenJobLinkHost } from "@shared/jobLinkHosts";
 import { completeTargetRoleUrl, HOSTED_JOB_PLATFORMS, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { isJobsListPreview, type JobLinkPreview } from "./jobLinkPrefill";
+import { isJobsListPreview, isOwnJobPageLink, type JobLinkPreview } from "./jobLinkPrefill";
 
 export type DirectoryFilter = { query: string; fn: JobFunction | null };
 export const FILTER_FUNCTIONS: readonly JobFunction[] = JOB_FUNCTIONS;
@@ -95,6 +95,10 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
   // D-9675 (ASK-jobs-list-known-employer): a jobs-list link on the company's own domain is not a posting
   // match; the jobs-list line under the field says what the link is.
   if (isJobsListPreview(preview)) return null;
+  // ASK-own-job-page-link: a link to our own job page names a catalog posting, not the site, so the
+  // host check below would call a Relling link "not from Relling". The posting line under the field
+  // speaks, and on a company door the mismatch line blocks Send: the field adds no second verdict.
+  if (isOwnJobPageLink(trimmed)) return null;
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));

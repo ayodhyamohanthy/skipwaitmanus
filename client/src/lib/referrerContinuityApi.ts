@@ -12,6 +12,7 @@ import {
   type PersonalLoginStart, type PersonalLoginStartResponse, type PersonalPasswordConfirm,
 } from "@shared/referrerContinuity";
 import { resetTokenSchema } from "@shared/passwordAuth";
+import { isCancelledRequest } from "@/lib/cancelledRequest";
 
 export type ContinuityTokenSource = () => Promise<string | null | undefined>;
 export type ContinuityFailureCode = ContinuityRefusal | "signed_out" | "network" | "invalid_response";
@@ -58,6 +59,9 @@ async function send<S extends z.ZodType>(path: string, schema: S, getToken: Cont
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
+  // The request's own start, so the teardown classifier can tell a request the unload killed from one that was made
+  // after it - the second is a real failure and must still be reported.
+  const requestStartedAt = Date.now();
   try {
     response = await fetch(path, {
       method: options.method ?? "GET", credentials: "include", cache: "no-store", headers,
@@ -66,6 +70,14 @@ async function send<S extends z.ZodType>(path: string, schema: S, getToken: Cont
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
+    // TEARDOWN-not-network (2 Jan 2027): a fetch the browser cancels while a page is going away is not a network
+    // failure. React Query's controller is not aborted when a tab closes or reloads, so the browser kills the request
+    // and it arrives here as a TypeError - which this line used to turn into ContinuityApiError("network") before the
+    // query client could classify it. That conversion is why SKIPWAIT-WEBAPP-68 exists: 372 events, none with a
+    // navigation breadcrumb, four to six unrelated bootstrap reads failing inside 50 ms. Defer to the same classifier
+    // the client uses: an abort, or a rejection inside the teardown window for a request that had already started, is
+    // rethrown unchanged and never reported.
+    if (isCancelledRequest(error, requestStartedAt)) throw error;
     throw new ContinuityApiError("network");
   }
   const payload: unknown = await response.json().catch(() => null);

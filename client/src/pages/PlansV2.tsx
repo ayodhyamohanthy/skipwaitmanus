@@ -17,7 +17,6 @@ import {
   BAND_LEVELS,
   FOUNDING_TERMS,
   FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
-  FREE_REFERRALS_PER_MONTH,
   LEVEL_DISPLAY_NAME,
   PLAN_FAMILY,
   TOPUP_PRICE,
@@ -30,10 +29,22 @@ import {
   type ReferralLevel,
 } from "@shared/planFamily";
 import { money } from "@/components/plans/format";
-import { FREE_ALLOWANCE_EVERY_MONTH } from "@shared/moneyCopy";
+import { FREE_ALLOWANCE_LINE } from "@shared/moneyCopy";
 import type { BandedSales } from "@/components/plans/bandedSales";
 import { BandedPlanAction, bandedPrimaryTarget, outlineButton } from "@/components/plans/BandedPlanAction";
 import { BandedExtraReferrals } from "@/components/plans/BandedExtraReferrals";
+import { useConsentBand } from "./goal/useConsentBand";
+
+// PLANS-claim-band: on a first-visit phone the pinned cookie consent card publishes the space it covers
+// as --sw-consent-height (197px at 390x664). These phone-only classes pay the band: the page's top
+// spacing collapses by it, the bottom reserve gives the page the scroll room the card needs (the
+// actions carry their own scroll margin in BandedPlanAction), and on short phones the page's primary
+// card leads the grid while the notice is open so its commit is clear on first paint. A stored choice
+// (0px band) leaves today's spacing and order exactly; 390x844 keeps its order (the commit clears there).
+const CONSENT_BAND_PT = "max-gdesk:pt-[max(0px,calc(0.5rem-var(--sw-consent-height,0px)))]";
+const CONSENT_BAND_PB = "max-gdesk:pb-[calc(0.5rem+var(--sw-consent-height,0px))]";
+const CONSENT_BAND_MT = "max-gdesk:mt-[max(0px,calc(0.75rem-var(--sw-consent-height,0px)))]";
+const CONSENT_BAND_LEAD = "max-gdesk:[@media(max-height:832px)]:order-first";
 
 function IncludedList({ planId, book }: { planId: PlanFamilyId; book: PlanPriceBook }) {
   void book;
@@ -60,7 +71,7 @@ function BandRow({ planId }: { planId: PlanFamilyId }) {
 }
 
 function FreePlanLink() {
-  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with {FREE_REFERRALS_PER_MONTH} free</Link>;
+  return <Link href="/explore" className={`${outlineButton} max-gdesk:px-1.5 max-gdesk:text-[12px]`}>Start with your first request free</Link>;
 }
 
 const freeCardSummary = z.object({
@@ -110,10 +121,10 @@ function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSale
     <section aria-label="Free" className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-2.5 gdesk:p-5">
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">Free</h2>
       <p className="mt-1 text-g-badge text-g-ink-2 gdesk:text-g-small">
-        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? "verified card required" : "no card needed"}
+        <span className="font-g-mono text-[15px] font-semibold text-g-ink">{money(0, book)}</span> / month · no card for your first request
       </p>
       <p className="mt-1.5 border-t border-g-hairline pt-1.5 text-g-badge text-g-ink-2">
-        {FREE_REFERRALS_PER_MONTH} free referrals every month.
+        Your first referral request is free.
       </p>
       <div className="mt-auto pt-2">
         {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? <FreePlanAction sales={sales} /> : <FreePlanLink />}
@@ -123,7 +134,7 @@ function FreePlanCard({ book, sales }: { book: PlanPriceBook; sales?: BandedSale
 }
 
 // Every plan price sits in one compact grid on phones (2 columns) and desktop (4 columns, D-477).
-function PlanCard({ planId, book, sales, earlyBirdEnabled }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales; earlyBirdEnabled: boolean }) {
+function PlanCard({ planId, book, sales, earlyBirdEnabled, lead }: { planId: PlanFamilyId; book: PlanPriceBook; sales?: BandedSales; earlyBirdEnabled: boolean; lead: boolean }) {
   const entry = PLAN_FAMILY.find(p => p.id === planId)!;
   const fee = planFeeMinor(planId, book);
   const isPopular = planId === "mid_to_senior";
@@ -131,7 +142,7 @@ function PlanCard({ planId, book, sales, earlyBirdEnabled }: { planId: PlanFamil
     <section
       aria-label={entry.label}
       data-featured={isPopular ? "true" : undefined}
-      className={`flex flex-col rounded-2xl bg-g-surface p-2.5 gdesk:p-5 ${isPopular ? "border-2 border-g-ink" : "border border-g-hairline"}`}
+      className={`flex flex-col rounded-2xl bg-g-surface p-2.5 gdesk:p-5 ${isPopular ? "border-2 border-g-ink" : "border border-g-hairline"}${lead ? ` ${CONSENT_BAND_LEAD}` : ""}`}
     >
       <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em] gdesk:text-[19px]">{entry.label}</h2>
       <p className="mt-1 text-g-small text-g-ink-2">
@@ -194,12 +205,17 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
     return () => { el.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
   }, []);
   void cmpCanScrollRight;
+  const consentBanded = useConsentBand();
+  const primaryTarget = bandedPrimaryTarget(sales);
+  // While the notice is open on a short phone the page's primary plan card leads the grid; the
+  // off-state / unavailable offer carries its commit on the featured Mid to Senior card.
+  const leadPlanId = consentBanded ? (primaryTarget === null ? "mid_to_senior" : primaryTarget) : null;
   const howId = useId();
   const [howOpen, setHowOpen] = useState(false);
   const maxDiscount = VOLUME_DISCOUNTS[VOLUME_DISCOUNTS.length - 1];
-  const planIntroduction = `Every account starts with ${FREE_ALLOWANCE_EVERY_MONTH}. Plans add monthly referrals inside a band of referrer levels.`;
+  const planIntroduction = `${FREE_ALLOWANCE_LINE} Plans add monthly referrals inside a band of referrer levels.`;
   return (
-    <div className="mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12">
+    <div className={`mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12 ${CONSENT_BAND_PT} ${CONSENT_BAND_PB}`}>
       {earlyBirdEnabled && !offerHighlight ? (
         <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-badge font-medium text-g-ink-2">
           <span className="rounded-g-control bg-g-ink px-1.5 py-0.5 font-g-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-g-surface">Beta</span>
@@ -218,7 +234,7 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
           </details>
         </section>
       ) : null}
-      <div className="mt-3">
+      <div className={`mt-3 ${CONSENT_BAND_MT}`}>
         <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
         <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit mt-1 inline-flex font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How plans work</button>
       </div>
@@ -250,12 +266,12 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
         </section>
       </div>
       <OfferError sales={sales} />
-      <div className="mt-3 grid grid-cols-2 gap-2 gdesk:mt-6 min-[1024px]:grid-cols-4">
+      <div className={`mt-3 grid grid-cols-2 gap-2 gdesk:mt-6 min-[1024px]:grid-cols-4 ${CONSENT_BAND_MT}`}>
         <FreePlanCard book={book} sales={sales} />
-        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} earlyBirdEnabled={earlyBirdEnabled} />)}
+        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} earlyBirdEnabled={earlyBirdEnabled} lead={leadPlanId === plan.id} />)}
       </div>
       <TopUpTable book={book} />
-      <BandedExtraReferrals sales={sales} primary={bandedPrimaryTarget(sales) === "referrals"} />
+      <BandedExtraReferrals sales={sales} primary={primaryTarget === "referrals"} />
     </div>
   );
 }

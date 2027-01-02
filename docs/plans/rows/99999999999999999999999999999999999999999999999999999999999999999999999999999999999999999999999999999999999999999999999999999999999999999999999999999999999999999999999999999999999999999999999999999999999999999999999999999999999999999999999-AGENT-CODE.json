@@ -1,0 +1,25 @@
+{
+  "id": "AGENT-CODE",
+  "title": "Every /api/agent/v1/* error answer is a prose `error` sentence with no machine-readable `code`, though D-443's Act pass requires 'errors and limits are machine-readable: a code and a plain message, with Retry-After on 429': 254 routes have 1,239 `json({ error: ... })` responses and only 28 carry a code, agentGuard (server/seekerAgentRoutes.ts:2296) answers `{ error: auth.error }`, paymentLimit (:2266) answers `{ error: AGENT_ERROR.rateLimited }` and 285 AGENT_ERROR prose keys (shared/seekerAgents.ts:1859) have no code - add one shared stable-code vocabulary and a `code` beside every agent error sentence keeping all statuses, sentences and limits, document the `{ code, error }` envelope and codes in llms.txt and llms-full.txt, red-first (D-443, D-153, D-437, D-434, D-200, D-085, D-515)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/AGENT-CODE.md",
+  "tier": 2,
+  "lane": "agent-code",
+  "branch": "agent/queue/agent-code",
+  "status": "done",
+  "syncedTo": "D-999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/seekerAgentRoutes.ts",
+    "shared/seekerAgents.ts",
+    "server/agentGrantAuth.ts",
+    "server/seekerAgentErrorCodes.test.ts",
+    "client/public/llms.txt",
+    "client/public/llms-full.txt",
+    "scripts/llmsTxt.test.ts",
+    "docs/plans/AGENT-CODE.md",
+    "docs/plans/rows/99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-AGENT-CODE.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, agent readiness focus, D-443 Act half), 2 Jan 2027, origin/main ddfb69071d; live API 9e48ba8ca3d6118a57edf87ad56aaa3045909e5a, live web 9b6772e01876c95b4d0956d4451a5ba2d9d56756; code, contracts, briefs, tests and live probes read. Evidence: docs/AGENT_READY.md:20 requires 'errors and limits are machine-readable: a code and a plain message, with Retry-After on 429'. Live probes 2 Jan 2027T04:10Z: GET /api/agent/v1/me with no key answers 401 {\"error\":\"This agent key is not valid\"} (no code); the same call with a well-formed unknown swa_ key answers the identical body; GET /api/agent/v1/events and POST /api/agent/v1/requests/1/withdraw with no key answer the same body. Code: server/seekerAgentRoutes.ts has 254 /api/agent/v1/* routes and 1,239 json({ error: ... }) response sites, and only 28 JSON error responses carry a code; AGENT_ERROR (shared/seekerAgents.ts:1859) has 285 distinct prose keys at 551 error: AGENT_ERROR.* sites with no code beside them; agentGuard (:2292-2301) answers :2296 noStore(res).status(auth.status).json({ error: auth.error }) and server/agentGrantAuth.ts:83-85 returns revoked/expired/paused/badKey/scope as sentences; paymentLimit (:2266) answers 429 {\"error\": AGENT_ERROR.rateLimited} (express-rate-limit still sets Retry-After because standardHeaders: 'draft-7' is passed, verified in node_modules/express-rate-limit/dist/index.cjs). The { code, error } shape already exists on newer routes (:2357, :2712, :2735, :3732-3739, :3900, :8426, :11780) and llms.txt documents the handoff body. Not covered (origin/main ddfb69071d; rows, decisions and every open PR's files read): AGENT-route-error-detail (done, 5xx captureServerError logging), AGENT-LLMS-TRUTH (open PR #8085, person-only sentence), AGENT-ACT-* (missing routes) and AGENT-READ-* (Read half); no row, decision or open PR names agent error codes. Fix per packet docs/plans/AGENT-CODE.md: add one shared AGENT_ERROR_CODE map and agentErrorBody helper in shared/seekerAgents.ts, put code on agentGuard, paymentLimit, the disabled 404 and every route error response keeping statuses, sentences, headers and limits unchanged, fold existing ad-hoc codes into the same vocabulary without renaming one, red-first server/seekerAgentErrorCodes.test.ts (missing vs unknown key, revoked/expired/paused/scope, 429 with Retry-After, disabled 404, route errors, source/contract check that no agent error response is bare json({ error }) without a code), document the { code, error } envelope and code list in client/public/llms.txt and llms-full.txt pinned by scripts/llmsTxt.test.ts; out of scope: routes, scopes, grants, payment paths, block rules, rate limits, statuses, sentences, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy text, legal text, ranking order, person-facing screens. Packet docs/plans/AGENT-CODE.md."
+}

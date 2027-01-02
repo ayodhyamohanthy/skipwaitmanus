@@ -40,8 +40,13 @@ vi.mock("@/pages/goal/pageTitle", () => ({ useGoalPageTitle: () => undefined }))
 const BAND = "var(--sw-consent-height,0px)";
 /** The reserving line every sibling band cell carries: scroll margin that clears the card. */
 const BAND_SCROLL = `scroll-mb-[calc(0.75rem+${BAND})]`;
-/** The reserve itself: bottom padding equal to the space the card covers. */
-const BAND_PAD = `pb-[${BAND}]`;
+/** The reserve itself: the frame's own bottom padding plus the space the card covers, so a 0px band is today's pad. */
+const COMPACT_BAND_PAD = `pb-[calc(1rem+${BAND})]`;
+const REGULAR_BAND_PAD = `pb-[calc(4rem+${BAND})]`;
+/** The shape that replaced the frame's pad with the bare band: 16px (compact) and 64px (regular) lost on a returning phone. */
+const BARE_BAND_PAD = `max-gdesk:pb-[${BAND}]`;
+/** Any bottom padding that carries the band, whatever its base. */
+const ANY_BAND_PAD = /pb-\[[^\]]*--sw-consent-height/;
 /** Top spacing that collapses by the band, so a first-load control is lifted clear. */
 const BAND_LIFT = `max-gdesk:pt-[max(0px,calc(1rem-${BAND}))]`;
 /** The pin, present only while a notice covers the screen. */
@@ -78,7 +83,10 @@ describe("REFER-signin-consent-band: the goal sign-in frame pays the published b
     const main = frameMain(document.querySelector('[data-skipwait-screen="sign-in"]'));
     expect(main).toBeTruthy();
     expect(classesOf(main)).toContain(BAND_LIFT);
-    expect(classesOf(main)).toContain(`max-gdesk:${BAND_PAD}`);
+    // At a 0px band the phone reserve is the frame's own pb-4 (1rem), so a returning visitor's page is unchanged.
+    expect(classesOf(main)).toContain("pb-4");
+    expect(classesOf(main)).toContain(`max-gdesk:${COMPACT_BAND_PAD}`);
+    expect(classesOf(main)).not.toContain(BARE_BAND_PAD);
     expect(classesOf(main)).toContain(`max-gdesk:${BAND_SCROLL}`);
   });
 
@@ -93,7 +101,9 @@ describe("REFER-signin-consent-band: the goal sign-in frame pays the published b
     // The desktop padding (pb-16 pt-8 gdesk:pt-14) stays byte-identical; the band is phone-only.
     expect(classesOf(main)).toContain("pb-16");
     expect(classesOf(main)).toContain("pt-8");
-    expect(classesOf(main)).toContain(`max-gdesk:${BAND_PAD}`);
+    // At a 0px band the phone reserve is the frame's own pb-16 (4rem): measured, the bare band dropped it to 0px.
+    expect(classesOf(main)).toContain(`max-gdesk:${REGULAR_BAND_PAD}`);
+    expect(classesOf(main)).not.toContain(BARE_BAND_PAD);
     expect(classesOf(main)).toContain(`max-gdesk:${BAND_SCROLL}`);
   });
 });
@@ -180,7 +190,7 @@ describe("REFER-signin-consent-band: the reserve is never on the pinned box", ()
     }
     expect(docks.length).toBeGreaterThanOrEqual(3);
     for (const dock of docks) {
-      expect(classesOf(dock)).not.toContain(`max-gdesk:${BAND_PAD}`);
+      expect(classesOf(dock)).not.toMatch(ANY_BAND_PAD);
       expect(dock.children.length).toBeGreaterThanOrEqual(1);
     }
   });

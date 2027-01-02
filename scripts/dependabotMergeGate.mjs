@@ -12,6 +12,10 @@ import { MERGE_TREE, mergeTreeVerdict } from "./mergeTreeGate.mjs";
 
 export const DEPENDABOT_LOGIN = "dependabot[bot]";
 export const DEPENDABOT_LABEL = "dependabot-automerge";
+/** Written by the decide step when a group carries a runtime dependency: the journey job becomes required. */
+export const NEEDS_JOURNEY_LABEL = "dependabot-needs-journey";
+/** The CI job that runs the journeys on a pull request. Required only for the label above. */
+export const JOURNEY_JOB = "e2e journeys";
 
 /**
  * `pull` is GitHub's pull object; `tip` is main's current tip; `checks` are the check runs on the pull request's
@@ -35,7 +39,11 @@ export function dependabotMergeDecision({ pull, tip, checks = [], suiteChecks = 
   if (!requiredNames.some(name => names.has(name))) {
     return { act: false, verdict: null, reason: "this suite carries none of the required jobs", head };
   }
-  const verdict = mergeTreeVerdict({ pull, tip, checks, required });
+  // DEPENDABOT-group-journey (owner, 1 Jan 2027): a group carrying a runtime dependency merges as one change, so its
+  // journeys are required on the merge tree as well. The label is the record of that decision; without it the
+  // required set is exactly what it was, so a devDependency group stays as cheap as it is today.
+  const treeRequired = labels.includes(NEEDS_JOURNEY_LABEL) ? [...requiredNames, JOURNEY_JOB] : required;
+  const verdict = mergeTreeVerdict({ pull, tip, checks, required: treeRequired });
   // Guard 4 is the merge itself: the caller passes --match-head-commit, so a head that moved between this read
   // and the merge fails the merge instead of landing a tree nobody checked.
   return { act: verdict.verdict === MERGE_TREE.TESTED, ...verdict, head };

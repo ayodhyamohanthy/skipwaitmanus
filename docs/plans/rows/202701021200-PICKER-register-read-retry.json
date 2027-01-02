@@ -1,0 +1,20 @@
+{
+  "id": "PICKER-register-read-retry",
+  "title": "P0: a transient decision-file read failure stops every claim as a false 'decision file is missing': readDecisionRegister (scripts/next-task.mjs:641-656) reads each name from the same commit's git ls-tree with tryGit('show'), whose nullableBoundedGitReader turns any spawn error, non-zero exit or timeout into null (scripts/provenanceGitOutput.mjs:91-100), and line 651 throws '<name> is missing on <commit>; the picker cannot tell which decision is newest' so state() exits 1 with 'fix the register before any work is picked'; on 2 Jan 2027 two consecutive claims on the zd0101 clone under load stopped on docs/decisions/D-1510.md (main 9b6772e018) and docs/decisions/D-1252.md (main 96c8ea56c0), both listed and readable by git show immediately after, and an 890-file sequential read then succeeded 890/890; retry the read and never report an unreadable just-listed file as missing (D-470, D-324, D-202, D-085, D-515)",
+  "row": "PICKER",
+  "packet": "docs/plans/PICKER-register-read-retry.md",
+  "tier": 2,
+  "lane": "picker-register-read-retry",
+  "branch": "agent/queue/picker-register-read-retry",
+  "status": "done",
+  "syncedTo": "D-202701021200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "D-212",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskDecisionReadRetry.test.ts",
+    "docs/plans/PICKER-register-read-retry.md",
+    "docs/plans/rows/202701021200-PICKER-register-read-retry.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in — the picker claim path, found during the agent-readiness review), 2 Jan 2027, origin/main 1be44d66d8; code read and two picker runs observed on the zd0101 clone. Evidence: node scripts/next-task.mjs --claim \"DeepSeek V4.1 Flash 1214\" stopped twice in a row (~08:45-08:55 IST, load average ~34, 1,334 processes) with `next-task: docs/decisions/D-1510.md is missing on 9b6772e01876c95b4d0956d4451a5ba2d9d56756; the picker cannot tell which decision is newest; fix the register before any work is picked` and then `docs/decisions/D-1252.md is missing on 96c8ea56c07b66a27cf7c99e7eac63a51c54f104; ...`; git ls-tree listed both files on those commits, git show printed D-1510.md (10,651 bytes) and D-1252.md (6,538 bytes) immediately afterwards, git cat-file -e succeeded, and a sequential loop over all 890 docs/decisions/*.md files on origin/main 0577fc5d9e returned 890 ok, 0 failures; the third and fourth picker runs completed. Code: scripts/next-task.mjs:641-656 readDecisionRegister takes names from ls-tree and per file calls tryGit(\"show\", commit:name), which is nullableBoundedGitReader (scripts/provenanceGitOutput.mjs:91-100: any spawnSync error, non-zero exit or 120 s timeout becomes null), and :651 throws '<name> is missing on <commit>' so state() (:1837) exits 1 with 'fix the register before any work is picked'. Fix: retry a null read for a just-listed file a bounded number of times before stopping, report a persistent failure as 'could not be read' (never 'missing'/'fix the register'), keep real missing/malformed register stops, red-first tests in scripts/nextTaskDecisionReadRetry.test.ts. Not covered (2 Jan 2027, rows, decisions, issues and open PR files checked): old issues #2355/#2320/#2317 are saturation/disk reports, not this misclassified read; no row, decision or open PR names a retry or the misreport."
+}

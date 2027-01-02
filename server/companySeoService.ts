@@ -79,6 +79,13 @@ export type CompanySeoServiceDeps = {
   now?: () => number;
   answerWaitMs?: number;
   coldWorldwidePerMinute?: number;
+  /**
+   * COLD-company-seo-slug (owner, 2 Jan 2027): one company by slug, for a process that has no directory view yet.
+   * Optional: without it an unreadable directory stays unreadable.
+   */
+  loadSlugCompany?: (slug: string) => Promise<CompanySeoDirectoryCompany | null>;
+  /** The company a retired slug now belongs to (companySlugAliases), so a renamed company's old address redirects. */
+  loadRetiredSlug?: (slug: string) => Promise<string | undefined>;
   record?: (event: CompanySeoEvent) => void;
 };
 
@@ -119,8 +126,13 @@ export function documentFromSnapshot(snapshot: CompanySeoStoredSnapshot, presenc
   return parsed.success ? parsed.data : null;
 }
 
-export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanySeoEvidence, nowMs: number): CompanySeoSnapshotInput {
-  const generated = Math.max(nowMs, evidence.checkedAtMs);
+export function snapshotInputOf(identity: CompanySeoIdentity, evidence: CompanySeoEvidence, nowMs: number, staleEvidence = false): CompanySeoSnapshotInput {
+  // COMPANY-seo-stale-listings (owner, 2 Jan 2027): a copy built from stored jobs that could not be re-checked is
+  // generated as of its own source check, not as of now. That is what ends its validity when the six hours from that
+  // check ran out, so the read path serves it as a marked stale copy instead of as current listings. `Math.max(nowMs,
+  // checkedAtMs)` would put the validity before the generation and the document schema rejects that
+  // (shared/companySeo.ts:303: "expires <= generated").
+  const generated = staleEvidence ? Math.min(nowMs, evidence.checkedAtMs) : Math.max(nowMs, evidence.checkedAtMs);
   return {
     version: 1, state: evidence.state, identity, canonicalPath: canonicalOf(identity), name: evidence.name, officialWebsite: evidence.officialWebsite,
     jobs: evidence.jobs, sources: evidence.sources, checkedAt: iso(evidence.checkedAtMs), total: evidence.total, truncated: evidence.truncated,
@@ -178,15 +190,25 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       return current !== null && sameIdentity(current.identity, target.identity)
         && (target.kind !== "directory" || (current.kind === "directory" && current.company.id === target.company.id));
     };
-    if (isCurrent(await deps.loadDirectory())) return true;
+    try { if (isCurrent(await deps.loadDirectory())) return true; } catch { /* a process with no view yet still has rows */ }
     // P0-company-seo-still-current: a refresh started from a fresh directory read must not be marked superseded by
     // the cached view that missed the newly listed company in the first place.
-    if (!deps.loadDirectoryFresh) return false;
-    try {
-      return isCurrent(await deps.loadDirectoryFresh());
-    } catch {
-      return false;
+    if (deps.loadDirectoryFresh) {
+      try { if (isCurrent(await deps.loadDirectoryFresh())) return true; } catch { /* same: fall through to the row */ }
     }
+    // COLD-company-seo-slug (owner, 2 Jan 2027): on a process that has not read the directory, both reads above throw
+    // and every refresh was therefore "superseded" - a renamed company could never republish while cold. Identity is
+    // the row, not the view built from it, so the same by-slug read that answered the lookup proves it here too.
+    if (target.kind === "directory" && deps.loadSlugCompany) {
+      try {
+        const current = await deps.loadSlugCompany(target.identity.slug);
+        return current !== null && current.status === "listed"
+          && current.id === target.company.id && current.primaryDomain === target.identity.domain;
+      } catch {
+        return false;
+      }
+    }
+    return false;
   }
 
   /**
@@ -216,7 +238,7 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     if (!(await stillCurrent(target))) return { result: "superseded" };
     return { result: await deps.store.upsertSuccessful({
       domain, generation: token, companyId: target.kind === "directory" ? target.company.id : null,
-      payload: snapshotInputOf(target.identity, outcome.evidence, now()), nowMs: now(),
+      payload: snapshotInputOf(target.identity, outcome.evidence, now(), outcome.staleEvidence === true), nowMs: now(),
     }) };
   }
 
@@ -356,12 +378,55 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
     return { kind: "document", status, document: unavailableDocument(target.identity, name, presence, demand, nowMs, lastFailureReason.get(target.identity.domain)) };
   }
 
+  /**
+   * COLD-company-seo-slug (owner, 2 Jan 2027): a process that has just started has no directory view, and reading
+   * the whole directory to answer one slug is the slow read behind the directory 503s - the same two full reads
+   * that took 2.3 s for a 117-byte answer on /api/company-referrals/access before loadIdentities existed. This
+   * answers from the same rows through one indexed read per table and hands the result to the same answerFor every
+   * warm lookup uses, so the document is not built a second way. It never invents identity: no row, or a hidden
+   * one, and the caller keeps the answer it had. A retired slug answers the 308 the warm path answers, not a 404,
+   * because a rename must not leave an address Google indexes pointing at nothing.
+   */
+  async function coldLookup(lookup: CompanySeoLookup, clientKey: string | undefined): Promise<CompanySeoAnswer | null> {
+    if (lookup.kind !== "directory" || !deps.loadSlugCompany) return null;
+    const read = (slug: string) => deps.loadSlugCompany!(slug).catch(() => null);
+    const direct = await read(lookup.slug);
+    if (direct) {
+      if (direct.status !== "listed") {
+        record({ event: "lookup", outcome: "not_found", kind: "directory" });
+        return { kind: "document", status: 404, document: notFoundDocument(now()) };
+      }
+      return answerFor({ kind: "directory", identity: { kind: "directory", slug: direct.slug, domain: direct.primaryDomain }, company: direct }, clientKey);
+    }
+    return retiredRedirect(lookup.slug);
+  }
+
+  /**
+   * RENAME-company-slug (owner, 2 Jan 2027): a slug is an address Google indexes, and a rename that leaves the old
+   * address answering 404 costs a page. `companySlugAliases` is written by the rename migrations (0149 renamed 102,
+   * 0151 another 20); until now only /explore's own 301 read it, so the API answered 404 for an address the site
+   * still redirected. Both doors answer the 308 here, warm and cold, and a company that is no longer listed is not
+   * redirected to: the alias is a trail to a page, never a claim that the page exists.
+   */
+  async function retiredRedirect(slug: string, view?: CompanySeoDirectoryView): Promise<CompanySeoAnswer | null> {
+    if (!deps.loadRetiredSlug) return null;
+    const current = await deps.loadRetiredSlug(slug).catch(() => undefined);
+    if (!current || current === slug) return null;
+    const known = view?.bySlug.get(current) ?? (deps.loadSlugCompany ? await deps.loadSlugCompany(current).catch(() => null) : null);
+    if (!known || known.status !== "listed") return null;
+    record({ event: "lookup", outcome: "redirect", kind: "directory" });
+    return { kind: "redirect", location: companySeoRedirectPath({ kind: "directory", slug: known.slug, domain: known.primaryDomain }) };
+  }
+
   return {
     refresh,
 
     async lookup(lookup: CompanySeoLookup, clientKey?: string): Promise<CompanySeoAnswer> {
       let view: CompanySeoDirectoryView;
       try { view = await deps.loadDirectory(); } catch {
+        // The directory could not be read at all. One slug is still answerable from its own rows.
+        const cold = await coldLookup(lookup, clientKey).catch(() => null);
+        if (cold) return cold;
         record({ event: "lookup", outcome: "unreadable" });
         return { kind: "unreadable" };
       }
@@ -382,6 +447,8 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
         return { kind: "redirect", location: companySeoRedirectPath(resolution.identity) };
       }
       if (!target) {
+        const retired = lookup.kind === "directory" ? await retiredRedirect(lookup.slug, view) : null;
+        if (retired) return retired;
         record({ event: "lookup", outcome: "not_found", kind: lookup.kind });
         return { kind: "document", status: 404, document: notFoundDocument(now()) };
       }

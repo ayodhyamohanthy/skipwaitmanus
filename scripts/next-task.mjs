@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
+  BRANCH_LOG_FORMAT, LAND_SLOT, decisionIdFromFileName, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueBranchHeadQuery, bugIssueFixEvidence, bugIssueOwnBranchPull, bugIssueTasks, parseBugIssueBranch, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, hasDeployedPath, markerOnlyOf, mergedBranchPullFact, postFixFailureOnRelease, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, fixMainMergesOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionFile, parseDecisionRegister, mergeDecisionRegister, parseMarker, gitOnlyMergedBranches, pickGitOnly, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody, reportMergePrNumber, reportMergeSha, documentationOnly,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { readRowRegisterAt } from "./rowRegister.mjs";
@@ -510,14 +510,15 @@ export const WORKTREE_RECLAIM_INTERVAL_MS = 60 * 60 * 1000;
  * handing out work because cleanup errored is worse than a full disk.
  *
  * The 24-hour idle guard is the safety, not the reachability check: reachability misses squash-merged heads, and squash
- * is how everything lands in this repository.
+ * is how everything lands in this repository. With `--github` the sweep also removes a worktree whose HEAD belongs to a
+ * merged pull request, and it degrades to the ancestry check when no token is available.
  */
 export function reclaimIdleWorktrees({
   commonDir = commonDirOf(),
   now = Date.now(),
   // stdio ignored and a short timeout: the sweep's own output must never join the picker's, which the CLI output-drain
   // tests compare byte for byte, and a sweep that hangs must not hold a pick.
-  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
+  run = () => spawnSync(process.execPath, [fileURLToPath(new URL("./sync-tidy.mjs", import.meta.url)), "--apply", "--idle-hours", "24", "--github"], { stdio: "ignore", timeout: 20_000, env: GIT_ENV }),
   log = console.log,
   err = console.error,
   harness = Boolean(process.env.VITEST || process.env.NODE_ENV === "test"),
@@ -637,7 +638,26 @@ const scopeOfPick = pick => {
  * D-202 + decisions files (docs/decisions/README.md, 22 Dec 2026): the register is the table rows in
  * docs/DECISIONS.md plus the moved docs/decisions/D-<id>.md files, read from the same pinned commit and merged
  * in id order. A malformed row or file stops the picker; it never guesses which entry is real.
+ *
+ * PICKER-register-read-retry: a name taken from this commit's own `ls-tree` cannot be missing on it, so a
+ * `git show` that returns null (spawn error, non-zero exit or timeout) is a failed read and is retried a
+ * bounded number of times. A persistent failure is reported as a read failure, never as a missing entry.
  */
+export const DECISION_FILE_READ_ATTEMPTS = 3;
+const DECISION_FILE_READ_RETRY_DELAY_MS = 250;
+
+class DecisionReadFailure extends Error {}
+
+/** Reads one listed decision file at the pinned commit, retrying a failed read before giving up. */
+function readDecisionFileText(commit, name) {
+  for (let attempt = 1; attempt <= DECISION_FILE_READ_ATTEMPTS; attempt += 1) {
+    const text = tryGit("show", `${commit}:${name}`);
+    if (text !== null) return text;
+    if (attempt < DECISION_FILE_READ_ATTEMPTS) sleepSync(DECISION_FILE_READ_RETRY_DELAY_MS * attempt);
+  }
+  return null;
+}
+
 function readDecisionRegister(commit) {
   const tableRaw = tryGit("show", `${commit}:${REGISTER}`);
   if (tableRaw === null) return null;
@@ -645,9 +665,10 @@ function readDecisionRegister(commit) {
   const names = tryGit("ls-tree", "-r", "--name-only", commit, "docs/decisions");
   if (names) {
     for (const name of names.split("\n").map(line => line.trim()).filter(Boolean)) {
-      if (!/^docs\/decisions\/D-\d+\.md$/.test(name)) continue;
-      const text = tryGit("show", `${commit}:${name}`);
-      if (text === null) throw new Error(`${name} is missing on ${commit}; the picker cannot tell which decision is newest`);
+      // BUG-7994: D-<id>.md, or D-z<base36>.md once the decimal name passes 255 bytes.
+      if (!name.startsWith("docs/decisions/") || name.slice("docs/decisions/".length).includes("/") || decisionIdFromFileName(name.slice("docs/decisions/".length)) === null) continue;
+      const text = readDecisionFileText(commit, name);
+      if (text === null) throw new DecisionReadFailure(`${name} on ${commit} could not be read after ${DECISION_FILE_READ_ATTEMPTS} attempts; the picker cannot tell which decision is newest`);
       entries.push(parseDecisionFile(text));
     }
   }
@@ -1833,7 +1854,10 @@ async function state({ withRelease = false } = {}) {
   // D-202: the decision register is read with the list, from the same pinned commit, and an unreadable
   // register stops the picker: a guess at which decision is newest would hand out stale work.
   let register;
-  try { register = readDecisionRegister(listCommit); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  try { register = readDecisionRegister(listCommit); } catch (e) {
+    // PICKER-register-read-retry: a read failure says so; only a malformed register tells anyone to fix it.
+    fail(e instanceof DecisionReadFailure ? e.message : `${e.message}; fix the register before any work is picked`);
+  }
   if (!register) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${ROWS} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
@@ -2304,7 +2328,7 @@ async function runCommand(args) {
     // main's CI re-runs is not handed out twice.
     const pick = neverIdle(
       pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, fixMainMerges, ...(args.task ? { only: args.task } : {}) }),
-      { claimant: who, only: args.task },
+      { claimant: who, only: args.task, now },
     );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).

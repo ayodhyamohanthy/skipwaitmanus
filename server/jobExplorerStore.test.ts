@@ -910,6 +910,43 @@ describe("job explorer store", () => {
     expect(project.execute).toHaveBeenCalledTimes(6);
   });
 
+  it("SEARCH-manger-typo: sales manger corrects over the two literal typo titles", async () => {
+    const typoRow = { ...row(1), companySlug: "paytm", companyName: "Paytm", title: "Area Sales Manger" };
+    const managerRow = { ...row(2), companySlug: "acme", companyName: "Acme", title: "Sales Manager" };
+    const replies = [
+      ...aggregateReplies(2), [[typoRow], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(829), [[managerRow], []],
+    ];
+    const { store, execute } = storeWithReplies(replies);
+    const result = await store.results(jobsResultsQuerySchema.parse({ q: "sales manger" }));
+    expect(result.correctedQuery).toBe("sales manager");
+    expect(result.total).toBe(829);
+    expect(result.jobs[0]?.title).toBe("Sales Manager");
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(execute).toHaveBeenCalledTimes(13);
+    const correctedParams = render(execute.mock.calls[7]![0] as SQL).params.join(" ").toLowerCase();
+    expect(correctedParams).toContain("sales");
+    expect(correctedParams).toContain("manager");
+  });
+
+  it("SEARCH-manger-typo: a literal answer not smaller than the corrected one stays literal", async () => {
+    const typoRow = { ...row(1), companySlug: "paytm", companyName: "Paytm", title: "Area Sales Manger" };
+    const managerRow = { ...row(2), companySlug: "acme", companyName: "Acme", title: "Sales Manager" };
+    const replies = [
+      ...aggregateReplies(5), [[typoRow], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(2), [[managerRow], []],
+    ];
+    const { store, execute } = storeWithReplies(replies);
+    const result = await store.results(jobsResultsQuerySchema.parse({ q: "sales manger" }));
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.total).toBe(5);
+    expect(result.jobs[0]?.title).toBe("Area Sales Manger");
+    expect(execute).toHaveBeenCalledTimes(13);
+  });
+
   it("SEARCH-role-typos: stirpe enginer corrects both the company and the role word", async () => {
     const stripeRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
     const replies = [

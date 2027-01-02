@@ -147,7 +147,7 @@ describe("agent referrer Slack webhook switches and unavailable store (D-443 (2)
     const off = makeApp({ enabled: false });
     for (const res of [await getRequest(off.app), await putRequest(off.app), await deleteRequest(off.app)]) {
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     }
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
@@ -161,7 +161,7 @@ describe("agent referrer Slack webhook switches and unavailable store (D-443 (2)
     const app = makeApp({ grant: grantFor({ canSend: true }), noDep: true });
     for (const res of [await getRequest(app.app), await putRequest(app.app), await deleteRequest(app.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_slack_webhook_unavailable"});
     }
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_read", outcome: "failure", userId: 7, grantId: 1 }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_connect", outcome: "failure", userId: 7, grantId: 1 }));
@@ -172,25 +172,25 @@ describe("agent referrer Slack webhook switches and unavailable store (D-443 (2)
     const accessFail = makeApp({ grant: grantFor({ canSend: true }), accessError: new Error("Database unavailable") });
     const readRes = await getRequest(accessFail.app);
     expect(readRes.status).toBe(503);
-    expect(readRes.body).toEqual({ error: UNAVAILABLE });
+    expect(readRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_slack_webhook_unavailable"});
     expect(accessFail.status).not.toHaveBeenCalled();
 
     const statusFail = makeApp({ statusError: new Error("Database unavailable") });
     const statusRes = await getRequest(statusFail.app);
     expect(statusRes.status).toBe(503);
-    expect(statusRes.body).toEqual({ error: UNAVAILABLE });
+    expect(statusRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_slack_webhook_unavailable"});
     expect(statusFail.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_read", outcome: "failure", userId: 7, grantId: 1 }));
 
     const connectFail = makeApp({ grant: grantFor({ canSend: true }), connectError: new Error("Database unavailable") });
     const connectRes = await putRequest(connectFail.app);
     expect(connectRes.status).toBe(503);
-    expect(connectRes.body).toEqual({ error: UNAVAILABLE });
+    expect(connectRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_slack_webhook_unavailable"});
     expect(connectFail.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_connect", outcome: "failure", userId: 7, grantId: 1 }));
 
     const disconnectFail = makeApp({ grant: grantFor({ canSend: true }), disconnectError: new Error("Database unavailable") });
     const disconnectRes = await deleteRequest(disconnectFail.app);
     expect(disconnectRes.status).toBe(503);
-    expect(disconnectRes.body).toEqual({ error: UNAVAILABLE });
+    expect(disconnectRes.body).toEqual({ error: UNAVAILABLE, code: "referrer_slack_webhook_unavailable"});
     expect(disconnectFail.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_disconnect", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -226,7 +226,7 @@ describe("agent referrer Slack webhook auth refusals (D-443 (2), D-430000)", () 
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await getRequest(app.app)).status).toBe(200);
     const over = await getRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with the plain rate sentence once the route's 30-a-minute limit is spent", async () => {
@@ -234,7 +234,7 @@ describe("agent referrer Slack webhook auth refusals (D-443 (2), D-430000)", () 
     for (let i = 0; i < 30; i += 1) expect((await getRequest(app.app)).status).toBe(200);
     const over = await getRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -278,7 +278,7 @@ describe("PUT /api/agent/v1/referrer/slack-webhook (D-443 (2), D-430000)", () =>
       const res = await putRequest(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookScope });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookScope, code: "referrer_slack_webhook_scope"});
       expect(app.connect).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_connect", outcome: "denied", userId: 7, grantId: 1 }));
     }
@@ -314,7 +314,7 @@ describe("PUT /api/agent/v1/referrer/slack-webhook (D-443 (2), D-430000)", () =>
       const res = await putRequest(app.app, body);
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: INVALID_URL_MESSAGE });
+      expect(res.body).toEqual({ error: INVALID_URL_MESSAGE, code: "invalid_slack_webhook"});
       expect(app.connect).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_connect", outcome: "denied", userId: 7, grantId: 1 }));
     }
@@ -326,7 +326,7 @@ describe("DELETE /api/agent/v1/referrer/slack-webhook (D-443 (2), D-430000)", ()
     const app = makeApp({ grant: grantFor({ canLookup: true, canDraft: true, canSend: false }) });
     const res = await deleteRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookScope, code: "referrer_slack_webhook_scope"});
     expect(app.disconnect).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.referrer_slack_webhook_disconnect", outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -351,7 +351,7 @@ describe("verified work email on all three routes (D-443 (2), D-430000)", () => 
     for (const res of [await getRequest(app.app), await putRequest(app.app), await deleteRequest(app.app)]) {
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookUnverified });
+      expect(res.body).toEqual({ error: AGENT_ERROR.referrerSlackWebhookUnverified, code: "referrer_slack_webhook_unverified"});
     }
     expect(app.access).toHaveBeenCalledTimes(3);
     expect(app.access).toHaveBeenCalledWith(7);

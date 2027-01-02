@@ -18,6 +18,7 @@ import { createFeedbackStatusStore } from "../feedbackStatusStore";
 import { createFeedbackScreenshotStore } from "../feedbackScreenshotStore";
 import { configuredFeedbackR2Provider } from "../feedbackScreenshotR2";
 import { getDb } from "../db";
+import { poolBusyRefusalFacts } from "../db";
 
 initServerSentry();
 if (process.env.NODE_ENV !== "production") {
@@ -66,6 +67,7 @@ import { getSignupAttributionSplit } from "../signupAttribution";
 import { sql } from "drizzle-orm";
 import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
+import { restUncheckedSessionAs503 } from "./restSessionUnavailable";
 import { serveStatic, setupVite } from "./vite";
 import { registerFlagsRoute } from "../flagsRoute";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
@@ -208,6 +210,7 @@ import { registerPasswordAuthRoutes } from "./passwordAuthRoutes";
 import { apiTiming } from "./apiTiming";
 import { getLastReconcileAttempt, getLastReconcileError, getLastReconcileResults, isServingReady, startSchemaReconcileRecovery } from "../schemaReconcile";
 import { registerHealthRoutes } from "../healthRoutes";
+import { aiProviderStatus, lastAiFailureRecord, reportAiUnconfigured } from "./modelRouter";
 import { schemaValidatingGate } from "../schemaValidatingGate";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { AssistantPlanRequiredError } from "../planGates";
@@ -257,6 +260,8 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
+  // BUG-7986: a REST route whose session read could not be checked answers the retryable 503, not a 401 "signed out".
+  app.use(restUncheckedSessionAs503);
   // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
   // Server-Timing on /api answers (never on /api/auth/*) and a slow-answer log line: server/_core/apiTiming.ts.
   // PERF-api-transport (30 Dec 2026): mounted before the route registrations below, not after them. It used to sit
@@ -374,7 +379,11 @@ async function pingDatabaseRoundTrip() {
   }
 }
 
-registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:pingDatabaseRoundTrip,productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
+// AI-UNCONFIGURED-LOUD (owner, 1 Jan 2027): say it at boot, once, naming what is missing. A deployment that answers
+// every AI surface from a fallback is broken configuration, and a broken deployment should not be quiet.
+reportAiUnconfigured();
+
+registerHealthRoutes(app,{aiProvider:()=>aiProviderStatus().configured?"configured":"unconfigured",aiFailure:()=>lastAiFailureRecord(),poolBusy:poolBusyRefusalFacts,resolveIdentity,commitSha:async()=>{try{return(await readFile("commit-sha.txt","utf8")).trim()}catch{return""}},isReady:isServingReady,lastError:getLastReconcileError,lastAttempt:getLastReconcileAttempt,dbPing:pingDatabaseRoundTrip,productProbe:async()=>{const t0=Date.now();const rows=await listCompanyDirectory();const directoryMs=Date.now()-t0;const slug=Array.isArray(rows)?rows[0]?.slug:undefined;const t1=Date.now();if(slug)await getCompanyDirectoryEntry(slug);return{directoryMs,pageMs:Date.now()-t1}}});
 
 
   // DEPLOY-validating-503 (28 Dec 2026): while boot's schema validation is still being retried, product routes
@@ -724,8 +733,8 @@ registerHealthRoutes(app,{resolveIdentity,commitSha:async()=>{try{return(await r
       if (!result.ok) return { ok: false, status: result.status, error: result.error };
       const principal = result.principal;
       return principal.kind === "grant"
-        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft } }
-        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false } };
+        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft, canSend: principal.canSend } }
+        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false, canSend: false } };
     },
     recordActivity: db.recordOperationalActivity,
   });

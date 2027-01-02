@@ -342,16 +342,62 @@ describe("company SEO directory read when the stored copy is too old to publish"
     expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
   });
 
-  it("still fails closed with stale_source when that one read returns null", async () => {
+  // COMPANY-seo-stale-listings (owner, 2 Jan 2027): the failed re-read now consults the stored jobs before giving up, so
+  // listJobs is called once on this path. With nothing stored the answer is unchanged: unavailable, stale_source.
+  it("still fails closed with stale_source when that one read returns null and nothing is stored", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => null });
     expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
-    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 1 });
   });
 
-  it("still fails closed with stale_source when that one read throws", async () => {
+  it("still fails closed with stale_source when that one read throws and nothing is stored", async () => {
     const { sources, calls } = sourcesWith({ readFresh: async () => { throw new Error("provider timeout"); } });
     expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
-    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 1 });
+  });
+
+  // COMPANY-seo-stale-listings (owner, 2 Jan 2027): a board that cannot be reached right now does not erase the jobs we
+  // hold. Inside the 24-hour stale bound those stored jobs are served, marked, and never as current listings.
+  it("serves the stored jobs as marked stale evidence when the board cannot be re-checked", async () => {
+    const { sources, calls } = sourcesWith({
+      readFresh: async () => null,
+      storedJobs: [{
+        id: 9, companyId: 3, sourceId: 7, externalId: "jr-9", title: "Staff Engineer", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://boards.greenhouse.io/cedarlabs/jobs/9",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", staleEvidence: true });
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({ state: "ready", total: 1, checkedAtMs: T0 - 7 * 60 * 60_000 });
+    expect(calls).toEqual({ readFresh: 1, listJobs: 1 });
+  });
+
+  it("refuses to serve stored jobs older than the stale bound", async () => {
+    const { sources } = sourcesWith({
+      source: storedSource({ lastFetchedAt: new Date(T0 - 25 * 60 * 60_000) }),
+      readFresh: async () => null,
+      storedJobs: [{
+        id: 9, companyId: 3, sourceId: 7, externalId: "jr-9", title: "Staff Engineer", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://boards.greenhouse.io/cedarlabs/jobs/9",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source", provider: "greenhouse" });
+  });
+
+  it("never serves stored jobs for a failing source, where the stored copy is not known to be good", async () => {
+    const { sources, calls } = sourcesWith({
+      source: storedSource({ status: "failing" }),
+      readFresh: async () => null,
+      storedJobs: [{
+        id: 9, companyId: 3, sourceId: 7, externalId: "jr-9", title: "Staff Engineer", rawLocation: null, locations: ["Remote"],
+        workMode: "remote", department: null, jobFunction: null, level: 5, applyUrl: "https://boards.greenhouse.io/cedarlabs/jobs/9",
+        snippet: "", publishedAt: new Date(T0 - 60_000).toISOString(), closedAt: null,
+      } as StoredCatalogJob],
+    });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "source_failing", provider: "greenhouse" });
+    expect(calls.listJobs).toBe(0);
   });
 
   it("never re-reads a board whose stored copy is still publishable", async () => {

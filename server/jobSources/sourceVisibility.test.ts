@@ -13,8 +13,8 @@ import { JOB_CATALOG_PER_ORG_REFRESH_MS } from "./cadence";
 const NOW = Date.parse("2026-12-31T08:00:00.000Z");
 const hours = (n: number) => n * 3_600_000;
 const row = (over: Partial<SourceVisibilityRow> = {}): SourceVisibilityRow => ({
-  id: 1, provider: "ashby", boardToken: "acme", status: "verified",
-  lastFetchedAt: new Date(NOW - hours(1)), updatedAt: new Date(NOW - hours(1)), lastCount: 12, ...over,
+  id: 1, companyId: 1, provider: "ashby", boardToken: "acme", status: "verified",
+  lastFetchedAt: new Date(NOW - hours(1)), updatedAt: new Date(NOW - hours(1)), lastCount: 12, consecutiveNotFound: 0, ...over,
 });
 
 describe("the clock each status answers to", () => {
@@ -124,7 +124,59 @@ describe("the job", () => {
 
   it("describes a row in one line a person can read", () => {
     const report = classifySourceVisibility([row({ status: "dead", lastFetchedAt: new Date(NOW - hours(50)), updatedAt: new Date(NOW - hours(50)) })], NOW);
-    expect(describeSourceVisibility(report.entries[0], NOW)).toBe("ashby acme (dead): last attempt 50h ago, due in 118h");
+    expect(describeSourceVisibility(report.entries[0], NOW))
+      .toBe("ashby acme (dead): last attempt 50h ago, due in 118h - company served from nowhere; board still answers, nothing on it");
+  });
+
+  it("says a row inside the grace is due, not overdue, so the sentence agrees with the count", () => {
+    const now = Date.UTC(2027, 0, 1, 7, 0, 0);
+    const row = { id: 9, companyId: 9, provider: "ashby", boardToken: "infinite", status: "dead" as const, lastFetchedAt: new Date(now - 7 * 24 * 3_600_000 - 5 * 60_000), updatedAt: new Date(now - 7 * 24 * 3_600_000 - 5 * 60_000), lastCount: 3, consecutiveNotFound: 0 };
+    const report = classifySourceVisibility([row], now);
+    expect(report.overdue).toHaveLength(0);
+    expect(describeSourceVisibility(report.entries[0], now)).toContain("due, inside the 30-minute grace");
+    expect(describeSourceVisibility(report.entries[0], now)).not.toContain("overdue");
+
+    const late = { ...row, lastFetchedAt: new Date(now - 7 * 24 * 3_600_000 - 45 * 60_000), updatedAt: new Date(now - 7 * 24 * 3_600_000 - 45 * 60_000) };
+    const lateReport = classifySourceVisibility([late], now);
+    expect(lateReport.overdue).toHaveLength(1);
+    expect(describeSourceVisibility(lateReport.entries[0], now)).toContain("overdue");
+  });
+
+
+  // SOURCE-CLOCK-served-from (owner, 1 Jan 2027): the dead list read as a coverage list twice on 1 Jan 2027 and was
+  // acted on once. Four of the five dead rows named that morning belonged to companies already served from another
+  // provider - nubank, webflow, thinkific and freshworks were all live on the board they had moved to - so a dead row
+  // has to say on its own line whether the company is covered somewhere else.
+  it("says on the dead row's own line whether the company is served from another source", () => {
+    const dead = row({ id: 224, companyId: 77, provider: "greenhouse", boardToken: "nubank", status: "dead", lastCount: 0, lastFetchedAt: new Date(NOW - hours(147)), updatedAt: new Date(NOW - hours(147)) });
+    const live = row({ id: 901, companyId: 77, provider: "ashby", boardToken: "nubank", status: "verified", lastCount: 91, lastFetchedAt: new Date(NOW - hours(1)) });
+    const covered = classifySourceVisibility([dead, live], NOW);
+    const line = describeSourceVisibility(covered.entries.find(entry => entry.id === 224)!, NOW);
+    expect(line).toContain("company served from ashby nubank, 91 postings");
+    expect(line).not.toContain("company served from nowhere");
+
+    const alone = classifySourceVisibility([dead], NOW);
+    expect(describeSourceVisibility(alone.entries[0], NOW)).toContain("company served from nowhere");
+  });
+
+  it("tells a board that answered 404 from one that still answers with nothing on it", () => {
+    const closed = row({ companyId: 5, provider: "lever", boardToken: "gone", status: "dead", lastCount: 0, consecutiveNotFound: 3 });
+    const moved = row({ companyId: 6, provider: "lever", boardToken: "kpmg", status: "dead", lastCount: 0, consecutiveNotFound: 0 });
+    const report = classifySourceVisibility([closed, moved], NOW);
+    // The entry has to carry the streak out of the classifier: reading it off the row alone left it undefined and the
+    // 404 arm could never fire (CI, 1 Jan 2027).
+    expect(report.entries[0].consecutiveNotFound).toBe(3);
+    expect(report.entries[1].consecutiveNotFound).toBe(0);
+    expect(describeSourceVisibility(report.entries[0], NOW)).toContain("board answered 404, closed by the not-found streak");
+    expect(describeSourceVisibility(report.entries[1], NOW)).toContain("board still answers, nothing on it");
+  });
+
+  it("says nothing about coverage on a live source's own line, because it is the coverage", () => {
+    const report = classifySourceVisibility([row({ lastCount: 12 })], NOW);
+    const line = describeSourceVisibility(report.entries[0], NOW);
+    expect(line).not.toContain("company served from");
+    expect(line).not.toContain("board still answers");
+    expect(line).not.toContain("board answered 404");
   });
 
   it("carries a job name the scheduled contract knows", () => {
