@@ -153,7 +153,7 @@ describe("agent verified-history switches and unavailable store (D-443 (2), D-10
     const app = makeApp({ noDep: true, grant: grantFor({ canSend: true }) });
     for (const res of [await readRequest(app.app), await shareRequest(app.app), await revokeRequest(app.app)]) {
       expect(res.status).toBe(503);
-      expect(res.body).toEqual({ error: UNAVAILABLE });
+      expect(res.body).toEqual({ error: UNAVAILABLE, code: "verified_history_unavailable"});
     }
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_read", outcome: "failure" }));
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "failure" }));
@@ -190,7 +190,7 @@ describe("GET /api/agent/v1/verified-history (D-443 (2), D-1074)", () => {
     const app = makeApp({ meResult: null });
     const res = await readRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: "account_unavailable" });
+    expect(res.body).toEqual({ error: "account_unavailable", code: "account_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_read", outcome: "denied", userId: 7, grantId: 1 }));
   });
 
@@ -198,7 +198,7 @@ describe("GET /api/agent/v1/verified-history (D-443 (2), D-1074)", () => {
     const app = makeApp({ meError: new Error("Database unavailable") });
     const res = await readRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "verified_history_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_read", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -210,7 +210,7 @@ describe("POST /api/agent/v1/verified-history/share (D-443 (2), D-1074)", () => 
       const app = makeApp({ grant });
       const res = await shareRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "verified_history_scope"});
       expect(app.share).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "denied", detail: SCOPE }));
     }
@@ -237,7 +237,7 @@ describe("POST /api/agent/v1/verified-history/share (D-443 (2), D-1074)", () => 
     for (const body of [{ expiresInDays: 14 }, { expiresInDays: "30" }, { expiresInDays: 30, extra: true }, { expiresInDays: null }]) {
       const res = await shareRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input" });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     }
     expect(app.share).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "denied" }));
@@ -248,14 +248,14 @@ describe("POST /api/agent/v1/verified-history/share (D-443 (2), D-1074)", () => 
     const empty = makeApp({ grant: grantFor({ canSend: true }), shareResult: { error: "no_verified_history" } });
     const none = await shareRequest(empty.app);
     expect(none.status).toBe(409);
-    expect(none.body).toEqual({ error: "no_verified_history" });
+    expect(none.body).toEqual({ error: "no_verified_history", code: "no_verified_history"});
     expect(empty.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "denied" }));
 
     resetAgentCallWindowsForTest();
     const inactive = makeApp({ grant: grantFor({ canSend: true }), shareResult: { error: "account_unavailable" } });
     const unavailable = await shareRequest(inactive.app);
     expect(unavailable.status).toBe(403);
-    expect(unavailable.body).toEqual({ error: "account_unavailable" });
+    expect(unavailable.body).toEqual({ error: "account_unavailable", code: "account_unavailable"});
     expect(inactive.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "denied" }));
   });
 
@@ -263,7 +263,7 @@ describe("POST /api/agent/v1/verified-history/share (D-443 (2), D-1074)", () => 
     const app = makeApp({ grant: grantFor({ canSend: true }), shareError: new Error("Database unavailable") });
     const res = await shareRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "verified_history_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_share", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -273,7 +273,7 @@ describe("POST /api/agent/v1/verified-history/share/revoke (D-443 (2), D-1074)",
     const app = makeApp({ grant: grantFor({ canDraft: false, canSend: false }) });
     const res = await revokeRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: SCOPE });
+    expect(res.body).toEqual({ error: SCOPE, code: "verified_history_scope"});
     expect(app.revoke).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_revoke", outcome: "denied", detail: SCOPE }));
   });
@@ -298,7 +298,7 @@ describe("POST /api/agent/v1/verified-history/share/revoke (D-443 (2), D-1074)",
     for (const body of [{ extra: true }, { token: "x" }]) {
       const res = await revokeRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "invalid_input" });
+      expect(res.body).toEqual({ error: "invalid_input", code: "invalid_input"});
     }
     expect(app.revoke).not.toHaveBeenCalled();
   });
@@ -308,14 +308,14 @@ describe("POST /api/agent/v1/verified-history/share/revoke (D-443 (2), D-1074)",
     const inactive = makeApp({ grant: grantFor({ canSend: true }), revokeResult: { error: "account_unavailable" } });
     const res = await revokeRequest(inactive.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: "account_unavailable" });
+    expect(res.body).toEqual({ error: "account_unavailable", code: "account_unavailable"});
     expect(inactive.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_revoke", outcome: "denied" }));
 
     resetAgentCallWindowsForTest();
     const failing = makeApp({ grant: grantFor({ canSend: true }), revokeError: new Error("Database unavailable") });
     const failed = await revokeRequest(failing.app);
     expect(failed.status).toBe(503);
-    expect(failed.body).toEqual({ error: UNAVAILABLE });
+    expect(failed.body).toEqual({ error: UNAVAILABLE, code: "verified_history_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.verified_history_revoke", outcome: "failure", userId: 7, grantId: 1 }));
   });
 });
@@ -356,6 +356,6 @@ describe("agent verified-history auth refusals (D-443 (2), D-1074)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await readRequest(app.app)).status).toBe(200);
     const over = await readRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

@@ -130,7 +130,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
     const off = makeApp({ enabled: false });
     const res = await postSave(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.blockedIds).not.toHaveBeenCalled();
     expect(off.save).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
       const res = await postSave(app.app);
       expect(res.status).toBe(403);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SCOPE });
+      expect(res.body).toEqual({ error: SCOPE, code: "referrer_save_scope"});
       expect(app.blockedIds).not.toHaveBeenCalled();
       expect(app.save).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -160,7 +160,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
       const res = await auth(request(app.app).post(`/api/agent/v1/requests/${raw}/save`)).send({});
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "referrer_save_invalid"});
       expect(app.blockedIds).not.toHaveBeenCalled();
       expect(app.save).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied" }));
@@ -181,7 +181,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
       const res = await postSave(app.app, body);
       expect(res.status).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: INVALID });
+      expect(res.body).toEqual({ error: INVALID, code: "referrer_save_invalid"});
       expect(app.blockedIds).not.toHaveBeenCalled();
       expect(app.save).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied" }));
@@ -193,7 +193,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
     const first = await postSave(noSave.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(noSave.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
 
     resetAgentCallWindowsForTest();
@@ -201,7 +201,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
     const second = await postSave(noBlock.app);
     expect(second.status).toBe(503);
     expect(second.headers["cache-control"]).toBe("private, no-store");
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(noBlock.save).not.toHaveBeenCalled();
     expect(noBlock.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
   });
@@ -211,7 +211,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
     const res = await postSave(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_save_not_available"});
     expect(app.blockedIds).toHaveBeenCalledExactlyOnceWith(7, [REQUEST_ID]);
     expect(app.save).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -222,7 +222,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: switch, scope and input r
     const res = await postSave(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(app.save).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(app.events)).not.toContain("Database unavailable");
@@ -235,7 +235,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: store refusals map to typ
     const res = await postSave(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_save_unverified"});
     expect(app.save).toHaveBeenCalledExactlyOnceWith(7, REQUEST_ID, true);
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", detail: `request ${REQUEST_ID} saved=true` }));
   });
@@ -245,7 +245,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: store refusals map to typ
     const res = await postSave(app.app, { saved: false });
     expect(res.status).toBe(409);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: NOT_AVAILABLE });
+    expect(res.body).toEqual({ error: NOT_AVAILABLE, code: "referrer_save_not_available"});
     expect(app.save).toHaveBeenCalledExactlyOnceWith(7, REQUEST_ID, false);
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", detail: `request ${REQUEST_ID} saved=false` }));
   });
@@ -255,7 +255,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: store refusals map to typ
     const first = await postSave(db.app);
     expect(first.status).toBe(503);
     expect(first.headers["cache-control"]).toBe("private, no-store");
-    expect(first.body).toEqual({ error: UNAVAILABLE });
+    expect(first.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(db.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure" }));
 
     resetAgentCallWindowsForTest();
@@ -263,7 +263,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: store refusals map to typ
     const second = await postSave(leak.app);
     expect(second.status).toBe(503);
     expect(second.headers["cache-control"]).toBe("private, no-store");
-    expect(second.body).toEqual({ error: UNAVAILABLE });
+    expect(second.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(JSON.stringify(second.body)).not.toMatch(/ER_PARSE_ERROR|SELECT|seeker@example\.com/);
     expect(JSON.stringify(leak.events)).not.toMatch(/ER_PARSE_ERROR|SELECT|seeker@example\.com/);
   });
@@ -273,7 +273,7 @@ describe("POST /api/agent/v1/requests/:requestId/save: store refusals map to typ
     const res = await postSave(app.app);
     expect(res.status).toBe(503);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_save_unavailable"});
     expect(JSON.stringify(res.body)).not.toMatch(/acme\.com|55/);
     expect(JSON.stringify(app.events)).not.toMatch(/acme\.com|\b55\b/);
   });
@@ -372,7 +372,7 @@ describe("agent referrer save auth refusals (D-443 (2), D-5100000)", () => {
     }
     const over = await postSave(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("answers 429 with Retry-After once the route's own 60-per-minute limiter is spent", async () => {
@@ -382,7 +382,7 @@ describe("agent referrer save auth refusals (D-443 (2), D-5100000)", () => {
     for (let i = 0; i < 60; i += 1) expect((await postSave(app.app)).status).toBe(200);
     const over = await postSave(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
     expect(over.headers["cache-control"]).toBe("private, no-store");
   });

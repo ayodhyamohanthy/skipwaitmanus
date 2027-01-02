@@ -115,7 +115,7 @@ describe("agent ask-draft switch and wiring (D-443 (2), D-1223)", () => {
       const off = makeApp({ enabled: false });
       const res = await call(off.app, method, method === "put" ? INPUT : undefined);
       expect(res.status, `${method} agent off`).toBe(404);
-      expect(res.body).toEqual({ error: "Not found" });
+      expect(res.body).toEqual({ error: "Not found", code: "not_found"});
       expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
       expect(off.get).not.toHaveBeenCalled();
       expect(off.save).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ describe("agent ask-draft switch and wiring (D-443 (2), D-1223)", () => {
     for (const method of ["get", "put", "delete"] as const) {
       const res = await call(app.app, method, method === "put" ? INPUT : undefined);
       expect(res.status, method).toBe(503);
-      expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable });
+      expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable, code: "ask_draft_unavailable"});
       expectNoStore(res);
     }
     expect(app.events.map(e => `${e.action}:${e.outcome}`)).toEqual([
@@ -167,7 +167,7 @@ describe("GET /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
     const app = makeApp({ getError: new Error("Database unavailable") });
     const res = await call(app.app, "get");
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable, code: "ask_draft_unavailable"});
     expectNoStore(res);
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_read", outcome: "failure" }));
   });
@@ -201,7 +201,7 @@ describe("PUT /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
     const app = makeApp({ grant: grantFor({ canDraft: false, canSend: true }) });
     const res = await call(app.app, "put", INPUT);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftScope, code: "ask_draft_scope"});
     expect(app.save).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_save", outcome: "denied", detail: AGENT_ERROR.askDraftScope }));
   });
@@ -222,7 +222,7 @@ describe("PUT /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
       const app = makeApp();
       const res = await call(app.app, "put", body);
       expect(res.status, label).toBe(400);
-      expect(res.body, label).toEqual({ error: INVALID_BODY });
+      expect(res.body, label).toEqual({ error: INVALID_BODY, code: "invalid_job_link_or_note"});
       expect(app.save, label).not.toHaveBeenCalled();
       expect(app.events, label).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_save", outcome: "denied", detail: "invalid body" }));
       expect(JSON.stringify(app.events), label).not.toMatch(PRIVATE_BITS);
@@ -240,7 +240,7 @@ describe("PUT /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
     const app = makeApp({ saveError: new Error("Database unavailable") });
     const res = await call(app.app, "put", INPUT);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable, code: "ask_draft_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_save", outcome: "failure" }));
     expect(JSON.stringify(app.events)).not.toMatch(PRIVATE_BITS);
   });
@@ -266,7 +266,7 @@ describe("DELETE /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
     const app = makeApp({ grant: grantFor({ canDraft: false }) });
     const res = await call(app.app, "delete");
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftScope, code: "ask_draft_scope"});
     expect(app.clear).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_discard", outcome: "denied", detail: AGENT_ERROR.askDraftScope }));
   });
@@ -275,7 +275,7 @@ describe("DELETE /api/agent/v1/ask-draft (D-443 (2), D-1223)", () => {
     const app = makeApp({ clearError: new Error("Database unavailable") });
     const res = await call(app.app, "delete");
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.askDraftUnavailable, code: "ask_draft_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.ask_draft_discard", outcome: "failure" }));
   });
 });
@@ -309,7 +309,7 @@ describe("agent ask-draft auth refusals and limits (D-443 (2), D-1223)", () => {
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await call(capped.app, "get")).status).toBe(200);
     const over = await call(capped.app, "get");
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 
   it("applies the 30-per-minute route limiter with Retry-After beside the per-grant cap", async () => {
@@ -319,7 +319,7 @@ describe("agent ask-draft auth refusals and limits (D-443 (2), D-1223)", () => {
     for (let i = 0; i < 30; i += 1) expect((await call(h.app, "get")).status).toBe(200);
     const over = await call(h.app, "get");
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(over.headers["retry-after"]).toBeDefined();
   });
 });

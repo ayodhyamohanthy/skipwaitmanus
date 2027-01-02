@@ -332,7 +332,7 @@ describe("POST /api/agent/v1/checkout-intent/confirm: ownership, scope and switc
     const { app, recovery, events } = confirmApp();
     const response = await sendConfirm(app, { approvalId: 51 });
     expect(response.status).toBe(403);
-    expect(response.body).toEqual({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR });
+    expect(response.body).toEqual({ error: AGENT_CHECKOUT_CONFIRM_SCOPE_ERROR, code: "checkout_confirm_scope"});
     expect(events.some(event => event.action === "agent.checkout_intent_confirm" && event.outcome === "denied")).toBe(true);
     expect(recovery.spies.getSubscriptionCheckoutIntent).not.toHaveBeenCalled();
   });

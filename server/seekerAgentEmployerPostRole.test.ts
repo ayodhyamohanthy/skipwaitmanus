@@ -156,7 +156,7 @@ describe("POST /api/agent/v1/employer/opportunities switches and keys (D-45000, 
     const app = makeApp({ enabled: false });
     const res = await postRole(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.isEmployer).not.toHaveBeenCalled();
     expect(app.publishOpportunity).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe("POST /api/agent/v1/employer/opportunities switches and keys (D-45000, 
       const app = makeApp({ grant: grantFor(scopes) });
       const res = await postRole(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: EMPLOYER_POST_SCOPE });
+      expect(res.body).toEqual({ error: EMPLOYER_POST_SCOPE, code: "employer_post_scope"});
       expect(EMPLOYER_POST_SCOPE).toBe(AGENT_ERROR.employerPostScope);
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.publishOpportunity).not.toHaveBeenCalled();
@@ -200,14 +200,14 @@ describe("POST /api/agent/v1/employer/opportunities switches and keys (D-45000, 
     const noDep = makeApp({ employerToolsDep: false });
     const noDepRes = await postRole(noDep.app);
     expect(noDepRes.status).toBe(503);
-    expect(noDepRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE });
+    expect(noDepRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE, code: "employer_post_unavailable"});
     expect(noDep.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "failure", userId: 7, grantId: 1 }));
 
     resetAgentCallWindowsForTest();
     const noPublish = makeApp({ publishDep: false });
     const noPublishRes = await postRole(noPublish.app);
     expect(noPublishRes.status).toBe(503);
-    expect(noPublishRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE });
+    expect(noPublishRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE, code: "employer_post_unavailable"});
     expect(noPublish.publishOpportunity).not.toHaveBeenCalled();
   });
 });
@@ -243,7 +243,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
     const app = makeApp({ isEmployer: false });
     const res = await postRole(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.isEmployer).toHaveBeenCalledWith(7);
     expect(app.publishOpportunity).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "denied", userId: 7, grantId: 1 }));
@@ -253,7 +253,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
     const app = makeApp({ publishError: new Error("Employer access is required") });
     const res = await postRole(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED });
+    expect(res.body).toEqual({ error: EMPLOYER_ACCESS_REQUIRED, code: "employer_access_required"});
     expect(app.publishOpportunity).toHaveBeenCalledWith(7, BODY);
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "denied", userId: 7, grantId: 1 }));
   });
@@ -270,7 +270,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
       const app = makeApp();
       const res = await postRole(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.employerPostInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.employerPostInvalid, code: "employer_post_invalid"});
       expect(app.isEmployer).not.toHaveBeenCalled();
       expect(app.publishOpportunity).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "denied", userId: 7, grantId: 1 }));
@@ -292,7 +292,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
       const app = makeApp({ publishError: new Error(refusal) });
       const res = await postRole(app.app);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: refusal });
+      expect(res.body).toEqual({ error: refusal, code: "invalid_employer_opportunity"});
       expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "denied", userId: 7, grantId: 1 }));
     }
   });
@@ -301,7 +301,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
     const failingStore = makeApp({ publishError: new Error("Database unavailable") });
     const storeRes = await postRole(failingStore.app);
     expect(storeRes.status).toBe(503);
-    expect(storeRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE });
+    expect(storeRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE, code: "employer_post_unavailable"});
     expect(failingStore.events).toContainEqual(expect.objectContaining({ action: "agent.employer_opportunity_posted", outcome: "failure", userId: 7, grantId: 1 }));
     expect(JSON.stringify(failingStore.events)).not.toMatch(/Database unavailable/);
 
@@ -309,7 +309,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
     const failingCheck = makeApp({ isEmployerError: new Error("connection ETIMEDOUT") });
     const checkRes = await postRole(failingCheck.app);
     expect(checkRes.status).toBe(503);
-    expect(checkRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE });
+    expect(checkRes.body).toEqual({ error: EMPLOYER_POST_UNAVAILABLE, code: "employer_post_unavailable"});
     expect(failingCheck.publishOpportunity).not.toHaveBeenCalled();
     expect(JSON.stringify(failingCheck.events)).not.toMatch(/ETIMEDOUT/);
   });
@@ -328,7 +328,7 @@ describe("POST /api/agent/v1/employer/opportunities posting (D-45000, D-443 (2))
     for (let i = 0; i < 30; i += 1) expect((await request(app.app).post("/api/agent/v1/employer/opportunities").send(BODY)).status).toBe(401);
     const over = await request(app.app).post("/api/agent/v1/employer/opportunities").send(BODY);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.publishOpportunity).not.toHaveBeenCalled();
   });
 });

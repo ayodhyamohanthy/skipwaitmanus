@@ -135,10 +135,10 @@ describe("GET /api/agent/v1/users/:userId/follow-state (D-443 (2), D-6501)", () 
     const h = makeApp();
     const unknown = await getState(h.app, 99);
     expect(unknown.status).toBe(404);
-    expect(unknown.body).toEqual({ error: "This member is not available" });
+    expect(unknown.body).toEqual({ error: "This member is not available", code: "member_not_available"});
     const invalid = await getState(h.app, "nope");
     expect(invalid.status).toBe(404);
-    expect(invalid.body).toEqual({ error: "This member is not available" });
+    expect(invalid.body).toEqual({ error: "This member is not available", code: "member_not_available"});
     expect(h.state).not.toHaveBeenCalled();
     expect(h.events.filter(entry => entry.action === "agent.follow_state_read" && entry.outcome === "denied").length).toBe(2);
   });
@@ -147,7 +147,7 @@ describe("GET /api/agent/v1/users/:userId/follow-state (D-443 (2), D-6501)", () 
     const h = makeApp({ enabled: false });
     const res = await getState(h.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(h.state).not.toHaveBeenCalled();
   });
 
@@ -164,11 +164,11 @@ describe("GET /api/agent/v1/users/:userId/follow-state (D-443 (2), D-6501)", () 
     const missing = makeApp({ followDep: false });
     const missingRes = await getState(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     const failing = makeApp({ stateError: new Error("db down") });
     const failingRes = await getState(failing.app);
     expect(failingRes.status).toBe(503);
-    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.follow_state_read", outcome: "failure" }));
   });
 
@@ -209,7 +209,7 @@ describe("POST /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => {
     const h = makeApp();
     const res = await postFollow(h.app, 7);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "You cannot follow yourself" });
+    expect(res.body).toEqual({ error: "You cannot follow yourself", code: "cannot_follow_self"});
     expect(h.follow).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.follow_created", outcome: "denied", detail: "self" }));
   });
@@ -218,10 +218,10 @@ describe("POST /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => {
     const h = makeApp();
     const invalid = await postFollow(h.app, "nope");
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: "Invalid member" });
+    expect(invalid.body).toEqual({ error: "Invalid member", code: "invalid_member"});
     const unknown = await postFollow(h.app, 99);
     expect(unknown.status).toBe(404);
-    expect(unknown.body).toEqual({ error: "This member is not available" });
+    expect(unknown.body).toEqual({ error: "This member is not available", code: "member_not_available"});
     expect(h.follow).not.toHaveBeenCalled();
   });
 
@@ -229,7 +229,7 @@ describe("POST /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => {
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await postFollow(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.followScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.followScope, code: "follow_scope"});
     expect(h.follow).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.follow_created", outcome: "denied", detail: AGENT_ERROR.followScope }));
   });
@@ -245,11 +245,11 @@ describe("POST /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => {
     const missing = makeApp({ followDep: false });
     const missingRes = await postFollow(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     const failing = makeApp({ followError: new Error("db down") });
     const failingRes = await postFollow(failing.app);
     expect(failingRes.status).toBe(503);
-    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.follow_created", outcome: "failure" }));
   });
 });
@@ -281,7 +281,7 @@ describe("DELETE /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => 
     const h = makeApp();
     const res = await deleteFollow(h.app, "nope");
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Invalid member" });
+    expect(res.body).toEqual({ error: "Invalid member", code: "invalid_member"});
     expect(h.unfollow).not.toHaveBeenCalled();
   });
 
@@ -289,7 +289,7 @@ describe("DELETE /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => 
     const h = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await deleteFollow(h.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.followScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.followScope, code: "follow_scope"});
     expect(h.unfollow).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.follow_removed", outcome: "denied", detail: AGENT_ERROR.followScope }));
   });
@@ -305,11 +305,11 @@ describe("DELETE /api/agent/v1/users/:userId/follow (D-443 (2), D-6501)", () => 
     const missing = makeApp({ followDep: false });
     const missingRes = await deleteFollow(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(missingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     const failing = makeApp({ unfollowError: new Error("db down") });
     const failingRes = await deleteFollow(failing.app);
     expect(failingRes.status).toBe(503);
-    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable });
+    expect(failingRes.body).toEqual({ error: AGENT_ERROR.followUnavailable, code: "follow_unavailable"});
     expect(failing.events).toContainEqual(expect.objectContaining({ action: "agent.follow_removed", outcome: "failure" }));
   });
 });
