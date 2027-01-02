@@ -415,7 +415,7 @@ describe("D-510 device prompt orchestration", () => {
     expect(prompt).toHaveBeenCalledTimes(1);
   });
 
-  it("ONE-TAP-phone-tap-first: a phone is a phone in landscape too, and the narrow-phone floor stops at the tap", async () => {
+  it("ONE-TAP-phone-tap-first: a phone is a phone in landscape too, and the narrow-phone floor still holds after the tap", async () => {
     const { storage } = fixture();
     const fetchMock = vi.fn(async () => { throw new Error("no network call expected"); });
     vi.stubGlobal("fetch", fetchMock);
@@ -424,18 +424,12 @@ describe("D-510 device prompt orchestration", () => {
       ...base, storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
       viewportWidth: 844, viewportHeight: 390,
     })).toBe("skipped");
-    // 320 stays without a prompt on arrival, which is what the narrow-phone floor is for.
-    expect(await maybeRunDeviceAutoPrompt({
-      ...base, storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
-      viewportWidth: 320, viewportHeight: 780,
-    })).toBe("skipped");
-    expect(fetchMock).not.toHaveBeenCalled();
-    // ...and is asked for once the visitor tapped Sign in: the floor guards the unprompted overlay, not a requested
-    // prompt (owner, 2 Jan 2027).
+    // 320 and 360 stay without a prompt even once the visitor asked to sign in (ONE-TAP-narrow-phone).
     expect(await maybeRunDeviceAutoPrompt({
       ...base, pathname: "/sign-in", storage, enabled: async () => true, passkeyHint: () => false, passkeySupported: () => false,
       viewportWidth: 320, viewportHeight: 780, signInIntent: true,
-    })).toBe("attempted");
+    })).toBe("skipped");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("ONE-TAP-phone-tap-first: the mounted prompt starts on the Sign in tap, not on arrival", async () => {
