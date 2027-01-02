@@ -5,17 +5,20 @@
 // employment services.
 import { rateLimit } from "express-rate-limit";
 import type { Express, Request, Response } from "express";
+import { and, eq } from "drizzle-orm";
 import type { ZodType } from "zod";
 import {
   REFERRER_CONTINUITY_ENABLED, REFERRER_CONTINUITY_PATHS, REFERRER_EMPLOYMENT_CHANGE_ENABLED,
   continuityIntentActionSchema, continuityOperationIdSchema, continuityOperationResponseSchema, continuityStateSchema,
   employmentChangeConfirmSchema, employmentChangeStartSchema, employmentGapSchema, personalLoginStartResponseSchema,
-  personalLoginStartSchema, personalPasswordConfirmSchema, type ContinuityState,
+  personalLoginStartSchema, personalPasswordConfirmSchema, type ContinuityOperationResponse, type ContinuityState,
 } from "../shared/referrerContinuity";
 import type { DevIdentity } from "./_core/devAuth";
 import { requestIp } from "./_core/passwordLimits";
 import type { ContinuityGoogleLinkDispatch } from "./_core/workosSession";
 import { getDb } from "./db";
+import { referrerContinuityIntents } from "../drizzle/schema";
+import { decodeContinuityIntent } from "./referrerContinuityRows";
 import type { ContinuityContext } from "./referrerContinuityStore";
 import { readContinuityIntentTx } from "./referrerContinuityStore";
 import {
@@ -124,6 +127,33 @@ async function ownedIntentKind(
     const intent = await readContinuityIntentTx(tx, context, selector);
     if (!intent) return null;
     return intent.target.kind === "google" || intent.target.kind === "password" ? "personal" as const : "employment" as const;
+  });
+}
+
+/** Agent-acting read (D-443 (2), AGENT-ACT-referrer-continuity): the grant owner's own continuity
+ * operation selected by user id, not a request session. Reuses the person route's ownership rule
+ * (the intent belongs to the account that started it) and the same `continuityOperationResponseSchema`
+ * boundary. An invalid or another account's operation id answers null so the caller answers 404
+ * without revealing whether it exists. */
+export async function readOwnedContinuityOperation(
+  userId: number,
+  operationId: string,
+): Promise<ContinuityOperationResponse | null> {
+  const parsed = continuityOperationIdSchema.safeParse(operationId);
+  if (!parsed.success || !Number.isSafeInteger(userId) || userId <= 0) return null;
+  const db = await getDb();
+  if (!db) throw new ContinuityRefusalError("provider_unavailable");
+  return db.transaction(async tx => {
+    const row = (await tx.select().from(referrerContinuityIntents).where(and(
+      eq(referrerContinuityIntents.sourceUserId, userId),
+      eq(referrerContinuityIntents.operationId, parsed.data),
+    )).limit(1))[0];
+    if (!row || row.sourceUserId !== userId) return null;
+    const intent = decodeContinuityIntent(row);
+    return continuityOperationResponseSchema.parse({
+      version: 1, operationId: intent.operationId, intentId: intent.intentId, expiresAt: intent.expiresAt,
+      state: intent.state, ...(intent.state === "committed" ? { result: intent.result } : {}),
+    });
   });
 }
 

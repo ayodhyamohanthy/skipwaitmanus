@@ -154,7 +154,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email adds job coverage and the D-064 supply reading.",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday adds job coverage, the D-064 supply reading and wish-demand ranking.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
