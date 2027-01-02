@@ -37,6 +37,13 @@ export const STATEMENTS = {
   focus: `SELECT windowKey, status, attempt, startedAt, finishedAt, processedCount, failedCount,
                  LEFT(COALESCE(error, ''), 160) AS error
           FROM jobRuns WHERE jobName = '${FOCUS_JOB}' ORDER BY id DESC LIMIT ${RECENT_ROWS}`,
+  diagCounts: `SELECT COUNT(*) AS rowsTotal, SUM(updatedAt <= NOW() - INTERVAL 50 MINUTE) AS due50,
+                 SUM(updatedAt > NOW() - INTERVAL 50 MINUTE) AS recent50, SUM(expiresAt <= NOW()) AS expired
+          FROM companySeoSnapshots`,
+  diagMissing: `SELECT COUNT(*) AS missing FROM companyDomains d
+          INNER JOIN companies c ON c.id = d.companyId
+          LEFT JOIN companySeoSnapshots s ON s.domain = d.domain
+          WHERE c.status = 'listed' AND d.isPrimary = 1 AND s.domain IS NULL`,
 };
 
 /** Refuse anything that is not a SELECT, before it reaches the server. */
@@ -121,6 +128,11 @@ export async function main() {
         );
       }
     }
+    console.log("== company SEO queue counts (read-only diagnostic) ==");
+    const [counts] = await connection.query(assertReadOnly(STATEMENTS.diagCounts));
+    line("snapshots.counts", JSON.stringify(counts[0]));
+    const [missing] = await connection.query(assertReadOnly(STATEMENTS.diagMissing));
+    line("snapshots.missing", JSON.stringify(missing[0]));
     await connection.query("COMMIT");
   } finally {
     await connection.end();
