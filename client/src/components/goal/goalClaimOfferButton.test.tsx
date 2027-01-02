@@ -234,7 +234,7 @@ describe("Claim offer declares its own language", () => {
     expect(screen.getByTestId("goal-claim-offer-button").getAttribute("lang")).toBe("en");
   });
 
-  // OFFER-pill-clears-the-hero (2 Jan 2027, issue #8323): the pill is fixed bottom-left and the hero fills the first
+  // OFFER-pill-clears-the-hero (2 Jan 2027, issue 8323): the pill is fixed bottom-left and the hero fills the first
   // screen, so on desktop it covered the CTA row, a language link and body copy at four measured widths. It waits for
   // the first screen to scroll away now, and comes back if the person scrolls back up to the hero.
   it("stays off the hero on desktop and appears once the first screen has scrolled away", () => {

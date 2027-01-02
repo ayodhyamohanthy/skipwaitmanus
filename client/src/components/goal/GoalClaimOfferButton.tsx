@@ -250,7 +250,7 @@ export function GoalClaimOfferButton({
  * Signed-out desktop landing floating bottom-left offer pill; stays hidden while the cookie
  * consent banner is undecided so two fixed overlays never collide.
  *
- * OFFER-pill-clears-the-hero (2 Jan 2027, issue #8323): the pill is fixed bottom-left and the landing hero runs to
+ * OFFER-pill-clears-the-hero (2 Jan 2027, issue 8323): the pill is fixed bottom-left and the landing hero runs to
  * the bottom of the first screen, so at every desktop width measured on 5ce7b94c it sat on top of hero content -
  * 1280x720 covered 7,221 px2 of the CTA row (2,052 px2 of the "Create a free account" link itself, which the pill
  * also won the pointer for), 1366x768 covered 1,200 px2 of the same link, 1024x768 covered the "Portugues (Brasil)"
