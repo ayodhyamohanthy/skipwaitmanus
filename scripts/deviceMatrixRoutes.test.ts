@@ -188,3 +188,31 @@ describe("the device-matrix workflow runs the focus set per commit and the full 
     expect(WORKFLOW).toMatch(/options: \[focus, routes, pages, all\]\n\s+default: focus/);
   });
 });
+
+// MATRIX-NIGHTLY-RECENCY (2 Jan 2027, owner): this repo gets about four scheduled deliveries a day whatever the cron
+// says, so the cron means "at most once a day" only if the nightly checks when the last full sweep finished. The record
+// is the workflow's own run history rather than a commit status, because a status lives on one commit and production
+// moves daily.
+describe("the nightly sweep is at most once a day whatever the scheduler delivers", () => {
+  const WORKFLOW = readFileSync(new URL("../.github/workflows/device-matrix.yml", import.meta.url), "utf8");
+
+  it("skips when a full sweep finished inside the last twenty hours, and says why", () => {
+    expect(WORKFLOW).toContain("/actions/workflows/device-matrix.yml/runs?event=schedule&status=success");
+    expect(WORKFLOW).toContain('"$age" -lt 72000');
+    expect(WORKFLOW).toContain("inside the 20-hour recency guard");
+  });
+
+  it("reads the last sweep from the run history, not from a per-commit status", () => {
+    const guardStart = WORKFLOW.indexOf("MATRIX-NIGHTLY-RECENCY");
+    const guardEnd = WORKFLOW.indexOf('if [ "$FORCE" = "1" ]');
+    expect(guardStart).toBeGreaterThan(-1);
+    expect(guardEnd).toBeGreaterThan(guardStart);
+    const guard = WORKFLOW.slice(guardStart, guardEnd);
+    expect(guard).toContain("actions/workflows/device-matrix.yml/runs");
+    expect(guard).not.toContain("commits/");
+  });
+
+  it("runs the guard before the force, so a forced nightly is still at most daily", () => {
+    expect(WORKFLOW.indexOf("inside the 20-hour recency guard")).toBeLessThan(WORKFLOW.indexOf('if [ "$FORCE" = "1" ]'));
+  });
+});

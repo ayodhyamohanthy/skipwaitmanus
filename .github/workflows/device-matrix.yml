@@ -136,6 +136,26 @@ jobs:
           fi
           echo "served build: $served"
           echo "sha=$served" >> "$GITHUB_OUTPUT"
+          # MATRIX-NIGHTLY-RECENCY (2 Jan 2027, owner): this repo receives about four scheduled deliveries a day whatever
+          # the cron says, so `30 20 * * *` means "at most once a day" only if the run checks when the last full sweep
+          # finished. The record is the workflow's own run history, not a commit status: a status lives on one commit and
+          # production moves daily, so the last sweep's commit is usually not tonight's served build. A quiet night is
+          # announced with the reason, because a skip nobody can see is indistinguishable from a broken workflow.
+          if [ "${GITHUB_EVENT_NAME:-}" = "schedule" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/device-matrix.yml/runs?event=schedule&status=success&per_page=20" \
+              --jq '[.workflow_runs[] | select(.head_branch=="main")][0].updated_at // ""' 2>/dev/null || echo "")
+            if [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -lt 72000 ]; then
+                echo "proceed=false" >> "$GITHUB_OUTPUT"
+                echo "::notice::the last full sweep finished $last, ${age}s ago, inside the 20-hour recency guard; skipping tonight rather than holding the shared device slot a second time"
+                exit 0
+              fi
+              echo "last full sweep: $last (${age}s ago), past the 20-hour guard"
+            else
+              echo "no completed full sweep on record; running tonight"
+            fi
+          fi
           if [ "$FORCE" = "1" ]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             echo "::notice::forced: running the matrix on $served"
