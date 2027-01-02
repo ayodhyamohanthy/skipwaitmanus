@@ -100,27 +100,34 @@ describe("the real-device workflows share one BrowserStack slot (BUG-8179 contra
     expect(DEVICE_SLOT_LEASE_REF).toBe("tags/qa-browserstack-slot");
   });
 
-  it("waits for the slot and fails the run rather than reporting a skipped matrix as a success", () => {
+  it("waits briefly for the slot, then drops a superseded run or fails with the holder named", () => {
     const acquireJob = jobSection(MATRIX, ACQUIRE_JOB);
     const matrix = jobSection(MATRIX, "matrix");
-    // The wait is bounded, and the lease job's own bound is above it so the wait is what ends first, with a reason.
-    expect(acquireJob).toContain('DEVICE_SLOT_MATRIX_WAIT_MS: "1800000"');
+    // PER-DEPLOY (3 Jan 2027): a five-minute wait, inside a job bound above it, so a busy journeys lane costs five
+    // runner minutes rather than thirty and the matrix never queues behind it.
+    expect(acquireJob).toContain('DEVICE_SLOT_MATRIX_WAIT_MS: "300000"');
     const leaseJobTimeout = Number(acquireJob.match(/\n {4}timeout-minutes: (\d+)/)?.[1]);
-    expect(leaseJobTimeout).toBeGreaterThan(30);
-    expect(DEVICE_SLOT_MATRIX_WAIT_MS).toBe(30 * 60_000);
+    expect(leaseJobTimeout).toBeGreaterThan(5);
+    expect(DEVICE_SLOT_MATRIX_WAIT_MS).toBe(5 * 60_000);
     expect(DEVICE_SLOT_MATRIX_WAIT_MS).toBeLessThan(leaseJobTimeout * 60_000);
+    // The acquire step may fail without failing the job, because the next step decides between a drop and a failure.
+    expect(acquireJob).toContain("continue-on-error: true");
+    expect(acquireJob).toContain("if: always()");
+    // A superseded run drops with a reason; an unobtainable slot with the build unmoved fails loudly.
+    expect(acquireJob).toContain("dropping this matrix rather than measuring a build nobody can load");
+    expect(acquireJob).toContain("the shared device slot was unobtainable and the served build has not moved");
     // The gate before the provider steps stays: a matrix that never held the lease still touches no device.
     expect(matrix).toContain("if: needs.device-slot-lease.outputs.acquired == 'true'");
     expect(matrix).toContain('if: ${{ steps.served.outputs.proceed == \'true\' && success() }}');
     expect(jobSection(MATRIX, RELEASE_JOB)).toContain("needs: [device-slot-lease, matrix]");
   });
 
-  it("gives the matrix job 60 minutes, measured against the iOS half and not an estimate", () => {
+  it("bounds the matrix by what the step measured: 30 minutes per deploy, 120 for the nightly sweep", () => {
     const matrix = jobSection(MATRIX, "matrix");
-    expect(matrix).toContain("timeout-minutes: 60");
+    expect(matrix).toContain("timeout-minutes: ${{ github.event_name == 'schedule' && 120 || 30 }}");
     expect(matrix).not.toContain("timeout-minutes: 25");
-    // The lease outlives the matrix job, so a waiter never takes the slot from a matrix that is still working.
-    expect(DEVICE_SLOT_LEASE_TTL_MS).toBeGreaterThan(60 * 60_000);
+    // The lease outlives the longest matrix job, so a waiter never takes the slot from a matrix that is still working.
+    expect(DEVICE_SLOT_LEASE_TTL_MS).toBeGreaterThan(120 * 60_000);
   });
 
   it("gates the manual lane's device job on the same lease so it cannot overlap the other two", () => {

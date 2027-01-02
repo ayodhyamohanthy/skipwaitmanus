@@ -10,11 +10,12 @@ name: Device matrix (every route on every device)
 # overflows the device's own width, and a full-page screenshot. The screenshots and the per-device JSON are uploaded as
 # this run's artifact, because the screenshot is the record a person opens, not a tick.
 #
-# Two runs, because one cannot do both jobs (2 Jan 2027, owner):
-#   - per commit (workflow_run on Deploy Web): the focus set - twelve routes, one per surface where a device regression
-#     would be visible - on the full device set. Bound 30 minutes. 142 routes on every iPhone and iPad took 56m04s on
-#     2 Jan 2027 (run 53320122917, step 11), and deploys land every twenty to seventy minutes, so a full sweep per commit
-#     finishes after the build it was testing has been replaced. Evidence on every commit, cheap enough to keep up.
+# Two runs, because one cannot do both jobs (2 Jan 2027, owner; per-deploy 3 Jan 2027):
+#   - per deploy (workflow_run on a successful Deploy Web): the focus set - twelve routes, one per surface where a device
+#     regression would be visible - on the full device set. Bound 30 minutes. 142 routes on every iPhone and iPad took
+#     56m04s on 2 Jan 2027 (run 53320122917, step 11), and deploys land every twenty to seventy minutes, so a full sweep
+#     per deploy finishes after the build it was testing has been replaced. It waits five minutes for the shared slot and
+#     drops if the served build moves in that time; it never queues behind the per-commit journeys lane.
 #   - nightly (schedule, 20:30 UTC): the full router list on every device. Bound 120 minutes, and it can hold the shared
 #     device slot because nothing else competes at that hour. Full coverage daily.
 #
@@ -80,20 +81,61 @@ jobs:
     permissions:
       contents: write
       actions: read
-    # 30-minute wait plus the lease's own reads and writes, with room for a slow runner before its own bound bites.
-    timeout-minutes: 35
+    # PER-DEPLOY (3 Jan 2027, owner): the matrix no longer competes with the per-commit journeys lane. It waits five
+    # minutes for the slot, not thirty, and if the build it would measure has moved by then it drops instead of queueing a
+    # matrix of a build nobody can load. 12 minutes covers the five-minute wait plus the lease's own reads and writes.
+    timeout-minutes: 12
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     outputs:
-      acquired: ${{ steps.slot.outputs.acquired }}
+      acquired: ${{ steps.decide.outputs.acquired }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Wait for the shared BrowserStack device-slot lease, then fail if it never comes
+      - name: Note the build this run would measure
+        id: build
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' "https://skipwait.me/" \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1 || true)
+          if [ -z "${served:-}" ]; then
+            echo "::error::could not read the served build; refusing to matrix a page nobody can identify"
+            exit 1
+          fi
+          echo "sha=$served" >> "$GITHUB_OUTPUT"
+          echo "build this run would measure: $served"
+      - name: Wait briefly for the shared BrowserStack device-slot lease
         id: slot
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          DEVICE_SLOT_MATRIX_WAIT_MS: "1800000"
+          DEVICE_SLOT_MATRIX_WAIT_MS: "300000"
         run: node scripts/deviceSlotLease.mjs --device-slot acquire --priority matrix
+      - name: Drop a superseded run, or fail when the slot is genuinely unobtainable
+        id: decide
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS -H 'cache-control: no-cache' "https://skipwait.me/" \
+            | grep -o 'git-commit[^>]*' | grep -o '[0-9a-f]\{7,\}' | head -1 || true)
+          # MATRIX-DROP (3 Jan 2027, owner): a newer deploy landing while this run waited makes the build it would measure
+          # one nobody can load. That is a skip with a reason, not a failure - and it does not queue behind the newer one.
+          if [ -n "${served:-}" ] && [ "$served" != "${{ steps.build.outputs.sha }}" ]; then
+            if [ "${{ steps.slot.outputs.acquired }}" = "true" ]; then
+              node scripts/deviceSlotLease.mjs --device-slot release || true
+            fi
+            echo "acquired=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::the served build moved while this run waited (${{ steps.build.outputs.sha }} -> $served); dropping this matrix rather than measuring a build nobody can load"
+            exit 0
+          fi
+          if [ "${{ steps.slot.outputs.acquired }}" != "true" ]; then
+            echo "acquired=false" >> "$GITHUB_OUTPUT"
+            echo "::error::the shared device slot was unobtainable and the served build has not moved; failing this run rather than reporting a skipped matrix as a success - the holder is named in the step above"
+            exit 1
+          fi
+          echo "acquired=true" >> "$GITHUB_OUTPUT"
 
   matrix:
     runs-on: ubuntu-24.04
@@ -108,11 +150,11 @@ jobs:
     #
     # 60 then let the iOS half finish - 56m04s, green, run 53320122917 - and the Android half was killed 7m53s in, with
     # steps 13-17 never running and no artifact written. So one job cannot carry both halves inside any bound a deploy can
-    # wait for. The per-commit run now walks the focus set (twelve routes) inside 30 minutes, and the nightly sweep walks
+    # wait for. The per-deploy run now walks the focus set (twelve routes) inside 30 minutes, and the nightly sweep walks
     # the full list inside 120. Both are above what the step measured and both leave room for a slow device.
     timeout-minutes: ${{ github.event_name == 'schedule' && 120 || 30 }}
     env:
-      # Per commit: the focus set. Nightly: the full router list. A manual dispatch may ask for any scope.
+      # Per deploy: the focus set. Nightly: the full router list. A manual dispatch may ask for any scope.
       MATRIX_SCOPE: ${{ github.event_name == 'schedule' && 'routes' || (inputs.scope || 'focus') }}
       MATRIX_SHARD: ${{ inputs.shard || '1/1' }}
       MATRIX_DISCOVERY_DEVICES: ${{ inputs.discovery || 'tablet' }}

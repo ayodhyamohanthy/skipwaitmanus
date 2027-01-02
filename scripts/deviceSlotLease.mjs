@@ -30,11 +30,12 @@ export const DEVICE_SLOT_DEFERRED = "deferred (slot busy)";
 // The matrix job's own timeout is 60 minutes (device-matrix.yml, MATRIX-BOUND); the lease outlives that so a full
 // matrix run never has its slot taken over by a waiter while it still works.
 export const DEVICE_SLOT_LEASE_TTL_MS = 240 * 60_000;
-// MATRIX-WAITS (2 Jan 2027, owner): the matrix waits for the slot instead of deferring, and a wait that expires fails
-// the run. Thirty minutes is twice the measured hold - the post-deploy journeys lane held the slot from 14:42Z to
-// 14:57Z on 2 Jan 2027, about fifteen minutes - so a holder still live after thirty minutes is stuck, and a red run is
-// worth more than a green one that measured nothing.
-export const DEVICE_SLOT_MATRIX_WAIT_MS = 30 * 60_000;
+// MATRIX-PER-DEPLOY (3 Jan 2027, owner): the matrix no longer competes with the per-commit journeys lane. It waits five
+// minutes for the slot - long enough to outlast a lease handover, short enough that a busy lane costs five runner minutes
+// rather than thirty - and the workflow then drops it if the served build has moved, because a matrix of a build nobody
+// can load is worth nothing. A wait that expires while the served build has NOT moved still fails the run: that is a
+// genuinely unobtainable slot, and a red is worth more than a green that measured nothing.
+export const DEVICE_SLOT_MATRIX_WAIT_MS = 5 * 60_000;
 // Bounded wait inside the journeys' lease job (its job timeout is 75 minutes, so the waiter ends before the runner).
 export const DEVICE_SLOT_JOURNEY_WAIT_MS = 70 * 60_000;
 // How long the matrix waits for a journey run whose `decide` gate is still running before it defers: the decide job
