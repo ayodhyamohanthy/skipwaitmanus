@@ -1,6 +1,6 @@
 # AUTH-seeker-signin-mail: a sign-up at a mail.instinct.com plus address is told the code was sent and no email arrives, and a seeker bounce is never recorded
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4026.md) · `agent/queue/auth-seeker-signin-mail` · no dependencies.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-4217.md) · `agent/queue/auth-seeker-signin-mail` · no dependencies.
 
 **Human:** a person creating an account enters an email at `/sign-in`, presses "Email me a sign-in link", and the page moves to the code screen saying "We sent a sign-in link and a six-digit code to <email>" (issue #8292). For `ayodhya+newseeker3@mail.instinct.com` and `ayodhya+newseeker2@mail.instinct.com` nothing arrived — twice — in inbox, spam or all-mail, while a different sender delivered to the same plus address; a plus address at Gmail delivered the code in about 20 seconds, twice. The server answers `{sent:true}` on any provider 2xx (`server/workEmailOtp.ts:282-283`), so the app cannot tell a delivered code from one the provider accepted and later dropped, and a seeker hard bounce or suppression is dropped (`if (!context.seeker && isHardBounceDelivery(...))`, `server/workEmailOtp.ts:277`). The person waits at a code screen for an email that never comes, and the send record cannot say why.
 
