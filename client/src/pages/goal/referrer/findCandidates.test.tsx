@@ -61,6 +61,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+// RSEARCH-viewer-freshness: the refusal now mounts the in-session step-up, which reads the query client,
+// so a refusal render needs the same provider the code_required case already wraps by hand.
+const renderWithClient = (ui: React.ReactElement) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>,
+);
+
 describe("FindCandidates", () => {
   it("renders nothing while the referrer search switch is off", () => {
     state.searchOn = false;
@@ -251,8 +257,9 @@ describe("FindCandidates", () => {
     const listener = vi.fn();
     const unsubscribe = onWorkEmailCodeRequired(listener);
     routes["/api/referrer-search/candidates"] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
-    render(<FindCandidates />);
-    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    renderWithClient(<FindCandidates />);
+    expect(await screen.findByText(/Confirm you still work at Acme with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
@@ -296,8 +303,9 @@ describe("FindCandidates", () => {
     const listener = vi.fn();
     const unsubscribe = onWorkEmailCodeRequired(listener);
     routes["/api/referrer-search/interests"] = json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403);
-    render(<FindCandidates />);
-    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    renderWithClient(<FindCandidates />);
+    expect(await screen.findByText(/Confirm you still work at Acme with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
@@ -312,9 +320,10 @@ describe("FindCandidates", () => {
         ? json({ cards: [CARD], nextCursor: "page2.more", aggregate: AGGREGATE })()
         : json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403)();
     };
-    render(<FindCandidates />);
+    renderWithClient(<FindCandidates />);
     fireEvent.click(await screen.findByRole("button", { name: "Load more candidates" }));
-    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(await screen.findByText(/Confirm you still work at Acme with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
@@ -324,9 +333,10 @@ describe("FindCandidates", () => {
     const unsubscribe = onWorkEmailCodeRequired(listener);
     routes["/api/referrer-search/interests"] = json({ interests: [{ interestRef: INTEREST_REF, state: "sent", referralRequestId: null }] });
     routes[`/api/referrer-search/interests/${INTEREST_REF}/withdraw`] = () => json({ error: "Confirm your work email with a code to continue.", code: "work_email_code_required" }, 403)();
-    render(<FindCandidates />);
+    renderWithClient(<FindCandidates />);
     fireEvent.click(await screen.findByRole("button", { name: "Withdraw interest" }));
-    expect(await screen.findByText("Confirm your work email with a code to continue.")).toBeTruthy();
+    expect(await screen.findByText(/Confirm you still work at Acme with a code to your work email/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
