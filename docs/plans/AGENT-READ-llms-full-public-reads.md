@@ -1,6 +1,6 @@
 # AGENT-READ-llms-full-public-reads: llms-full.txt omits four public read families that robots.txt allows and llms.txt documents
 
-**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-PENDING-ceo-review-agent-read-llms-full-20270102.md) · `agent/queue/agent-read-llms-full-public-reads` · no dependencies. Implementation needs a separate assignment.
+**Registration only · 2 Jan 2027 · `todo` · Tier 2 · ROADMAP.** [Decision](../decisions/D-zvcy7i5lmjk4zpa9cgq1yi9zkykkw4rzi0llman7tz28zhudt8bmyleqe0kqa2f8les99evkxqxx9rpyv31ru4p4mjdbvac8tebsqb6ckvkf9f56yx7ccppgkxcw66596xy9v2g9u1w27mv16mmpjow47fb7nif7135z9a1qkl8irm3ysvluwdmhz1hyu9bqnx1gszs30nilh9f9otmzduj77zes1k69r09zlkgcqtro9b03q5gzi00e9.md) · `agent/queue/agent-read-llms-full-public-reads` · no dependencies. Implementation needs a separate assignment.
 
 **Human:** an assistant that reads SkipWait's long brief at `https://skipwait.me/llms-full.txt` cannot find four live public reads — public proof (`GET /api/public-proof`), landing hero wordmarks (`GET /api/landing/wordmarks`), location suggestions/default/nearest (`GET /api/locations`, `GET /api/locations/default`, `POST /api/locations/near`) and company demand (`GET /api/company-demand`, `GET /api/company-demand/<slug>`) — although `llms.txt` documents all four and `robots.txt` allows every one of them. The short brief and the long companion state different public surfaces (D-443 Read half, D-1367).
 
