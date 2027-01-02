@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
-import { buildCompanySeoDirectory, createCompanySeoDemand, createCompanySeoPresence, type CompanySeoDirectoryView } from "./companySeoDirectory";
+import { buildCompanySeoDirectory, createCompanySeoDemand, createCompanySeoPresence, type CompanySeoDirectoryCompany, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { createCompanySeoService, snapshotInputOf, type CompanySeoServiceDeps } from "./companySeoService";
 import { createCompanySeoSources, evidenceFromBoard, type CompanySeoCatalog } from "./companySeoSources";
 import { createCompanySeoStore, type CompanySeoRowAdapter, type CompanySeoStoreRow } from "./companySeoStore";
@@ -88,6 +88,8 @@ function harness(options: {
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
   memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
+  slugCompany?: (slug: string) => CompanySeoDirectoryCompany | null;
+  retired?: (slug: string) => string | undefined;
   record?: (event: CompanySeoServiceDeps["record"] extends ((event: infer E) => void) | undefined ? E : never) => void;
 } = {}) {
   let clock = T0;
@@ -105,6 +107,8 @@ function harness(options: {
     store: memory.store,
     loadDirectory: vi.fn(async () => (options.view ?? (() => directory()))()),
     ...(options.freshView ? { loadDirectoryFresh: vi.fn(async () => options.freshView!()) } : {}),
+    ...(options.slugCompany ? { loadSlugCompany: vi.fn(async (slug: string) => options.slugCompany!(slug)) } : {}),
+    ...(options.retired ? { loadRetiredSlug: vi.fn(async (slug: string) => options.retired!(slug)) } : {}),
     sources,
     presence: createCompanySeoPresence(candidates as never, () => clock),
     demand: createCompanySeoDemand(async companies => {
@@ -710,5 +714,65 @@ describe("a refused host is never published from a stored copy", () => {
     expect(documentOf(await h.service.lookup(dir("capgemini")))).toMatchObject({
       state: "ready", indexable: true, total: 1, sources: [{ provider: "sitemap", boardUrl: "https://careers.capgemini.com/sitemap.xml" }],
     });
+  });
+});
+
+// COLD-company-seo-slug (owner, 2 Jan 2027): a process that has just started has no directory view, and reading the
+// whole directory to answer one slug is the slow read behind the directory 503s. These four cases hold the boundary
+// of the cold path: a row answers the page, no row changes nothing, and a rename redirects instead of dead-ending.
+describe("cold process: one slug answered without the directory", () => {
+  const cedar = (slug: string): CompanySeoDirectoryCompany => ({ id: 7, slug, name: "Cedar Labs", primaryDomain: "cedar-labs.com", domains: ["cedar-labs.com", "cedarlabs.io"], status: "listed" });
+  const unreadable = (): CompanySeoDirectoryView => { throw new Error("connect ECONNREFUSED 10.0.0.1:3306"); };
+
+  it("serves the page from one indexed row and the stored snapshot, with no directory read and no board read", async () => {
+    const memory = memoryStore();
+    const warm = harness({ memory });
+    expect(documentOf(await warm.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready" });
+    const cold = harness({ memory, view: unreadable, slugCompany: slug => slug === "cedar-labs" ? cedar("cedar-labs") : null });
+    const answer = await cold.service.lookup(dir("cedar-labs"));
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    const doc = documentOf(answer);
+    expect(doc).toMatchObject({ state: "ready", indexable: true, identity: { kind: "directory", slug: "cedar-labs", domain: "cedar-labs.com" },
+      canonicalPath: "/explore/cedar-labs", name: "Cedar Labs", total: 2, presence: "present" });
+    expect(doc.state !== "not_found" && doc.jobs.map(job => job.title)).toEqual(["Engineer 1", "Engineer 2"]);
+    // The one row was read; nothing read the directory, the catalogue or a board to answer it.
+    expect(cold.deps.loadSlugCompany).toHaveBeenCalledWith("cedar-labs");
+    expect(cold.catalog.getSource).not.toHaveBeenCalled();
+    expect(cold.discover).not.toHaveBeenCalled();
+    expect(cold.lookupBoard).not.toHaveBeenCalled();
+  });
+
+  it("keeps the 503 it had when the slug has no row: a cold process never invents a page", async () => {
+    const cold = harness({ view: unreadable, slugCompany: () => null, retired: () => undefined });
+    expect(await cold.service.lookup(dir("cedar-labs"))).toEqual({ kind: "unreadable" });
+    // A hidden company is not answerable either, and says not_found rather than pretending to be a page.
+    const hidden = harness({ view: unreadable, slugCompany: () => ({ ...cedar("cedar-labs"), status: "hidden" }) });
+    expect(await hidden.service.lookup(dir("cedar-labs"))).toMatchObject({ kind: "document", status: 404 });
+  });
+
+  it("redirects a renamed company's old slug to its current one instead of dead-ending", async () => {
+    const cold = harness({ view: unreadable, slugCompany: slug => slug === "cedar-labs-v2" ? cedar("cedar-labs-v2") : null, retired: slug => slug === "cedar-labs" ? "cedar-labs-v2" : undefined });
+    expect(await cold.service.lookup(dir("cedar-labs"))).toEqual({ kind: "redirect", location: "/explore/cedar-labs-v2" });
+  });
+
+  it("redirects a retired slug on a warm process too, and never to a company that is no longer listed", async () => {
+    const warm = harness({ retired: slug => slug === "cedar-labs-old" ? "cedar-labs" : undefined });
+    expect(await warm.service.lookup(dir("cedar-labs-old"))).toEqual({ kind: "redirect", location: "/explore/cedar-labs" });
+    // The current company is in the directory view already, so answering the old address costs no extra read.
+    expect(warm.deps.loadSlugCompany).toBeUndefined();
+    const hidden = harness({ retired: slug => slug === "hush-old" ? "hush-co" : undefined });
+    expect(await hidden.service.lookup(dir("hush-old"))).toMatchObject({ kind: "document", status: 404 });
+  });
+
+  it("answers the renamed company's new slug with its own page, through the same refresh and the same document", async () => {
+    const memory = memoryStore();
+    const warm = harness({ memory });
+    expect(documentOf(await warm.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", identity: { slug: "cedar-labs" } });
+    const cold = harness({ memory, view: unreadable, slugCompany: slug => slug === "cedar-labs-v2" ? cedar("cedar-labs-v2") : null, retired: slug => slug === "cedar-labs" ? "cedar-labs-v2" : undefined });
+    const answer = await cold.service.lookup(dir("cedar-labs-v2"));
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    // The stored copy named the old slug, so it is not this page: the refresh republishes under the new one.
+    expect(documentOf(answer)).toMatchObject({ state: "ready", identity: { kind: "directory", slug: "cedar-labs-v2", domain: "cedar-labs.com" }, name: "Cedar Labs" });
+    expect(cold.deps.loadSlugCompany).toHaveBeenCalledWith("cedar-labs-v2");
   });
 });
