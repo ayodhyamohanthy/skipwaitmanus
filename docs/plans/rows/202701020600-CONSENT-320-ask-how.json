@@ -1,0 +1,22 @@
+{
+  "id": "CONSENT-320-ask-how",
+  "title": "At the repo's 320x568 small-phone check width the pinned first-visit cookie consent card still covers the first action on `/how-it-works` (Find your company 65%) and `/ask` (the job-link field 100%) - measured signed out with no stored consent choice on live 9e48ba8ca3; GoalHowItWorks.tsx and Ask.tsx read --sw-consent-height nowhere while the sibling CONSENT-first-step-320 (PR #8134) covers / and /explore only; make those two first steps clear the card at 320x568",
+  "row": "ROADMAP",
+  "packet": "docs/plans/CONSENT-320-ask-how.md",
+  "tier": 2,
+  "lane": "consent-320-ask-how",
+  "branch": "agent/queue/consent-320-ask-how",
+  "status": "todo",
+  "syncedTo": "D-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+    "client/src/pages/Ask.tsx",
+    "client/src/pages/goal/howItWorksConsentBand.test.tsx",
+    "client/src/pages/ask.consentBand.test.tsx",
+    "docs/plans/CONSENT-320-ask-how.md",
+    "docs/plans/rows/202701020600-CONSENT-320-ask-how.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in - the seeker journey (search, request, pay) on desktop and phone), 2 Jan 2027, origin/main 291263d7ac; live web and API 9e48ba8ca3; Chromium probe ~23:45-03:40 UTC; code, tests, rows and open pull requests read. Live (signed out, fresh Chromium context, 320x568, isMobile, no skipwait:cookie-consent, document.fonts.ready + 1.5 s; run twice with identical readings): `/how-it-works` consent 0,435-320,568 (band 133px), Find your company BUTTON[data-g-primary] x 37-283 y 418-466 covered 7626/11808 px (65%, centre elementFromPoint is the card); `/ask` consent 0,371-320,504 (band 197px; bottom tab bar 0,512-320,568), job-link input [data-ask-send-field=link] x 33-287 y 425-473 covered 12192/12192 px (100%, centre is the card), Sign in and send at y 2485 below fold. Clear in the same run at 320x568: /start Continue x 16-304 y 379-423 vs card 435-568 (0%); /pricing See plans and prices below fold (y 772-820, 0% first paint); at 390x844 /how-it-works and /ask 0% covered. Cause: GoalHowItWorks.tsx:21-33 (pt-10, mt-6, GoalButton mt-3) and Ask.tsx:126,253,269-276 (max-gdesk:pt-6, AskFields job-link GoalTextInput) read --sw-consent-height nowhere (0 matches), while CookieConsent.tsx:176-177,289-290 publishes the band. Rule: DESIGN.md:130 (check 390x664 and 320x568), DESIGN.md:133 (the cookie notice never covers the primary action), XP-first-experience.md:24, D-430, D-10002. Not covered: no row, packet, decision or open PR names the 320x568 band on /how-it-works or /ask; CONSENT-first-step-320 (PR #8134, open) names / and /explore only; CONSENT-first-step-band (D-10002, done) names 320x640/360x640/375x667/390x844 only; PLANS-claim-band (merged PR #8099) covers /plans; open PR #8052 covers /for-companies; START-consent-band and EXPLORE-company-hero-consent-band cover /start and /explore/<slug>."
+}
