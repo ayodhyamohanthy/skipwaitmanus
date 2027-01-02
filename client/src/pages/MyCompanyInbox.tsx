@@ -150,6 +150,21 @@ function queueNetworkFailureMessage(reason: unknown, fallback: string): string {
   return message || fallback;
 }
 
+/** D-4020: bound the whole read, including auth, prefetch and the response body.
+ * Aborting fetch alone cannot release a pending prefetch or token promise. */
+async function boundedQueueRead<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("We could not load your queue"));
+      controller.abort();
+    }, 10_000);
+  });
+  try { return await Promise.race([read(controller.signal), deadline]); }
+  finally { clearTimeout(timer); }
+}
+
 export default function MyCompanyInbox() {
   const [, go] = useLocation();
   const requestParam = new URLSearchParams(useSearch()).get("request");
@@ -258,6 +273,9 @@ export default function MyCompanyInbox() {
   const [routingState, setRoutingState] = useState<RoutingState | null>(null);
   const [routingRetrying, setRoutingRetrying] = useState(false);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
+  const inboxReadVersion = useRef(0);
+  const routingReadVersion = useRef(0);
+  const prefsReadVersion = useRef(0);
   // PERF-phone-budget-2500-next: sw-prefetch.js already started the queue's reads; a resolved prefetch
   // does not need the skeleton's minimum visible time before the page becomes usable.
   const earlyQueue = useRef(hasPrefetchedQueue("access") || hasPrefetchedQueue("fresh") || hasPrefetchedQueue("saved") || hasPrefetchedQueue("home") || hasPrefetchedQueue("prefs")).current;
@@ -270,27 +288,40 @@ export default function MyCompanyInbox() {
 
   const companyFetch = async <T extends object>(path: string, init?: RequestInit, early?: Promise<Response | null> | null): Promise<T & { error?: string }> => {
     const token = await getToken();
+    init?.signal?.throwIfAborted();
     // A cookie-only session may take the early answer sw-prefetch.js started; a WorkOS token session asks itself.
     const response = await earlyOrRequest(token ? null : early ?? null, () => fetch(path, { ...init, credentials: "include", headers: { ...(init?.headers ?? {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } }));
+    init?.signal?.throwIfAborted();
     const payload = await readApiJson<T & { error?: string }>(response, "We could not complete that private company request");
+    init?.signal?.throwIfAborted();
     // D-057: a refusal for this session re-checks the verdict, so the queue flips to the step-up in place.
     if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
     if (!response.ok) throw new Error(payload.error || "We could not complete that private company request");
     return payload;
   };
+  const companyRead = <T extends object>(path: string, early?: Promise<Response | null> | null) =>
+    boundedQueueRead(signal => companyFetch<T>(path, { signal }, early));
 
   const applyRouting = (home: ReferrerHomePayload | null) => {
     const state = home?.home?.routing?.state;
     setRoutingState(state === "paused" || state === "active" || state === "at_capacity" ? state : null);
+  };
+  const loadRouting = async (early?: Promise<Response | null> | null) => {
+    const version = ++routingReadVersion.current;
+    const home = await companyRead<ReferrerHomePayload>("/api/referrer/home", early).catch(() => null);
+    if (version === routingReadVersion.current) applyRouting(home);
+  };
+  const loadPreferences = async (early?: Promise<Response | null> | null) => {
+    const version = ++prefsReadVersion.current;
+    const prefs = await companyRead<ReferrerPrefsPayload>("/api/referrer-preferences", early).catch(() => null);
+    if (version === prefsReadVersion.current) setNotifyNewAsk(typeof prefs?.preferences?.notifyNewAsk === "boolean" ? prefs.preferences.notifyNewAsk : null);
   };
 
   const retryRouting = async () => {
     if (routingRetrying) return;
     setRoutingRetrying(true);
     try {
-      applyRouting(await companyFetch<ReferrerHomePayload>("/api/referrer/home"));
-    } catch {
-      applyRouting(null);
+      await loadRouting();
     } finally {
       setRoutingRetrying(false);
     }
@@ -298,26 +329,32 @@ export default function MyCompanyInbox() {
 
   const loadInbox = async () => {
     if (!isSignedIn) return;
+    const version = ++inboxReadVersion.current;
     setLoading(true); setError(""); setLoadFailed(false);
+    // Optional settings refine empty states without holding requests behind the skeleton.
+    // Refresh them after decisions/capacity changes as well as on the first visit.
+    void loadRouting(takePrefetchedQueue("home"));
+    void loadPreferences(takePrefetchedQueue("prefs"));
     try {
-      const [fresh, saved, home, prefs] = await Promise.all([
-        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=new", undefined, takePrefetchedQueue("fresh")),
-        companyFetch<InboxPayload>("/api/company-referrals/inbox?scope=saved", undefined, takePrefetchedQueue("saved")),
-        companyFetch<ReferrerHomePayload>("/api/referrer/home", undefined, takePrefetchedQueue("home")).catch(() => null),
-        companyFetch<ReferrerPrefsPayload>("/api/referrer-preferences", undefined, takePrefetchedQueue("prefs")).catch(() => null),
+      const [fresh, saved] = await Promise.all([
+        companyRead<InboxPayload>("/api/company-referrals/inbox?scope=new", takePrefetchedQueue("fresh")),
+        companyRead<InboxPayload>("/api/company-referrals/inbox?scope=saved", takePrefetchedQueue("saved")),
       ]);
-      applyRouting(home);
-      setNotifyNewAsk(typeof prefs?.preferences?.notifyNewAsk === "boolean" ? prefs.preferences.notifyNewAsk : null);
+      if (version !== inboxReadVersion.current) return;
       const withFunction = (row: QueueItem): QueueItem => ({ ...row, jobFunction: parseJobFunction(row.jobFunction) });
       const freshRows = (fresh.requests || []).map(withFunction);
       const seen = new Set(freshRows.map(row => row.id));
       setRequests([...freshRows, ...(saved.requests || []).filter(row => !seen.has(row.id)).map(withFunction)]);
-    } catch (reason) { setLoadFailed(true); setError(queueNetworkFailureMessage(reason, "We could not load your queue")); }
-    finally { setLoading(false); }
+    } catch (reason) {
+      if (version === inboxReadVersion.current) { setLoadFailed(true); setError(queueNetworkFailureMessage(reason, "We could not load your queue")); }
+    } finally { if (version === inboxReadVersion.current) setLoading(false); }
   };
   // The queue loads once the server confirms verification; a retried check that
   // succeeds also brings the queue in, and an unverified account never requests it.
-  useEffect(() => { if (verified) void loadInbox(); }, [isSignedIn, verified]);
+  useEffect(() => {
+    if (verified) void loadInbox();
+    return () => { inboxReadVersion.current++; routingReadVersion.current++; prefsReadVersion.current++; };
+  }, [isSignedIn, verified]);
 
   const selected = useMemo(() => requests.find(row => row.id === selectedId) ?? null, [requests, selectedId]);
 

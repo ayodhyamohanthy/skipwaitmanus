@@ -48,7 +48,7 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   return fetchMock;
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); getToken.mockResolvedValue("test-token"); });
 
 /** FIRSTVISIT-accept-confirm: accepting is two steps. Answer how they know the person (REFER-honest-vouch), tick the open step's official-process line, press its Accept. */
 function confirmOpenAcceptStep() {
@@ -207,14 +207,141 @@ describe("My Company Inbox pending states", () => {
     expect(detail.textContent).toContain("R-8F3K2");
   });
 
-  it("tells the Referrer honestly when the queue is taking longer than 15 seconds", async () => {
+  // D-4020: a hung inbox now ends at a bounded load error instead of a permanent slow-load skeleton.
+  it("offers Try again after a hung inbox reaches the ten-second read limit", async () => {
     vi.useFakeTimers();
-    stubFetch(() => new Promise(() => undefined));
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
     render(<Queue />);
     expect(screen.getByTestId("goal-skeleton-rows")).toBeTruthy();
-    expect(screen.queryByRole("status")).toBeNull();
-    await act(async () => { vi.advanceTimersByTime(15_500); });
-    expect(screen.getByRole("status").textContent).toContain("Still loading. Your queue is intact.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your queue");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+  });
+});
+
+describe("REFER-queue-skeleton-block: only inbox reads hold the queue", () => {
+  const jsonResponse = (body: object) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  const pendingResponse = () => new Promise<Response>(() => undefined);
+  const deferredResponse = () => {
+    let respond: (value: Response) => void = () => undefined;
+    const promise = new Promise<Response>(resolve => { respond = resolve; });
+    return { promise, respond: (value: Response) => respond(value) };
+  };
+  const fresh = { ...inboxItem, jobTitle: "Frontend engineer" };
+  const saved = { ...inboxItem, id: 8, jobTitle: "Platform engineer" };
+  const expectRows = () => {
+    expect(screen.getByRole("button", { name: /Frontend engineer/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Platform engineer/ })).toBeTruthy();
+    expect(screen.getByText((_, node) => node?.tagName === "SPAN" && node.textContent === "2 waiting")).toBeTruthy();
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  };
+
+  it("renders both inbox lists while home and preferences never answer", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/referrer/home" || url === "/api/referrer-preferences") return pendingResponse();
+      return jsonResponse({ requests: url.includes("scope=new") ? [fresh] : [saved] });
+    }));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expectRows();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expectRows();
+  });
+
+  it("uses the prefetched cookie-session lists while the prefetched optional reads hang", async () => {
+    vi.useFakeTimers();
+    getToken.mockResolvedValue(null);
+    vi.stubGlobal("__swQueue", { at: Date.now(), fresh: Promise.resolve(jsonResponse({ requests: [fresh] })), saved: Promise.resolve(jsonResponse({ requests: [saved] })), home: pendingResponse(), prefs: pendingResponse() });
+    const fetchMock = vi.fn(async () => jsonResponse({}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expectRows();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["new", "saved"])("offers recovery when the %s inbox transport never answers", async scope => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url === `/api/company-referrals/inbox?scope=${scope}` ? pendingResponse() : jsonResponse({ requests: [] })));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_999); });
+    expect(screen.getByTestId("goal-skeleton-rows")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2); });
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your queue");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+  });
+
+  it("also bounds a prefetched inbox promise that never resolves", async () => {
+    vi.useFakeTimers();
+    getToken.mockResolvedValue(null);
+    vi.stubGlobal("__swQueue", { at: Date.now(), fresh: pendingResponse(), saved: Promise.resolve(jsonResponse({ requests: [] })) });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your queue");
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+  });
+
+  it("also bounds token lookup before an inbox request can start", async () => {
+    vi.useFakeTimers();
+    getToken.mockImplementation(() => new Promise<string>(() => undefined));
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your queue");
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+  });
+
+  it("also bounds a response whose JSON body never finishes", async () => {
+    vi.useFakeTimers();
+    const bodyPending = jsonResponse({});
+    vi.spyOn(bodyPending, "json").mockImplementation(() => new Promise<object>(() => undefined));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("scope=new") ? bodyPending : jsonResponse({ requests: [] })));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    expect(screen.getByRole("alert").textContent).toContain("We could not load your queue");
+    expect(screen.queryByTestId("goal-skeleton-rows")).toBeNull();
+  });
+
+  it("keeps the successful retry when an inbox answer arrives after its timeout", async () => {
+    vi.useFakeTimers();
+    const late = deferredResponse();
+    let inboxReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("scope=new")) return ++inboxReads === 1 ? late.promise : jsonResponse({ requests: [fresh] });
+      return jsonResponse({ requests: [] });
+    }));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(screen.getByRole("button", { name: /Frontend engineer/ })).toBeTruthy();
+    await act(async () => { late.respond(jsonResponse({ requests: [{ ...fresh, jobTitle: "Outdated role" }] })); });
+    expect(screen.getByRole("button", { name: /Frontend engineer/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Outdated role/ })).toBeNull();
+  });
+
+  it("keeps the routing retry when the initial optional answer arrives later", async () => {
+    vi.useFakeTimers();
+    const late = deferredResponse();
+    let homeReads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/referrer/home") return ++homeReads === 1 ? late.promise : jsonResponse({ home: { routing: { state: "paused" } } });
+      return jsonResponse({ requests: [] });
+    }));
+    render(<Queue />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(screen.getByText("We couldn't check your referral capacity")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByText("New referral requests are paused")).toBeTruthy();
+    await act(async () => { late.respond(jsonResponse({ home: { routing: { state: "active" } } })); });
+    expect(screen.getByText("New referral requests are paused")).toBeTruthy();
+    expect(screen.queryByText("No referrals to review right now.")).toBeNull();
   });
 });
 

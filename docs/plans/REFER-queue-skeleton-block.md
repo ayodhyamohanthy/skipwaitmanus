@@ -49,4 +49,20 @@ With `/api/referrer/home` pending and both inbox lists answered, `MyCompanyInbox
 
 ## Status
 
-- REFER-queue-skeleton-block: todo — registered by CEO review (D-085, D-515 stand-in, referrer journey focus), 2 Jan 2027, origin/main `4bfa04bde97ca25d74f19fd238a5d61197983135`, decision D-4020, row file `docs/plans/rows/202701021815-REFER-queue-skeleton-block.json`. Built: not yet.
+- REFER-queue-skeleton-block: in progress — GPT-6 · 126d, 3 Jan 2027, branch `agent/queue/refer-queue-skeleton-block`, claim `930ab2c3f6`.
+
+### Read receipt and scope (3 Jan 2027)
+
+- Main read and integrated: `09bff72660b2aba94f9f6585f3a2cc02c6ac0bf7`. Read `docs/BRIEF.md`, `AGENTS.md`, `COLLABORATION.md`, `docs/BUILD_CONTINUITY.md`, `docs/PRD.md`, `docs/BUGFREE_GATE.md`, `docs/DELEGATION.md`, `docs/KIT_V4_BUILD_PLAN.md` §3–§6, device/mobile/store/benchmark guidance, D-4020 and D-4500. D-4500 affects a separate QA row.
+- Previous outcome: report `0a44caa68f` and PR #8313 registered this packet only; no implementation PR exists on the exact task branch. Claim `930ab2c3f6` contains no runtime change.
+- Goal: waiting referral requests become reachable when the two owner-scoped inbox reads answer, independently of optional routing/preferences. Only the four owned paths in this packet change; API/auth/money/privacy and the layout stay unchanged.
+- Implementation: bound the complete read (token, early prefetch, transport and JSON), abort timed-out transport, load optional settings independently on every list refresh, and ignore superseded/unmounted read results. Keep writes on their existing path.
+- Coordination: issue #2363 comment `8314173720`. Shared-root unstaged deletions were observed and left untouched; implementation uses an isolated worktree.
+
+### Implementation and checks (3 Jan 2027)
+
+- `loadInbox` now waits only for the two inbox lists. Routing and preferences refresh independently on every load, including after decisions and opening capacity. The existing queue/error/empty copy and write calls remain intact.
+- A local 10,000 ms read deadline covers token retrieval, prefetch, network and JSON parsing, aborts the read transport, and returns the existing queue error with Try again. This is our recovery bound, not a published performance benchmark. Superseded and unmounted reads cannot replace newer list/settings state.
+- Red first on unchanged source: 8 targeted failures / 30 skipped, 8.40 s (optional transport/prefetch hangs, new/saved inbox transport hangs, pending inbox prefetch, token lookup and response body). Added two stale-response/retry checks. After implementation: pending-state suite 40/40; all 14 queue/referrer-home suites 194/194, 49.91 s. `pnpm check`, `pnpm build`, token audit, migration lint, deploy-trigger check and `git diff --check` all exit 0.
+- Before-image inspected: run 53284523439, artifact 18462420390, `/queue` at 390 px on web/API `5b2cb6eabff9c4207d8f6b41eb8bf94524052576` shows five skeleton rows. This is resized Chromium evidence. The later real iPhone baseline is BrowserStack build `skipwait-devices-53330029626`, session `81968e6f80ec8c3c6042a1b32198ab223d3e1e60`, served `5803e744295b48ea832f736bcb98230c2c43a5e4`; it shows 3 waiting and rendered rows, and its separate journey selector failure is not proof of this loading defect.
+- Required CI, after-captures, release and current BrowserStack acceptance remain pending. Controlled pending-API reproduction runs locally because protected BrowserStack credentials and reviewer sign-in exist only in Actions, against production. No real-device pass is claimed for this source change yet.
