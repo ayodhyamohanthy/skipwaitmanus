@@ -39,8 +39,18 @@ on:
 # steps over superseded pushes to the newest completed green main run (reporting each gap), whose tree includes
 # them, instead of refusing a commit for a superseded run. The scheduled and manually dispatched runs on main keep
 # their own per-commit group so they never replace a pending push run.
+# PROCESS-ci-main-verdict (owner, 2 Jan 2027, TEMPORARY): a push to main takes its own group, keyed on the sha,
+# instead of sharing `ci-main`. With one shared group GitHub keeps one run in flight and one pending, and a newer
+# pending run REPLACES the older pending one - so on a main receiving a push every couple of minutes, no run ever
+# started and no commit ever got a verdict. Every deploy guard was behaving correctly against a branch that could
+# not produce one: resolve-target refused an unverdicted head, the release gate refused a head whose CI was
+# cancelled, and production stayed on the previous day's build all morning.
+#
+# REVERT THIS to `ci-main` once deploys are flowing and a durable shape is chosen. The cost is real: more concurrent
+# runs, more runner minutes, and a burst while any backlog clears. It is accepted for now because a day without a
+# deploy costs more. Do not let this become permanent by accident.
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}
+  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || (github.ref == 'refs/heads/main' && github.sha || github.ref) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
