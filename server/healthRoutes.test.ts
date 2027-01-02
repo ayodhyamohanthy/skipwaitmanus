@@ -37,6 +37,22 @@ describe("health planes",()=>{
   const ready=await request(appFor({ready:true})).get("/api/health/ready");
   expect(ready.body).not.toHaveProperty("containerStartingRetries");
  });
+ // AI-UNCONFIGURED-LOUD (owner, 1 Jan 2027): a deployment with no AI provider answered every AI surface from its
+ // fallback and no probe could tell. /api/health now carries one fixed word, and the body still names no variable.
+ it("reports whether an AI provider is configured, in one fixed word",async()=>{
+  const appForAi=(aiProvider:()=>"configured"|"unconfigured")=>{const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc123",isReady:()=>true,lastError:()=>undefined,aiProvider});return app};
+  const off=await request(appForAi(()=>"unconfigured")).get("/api/health");
+  expect(off.status).toBe(200);
+  expect(off.body.aiProvider).toBe("unconfigured");
+  expect(JSON.stringify(off.body)).not.toMatch(/AI_PROVIDER|AWS_|BEDROCK|FORGE|API_KEY/i);
+  const on=await request(appForAi(()=>"configured")).get("/api/health");
+  expect(on.body.aiProvider).toBe("configured");
+  const ready=await request(appForAi(()=>"unconfigured")).get("/api/health/ready");
+  expect(ready.body.aiProvider).toBe("unconfigured");
+  // Absent when the host does not wire it, so no existing body changes shape.
+  const plain=await request(appFor({ready:true})).get("/api/health");
+  expect(plain.body).not.toHaveProperty("aiProvider");
+ });
  it("latency is diagnostic: best of 3 round trips, cached, null when the DB fails, never touches readiness",async()=>{
   let calls=0;const app=express();registerHealthRoutes(app,{commitSha:async()=>"abc",isReady:()=>false,lastError:()=>undefined,dbPing:async()=>{calls++;return 1}});
   const a=await request(app).get("/api/health/latency");expect(a.status).toBe(200);expect(typeof a.body.dbRoundTripMs).toBe("number");expect(a.body.samplesMs).toHaveLength(3);
