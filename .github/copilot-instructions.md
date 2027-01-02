@@ -11,3 +11,14 @@ Pick work only from the priority queue in [`docs/KIT_V4_BUILD_PLAN.md`](../docs/
 
 ## Automatic next task (D-235, owner, Oct 29 2026, 23:56 IST)
 After each bounded handoff (a Tier 1 draft pull request, a landing or a reported block), report the actual outcome with `--report`, push your own work, rerun the current-instruction preflight (`docs/BUILD_CONTINUITY.md`) and take the next task the picker hands you that your role may take (D-225), without waiting for another `build`. One packet at a time, not one packet per session. Never take your own review, and never bypass a held lane, missing authentication or approval, a platform session or usage limit, or a free-only limit. Stop only for a real blocker, no eligible work, an explicit stop or a session limit, and report that exact reason instead of asking the owner to choose routine work.
+
+## Keep going: the next row is the default (owner, 3 Jan 2027)
+
+The end of a task is not the end of a run: after any handoff, claim the next row with `node scripts/next-task.mjs --claim
+"<your session name>"` and start it. A run ends for exactly three reasons, and the last line says which: the queue is empty, you
+are blocked and the blocker is recorded where the next session reads it (`--report blocked`), or you need a decision, a
+credential or an approval only the owner or Instinct can give and you have asked in writing. A landing slot held by another
+lane, a row claimed by another builder whose claim moved inside the last 2 hours, a red `main`, a failed `git pull`, an issue
+someone else filed or a picker that answered with a review are not reasons to stop: take the next eligible row. A failed pull is
+recovered, not reported. Filing an issue is not finishing the work: if you reproduced a defect and have the failing test, fix it
+and open the pull request.

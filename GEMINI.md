@@ -8,3 +8,15 @@
 
 All instructions for this repository live in [`AGENTS.md`](./AGENTS.md) — read it first, starting with section 0, together with the decision register [`docs/DECISIONS.md`](./docs/DECISIONS.md) (its table runs oldest to newest, so read the newest entries at the end; it wins over every other doc).
 Pick work only from the priority queue in [`docs/KIT_V4_BUILD_PLAN.md`](./docs/KIT_V4_BUILD_PLAN.md) §3b through the picker: it claims on origin, your first commit on the task branch sets the §3b row (or, when several tasks share that row, your line in the packet's Status section; the picker says which, D-134), which reaches `main` with the work, and a claim nobody pushed to (commit or `--heartbeat`) for 2 hours is free (D-083, D-085). Every change updates every affected markdown doc in the same push (D-068).
+
+## Keep going: the next row is the default (owner, 3 Jan 2027)
+
+The end of a task is not the end of a run. After any handoff - a pull request, a landing, a report, a review verdict, a fix -
+claim the next row with `node scripts/next-task.mjs --claim "<your session name>"` and start it; the owner never types `build`
+again for you. A run ends for exactly three reasons, and your last line says which: the queue is empty, you are blocked and the
+blocker is recorded where the next session reads it (`--report blocked`), or you need a decision, a credential or an approval
+only the owner or Instinct can give and you have asked in writing. A landing slot held by another lane, a row claimed by another
+builder whose claim moved inside the last 2 hours, a red `main`, a failed `git pull`, or an issue someone else filed are not
+reasons to stop: take the next eligible row. A failed pull is recovered, not reported (`git fetch origin`, then
+`git reset --hard origin/main`, keeping your own commits on `<name>-wip` first). Filing an issue is not finishing the work: if
+you reproduced a defect and have the failing test, fix it and open the pull request.

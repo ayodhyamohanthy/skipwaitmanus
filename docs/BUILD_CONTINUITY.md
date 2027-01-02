@@ -182,3 +182,16 @@ Inspect current eligibility and source before diagnosing a queue bug. A final WA
 The owner's subsequent November 9 instructions explicitly extend this to isolated parallel development even when distinct tasks share a filename: "any number of agents can pick any number of tasks . its on you later to merge them without errors" and "but dont limit development and speed". Do not wait merely to avoid integration work. Keep separate worktrees/branches and truthful claims, preserve all unpublished work, coordinate overlaps and serialize/review/test the combined integration before normal landing. This never authorizes overwriting a shared checkout or duplicating the same task. See D-309 and original messages `phonemsg-01M6ZSDDEMF532AER4HD071MXC`, `phonemsg-01M6ZSE26HVS4GDK2BY484YGH1`.
 
 **December 23 (branch protection):** main requires the `typecheck` status check. Pull requests are not required and bypass is off. A direct push of a commit whose head has not passed that check is refused by GitHub, so a landing has to arrive as a commit whose typecheck already passed, or as a pull request.
+
+## Keep going: the next row is the default (owner, 3 Jan 2027: "Why are the agents ending like this")
+
+The preflight above starts a session; this is what keeps it running. After any handoff - a pull request, a landing, a report, a
+review verdict, a fix - claim the next row with `node scripts/next-task.mjs --claim "<the same full session name>"` and start it.
+A run ends for exactly three reasons, and the last line says which: the queue is empty, you are blocked and the blocker is
+recorded where the next session reads it (`--report blocked "<task>: <reason>"`), or you need a decision, a credential or an
+approval only the owner or Instinct can give and you have asked in writing. A landing slot held by another lane, a row claimed by
+another builder whose claim moved inside the last 2 hours, a red `main`, a failed `git pull`, an issue someone else filed or a
+picker that answered with a review are not reasons to stop. A failed pull is recovered inside the session, not reported: `git
+fetch origin`, then `git reset --hard origin/main`, keeping your own commits on `<name>-wip` first when the branch has any. Filing
+an issue is not finishing the work: if you reproduced a defect and have the failing test, fix it on a branch and open the pull
+request, and file an issue only when the fix needs a decision, a credential or a change outside your lane.

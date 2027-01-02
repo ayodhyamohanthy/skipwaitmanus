@@ -7,7 +7,7 @@
 >
 > **Owner says `build`, `resume`, `continue` or `next`?** Continue current work, never restart an old plan. First follow [the current-instruction preflight](./docs/BUILD_CONTINUITY.md) (D-225): fetch current main, read latest instructions and decisions plus the previous repo-only outcome, check goal alignment and ownership, then use `node scripts/next-task.mjs --claim "<your model name>"`. Read its assignment against those decisions before implementation; stale or conflicting context holds only the affected task. Claude sessions build too; any capable session takes any task the picker hands it (D-348, owner, Nov 16, superseding D-225's reasoning-only role). Keep the picker's exact session-tagged name for later flags. The picker is not proof that the preflight was read.
 
-> **Working in a local clone? Pull before you start.** Run `git pull --ff-only` on the branch you are about to work on. If it cannot go cleanly - local commits, a dirty tree, a diverged branch - say so in your first message and stop, rather than working on the copy you have: a stale clone is how a session spends an hour fixing code that already merged. The D-225 preflight above fetches main for the `build`/`resume`/`continue`/`next` trigger; this is the same intent for any session that works from a clone, and the two are read together.
+> **Working in a local clone? Sync before you start, and recover rather than stop.** Sync the branch you are about to work on with `git fetch origin && git merge --ff-only origin/main`, which reads no per-branch merge config; `git pull --ff-only` is the same thing when that config is sane. If it cannot fast-forward - local commits, a dirty tree, a diverged branch - do not stop: recover inside the session. If the branch has no commits of its own, `git reset --hard origin/main`. If it does, keep them: `git branch <your-name>-wip && git reset --hard origin/main`, and push that branch when the work is worth keeping. Only a failure the recovery does not settle stops the run, and then say exactly what you tried. A stale clone is how a session spends an hour fixing code that already merged; a stopped session is how the queue stalls with work in it. The D-225 preflight above fetches main for the `build`/`resume`/`continue`/`next` trigger; this is the same intent for any session that works from a clone, and the two are read together.
 
 > **Already have a subscription, a credit or a credential?** Read [`docs/subscriptions.md`](./docs/subscriptions.md) before proposing a paid plan, saying something is not available, or asking the owner to buy one: it lists what we already hold, and what to do when a tool is not there (look again under another name, then a free student or startup route, then Instinct, never a paid plan without him). Read [`docs/credentials-map.md`](./docs/credentials-map.md) before guessing a credential name or an environment variable. Both list names and locations only, never a value.
 
@@ -1099,3 +1099,31 @@ as 153.
 
 The check costs ten seconds and catches the failure that survives every other one: a green run on a mock
 that describes the bug.
+
+## Keep going: the next row is the default (owner, 3 Jan 2027: "Why are the agents ending like this")
+
+The end of a task is not the end of a run. This section is the last thing in this file on purpose: it is the instruction a
+session needs at the moment it has finished the one it read first.
+
+1. **Claim the next row.** After any handoff - a pull request opened, a landing, a report, a review verdict, a fix pushed - run
+   `node scripts/next-task.mjs --claim "<the same full session name>"` and start what it prints. The owner never types `build`
+   again for the same session.
+2. **A run ends for exactly three reasons, and the last line says which:** the queue is empty (`--status` shows no open row you
+   may take); you are blocked and the blocker is recorded where the next session will read it (`--report blocked "<task>:
+   <reason>"`); or you need a decision, a credential or an approval that only the owner or Instinct can give, and you have asked
+   for it in writing. Anything else is a defect in the run, not an ending.
+3. **These are not reasons to stop:** a landing slot held by another lane, a row claimed by another builder, a red `main`, a
+   failed `git pull`, an issue someone else filed, a picker that answered with a review, or the end of a checklist. Take the next
+   eligible row instead.
+4. **Filing an issue is not finishing the work.** If you reproduced a defect and have the failing test, fix it on a branch and
+   open the pull request. File an issue only when the fix needs a decision, a credential or a change outside your lane, and say
+   which of the three it is. Never file and stop on your own reproduction.
+5. **"Claimed by another builder" is a fact to read, not a reason to stop.** A claim that moved inside the last 2 hours - a
+   commit on its branch or a `--heartbeat` - is live: take the next row and leave that work alone. A claim quiet for 2 hours is
+   free: take it on the branch a takeover pushes to, first push wins (D-085).
+6. **A failed pull is recovered, not reported.** `git fetch origin`, then `git reset --hard origin/main` when the branch has no
+   commits of its own, or keep them on `<name>-wip` and reset when it does, then carry on. Stop only when the recovery itself is
+   ambiguous, and then say what you tried.
+7. **A picker line that names a hold names its release condition.** When the picker hands you a CEO review because a hold blocks
+   the queue, do the review and claim the held row the moment it frees. An empty answer while `--status` shows open rows is a
+   defect: report it as one and take the highest row you may.
