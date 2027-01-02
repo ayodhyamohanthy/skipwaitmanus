@@ -66,3 +66,4 @@ The four `/groups*` routes are declared unconditionally in the router, while the
 ## Status
 
 - DEVICE-MATRIX-dark-group-routes: todo — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 2589 — 2027-01-02 — registered by CEO review (D-085, D-515 stand-in — open GitHub issues labelled bug or incident that no queue row covers yet) on origin/main `f696bca15665723f130539a15968bc864775b9de`, decision D-4005; packet and row only, no runtime change.
+- DEVICE-MATRIX-dark-group-routes: in progress — DeepSeek V4.1 Flash 1214 · 18f3 — 2027-01-02 — branch agent/queue/device-matrix-dark-group-routes.
