@@ -5,7 +5,7 @@
   "packet": "docs/plans/GAPS-dec9.md",
   "tier": 1,
   "lane": "audit-chat-money-guard",
-  "branch": "agent/queue/audit-chat-money-guard",
+  "branch": "agent/queue/audit-chat-money-guard-20270102",
   "status": "todo",
   "syncedTo": "D-12000000000",
   "dependsOn": [
