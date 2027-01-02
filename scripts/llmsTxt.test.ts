@@ -38,7 +38,10 @@ describe("agent error code documentation (D-443 (2), AGENT-CODE)", () => {
     expect(line).toContain("`unknown_key`");
     expect(line).toContain("`rate_limited`");
     const stable = new Set<string>([...Object.values(AGENT_ERROR_CODE), ...AGENT_ROUTE_ERROR_CODES]);
-    for (const code of stable) expect(line, code).toContain(`\`${code}\``);
+    // Check both directions: a stale code in the list can mislead callers too.
+    const list = line.split("The stable codes: ")[1] ?? "";
+    const documented = Array.from(list.matchAll(/`([^`]+)`/g), match => match[1]);
+    expect(documented.sort()).toEqual([...stable].sort());
   });
 });
 

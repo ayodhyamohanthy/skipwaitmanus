@@ -5455,11 +5455,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       // every sibling agent send path enforces. Non-sending turns keep any-live-grant behaviour.
       if (!grant.canSend) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send scope" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieSendScope, code: "skippie_send_scope" });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.skippieSendScope, AGENT_ERROR.skippieSendScope));
       }
       if (!(grant.autoSend && autoSendOn())) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "confirm_send auto-send" });
-        return noStore(res).status(403).json({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+        return noStore(res).status(403).json(agentErrorBody(AGENT_ERROR_CODE.skippieAutoSend, AGENT_ERROR.skippieAutoSend));
       }
       let cost: number;
       try {

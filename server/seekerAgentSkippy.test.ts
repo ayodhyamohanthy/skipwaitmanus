@@ -6,7 +6,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP, agentSkippieStateResponseSchema, agentSkippieTurnResponseSchema } from "../shared/seekerAgents";
+import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP, agentErrorCodeOf, agentSkippieStateResponseSchema, agentSkippieTurnResponseSchema } from "../shared/seekerAgents";
 import { SKIPPIE_SEEKER_DAILY_CAP, SKIPPIE_SEEKER_TEXT_MAX, rulesAnalyzeFit, type SkippieSeekerDeps } from "./skippieSeeker";
 import { createSkippieCardStore } from "./skippieMoneyCards";
 import { registerSkippieSeekerRoutes, type SkippieSurface } from "./skippieSeekerRoutes";
@@ -474,6 +474,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(403);
     expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(agentErrorCodeOf(refused.body.error)).toBe(refused.body.code);
     expect(h.turnOf.mock.calls.length).toBe(callsBefore);
     expect(deps.createAsk).not.toHaveBeenCalled();
     expect(h.events).toContainEqual(expect.objectContaining({ action: "agent.skippie_turn", outcome: "denied", userId: 7, grantId: 1 }));
@@ -487,6 +488,7 @@ describe("POST /api/agent/v1/skippie/turn sending scope and limits (D-443, D-400
     const refused = await turn(h.app, { kind: "confirm_send", send: true });
     expect(refused.status).toBe(403);
     expect(refused.body).toEqual({ error: AGENT_ERROR.skippieAutoSend, code: "auto_send_required" });
+    expect(agentErrorCodeOf(refused.body.error)).toBe(refused.body.code);
     expect(deps.createAsk).not.toHaveBeenCalled();
   });
 

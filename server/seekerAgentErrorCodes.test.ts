@@ -168,7 +168,7 @@ describe("the shared agent error code vocabulary is one closed table", () => {
     expect(table.rateLimited).toBe("rate_limited");
     expect(table.askLimit).toBe("agent_request_limit");
     expect(table.skippieSendScope).toBe("skippie_send_scope");
-    expect(table.skippieAutoSend).toBe("skippie_auto_send");
+    expect(table.skippieAutoSend).toBe("auto_send_required");
     expect(contract.agentErrorCodeOf?.(AGENT_ERROR.revoked)).toBe("revoked");
     expect(contract.agentErrorCodeOf?.("A sentence no AGENT_ERROR key owns")).toBeUndefined();
   });
