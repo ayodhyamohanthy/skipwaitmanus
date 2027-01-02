@@ -131,8 +131,8 @@ export async function main() {
     console.log("== company SEO queue counts (read-only diagnostic) ==");
     const [counts] = await connection.query(assertReadOnly(STATEMENTS.diagCounts));
     line("snapshots.counts", JSON.stringify(counts[0]));
-    const [missing] = await connection.query(assertReadOnly(STATEMENTS.diagMissing));
-    line("snapshots.missing", JSON.stringify(missing[0]));
+    const [missingRows] = await connection.query(assertReadOnly(STATEMENTS.diagMissing));
+    line("snapshots.missing", JSON.stringify(missingRows[0]));
     await connection.query("COMMIT");
   } finally {
     await connection.end();
