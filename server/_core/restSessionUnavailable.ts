@@ -8,12 +8,19 @@ import type { NextFunction, Request, Response } from "express";
 import { sessionReadWasUnavailable } from "./devAuth";
 import { AUTH_TEMPORARILY_UNAVAILABLE_MSG } from "./trpc";
 
+// AUTH-rest-session-unavailable-503 (#7986): the REST answer carries the existing tRPC 503 line as its error, with
+// the tRPC SERVICE_UNAVAILABLE code, a retryable flag, Retry-After and no-store, like every other retryable REST 503.
+export const REST_UNCHECKED_SESSION_MESSAGE = AUTH_TEMPORARILY_UNAVAILABLE_MSG;
+export const REST_UNCHECKED_SESSION_BODY = { error: REST_UNCHECKED_SESSION_MESSAGE, code: "SERVICE_UNAVAILABLE", retryable: true } as const;
+
 export function restUncheckedSessionAs503(req: Request, res: Response, next: NextFunction): void {
   let converted = false;
   const status = res.status.bind(res);
   res.status = ((code: number) => {
     if (code === 401 && sessionReadWasUnavailable(req)) {
       converted = true;
+      res.setHeader("Retry-After", "1");
+      res.setHeader("Cache-Control", "no-store");
       return status(503);
     }
     return status(code);
@@ -22,13 +29,13 @@ export function restUncheckedSessionAs503(req: Request, res: Response, next: Nex
   res.json = ((body: unknown) => {
     if (!converted) return json(body);
     converted = false;
-    return json({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG });
+    return json({ ...REST_UNCHECKED_SESSION_BODY });
   }) as Response["json"];
   const send = res.send.bind(res);
   res.send = ((body: unknown) => {
     if (!converted) return send(body);
     converted = false;
-    return send({ error: AUTH_TEMPORARILY_UNAVAILABLE_MSG });
+    return send({ ...REST_UNCHECKED_SESSION_BODY });
   }) as Response["send"];
   next();
 }
