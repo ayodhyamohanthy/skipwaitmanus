@@ -50,7 +50,7 @@ import { applySeo } from "@/lib/seo";
 import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
-import { domainBelongsToCompany, isJobsListPreview, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { domainBelongsToCompany, isJobsListPreview, isOwnJobPageLink, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
 import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
@@ -122,7 +122,10 @@ export default function Ask() {
     // preview domain a directory company owns, and otherwise from none.
     let host = "";
     try { host = new URL(completeTargetRoleUrl(composer.url).trim()).hostname; } catch { host = ""; }
-    const direct = host ? companies.find(item => domainBelongsToCompany(host, item.domains)) ?? null : null;
+    // ASK-own-job-page-link: a link to our own job page carries our host, and the directory holds
+    // skipwait.me as a company, so the host match would address the ask to the site itself. That
+    // address names a catalog posting; its employer comes from the preview below.
+    const direct = host && !isOwnJobPageLink(composer.url) ? companies.find(item => domainBelongsToCompany(host, item.domains)) ?? null : null;
     if (direct) { setUrlCompany(direct); return; }
     const preview = composer.jobLinkPreview;
     setUrlCompany(preview && isSafePreview(preview) ? companies.find(item => domainBelongsToCompany(preview.companyDomain, item.domains)) ?? null : null);

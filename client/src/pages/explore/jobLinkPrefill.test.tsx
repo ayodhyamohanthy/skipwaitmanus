@@ -14,8 +14,10 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import ExploreCompany from "../ExploreCompany";
 import {
   FAILURE_COALESCE_MS,
+  isOwnJobPageLink,
   JOB_LINK_PREFILL_ENABLED,
   jobLinkLine,
+  ownJobPageNamesCompany,
   resetJobLinkPreviewForTests,
   setJobLinkPrefillForTests,
   type JobLinkPreview,
@@ -568,5 +570,32 @@ describe("the /start hand-off on a company door (D-45001)", () => {
     await waitFor(() => expect(within(drawer).getByLabelText("Job link")).toBeTruthy());
     expect(jobLinkInput(drawer).value).toBe("");
     expect(localStorage.getItem(START_DRAFT_KEY)).toBeNull();
+  });
+});
+
+// ASK-own-job-page-link (owner, 2 Jan 2027): our own job page address names a catalog posting, never an
+// employer. The employer is the posting's company, which the preview route reads from the catalog.
+describe("a SkipWait job page link names the posting's employer, never the site", () => {
+  const OWN_JOB_PAGE = "https://skipwait.me/jobs/986749-la-account-executive-shipbuilding-maritime";
+  const relling = { name: "Relling", domains: ["relling.co"] };
+  const site = { name: "skipwait.me", domains: ["skipwait.me"] };
+  const catalogPreview: JobLinkPreview = {
+    canonicalUrl: OWN_JOB_PAGE, status: "fresh", employerConfidence: "verified", companyDomain: "relling.co",
+    companyName: "Relling", roleTitle: "(LA) Account Executive, Shipbuilding & Maritime",
+    fetched: false, catalogListed: true, reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+  };
+
+  it("recognises our own job page and nothing else", () => {
+    expect(isOwnJobPageLink(OWN_JOB_PAGE)).toBe(true);
+    expect(isOwnJobPageLink("https://www.skipwait.me/jobs/986749")).toBe(true);
+    expect(isOwnJobPageLink("https://careers.relling.co/jobs/986749-la-account-executive")).toBe(false);
+    expect(isOwnJobPageLink("https://skipwait.me/explore/relling")).toBe(false);
+  });
+
+  it("fits the company the catalog posting names, and not the site", () => {
+    expect(ownJobPageNamesCompany(OWN_JOB_PAGE, relling, catalogPreview)).toBe(true);
+    expect(ownJobPageNamesCompany(OWN_JOB_PAGE, site, catalogPreview)).toBe(false);
+    expect(ownJobPageNamesCompany(OWN_JOB_PAGE, relling, null)).toBe(false);
+    expect(ownJobPageNamesCompany("https://careers.relling.co/jobs/1", relling, catalogPreview)).toBe(false);
   });
 });
