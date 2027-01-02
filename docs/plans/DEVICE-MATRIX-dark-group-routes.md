@@ -10,7 +10,7 @@ Refs issue: #8191
 | Lane / branch | `device-matrix-dark-group-routes` / `agent/queue/device-matrix-dark-group-routes` |
 | Depends on | none (`dependsOn: []`) |
 | Tracked issue | #8191 (`Device matrix failing on real devices`, label `device-matrix`, opened 2027-01-02T05:57:18Z; run comments 05:57:21Z run 53249207161 and 06:37:21Z run 53254875273, both on build `291263d7ac70de72e727ffea19f67186ce4f543d`, scope `routes`, shard `1/1`) |
-| Out of scope | the device-start / single BrowserStack-slot contention (live row `BUG-8179`, open PR #8194); the Group Plan switch or `GROUP-release` (`GROUP_PLAN_PAGES_ENABLED` and `VITE_GROUP_PLAN` stay false); adding routes to `expected404`; workflow steps and thresholds; product code or the `/groups` pages; prices, money, login, identity, privacy, legal text, ranking; closing #8191 from this row |
+| Out of scope | the device-start / single BrowserStack-slot contention (live row `BUG-8179`, PR #8194 merged `59aa7c39cb`); the Group Plan switch or `GROUP-release` (`GROUP_PLAN_PAGES_ENABLED` and `VITE_GROUP_PLAN` stay false); adding routes to `expected404`; workflow steps and thresholds; product code or the `/groups` pages; prices, money, login, identity, privacy, legal text, ranking; closing #8191 from this row |
 | Checked | origin/main `f696bca15665723f130539a15968bc864775b9de` (2 Jan 2027 07:45 UTC); issue #8191 and run logs 53249207161 and 53254875273; `scripts/deviceMatrixRoutes.mjs`, `scripts/deviceMatrixRoutes.test.ts`, `e2e/devices/matrixExpectations.json`, `e2e/devices/routeMatrix.ts`, `client/src/App.tsx`, `functions/_middleware.ts`, `shared/groupPlanPages.ts`; rows, decisions and all 30 open pull requests |
 
 ## Why
@@ -18,7 +18,7 @@ Refs issue: #8191
 The owner direction of 1 Jan 2027 is "Every page should be tested in every device". The full-tier device matrix (`.github/workflows/device-matrix.yml`, scope `routes`) runs after every Deploy Web and enumerates the app's own router (`scripts/deviceMatrixRoutes.mjs`). On 2 Jan 2027, after the small-iPhone resolver fix (`DEVICE-MATRIX-ios-small-fallback`, PR #8141) let the devices start, both route-scope runs failed on the same four paths:
 
 - **Run 53249207161** (04:37:58Z, head `cf56a27785519a2778e1356e019e961c6688812b`): every device loaded 142/146 routes and failed on `Error: ios-small: 4 of 146 route(s) failed on a real device: /groups/claim (HTTP 404); /groups/claim/matrix-unknown-token (HTTP 404); /groups/permissions (HTTP 404); /groups (HTTP 404)` — the same four on ios-large, tablet, `chrome-Samsung Galaxy S23:13.0-browserstack-mobile` and `chrome-Samsung Galaxy S23 Ultra:13.0-browserstack-mobile`.
-- **Run 53254875273** (05:34:45Z, head `f6b5800923`): devices were not started by the provider (iOS/tablet `HTTP 404 Invalid Command` / `Timeout 240000ms exceeded`) — the one-slot BrowserStack contention already carried by row `BUG-8179` and open PR #8194, not this row.
+- **Run 53254875273** (05:34:45Z, head `f6b5800923`): devices were not started by the provider (iOS/tablet `HTTP 404 Invalid Command` / `Timeout 240000ms exceeded`) — the one-slot BrowserStack contention already carried by row `BUG-8179` and PR #8194 (merged `59aa7c39cb` at 07:53:08Z), not this row.
 
 Issue #8191 carries both failure comments (05:57:21Z and 06:37:21Z). No row, packet, decision, branch or open pull request names it or the `/groups` matrix 404s, and `DEVICE-MATRIX-ios-small-fallback` (done) recorded the same four 404s as an "unrelated route finding" without a follow-up row.
 
@@ -59,7 +59,7 @@ The four `/groups*` routes are declared unconditionally in the router, while the
 
 ## Sources
 
-- Issue #8191 (`Device matrix failing on real devices`, label `device-matrix`, opened 2027-01-02T05:57:18Z; comments 05:57:21Z run 53249207161 and 06:37:21Z run 53254875273, build `291263d7ac70de72e727ffea19f67186ce4f543d`). Run 53249207161 head `cf56a27785519a2778e1356e019e961c6688812b`; run 53254875273 head `f6b580092341aa68488e410d505759351d274683`; PR #8194 (`BUG-8179`, slot serialisation, open); PR #8199 (`DEVICE-MATRIX-ios-small-fallback` Status record, open); PR #8141 (`793a0d5976`, small-iPhone resolver).
+- Issue #8191 (`Device matrix failing on real devices`, label `device-matrix`, opened 2027-01-02T05:57:18Z; comments 05:57:21Z run 53249207161 and 06:37:21Z run 53254875273, build `291263d7ac70de72e727ffea19f67186ce4f543d`). Run 53249207161 head `cf56a27785519a2778e1356e019e961c6688812b`; run 53254875273 head `f6b580092341aa68488e410d505759351d274683`; PR #8194 (`BUG-8179`, slot serialisation, merged `59aa7c39cb` at 07:53:08Z); PR #8199 (`DEVICE-MATRIX-ios-small-fallback` Status record, open); PR #8141 (`793a0d5976`, small-iPhone resolver).
 - Code on origin/main `f696bca15665723f130539a15968bc864775b9de`: `scripts/deviceMatrixRoutes.mjs:39-52,105-106,113-124,165`; `scripts/deviceMatrixRoutes.test.ts`; `e2e/devices/matrixExpectations.json`; `e2e/devices/routeMatrix.ts:200-226,237-245`; `client/src/App.tsx:335-346`; `functions/_middleware.ts:64-67,203`; `shared/groupPlanPages.ts:12-23`; `.github/workflows/device-matrix.yml:283-311`.
 - Decisions: D-482, D-430, D-437, D-153, D-434, D-200, D-085, D-515, D-1240, D-542, D-475.
 
