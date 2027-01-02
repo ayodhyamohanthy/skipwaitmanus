@@ -157,7 +157,7 @@ describe("agent direct-messages switch (D-443 (2), D-867)", () => {
     expect((await auth(request(app.app).get("/api/agent/v1/dms/threads/12"))).status).toBe(503);
     const sent = await sendRequest(app.app);
     expect(sent.status).toBe(503);
-    expect(sent.body).toEqual({ error: AGENT_ERROR.dmsUnavailable });
+    expect(sent.body).toEqual({ error: AGENT_ERROR.dmsUnavailable, code: "dms_unavailable"});
   });
 });
 
@@ -175,7 +175,7 @@ describe("GET /api/agent/v1/dms/threads (D-443 (2), D-867)", () => {
     const app = makeApp({ listError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/dms/threads"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.dmsUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.dmsUnavailable, code: "dms_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.dms_threads", outcome: "failure" }));
   });
 });
@@ -208,17 +208,17 @@ describe("GET /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
       resetAgentCallWindowsForTest();
       const res = await auth(request(app.app).get(`/api/agent/v1/dms/threads/${id}`));
       expect(res.status, id).toBe(400);
-      expect(res.body).toEqual({ error: "Invalid member" });
+      expect(res.body).toEqual({ error: "Invalid member", code: "invalid_member"});
     }
     resetAgentCallWindowsForTest();
     const self = await auth(request(app.app).get("/api/agent/v1/dms/threads/7"));
     expect(self.status).toBe(400);
-    expect(self.body).toEqual({ error: "You cannot message yourself" });
+    expect(self.body).toEqual({ error: "You cannot message yourself", code: "cannot_message_self"});
     resetAgentCallWindowsForTest();
     const missing = makeApp({ threadResult: undefined });
     const res = await auth(request(missing.app).get("/api/agent/v1/dms/threads/12"));
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "No direct messages with this member yet" });
+    expect(res.body).toEqual({ error: "No direct messages with this member yet", code: "no_direct_messages_yet"});
     expect(app.thread).not.toHaveBeenCalled();
   });
 
@@ -226,7 +226,7 @@ describe("GET /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const app = makeApp({ threadError: new Error("Database unavailable") });
     const res = await auth(request(app.app).get("/api/agent/v1/dms/threads/12"));
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.dmsUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.dmsUnavailable, code: "dms_unavailable"});
   });
 });
 
@@ -252,7 +252,7 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const app = makeApp({ grant: grantFor({ canSend: false }) });
     const res = await sendRequest(app.app);
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: AGENT_ERROR.dmsScope });
+    expect(res.body).toEqual({ error: AGENT_ERROR.dmsScope, code: "dms_scope"});
     expect(app.send).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.dm_send", outcome: "denied", detail: AGENT_ERROR.dmsScope }));
   });
@@ -261,15 +261,15 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const app = makeApp();
     const missing = await sendRequest(app.app, { body: "hi" }, null);
     expect(missing.status).toBe(428);
-    expect(missing.body).toEqual({ error: AGENT_ERROR.dmsKey });
+    expect(missing.body).toEqual({ error: AGENT_ERROR.dmsKey, code: "dms_key"});
     const short = await sendRequest(app.app, { body: "hi" }, "short");
     expect(short.status).toBe(428);
     const empty = await sendRequest(app.app, { body: "   " });
     expect(empty.status).toBe(400);
-    expect(empty.body).toEqual({ error: "Write a message before sending" });
+    expect(empty.body).toEqual({ error: "Write a message before sending", code: "message_required"});
     const long = await sendRequest(app.app, { body: "x".repeat(3001) });
     expect(long.status).toBe(400);
-    expect(long.body).toEqual({ error: "Messages can be up to 3,000 characters" });
+    expect(long.body).toEqual({ error: "Messages can be up to 3,000 characters", code: "message_too_long"});
     expect(app.send).not.toHaveBeenCalled();
   });
 
@@ -277,15 +277,15 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const app = makeApp();
     const invalid = await auth(request(app.app).post("/api/agent/v1/dms/threads/0")).set("Idempotency-Key", IDEMPOTENCY).send({ body: "hi" });
     expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: "Invalid member" });
+    expect(invalid.body).toEqual({ error: "Invalid member", code: "invalid_member"});
     const self = await auth(request(app.app).post("/api/agent/v1/dms/threads/7")).set("Idempotency-Key", IDEMPOTENCY).send({ body: "hi" });
     expect(self.status).toBe(400);
-    expect(self.body).toEqual({ error: "You cannot message yourself" });
+    expect(self.body).toEqual({ error: "You cannot message yourself", code: "cannot_message_self"});
     resetAgentCallWindowsForTest();
     const missing = makeApp({ recipientExists: false });
     const res = await sendRequest(missing.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "This member is not available" });
+    expect(res.body).toEqual({ error: "This member is not available", code: "member_not_available"});
     expect(missing.send).not.toHaveBeenCalled();
   });
 
@@ -293,14 +293,14 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const blocked = makeApp({ gate: { kind: "acceptance_required", senderRole: "member" } });
     const blockRes = await sendRequest(blocked.app);
     expect(blockRes.status).toBe(403);
-    expect(blockRes.body).toEqual({ reason: DM_REFERRER_ACCEPTANCE_REASON, error: DM_REFERRER_ACCEPTANCE_ERROR, senderRole: "member" });
+    expect(blockRes.body).toEqual({ reason: DM_REFERRER_ACCEPTANCE_REASON, error: DM_REFERRER_ACCEPTANCE_ERROR, code: "referrer_acceptance_required", senderRole: "member" });
     expect(blocked.send).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const follow = makeApp({ gate: { kind: "not_referrer_pair" }, threadExists: false, mutualFollow: false });
     const followRes = await sendRequest(follow.app);
     expect(followRes.status).toBe(403);
-    expect(followRes.body).toEqual(DM_FOLLOW_REQUIRED);
+    expect(followRes.body).toEqual({ ...DM_FOLLOW_REQUIRED, code: "mutual_follow_required" });
     expect(follow.send).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -323,7 +323,7 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const conflict = makeApp({ sendError: new DirectMessageConflictError() });
     const conflictRes = await sendRequest(conflict.app);
     expect(conflictRes.status).toBe(409);
-    expect(conflictRes.body).toEqual({ error: "This message key was already used for different content" });
+    expect(conflictRes.body).toEqual({ error: "This message key was already used for different content", code: "message_key_conflict"});
 
     resetAgentCallWindowsForTest();
     const rate = makeApp({ sendError: new DirectMessageRateLimitError(new Date(NOW.getTime() + 120_000)) });
@@ -335,13 +335,13 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const gone = makeApp({ sendError: new Error("This member is not available") });
     const goneRes = await sendRequest(gone.app);
     expect(goneRes.status).toBe(404);
-    expect(goneRes.body).toEqual({ error: "This member is not available" });
+    expect(goneRes.body).toEqual({ error: "This member is not available", code: "member_not_available"});
 
     resetAgentCallWindowsForTest();
     const blockedMember = makeApp({ sendError: new DirectMessageUnavailableError() });
     const blockedRes = await sendRequest(blockedMember.app);
     expect(blockedRes.status).toBe(404);
-    expect(blockedRes.body).toEqual({ error: "This member is not available" });
+    expect(blockedRes.body).toEqual({ error: "This member is not available", code: "member_not_available"});
     expect(JSON.stringify(blockedRes.body)).not.toMatch(/block/i);
     expect(blockedMember.events).toContainEqual(expect.objectContaining({ action: "agent.dm_send", outcome: "denied", detail: "member 12" }));
 
@@ -355,13 +355,13 @@ describe("POST /api/agent/v1/dms/threads/:userId (D-443 (2), D-867)", () => {
     const followError = makeApp({ sendError: new DirectMessageFollowRequiredError() });
     const followRes = await sendRequest(followError.app);
     expect(followRes.status).toBe(403);
-    expect(followRes.body).toEqual(DM_FOLLOW_REQUIRED);
+    expect(followRes.body).toEqual({ ...DM_FOLLOW_REQUIRED, code: "mutual_follow_required" });
 
     resetAgentCallWindowsForTest();
     const broken = makeApp({ sendError: new Error("Database unavailable") });
     const brokenRes = await sendRequest(broken.app);
     expect(brokenRes.status).toBe(503);
-    expect(brokenRes.body).toEqual({ error: AGENT_ERROR.dmsUnavailable });
+    expect(brokenRes.body).toEqual({ error: AGENT_ERROR.dmsUnavailable, code: "dms_unavailable"});
   });
 });
 
@@ -392,6 +392,6 @@ describe("agent direct-messages auth refusals (D-443 (2), D-867)", () => {
     }
     const over = await auth(request(capped.app).get("/api/agent/v1/dms/threads"));
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });

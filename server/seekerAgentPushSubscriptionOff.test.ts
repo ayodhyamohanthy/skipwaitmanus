@@ -120,7 +120,7 @@ describe("agent push subscription off switches and wiring (D-443 (2), D-1960)", 
     const app = makeApp({ pushDep: false });
     const res = await offRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_subscription_off", outcome: "failure" }));
   });
 });
@@ -152,7 +152,7 @@ describe("DELETE /api/agent/v1/push/subscriptions/:subscriptionId (D-443 (2), D-
     for (const body of [{}, { ...DELETE_BODY, extra: true }, { ...DELETE_BODY, expectedGeneration: -1 }, { ...DELETE_BODY, operationId: "not-a-uuid" }, { expectedGeneration: 1, operationId: OPERATION_ID, version: 2 }]) {
       const res = await offRequest(app.app, SUBSCRIPTION_ID, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionOffInvalid });
+      expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionOffInvalid, code: "push_subscription_off_invalid"});
     }
     expect(app.remove).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_subscription_off", outcome: "denied", detail: "invalid input" }));
@@ -162,7 +162,7 @@ describe("DELETE /api/agent/v1/push/subscriptions/:subscriptionId (D-443 (2), D-
     const app = makeApp({ removeError: new PushStoreError("stale_generation", "Refresh the page and try again") });
     const res = await offRequest(app.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushStaleGeneration });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushStaleGeneration, code: "push_stale_generation"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_subscription_off", outcome: "failure" }));
   });
 
@@ -170,7 +170,7 @@ describe("DELETE /api/agent/v1/push/subscriptions/:subscriptionId (D-443 (2), D-
     const app = makeApp({ removeError: new PushStoreError("conflict", "This operation was already used for different settings") });
     const res = await offRequest(app.app);
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushOperationConflict });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushOperationConflict, code: "push_operation_conflict"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_subscription_off", outcome: "failure" }));
   });
 
@@ -178,14 +178,14 @@ describe("DELETE /api/agent/v1/push/subscriptions/:subscriptionId (D-443 (2), D-
     const app = makeApp({ removeError: new PushStoreError("not_found", "That notification setting is not available") });
     const res = await offRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionNotFound });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushSubscriptionNotFound, code: "push_subscription_not_found"});
   });
 
   it("answers 503 with a plain fallback when the store fails and records a failure", async () => {
     const app = makeApp({ removeError: new Error("boom") });
     const res = await offRequest(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.pushUnavailable, code: "push_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.push_subscription_off", outcome: "failure" }));
   });
 });
@@ -213,7 +213,7 @@ describe("agent push subscription off auth refusals (D-443 (2), D-1960)", () => 
     }
     const over = await offRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 

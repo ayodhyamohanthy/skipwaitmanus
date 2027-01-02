@@ -154,7 +154,7 @@ describe("agent referrer availability switches and auth refusals (D-443 (2), D-1
     const off = makeApp({ enabled: false });
     const res = await post(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.access).not.toHaveBeenCalled();
     expect(off.open).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe("agent referrer availability switches and auth refusals (D-443 (2), D-1
     for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(app.app)).status).toBe(200);
     const over = await post(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
   });
 });
 
@@ -203,7 +203,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const res = await post(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: SCOPE });
+    expect(res.body).toEqual({ error: SCOPE, code: "referrer_availability_scope"});
     expect(app.access).not.toHaveBeenCalled();
     expect(app.open).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -214,7 +214,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const res = await post(app.app);
     expect(res.status).toBe(403);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: UNVERIFIED });
+    expect(res.body).toEqual({ error: UNVERIFIED, code: "referrer_availability_unverified"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.open).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -224,7 +224,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const app = makeApp({ accessError: new Error("Database unavailable") });
     const res = await post(app.app);
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ error: UNAVAILABLE });
+    expect(res.body).toEqual({ error: UNAVAILABLE, code: "referrer_availability_unavailable"});
     expect(app.access).toHaveBeenCalledExactlyOnceWith(7);
     expect(app.open).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure", userId: 7, grantId: 1 }));
@@ -237,7 +237,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
       const res = await post(app.app, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect(res.headers["cache-control"]).toBe("private, no-store");
-      expect(res.body).toEqual({ error: SLOTS });
+      expect(res.body).toEqual({ error: SLOTS, code: "referrer_availability_slots"});
       expect(app.access).not.toHaveBeenCalled();
       expect(app.open).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied", userId: 7, grantId: 1 }));
@@ -302,14 +302,14 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const res1 = await post(unverified.app);
     expect(res1.status).toBe(403);
     expect(res1.headers["cache-control"]).toBe("private, no-store");
-    expect(res1.body).toEqual({ error: "Verify your company email before opening referral capacity" });
+    expect(res1.body).toEqual({ error: "Verify your company email before opening referral capacity", code: "referrer_availability_unverified"});
     expect(unverified.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied" }));
 
     resetAgentCallWindowsForTest();
     const refused = makeApp({ openError: new Error("Your company has no waiting requests to open") });
     const res2 = await post(refused.app);
     expect(res2.status).toBe(409);
-    expect(res2.body).toEqual({ error: "Your company has no waiting requests to open" });
+    expect(res2.body).toEqual({ error: "Your company has no waiting requests to open", code: "referrer_availability_conflict" });
     expect(refused.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "denied" }));
   });
 
@@ -318,7 +318,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const res1 = await post(unwired.app);
     expect(res1.status).toBe(503);
     expect(res1.headers["cache-control"]).toBe("private, no-store");
-    expect(res1.body).toEqual({ error: UNAVAILABLE });
+    expect(res1.body).toEqual({ error: UNAVAILABLE, code: "referrer_availability_unavailable"});
     expect(unwired.access).not.toHaveBeenCalled();
     expect(unwired.open).not.toHaveBeenCalled();
     expect(unwired.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure" }));
@@ -327,7 +327,7 @@ describe("POST /api/agent/v1/referrer/availability/open (D-443 (2), D-1200000)",
     const down = makeApp({ openError: new Error("Database unavailable") });
     const res2 = await post(down.app);
     expect(res2.status).toBe(503);
-    expect(res2.body).toEqual({ error: UNAVAILABLE });
+    expect(res2.body).toEqual({ error: UNAVAILABLE, code: "referrer_availability_unavailable"});
     expect(down.events).toContainEqual(expect.objectContaining({ action: ACTION, outcome: "failure" }));
   });
 });

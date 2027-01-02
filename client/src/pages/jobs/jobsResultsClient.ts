@@ -6,6 +6,15 @@ import { saveAskPrefill } from "@/lib/askPrefill";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
+/**
+ * JOBS-results-timeout (2 Jan 2027): this fetch had no timeout at all, so a request the server never answered stayed
+ * pending for as long as the page lived. React Query then has nothing to report, the page keeps its skeleton rows, and
+ * the retry button only exists after an error - so a person was left looking at a page that was neither loading nor
+ * broken, with nothing to press. Fifteen seconds and not ten: the server's own pool ladder gives up at ten, so anything
+ * shorter would cut off reads it was about to answer. A timeout becomes the ordinary load error and lands in the same
+ * alert-and-retry path as a clean failure; the caller's own abort stays a cancellation and is rethrown untouched.
+ */
+export const JOBS_RESULTS_TIMEOUT_MS = 15_000;
 
 function isAbortError(reason: unknown): boolean {
   return typeof reason === "object" && reason !== null && (reason as { name?: unknown }).name === "AbortError";
@@ -36,14 +45,28 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   // so the server still reads no place as chosen and a typed place in the words splits and wins over it.
   if (locationDefault) params.set("locDefault", "1");
   params.set("offset", String(offset));
+  // JOBS-results-timeout: the request carries its own signal so a server that never answers can be given up on,
+  // while the caller's abort is wired through to it so a navigation still cancels rather than failing the page.
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (signal.aborted) controller.abort();
+  else signal.addEventListener("abort", abortFromCaller, { once: true });
+  const timer = setTimeout(() => controller.abort(), JOBS_RESULTS_TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`/api/jobs/results?${params}`, { signal });
+    response = await fetch(`/api/jobs/results?${params}`, { signal: controller.signal });
   } catch (reason) {
+    // The caller cancelled: React Query has to see its own abort, or a navigation would render as a failed load.
+    if (signal.aborted) throw reason;
+    // Our own budget ran out: the server did not answer in time, which is an ordinary load failure the page can retry.
+    if (controller.signal.aborted) throw new Error(JOBS_RESULTS_LOAD_ERROR, { cause: reason });
     // SEEKER-jobs-results-net: a dropped request rejects with the browser's own "Failed to fetch"/"Load failed"
     // while navigator.onLine stays true; name it in plain words and keep an abort an abort for its caller.
     if (isAbortError(reason)) throw reason;
     throw new Error(reviewReadFailureMessage(reason, JOBS_RESULTS_LOAD_ERROR), { cause: reason });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abortFromCaller);
   }
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
   if (!response.ok) throw new Error(serverFailureMessage(payload, JOBS_RESULTS_LOAD_ERROR));

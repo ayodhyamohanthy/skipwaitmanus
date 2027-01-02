@@ -14,6 +14,14 @@ const hostOf = (value: string): string | null => {
   try { return new URL(completeTargetRoleUrl(value).trim()).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
 };
 
+/**
+ * ASK-own-job-page-link: SkipWait's own host is never an employer. A link to our job page names a
+ * catalog posting, and the employer behind it is read from the catalog (server: D-866), never from
+ * the address bar - the directory even holds skipwait.me as a company of its own.
+ */
+const OWN_SITE_HOSTS = ["skipwait.me"];
+const isOwnSiteHost = (host: string): boolean => OWN_SITE_HOSTS.some(own => host === own || host.endsWith(`.${own}`));
+
 const onJobBoard = (host: string) => HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`));
 
 /**
@@ -26,6 +34,8 @@ export function companyQueryFromLink(url: string): string | null {
   if (!isValidTargetRoleUrl(url)) return null;
   const host = hostOf(url);
   if (!host) return null;
+  // ASK-own-job-page-link: "skipwait" is not the employer of a posting on our own job page.
+  if (isOwnSiteHost(host)) return null;
   if (onJobBoard(host)) {
     let segments: string[];
     try { segments = new URL(completeTargetRoleUrl(url).trim()).pathname.split("/").map(segment => decodeURIComponent(segment)).filter(Boolean); } catch { return null; }
@@ -68,6 +78,8 @@ export function pickVerifiedDiscovered(
     // than skipped - the reviewer caught this being skipped by mistake in the first cut.
     const domain = candidate.domain.toLowerCase().replace(/^www\./, "");
     if (onJobBoard(domain)) continue;
+    // ASK-own-job-page-link: our own site is never the employer behind a link.
+    if (isOwnSiteHost(domain)) continue;
     if (ownSite && !(ownSite === domain || ownSite.endsWith(`.${domain}`) || domain.endsWith(`.${ownSite}`))) continue;
     const name = normalize(candidate.name);
     if (name === wanted || name.startsWith(wanted) || wanted.startsWith(name)) return { name: candidate.name.trim(), domain };

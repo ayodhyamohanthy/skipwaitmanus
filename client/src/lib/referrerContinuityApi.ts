@@ -59,6 +59,9 @@ async function send<S extends z.ZodType>(path: string, schema: S, getToken: Cont
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;
+  // The request's own start, so the teardown classifier can tell a request the unload killed from one that was made
+  // after it - the second is a real failure and must still be reported.
+  const requestStartedAt = Date.now();
   try {
     response = await fetch(path, {
       method: options.method ?? "GET", credentials: "include", cache: "no-store", headers,
@@ -72,8 +75,9 @@ async function send<S extends z.ZodType>(path: string, schema: S, getToken: Cont
     // and it arrives here as a TypeError - which this line used to turn into ContinuityApiError("network") before the
     // query client could classify it. That conversion is why SKIPWAIT-WEBAPP-68 exists: 372 events, none with a
     // navigation breadcrumb, four to six unrelated bootstrap reads failing inside 50 ms. Defer to the same classifier
-    // the client uses: an abort, or a rejection inside the teardown turn, is rethrown unchanged and never reported.
-    if (isCancelledRequest(error)) throw error;
+    // the client uses: an abort, or a rejection inside the teardown window for a request that had already started, is
+    // rethrown unchanged and never reported.
+    if (isCancelledRequest(error, requestStartedAt)) throw error;
     throw new ContinuityApiError("network");
   }
   const payload: unknown = await response.json().catch(() => null);

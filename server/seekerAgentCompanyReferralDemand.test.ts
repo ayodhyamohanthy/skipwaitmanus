@@ -98,7 +98,7 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
     const off = makeApp({ enabled: false });
     const res = await saveRequest(off.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(off.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(off.record).not.toHaveBeenCalled();
@@ -108,14 +108,14 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
     const missing = makeApp({ grant: undefined });
     const none = await request(missing.app).post(ROUTE).send({ companySlug: "acme" });
     expect(none.status).toBe(401);
-    expect(none.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(none.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(missing.record).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const invalid = makeApp({ grant: grantFor({ canSend: true }) });
     const bad = await request(invalid.app).post(ROUTE).set("Authorization", "Bearer not-a-key").send({ companySlug: "acme" });
     expect(bad.status).toBe(401);
-    expect(bad.body).toEqual({ error: AGENT_ERROR.badKey });
+    expect(bad.body).toEqual({ error: AGENT_ERROR.badKey, code: "bad_key"});
     expect(invalid.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(invalid.record).not.toHaveBeenCalled();
 
@@ -123,21 +123,21 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
     const revoked = makeApp({ grant: grantFor({ revokedAt: NOW, canSend: true }) });
     const revokedRes = await saveRequest(revoked.app);
     expect(revokedRes.status).toBe(401);
-    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked });
+    expect(revokedRes.body).toEqual({ error: AGENT_ERROR.revoked, code: "revoked"});
     expect(revoked.record).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1), canSend: true }) });
     const expiredRes = await saveRequest(expired.app);
     expect(expiredRes.status).toBe(401);
-    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired });
+    expect(expiredRes.body).toEqual({ error: AGENT_ERROR.expired, code: "expired"});
     expect(expired.record).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
     const paused = makeApp({ paused: true, grant: grantFor({ canSend: true }) });
     const pausedRes = await saveRequest(paused.app);
     expect(pausedRes.status).toBe(403);
-    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused });
+    expect(pausedRes.body).toEqual({ error: AGENT_ERROR.paused, code: "paused"});
     expect(paused.record).not.toHaveBeenCalled();
 
     resetAgentCallWindowsForTest();
@@ -147,7 +147,7 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
     }
     const over = await saveRequest(capped.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(capped.record).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 
@@ -162,7 +162,7 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
       const app = makeApp({ grant: grantFor(scopes) });
       const res = await saveRequest(app.app);
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: SCOPE_MESSAGE });
+      expect(res.body).toEqual({ error: SCOPE_MESSAGE, code: "company_referral_demand_scope"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(app.record).not.toHaveBeenCalled();
       expect(app.events).toContainEqual(expect.objectContaining({
@@ -179,7 +179,7 @@ describe("POST /api/agent/v1/company-referral-demand switch and auth (D-443 (2),
     }
     const limited = await saveRequest(app.app);
     expect(limited.status).toBe(429);
-    expect(limited.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(limited.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(limited.headers["cache-control"]).toBe("private, no-store");
   });
 });
@@ -247,7 +247,7 @@ describe("POST /api/agent/v1/company-referral-demand save (D-443 (2), D-90000000
     for (const body of cases) {
       const res = await saveRequest(app.app, body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: PICK_MESSAGE });
+      expect(res.body).toEqual({ error: PICK_MESSAGE, code: "company_required"});
       expect(res.headers["cache-control"]).toBe("private, no-store");
     }
     expect(app.record).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("POST /api/agent/v1/company-referral-demand save (D-443 (2), D-90000000
     const missing = makeApp({ grant: grantFor({ canSend: true }), companyReferralDemandDep: false });
     const missingRes = await saveRequest(missing.app);
     expect(missingRes.status).toBe(503);
-    expect(missingRes.body).toEqual({ error: UNAVAILABLE });
+    expect(missingRes.body).toEqual({ error: UNAVAILABLE, code: "company_referral_demand_unavailable"});
     expect(missingRes.headers["cache-control"]).toBe("private, no-store");
     expect(missing.events).toContainEqual(expect.objectContaining({
       action: "agent.company_referral_demand_saved", outcome: "failure",
@@ -275,7 +275,7 @@ describe("POST /api/agent/v1/company-referral-demand save (D-443 (2), D-90000000
       companySlug: "acme", companyName: "Acme Corp", roleUrl: "https://jobs.example/acme/1",
     });
     expect(failRes.status).toBe(503);
-    expect(failRes.body).toEqual({ error: UNAVAILABLE });
+    expect(failRes.body).toEqual({ error: UNAVAILABLE, code: "company_referral_demand_unavailable" });
     expect(failing.events).toContainEqual(expect.objectContaining({
       action: "agent.company_referral_demand_saved", outcome: "failure",
     }));

@@ -129,7 +129,7 @@ describe("agent trust-score switches (D-443 (2))", () => {
     const app = makeApp({ enabled: false });
     const res = await trustScoreRequest(app.app);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.getScoreSummary).not.toHaveBeenCalled();
     expect(app.events).toHaveLength(0);
@@ -140,7 +140,7 @@ describe("agent trust-score switches (D-443 (2))", () => {
     const res = await trustScoreRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: "Not found", code: "not_found"});
     expect(app.findGrantByKeyHash).not.toHaveBeenCalled();
     expect(app.getScoreSummary).not.toHaveBeenCalled();
     expect(app.events).toHaveLength(0);
@@ -152,7 +152,7 @@ describe("agent trust-score switches (D-443 (2))", () => {
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBe("60");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreUnavailable, code: "trust_score_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.trust_score_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -202,7 +202,7 @@ describe("GET /api/agent/v1/trust-score (D-443 (2))", () => {
     const res = await trustScoreRequest(app.app);
     expect(res.status).toBe(404);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreNotAvailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreNotAvailable, code: "trust_score_not_available"});
     expect(app.getScoreSummary).toHaveBeenCalledWith(7);
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.trust_score_read", outcome: "denied", userId: 7, grantId: 1,
@@ -215,7 +215,7 @@ describe("GET /api/agent/v1/trust-score (D-443 (2))", () => {
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBe("60");
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreUnavailable });
+    expect(res.body).toEqual({ error: AGENT_ERROR.trustScoreUnavailable, code: "trust_score_unavailable"});
     expect(app.events).toContainEqual(expect.objectContaining({
       action: "agent.trust_score_read", outcome: "failure", userId: 7, grantId: 1,
     }));
@@ -229,7 +229,7 @@ describe("GET /api/agent/v1/trust-score (D-443 (2))", () => {
     }
     const over = await trustScoreRequest(app.app);
     expect(over.status).toBe(429);
-    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited });
+    expect(over.body).toEqual({ error: AGENT_ERROR.rateLimited, code: "rate_limited"});
     expect(app.getScoreSummary).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
   });
 });

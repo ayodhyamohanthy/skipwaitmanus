@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "@shared/companies";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import type { JobLinkPreview } from "./jobLinkPrefill";
 import { CHECKING_JOB_LINK_HINT, companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, UNLISTED_COMPANY_HINT, UNREADABLE_JOB_LINK_HINT, visibleDirectoryChunk } from "./findModel";
 
 const company = (name: string, over: Partial<Pick<PublicCompany, "openToReferrals" | "functions" | "domains" | "industry">> = {}): PublicCompany => ({
@@ -172,5 +173,28 @@ describe("role title from the job link", () => {
     expect(roleTitleFromUrl("https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0")).toBeNull();
     expect(roleTitleFromUrl("https://jobs.ashbyhq.com/openai/9a625bed-2432-43c2-a31e-05e862633819")).toBeNull();
     expect(roleTitleFromUrl("https://acme.com/jobs/9a625bed243243c2a31e05e862633819")).toBeNull();
+  });
+});
+
+// ASK-own-job-page-link (owner, 2 Jan 2027): a pasted SkipWait job page link is not "not from <company>".
+// Its employer comes from the catalog posting the preview names, so the field keeps quiet and the posting
+// line speaks; on a company door the mismatch line is what blocks Send.
+describe("the field verdict for a SkipWait job page link (ASK-own-job-page-link)", () => {
+  const relling = company("Relling", { domains: ["relling.co"] });
+  const ownJobPage = "https://skipwait.me/jobs/986749-la-account-executive-shipbuilding-maritime";
+  const preview: JobLinkPreview = {
+    canonicalUrl: ownJobPage, status: "fresh", employerConfidence: "verified", companyDomain: "relling.co",
+    companyName: "Relling", roleTitle: "(LA) Account Executive, Shipbuilding & Maritime",
+    fetched: false, catalogListed: true, reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+  };
+
+  it("adds no second verdict to the posting line", () => {
+    expect(linkHint(ownJobPage, relling, true, preview)).toBeNull();
+  });
+
+  it("keeps the error for a foreign careers link on the same company", () => {
+    expect(linkHint("https://careers.otherco.com/jobs/1", relling, true, null)).toEqual({
+      tone: "error", text: "This link isn’t from Relling. Paste a job link from Relling’s own careers page.",
+    });
   });
 });

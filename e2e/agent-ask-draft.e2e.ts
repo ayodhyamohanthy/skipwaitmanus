@@ -145,14 +145,14 @@ test("AGENT-ACT-ask-draft: an agent reads, saves and discards the person's one s
     // A lookup-only grant cannot write, and the row is unchanged.
     const denied = await call(seed.lookupKey, "PUT", { companySlug: slug, targetRoleUrl: link, note: "Overwrite attempt." });
     expect(denied.status).toBe(403);
-    expect(await denied.json()).toEqual({ error: "This agent cannot change your saved draft" });
+    expect(await denied.json()).toEqual({ code: "ask_draft_scope", error: "This agent cannot change your saved draft" });
     expect((await call(seed.lookupKey, "DELETE")).status).toBe(403);
     expect(await storedDraft(pool, seed.ownerId)).toEqual([{ companySlug: slug, targetRoleUrl: link, note: "Saved from the composer." }]);
 
     // An invalid body is refused with the person's own sentence and writes nothing.
     const invalid = await call(seed.draftKey, "PUT", { companySlug: slug, targetRoleUrl: link, note: "x".repeat(601) });
     expect(invalid.status).toBe(400);
-    expect(await invalid.json()).toEqual({ error: "Check the job link and note, then try again" });
+    expect(await invalid.json()).toEqual({ code: "invalid_job_link_or_note", error: "Check the job link and note, then try again" });
 
     // The draft grant saves: one row per account, the save replaces the composer's draft.
     const saved = await call(seed.draftKey, "PUT", { companySlug: slug, targetRoleUrl: link, note: "  Saved by my assistant.  " });
