@@ -378,9 +378,13 @@ input, textarea { caret-color: var(--g-ink); }
      375x667 and 390x844; a stored choice (0px band) keeps today's size exactly. */
   .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100vh - 416px - var(--sw-consent-height, 0px)))); width: min(100%, max(120px, calc(190px - var(--sw-consent-height, 0px)), calc(100svh - 416px - var(--sw-consent-height, 0px)))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
-  .sw-landing .sw-bar { margin-top: 14px; }
-  .sw-landing .sw-bar-lead { font-size: 15px; line-height: 21px; margin-bottom: 8px; }
+  .sw-landing .sw-bar { margin-top: 4px; }
+  .sw-landing .sw-bar-lead { font-size: 15px; line-height: 20px; margin-bottom: 6px; }
   .sw-landing .sw-account-note { font-size: 12.5px; line-height: 18px; }
+  /* LANDING-explain-above-field: the lead costs the phone first screen one line, so the hero's top padding and
+     the bar's own gap give it back. Measured at 390x844 with the real stylesheet: the referrer door ends at
+     841 in an 844 fold, where it sat at 813 before the line and would sit at 859 without this. */
+  .sw-landing .sw-hero { padding-top: 0; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
   /* A phone: the commit is the arrow; its words stay as its name. */
   .sw-landing .sw-bar .sw-primary, .sw-landing .sw-bar[data-mode="search"] .sw-primary { width: 44px; min-width: 44px; padding: 0; }
