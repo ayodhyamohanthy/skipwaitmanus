@@ -11,8 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { DECISION_FILE_READ_ATTEMPTS } from "./next-task.mjs";
 
-const DECISION_FILE_READ_ATTEMPTS = 3;
 const CLI = fileURLToPath(new URL("./next-task.mjs", import.meta.url));
 const dirs: string[] = [];
 afterAll(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
@@ -74,6 +74,18 @@ cp.spawnSync = (command, args, options) => {
   return real(command, args, options);
 };
 syncBuiltinESMExports();
+const response = body => ({ ok: true, status: 200, json: async () => body });
+globalThis.fetch = async input => {
+  const url = String(input);
+  if (url.includes('/actions/workflows/ci.yml/runs?branch=main')) return response({ workflow_runs: [
+    { status: 'completed', conclusion: 'success', head_sha: '${"a".repeat(40)}', head_branch: 'main', updated_at: '2026-01-02T00:00:00Z', html_url: 'https://example.test/ci/main', id: 1 },
+  ] });
+  if (url.includes('/actions/workflows/ci.yml/runs?per_page=100')) return response({ workflow_runs: [] });
+  if (url.includes('/pulls?state=open')) return response([]);
+  if (url.includes('/pulls?state=closed')) return response([]);
+  if (url.includes('/issues?state=open')) return response([]);
+  throw new Error('unexpected fetch: ' + url);
+};
 `);
   const reads = (kind: "show" | "failed") => {
     try { return readFileSync(log, "utf8").split("\n").filter(line => line === kind).length; }
@@ -93,7 +105,7 @@ describe("a listed decision file whose read fails transiently", () => {
     expect(out).not.toContain("is missing on");
     expect(out).not.toContain("could not be read");
     expect(out).not.toContain("fix the register");
-    expect(out).toContain("NEXT:");
+    expect(out).toContain("NEXT: BUILD");
     expect(res.status).toBe(0);
     expect(f.reads("failed")).toBe(1);
     expect(f.reads("show")).toBeGreaterThanOrEqual(2);
