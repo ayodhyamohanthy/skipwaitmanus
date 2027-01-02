@@ -183,6 +183,10 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
     res.locals.alertDetail = lookup.kind === "directory" ? { label: "slug", value: lookup.slug } : { label: "domain", value: lookup.domain };
     const key = lookup.kind === "directory" ? `directory:${lookup.slug}` : `worldwide:${lookup.domain}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // ALERT-names-the-path (2 Jan 2027): the 503 has three ways to happen - the lookup rejected, the deadline
+    // expired, or the cold grace expired - and the capture named none of them, so six failures in one night could
+    // only be sorted by their durations. `stage` is what the capture below reports.
+    let stage: "deadline" | "cold_grace" = "deadline";
     const deadline = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_LOOKUP_DEADLINE_MS); });
     let answer: CompanySeoAnswer | "deadline";
     const running = lookupOnce(key, lookup);
@@ -191,11 +195,15 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
       // Nothing served for this page yet: a cold first lookup is still reading a live board, and the only honest
       // alternative to waiting is telling a person our pages are down. Give it the cold grace before that.
       if (answer === "deadline" && !lastServed.has(key)) {
+        stage = "cold_grace";
         const grace = new Promise<"deadline">(resolve => { timer = setTimeout(() => resolve("deadline"), COMPANY_SEO_COLD_LOOKUP_GRACE_MS); });
         answer = await Promise.race([running, grace]);
       }
     } catch (error) {
-      captureServerError(error, { route });
+      // ALERT-names-the-path: a rejected lookup is the second way to a 503, and the error is the only thing that
+      // says which read failed - the directory view, the snapshot or the aggregates. It is captured unchanged, with
+      // the reason that tells it apart from the deadline branch below.
+      captureServerError(error, { route, reason: "lookup_rejected" });
       answer = { kind: "unreadable" };
     } finally {
       clearTimeout(timer);
@@ -221,7 +229,9 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
     // wait, so the next occurrence identifies itself. Nothing is captured when a snapshot was served above: a slow
     // answer is not a failure, and capturing it would bury the lookups that really had nothing to serve.
     captureServerError(new Error("company-seo lookup deadline expired with no snapshot to serve"), {
-      route, key, deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+      route, key, reason: "deadline_expired", stage,
+      deadlineMs: COMPANY_SEO_LOOKUP_DEADLINE_MS, coldGraceMs: COMPANY_SEO_COLD_LOOKUP_GRACE_MS,
+      hadLastServed: previous !== undefined,
     });
     sendAnswer(res, { kind: "unreadable" }, now());
   }
