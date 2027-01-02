@@ -142,6 +142,25 @@ describe("AppShell on GoalShell (W0)", () => {
     }
   });
 
+  // BUG-8243: while auth had not answered AppShell still passed the placeholder initials "·", and GoalShell draws
+  // initials as a handlerless <button aria-label="Account menu"> when there is no menu. Live QA's account-menu
+  // click landed on that dead control whenever the session read was slow, so Sign out never became visible in
+  // 15 s (seeker /plans @320, run 53266558209). No account control may exist until auth has answered; the real
+  // AccountMenu takes the slot once it has, the rule GoalAppShell carries.
+  it("renders no inert Account menu button while auth has not answered", () => {
+    state.loaded = false;
+    state.path = "/plans";
+    try {
+      window.history.replaceState(null, "", "/plans");
+      render(<AppShell><p>page</p></AppShell>);
+      expect(screen.queryAllByRole("button", { name: "Account menu" })).toEqual([]);
+      expect(screen.queryAllByTestId("goal-avatar")).toEqual([]);
+    } finally {
+      state.loaded = true;
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("carries the account menu unchanged for a signed-in user and offers Sign in when signed out", async () => {
     render(<AppShell><p>page</p></AppShell>);
     // PERF-phone-budget-2500-next: the menu chunk mounts a moment after first paint so it does not take
