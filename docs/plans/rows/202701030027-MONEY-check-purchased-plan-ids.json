@@ -1,0 +1,20 @@
+{
+  "id": "MONEY-check-purchased-plan-ids",
+  "title": "The D-065 plan-grant wallet audit sums matching creditGrantId numbers across independent planCreditGrants and purchased tokenTransactions namespaces: a banded:purchased:<band> debit or banded:refund:<band> revocation for purchase #20 contaminates historical plan grant #20, producing a false expected2/actual3 mismatch and hiding a real remaining2/expected3 loss; narrowly exclude these foreign source namespaces while retaining plan effects, anomalous rows and negative-grant checks",
+  "row": "ROADMAP",
+  "packet": "docs/plans/MONEY-check-purchased-plan-ids.md",
+  "tier": 2,
+  "lane": "money-check-purchased-plan-ids",
+  "branch": "agent/queue/money-check-purchased-plan-ids",
+  "status": "todo",
+  "syncedTo": "D-4021",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "server/db.ts",
+    "server/db.creditLedger.test.ts",
+    "docs/plans/MONEY-check-purchased-plan-ids.md",
+    "docs/plans/rows/202701030027-MONEY-check-purchased-plan-ids.json"
+  ],
+  "note": "CEO review (D-085, D-515 stand-in, money and funnel numbers), 3 Jan 2027; code baseline 09bff72660, cited files unchanged through synthetic probe head 9d07dbcc50. Real getCreditLedgerAudit through createLedgerFixture: historical welcome grant #20 +3/remaining3, purchased transaction #20 +1, banded:purchased:mid debit -1 creditGrantId20 returns false grant:welcome expected2 actual3; changing only remaining to2 returns mismatches:[], masking one lost unit. One test/two desired assertions fail, 11.93s; production incidence unmeasured. auditLedgerWallets db.ts:5401-5402 excludes only supply namespace; bandedSpend.ts:103-114 and bandedGrants.ts:385-386/groupPlanGrantStore.ts:282-285 reference purchase transaction ids. Admin and paged daily full audit share helper; dailyMoneyCheck.ts:2040-2042 forwards findings. Complete local row/decision/top-level-packet scan found only supply collision coverage. Existing db.creditLedger.test.ts:284-292 supports old grants and :313-327 covers supply only. PR #8357 refund bucket and #8221 invite rewards overlap shared files; preserve changes. Exclude only foreign banded:purchased: and banded:refund: source namespaces alongside supply exclusion, retaining signed plan effects, anomalous-row and negative-grant detection, with permanent red-first/read-only controls. Rated 7/10; strongest counterargument is same-wallet independent-id collision plus historical grant and unmeasured production reach. Registration only; no runtime/test edit or live proof."
+}
