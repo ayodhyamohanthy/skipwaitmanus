@@ -29,7 +29,7 @@ import {
   type ReferralLevel,
 } from "@shared/planFamily";
 import { money } from "@/components/plans/format";
-import { FREE_ALLOWANCE_EVERY_MONTH } from "@shared/moneyCopy";
+import { FREE_ALLOWANCE_LINE } from "@shared/moneyCopy";
 import type { BandedSales } from "@/components/plans/bandedSales";
 import { BandedPlanAction, bandedPrimaryTarget, outlineButton } from "@/components/plans/BandedPlanAction";
 import { BandedExtraReferrals } from "@/components/plans/BandedExtraReferrals";
@@ -213,7 +213,7 @@ export default function PlansV2({ book = "INR", sales, offerHighlight = false, e
   const howId = useId();
   const [howOpen, setHowOpen] = useState(false);
   const maxDiscount = VOLUME_DISCOUNTS[VOLUME_DISCOUNTS.length - 1];
-  const planIntroduction = `${FREE_ALLOWANCE_EVERY_MONTH} Plans add monthly referrals inside a band of referrer levels.`;
+  const planIntroduction = `${FREE_ALLOWANCE_LINE} Plans add monthly referrals inside a band of referrer levels.`;
   return (
     <div className={`mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12 ${CONSENT_BAND_PT} ${CONSENT_BAND_PB}`}>
       {earlyBirdEnabled && !offerHighlight ? (

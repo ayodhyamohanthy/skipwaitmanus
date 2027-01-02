@@ -3022,7 +3022,7 @@ describe("free-allowance truth in both agent briefs (D-160000)", () => {
     (_name, body) => {
       const allowance = body.split("\n").find(line => line.includes("first referral request"));
       expect(allowance).toBeDefined();
-      expect(allowance).toContain("Seekers get their first referral request free, no card. Add a card when you want more. Paid plans add more; no carry-forward.");
+      expect(allowance).toContain("Seekers get First referral request free, no card. After that, 3 referral requests a month with a verified card, and no carry-forward. Paid plans add more.");
       expect(body).toContain("no card");
       expect(body).toContain("no carry-forward");
       expect(body).not.toMatch(/free monthly allowance/i);

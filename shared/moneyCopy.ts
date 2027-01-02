@@ -11,7 +11,7 @@ import { FREE_PLAN } from "./planCatalog";
 import { ASK_NO_EXPIRY_ENABLED } from "./askNoExpiry";
 import { RECONFIRM_AFTER_DAYS } from "./askReconfirm";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS, REFERRED_DEADLINE_ENABLED } from "./referral";
-import { BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
+import { BANDED_SALES_ON, FREE_ALLOWANCE_NO_CARRY_FORWARD, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD } from "./planFamily";
 
 /** Free asks every account gets each UTC calendar month (D-039). */
 export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
@@ -33,7 +33,7 @@ export const FREE_ASKS_PER_MONTH = FREE_PLAN.creditsPerMonth;
  * The card clause is still driven by the production mirror (FREE_CREDITS_REQUIRE_CARD_VALIDATION): with the gate off there
  * is no second clause, because there is no card to add.
  */
-export const FIRST_REQUEST_FREE_LINE = `First referral request free, no card.${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ` After that, ${FREE_ASKS_PER_MONTH} referral requests a month with a verified card, and no carry-forward.` : ""}`;
+export const FIRST_REQUEST_FREE_LINE = `First referral request free, no card.${FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? ` After that, ${FREE_ASKS_PER_MONTH} referral requests a month with a verified card${FREE_ALLOWANCE_NO_CARRY_FORWARD ? ", and no carry-forward" : ""}.` : ""}`;
 /** The short form, for a chip or a search description that has no room for the second clause. */
 export const FIRST_REQUEST_FREE_SHORT = "First referral request free, no card.";
 export const FREE_ALLOWANCE_LINE = FIRST_REQUEST_FREE_LINE;

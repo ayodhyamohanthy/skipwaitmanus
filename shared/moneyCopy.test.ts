@@ -159,7 +159,8 @@ describe("MONEY-free-card-claims: the short free-allowance sentence names the ve
     expect(ASK_COST_SENTENCE).toBe(LONG);
     for (const line of [ASK_COST_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT]) {
       expect(line).toContain(SHORT);
-      expect(line).toContain("Add a card when you want more.");
+      // FIRST-REQUEST-FREE: the second clause states the monthly allowance with a verified card, not the bare card line.
+      expect(line).toContain("a month with a verified card");
     }
     expect(FREE_ASKS_CHIP).not.toMatch(/verified card/i);
   });

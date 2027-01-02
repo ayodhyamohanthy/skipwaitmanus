@@ -88,7 +88,8 @@ describe("PlansV2 frozen banded render", () => {
   it("reads the free-card condition from shared/planFamily.ts: a verified card is required while the card switch is on (D-079)", () => {
     render(<PlansV2 book="INR" />);
     const free = screen.getByRole("region", { name: "Free" });
-    expect(free.textContent).toContain("₹0 / month · verified card required");
+    // FIRST-REQUEST-FREE: the Free card states the free first request; the verified-card condition is in the body below it.
+    expect(free.textContent).toContain("₹0 / month · no card for your first request");
     expect(document.body.textContent).toMatch(/verified card/i);
   });
 });
