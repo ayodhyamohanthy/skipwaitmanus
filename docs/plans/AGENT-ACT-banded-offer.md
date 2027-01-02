@@ -49,3 +49,4 @@
 ## Status
 
 - AGENT-ACT-banded-offer: in progress — DeepSeek V4.1 Flash · daff — 2027-01-03 — branch agent/queue/agent-act-banded-offer.
+- Evidence — AGENT-ACT-banded-offer — DeepSeek V4.1 Flash · daff — 2027-01-03 — Branch agent/queue/agent-act-banded-offer @ 03a0812da5, merged with origin/main ad6a46bcc0. Red first: 19 failing before the fix in server/seekerAgentBandedOffer.test.ts (route 404, no AGENT_ERROR.offerUnavailable, no readBandedOffer), scripts/llmsTxt.test.ts and scripts/robotsTxt.test.ts (absent robots allow and llms text). Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest server/seekerAgentBandedOffer.test.ts scripts/robotsTxt.test.ts scripts/llmsTxt.test.ts server/bandedCheckoutRoutes.test.ts server/seekerAgentErrorCodes.test.ts server/agentGrantAuth.test.ts 238 passed / 0 failed · build 0. Live: pending release (verify after deploy). Left out / follow-ups: none.
