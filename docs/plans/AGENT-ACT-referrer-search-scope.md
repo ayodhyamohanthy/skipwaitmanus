@@ -61,3 +61,4 @@
 ## Status
 
 - AGENT-ACT-referrer-search-scope: registered by CEO review (D-085, D-515 stand-in, agent readiness D-443 — scope parity on the seeker's referrer-search interest decision) on `docs/ceo-review-agent-referrer-search-scope-20270102`. `todo`, no build yet.
+- AGENT-ACT-referrer-search-scope: in progress — DeepSeek · 0ef1 — 2027-01-02 — branch agent/queue/agent-act-referrer-search-scope.
