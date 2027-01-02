@@ -7811,6 +7811,38 @@ export async function createChargebeeSubscriptionIntent(input: { hostedPageId: s
   return { id: Number(result[0].insertId), hostedPageId: input.hostedPageId };
 }
 
+/**
+ * PENDING-recovery (28 Dec 2026): the caller's OWN open checkouts created inside the window, newest first, so the
+ * recovery route can reconcile the one the buyer just paid for without the browser remembering anything. Scoped by
+ * userId in the query itself - there is no code path here that can select somebody else's intent.
+ */
+export async function listCallerOpenBandedIntents(userId: number, since: Date, limit = 5) {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  return db.select({ id: bandedCheckoutIntents.id, site: bandedCheckoutIntents.site, kind: bandedCheckoutIntents.kind, hostedPageId: bandedCheckoutIntents.hostedPageId, checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, userId: bandedCheckoutIntents.userId, expectedTotal: bandedCheckoutIntents.expectedTotal, currency: bandedCheckoutIntents.currency, createdAt: bandedCheckoutIntents.createdAt })
+    .from(bandedCheckoutIntents)
+    .where(and(eq(bandedCheckoutIntents.userId, userId), eq(bandedCheckoutIntents.status, "pending"), isNotNull(bandedCheckoutIntents.hostedPageId), gte(bandedCheckoutIntents.createdAt, since)))
+    .orderBy(desc(bandedCheckoutIntents.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
+}
+
+/** PENDING-recovery: the same, for the pass/kit intents (the table the live banded and legacy pass checkouts write). */
+export async function listCallerOpenSubscriptionIntents(userId: number, role: "job_seeker" | "referrer", since: Date, limit = 5) {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  return db.select({ id: subscriptionCheckoutIntents.id, hostedPageId: subscriptionCheckoutIntents.hostedPageId, checkoutIntentId: subscriptionCheckoutIntents.checkoutIntentId, userId: subscriptionCheckoutIntents.userId, role: subscriptionCheckoutIntents.role, plan: subscriptionCheckoutIntents.plan, itemPriceId: subscriptionCheckoutIntents.itemPriceId, currency: subscriptionCheckoutIntents.currency, site: subscriptionCheckoutIntents.site, createdAt: subscriptionCheckoutIntents.createdAt })
+    .from(subscriptionCheckoutIntents)
+    .where(and(eq(subscriptionCheckoutIntents.userId, userId), eq(subscriptionCheckoutIntents.role, role), eq(subscriptionCheckoutIntents.status, "pending"), isNull(subscriptionCheckoutIntents.failureReason), gte(subscriptionCheckoutIntents.createdAt, since)))
+    .orderBy(desc(subscriptionCheckoutIntents.createdAt)).limit(Math.max(1, Math.min(limit, 25)));
+}
+
+/** PENDING-recovery: one banded intent by id, for the route to read back what the reconcile did with it. */
+export async function getBandedCheckoutIntentStatus(id: number) {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  const [row] = await db.select({ id: bandedCheckoutIntents.id, status: bandedCheckoutIntents.status, failureReason: bandedCheckoutIntents.failureReason }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.id, id)).limit(1);
+  return row;
+}
+
 /** GO-LIVE-1b: one checkout intent by its hosted page (recovery ownership check). */
 export async function getSubscriptionCheckoutIntent(hostedPageId: string) {
   const db = await getDb();
